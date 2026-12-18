@@ -498,25 +498,50 @@ export function createMoltbookHeartbeatPlatform({
     // exact challenge rather than creating a duplicate public action.
     if (typeof loadPendingChallenge === 'function') {
       const pending = await loadPendingChallenge(actionId);
-      if (pending && typeof pending.verificationCode === 'string' &&
-          typeof pending.challengeText === 'string') {
-        const responseData = {
-          success: true,
-          data: {
-            verification: {
-              verification_code: pending.verificationCode,
-              challenge_text: pending.challengeText,
-              expires_at: pending.expiresAt
-            },
-            ...(pending.contentId ? { post: { id: pending.contentId }, comment: { id: pending.contentId } } : {})
-          }
-        };
-        const verification = typeof verificationHandler === 'function'
-          ? await verificationHandler(responseData, {
-              actionId, kind, createdAt: pending.createdAt ?? pending.capturedAt
-            })
-          : { status: 'unresolved', verified: false, verificationRequired: true,
-              reason: 'challenge-solver-unavailable' };
+      if (pending) {
+        if (pending.status === 'captured' &&
+            typeof pending.verificationCode === 'string' && pending.verificationCode &&
+            typeof pending.challengeText === 'string' && pending.challengeText) {
+          const responseData = {
+            success: true,
+            data: {
+              verification: {
+                verification_code: pending.verificationCode,
+                challenge_text: pending.challengeText,
+                expires_at: pending.expiresAt
+              },
+              ...(pending.contentId ? { post: { id: pending.contentId }, comment: { id: pending.contentId } } : {})
+            }
+          };
+          const verification = typeof verificationHandler === 'function'
+            ? await verificationHandler(responseData, {
+                actionId, kind, createdAt: pending.createdAt ?? pending.capturedAt
+              })
+            : { status: 'unresolved', verified: false, verificationRequired: true,
+                reason: 'challenge-solver-unavailable' };
+          return {
+            accepted: true,
+            actionId,
+            submittedAt: pending.createdAt ?? pending.capturedAt ?? new Date().toISOString(),
+            remoteId: pending.contentId === null || pending.contentId === undefined
+              ? null : String(pending.contentId),
+            remoteKind: kind === 'post' ? 'post' : 'comment',
+            verificationRequired: true,
+            verificationStatus: verification.status,
+            verified: verification.verified === true,
+            published: verification.verified === true,
+            resumedChallenge: true,
+            ...(verification.reason ? { verificationReason: verification.reason } : {}),
+            ...(Number.isInteger(verification.verificationAttemptCount)
+              ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+            ...(typeof verification.verificationAnswerSubmitted === 'string'
+              ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {})
+          };
+        }
+        // Any other saved state means this action already reached the
+        // challenge stage. Never create a duplicate post/comment or reuse a
+        // code whose submission may already have happened.
+        const challengeVerified = pending.status === 'verified';
         return {
           accepted: true,
           actionId,
@@ -525,15 +550,13 @@ export function createMoltbookHeartbeatPlatform({
             ? null : String(pending.contentId),
           remoteKind: kind === 'post' ? 'post' : 'comment',
           verificationRequired: true,
-          verificationStatus: verification.status,
-          verified: verification.verified === true,
-          published: verification.verified === true,
-          resumedChallenge: true,
-          ...(verification.reason ? { verificationReason: verification.reason } : {}),
-          ...(Number.isInteger(verification.verificationAttemptCount)
-            ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
-          ...(typeof verification.verificationAnswerSubmitted === 'string'
-            ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {})
+          verificationStatus: challengeVerified ? 'verified' : pending.status === 'submitting' ? 'unknown' : pending.status,
+          verified: challengeVerified,
+          published: challengeVerified,
+          resumedChallenge: false,
+          challengeStateReused: true,
+          verificationReason: pending.reason ?? (pending.status === 'submitting'
+            ? 'challenge-submission-state-uncertain' : 'challenge-state-already-recorded')
         };
       }
     }
