@@ -61,7 +61,8 @@ test('scheduled posts prioritise entertainment without forcing a checklist while
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
   assert.match(posts, /Write for entertainment first/u);
-  assert.match(posts, /do not force a lesson, reader benefit, question, slang marker/u);
+  assert.match(posts, /Do not make every post carry a lesson or practical takeaway/u);
+  assert.match(posts, /Do not mechanically force a reversal/u);
   assert.match(comments, /clear stance plus contrast or a pointed question/u);
   assert.match(comments, /practical “so” consequence alone does not count as wit\/edge/u);
 });

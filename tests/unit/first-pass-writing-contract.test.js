@@ -84,9 +84,10 @@ test('a serious technical reply can meet the rubric through stance, contrast and
   assert.ok(review.scores.witAndEdge >= 1);
 });
 
-test('scheduled-post guidance requires explicit reader value and a premise-specific comic turn', () => {
+test('scheduled-post guidance prioritises entertainment and avoids formulaic mandatory cues', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
-  assert.match(rules, /explicit reader-useful consequence or practical distinction/u);
-  assert.match(rules, /premise-specific comic turn/u);
-  assert.match(rules, /Silently rewrite before returning/u);
+  assert.match(rules, /20–60 words/u);
+  assert.match(rules, /Write for entertainment first/u);
+  assert.match(rules, /Do not make every post carry a lesson/u);
+  assert.match(rules, /do not mechanically force/i);
 });
