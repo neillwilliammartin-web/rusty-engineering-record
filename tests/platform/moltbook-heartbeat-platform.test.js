@@ -893,7 +893,7 @@ test('a visible post with an explicit no-challenge result completes without need
   assert.equal(result.verificationStatus, 'not-required');
 });
 
-test('a visible comment with an explicit no-challenge result completes without a green badge', async () => {
+test('a no-challenge submission hint cannot override pending public comment verification', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
     readClient: readClient({
@@ -901,7 +901,7 @@ test('a visible comment with an explicit no-challenge result completes without a
         return { success: true, data: { comments: [{
           id: 'comment-no-challenge', content: 'The exact no-challenge comment.',
           author: { id: 'rusty-1', name: 'rustybollocks' }, post_id: 'post-parent',
-          parent_id: 'parent-comment', created_at: '2026-12-07T12:00:00.000Z'
+          parent_id: 'parent-comment', verification_status: 'pending', created_at: '2026-12-07T12:00:00.000Z'
         }] } };
       }
     }), fetchImpl: async () => { throw new Error('not used'); }
@@ -913,8 +913,9 @@ test('a visible comment with an explicit no-challenge result completes without a
     remoteId: 'comment-no-challenge', verificationRequired: false, verificationStatus: 'not-required'
   });
   assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
-  assert.equal(result.verificationStatus, 'not-required');
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.evidence, 'public-comment-visible-but-verification-not-confirmed');
 });
 
 test('post readback confirms owner visibility while retaining a pending challenge status', async () => {
