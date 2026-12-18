@@ -138,6 +138,31 @@ test('no challenge uses no AI and makes no HTTP call',async()=>{
  let n=0; const h=createMoltbookVerificationHandler({apiKey:'k',solveChallenge:async()=>{n++},fetchImpl:async()=>{n++}});
  assert.deepEqual(await h({data:{id:'p1'}}),{status:'not-required',verified:true}); assert.equal(n,0);
 });
+test('a comment without a green result is not silently classified as no-challenge success', async () => {
+  let calls = 0;
+  const h = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    solveChallenge: async () => { calls += 1; },
+    fetchImpl: async () => { calls += 1; }
+  });
+  const result = await h({ success: true, data: { comment: { id: 'comment-1' } } }, {
+    actionId: 'comment-action-1', kind: 'ordinary-comment'
+  });
+  assert.equal(result.status, 'unverified');
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationRequired, false);
+  assert.equal(result.reason, 'comment-verification-not-confirmed');
+  assert.equal(calls, 0, 'no challenge means no solver or verification request is fabricated');
+});
+test('nested comment challenge payloads are detected and extracted', () => {
+  const response = { success: true, data: { data: { comment: { verification: {
+    verification_code: 'moltbook_verify_nested_1234',
+    challenge_text: 'A runner travels twenty metres then slows by five metres. What is the new distance?',
+    expires_at: '2026-12-18T11:00:00.000Z'
+  } } } } };
+  assert.equal(isMoltbookVerificationRequired(response), true);
+  assert.equal(extractMoltbookVerificationChallenge(response).verificationCode, 'moltbook_verify_nested_1234');
+});
 test('requires two matching confident parses and submits exactly one answer',async()=>{
  const calls=[];let n=0;
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
