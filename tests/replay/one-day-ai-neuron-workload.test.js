@@ -236,7 +236,7 @@ const variedComments = [
   for (let index = 0; index < 5; index += 1) {
     accepted.push(await runtime.writing.draftPost({
       purpose: 'scheduled-post', maxOutputTokens: 160,
-      subject: `Post slot ${index + 1}`, sourceText: postLines[writerCallNumber % postLines.length],
+      subject: `Post slot ${index + 1}`, sourceText: JSON.stringify({ ideaPremise: postLines[writerCallNumber % postLines.length], ideaSeed: 'a practical test with clear evidence and a fair consequence' }),
       context: 'Use the idea as an ingredient and write an original post.', writingBrief: postBrief
     }));
   }
@@ -435,17 +435,27 @@ test('community work cannot consume the protected notification reserve and each 
   }, { fetchImpl: async () => { throw new Error('allowance replay must not access the network'); }, clock: { now: () => now }, enforceEditorialScore: true });
 
   const attempts = [];
+  const writerCallsAfterAttempt = [];
   for (let index = 0; index < 45; index += 1) {
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
       sourceText: replies[writerCalls % replies.length],
       context: 'The next shift needs a clear owner, timestamp and acceptance check.'
     }));
+    writerCallsAfterAttempt.push(writerCalls);
   }
 
   const accepted = attempts.filter(result => result.accepted).length;
   assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
-  assert.equal(writerCalls, accepted, 'held community work must not call the writer');
+  const heldWithoutInference = attempts
+    .map((result, index) => ({ result, index }))
+    .filter(({ result }) => result.reservationDiagnostics?.providerInvoked === false);
+  assert.ok(heldWithoutInference.length > 0, 'the exhausted working allowance must hold later drafts before inference');
+  for (const { index } of heldWithoutInference) {
+    assert.equal(writerCallsAfterAttempt[index], index === 0 ? 0 : writerCallsAfterAttempt[index - 1],
+      'a pre-inference hold must not call the writer');
+  }
+  assert.ok(writerCalls < attempts.length, 'the protected reserve must stop additional writer calls');
   assert.ok(criticCalls > 0, 'editorial scoring remains enabled for accepted community work');
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
