@@ -1479,7 +1479,6 @@ function hasExplicitScalarPlusCue(value) {
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
   const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
   return hasExplicitPlusCue(raw) ||
-    /(?:and|&)\s*\+\s*(?:the\s*)?other\s*[-\s]*claw/iu.test(raw) ||
     /(?:\+|\bplus)$/iu.test(beforeQuestion);
 }
 
