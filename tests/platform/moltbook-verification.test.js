@@ -252,6 +252,42 @@ test('holds the 05:45 live speed delta when the solver writes an explicit distan
   assert.equal(submissions, 0);
 });
 
+test('stops after two independent unit-conflict checks even when OCR evidence spans differ', async () => {
+  const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-delta-20261214-0545');
+  assert.ok(replay);
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-repeat-unit-conflict-different-ocr-spans',
+    clock: () => Date.parse('2026-12-14T05:46:30.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return context.pass === 1
+        ? { ...replay.observedSolverShape }
+        : {
+            ...replay.observedSolverShape,
+            aE: 'twenty three centimetres per second',
+            bE: 'seven centimetres',
+            opE: 'accelerates by',
+            qE: 'What is the new speed?'
+          };
+    },
+    fetchImpl: async () => {
+      submissions += 1;
+      throw new Error('dimension-conflicting answers must never be submitted');
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_repeat_unit_conflict_different_ocr_spans',
+    challenge_text: replay.challengeText,
+    expires_at: '2026-12-14T05:51:00.000Z'
+  } } }, { actionId: replay.id + ':different-ocr-spans', kind: 'thread-participation' });
+
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.equal(passes.length, 2, 'the two independent readers are enough to confirm the same dimensional conflict');
+  assert.equal(submissions, 0);
+});
+
 test('does not inherit the speed numerator when the same numeric distance appears twice', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-delta-20261214-0545');
   assert.ok(replay);
