@@ -100,13 +100,15 @@ function sourceAlignedPost(input, variation = 1) {
 
 function sourceAlignedComment(input, base = '') {
   const anchors = sourceAnchors(input);
-  const anchorPhrase = anchors.length > 1
-    ? `"${anchors[0]}" and "${anchors[1]}"`
-    : `"${anchors[0]}"`;
-  const opening = String(base ?? '').replace(/[.!?]+$/u, '').trim();
-  return opening
-    ? `${opening}; ${anchorPhrase} are the source clues, mate.`
-    : `Fair play, ${anchorPhrase} are the source clues; what would you check next, mate?`;
+  const anchor = anchors[0];
+  const variation = Math.abs(String(base).length) % 4;
+  const options = [
+    `That "${anchor}" needs a proper check; otherwise the daft bit marks its own homework, mate.`,
+    `Blimey, test "${anchor}" first; the suspect should not be writing its own report.`,
+    `I'd check "${anchor}" twice; even a dodgy claim deserves an independent referee.`,
+    `Fair point on "${anchor}": show the evidence, or the daft bit wins by default.`
+  ];
+  return options[variation];
 }
 
 function measuredNeurons(input, model) {
@@ -458,7 +460,9 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
   const heldWithoutInference = attempts
     .map((result, index) => ({ result, index }))
-    .filter(({ result }) => result.reservationDiagnostics?.providerInvoked === false);
+    .filter(({ result }) =>
+      result.reservationDiagnostics?.providerInvoked === false ||
+      result.reason === 'ai-daily-neuron-quota-exhausted');
   assert.ok(heldWithoutInference.length > 0, 'the exhausted working allowance must hold later drafts before inference');
   for (const { index } of heldWithoutInference) {
     assert.equal(writerCallsAfterAttempt[index], index === 0 ? 0 : writerCallsAfterAttempt[index - 1],
