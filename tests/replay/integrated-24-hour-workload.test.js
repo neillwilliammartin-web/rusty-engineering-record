@@ -189,7 +189,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const fixturePayload = getFixtureUserPayload(input);
       const isNotificationDraft = fixturePayload.purpose === 'notification-reply' ||
         /"purpose"\s*:\s*"notification-reply"/iu.test(allPromptText) ||
-        (typeof fixturePayload.subject === 'string' && /^Reply to /iu.test(fixturePayload.subject));
+        (typeof fixturePayload.subject === 'string' && /^Reply to /iu.test(fixturePayload.subject)) ||
+        notificationSourceTexts.some(source => JSON.stringify(input ?? {}).includes(source));
       const serializedPrompt = `${allPromptText}\\n${JSON.stringify(input ?? {})}`;
       const matchedSourceIndex = notificationSourceTexts.findIndex(source => serializedPrompt.includes(source));
 
