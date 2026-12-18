@@ -111,13 +111,13 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           lastApprovedPostPrompt = { sourceText: approvedSourceText };
           postDraft += 1;
           const approvedSource = JSON.parse(approvedSourceText);
-          const stopwords = new Set(['that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'the', 'and', 'for', 'before']);
+          const stopwords = new Set(['a', 'an', 'the', 'it', 'its', 'has', 'have', 'had', 'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your', 'their', 'and', 'for', 'before', 'every', 'one', 'step', 'become', 'becomes', 'resisted', 'any', 'not', 'by', 'of']);
           const premiseWords = String(approvedSource.ideaPremise ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
           const seedWords = String(approvedSource.ideaSeed ?? '').match(/[\\p{L}][\\p{L}’'-]{3,}/gu) ?? [];
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
-          const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).slice(-2).join(' ');
+          const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           return {
-            response: `Check the ${premiseDetail} first; otherwise, the ${seedDetail} files a formal complaint before tea.`,
+            response: `The ${premiseDetail} filed a formal complaint; check ${seedDetail} before tea, mate.`,
             usage: { neurons: 12 }
           };
         }
