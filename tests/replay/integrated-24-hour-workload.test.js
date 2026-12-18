@@ -35,7 +35,10 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
 function makeFullDaySourceAlignedComment(input, variation = 0) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
   const payload = JSON.parse(userMessage?.content ?? '{}');
-  const sourceParts = Object.values(payload)
+  // Draft only from the current thread evidence. Subject labels and other
+  // prompt metadata are not evidence about the post and must never become
+  // anchors in the synthetic writer response.
+  const sourceParts = [payload.sourceText, payload.discussionContext]
     .filter(value => typeof value === 'string' && value.trim())
     .map(value => {
       try {
@@ -43,7 +46,7 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
         if (parsed && typeof parsed === 'object') {
           return Object.values(parsed).filter(item => typeof item === 'string').join(' ');
         }
-      } catch { /* ordinary text is already source evidence */ }
+      } catch { /* ordinary thread text is already source evidence */ }
       return value;
     });
   const source = sourceParts.join(' ');
