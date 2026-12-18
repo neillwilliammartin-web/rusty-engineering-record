@@ -2816,3 +2816,5 @@ test('compact initial-discussion repair reaches inference with exact source insi
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, calls.length);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, calls.length);
 });
+
+// The compact discussion repair regression above protects the exact thread source budget.
