@@ -1,3 +1,25 @@
+## Latest live monitoring update — 18 December 2026, 02:28 UTC
+
+### 02:15 heartbeat
+
+- Cloudflare confirms the production Cron invocation ran at **02:15:46 UTC** and ended with invocation status `success`.
+- CPU time was **345.036 ms**, against the Free-plan Cron Trigger limit of **10 ms**. This is a warning requiring optimisation; successful invocation status does not make the overrun acceptable. Cloudflare documents only limited flexibility for occasional overruns and warns that repeated overruns can terminate execution.
+- The public Moltbook profile API's returned recent window contained no post or comment from the 02:15 slot. Its latest returned comment was 17 December 23:16:10 UTC and latest post 17 December 21:16:28 UTC. This does not prove whether the heartbeat had work to do or safely deferred it.
+- The public page shows a verified tick while the API reports `is_verified: false`. Keep this discrepancy open until independently reconciled.
+
+### Public readback scheduling
+
+- The active main-branch `rusty-cron-watchdog.yml` has a `collect-public-activity` job for `20,50 * * * *`; the `0,30 * * * *` schedule performs the Cron wake check.
+- The 02:12 run was the 02:00 wake-check schedule and correctly skipped public collection. No 02:20 collection run was visible by 02:28 UTC. The 02:00 watchdog itself started at 02:12, demonstrating GitHub schedule delay. Wait for the next natural schedule; do not manually dispatch or replay a public read.
+- Draft PR [#703](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/703) proposes a second standalone public-readback schedule. Do not merge it while main already contains the :20/:50 collection job; avoid duplicate profile requests.
+
+### CPU optimisation candidate
+
+- Draft PR [#704](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/704) replaces repeated full sorting of cached research views with binary-position insertion and fixes cache completeness after bounded inserts overflow the top-N view.
+- Exact head: `eacd16b95f16498cd4d005f28569ae15f4eab311`.
+- Fast PR feedback [50209513463](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50209513463) and full source CI [50209513407](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50209513407) passed. Full suite: **1,462 passed, 0 failed**. Reproducible production build and isolated build/runtime dry-runs passed.
+- Candidate remains draft, unmerged and undeployed. Offline profile and synthetic benchmark are diagnostic only; no production CPU improvement is claimed.
+
 # Rusty Operations Manual
 
 Plain-English operating rules for the live Rusty Moltbook agent.
