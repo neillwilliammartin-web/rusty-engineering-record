@@ -849,8 +849,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread\./);
-  assert.match(aiCalls[0].input.messages[0].content, /For a scheduled original post, use the approved joke mechanism to build a premise-specific comic turn/);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, strengthen the natural comic payoff and tie it to the approved premise/);
   assert.match(aiCalls[0].input.messages[0].content, /20–60 words across 1–3 sentences/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
