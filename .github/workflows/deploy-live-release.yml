@@ -239,7 +239,7 @@ jobs:
       - name: Dry-run upload of the exact prebuilt candidate without re-bundling
         run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc --dry-run
 
-      - name: Confirm the Worker release does not apply or depend on a pending D1 backfill
+      - name: Confirm the Worker release excludes historical D1 migration files
         shell: bash
         run: |
           set -euo pipefail
@@ -250,10 +250,9 @@ jobs:
             exit 0
           fi
 
-          # PR #340 reviewed this historical-only backfill, but it remains unapplied.
-          # It is deliberately excluded from the Worker release: no runtime code reads
-          # the table, the immutable Worker artifact contains only index.js and its map,
-          # and this workflow never applies D1 migrations.
+          # Migration 0006 was separately applied and recorded on 16 December 2026.
+          # Its historical source remains tracked, but is excluded from the Worker
+          # artifact and unused by runtime code. This workflow never applies D1 migrations.
           expected_path="migrations/0006_error_event_classifications.sql"
           expected_blob="0984559163ba6be967b5f88139769c9a6cd9ffd4"
           if [[ "$migration_paths" != "$expected_path" ]]; then
@@ -263,14 +262,14 @@ jobs:
           fi
           actual_blob="$(git rev-parse "HEAD:$expected_path")"
           if [[ "$actual_blob" != "$expected_blob" ]]; then
-            echo "::error::The pending historical migration differs from the exact reviewed PR #340 file."
+            echo "::error::The historical migration source differs from the exact reviewed PR #340 file."
             exit 1
           fi
           if grep -R -n --exclude='*.test.js' 'rusty_error_classifications' src/; then
             echo "::error::Runtime source now depends on the pending historical classification table."
             exit 1
           fi
-          echo "PR #340 historical backfill is unchanged, excluded from the Worker bundle, and unused by runtime source. It remains unapplied for separate migration review; production D1 is not modified by this release."
+          echo "Migration 0006 is already applied and recorded separately; its historical source is excluded from the Worker bundle and unused by runtime. This release makes no production D1 changes."
 
       - name: Confirm production D1 is not modified by this Worker release
         run: |
