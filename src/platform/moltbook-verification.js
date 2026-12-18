@@ -2726,7 +2726,8 @@ export function createMoltbookVerificationHandler({
       const verificationAttempts = attempts.map(item => item);
       const safeAmbiguityReasons = new Set([
         'force-direction-ambiguous',
-        'multiple-or-conflicting-operation-cues'
+        'multiple-or-conflicting-operation-cues',
+        'operand-dimensions-conflict'
       ]);
       const ineligibleChallengeReasons = new Set([
         'challenge-object-missing',
