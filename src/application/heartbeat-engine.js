@@ -15,7 +15,7 @@ import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingEx
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
-import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
+import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, notificationReplyActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const POST_COOLDOWN_MS = 30 * 60_000;
 // Allow one bounded catch-up after the technical retry cooldown. This must
@@ -1201,7 +1201,22 @@ export async function runHeartbeat(input, ports) {
     );
     // Other saved-intent recovery remains behind fresh public work.
     const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
-    return sortWorkByPriority(fresh.length ? fresh : withoutThreadRecovery)[0] ?? null;
+    const ordered = sortWorkByPriority(fresh.length ? fresh : withoutThreadRecovery);
+    const pendingNotification = ordered.find(candidate => candidate.kind === 'notification-reply');
+    const pendingOtherComment = ordered.some(candidate =>
+      candidate.kind === 'ordinary-comment' || candidate.kind === 'thread-participation'
+    );
+    // Keep the public-action cap shared, but do not let a continuous stream of
+    // higher-priority discussion jobs starve the protected notification lane.
+    // After one non-notification comment in this logical heartbeat, give one
+    // due notification reply its turn; then ordinary work may take the third slot.
+    if (pendingNotification && pendingOtherComment) {
+      const notificationCount = notificationReplyActionsUsed(input.heartbeatState, logicalHeartbeatId);
+      const totalCommentCount = commentActionsUsed(input.heartbeatState, logicalHeartbeatId);
+      const otherCommentCount = Math.max(0, totalCommentCount - notificationCount);
+      if (otherCommentCount > notificationCount) return pendingNotification;
+    }
+    return ordered[0] ?? null;
   };
   const refreshOpenJobs = async () => {
     if (typeof ports.storage.listOpenJobs !== 'function') return;
