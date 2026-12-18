@@ -96,6 +96,53 @@ test('normalizes only the observed OCR forms twoo and neewtons while retaining f
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
+test('adds two distinct claw force magnitudes for a scalar total, but still holds directionless net force', async () => {
+  const challengeText = 'A] Lo.BsT eR s] ClAw^ FoRcE| Is FoRtY fIvE NeWtOnS, Um~ AnD ThE OtHeR ClAw-HaS TwEnTy ThReE NeWtOnS; WhAt Is ThE ToTaL FoRcE?';
+  const interpretation = {
+    operandA: 45, operandB: 23, operator: '+', confidence: 0.99,
+    aE: 'forty five newtons', bE: 'twenty three newtons',
+    opE: 'the other claw has', qE: 'what is the total force'
+  };
+  const submissions = [];
+  let solverCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-two-claw-scalar-total',
+    clock: () => Date.parse('2026-12-18T18:48:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'live-two-claw-scalar-total' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_two_claw_scalar_total',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T19:00:00.000Z'
+  } } }, { actionId: 'live-two-claw-scalar-total', kind: 'notification-reply' });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(solverCalls, 2);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_live_two_claw_scalar_total', answer: '68.00' }]);
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+
+  const netChallenge = challengeText.replace('ThE ToTaL FoRcE?', 'ThE NeT FoRcE?');
+  const netInterpretation = { ...interpretation, qE: 'what is the net force' };
+  let netSubmissions = 0;
+  const netHandler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-two-claw-net-force-hold',
+    clock: () => Date.parse('2026-12-18T18:48:00.000Z'),
+    solveChallenge: async () => netInterpretation,
+    fetchImpl: async () => { netSubmissions += 1; throw new Error('directionless net force must never be submitted'); }
+  });
+  const held = await netHandler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_two_claw_net_force_hold',
+    challenge_text: netChallenge,
+    expires_at: '2026-12-18T19:00:00.000Z'
+  } } }, { actionId: 'live-two-claw-net-force-hold', kind: 'notification-reply' });
+  assert.equal(held.status, 'quarantined', JSON.stringify(held.verificationAttempts));
+  assert.equal(netSubmissions, 0);
+  assert.ok(held.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
+});
+
 test('recovers the live OCR single-claw force increase from source even when GPT-OSS returns error-shaped fields', async () => {
   const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const passes = [];
