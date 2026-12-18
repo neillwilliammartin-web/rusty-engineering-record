@@ -1718,7 +1718,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         instructionLimit: inputLimit <= 1_500 ? 72 : 220,
         feedbackLimit: inputLimit <= 1_500 ? 80 : 180,
         feedbackItems: inputLimit <= 1_500 ? 2 : 3,
-        preserveFeedback: true, preserveHistory: false,
+        preserveFeedback: true, preserveHistory: true,
         compactHistory: true,
         compactNotificationPrompt: true
       });
