@@ -71,7 +71,7 @@ Each error includes observed evidence and a safe next step. An unavailable endpo
 - One public GET per scheduled run; strict eight-second timeout; no retries.
 - Bounded parsing and history: 100 items per content type per response; 500 checkpoint records.
 - Artifact retention: one day. Each run creates a full JSON report and readable Actions summary.
-- Pull-request and manual workflow_dispatch runs execute offline fixtures only. Only scheduled runs make public Moltbook GET requests.
+- Pull-request and manual workflow_dispatch runs execute offline fixtures only. Scheduled runs and automatic workflow_run follow-ups after a scheduled Cron watchdog completion make public Moltbook GET requests.
 - No paid services, larger runners, external database, browser service, secrets or production instrumentation.
 - Reports state coverage limits and blind spots: private inbox, unpublished drafts, model reasoning, internal holds and exact AI consumption.
 
@@ -95,4 +95,4 @@ The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f
 - Offline tests passed 15/15 in [run 50188825887](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188825887).
 - The schedule is :00, :15, :20, :30, :45 and :50 UTC. :20/:50 are the post-slot readbacks for the :15/:45 heartbeats.
 - The first scheduled live public GET has not yet been confirmed. Do not claim the endpoint/schema is working until a scheduled run reports its actual HTTP status and content coverage.
-- Pull-request and manually dispatched runs remain offline-fixture-only. Only scheduled runs contact Moltbook, using one unauthenticated GET with no retries or writes.
+- Pull-request and manually dispatched runs remain offline-fixture-only. Scheduled runs and automatic workflow_run follow-ups after a scheduled Cron watchdog completion contact Moltbook, each using one unauthenticated GET with no retries or writes.
