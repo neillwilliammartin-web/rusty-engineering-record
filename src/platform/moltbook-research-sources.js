@@ -152,15 +152,8 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
     return { available: false, reason: 'thread-readback-shape-unavailable' };
   }
   const topLevel = [...firstPageComments];
-  const firstHasMore = firstRoot?.has_more === true || firstRoot?.hasMore === true;
-  const cursor = firstRoot?.next_cursor ?? firstRoot?.nextCursor ?? null;
-  if (commentsSource === 'authenticated-thread-comments' && firstHasMore &&
-      typeof cursor === 'string' && cursor) {
-    const response = await client.getPostComments(postId, { sort: 'new', limit: 100, cursor });
-    const root = response?.data ?? response;
-    const pageComments = root?.comments ?? root?.data?.comments;
-    if (Array.isArray(pageComments)) topLevel.push(...pageComments);
-  }
+  // Only the newest page is needed for candidate selection. Older cursor pages
+  // are deliberately deferred so this path remains exactly one subrequest.
   const flattened = [];
   const stack = topLevel.map(comment => ({ comment, parentId: null }));
   const seen = new Set();
