@@ -2051,7 +2051,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(readerValueAndWit, /Make the useful point explicit/u);
+  assert.match(readerValueAndWit, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/u);
   assert.match(readerValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
@@ -2062,7 +2062,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(personalityReaderValueAndWit, /natural East End idiom and rhythm, with natural contractions/u);
-  assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
+  assert.match(personalityReaderValueAndWit, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/u);
   assert.match(personalityReaderValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
