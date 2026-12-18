@@ -619,6 +619,33 @@ test('adds two separately measured claw forces only for an explicit scalar total
   assert.equal(submissions, 1);
 });
 
+test('recognises plus between claw-force units when OCR fragments both number words', async () => {
+  const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe?';
+  const interpretation = {
+    operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
+    aE: 'tHiRr T yY t wOo nEe-UtOnS', bE: 'FoUrT EeN nOoTOnS',
+    opE: 'total', qE: 'hOw^ mUcH ToTaL fOrCe?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-ocr-plus',
+    clock: () => Date.parse('2026-12-18T20:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '46.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claw-ocr-plus' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_ocr_plus',
+    challenge_text: challengeText,
+    expires_at: '2026-12-18T20:05:00.000Z'
+  } } }, { actionId: 'two-claw-ocr-plus', kind: 'notification-reply' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions, 1);
+});
+
 test('keeps directionless net-force wording held even when an explicit plus cue is present', async () => {
   const challengeText = 'A lobster conflict: one claw pushes with 25 newtons, the other with 35 newtons + what is the net force?';
   let solverCalls = 0;
