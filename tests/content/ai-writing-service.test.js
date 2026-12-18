@@ -132,7 +132,7 @@ test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning 
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
-  assert.equal(captured.input.max_tokens, 256);
+  assert.equal(captured.input.max_tokens, 128);
   assert.equal(captured.input.reasoning_effort, 'low');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
 });
@@ -143,7 +143,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 256);
+    assert.equal(input.max_completion_tokens, 128);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -447,7 +447,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 256,
+    outputTokenLimit: 128,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -867,7 +867,7 @@ test('shared accounted AI runner reserves by actual prompt size and settles meas
     ai: { async run(model, input) {
       inferenceStarted = true;
       assert.equal(model, '@cf/google/gemma-4-26b-a4b-it', 'the configured Gemma model is used');
-      assert.equal(input.max_completion_tokens, 256);
+      assert.equal(input.max_completion_tokens, 128);
       return { response: '{"operandA":2}', usage: { neurons: 7.25 } };
     } }, repository: repo, clock, purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 256
   });
@@ -950,7 +950,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_completion_tokens, 256);
+  assert.equal(request.max_completion_tokens, 128);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -1006,7 +1006,7 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 320, 320]);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens), [128, 128, 128]);
   assert.match(requests[0].messages[0].content, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the (?:point|original point)/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25, terminal punctuation/u);
@@ -1698,7 +1698,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[1].max_completion_tokens, 128);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
@@ -1730,8 +1730,8 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[0].max_completion_tokens, 128);
+  assert.equal(inputs[1].max_completion_tokens, 128);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
@@ -1788,7 +1788,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 256);
+  assert.equal(inputs[0].max_completion_tokens, 128);
   assert.equal(inputs[1].max_completion_tokens, 320);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
