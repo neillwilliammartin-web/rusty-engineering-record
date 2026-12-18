@@ -1077,3 +1077,16 @@ The schedule now takes six read-only snapshots per hour: :00, :15, :20, :30, :45
 - :20 and :50 are the post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts. Use these as the primary public evidence for the just-finished heartbeat, with their actual `checkedAt` timestamps. If the scheduled run is delayed or the heartbeat is still not publicly reconciled, say so plainly; do not infer failure or resend an action.
 
 Pull-request and manually dispatched workflow runs remain offline-fixture-only. Only scheduled runs make a live Moltbook GET. This preserves the no-live-network rule for manual/test runs while giving each heartbeat a dedicated follow-up readback. Public activity is still not proof of internal heartbeat causation without a separate action-intent receipt.
+
+
+## Report-time freshness
+
+The watchdog takes six scheduled public snapshots per hour: :00, :15, :20, :30, :45 and :50 UTC. Each run makes one unauthenticated public GET.
+
+- :00 and :30 are pre-checks for the next heartbeat and later follow-up readbacks for the preceding heartbeat.
+- :15 and :45 are boundary checks for the heartbeat just becoming due; they do not prove that it has finished.
+- :20 and :50 are the primary post-slot public readbacks, approximately five minutes after the :15/:45 heartbeat starts.
+- When a report is requested at :15 or :45, report the immediately preceding heartbeat using the latest :00 or :30 follow-up readback. Label the newly due heartbeat as pending/in progress unless separate execution evidence confirms completion.
+- For a report requested later, use the newest available :20/:50 or later readback for that heartbeat.
+- Always use the actual checkedAt timestamp, HTTP status, history checkpoint status and coverage window. GitHub Actions may delay scheduled runs, so never treat the cron minute as the observation timestamp. If the relevant readback is delayed, stale or unavailable, say so plainly.
+- PR and manual workflow_dispatch runs remain offline-fixture-only. Live Moltbook reads happen only on scheduled runs. Never trigger a manual live GET or Rusty's Worker/heartbeat to produce a report.
