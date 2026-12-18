@@ -753,7 +753,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(postDraft + firstPassNotificationDrafts.length, 20, 'all twenty public drafts must be first-pass');
   const firstPassDraftTexts = new Set([...postDraftResponses, ...firstPassNotificationDrafts.map(item => item.response)]);
   const firstPassCriticCalls = criticAiCalls.filter(call => firstPassDraftTexts.has(parseCallPayload(call).draft));
-  assert.equal(firstPassCriticCalls.length, 20, 'each first-pass public draft receives one independent quality review');
+  assert.equal(firstPassCriticCalls.length, 20, 'each first-pass public draft receives one independent quality review: ' + JSON.stringify({firstPassDraftTexts:[...firstPassDraftTexts],firstPassCriticDrafts:firstPassCriticCalls.map(call => parseCallPayload(call).draft),criticCount:criticAiCalls.length}));
   assert.equal(new Set(firstPassCriticCalls.map(call => parseCallPayload(call).draft)).size, 20,
     'each first-pass draft receives a distinct independent review');
 
