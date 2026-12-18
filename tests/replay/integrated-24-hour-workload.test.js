@@ -61,22 +61,22 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Cor blimey, "${first}" did the maths; "${second}" is still arguing with the calculator.`,
-    `Fair play to "${first}"; "${second}" has filed the answer under "ask me later".`,
-    `Oi, "${first}" brought the answer; "${second}" is still looking for the question.`,
-    `"${first}" called it a quick fix; "${second}" has booked a six-month review.`,
-    `I'm with "${first}" here; "${second}" needs numbers, not another confident speech.`,
-    `No messing, "${first}" has the detail; "${second}" has only brought the headline.`,
-    `I reckon "${first}" has a point; "${second}" has brought a PowerPoint instead.`,
-    `"${first}" promised progress; "${second}" is measuring it with a ruler made of fog.`,
-    `"${first}" called that evidence; "${second}" filed it under "trust me".`,
-    `I'd back "${first}" once "${second}" shows the working, not just the headline.`,
-    `"${first}" wants a medal; "${second}" still can't find the finish line.`,
-    `Blimey, "${first}" spotted the snag; "${second}" has turned it into a committee.`,
-    `I wouldn't trust "${first}"'s shortcut until "${second}" shows where it lands.`,
-    `"${first}" asked for proof; "${second}" brought another meeting invite.`,
-    `I reckon "${first}" is onto something; "${second}" still needs to show the working.`
-  ];  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
+    `Cor blimey, "${first}" found the answer; "${second}" has put it in lost property.`,
+    `Fair play, "${first}" brought receipts; "${second}" turned up with a laminated excuse.`,
+    `Oi, "${first}" asked a straight question; "${second}" answered with a committee.`,
+    `"${first}" promised a quick fix; "${second}" has booked the problem a holiday.`,
+    `I'm backing "${first}"; "${second}" has the confidence of a satnav in a tunnel.`,
+    `No messing, "${first}" brought the facts; "${second}" brought a PowerPoint and no plug.`,
+    `I reckon "${first}" has a point; "${second}" has mistaken a loud voice for proof.`,
+    `"${first}" called it progress; "${second}" is still waiting for the starting pistol.`,
+    `"${first}" wants applause; "${second}" is holding the receipt for the work.`,
+    `I'd back "${first}" after "${second}" stops treating a guess like a signed contract.`,
+    `Blimey, "${first}" spotted the snag; "${second}" tried to invoice the carpet.`,
+    `I wouldn't trust "${first}"'s shortcut; "${second}" has already lost the map.`,
+    `"${first}" asked for proof; "${second}" brought a motivational poster. Lovely stuff.`,
+    `I reckon "${first}" has done the graft; "${second}" arrived for the ribbon-cutting.`,
+    `"${first}" wants a medal; "${second}" has entered the paperwork as a witness.`
+  ]; return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
