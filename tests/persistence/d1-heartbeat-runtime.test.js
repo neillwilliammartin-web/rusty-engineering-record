@@ -1492,6 +1492,11 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('scheduled-comment');
+  platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: true,
+    remoteId: submission.remoteId, verificationStatus: 'verified',
+    evidence: 'public-comment-visible-with-green-verified-badge'
+  });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   await runtime.repository.saveJob(createJob({
     id: 'scheduled-comment', idempotencyKey: 'scheduled-comment-key', priority: 1,
@@ -1509,6 +1514,64 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   assert.equal(report.events.filter((event) => event.type === 'public-action-confirmed').length, 1);
 });
 
+
+test('visible-but-unverified post evidence is carried into the persisted heartbeat event and counts', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-18T18:15:00.000Z');
+  const platform = createFakePlatform();
+  platform.submit = async () => ({
+    accepted: true,
+    status: 201,
+    remoteId: 'visible-unverified-post-id',
+    submittedAt: clock.now(),
+    verificationRequired: true,
+    verificationStatus: 'quarantined',
+    verified: false,
+    verificationReason: 'force-direction-ambiguous',
+    verificationAttemptCount: 0
+  });
+  platform.readPublic = async () => ({
+    available: true,
+    visible: true,
+    verified: false,
+    remoteId: 'visible-unverified-post-id',
+    verificationStatus: 'pending',
+    profileListed: false,
+    profileVerificationStatus: 'unknown',
+    apiVerificationStatus: 'pending',
+    readbackSource: 'authenticated-individual-post-api',
+    evidence: 'individual-post-visible-but-verification-pending'
+  });
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
+  await runtime.repository.saveJob(createJob({
+    id: 'visible-unverified-post-job',
+    idempotencyKey: 'visible-unverified-post-key',
+    priority: 1,
+    reason: 'post challenge is pending',
+    kind: 'post',
+    sourceId: '2026-12-18:everyday-verdict',
+    payload: { postSlotKey: '2026-12-18:everyday-verdict', text: 'A visible post whose challenge is pending.' },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  }));
+
+  const result = await runtime.runScheduledStep({ runId: 'visible-unverified-post-worker' });
+  const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
+  const actionEvent = report.events.find(event => event.type === 'public-action-held');
+
+  assert.ok(actionEvent);
+  assert.equal(actionEvent.details.confirmed, false);
+  assert.equal(actionEvent.details.visible, true);
+  assert.equal(actionEvent.details.resolution, 'uncertain');
+  assert.equal(actionEvent.details.publicReadbackVisible, true);
+  assert.equal(actionEvent.details.publicReadbackStatus, 'visible-unverified');
+  assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
+  assert.equal(report.report.counts.postsVisible, 1);
+  assert.equal(report.report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.report.counts.postsVerified, 0);
+  assert.equal(report.report.counts.verificationChallengeFailures, 1);
+  assert.equal(report.report.outcome, 'FAIL');
+});
 
 test('a deferred post with a future retry time is not reported as due work', async () => {
   const db = createD1();
@@ -1544,6 +1607,11 @@ test('runtime automatically records each step in one logical heartbeat report ac
   const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('comment-one', 'comment-two');
+  platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: true,
+    remoteId: submission.remoteId, verificationStatus: 'verified',
+    evidence: 'public-comment-visible-with-green-verified-badge'
+  });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   for (const [id, priority] of [['comment-one', 1], ['comment-two', 2]]) {
     await runtime.repository.saveJob(createJob({
@@ -1570,7 +1638,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
   assert.equal(second.status, 'processed');
   assert.equal(second.heartbeatReport.status, 'completed');
   assert.match(second.heartbeatReport.text, /public actions visible: 2/i);
-  assert.match(second.heartbeatReport.text, /public actions confirmed: 0/i);
+  assert.match(second.heartbeatReport.text, /public actions confirmed: 2/i);
   assert.match(second.heartbeatReport.text, /worker-run-one/);
   assert.match(second.heartbeatReport.text, /worker-run-two/);
 
@@ -1587,6 +1655,11 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   const clock = createFakeClock('2026-12-07T16:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('notification-reply:comment-99');
+  platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: true,
+    remoteId: submission.remoteId, verificationStatus: 'verified',
+    evidence: 'public-notification-reply-visible-with-green-verified-badge'
+  });
   const runtime = createD1HeartbeatRuntime({
     db, limits: limits(), clock, platform,
     notifications: null
@@ -1644,10 +1717,16 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), true);
 });
 
-test('a notification is not acknowledged when the real-shaped public reply readback is uncertain', async () => {
+test('a visible but unverified notification reply stays held and is not acknowledged', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T17:15:00.000Z');
   const platform = createFakePlatform();
+  platform.readPublic = async () => ({
+    available: true, visible: true, verified: false,
+    verificationStatus: 'quarantined',
+    remoteId: 'comment-77',
+    evidence: 'public-comment-visible-but-verification-pending'
+  });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   const notificationSync = createMoltbookNotificationSynchronizer({
     repository: runtime.repository,
@@ -1675,12 +1754,19 @@ test('a notification is not acknowledged when the real-shaped public reply readb
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
   assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'submission-accepted-verification-passed-readback-pending');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
   assert.equal(notification.replyJobId, 'notification-reply:comment-77');
   const events = await runtime.repository.listHeartbeatEvents('logical-notification-17-15');
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), false);
+  assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), false);
+  const actionEvent = events.find((event) => event.type === 'public-action-held');
+  assert.ok(actionEvent);
+  assert.equal(actionEvent.details.visible, true);
+  assert.equal(actionEvent.details.confirmed, false);
+  assert.equal(actionEvent.details.publicVerificationStatus, 'quarantined');
 });
 
 test('uncertain community reply is rechecked after restart without a second public submission', async () => {
