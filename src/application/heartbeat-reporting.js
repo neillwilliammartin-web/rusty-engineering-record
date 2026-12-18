@@ -445,14 +445,13 @@ export function buildHeartbeatReport({
     ...(cleanLine(resourceLockInput?.reason) ? { reason: cleanLine(resourceLockInput.reason) } : {})
   } : null;
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
-  const confirmedCommentCount = counts.commentsConfirmed + counts.notificationRepliesConfirmed;
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
     counts.errors > 0 || counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
-    (counts.verificationChallengeFailures > 0 && confirmedCommentCount === 0);
+    counts.verificationChallengeFailures > 0;
   const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
