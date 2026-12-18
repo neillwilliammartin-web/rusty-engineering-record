@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, formatSummary, isPublicReadbackDue, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
@@ -67,6 +67,16 @@ test('public read is one unauthenticated GET without credentials', async () => {
   assert.equal(calls, 1); assert.equal(report.status, 'passed');
   assert.equal(report.posts[0].content, 'First line\nSecond line'); assert.equal(report.comments[0].id, 'comment-1');
 });
+
+test('public readback fallback only repeats when the last public checkpoint is at least 20 minutes old', () => {
+  const now = Date.parse('2026-12-18T00:50:00.000Z');
+  assert.equal(isPublicReadbackDue({}, now), true);
+  assert.equal(isPublicReadbackDue({ checkedAt: 'invalid' }, now), true);
+  assert.equal(isPublicReadbackDue({ checkedAt: '2026-12-18T00:29:59.999Z' }, now), true);
+  assert.equal(isPublicReadbackDue({ checkedAt: '2026-12-18T00:30:00.000Z' }, now), true);
+  assert.equal(isPublicReadbackDue({ checkedAt: '2026-12-18T00:30:00.001Z' }, now), false);
+});
+
 test('HTTP 429 stops immediately with a dedicated rate-limit error', async () => {
   let calls = 0;
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => { calls += 1; return response({}, 429); } });
