@@ -1684,9 +1684,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactHistory: true,
         compactNotificationPrompt: true
       });
-      // Keep one recent accepted reply and the selected creative references.
-      // The source comment remains the factual authority; optional research,
-      // vocabulary and inspiration may be used only when directly relevant.
+      // Keep recent accepted material in the anti-repetition window. Notification
+      // replies need one compact fingerprint; ordinary community comments and
+      // follow-ups retain two full examples so an older accepted opening is not
+      // displaced by the latest draft.
+      compactBrief.recentHistory = selectRecentWritingHistory(
+        compactBriefSource.recentHistory,
+        purpose === 'notification-reply' ? 1 : 2
+      ).map(item => ({
+        text: briefText(item?.text, purpose === 'notification-reply' ? 48 : 160),
+        category: briefText(item?.category ?? item?.topicKey, 18),
+        jokeMechanism: briefText(item?.jokeMechanism, 20),
+        openingKey: briefText(item?.openingKey, 24)
+      }));
       compactBrief.successfulExamples = [];
     } else if (compactDiscussionPrompt) {
       const discussionBriefLimit = inputLimit <= 2_500 ? 480 : 900;
