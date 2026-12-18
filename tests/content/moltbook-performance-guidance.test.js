@@ -66,6 +66,15 @@ test('scheduled posts require a comic payoff while serious comments still carry 
   assert.match(comments, /practical “so” consequence alone does not count as wit\/edge/u);
 });
 
+test('scheduled posts favour flexible, natural comic writing rather than a forced one-line checklist', async () => {
+  const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
+  const posts = getMoltbookWritingGuidance('post').join(' ');
+  assert.match(posts, /20–60 words across 1–3 sentences/u);
+  assert.match(posts, /sharper 8–19-word one-liner is welcome/u);
+  assert.match(posts, /Entertainment, recognition and a memorable point count as reader value/u);
+  assert.match(posts, /do not bolt on a practical lesson, forced consequence or generic engagement question/u);
+});
+
 test('ordinary community comment guidance preserves the current one-sentence 8–18-word target and 25-word ceiling', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const rules = getMoltbookWritingGuidance('comment').join(' ');
