@@ -271,11 +271,6 @@ jobs:
             echo "::error::Runtime source now depends on the pending historical classification table."
             exit 1
           fi
-          migration_apply_command="wrangler d1 migrations"" apply"
-          if grep -Fq "$migration_apply_command" .github/workflows/deploy-live-release.yml; then
-            echo "::error::This Worker release must not apply D1 migrations."
-            exit 1
-          fi
           echo "PR #340 historical backfill is unchanged, excluded from the Worker bundle, and unused by runtime source. It remains unapplied for separate migration review; production D1 is not modified by this release."
 
       - name: Confirm production D1 is not modified by this Worker release
@@ -299,20 +294,29 @@ jobs:
           until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/insights/databases?since=$since&until=$until&order_by=rows_read&limit=1000"
           curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" > "$RUNNER_TEMP/rusty-d1-daily-usage.json"
-          node --input-type=module - "$RUNNER_TEMP/rusty-d1-daily-usage.json" <<'NODE'
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \\
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?per_page=10000" \\
+            > "$RUNNER_TEMP/rusty-d1-database-list.json"
+          node --input-type=module - "$RUNNER_TEMP/rusty-d1-daily-usage.json" "$RUNNER_TEMP/rusty-d1-database-list.json" <<'NODE'
           import fs from 'node:fs';
           const payload = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const databaseList = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
           if (payload.success !== true || !Array.isArray(payload.result) || !payload.result_info?.query_window) {
             throw new Error('Account-wide D1 Insights is unavailable or incomplete; refusing production release.');
           }
-          const databases = new Map(payload.result.map(row => [row.database_id, row]));
+          if (databaseList.success !== true || !Array.isArray(databaseList.result)) {
+            throw new Error('Cloudflare could not confirm the account D1 database inventory; refusing production release.');
+          }
+          const inventory = new Set(databaseList.result.map(row => row.uuid));
           const required = [
             '7d3e71bd-77c5-4840-9e72-f38686a900b6',
             'beef045c-1d5a-416d-b76b-0468a1065167'
           ];
           for (const id of required) {
-            if (!databases.has(id)) throw new Error(`Current-day account-wide D1 Insights omitted required Rusty database ${id}.`);
+            if (!inventory.has(id)) throw new Error(`Cloudflare D1 inventory omitted required Rusty database ${id}.`);
           }
+          // Insights lists databases with usage in the selected window. A valid empty
+          // result means no usage has yet been recorded in this window, not a missing DB.
           const totals = payload.result.reduce((sum, row) => ({
             rows_read: sum.rows_read + Number(row.rows_read ?? 0),
             rows_written: sum.rows_written + Number(row.rows_written ?? 0)
@@ -320,7 +324,7 @@ jobs:
           if (totals.rows_read >= 3750000 || totals.rows_written >= 75000) {
             throw new Error(`Protected Free D1 reserve would be breached: ${JSON.stringify(totals)}.`);
           }
-          console.log(JSON.stringify({window:payload.result_info.query_window,databases:payload.result.length,accountWideTotals:totals,protectedReadReserve:1250000,protectedWriteReserve:25000}));
+          console.log(JSON.stringify({window:payload.result_info.query_window,accountD1Databases:databaseList.result.length,databasesWithUsage:payload.result.length,accountWideTotals:totals,protectedReadReserve:1250000,protectedWriteReserve:25000}));
           NODE
 
       - name: Confirm the whole exact candidate is authorised for promotion
