@@ -1288,13 +1288,13 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - The production-release trigger no longer runs for test-only changes. Source CI still runs for test changes; a test-only merge therefore does not create a needless Worker deployment. No new production deployment was made for PR #683 because it changes tests only.
 
 
-## 18 December 2026 — current public readback trigger (supersedes earlier six-snapshot design)
+## 18 December 2026 — public activity watchdog direct schedule
 
-The public activity watchdog no longer runs its own six-times-per-hour cron. Its live collection job is triggered by completion of the independent **Rusty independent Cron wake watchdog** on `main`, and only when that parent run's original event was `schedule`. This keeps PR/manual runs offline-only and avoids depending on a second GitHub schedule that was not firing.
+The public activity watchdog runs its own GitHub Actions schedule at `:20` and `:50` UTC (`20,50 * * * *`). Only a genuine `schedule` event runs the unauthenticated public profile/activity GET. Pull-request and manual-dispatch events run offline tests only. This is separate from the independent Cron wake watchdog, which checks Cloudflare scheduled invocations at :00/:30.
 
-Each completed scheduled Cron watchdog run triggers one unauthenticated public GET. Normally the parent :00/:30 checks occur 15 minutes after the preceding :45/:15 heartbeat, making the child readback the post-slot public evidence. GitHub can delay the parent; every report must use the child's actual `checkedAt` plus the parent's actual created time, conclusion and URL. At :15, use the newest completed readback after the preceding :45 heartbeat; at :45, use the newest after the preceding :15 heartbeat. If delayed or absent, mark the evidence stale/unavailable.
+Each scheduled public-readback run attempts to restore the previous successful run's compact state artifact. If lookup or restoration is unavailable, the report must say history is incomplete; it must not infer missing activity or claim complete coverage. The public GET uses no Moltbook credentials and performs no writes.
 
-The current workflow and parent-run metadata passed main source CI in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188). The first chained public GET remains pending. No Moltbook credentials or write actions are used.
+As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. The next expected snapshot was :50 UTC. Keep public-readback status stale/unavailable until a real scheduled run completes. Do not use manual dispatch to manufacture live evidence.
 
 
 ## 18 December 2026 — consolidated reliability release deployed (01:34 UTC)
