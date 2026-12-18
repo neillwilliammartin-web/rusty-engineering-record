@@ -395,7 +395,7 @@ const variedComments = [
   assert.equal(sharedParentBudget.used, expectedMeasured);
   assert.equal(sharedParentBudget.pending, 0);
   assert.ok(sharedParentBudget.used <= sharedParentBudget.dailyLimit, JSON.stringify(sharedParentBudget));
-  assert.equal(sharedParentBudget.workingLimit, 8_292, 'the selected specialist mix funds first drafts, repairs and the independent critic while protecting the remaining free allowance');
+  assert.equal(sharedParentBudget.workingLimit, 9_075, 'GPT-OSS high-value drafts and verification plus Gemma repairs and an independent critic fit the Free allowance');
   assert.equal(report.protectedReserve, 1_708, 'the remainder of the free account allowance stays protected');
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -549,7 +549,7 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 8292);
+  assert.equal(report.workingLimit, 9075);
   assert.equal(report.dailyLimit, 10_000);
   assert.equal(report.protectedReserve, 1708);
   assert.equal(report.pending, 0);
@@ -597,7 +597,7 @@ test('community work cannot consume the protected notification reserve and each 
   const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
   const nextDayWriterUsage = nextDayCalls.filter(call => !call.isCritic).reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 8292 - nextDayUsage);
+  assert.equal(report.remaining, 9075 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   communityWritingBudget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
