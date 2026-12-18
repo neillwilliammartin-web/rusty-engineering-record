@@ -90,8 +90,8 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
     : [];
   const reviewOptions = {
     recentTexts,
-    premise: String(payload.subject ?? '') + ' ' + String(payload.context ?? '') + ' ' + String(payload.sourceText ?? exactThreadSource),
-    seed: String(payload.sourceText ?? exactThreadSource),
+    premise: String(payload.subject ?? '') + ' ' + String(payload.context ?? '') + ' ' + String(payload.sourceText || exactThreadSource),
+    seed: String(payload.sourceText || exactThreadSource),
     requirePremiseAlignment: true,
     kind: 'comment'
   };
