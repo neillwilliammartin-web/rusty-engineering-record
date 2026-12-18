@@ -1080,20 +1080,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         };
         await repository.saveResearchRecord(candidateRecord);
         if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
-        // A discussion inspection needs two public reads (post plus comments).
-        // Its dedicated pool protects all three comment opportunities from RSS
-        // and optional research work.
+        // A discussion inspection reuses the fresh post from discovery and
+        // spends one dedicated read for current comments. RSS cannot consume it.
         const threadReadBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
           ? sources.getDiscussionThreadBudgetSnapshot()
           : typeof sources.getBudgetSnapshot === 'function'
             ? sources.getBudgetSnapshot() : null;
-        if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < 2) {
-          summary.warnings.push('discussion-thread-read-deferred-by-dedicated-budget');
+        if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < 1) {
+          summary.warnings.push('discussion-thread-comments-read-deferred-by-dedicated-budget');
           summary.initialThreadsDeferredForBudget = (summary.initialThreadsDeferredForBudget ?? 0) + 1;
           continue;
         }
         try {
-          const snapshot = await sources.getDiscussionThread(item.id);
+          const snapshot = await sources.getDiscussionThread(item.id, { post: item });
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
           const post = snapshot.post ?? {};
           const authorName = post.author_name ?? post.author?.name ?? item.authorName ?? '';
