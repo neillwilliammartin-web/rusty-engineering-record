@@ -1430,7 +1430,7 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units);
   const asksForProduct = source.includes('productof') ||
     /(?:multiply|multiplied|multiplication)/u.test(source);
-  const hasDirection = /(?:samedirection|oppositedirection|actinginthesamedirection|actinginoppositedirections)/u.test(source);
+  const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
   // Force × velocity is a directional (dot) product. Without an explicit
   // direction, its magnitude cannot be inferred safely; quarantine before
   // spending model calls rather than trying repeated repairs.
@@ -1895,12 +1895,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const forceVelocityOppositeDirection =
     /\bopposite(?:\s+to)?\s+(?:the\s+)?direction\s+of\s+(?:the\s+)?motion\b|\bopposite\s+direction\b|\bagainst\s+(?:the\s+)?motion\b|\bopposes?\s+(?:the\s+)?motion\b/iu
       .test(forceVelocityRawDirectionText) ||
-    /oppositedirection|oppositetothedirectionofmotion|oppositetothe(?:motion|velocity)|against(?:the)?motion|opposes?(?:the)?motion/u
+    /op+ositedirection|op+ositetothedirectionofmotion|op+ositetothe(?:motion|velocity)|against(?:the)?motion|op+oses?(?:the)?motion/u
       .test(forceVelocityDirectionText);
   const forceVelocitySameDirection = !forceVelocityOppositeDirection && (
     /\bsame\s+direction\b|\b(?:in|along)\s+the\s+direction\s+of\s+motion\b|\bparallel\s+to\s+(?:the\s+)?(?:motion|velocity)\b/iu
       .test(forceVelocityRawDirectionText) ||
-    /samedirection|(?:in|along)?thedirectionofmotion|parallelto(?:the)?(?:motion|velocity)/u
+    /samedirection|(?:in|along)?thedirectionofmotion|parallelto(?:the)?(?:motion|velocity)|paralelto(?:the)?(?:motion|velocity)/u
       .test(forceVelocityDirectionText)
   );
   const sourceSymbolOperators = ['+', '-', '*', '/'].filter(symbol =>
@@ -2289,6 +2289,8 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
   'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
+  'force-velocity-direction-unknown': 'Force multiplied by velocity is directional power: require explicit direction of force relative to motion; if the source does not establish it, hold and do not submit.',
+  'force-velocity-direction-opposed': 'The source says force opposes motion. Do not submit a positive power product or guess a sign; hold unless the challenge explicitly defines the signed convention.',
   'force-source-count-not-grounded': 'Multiply only when the source ties the same named entity to the force and counted group; count only source-shown objects sharing that entity and unit; otherwise hold.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check.',
