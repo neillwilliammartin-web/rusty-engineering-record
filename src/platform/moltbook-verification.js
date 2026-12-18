@@ -1903,9 +1903,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     return fail('force-source-count-not-grounded');
   }
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
-  // "Total force" is a source-grounded request for a resultant, but it
-  // does not establish vector direction. Recognise it as operation evidence
-  // so the dedicated direction guard below reports the correct safe hold.
+  // "Total force" is a source-grounded operation cue. The later force guard
+  // permits a scalar sum only when both operands share the same force unit and
+  // there is no multiplier, subtraction or opposing-force cue.
   const totalForceQuestion = value.operator === '+' && dimensionA === 'force' && dimensionB === 'force' &&
     operationCueMatches(/totalforce/u, rawEvidence.question) &&
     operationCueMatches(/totalforce/u, challengeText);
@@ -2856,7 +2856,7 @@ export function createMoltbookVerificationHandler({
           challengeSloFirstPass: challengeReliabilityClass === 'passed' && verificationAttempts.slice(0, 2).length === 2 && verificationAttempts.slice(0, 2).every(attempt => attempt.acceptedByLocalChecks === true),
           challengeSloRepairedPass: challengeReliabilityClass === 'passed' && verificationAttempts.some(attempt => attempt.pass > 2 && attempt.acceptedByLocalChecks === true),
           challengeSloTargetPercent: 100,
-          challengeSloVersion: 4,
+          challengeSloVersion: 5,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
