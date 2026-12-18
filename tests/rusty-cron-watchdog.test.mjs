@@ -21,7 +21,7 @@ const ENV = {
 
 function makeEvents(slots = getExpectedSlots(NOW)) {
   return slots.map(slot => ({
-    cpuTimeUs: 437664,
+    cpuTimeUs: 8_000,
     cron: RUSTY_CRON,
     datetime: new Date(slot + 47_000).toISOString(),
     environmentName: RUSTY_ENVIRONMENT,
@@ -88,6 +88,22 @@ test('all expected live scheduled invocations pass with their real scheduled-tim
   assert.equal(report.queryCost, 1066666);
   assert.equal(report.remainingQueryBudget, 947200008);
 });
+
+test('successful wakes above the Free CPU allowance remain successful but raise a rollover warning', () => {
+  const slots = getExpectedSlots(NOW, { count: 2 });
+  const events = makeEvents(slots).map(event => ({ ...event, cpuTimeUs: 437_664 }));
+  const report = classifyScheduledEvents(events, slots);
+
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'passed-with-warnings');
+  assert.equal(report.checks.every(check => check.status === 'success'), true);
+  assert.equal(report.checks[0].cpuTimeMs, 437.664);
+  assert.equal(report.checks[0].cpuBudgetStatus, 'above-free-plan-limit');
+  assert.equal(report.warnings.length, 2);
+  assert.equal(report.warnings[0].code, WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code);
+  assert.equal(report.warnings[0].freePlanLimitUs, 10_000);
+});
+
 
 test('a late-arriving invocation is matched by scheduled time, not mistaken for a missed wake', () => {
   const slots = getExpectedSlots(NOW, { count: 1 });
@@ -197,6 +213,35 @@ test('HTTP and network failures are reported separately from missing wake eviden
   });
   assert.equal(networkReport.errors[0].code, WATCHDOG_ERRORS.QUERY_UNAVAILABLE.code);
   assert.match(networkReport.errors[0].detail, /network down/u);
+});
+
+test('summary makes CPU rollover visible without turning a successful wake into a failure', () => {
+  const summary = formatSummary({
+    ok: true,
+    status: 'passed-with-warnings',
+    checkedAt: new Date(NOW).toISOString(),
+    message: 'All expected wakes were found, but CPU exceeded the Free-plan allowance.',
+    checks: [{
+      slot: '2026-12-17T23:15:00.000Z',
+      status: 'success',
+      actualDatetime: '2026-12-17T23:15:46.000Z',
+      invocationStatus: 'success',
+      cpuTimeMs: 437.664,
+      freePlanCpuLimitMs: 10
+    }],
+    warnings: [{
+      ...WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING,
+      slot: '2026-12-17T23:15:00.000Z',
+      cpuTimeMs: 437.664,
+      freePlanLimitUs: 10_000
+    }],
+    errors: []
+  });
+
+  assert.match(summary, /PASS WITH CPU WARNING/u);
+  assert.match(summary, /437\.664 ms/u);
+  assert.match(summary, /Free-plan Cron allowance: 10 ms/u);
+  assert.match(summary, /RST-WDG-005/u);
 });
 
 test('summary explains that a successful Cron wake does not prove internal heartbeat completion', () => {
