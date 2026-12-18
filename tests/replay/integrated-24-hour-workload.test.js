@@ -271,6 +271,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           now,
           workProfile,
           settings: researchSettings,
+          writing: { async draftComment() { return { accepted: false, reason: 'no-worthy-contribution' }; } },
           sources: {
             getBudgetSnapshot: () => ({ ...optional }),
             getDiscussionDiscoveryBudgetSnapshot: () => ({ ...discovery }),
