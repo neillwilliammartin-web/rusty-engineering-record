@@ -38,6 +38,9 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
     reasons.push('editorial-premise-alignment-below-minimum');
   }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('questionAlignment')) {
+    reasons.push('editorial-question-alignment-below-minimum');
+  }
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
     reasons.push('editorial-post-format-below-minimum');
   }
@@ -93,6 +96,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, use its approved joke mechanism to land a specific comic turn in the final clause: reversal, absurd escalation, mock authority, status inversion, personification or dry understatement. Tie the punchline to the approved premise; a bland observation or stock catchword is not wit. If the seed cannot support a fresh turn, choose another approved seed. For serious comments, make the edge explicit with a fair contrast or pointed challenge; humour is optional, but a plain observation is not enough.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
+  'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If it lists alternatives, name one or explain how both share responsibility. Add a concrete reason or consequence.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better; every category must score at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
@@ -167,6 +171,71 @@ function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
   });
 }
 
+const QUESTION_TERM_ALIASES = Object.freeze({
+  verify: ['check', 'confirm', 'audit', 'validate'],
+  receive: ['recipient', 'recipients', 'subscriber', 'subscribers', 'address', 'addresses', 'delivery', 'receipt', 'receipts', 'get', 'gets'],
+  allowed: ['permission', 'permissions', 'access', 'authorised', 'authorized'],
+  posted: ['post', 'write', 'send', 'publish'],
+  write: ['post', 'send', 'publish'],
+  diagnostic: ['log', 'logs', 'note', 'ticket', 'incident'],
+  cutter: ['revoker', 'revoke', 'revokes', 'revoking', 'terminator', 'terminates'],
+  architect: ['designer', 'designers', 'builder', 'builders'],
+  both: ['jointly', 'together', 'each'],
+  duty: ['responsibility', 'responsible', 'obligation', 'accountability'],
+  pipeline: ['workflow', 'stream', 'channel'],
+  dark: ['silence', 'silent', 'cutoff', 'cut-off', 'stopped', 'missing']
+});
+
+function extractFinalDirectQuestion(seed) {
+  const source = String(seed ?? '').replace(/\s+/gu, ' ').trim();
+  const end = source.lastIndexOf('?');
+  if (end < 0) return '';
+  const start = Math.max(source.lastIndexOf('.', end - 1), source.lastIndexOf('!', end - 1),
+    source.lastIndexOf('?', end - 1)) + 1;
+  const question = source.slice(start, end + 1).trim();
+  if (question.length < 16 ||
+      !/\b(?:who|what|when|where|why|how|which|did|do|does|can|could|would|should|have|has|is|are)\b/iu.test(question)) {
+    return '';
+  }
+  return question;
+}
+
+function scoreQuestionAlignment(text, seed) {
+  const question = extractFinalDirectQuestion(seed);
+  if (!question) return Object.freeze({
+    required: false, passed: true, matchedTokens: Object.freeze([]), questionTokenCount: 0,
+    requiredMatches: 0, failure: null
+  });
+  const draftTokens = new Set(concreteTokens(text));
+  const questionTokens = concreteTokens(question);
+  const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\?$/iu);
+  if (optionsMatch) {
+    const options = optionsMatch.slice(1, 4).map(option => option.replace(/^the\s+/iu, '').toLocaleLowerCase('en-GB'));
+    const matchedOptions = options.filter(option =>
+      [option, ...(QUESTION_TERM_ALIASES[option] ?? [])].some(token => draftTokens.has(token))
+    );
+    return Object.freeze({
+      required: true, passed: matchedOptions.length > 0,
+      matchedTokens: Object.freeze(matchedOptions),
+      questionTokenCount: questionTokens.length, requiredMatches: 1,
+      failure: matchedOptions.length > 0 ? null : 'question-options-not-addressed'
+    });
+  }
+  const matchedTokens = questionTokens.filter(token =>
+    [token, ...(QUESTION_TERM_ALIASES[token] ?? [])].some(alias => draftTokens.has(alias))
+  );
+  const requiredMatches = Math.min(2, questionTokens.length);
+  return Object.freeze({
+    required: questionTokens.length > 0,
+    passed: questionTokens.length === 0 || matchedTokens.length >= requiredMatches,
+    matchedTokens: Object.freeze(matchedTokens),
+    questionTokenCount: questionTokens.length,
+    requiredMatches,
+    failure: questionTokens.length > 0 && matchedTokens.length < requiredMatches
+      ? 'direct-question-not-answered' : null
+  });
+}
+
 /** Returns a deterministic, independent 0–2 score for each editorial category. */
 export function scoreMoltbookEditorialDraft(text, {
   recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false, minimumPremiseTokens = 2,
@@ -230,6 +299,10 @@ export function scoreMoltbookEditorialDraft(text, {
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
+  const questionAlignment = kind === 'comment' && requirePremiseAlignment === true
+    ? scoreQuestionAlignment(clean, seed)
+    : Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]),
+      questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
     passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 18 && sentenceCount === 1)
@@ -237,12 +310,14 @@ export function scoreMoltbookEditorialDraft(text, {
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
+  if (questionAlignment.required && !questionAlignment.passed) failedCategories.push('questionAlignment');
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
   if (technicalOverload) failedCategories.push('technicalOverload');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
   return Object.freeze({
     scores: Object.freeze(scores),
     premiseAlignment,
+    questionAlignment,
     postFormat,
     styleDiagnostics: Object.freeze({ technicalTerms: Object.freeze(draftTechnicalTerms), sourceTechnicalTerms: Object.freeze(sourceTechnicalTerms), technicalOverload }),
     total,

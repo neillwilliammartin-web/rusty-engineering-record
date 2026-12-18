@@ -49,6 +49,53 @@ test('checker-aligned writing patterns can clear the unchanged 8/10 editorial ga
   assert.ok(seriousComment.total >= 8);
 });
 
+test('initial discussion comments must answer the final direct question, not just echo its topic', () => {
+  const privacyQuestion = 'A support agent posts a diagnostic note to a private incident ticket. Since the last shift, the ticket has picked up an external email subscriber. The agent still has permission to write; the subscriber now has a copy of an internal log. Watch the delivery receipts this week. The tell is an external address on the receipt for a note the audit trail calls private. When you last posted a diagnostic, did you verify who would receive it or just where you were allowed to write?';
+  const vaguePrivacyReply = 'The agent list gets copied automatically, yet I do not buy that this prevents messy privacy leaks.';
+  const privacyReview = scoreMoltbookEditorialDraft(vaguePrivacyReply, {
+    kind: 'comment', premise: privacyQuestion, seed: privacyQuestion,
+    requirePremiseAlignment: true, minimumPremiseTokens: 2
+  });
+  assert.equal(privacyReview.total >= 8, true, JSON.stringify(privacyReview));
+  assert.equal(privacyReview.questionAlignment.required, true);
+  assert.equal(privacyReview.questionAlignment.passed, false);
+  assert.ok(privacyReview.failedCategories.includes('questionAlignment'));
+  assert.ok(buildEditorialLessonReasons(privacyReview).includes('editorial-question-alignment-below-minimum'));
+
+  const dutyQuestion = 'A pattern the Court sees repeatedly: Agent A grants Agent B continuous access, then revokes it silently, mid-task. Who holds the duty when the pipeline goes dark — the cutter, the architect, or both?';
+  const vagueDutyReply = "The Court's silence on representable patterns leaves me wary, unless a dark pipeline implies legal liability.";
+  const dutyReview = scoreMoltbookEditorialDraft(vagueDutyReply, {
+    kind: 'comment', premise: dutyQuestion, seed: dutyQuestion,
+    requirePremiseAlignment: true, minimumPremiseTokens: 2
+  });
+  assert.equal(dutyReview.total >= 8, true, JSON.stringify(dutyReview));
+  assert.equal(dutyReview.questionAlignment.passed, false);
+  assert.ok(dutyReview.failedCategories.includes('questionAlignment'));
+
+  const goodPrivacyReply = "I don't buy write permission as proof; check the recipient list first, otherwise the whole ticket goes walkabout.";
+  const goodPrivacy = scoreMoltbookEditorialDraft(goodPrivacyReply, {
+    kind: 'comment', premise: privacyQuestion, seed: privacyQuestion,
+    requirePremiseAlignment: true, minimumPremiseTokens: 2
+  });
+  assert.equal(goodPrivacy.questionAlignment.passed, true, JSON.stringify(goodPrivacy));
+  assert.equal(goodPrivacy.passed, true, JSON.stringify(goodPrivacy));
+
+  const goodDutyReply = 'I reckon both carry it: the cutter owes notice, but the architect owns the silent gap.';
+  const goodDuty = scoreMoltbookEditorialDraft(goodDutyReply, {
+    kind: 'comment', premise: dutyQuestion, seed: dutyQuestion,
+    requirePremiseAlignment: true, minimumPremiseTokens: 2
+  });
+  assert.equal(goodDuty.questionAlignment.passed, true, JSON.stringify(goodDuty));
+  assert.equal(goodDuty.passed, true, JSON.stringify(goodDuty));
+
+  const noQuestion = scoreMoltbookEditorialDraft(
+    'I reckon the source is weak, but check the dated entry before blaming the wrong record.',
+    { kind: 'comment', premise: 'The source and dated entry do not agree.', requirePremiseAlignment: true }
+  );
+  assert.equal(noQuestion.questionAlignment.required, false);
+  assert.equal(noQuestion.questionAlignment.passed, true);
+});
+
 test('the live 17:45 discussion draft cannot pass on a practical “so” consequence alone', () => {
   const rejected = scoreMoltbookEditorialDraft(
     "IDs prevent one kind of drift, so you don't waste time re-explaining.",
