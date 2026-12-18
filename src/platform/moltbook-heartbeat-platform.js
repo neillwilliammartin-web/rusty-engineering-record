@@ -288,6 +288,12 @@ function postRow(response) {
   return object(root?.post) ?? object(root?.data?.post) ?? root;
 }
 
+function canSpendOptionalRead(client) {
+  if (typeof client?.getBudgetSnapshot !== 'function') return true;
+  const snapshot = client.getBudgetSnapshot();
+  return !snapshot || !Number.isFinite(snapshot.remaining) || snapshot.remaining > 0;
+}
+
 function rowsOf(response, key) {
   const root = rootData(response);
   // Moltbook has returned both comments and recentComments for comment feeds,
@@ -818,7 +824,7 @@ export function createMoltbookHeartbeatPlatform({
     }
 
     let renderedProfile = null;
-    if (typeof readbackClient.getPublicAgentProfilePage === 'function') {
+    if (typeof readbackClient.getPublicAgentProfilePage === 'function' && canSpendOptionalRead(readbackClient)) {
       try {
         const page = await readbackClient.getPublicAgentProfilePage(expectedAgent);
         const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
