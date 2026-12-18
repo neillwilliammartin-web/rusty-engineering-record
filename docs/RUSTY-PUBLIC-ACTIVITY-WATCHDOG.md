@@ -88,3 +88,11 @@ At every user-requested :15 or :45 report, identify the previous heartbeat and u
 ## Current implementation status
 
 The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f7683bc4478b9` and the scheduled workflow is now active on the default branch. Its first scheduled anonymous GET and artifact restore/save are still pending. The endpoint's anonymous access and exact response schema are not yet confirmed. Keep issue #679 open until a scheduled run verifies both recent post and recent comment fields and a checkpoint is saved. No Rusty production allowance or Moltbook write has been used.
+
+## Rollout status — 18 December 2026
+
+- PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) is merged to `main`.
+- Offline tests passed 15/15 in [run 50188825887](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188825887).
+- The schedule is :00, :15, :20, :30, :45 and :50 UTC. :20/:50 are the post-slot readbacks for the :15/:45 heartbeats.
+- The first scheduled live public GET has not yet been confirmed. Do not claim the endpoint/schema is working until a scheduled run reports its actual HTTP status and content coverage.
+- Pull-request and manually dispatched runs remain offline-fixture-only. Only scheduled runs contact Moltbook, using one unauthenticated GET with no retries or writes.
