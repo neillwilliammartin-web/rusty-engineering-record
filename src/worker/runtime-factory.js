@@ -44,7 +44,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.',
   'editorial-originality-below-minimum': 'Use a genuinely new angle rather than echoing the original comment or reaching for a familiar joke.',
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact comment.',
-  'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang or invented lived experience.',
+  'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry Cockney London voice, with idiomatic East End phrasing and no phonetic caricature or invented lived experience.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
   'editorial-wit-and-edge-below-minimum': 'Use the approved joke mechanism where humour fits: a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement; otherwise use a clear grounded challenge.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
