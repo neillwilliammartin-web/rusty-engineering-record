@@ -1298,7 +1298,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (kind !== 'comment' || repairAttempt >= EDITORIAL_SCORE_RULES.rewriteLimit || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
-      const repairPurpose = communityRepair ? 'community-comment-repair' : purpose;
+      const repairPurpose = communityRepair ? 'community-comment-repair' : `${purpose}-repair`;
       // Community repairs have their own tightly capped daily lane. Other
       // comment types never borrow that allocation or enlarge their own cap.
       const boundedRepairTokens = communityRepair
