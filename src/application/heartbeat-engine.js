@@ -93,13 +93,16 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
       ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
     : evidence?.threadListed === true &&
       ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.readbackSource);
+  const verificationConfirmed = isComment
+    ? evidence?.verificationStatus === 'verified'
+    : ['verified', 'not-required'].includes(evidence?.verificationStatus);
   const exactPublicProof = Boolean(contentType) &&
     resolution?.state === 'visible' &&
     publicReadback === 'visible' &&
     evidence?.available === true &&
     evidence?.visible === true &&
     listingConfirmed &&
-    ['verified', 'not-required'].includes(evidence.verificationStatus) &&
+    verificationConfirmed &&
     typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId);
   if (!exactPublicProof || review?.passed !== true ||
       !['gold', 'silver'].includes(review.tier) ||
@@ -309,7 +312,7 @@ function isVerifiedCommentOutcome(job, outcome) {
     evidence.threadListed === true &&
     ['authenticated-thread-comments', 'public-thread-comments-fallback']
       .includes(evidence.readbackSource) &&
-    ['verified', 'not-required'].includes(evidence.verificationStatus);
+    evidence.verificationStatus === 'verified';
 }
 
 function deferWritingExampleCapture(job, nowMs) {
@@ -367,9 +370,11 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   }
   readbackAt = timestamp(ports.clock.now());
 
-  const verified = readback?.visible === true &&
-    readback?.verified === true &&
-    ['verified', 'not-required'].includes(readback?.verificationStatus);
+  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
+  const verificationConfirmed = commentAction
+    ? readback?.verificationStatus === 'verified'
+    : ['verified', 'not-required'].includes(readback?.verificationStatus);
+  const verified = readback?.visible === true && readback?.verified === true && verificationConfirmed;
   const publicReadback = verified ? 'visible'
     : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
       : readback?.available === false ? 'unavailable' : 'not-visible');
@@ -2152,9 +2157,12 @@ export async function runHeartbeat(input, ports) {
     try {
       const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
       refreshClock();
+      const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
+      const verificationConfirmed = commentAction
+        ? result?.verificationStatus === 'verified'
+        : ['verified', 'not-required'].includes(result?.verificationStatus);
       const verifiedPublicResult = result?.visible === true &&
-        result?.verified === true &&
-        ['verified', 'not-required'].includes(result?.verificationStatus);
+        result?.verified === true && verificationConfirmed;
       publicReadback = verifiedPublicResult ? 'visible'
         : (result?.available === true && result?.visible === true ? 'visible-unverified'
           : result?.available === false ? 'unavailable' : 'not-visible');
