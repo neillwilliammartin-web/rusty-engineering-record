@@ -75,23 +75,28 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     notificationReplies: '@cf/zai-org/glm-4.7-flash',
     notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
     verificationReader: '@cf/google/gemma-4-26b-a4b-it',
-    verificationSolver: '@cf/google/gemma-4-26b-a4b-it',
-    verification: '@cf/google/gemma-4-26b-a4b-it',
+    verificationSolver: '@cf/zai-org/glm-4.7-flash',
+    verification: '@cf/zai-org/glm-4.7-flash',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
-  assert.equal(budget.workingLimit, 9_075);
-  assert.equal(budget.safetyReserve, 925);
-  assert.equal(calculateAiDailyBudget().workingLimit, 9_750,
+  assert.equal(budget.workingLimit, 8_152);
+  assert.equal(budget.safetyReserve, 1_848);
+  assert.equal(calculateAiDailyBudget().workingLimit, 8_292,
     'the selected specialist mix reserves two independent parses and two bounded fallbacks');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
 
-test('production model assignments keep Gemma primary and never select GPT-OSS', () => {
+test('production model assignments preserve specialist roles and independent verification without GPT-OSS', () => {
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/zai-org/glm-4.7-flash');
+  assert.notEqual(AI_MODEL_ASSIGNMENTS.verificationReader, AI_MODEL_ASSIGNMENTS.verificationSolver);
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackReader, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackSolver, '@cf/zai-org/glm-4.7-flash');
   assert.ok(Object.values(AI_MODEL_ASSIGNMENTS).every(model => !/gpt-oss/iu.test(model)));
 });
 
@@ -162,21 +167,21 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   const criticBudget = await runtime.repository.getBudgetSnapshot('aiWritingCritiques', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 159);
-  assert.equal(researchBudget.workingLimit, 159);
-  assert.equal(communityWritingBudget.dailyLimit, 3_586);
-  assert.equal(communityWritingBudget.workingLimit, 3_586);
+  assert.equal(researchBudget.dailyLimit, 136);
+  assert.equal(researchBudget.workingLimit, 136);
+  assert.equal(communityWritingBudget.dailyLimit, 3_296);
+  assert.equal(communityWritingBudget.workingLimit, 3_296);
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, 1_230);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 1_235);
-  assert.equal(verificationBudget.dailyLimit, 3_270);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, 990);
+  assert.equal(verificationBudget.dailyLimit, 2_370);
   assert.equal(criticBudget.dailyLimit, 270);
   assert.equal(criticBudget.workingLimit, 270);
   // Core work plus one three-model Rusty improvement debate and one owner recommendation
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9750);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 250);
+  assert.equal(totalAiBudget.workingLimit, 8_292);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1_708);
   assert.equal(requests, 0);
 });
 
@@ -199,7 +204,7 @@ test('community writing lanes share one capped pool without borrowing notificati
   await runtime.repository.settleUsage(conversation.reservation.id, 250, { usageSource: 'measured' });
 
   const pooled = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
-  assert.equal(pooled.dailyLimit, 3_586);
+  assert.equal(pooled.dailyLimit, 3_296);
   assert.ok(Math.abs(pooled.used - 850) < 1e-9);
   assert.ok(pooled.remaining > 2_000);
 
@@ -950,7 +955,7 @@ test('a post deferred to the UTC reset gets one London-date carry-over and never
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 1_235, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 990, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
