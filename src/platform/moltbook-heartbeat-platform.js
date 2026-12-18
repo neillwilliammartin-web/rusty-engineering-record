@@ -513,14 +513,14 @@ export function createMoltbookHeartbeatPlatform({
         };
         const verification = typeof verificationHandler === 'function'
           ? await verificationHandler(responseData, {
-              actionId, kind, createdAt: pending.capturedAt ?? pending.createdAt
+              actionId, kind, createdAt: pending.createdAt ?? pending.capturedAt
             })
           : { status: 'unresolved', verified: false, verificationRequired: true,
               reason: 'challenge-solver-unavailable' };
         return {
           accepted: true,
           actionId,
-          submittedAt: pending.capturedAt ?? pending.createdAt ?? new Date().toISOString(),
+          submittedAt: pending.createdAt ?? pending.capturedAt ?? new Date().toISOString(),
           remoteId: pending.contentId === null || pending.contentId === undefined
             ? null : String(pending.contentId),
           remoteKind: kind === 'post' ? 'post' : 'comment',
