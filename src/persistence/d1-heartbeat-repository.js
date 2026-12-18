@@ -34,14 +34,25 @@ function parse(row) {
   try { return JSON.parse(row.payload_json); }
   catch { throw new Error('runtime-record-json-is-invalid'); }
 }
-function stable(value) {
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`;
+function same(a, b) {
+  if (Object.is(a, b)) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  const array = Array.isArray(a);
+  if (array !== Array.isArray(b)) return false;
+  if (array) {
+    if (a.length !== b.length) return false;
+    for (let index = 0; index < a.length; index += 1) {
+      if (!same(a[index], b[index])) return false;
+    }
+    return true;
   }
-  return JSON.stringify(value);
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !same(a[key], b[key])) return false;
+  }
+  return true;
 }
-function same(a, b) { return stable(a) === stable(b); }
 function positive(value, field, max = 1000) {
   if (!Number.isInteger(value) || value < 1 || value > max) throw new TypeError(`${field} must be an integer from 1 to ${max}`);
   return value;
