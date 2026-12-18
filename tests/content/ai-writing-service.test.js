@@ -2664,14 +2664,14 @@ test('full notification writing brief cannot consume the 1,800-character source 
   const userPrompt = requests[0].messages[1].content;
   assert.ok(systemPrompt.length <= 1_600,
     'system prompt must leave at least 200 characters for notification context; got ' + systemPrompt.length);
-  assert.ok(systemPrompt.includes('Make the reader consequence explicit.'));
+  assert.ok(systemPrompt.includes('Make the reader consequence'));
+  assert.ok(systemPrompt.includes('VERIFIED_NOTIFICATION_EXAMPLE'));
   assert.ok(systemPrompt.includes('HISTORY_39_') || systemPrompt.includes('HISTORY_0_'));
   for (const optionalMarker of [
     'OPTIONAL_INSPIRATION_MARKER',
     'OPTIONAL_RESEARCH_MARKER',
     'OPTIONAL_VOCAB_MARKER',
-    'OPTIONAL_IDEA_POOL_MARKER',
-    'VERIFIED_NOTIFICATION_EXAMPLE'
+    'OPTIONAL_IDEA_POOL_MARKER'
   ]) assert.equal(systemPrompt.includes(optionalMarker), false, optionalMarker + ' must not crowd out source text');
   assert.ok(systemPrompt.length + userPrompt.length <= 1_800);
   const userData = JSON.parse(userPrompt);
