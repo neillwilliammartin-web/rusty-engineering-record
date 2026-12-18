@@ -1607,14 +1607,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
-    } else if (compactScheduledPostPrompt) {
-      const postBriefLimit = inputLimit <= 2_000 ? 320 : inputLimit <= 5_000 ? 760 : 1_600;
-      compactBrief = fitCompactWritingBrief(compactBrief, postBriefLimit, {
-        instructionLimit: inputLimit <= 2_000 ? 120 : 420,
-        feedbackLimit: 90, feedbackItems: 4,
-        preserveFeedback: true, preserveHistory: true, compactHistory: true,
-        compactScheduledPostPrompt: true
-      });
     }
     const standardSystemPrompt = kind === 'recommendation'
       ? stageOnly
