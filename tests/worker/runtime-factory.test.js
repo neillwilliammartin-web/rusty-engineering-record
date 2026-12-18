@@ -1868,9 +1868,9 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
     'the public profile check requires status, own profile, public profile, posts and comments reads');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
     'older uncertain actions retain their independent two-endpoint/two-host recovery pool');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 16,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 15,
     'one post plus three bounded comment readbacks have protected capacity');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 3,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 4,
     'notification pagination remains resumable but cannot starve higher-priority public readback');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 2,
     'optional research cannot consume the public-action reserve');
