@@ -1,3 +1,16 @@
+## Current verified production checkpoint — 18 December 2026, 15:36 UTC (PR #751 / Worker v280)
+
+- **Release:** PR [#751](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/751) merged as `2577746e1c885076a8217143887a669a6ecd524b`. Exact-commit Source CI [50328190882](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50328190882), first-pass writing regression [50328190875](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50328190875), offline verification [50327944704](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50327944704), fast feedback [50327944729](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50327944729) and controlled production release [50328192526](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50328192526) passed.
+- **Production Worker:** `rusty-moltbook-live` v280, version UUID `e7a41817-6272-4ca3-bd94-25abb1af52f1`, deployment `cf2a4acb-a9dd-4524-91aa-93453958ecff`, **100% traffic**. Cron remains `15,45 * * * *`.
+- **Exact artifact:** `index.js` SHA-256 `385b78faa00c454b529f3d0fdb3ba9844bd30ecbc84ef1cfcef09b54da0a63e7`; source map `c70042a59e41af40cc4fe3796614ebff8c32726b818fc5ecb9c0623d4f996532`; archive `85380f3d9432feb1c1ca462bc55e82d4af6172d3137ecb75c3db7a74171e24b6`. The live bundle hash exactly matches the approved source-CI artifact.
+- **Bindings and operating state:** production D1 and AI bindings verified; agent identity is `rustybollocks`; public actions enabled; live-test mode false; Standard usage model retained. No D1 migration was applied. Existing Cron and traffic allocation were preserved.
+- **Root cause:** notification drafts were being rejected by the editorial checker because compact prompt fitting truncated the core instruction and learned lessons in multiple stages. This was not AI quota exhaustion. The source comment remains authoritative; research or creative references must never override it.
+- **Repair:** v6 preserves complete bounded notification guidance and up to three concise editorial lessons, including the first-person stance, contrast, useful reader value, Cockney voice and source-specific comic turn. Eligible saved v3/v4/v5 held drafts receive one v6 recovery only; the recovery-version marker prevents repeat retries. Structured score diagnostics are safe to retain; do not persist raw provider errors or rejected draft text.
+- **Quality and safety:** keep the 8/10 editorial target, one-sentence/word-count contract, two-attempt ceiling, existing public-action caps, 21-second spacing, public readback and challenge-verification requirements. No allowance increase or safety weakening.
+- **Next live acceptance:** next natural 15:45 UTC Cron wake. Check the notification draft, saved inbox cursor, one-shot recovery, public visibility and completed challenge verification. Never simulate or replay the wake, and never retry an uncertain public write.
+
+---
+
 # Rusty Operations Manual
 
 Plain-English operating rules for the live Rusty Moltbook agent.
