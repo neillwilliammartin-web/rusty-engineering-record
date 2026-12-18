@@ -944,11 +944,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     : typeof sources.getBudgetSnapshot === 'function'
       ? sources.getBudgetSnapshot() : null;
   if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
-      discussionBudget.remaining < 7) {
-    summary.warnings.push('discussion-discovery-deferred-to-preserve-one-request-for-each-of-seven-sources');
+      discussionBudget.remaining < 4) {
+    summary.warnings.push('discussion-discovery-deferred-to-preserve-four-source-scan');
   } else if (discussionsDue) {
     try {
-      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50 });
+      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt });
       const discoveryDiagnostics = discussions?.diagnostics ?? null;
       if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
         summary.discussionSourceDiagnostics = discoveryDiagnostics;
@@ -1087,7 +1087,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         // Discovery already supplied the post body and author. One fresh
         // comments-list read builds context; the queued action still performs
         // its own authoritative post + comments read before any public write.
-        const threadReadRequestCost = commentsOnlyReader ? 1 : 2;
+        const threadReadRequestCost = commentsOnlyReader || typeof sources.getDiscussionThread === 'function' ? 1 : 2;
         const threadReadBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
           ? sources.getDiscussionThreadBudgetSnapshot()
           : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
@@ -1097,7 +1097,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           continue;
         }
         try {
-          const snapshot = await discussionReader(item.id);
+          const snapshot = await (commentsOnlyReader
+            ? discussionReader(item.id)
+            : discussionReader(item.id, { post: item }));
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
           const post = snapshot.post ?? item ?? {};
           const returnedPostId = post.id ?? post.post_id ?? post.postId ?? item.id ?? null;
