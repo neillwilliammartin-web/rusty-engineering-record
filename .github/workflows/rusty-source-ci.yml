@@ -107,6 +107,17 @@ jobs:
               Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8"),
               Loader=yaml.BaseLoader,
           )
+          release_steps = (release_workflow.get("jobs") or {}).get("validate-and-deploy", {}).get("steps", [])
+          first_pass_gate = next(
+              (step for step in release_steps
+               if step.get("name") == "Wait for successful exact-SHA source CI and first-pass writing regression"),
+              None,
+          )
+          first_pass_gate_script = (first_pass_gate or {}).get("run", "")
+          if ".github/workflows/first-pass-writing-regression.yml" not in first_pass_gate_script:
+              raise SystemExit("Production release must wait for first-pass writing regression on the exact candidate SHA.")
+          if "FIRST_PASS_RUN_ID" not in first_pass_gate_script or "CANDIDATE_COMMIT" not in first_pass_gate_script:
+              raise SystemExit("Production first-pass gate must verify and record the exact candidate SHA run.")
           runtime_path = Path(".github/workflows/deploy-isolated-runtime.yml")
           runtime_deploy = yaml.load(runtime_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
           if set((runtime_deploy.get("on") or {}).keys()) != {"workflow_dispatch"}:
