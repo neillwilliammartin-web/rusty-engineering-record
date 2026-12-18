@@ -2,6 +2,10 @@ name: Rusty offline CPU profile
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rusty-offline-cpu-profile.yml'
 
 permissions:
   contents: read
