@@ -430,7 +430,9 @@ test('community work cannot consume the protected notification reserve and each 
     const subject = String(promptPayload.subject ?? '');
     const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
     const isNotification = /^Notification \d+$/u.test(subject) || /A direct notification reply/i.test(systemText);
-    const neurons = isNotification ? 18.25 : measuredNeurons(input, model);
+    // A deliberately high but bounded community-draft charge proves the
+    // community lane stops before touching the separately protected inbox reserve.
+    const neurons = isNotification ? 18.25 : 600;
     calls.push({ model, input, neurons, isCritic: false });
     const commentBase = replies[(writerCalls - 1) % replies.length];
     const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, commentBase);
