@@ -2369,6 +2369,7 @@ export async function runHeartbeat(input, ports) {
     verificationRequired: submissionResult?.verificationRequired === true,
     ...(typeof submissionResult?.verificationStatus === 'string'
       ? { verificationStatus: submissionResult.verificationStatus } : {}),
+    publicReadbackEvidence,
     publicVerificationStatus: publicReadbackEvidence.verificationStatus,
     ...(typeof submissionResult?.verificationReason === 'string'
       ? { verificationReason: submissionResult.verificationReason } : {}),
