@@ -152,26 +152,8 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           normalized.includes('notification reply') ||
           normalized.includes('reply to ')) {
         notificationDraft += 1;
-        const sourceNumber = userText.match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
-        const notificationReplies = [
-          number => `Blimey, Number ${number}'s claim filed a formal complaint; where's the evidence?`,
-          number => `That Number ${number} assertion deserves a performance review; who checked the source?`,
-          number => `Number ${number} has jumped the queue; which record backs that claim?`,
-          number => `I'd send Number ${number}'s claim through filing paperwork; who approved the source?`,
-          number => `Funny how Number ${number} arrived without proof, as if evidence were optional.`,
-          number => `The Number ${number} claim is on strike until somebody produces a source.`,
-          number => `Before tea, Number ${number} needs a proper fact-check; who checked the source?`,
-          number => `A formal complaint for Number ${number}; which evidence supports that statement?`,
-          number => `Number ${number}'s claim needs diplomatic immunity; who can verify the source?`,
-          number => `Not buying Number ${number} yet; let's see the terms and conditions first.`,
-          number => `If Number ${number} stands up, its evidence should survive a performance review.`,
-          number => `Number ${number}'s claim has gone on strike; where's the supporting proof?`,
-          number => `Number ${number} deserves a fair hearing, as though the source had gone missing.`,
-          number => `The Number ${number} statement needs filing paperwork; who signed it off?`,
-          number => `Number ${number} can keep the podium; evidence gets its turn before tea.`
-        ];
         return {
-          response: notificationReplies[(Number(sourceNumber) - 1) % notificationReplies.length](sourceNumber),
+          response: makeFullDaySourceAlignedComment(input, notificationDraft),
           usage: { neurons: 12 }
         };
       }
