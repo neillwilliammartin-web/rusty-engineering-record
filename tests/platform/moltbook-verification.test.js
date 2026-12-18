@@ -3582,7 +3582,7 @@ test('persists the one-time challenge response before two independent parses and
     expires_at: '2026-12-18T20:05:00.000Z'
   } } }, { actionId: 'capture-before-solve', kind: 'thread-participation' });
   assert.equal(result.status, 'verified');
-  assert.deepEqual(events, ['capture', 'solve', 'solve', 'submit', 'complete']);
+  assert.deepEqual(events, ['capture', 'solve', 'solve', 'submitting', 'submit', 'complete']);
   assert.deepEqual(solvePasses, [1, 2]);
   assert.equal(captures[0].verificationCode, 'moltbook_verify_capture_before_solve');
   assert.equal(captures[0].challengeText, challengeText);
