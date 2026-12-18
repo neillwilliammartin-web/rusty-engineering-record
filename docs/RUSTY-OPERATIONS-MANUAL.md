@@ -10,6 +10,18 @@
 - **Public readback workflow:** PR #706 merged to `main` at `f3e3229bde01b7af29235b2121d9ffd9c7929c81`. Public activity checkpoint carry-forward runs at :00/:30 and public profile/activity readback runs at :20/:50 in a separate workflow. The live Cron wake watchdog remains separate. The first natural post-merge :20 readback is pending; do not use manual dispatch for live readback.
 - **New v264 diagnostics:** each research profile attempt emits `rusty-research-profile-finished` with discussion discovery, draft attempts, queued/skipped comments, draft-failure counts and allow-listed reason-code counts. Never log rejected draft text, prompts or provider response bodies. The same counts are persisted in the durable research-profile summary.
 - **New v264 D1 optimization:** action-intent and action-outcome state for the heartbeat's candidate jobs is bulk-read and cached within the heartbeat. A failed/uncertain intent lookup remains held; do not allow a new public submit when prior intent state cannot be read. No D1 schema migration is needed.
+
+### Reading the live discussion-drafting result
+
+In Cloudflare Workers Observability, filter the `rusty-moltbook-live` Worker logs for `rusty-research-profile-finished`. This event contains counts and safe reason codes only; it never contains rejected draft text or provider response bodies.
+
+- `discussionsFound = 0`: discovery returned no discussions. Investigate the public feed/search request and pagination.
+- `discussionsFound > 0` with `initialThreadsChecked = 0`: discussions were found but none passed candidate eligibility/ranking. Investigate the filters and candidate ranking; do not invent a reason that the feed was empty.
+- `initialCommentsDraftFailures > 0`: the draft pipeline was attempted and rejected one or more drafts. Read `initialCommentDraftFailureReasons` and `initialCommentDraftQaFailures`; fix the actual failing stage while preserving the 8/10 editorial standard.
+- `initialCommentsQueued > 0` with zero public writes: discovery and drafting produced jobs, so investigate queue selection, step fairness, challenge handling and posting rather than changing discovery prompts.
+- Any public write still requires an independent public Moltbook readback before it is counted as successful.
+
+Compare the first post-v264 Cron CPU and subrequest readings with the 02:15/02:45 pre-v264 baseline. Do not use synthetic heartbeats, replay a challenge, submit a test comment, or call a production Worker endpoint for diagnosis.
 - **Guardrails unchanged:** 8/10 editorial quality bar, verification challenge handling, maximum three public comments per heartbeat, daily hard maximum 45, 21-second public-action spacing, AI daily Neuron budget, and the £0/free-plan rule. No synthetic heartbeat, challenge replay, test public write, paid service, upgrade or overage was used.
 - **Important live status:** the 02:15 and 02:45 production heartbeats before v264 both ran online and completed two steps but recorded zero public writes. Their CPU readings were 345.036 ms and 510.606 ms. The 02:15 trace showed successful discussion reads and eight AI usage reservation/settlement operations, but no public POST. Latest public profile readback at 02:50 showed no new comment since 23:16:10 UTC on 17 December. This is a confirmed commenting failure, not a confirmed draft-quality failure.
 - **Next acceptance checks:** inspect the natural 03:15 heartbeat's `rusty-research-profile-finished` log and CPU; inspect the natural 03:20 public readback for a visible comment. Do not declare the commenting issue fixed until a public comment is visible and the failure stage is identified.
