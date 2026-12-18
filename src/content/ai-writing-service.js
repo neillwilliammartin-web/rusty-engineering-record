@@ -1454,6 +1454,62 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               rules: briefStrings(brief.rules, 2, 72),
               writingFeedbackRules: briefStrings(brief.writingFeedbackRules, 4, 220)
             }
+        : compactScheduledPostPrompt
+          ? (() => {
+              const postHistoryLimit = inputLimit <= 2_000 ? 1 : inputLimit <= 5_000 ? 4 : 10;
+              const selectedPostHistory = selectRecentWritingHistory(compactBriefSource.recentHistory, postHistoryLimit);
+              const postHistory = selectedPostHistory.map((item, index) => index === 0
+                ? {
+                    text: briefText(item?.text, inputLimit <= 5_000 ? 28 : 42),
+                    category: briefText(item?.category ?? item?.topicKey, 40),
+                    premise: briefText(item?.premise, 40),
+                    angle: briefText(item?.angle, 40),
+                    angleKey: briefText(item?.angleKey, 40),
+                    jokeMechanism: briefText(item?.jokeMechanism, 40),
+                    openingPattern: briefText(item?.openingPattern, 48),
+                    structureKey: briefText(item?.structureKey ?? item?.structure, 40),
+                    openingKey: briefText(item?.openingKey, 40),
+                    topics: briefStrings(item?.topics, 1, 32),
+                    vocabularyTags: briefStrings(item?.vocabularyTags, 1, 32)
+                  }
+                : { text: briefText(item?.text, inputLimit <= 5_000 ? 24 : 32) });
+              const postFeedback = Array.isArray(compactBriefSource.writingFeedbackRules)
+                ? compactBriefSource.writingFeedbackRules.slice(0, 4)
+                    .map(item => briefText(item, inputLimit <= 2_000 ? 50 : 220))
+                : [];
+              if (inputLimit <= 2_000) {
+                return {
+                  kind: 'post',
+                  instruction: safeSourceContext(compactBriefSource.instruction, 100),
+                  writingFeedbackRules: postFeedback.slice(0, 3)
+                };
+              }
+              const postTechnique = inspirationItems.find(item =>
+                ['comedian-technique', 'comedy-technique'].includes(item?.kind));
+              return {
+                kind: 'post',
+                instruction: safeSourceContext(compactBriefSource.instruction, inputLimit <= 5_000 ? 300 : 420),
+                repairInstruction: safeSourceContext(compactBriefSource.repairInstruction, 180),
+                voice: Array.isArray(compactBriefSource.voice)
+                  ? compactBriefSource.voice.slice(0, 1).map(item => briefText(item, 72)) : [],
+                rules: Array.isArray(compactBriefSource.rules)
+                  ? compactBriefSource.rules.slice(0, 2).map(item => briefText(item, 80)) : [],
+                writingFeedbackRules: postFeedback,
+                successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 120),
+                inspiration: postTechnique ? [{
+                  kind: briefText(postTechnique.kind, 24),
+                  guidance: briefText(postTechnique.guidance, 64)
+                }] : [],
+                research: researchItems.slice(0, 1).map(item => ({
+                  title: briefText(item?.title, 48), summary: briefText(item?.summary, 72)
+                })).filter(item => item.title || item.summary),
+                cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary)
+                  ? compactBriefSource.cockneyVocabulary.slice(0, 1).map(item => ({
+                      phrase: briefText(item?.phrase, 18), meaning: briefText(item?.meaning, 24)
+                    })) : [],
+                recentHistory: postHistory
+              };
+            })()
         : compactDiscussionPrompt
           ? {
               kind: 'comment',
