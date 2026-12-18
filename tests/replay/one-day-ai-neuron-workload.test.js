@@ -136,21 +136,17 @@ function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const templates = [
-    `I reckon "${first}" matters, but "${second}" needs checking; otherwise the kettle files a formal complaint, mate.`,
-    `I think "${first}" needs proof, while "${second}" is on strike; verify the record, guv.`,
-    `I'd argue "${first}" deserves a test, but "${second}" filed a complaint; check the source, chief.`,
-    `I'd say "${first}" looks sound, yet "${second}" jumped the queue; verify the handover, boss.`,
-    `My view is "${first}" needs a timestamp, or "${second}" gets a performance review, sunshine.`,
-    `Personally, "${first}" needs checking; otherwise "${second}" files a formal complaint before tea, mate.`,
-    `To me, "${first}" beats guesswork, but "${second}" needs proof; the clipboard's on strike, guv.`,
-    `I suspect "${first}" is useful, but "${second}" remains on strike; check the readback, mate.`,
-    `I doubt "${first}" alone is enough; "${second}" needs a formal complaint and a proper check.`,
-    `For my money, "${first}" needs proof, while "${second}" files a complaint; verify before tea, mate.`,
-    `I'd insist "${first}" gets checked, or "${second}" demands a performance review, chief.`,
-    `Fair play, "${first}" needs a test; otherwise "${second}" jumps the queue, mate.`
+  const openers = [
+    'My view:', 'Personally:', 'To me:', 'From here:', 'For me:', 'My take:',
+    'The snag:', 'The issue:', 'One thought:', 'My concern:', 'The test:',
+    'My verdict:', 'My worry:', 'The catch:', 'One thing:', 'My point:',
+    'The evidence:', 'A fair check:', 'A better bet:', 'My reading:',
+    'The simple bit:', 'A proper check:', 'My instinct:', 'My preference:',
+    'The practical answer:', 'The useful bit:', 'The honest view:',
+    'The fair point:', 'The bottom line:', 'A quick thought:'
   ];
-  return templates[Math.abs(Number(variation) || 0) % templates.length];
+  const opening = openers[Math.abs(Number(variation) || 0) % openers.length];
+  return `${opening} "${first}" matters, but "${second}" needs checking; otherwise, "${second}" files a formal complaint, mate.`;
 }
 
 function measuredNeurons(input, model) {
