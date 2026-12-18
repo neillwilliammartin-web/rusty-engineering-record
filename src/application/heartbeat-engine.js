@@ -1183,12 +1183,16 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  // Inbox-sync availability controls discovery of new notifications, not
-  // execution of reply jobs already loaded from durable storage. A queued
-  // notification-reply is already persisted and must still get its fair turn;
-  // its public write remains protected by the normal idempotency and readback
-  // checks below.
-  const isRunnableNow = (candidate) => isPublicJobRunnable(candidate);
+  // A saved reply can run while inbox sync is unavailable only when the
+  // sync layer explicitly confirms that it came from a previously verified
+  // durable backlog. A genuinely failed read must not send an unverified old
+  // reply, and must not prevent independent public work from running.
+  const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) &&
+    !(candidate.kind === 'notification-reply' &&
+      !isReadbackRecoveryJob(candidate) &&
+      typeof ports.notifications?.sync === 'function' &&
+      input.notificationSyncSummary?.available === false &&
+      input.notificationSyncSummary?.durableBacklogAvailable !== true);
   const selectRunnableJob = () => {
     // Keep the shared public-work order: original posts, ordinary comments,
     // notification replies, then joined-thread participation. A continuous
