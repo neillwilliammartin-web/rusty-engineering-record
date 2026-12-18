@@ -1943,3 +1943,34 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     name: 'authoritative-readback', limit: 7, used: 7, remaining: 0
   });
 });
+
+
+test('runtime outcome telemetry records both bounded repair attempts instead of clamping to one', async () => {
+  const aiCalls = [];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: 'Not quite yet.', usage: { neurons: 8 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-18T03:00:00.000Z' },
+    enforceEditorialScore: true
+  });
+  const result = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A thread about queue arrival times',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 2);
+  assert.equal(aiCalls.length, 3, 'one first draft and two bounded repairs are attempted');
+  const outcome = (await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  })).find(record => record.purpose === 'community-comment');
+  assert.ok(outcome);
+  assert.equal(outcome.repairAttempts, 2);
+  assert.equal(outcome.attemptCount, 3);
+  assert.equal(outcome.repairAttempted, true);
+});
