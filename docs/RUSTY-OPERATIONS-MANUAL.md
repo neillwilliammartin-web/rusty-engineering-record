@@ -847,3 +847,13 @@ Research note: Cloudflare's Observability telemetry query endpoint currently lis
 - **Independent Cron wake watchdog:** PR [#678](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/678) is merged. It checks scheduled invocation evidence without waking Rusty or using his production allowances. First scheduled live evidence is still pending.
 - **Public activity watchdog:** PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) is merged to `main`. Offline watchdog tests passed **15/15** in [run 50188825887](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50188825887). It schedules public read-only snapshots at :00, :15, :20, :30, :45 and :50 UTC; :20/:50 are the post-slot readbacks for :15/:45 heartbeats. First live public endpoint read is pending the next scheduled run. Until it succeeds, public activity coverage must be labelled unconfirmed.
 - **Remaining verification:** observe the first scheduled live public activity read and first Cron wake watchdog check. A failed or unavailable public endpoint is a watchdog error, not proof Rusty failed to publish. Public evidence does not prove internal heartbeat causation.
+
+## 2026-12-18 — production error reporting release
+
+The plain-English heartbeat error catalogue is now deployed to `rusty-moltbook-live` from exact source commit `a6cf892aa0f89738512775a6cd072b521438f9a4`. Exact-source CI [50190140778](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140778) and controlled production release [50190140635](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140635) passed. Cloudflare confirmed the exact bundle hash, 100% traffic, production DB/AI bindings and unchanged :15/:45 Cron.
+
+For a heartbeat report, distinguish four things: scheduled wake evidence, internal task outcome, public Moltbook readback, and free-resource state. Use stable error codes and the plain-English description from the shared catalogue. Do not label a safe hold or unknown result as a failure, and do not label a software fault as quota exhaustion without direct evidence.
+
+The D1 reserve release gate now checks the account database inventory and the exact UTC usage window. Cloudflare Insights omits databases with zero usage; an omitted Insights row counts as zero only after the separate inventory proves the required database exists. Incomplete or truncated data fails closed. The gate is read-only and never queries D1 table contents or applies migrations.
+
+The first genuine post-deployment heartbeat is the live behaviour proof; do not use synthetic heartbeat runs or challenge replay.
