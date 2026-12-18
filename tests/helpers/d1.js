@@ -22,6 +22,24 @@ export function createD1() {
           return { meta: { changes: Number(result.changes) } };
         }
       };
+    },
+    async batch(statements) {
+      if (!Array.isArray(statements)) throw new TypeError('D1 batch requires a statement array');
+      database.exec('BEGIN');
+      try {
+        const results = [];
+        for (const statement of statements) {
+          if (!statement || typeof statement.run !== 'function') {
+            throw new TypeError('D1 batch entries must be prepared statements');
+          }
+          results.push(await statement.run());
+        }
+        database.exec('COMMIT');
+        return results;
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
     }
   };
 }
