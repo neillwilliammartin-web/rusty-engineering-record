@@ -1142,7 +1142,7 @@ for (const scenario of [
       assert.match(firstPrompt, /contrast \(but\/however\/instead\/whereas\/although\/yet\/otherwise\)/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Repair attempt 1 of 2/i);
+    assert.match(repairPrompt, /Repair 1\/2/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
     assert.match(repairPrompt, /8\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
