@@ -771,7 +771,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
   };
   const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified', created_at: now } } }) }; } });
   const baseCommentJob = makeJob('thread-participation', 'adapter-comment');
-  const commentJob = { ...baseCommentJob, payload: { ...baseCommentJob.payload, threadAuthorId: 'agent-1', threadAuthorName: 'Agent_One' } };
+  const commentJob = { ...baseCommentJob, payload: { ...baseCommentJob.payload, commentText: 'A useful reply.', threadAuthorId: 'agent-1', threadAuthorName: 'Agent_One' } };
   const result = await runHeartbeat({ runId: 'adapter-comment-run', leaseMs: 60_000, jobs: [commentJob], heartbeatState: h.heartbeatState }, { ...h.ports, storage, communityActions });
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible');
@@ -806,7 +806,7 @@ test('heartbeat and real Moltbook adapter contract complete a follow only with p
 test('a verified follow-up preserves the original conversation and increments its durable reply count', async () => {
   const h = createHarness({ now });
   const { ports, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-thread-1-comment-2'] });
-  const base = makeJob('thread-participation', 'followup-1', 3);
+  const base = makeJob('thread-participation', 'followup-1', 3, { payload: { ...makeJob('thread-participation', 'followup-1', 3).payload, commentText: 'A useful reply.' } });
   const job = createJob({ ...base, id: 'conversation-reply-thread-1-comment-2', idempotencyKey: 'conversation-reply:thread-1:comment-2', payload: {
     ...base.payload, followUp: true, followUpCount: 2, newCommentsSinceJoin: 7, joinedAt: '2026-12-06T10:00:00.000Z',
     parentCommentId: 'comment-2', lastCommentCount: 8, lastCommentIds: ['comment-1', 'comment-2']
