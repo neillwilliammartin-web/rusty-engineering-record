@@ -267,6 +267,11 @@ export function formatSummary(report) {
     '**Records received:** ' + (report.endpoint?.recordsReceived ?? 'not available') + '; pages requested: ' + (report.endpoint?.pagesRequested ?? 'not available'),
     '**Rate limit:** ' + (report.endpoint?.rateLimit?.remaining ?? 'remaining unknown') + ' remaining of ' + (report.endpoint?.rateLimit?.limit ?? 'limit unknown') + '; reset: ' + (report.endpoint?.rateLimit?.reset ?? 'not supplied') + '; retry-after: ' + (report.endpoint?.rateLimit?.retryAfter ?? 'not supplied'),
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available'), ''];
+  if (report.workflow?.triggeringRun?.url) {
+    lines.splice(lines.length - 1, 0,
+      '**Triggered after Cron watchdog:** ' + report.workflow.triggeringRun.url +
+      ' (' + (report.workflow.triggeringRun.conclusion ?? 'conclusion unavailable') + ')');
+  }
   if (report.profile) lines.push('**Profile:** ' + report.profile.name + '; claimed: ' + (report.profile.claimed ?? 'not exposed') +
     '; active: ' + (report.profile.active ?? 'not exposed') + '; karma: ' + (report.profile.karma ?? 'not exposed') +
     '; totals: ' + (report.profile.postsCount ?? 'not exposed') + ' posts / ' + (report.profile.commentsCount ?? 'not exposed') + ' comments.', '');
@@ -321,7 +326,12 @@ async function main() {
     runId: process.env.GITHUB_RUN_ID ?? null, runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
     eventName: process.env.GITHUB_EVENT_NAME ?? null, repository: process.env.GITHUB_REPOSITORY ?? null,
     commitSha: process.env.GITHUB_SHA ?? null,
-    url: process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY ? server + '/' + process.env.GITHUB_REPOSITORY + '/actions/runs/' + process.env.GITHUB_RUN_ID : null };
+    url: process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY ? server + '/' + process.env.GITHUB_REPOSITORY + '/actions/runs/' + process.env.GITHUB_RUN_ID : null,
+    triggeringRun: process.env.RUSTY_WATCHDOG_TRIGGER_RUN_ID ? {
+      id: process.env.RUSTY_WATCHDOG_TRIGGER_RUN_ID,
+      conclusion: process.env.RUSTY_WATCHDOG_TRIGGER_RUN_CONCLUSION ?? null,
+      url: process.env.RUSTY_WATCHDOG_TRIGGER_RUN_URL ?? null
+    } : null };
   report.endpoint.recordsReceived = (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
     (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0);
   const summary = formatSummary(report);
