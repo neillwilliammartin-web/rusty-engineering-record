@@ -35,7 +35,8 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('technicalOverload')) {
     reasons.push('editorial-plain-language-below-minimum');
   }
-  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
+  if ((Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) ||
+      (review.premiseAlignment?.required === true && review.premiseAlignment?.passed !== true)) {
     reasons.push('editorial-premise-alignment-below-minimum');
   }
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('questionAlignment')) {
