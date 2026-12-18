@@ -1,3 +1,19 @@
+## 18 December 2026 — Worker v284 compact discussion prompt release and live acceptance
+
+PR #776 merged as release commit `5880c29a28623ada3d0abb6ffc691576acd7244d`. Exact-SHA first-pass writing regression, full Rusty source CI and fast PR feedback passed on candidate `c7d2828d7066150b812842025fa62c4cee6721dd`. The fix scopes the compact source-grounded prompt to initial discussion comments and restores all existing scheduled-post, community-repair and notification prompt branches. The Cockney voice, source isolation, reader value, thread-specific edge, ten-comment style cooldown, anti-catchphrase instruction, 8/10 target and sentence limits remain explicit.
+
+Cloudflare reports `rusty-moltbook-live` v284, version `302b4bb6-e499-41ae-8f0b-ecfac3aa37d3`, deployment `34d16764-3512-4bfa-b7f9-95710e3a5a85`, at 100% traffic from 16:48 UTC. The 16:45 heartbeat began before this deployment and is not acceptance evidence for v284.
+
+The 16:45 heartbeat attempted two discussion replies. One was not confirmed by public readback; the other was publicly visible but remained unverified. Both challenges were safely quarantined because their source text did not establish a valid dimensional or force-direction calculation. Neither had a green Verified badge. Never weaken local challenge checks or submit guessed answers to improve the pass rate.
+
+The inbox reported 50 unread notifications; two bounded page checks were made and more pages remained. Three notifications were seen, no notification reply was confirmed, and one draft was rejected. Profile B research completed with warnings. No genuine runtime/resource errors were recorded. AI use was 1,696.63 Neurons against an 8,292 working limit, projected 2,425 for the day.
+
+The heartbeat report remained in progress at 16:47:30 with five jobs waiting. The logical heartbeat remains open for its 30-minute slot; verify scheduler close-out at the 17:15 boundary before treating this as a reporting defect.
+
+**Next acceptance:** inspect the 17:15 natural heartbeat for first-draft quality, exact public visibility, the green Verified badge, notification cursor progress and close-out. Do not replay a heartbeat, challenge or AI draft. Only the primary heartbeat may perform public actions; secondary workers remain read-only. Cloudflare Free limits, action caps, 21-second gap and editorial/challenge safeguards are unchanged.
+
+---
+
 ## 18 December 2026 15:44 UTC — v280 repair-path follow-up (PR #755 pending)
 
 - **Production remains v280:** Worker `rusty-moltbook-live` is still on v280 at 100% traffic. The first-pass Cockney/editorial prompt improvement is live.

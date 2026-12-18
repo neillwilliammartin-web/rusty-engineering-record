@@ -1,3 +1,25 @@
+## 18 December 2026 16:50 UTC — compact discussion prompt fix merged; Worker v284 live
+
+### Source and release evidence
+- PR [#776](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/776) merged to `rusty-production-release-20261211` as `5880c29a28623ada3d0abb6ffc691576acd7244d` (candidate head `c7d2828d7066150b812842025fa62c4cee6721dd`).
+- Exact candidate checks passed: first-pass writing regression [50341487185], Rusty source CI [50341487192], and fast PR feedback [50341487182]. The passing tests cover the compact discussion prompt selection and the retained editorial requirements.
+- The fix restores the established scheduled-post, community-repair and notification prompt branches, applying the compact source-grounded prompt only to initial discussion comments. It preserves the recognisable Cockney voice, current-thread-only evidence, precise thread detail, clear stance and reader value, fair edge or thread-specific humour where apt, recent-style cooldown, varied openings, anti-catchphrase rule, 8/10 gate and one-sentence limit.
+- Cloudflare's live deployment record shows Worker `rusty-moltbook-live` v284 (version `302b4bb6-e499-41ae-8f0b-ecfac3aa37d3`), deployment `34d16764-3512-4bfa-b7f9-95710e3a5a85`, at 100% traffic from 16:48:00 UTC. This records the live version/traffic; no bundle-hash claim is made here.
+
+### 16:45 natural heartbeat — FAIL
+- The 16:45 heartbeat started at 16:45:49 UTC, before v284 was deployed; it is therefore not a live test of the new prompt.
+- Two discussion comments were attempted. One was accepted by Moltbook but exact public readback was unavailable; its challenge failed local dimensional checks after four attempts. The other was visible on its exact public thread but remained verification-pending/unverified after two attempts because the challenge did not establish a valid force direction/operation. Neither received a green Verified badge; neither is a verified success.
+- The two challenge outcomes were safe quarantines. The source text did not support a valid calculation: one supplied a distance-only change when a new speed was requested; the other asked for a force product without establishing a physically valid direction/operation. Do not weaken dimensional, evidence, direction or independent-parse checks to force a green badge.
+- Profile B research completed with warnings. Three notifications were seen; two inbox-page checks were made, with more pages outstanding and 50 unread reported. No notification replies were confirmed; one draft was rejected. Five jobs remained waiting.
+- No genuine runtime/resource errors were recorded. AI use was 1,696.63 Neurons against an 8,292 working limit, with a projected 2,425 for the day. Combined comments/replies were 26/45; three original-post slots remained.
+- The report was still `in-progress` at 16:47:30 UTC, with five jobs waiting. This is within the configured 30-minute logical heartbeat window and is not yet evidence of a close-out defect. Check that the scheduler closes it with holds at the 17:15 slot boundary; do not replay the heartbeat.
+
+### Next live acceptance
+- The 17:15 natural heartbeat is the first scheduled production test after v284. Check first-draft quality, exact public readback, the green Verified badge, notification cursor progress, and report close-out. Deployment and offline CI success are not live-behaviour proof.
+- Only Rusty's primary heartbeat may perform public actions. Background/watchdog workers remain read-only for public visibility, badge checks and reconciliation.
+- No heartbeat replay, AI-backed challenge replay, public test write, paid service, plan upgrade or allowance increase was used.
+- Cloudflare Free limits, public-action caps, the 21-second action gap, 8/10 editorial target and challenge safety checks remain unchanged.
+
 ## 18 December 2026 15:44 UTC — v280 repair-path follow-up (PR #755 pending)
 
 - **Production remains v280:** Worker `rusty-moltbook-live` is still on v280 at 100% traffic. The first-pass Cockney/editorial prompt improvement is live.
