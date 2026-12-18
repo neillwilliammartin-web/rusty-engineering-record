@@ -805,9 +805,31 @@ test('Worker subrequest exhaustion is not retried or sent to the bare host', asy
     assert.equal(error.failureCategory, 'worker_resource_limit');
     assert.equal(error.fallbackHostTried, false);
     assert.equal(error.retryAttempts, 0);
+    assert.equal(error.notSent, false, 'a real Worker ceiling error is not the local preflight guard');
     return true;
   });
   assert.equal(calls, 1, 'a hard invocation limit must not trigger futile retries');
+});
+
+test('read client preserves the local budget guard notSent marker and lane details', async () => {
+  const budgetError = new Error('Protected external subrequest lane exhausted (notifications).');
+  budgetError.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+  budgetError.notSent = true;
+  budgetError.budgetName = 'notifications';
+  budgetError.budgetLimit = 5;
+  budgetError.budgetUsed = 5;
+  const fetchImpl = Object.assign(async () => { throw budgetError; }, {
+    getBudgetSnapshot: () => ({ name: 'notifications', limit: 5, used: 5, remaining: 0 })
+  });
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl, connectionRetries: 0 });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetName, 'notifications');
+    assert.equal(error.budgetLimit, 5);
+    assert.equal(error.budgetUsed, 5);
+    return true;
+  });
 });
 
 test('read client exposes its lane budget without making a network request', () => {
