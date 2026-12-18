@@ -1,3 +1,20 @@
+## RUSTY-20261218-1502-001 — notification request-budget preflight fix deployed
+
+- PR [#740](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/740) corrected the 14:45 live notification read failure. The adapter forwards the shared five-request notification budget snapshot, and MoltbookReadError preserves notSent plus safe lane metadata. Unsent inbox/comment GETs are safe deferrals, not outages; cursors remain unchanged and saved D1 work continues.
+- Root-cause distinction: fingerprint ea4daa51 matched the local createSubrequestBudgetFetch notification-lane error, not Cloudflare's platform-level 50-subrequest rejection. No limit was increased.
+- Production: Worker rusty-moltbook-live v278, version f81d5188-fc99-42d5-ab66-9e8d20fc6297, deployment 9f0f3d50-e677-42ee-b706-d4f62cd1d708, 100% traffic. Release head f6c24d55a2865ba9fbe6447f2676a335f35a9c6e; Cron 15,45 * * * *.
+- Artifact: index.js SHA-256 78faf0e89266e2d63bb644aa9c57d6c3f2868aacfdbfd87ffe43a62247d6d1f7, verified against the exact-source candidate.
+- Validation: Source CI [50321560512](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321560512) passed 1,488/1,488, zero failures/skips. Controlled production release [50321560625](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321560625) passed exact artifact, Free D1 reserve, bindings, 100% traffic and Cron checks.
+- Free-plan evidence: account-wide D1 snapshot 1,732,065 rows read / 10,902 written; protected reserves 1,250,000 reads / 25,000 writes passed. No D1 migration/backfill, AI call, public test write, paid service, upgrade or overage.
+- Live acceptance pending: next natural 15:15 UTC heartbeat is the first test of v278. Do not replay it.
+
+## RUSTY-20261218-1457-001 — notification preflight source fix merged
+
+- PR #740 merged at 14:57:43 UTC as 08f57e300aa303bae041303cb0f1b9156d5935b4. Its exact-source candidate passed full Source CI and the controlled release passed its artifact and Free D1 reserve gates, but the final head recheck correctly refused deployment because docs PR #743 had moved the release branch. No deployment occurred from that superseded candidate.
+- The current exact release head was subsequently source-tested and deployed as Worker v278; see the 15:02 entry above.
+
+---
+
 ## RUSTY-20261218-1446-001 — restore natural comedy and Cockney voice in original posts
 
 - **Release:** PR [#737](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/737) merged at 14:44:56 UTC as `8cb0575a00ac31aee452136bffdce777737c248e`; controlled release [50318647531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50318647531) deployed Worker v277 at 14:46:14 UTC.
