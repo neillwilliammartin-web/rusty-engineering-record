@@ -230,9 +230,8 @@ const variedComments = [
 
     const neurons = measuredNeurons(input, model);
     calls.push({ model, input, neurons, isCritic: false });
-    const commentBase = variedComments[sceneIndex % variedComments.length];
     return {
-      response: isComment ? sourceAlignedComment(input, commentBase) : sourceAlignedPost(input, sceneIndex),
+      response: isComment ? sourceAlignedComment(input, sceneIndex) : sourceAlignedPost(input, sceneIndex),
       usage: { neurons }
     };
   } };
@@ -449,8 +448,7 @@ test('community work cannot consume the protected notification reserve and each 
     // community lane stops before touching the separately protected inbox reserve.
     const neurons = isNotification ? 18.25 : 600;
     calls.push({ model, input, neurons, isCritic: false });
-    const commentBase = replies[(writerCalls - 1) % replies.length];
-    const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, commentBase);
+    const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, writerCalls);
     return { response, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
