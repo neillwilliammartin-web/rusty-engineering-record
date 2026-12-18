@@ -1890,13 +1890,19 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (dimensionA === 'speed' && dimensionB === 'force');
   const forceVelocityPowerRequest = forceVelocityDimensions &&
     containsNoisyTerm(rawEvidence.question, ['power']);
-  const forceVelocityDirectionText = normalizeEvidence(challengeText + ' ' + rawEvidence.question);
+  const forceVelocityRawDirectionText = challengeText + ' ' + rawEvidence.question;
+  const forceVelocityDirectionText = normalizeEvidence(forceVelocityRawDirectionText);
   const forceVelocityOppositeDirection =
-    /oppositedirection|opposite(?:to)?(?:the)?directionof(?:the)?motion|oppositetothe(?:motion|velocity)|against(?:the)?motion|opposes?(?:the)?motion/u
+    /\\bopposite(?:\\s+to)?\\s+(?:the\\s+)?direction\\s+of\\s+(?:the\\s+)?motion\\b|\\bopposite\\s+direction\\b|\\bagainst\\s+(?:the\\s+)?motion\\b|\\bopposes?\\s+(?:the\\s+)?motion\\b/iu
+      .test(forceVelocityRawDirectionText) ||
+    /oppositedirection|oppositetothedirectionofmotion|oppositetothe(?:motion|velocity)|against(?:the)?motion|opposes?(?:the)?motion/u
       .test(forceVelocityDirectionText);
-  const forceVelocitySameDirection = !forceVelocityOppositeDirection &&
+  const forceVelocitySameDirection = !forceVelocityOppositeDirection && (
+    /\\bsame\\s+direction\\b|\\b(?:in|along)\\s+the\\s+direction\\s+of\\s+motion\\b|\\bparallel\\s+to\\s+(?:the\\s+)?(?:motion|velocity)\\b/iu
+      .test(forceVelocityRawDirectionText) ||
     /samedirection|(?:in|along)?thedirectionofmotion|parallelto(?:the)?(?:motion|velocity)/u
-      .test(forceVelocityDirectionText);
+      .test(forceVelocityDirectionText)
+  );
   const sourceSymbolOperators = ['+', '-', '*', '/'].filter(symbol =>
     operatorSymbolBetweenEvidence(challengeText, rawEvidence.operandA, rawEvidence.operandB, symbol));
   const forceVelocityHasExplicitNonProductCue =
