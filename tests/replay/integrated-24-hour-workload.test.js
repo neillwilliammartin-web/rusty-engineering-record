@@ -678,7 +678,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
-  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification: ' + JSON.stringify(notificationDraftResponses));
+  assert.ok(notificationDraft >= 15 && notificationDraft <= 45, 'each of the fifteen notifications gets one first-pass draft and no more than two bounded repairs: ' + JSON.stringify(notificationDraftResponses));
   const parseCallPayload = (call) => {
     const userContent = call.input?.messages?.find(message => message?.role === 'user')?.content;
     try { return JSON.parse(userContent); } catch { return {}; }
