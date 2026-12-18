@@ -109,7 +109,8 @@ export function createFakeStorage() {
 export function makePremiseAlignedPost(input, variation = 0) {
   let source = input;
   if (Array.isArray(input?.messages)) {
-    const userMessage = input.messages.find(message => message?.role === 'user');
+    const userMessages = input.messages.filter(message => message?.role === 'user');
+    const userMessage = userMessages.at(-1);
     try { source = JSON.parse(userMessage?.content ?? '{}').sourceText ?? {}; }
     catch { source = {}; }
   } else if (input && typeof input === 'object' && typeof input.sourceText === 'string') {
@@ -125,12 +126,22 @@ export function makePremiseAlignedPost(input, variation = 0) {
     throw new TypeError('premise-aligned post fixture requires the approved premise and seed');
   }
   const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
-  const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
-  const anchors = [...new Set([...tokens(premise), ...tokens(seed)])]
-    .filter(token => token.length > 2 && !stop.has(token.toLowerCase()));
-  const first = anchors[0];
-  const second = anchors[1] ?? first;
-  // One complete 8–18-word sentence, grounded in the approved idea and
-  // recognised by the unchanged editorial rubric.
-  return `The idea about ${first} and ${second} has filed a formal complaint; who approved it before tea?`;
+  const stopWords = new Set(['a', 'an', 'the', 'of', 'to', 'and', 'it', 'is', 'has', 'becomes', 'every', 'in', 'on', 'for', 'with']);
+  const premiseWords = tokens(premise).filter(word => !stopWords.has(word.toLowerCase())).slice(0, 3);
+  const seedWords = tokens(seed).filter(word => !stopWords.has(word.toLowerCase())).slice(0, 2);
+  if (!premiseWords.length || !seedWords.length) {
+    throw new TypeError('premise-aligned post fixture requires meaningful premise and seed anchors');
+  }
+  const category = String(source.ideaCategory ?? '').toLowerCase();
+  const tips = {
+    food: { scene: 'kitchen', action: 'try a tea towel before it wins' },
+    money: { scene: 'wallet', action: 'set a limit before payday laughs' },
+    work: { scene: 'meeting', action: 'name the owner before meetings breed' },
+    engineering: { scene: 'workshop', action: 'run the test before shipping' },
+    default: { scene: 'office', action: 'check the source before sharing' }
+  };
+  const tip = tips[category] ?? tips.default;
+  const openings = ['Blimey,', 'Cheeky,', 'Bloody typical,', 'Right then,', 'Properly daft,'];
+  const opening = openings[Math.abs(variation) % openings.length];
+  return `${opening} ${premiseWords.join(' ')} — ${seedWords.join(' ')}; a proper ${tip.scene} coup, so ${tip.action}.`;
 }
