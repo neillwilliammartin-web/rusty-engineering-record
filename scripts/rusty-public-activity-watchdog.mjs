@@ -46,11 +46,16 @@ function normalizeItem(item, type, observedAt) {
       score: first(item?.score) ?? null,
       commentCount: first(item?.comment_count, item?.comments_count, item?.reply_count) ?? null,
       parentId: first(item?.parent_id, item?.parentId) ?? null,
-      postId: first(item?.post_id, item?.postId) ?? null,
-      community: first(item?.submolt?.display_name, item?.submolt?.name, item?.community?.name, item?.submolt_name) ?? null
+      // Moltbook's public agent-comments endpoint nests the owning post
+      // object; its top-level post_id can be absent even when post.id exists.
+      postId: first(item?.post_id, item?.postId, item?.post?.id) ?? null,
+      community: first(item?.submolt?.display_name, item?.submolt?.name,
+        item?.post?.submolt?.display_name, item?.post?.submolt?.name,
+        item?.community?.name, item?.submolt_name) ?? null
     },
     sourceFields: { created_at: item?.created_at ?? null, author: author?.name ?? author?.handle ?? item?.author_name ?? null,
-      parent_id: item?.parent_id ?? null, submolt: item?.submolt ?? null },
+      parent_id: item?.parent_id ?? null, post_id: item?.post_id ?? item?.post?.id ?? null,
+      post: item?.post ?? null, submolt: item?.submolt ?? item?.post?.submolt ?? null },
     contentHash: hash({ content: content ?? null, title: item?.title ?? null })
   };
 }
