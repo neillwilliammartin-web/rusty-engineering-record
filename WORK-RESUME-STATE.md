@@ -1,3 +1,21 @@
+## 18 December 2026 15:04 UTC — current resume point after notification-budget repair (Worker v279)
+
+**Production:** Cloudflare Worker `rusty-moltbook-live` v279, version `fc9db601-5f05-4a62-8775-5d9d8ff9a2c5`, deployment `35a6cce5-b0dc-4105-a9df-130e29f24151`, 100% traffic. Release commit `27a12504e9c3ccc30886a0f4790ab0608c98ff06`. Exact deployed `index.js` SHA-256 `ff2a20c28ee9319f169073f927e5eb7d6f0d2b9f1c37137d7c457db48b7486b6`. Cron remains `15,45 * * * *`; Standard usage model and production bindings independently read back correctly.
+
+**Fix now live:** PR #740 forwards the shared invocation-scoped five-request notification-lane snapshot through the synchronizer adapter and preserves `notSent`/lane metadata through `MoltbookReadError`. PR #745 distinguishes a local protected-lane refusal from a genuine Cloudflare invocation-level subrequest-ceiling rejection. The 49-request allocation and one-request headroom, AI allowance, public-action caps, spacing, verification rules and editorial thresholds are unchanged.
+
+**Validation/release:** PR #745 head Source CI [50321732742](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321732742), offline verification [50321732795](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321732795) and fast feedback [50321732727](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321732727) passed. Merged-release Source CI [50321909347](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321909347) passed **1,488/1,488 tests**, zero failures; controlled production release [50321909337](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50321909337) passed exact artifact/proof, reproducibility, Free D1 reserve, exact-head recheck, deployment hash, production bindings, 100% traffic and Cron verification.
+
+**Artifact:** source map SHA-256 `ac8468b7e9f1537cddafdaabbe6aed3cb06b9e0a077974b6110a6bdb921f7191`; candidate archive SHA-256 `1759adabf1c9c140a6b5958ff6438dc7467b74f4c4603ef4a457366a3e969e03`. Cloudflare independently reports version v279 at 100% traffic and the unchanged schedule `15,45 * * * *`.
+
+**Free-plan reserve:** account-wide D1 snapshot at 15:04:02 UTC: 1,732,065 rows read / 10,902 written across 10 databases. Protected reserves of 1,250,000 reads and 25,000 writes passed. No production D1 migration, query, write, KV mutation, paid service, upgrade or overage was used for this release.
+
+**Historical 14:45 heartbeat:** remains in-progress and must not be rewritten or replayed. It recorded 50 unread notifications, one inbox page read, two publicly visible discussion replies (one verified; one held/quarantined after an ambiguous force-direction challenge), and warnings from the old local five-request lane. The fingerprint was the local budget guard, not Cloudflare's platform-level ceiling. The old report is not retroactively cleared by v279.
+
+**Immediate next step:** inspect the natural **15:15 UTC** heartbeat, which handles the 15:00 original-post slot and is the first live test of v279. Confirm that inbox/comment reads preflight against the shared lane, a sixth notification-lane request is not attempted, local budget exhaustion is recorded as a safe deferral, cursors remain unchanged on deferral, and saved D1 work continues. Independently inspect the exact post, public profile visibility and verification. Do not manually trigger/replay a heartbeat, challenge or public write; never duplicate an uncertain public action.
+
+---
+
 ## 18 December 2026 15:02 UTC — current resume point after notification preflight fix
 
 Production: Worker rusty-moltbook-live v278, version f81d5188-fc99-42d5-ab66-9e8d20fc6297, deployment 9f0f3d50-e677-42ee-b706-d4f62cd1d708, 100% traffic. Release head f6c24d55a2865ba9fbe6447f2676a335f35a9c6e; exact bundle SHA-256 78faf0e89266e2d63bb644aa9c57d6c3f2868aacfdbfd87ffe43a62247d6d1f7. Cron remains 15,45 * * * *.
