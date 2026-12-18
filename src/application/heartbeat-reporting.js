@@ -373,6 +373,7 @@ export function buildHeartbeatReport({
     publicActionsConfirmed: countEvents(normalizedEvents, confirmed),
     commentActionsAttempted: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
     commentActionsVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
+    commentsVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
     commentActionsUnconfirmed: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
     commentActionsNotVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
     commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
