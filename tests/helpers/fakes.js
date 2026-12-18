@@ -92,16 +92,8 @@ export function createFakeStorage() {
     async getPublicActionIntent(id) {
       return [...intents].reverse().find(intent => intent.id === id) ?? null;
     },
-    async saveJob(job) {
-      const index = jobs.findIndex(item => item.id === job.id);
-      if (index >= 0) jobs[index] = structuredClone(job);
-      else jobs.push(structuredClone(job));
-      return true;
-    },
     async updateJob(job) {
-      const index = jobs.findIndex(item => item.id === job.id);
-      if (index >= 0) jobs[index] = structuredClone(job);
-      else jobs.push(structuredClone(job));
+      jobs.push(structuredClone(job));
       return true;
     },
     async recordOutcome(outcome) {
