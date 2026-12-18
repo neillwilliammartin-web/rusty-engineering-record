@@ -1,10 +1,8 @@
 name: Rusty public activity watchdog
 
 on:
-  workflow_run:
-    workflows: ["Rusty independent Cron wake watchdog"]
-    types: [completed]
-    branches: [main]
+  schedule:
+    - cron: '0,20,30,50 * * * *'
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -33,7 +31,7 @@ jobs:
         run: node --test tests/rusty-public-activity-watchdog.test.mjs
 
   collect-public-activity:
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule' }}
+    if: ${{ github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -94,13 +92,10 @@ jobs:
         env:
           RUSTY_WATCHDOG_STATE: previous-state/next-state.json
           RUSTY_WATCHDOG_HISTORY_STATUS: ${{ steps.checkpoint.outputs.status }}
-          RUSTY_WATCHDOG_PARENT_RUN_ID: ${{ github.event.workflow_run.id }}
-          RUSTY_WATCHDOG_PARENT_RUN_EVENT: ${{ github.event.workflow_run.event }}
-          RUSTY_WATCHDOG_PARENT_RUN_CREATED_AT: ${{ github.event.workflow_run.created_at }}
-          RUSTY_WATCHDOG_PARENT_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          RUSTY_WATCHDOG_PARENT_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUSTY_WATCHDOG_RUN_EVENT: ${{ github.event_name }}
+          RUSTY_WATCHDOG_RUN_CREATED_AT: ${{ github.run_started_at }}
         run: |
-          echo "Triggered by scheduled Cron watchdog run: ${{ github.event.workflow_run.html_url }}"
+          echo "Triggered by its own scheduled public-readback checkpoint: ${{ github.run_id }}"
           node scripts/rusty-public-activity-watchdog.mjs
       - name: Save compact observation history
         if: ${{ always() && hashFiles('state/next-state.json') != '' }}
