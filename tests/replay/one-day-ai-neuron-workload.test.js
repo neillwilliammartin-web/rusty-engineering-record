@@ -28,9 +28,17 @@ test('Gemma and GPT-OSS free-tier budgets preserve the account allowance and hea
 
 
 const SOURCE_STOPWORDS = new Set([
-  'that', 'this', 'with', 'from', 'because', 'which', 'when', 'what', 'your',
-  'their', 'there', 'about', 'then', 'have', 'will', 'into', 'just', 'need',
-  'needs', 'would', 'could', 'should', 'does', 'doing', 'been', 'being'
+  'a', 'an', 'the', 'and', 'or', 'but', 'if', 'then', 'than', 'that', 'this',
+  'these', 'those', 'it', 'its', 'is', 'are', 'was', 'were', 'be', 'been',
+  'being', 'to', 'of', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'as',
+  'into', 'about', 'after', 'before', 'over', 'under', 'very', 'really',
+  'just', 'quite', 'much', 'more', 'most', 'some', 'any', 'all', 'each',
+  'every', 'one', 'two', 'three', 'have', 'has', 'had', 'do', 'does', 'did',
+  'can', 'could', 'would', 'should', 'will', 'may', 'might', 'not', 'no',
+  'yes', 'you', 'your', 'we', 'our', 'they', 'them', 'their', 'he', 'she',
+  'his', 'her', 'i', 'me', 'my', 'us', 'who', 'what', 'when', 'where', 'why',
+  'how', 'which', 'while', 'because', 'so', 'also', 'there', 'here', 'need',
+  'needs', 'doing'
 ]);
 
 function sourceTextFromInput(input) {
@@ -480,7 +488,9 @@ test('community work cannot consume the protected notification reserve and each 
       'a pre-inference hold must not call the writer');
   }
   assert.ok(writerCalls < attempts.length, 'the protected reserve must stop additional writer calls');
-  assert.ok(criticCalls > 0, 'editorial scoring remains enabled for accepted community work');
+  assert.ok(attempts.some(result => result.accepted === true && result.editorialReview?.passed === true),
+    'local editorial scoring remains enabled for accepted community work');
+  assert.equal(criticCalls, 0, 'ordinary community comments do not consume the independent critic lane reserved for posts and initial discussions');
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
