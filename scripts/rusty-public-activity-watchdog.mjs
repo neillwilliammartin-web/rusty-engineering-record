@@ -449,7 +449,9 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const checkedAt = new Date().toISOString();
   const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
-    threadResult.postIdsSkipped === 0 && errors.length === 0;
+    threadResult.postIdsSkipped === 0 &&
+    threadResult.comments.every(item => item.threadReadbackStatus === 'visible' || item.verificationStatus !== 'unknown') &&
+    errors.length === 0;
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
     startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
@@ -487,6 +489,14 @@ export function formatSummary(report) {
     '**Records received:** ' + (report.endpoint?.recordsReceived ?? 'not available') + '; pages requested: ' + (report.endpoint?.pagesRequested ?? 'not available'),
     '**Rate limit:** ' + (report.endpoint?.rateLimit?.remaining ?? 'remaining unknown') + ' remaining of ' + (report.endpoint?.rateLimit?.limit ?? 'limit unknown') + '; reset: ' + (report.endpoint?.rateLimit?.reset ?? 'not supplied') + '; retry-after: ' + (report.endpoint?.rateLimit?.retryAfter ?? 'not supplied'),
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available')];
+  if (report.commentsEndpoint) lines.push('**Comments endpoint:** GET ' + COMMENTS_ENDPOINT + '; HTTP ' + (report.commentsEndpoint.httpStatus ?? 'not available') +
+    '; records: ' + (report.commentsEndpoint.recordsReceived ?? 'not available') + '; status: ' + (report.commentsEndpointStatus ?? 'unknown') + '.');
+  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified; ' +
+    report.verificationSummary.pending + ' pending; ' + report.verificationSummary.notVerified + ' not verified; ' +
+    report.verificationSummary.unknown + ' unknown.');
+  if (report.threadReadbacks) lines.push('**Exact thread checks:** ' + report.threadReadbacks.filter(item => item.status === 'checked').length +
+    ' checked; ' + report.threadReadbacks.filter(item => item.status !== 'checked').length + ' unavailable or rate-limited; ' +
+    (report.coverage?.threadReadbacksSkipped ?? 0) + ' skipped by the safe limit.');
   if (report.workflow?.parentRun) lines.push('**Scheduled parent run:** ' + (report.workflow.parentRun.url ?? report.workflow.parentRun.id ?? 'not available') +
     '; event: ' + (report.workflow.parentRun.event ?? 'unknown') + '; created: ' + (report.workflow.parentRun.createdAt ?? 'unknown') +
     '; result: ' + (report.workflow.parentRun.conclusion ?? 'unknown'));
@@ -509,7 +519,15 @@ export function formatSummary(report) {
   if (report.timeline?.length) {
     lines.push('## Public activity timeline (UTC)');
     for (const item of report.timeline) lines.push('- ' + item.createdAt + ' — **' + item.type + '** — ' + (item.id ?? 'no ID') +
-      ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') + ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+      ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') +
+      (item.type === 'comment' ? ' — badge: ' + (item.verificationStatus ?? 'unknown') + '; exact thread: ' + (item.threadReadbackStatus ?? 'not checked') : '') +
+      ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+    lines.push('');
+  }
+  if (report.threadReadbacks?.length) {
+    lines.push('## Exact public thread readbacks');
+    for (const item of report.threadReadbacks) lines.push('- Post ' + item.postId + ': **' + item.status + '**; HTTP ' + (item.httpStatus ?? 'unknown') +
+      '; matched comments: ' + (item.matchedCommentIds?.join(', ') || 'none') + '.');
     lines.push('');
   }
   if (report.profileChanges?.length) {
@@ -529,9 +547,10 @@ export function formatSummary(report) {
     if (error.nextStep) lines.push('  - Next step: ' + error.nextStep);
   } lines.push(''); }
   lines.push('## Evidence boundaries', '- This is independent public readback, not proof of an internal action attempt or acceptance response.',
-    '- The profile endpoint may expose only a recent activity window. Missing from that window does not mean deleted or never published.',
+    '- Posts come from the public profile; comments come from the dedicated public agent-comments endpoint. Both cover recent public windows, not the full archive.',
+    '- A comment missing from one thread window is not proof it was never published. Its verification status remains unknown unless a public endpoint explicitly exposes it.',
     '- Private inbox, unpublished drafts, model reasoning, internal hold reasons and AI usage are not visible.',
-    '- One unauthenticated GET request only. No posts, comments, votes, follows, verification or retries.');
+    '- Public GETs only: profile, agent comments, and up to ' + MAX_THREAD_READBACKS_PER_RUN + ' exact thread reads. No public writes, votes, follows or verification actions. Stop on HTTP 429; do not retry.');
   return lines.join('\n');
 }
 
@@ -553,8 +572,8 @@ async function main() {
       conclusion: process.env.RUSTY_WATCHDOG_PARENT_RUN_CONCLUSION ?? null,
       url: process.env.RUSTY_WATCHDOG_PARENT_RUN_URL ?? null
     } : null };
-  report.endpoint.recordsReceived = (report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0) +
-    (report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0);
+  report.endpoint.recordsReceived = report.posts?.filter(item => item.currentlyVisible !== false).length ?? 0;
+  if (report.commentsEndpoint) report.commentsEndpoint.recordsReceived = report.comments?.filter(item => item.currentlyVisible !== false).length ?? 0;
   const summary = formatSummary(report);
   process.stdout.write(JSON.stringify(report) + '\n');
   mkdirSync('state', { recursive: true });
