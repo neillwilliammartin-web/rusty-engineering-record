@@ -75,8 +75,8 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     notificationReplies: '@cf/zai-org/glm-4.7-flash',
     notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
     verificationReader: '@cf/google/gemma-4-26b-a4b-it',
-    verificationSolver: '@cf/openai/gpt-oss-20b',
-    verification: '@cf/openai/gpt-oss-20b',
+    verificationSolver: '@cf/google/gemma-4-26b-a4b-it',
+    verification: '@cf/google/gemma-4-26b-a4b-it',
     researchRecommendations: '@cf/zai-org/glm-4.7-flash'
   };
   const budget = calculateAiDailyBudget(specialistMix);
@@ -86,6 +86,13 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     'the selected specialist mix reserves two independent parses and two bounded fallbacks');
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
+});
+
+test('production model assignments keep Gemma primary and never select GPT-OSS', () => {
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/google/gemma-4-26b-a4b-it');
+  assert.ok(Object.values(AI_MODEL_ASSIGNMENTS).every(model => !/gpt-oss/iu.test(model)));
 });
 
 test('runtime builder requires a D1 binding before doing anything', () => {
@@ -608,10 +615,10 @@ test('live community writer keeps first drafts at 256 tokens and uses one reserv
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
-test('full runtime factory uses the configured GPT-OSS scheduled-post model and settles the real D1 repository', async () => {
+test('full runtime factory uses the configured Gemma scheduled-post model and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
-    assert.equal(model, '@cf/openai/gpt-oss-20b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.ok(Array.isArray(input.messages));
     return {
       response: "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.",
@@ -741,9 +748,9 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.deepEqual(aiCalls.map(call => call.model), [
     '@cf/zai-org/glm-4.7-flash',
     '@cf/zai-org/glm-4.7-flash',
-    '@cf/openai/gpt-oss-20b',
+    '@cf/google/gemma-4-26b-a4b-it',
     '@cf/google/gemma-4-26b-a4b-it'
-  ], 'the research council uses three independent specialist models');
+  ], 'the research council keeps its three specialist roles on the approved Gemma/GLM model set');
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
   assert.ok(followUpPrompt, 'conversation follow-up route was used');
