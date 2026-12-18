@@ -137,18 +137,18 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const templates = [
-    `I reckon "${first}" matters, but "${second}" has filed a formal complaint, so check receipts, mate.`,
-    `I think "${first}" needs checking, yet "${second}" is on strike, so keep the receipt, mate.`,
-    `I do not buy "${first}" alone; however, "${second}" jumped the queue, so check the record.`,
-    `I reckon "${first}" looks tidy, but "${second}" wants a performance review, so test it first.`,
-    `I think "${first}" sounds fair, yet "${second}" filed a complaint, so ask who owns it.`,
-    `I would trust "${first}" less, but "${second}" is on strike, so verify the handover.`,
-    `I reckon "${first}" needs evidence, whereas "${second}" has filed paperwork, so check the facts.`,
-    `I think "${first}" is promising, but "${second}" jumped the queue, so log the result.`,
-    `I do not buy "${first}" yet; however, "${second}" filed a formal complaint, so check twice.`,
-    `I reckon "${first}" deserves a test, but "${second}" is on strike, so keep receipts.`,
-    `I think "${first}" needs an owner, yet "${second}" filed a complaint, so name the next step.`,
-    `I reckon "${first}" looks convincing, but "${second}" needs a performance review, so check the evidence.`
+    `Blimey, "${first}" has filed a formal complaint; otherwise, check "${second}" before tea, mate.`,
+    `Right then, "${first}" is on strike, so "${second}" needs checking before the next shift.`,
+    `Fair play, "${first}" deserves a performance review; otherwise, verify "${second}" before tea.`,
+    `Look, "${first}" jumped the queue, so "${second}" needs a proper check, mate.`,
+    `Honestly, "${first}" needs legal counsel; otherwise, "${second}" gets blamed again.`,
+    `The "${first}" has terms and conditions; check "${second}" before the kettle files paperwork.`,
+    `Here's the snag: "${first}" retired before tea, so check "${second}" before signing off.`,
+    `Could "${first}" face a performance review unless "${second}" gets checked before tea?`,
+    `One thing: "${first}" is on strike; otherwise, "${second}" inherits the same mess.`,
+    `A useful check: "${first}" filed paperwork, so "${second}" needs a named owner.`,
+    `No messing, "${first}" needs legal counsel; otherwise, verify "${second}" before tea.`,
+    `Fair point, "${first}" deserves a formal complaint; check "${second}" before the next shift.`
   ];
   return templates[Math.abs(Number(variation) || 0) % templates.length];
 }
