@@ -2046,7 +2046,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Do not mistake the force unit in the source for a request to add force
   // vectors; the requested quantity is power, a scalar derived product.
   const forceVelocityPowerProduct = forceVelocityPowerInferred && effectiveOperator === '*';
-  const explicitForceVelocityArithmeticProduct = physicalDimension(challengeText) === 'force' &&
+  const explicitForceVelocityArithmeticProduct = dimensionA === 'force' &&
     Number.isFinite(operandA) && Number.isFinite(operandB) &&
     effectiveOperator === '*' && detectedOperations.length === 1 && detectedOperations[0] === '*' &&
     /(?:multiplication|multiply|multiplied)/u.test(normalizedQuestionCues) &&
