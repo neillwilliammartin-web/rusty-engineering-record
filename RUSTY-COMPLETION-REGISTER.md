@@ -1432,3 +1432,10 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - The wording was corrected to reflect the already-applied and independently read-back-confirmed migration 0006 state, while preserving the rule that Worker releases never run D1 migrations.
 - The complete `.github/workflows/deploy-live-release.yml` file is now byte-for-byte identical on `main` and `rusty-production-release-20261211`.
 - The corrected source-CI run is the final repository consistency check; Worker v266 remains the deployed version unless a later controlled release explicitly changes it.
+
+
+### Workflow-sync revalidation — 18 December 2026 10:42 UTC
+- After synchronising the default and release-branch manual workflow files, the previously failed source-CI job was rerun against its exact source commit and passed.
+- Source CI run [50278043531](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50278043531): full offline tests, workflow YAML validation, exact-SHA proof generation, reproducible production build, isolated runtime build, dry-run upload and candidate packaging all passed.
+- Fresh source-CI artifact [17218886176](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50278043531/artifacts/17218886176), digest `ac6ae904fdba22a64f26c2240d099184f3d83160a53aff4150124329a4270c5a`. Exact-SHA benchmarks again passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies, with zero Cloudflare resource use.
+- This was a CI rerun only. It did not deploy another Worker version. Cloudflare readback remains Worker v266 at 100% traffic.
