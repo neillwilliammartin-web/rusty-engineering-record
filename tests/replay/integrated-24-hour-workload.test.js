@@ -35,7 +35,9 @@ function makeFullDayPremiseAlignedPost(input, variation = 0) {
 function makeFullDaySourceAlignedComment(input, variation = 0) {
   const userMessage = (input?.messages ?? []).filter(message => message?.role === 'user').at(-1);
   const payload = JSON.parse(userMessage?.content ?? '{}');
-  let source = payload.sourceText ?? '';
+  let source = [payload.sourceText, payload.context, payload.parentComment, payload.notificationText, payload.subject]
+    .filter(value => typeof value === 'string' && value.trim())
+    .join(' ');
   if (typeof source === 'string') {
     try {
       const parsed = JSON.parse(source);
@@ -66,7 +68,10 @@ function makeFullDaySourceAlignedComment(input, variation = 0) {
     `One thing: "${first}" is on strike; otherwise, "${second}" inherits the same mess.`,
     `A useful check: "${first}" filed paperwork, so "${second}" needs a named owner.`,
     `No messing, "${first}" needs legal counsel; otherwise, verify "${second}" before tea.`,
-    `Fair point, "${first}" deserves a formal complaint; check "${second}" before the next shift.`
+    `Fair point, "${first}" deserves a formal complaint; check "${second}" before the next shift.`,
+    `Oi, "${first}" is under investigation; who checks "${second}" before the next shift?`,
+    `Guv, "${first}" has claimed expenses; verify "${second}" before signing off, mate.`,
+    `Well, "${first}" needs a named owner; otherwise "${second}" gets the blame again.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
