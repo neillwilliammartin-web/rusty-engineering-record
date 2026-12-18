@@ -1929,17 +1929,25 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) ||
     unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB);
   const sourceForceUnits = unitSignature(challengeText);
-  const forceProductHasOtherDimensionCue = () =>
+  const forceProductContext = evidence => {
+    const source = normalizeEvidence(challengeText);
+    const phrase = normalizeEvidence(evidence);
+    const start = phrase ? source.indexOf(phrase) : -1;
+    return start < 0 ? '' : source.slice(Math.max(0, start - 20), Math.min(source.length, start + phrase.length + 20));
+  };
+  const forceProductHasOtherDimensionCue = evidence =>
     /(?:speed|velocity|mass|distance|acceleration|energy|power|pressure|temperature|charge|current)/u
-      .test(normalizeEvidence(challengeText));
+      .test(forceProductContext(evidence));
   const forceProductUsesMatchingUnits = Boolean(forceProductOperandAUnit) &&
     forceProductOperandAUnit === forceProductOperandBUnit &&
     forceProductOperandAUnit === sourceForceUnits &&
-    !forceProductHasOtherDimensionCue();
+    !forceProductHasOtherDimensionCue(rawEvidence.operandA) &&
+    !forceProductHasOtherDimensionCue(rawEvidence.operandB);
   const forceProductUsesScalarMultiplier =
-    ((forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit) ||
-      (forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit)) &&
-    !forceProductHasOtherDimensionCue();
+    ((forceProductOperandAUnit === sourceForceUnits && !forceProductOperandBUnit) &&
+      !forceProductHasOtherDimensionCue(rawEvidence.operandB)) ||
+    ((forceProductOperandBUnit === sourceForceUnits && !forceProductOperandAUnit) &&
+      !forceProductHasOtherDimensionCue(rawEvidence.operandA));
   const forceProductCue = operationCueMatches(/product(?:of)?/u, rawEvidence.operation + ' ' + challengeText);
   const forceProductOperation = operationCueMatches(
     /(?:multipl(?:y|ies|ied|ying)(?:by)?|times|product(?:of)?|tripl(?:e|s|ed|ing)|uses?twoclaw(?:s)?)/u,
