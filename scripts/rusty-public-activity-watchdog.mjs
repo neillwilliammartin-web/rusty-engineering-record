@@ -354,19 +354,23 @@ export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs
       Number.isFinite(oldMs) && Number.isFinite(observedMs) &&
       oldMs <= observedMs && observedMs - oldMs <= POST_DETAIL_FRESHNESS_MS;
     const profileStatus = String(post.verificationStatus ?? 'unknown').toLowerCase();
-    const usePrevious = profileStatus === 'unknown' && oldFresh;
+    const oldStatus = String(old?.verificationStatus ?? 'unknown').toLowerCase();
+    const usePrevious = oldFresh && (profileStatus === 'unknown' || profileStatus === oldStatus);
     return {
       ...post,
       verificationStatus: usePrevious ? old.verificationStatus : profileStatus,
-      verificationStatusSource: profileStatus !== 'unknown' ? 'public_profile' :
-        usePrevious ? 'public_post_detail' : 'not_exposed',
+      verificationStatusSource: usePrevious ? 'public_post_detail' :
+        profileStatus !== 'unknown' ? 'public_profile' : 'not_exposed',
       postDetailReadbackAt: usePrevious ? oldAt : null,
       postDetailReadbackAttemptedAt: old?.postDetailReadbackAttemptedAt ?? oldAt ?? null,
       postDetailReadbackStatus: usePrevious ? 'previous_public_readback' :
         profileStatus === 'unknown' ? 'not_checked' : 'profile_status_only'
     };
   });
-  const candidates = enriched.filter(item => item.id && item.verificationStatusSource === 'not_exposed')
+  // A profile status is public evidence, but it is not the exact post badge.
+  // Every tracked post without a fresh exact-detail readback remains eligible.
+  const candidates = enriched.filter(item => item.id &&
+    !['checked', 'previous_public_readback'].includes(item.postDetailReadbackStatus))
     .sort((a, b) => String(a.postDetailReadbackAttemptedAt ?? '').localeCompare(String(b.postDetailReadbackAttemptedAt ?? '')) ||
       String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
   const selected = candidates.slice(0, MAX_POST_READBACKS_PER_RUN);
@@ -419,6 +423,7 @@ export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs
       item.postDetailAuthor = authorName;
       item.postDetailTitle = first(detail?.title, item.title) ?? null;
       item.postDetailReadbackAt = observedAt;
+      item.currentlyVisible = true;
       item.postDetailReadbackStatus = status ? 'checked' : 'status_not_exposed';
       if (status) {
         item.verificationStatus = String(status).toLowerCase();
@@ -450,18 +455,15 @@ export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs
   }
   const complete = enriched.every(item => {
     const status = String(item.verificationStatus ?? 'unknown').toLowerCase();
-    if (status === 'verified') return item.verificationStatusSource === 'public_post_detail' &&
-      ['checked', 'previous_public_readback'].includes(item.postDetailReadbackStatus);
-    if (status === 'pending' || ['not_verified', 'unverified', 'failed', 'rejected'].includes(status)) {
-      return item.verificationStatusSource === 'public_post_detail' ||
-        item.verificationStatusSource === 'public_profile';
+    if (['verified', 'pending', 'not_verified', 'unverified', 'failed', 'rejected'].includes(status)) {
+      return item.verificationStatusSource === 'public_post_detail' &&
+        ['checked', 'previous_public_readback'].includes(item.postDetailReadbackStatus);
     }
     return false;
   });
   return { posts: enriched, postReadbacks, errors, postReadbacksRequested: selected.length,
     postReadbacksSkipped: skipped, postReadbacksComplete: complete, rateLimited };
 }
-
 function compareProfile(previous, current) {
   if (!previous) return [];
   const changes = [];
@@ -567,13 +569,26 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
         (timeout ? 'The public agent-comments request timed out: ' : 'The public agent-comments request failed: ') + String(error?.message ?? error).slice(0, 200)) });
   }
 
-  let postResult = { posts: profileExtracted.posts, postReadbacks: [], errors: [], postReadbacksRequested: 0,
-    postReadbacksSkipped: 0, postReadbacksComplete: profileExtracted.posts.every(item =>
-      item.verificationStatus === 'pending' || ['not_verified', 'unverified', 'failed', 'rejected'].includes(item.verificationStatus)), rateLimited: false };
+  const trackedPostsById = new Map();
+  for (const old of (previousState.items ?? []).filter(item => item?.type === 'post' && item?.id)) {
+    trackedPostsById.set(String(old.id), { ...old, profileListed: false, verificationStatus: 'unknown' });
+  }
+  for (const current of profileExtracted.posts) {
+    const id = String(current.id ?? '');
+    if (!id) continue;
+    trackedPostsById.set(id, { ...(trackedPostsById.get(id) ?? {}), ...current, profileListed: true });
+  }
+  const trackedPosts = [...trackedPostsById.values()];
+  let postResult = { posts: trackedPosts, postReadbacks: [], errors: [], postReadbacksRequested: 0,
+    postReadbacksSkipped: 0, postReadbacksComplete: trackedPosts.length === 0, rateLimited: false };
   if (!commentsRateLimited) {
-    postResult = await enrichPostsFromPublicDetails(profileExtracted.posts, { fetchImpl, timeoutMs, observedAt, previousState });
+    postResult = await enrichPostsFromPublicDetails(trackedPosts, { fetchImpl, timeoutMs, observedAt, previousState });
     errors.push(...postResult.errors);
   }
+  // Only profile-listed posts or exact detail reads may be presented as
+  // currently visible. Older unselected posts remain history, not deletions.
+  const currentPostItems = postResult.posts.filter(item => item.profileListed ||
+    ['checked', 'previous_public_readback'].includes(item.postDetailReadbackStatus));
   let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
   if (!commentsRateLimited && !postResult.rateLimited && commentsEndpointStatus === 'available') {
     threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState });
@@ -583,7 +598,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
 
   const extracted = {
     ...profileExtracted,
-    posts: postResult.posts,
+    posts: currentPostItems,
     comments: threadResult.comments,
     coverage: {
       ...profileExtracted.coverage,
