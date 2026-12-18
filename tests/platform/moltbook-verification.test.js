@@ -619,6 +619,12 @@ test('adds two separately measured claw forces only for an explicit scalar total
   assert.equal(submissions, 1);
 });
 
+test('normalises the archived neeutons OCR spelling only as a Newton unit', () => {
+  const { normalizeEvidence } = require('../../src/platform/moltbook-verification.js');
+  assert.equal(normalizeEvidence('nEe-UtOnS'), 'newtons');
+  assert.equal(normalizeEvidence('the new total'), 'thenewtotal');
+});
+
 test('recognises plus between claw-force units when OCR fragments both number words', async () => {
   const challengeText = 'L]oBbEr^ ClAw- FoRcE iS tHiRr T yY t wOo nEe-UtOnS, um ~ aNd+ ThE oThEr- ClAw iS FoUrT EeN nOoTOnS, hOw^ mUcH ToTaL fOrCe?';
   const interpretation = {
