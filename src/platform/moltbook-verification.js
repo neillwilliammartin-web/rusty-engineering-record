@@ -1451,23 +1451,17 @@ function isUnanswerableForceVelocityProduct(challengeText) {
 }
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
-  const hasNumber = tokens => {
-    for (let index = 0; index < tokens.length; index += 1) {
-      if (/^\\d+(?:\\.\\d+)?$/u.test(tokens[index]) || numberWordMatch(tokens, index)) return true;
-    }
-    return false;
-  };
+  const hasOneForceUnit = text => (normalizeEvidence(text).match(/newtons?/gu) ?? []).length === 1;
   const symbolPattern = /\\+/gu;
   let match;
   while ((match = symbolPattern.exec(raw)) !== null) {
-    const left = normalizeCueTokens(raw.slice(0, match.index));
-    const right = normalizeCueTokens(raw.slice(match.index + 1));
-    if (hasNumber(left) && hasNumber(right)) return true;
+    if (hasOneForceUnit(raw.slice(0, match.index)) &&
+        hasOneForceUnit(raw.slice(match.index + 1))) return true;
   }
-  const tokens = normalizeCueTokens(raw);
-  for (let index = 0; index < tokens.length; index += 1) {
-    if (tokens[index] !== 'plus') continue;
-    if (hasNumber(tokens.slice(index + 1, index + 7))) return true;
+  const wordPattern = /\\bplus\\b/giu;
+  while ((match = wordPattern.exec(raw)) !== null) {
+    if (hasOneForceUnit(raw.slice(0, match.index)) &&
+        hasOneForceUnit(raw.slice(match.index + match[0].length))) return true;
   }
   return false;
 }
