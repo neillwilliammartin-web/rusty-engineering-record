@@ -8,7 +8,6 @@ const DEFAULT_TIMEOUT_MS = 12_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1_000_000;
 const MATCH_WINDOW_MS = 5 * 60_000;
 const MAX_PROFILE_FEED_ITEMS = 10;
-const MIN_COMMENT_READBACK_RESERVE = 12;
 const MAX_RENDERED_PROFILE_POSTS = 20;
 const MAX_PROFILE_ITEM_TEXT_LENGTH = 4_000;
 
@@ -789,7 +788,7 @@ export function createMoltbookHeartbeatPlatform({
     return { available: true, post, readbackSource };
   }
 
-  async function readProfileRecentPosts({ minimumRemaining = 0 } = {}) {
+  async function readProfileRecentPosts() {
     if (typeof readbackClient.getAgentProfile !== 'function' ||
         typeof readbackClient.getPosts !== 'function') {
       return { available: false, posts: null, evidence: 'public-profile-read-capabilities-incomplete' };
@@ -810,11 +809,7 @@ export function createMoltbookHeartbeatPlatform({
     }
 
     let renderedProfile = null;
-    let renderedProfileSkippedForBudget = false;
-    const budgetSnapshot = typeof readbackClient.getBudgetSnapshot === 'function'
-      ? readbackClient.getBudgetSnapshot() : null;
-    const canSpendRenderedRead = !budgetSnapshot || budgetSnapshot.remaining > minimumRemaining;
-    if (typeof readbackClient.getPublicAgentProfilePage === 'function' && canSpendRenderedRead) {
+    if (typeof readbackClient.getPublicAgentProfilePage === 'function') {
       try {
         const page = await readbackClient.getPublicAgentProfilePage(expectedAgent);
         const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
@@ -822,14 +817,11 @@ export function createMoltbookHeartbeatPlatform({
       } catch {
         // See checkPublicProfile: public API lists work even when SSR HTML is only an app shell.
       }
-    } else if (typeof readbackClient.getPublicAgentProfilePage === 'function') {
-      renderedProfileSkippedForBudget = true;
     }
     return {
       available: true,
       posts: listRoot.posts,
       rendered: Boolean(renderedProfile),
-      renderedProfileSkippedForBudget,
       renderedPosts: renderedProfile?.posts ?? null,
       source: renderedProfile ? 'rendered-public-profile-posts-tab-and-api' : 'public-profile-api-only-fallback',
       profileUrl: API_ORIGIN + '/u/' + encodeURIComponent(expectedAgent),
@@ -870,12 +862,7 @@ export function createMoltbookHeartbeatPlatform({
     // If Moltbook returns rendered Posts cards, the exact card must also match. When
     // the page is only an app shell, the author-filtered API list is the explicit fallback.
     let profile = null;
-    try {
-      // Reserve four readback requests for each of the three comment slots in
-      // this heartbeat. The rendered HTML card is an optional cross-check;
-      // the author-filtered profile API remains the required public listing.
-      profile = await readProfileRecentPosts({ minimumRemaining: MIN_COMMENT_READBACK_RESERVE });
-    } catch { profile = null; }
+    try { profile = await readProfileRecentPosts(); } catch { profile = null; }
     const listed = profile?.available && Array.isArray(profile.posts)
       ? profile.posts.filter(item => String(idOf(item) ?? item?.id ?? '') === String(postId))
       : [];
