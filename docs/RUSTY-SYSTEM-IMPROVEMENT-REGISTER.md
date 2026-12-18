@@ -193,16 +193,16 @@ No heartbeat replay, AI challenge replay, synthetic live SLO attempts, test publ
 
 ## Current priorities — 18 December 2026, after Worker v262 deployment
 
-1. **Public activity readback:** wait for the first natural scheduled `:20`/`:50` watchdog run. Until it completes, public post/comment coverage remains unconfirmed; do not use manual GETs or test public actions to manufacture evidence.
-2. **First natural post-deployment heartbeat:** inspect the next natural `:15`/`:45` heartbeat report and reconcile it with saved events and public readback. Do not replay a heartbeat or challenge.
+1. **Public activity readback:** the independent Cron wake watchdog has passed, but the first scheduled public GET after v262 is still pending. Check the next scheduled `:50` readback after the natural `:45` heartbeat. Until it completes, public post/comment coverage remains unconfirmed; do not use manual GETs or test public actions to manufacture evidence.
+2. **First natural post-deployment heartbeat:** inspect the next natural `:45` heartbeat report and reconcile it with saved events and the scheduled public readback. Do not replay a heartbeat or challenge.
 3. **Notification backlog and pagination:** use natural inbox snapshots to confirm the cursor advances, unseen replies remain recoverable, and public reply visibility is independently confirmed.
-4. **Resource endurance:** monitor actual daily Neurons and Cloudflare Free usage against protected reserves. Do not raise limits, weaken reserves or spend production allowance on diagnostics.
+4. **Resource endurance:** current-day D1 usage at 01:34 UTC was 28,393 rows read and 1,100 written, with 1,250,000 reads and 25,000 writes protected. The preceding 24-hour Standard Worker analytics window showed 48 invocations, zero errors, 27,414,168 µs CPU total, P50 490,607 µs and P99 1,676,678 µs. Investigate this elevated CPU profile against Cloudflare's Free Cron limit/rollover behaviour; do not raise limits, weaken reserves or use paid fallbacks.
 5. **Reliability reporting:** keep wake evidence, internal task completion, public visibility, challenge verification and resource state as separate report fields.
 
 ## 18 December 2026 — consolidated reliability release deployed
 
 - PR [#692](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/692), release commit `2f36667863a321997387b94637b68d9a97194bc3`, candidate source `6ad930e37e5ddf193b521f06b24484abae426ecd`.
-- Exact-source CI passed 1,457/1,457 tests; the 48-slot offline workload and full-day resource proof passed. The exact-SHA writing acceptance proof passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies.
+- Exact-source CI passed 1,458/1,458 tests; the 48-slot offline workload and full-day resource proof passed. The exact-SHA writing acceptance proof passed 10/10 arithmetic, 10/10 posts, 100/100 comments and 100/100 notification replies.
 - Controlled production release [run 50202058400](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50202058400) succeeded. Cloudflare Worker v262 (`a5e9c397-04df-43f7-9fff-e6da1cbdacea`) receives 100% traffic; deployed bundle SHA-256 `5edf1411cc5aed579b948965bd27d6f0b35ef939109b2ddd973d39428d0d3e71` matched the immutable CI artifact.
 - The production Cron remains `15,45 * * * *`; D1/AI bindings and Rusty's identity were verified. The account-wide D1 reserve gate passed, protecting 1,250,000 reads and 25,000 writes. No D1 migration was applied.
 - Independent Cron wake watchdog [run 50201526323](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201526323) passed and found four successful natural scheduled invocations. This does not prove heartbeat task completion or public activity.
