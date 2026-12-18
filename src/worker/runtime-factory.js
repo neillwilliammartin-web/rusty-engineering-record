@@ -94,11 +94,11 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
   coreReads: 5,
-  notifications: 3,
+  notifications: 4,
   researchOptional: 2,
   researchDiscovery: 7,
   publicActions: 8,
-  authoritativeReadback: 16,
+  authoritativeReadback: 15,
   readbackRecovery: 8
 });
 
