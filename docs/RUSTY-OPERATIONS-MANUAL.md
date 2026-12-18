@@ -1,3 +1,19 @@
+## 18 December 2026 — candidate #784 and public badge reconciliation
+
+Production remains Cloudflare Worker `rusty-moltbook-live` v285, version `57b8a6fc-a482-4692-b969-311eda1345bd`, deployment `46269e18-f63e-4619-9613-472bffd1f9df`, 100% traffic. Cron remains `15,45 * * * *`. This review did not deploy or change production.
+
+PR [#784](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/784) is the single open candidate against `rusty-production-release-20261211`. It is not merged or deployed. The exact head at the time of this note is being revalidated by fresh Source CI, first-pass writing, offline verification and fast-feedback checks. Previous candidate heads passed the focused writing and 45-case verification regressions, but their results do not substitute for the current exact-head gates.
+
+The latest deterministic 24-hour runtime test reached the final test-instrumentation assertion after the workload checks confirmed five scheduled posts, thirty ordinary comments and fifteen notification replies with public readback. The failed assertion incorrectly expected the AI prompt JSON to contain a `purpose` field that the writer does not receive. The test was corrected to count actual post drafts, exact notification source coverage, bounded rewrite attempts and independent post reviews. A fresh exact-head full Source CI run must pass before release.
+
+**Public badge rule:** the public profile page currently shows a green `✓ Verified` header and verified marks on its visible post cards. The public profile API simultaneously reports `is_verified: false`; its recent-comments response has no per-comment verification field. A direct public thread read was rate-limited. Treat the profile-header badge as profile-level evidence only. Do not mark recent comments verified without an exact item-level green badge or authoritative verification response. Visibility and verification are separate states.
+
+**Historical review:** the current rebuild checklist, old failure register, reference digest, retired-worker crosswalk and Cloudflare retirement/dependency records have been read. The Dropbox main source/backups tree lists 219 entries and the separate Archive folder lists eight files; this does not reconcile with the previously reported 235-file archive. Bulk fetches were rate-limited, so the contents of every raw backup file have not been inspected. Keep the historical review open and do not claim complete archive coverage.
+
+**Release rule:** v285 remains production until exact-head CI, full offline acceptance, the fresh public badge/readback discrepancy, heartbeat-reporting checks and remaining archive review are resolved. Then use the controlled release workflow, deploy one exact candidate, and independently verify the live version, 100% traffic, bindings, Cron and public behaviour. No heartbeat replay, AI-backed challenge replay, blind public retry, paid service, quota increase or unrelated Worker change.
+
+---
+
 ## 18 December 2026 — Worker v285 force-product verification correction
 
 PR #777 merged as release commit `66d0fca640905a9579e3fe6a2359735f05b2288c`. Exact-candidate first-pass writing regression, full source CI, fast feedback and deterministic offline verification regressions passed. No AI-backed challenge replay or public test write was used.
