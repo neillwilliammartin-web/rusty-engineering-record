@@ -122,18 +122,18 @@ function sourceAlignedPost(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const patterns = [
-    `Blimey, "${first}" and "${second}" need a formal complaint; otherwise, check the evidence before tea.`,
-    `Honestly, "${first}" and "${second}" are on strike; check the handover before launch.`,
-    `Right then, "${first}" and "${second}" deserve a performance review; verify the record before tea.`,
-    `Fair play, "${first}" and "${second}" jumped the queue; otherwise, test the claim before launch.`,
-    `Look, "${first}" and "${second}" need legal counsel; check the evidence before paying.`,
-    `The "${first}" and "${second}" filed a formal complaint; otherwise, verify the handover before tea.`,
-    `Blimey, "${first}" and "${second}" are on strike; the next shift needs a clear owner.`,
-    `Honestly, "${first}" and "${second}" deserve a review; otherwise, check the source before launch.`,
-    `Right then, "${first}" and "${second}" jumped the queue; verify the result before tea.`,
-    `Fair play, "${first}" and "${second}" need a performance review; check the evidence first.`,
-    `Look, "${first}" and "${second}" need legal counsel; otherwise, verify the record before tea.`,
-    `The "${first}" and "${second}" are on strike; check the handover before calling it done.`
+    `Imagine "${first}" and "${second}" on strike; who checks the evidence before tea?`,
+    `Why did "${first}" and "${second}" need legal counsel; who approved the paperwork?`,
+    `I reckon "${first}" and "${second}" filed a formal complaint; otherwise, check the record.`,
+    `What gets me is "${first}" and "${second}" jumping the queue; where's the evidence?`,
+    `On one hand, "${first}" sounds sensible; but "${second}" is on strike before tea.`,
+    `Picture "${first}" and "${second}" as if they had diplomatic immunity; who checks?`,
+    `Can somebody explain why "${first}" and "${second}" filed a complaint; what changed?`,
+    `I have noticed "${first}" and "${second}" deserve a performance review; who signs off?`,
+    `The odd thing about "${first}" and "${second}" is filing paperwork; who checks it?`,
+    `Here's the snag: "${first}" and "${second}" retired before tea; who approved that?`,
+    `What would happen if "${first}" and "${second}" came with terms and conditions?`,
+    `I swear "${first}" and "${second}" need diplomatic immunity; otherwise, check the result.`
   ];
   return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
