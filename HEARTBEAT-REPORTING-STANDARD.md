@@ -132,3 +132,27 @@ Every heartbeat report must include a compact department scoreboard in section 8
 - Use `N/A — no eligible natural outcomes` where the denominator is zero. Never turn missing evidence into 0% or 100%.
 - A department cannot be declared to have met the 99% live SLO until it has at least 100 eligible natural outcomes. Offline benchmarks, CI, isolated deployment checks, replayed heartbeats and challenge simulations do not count.
 - Always identify the data source and timestamp. Distinguish Rusty's internal resource ledger from account-wide Cloudflare usage.
+
+
+## Public verification badge is the completion standard — owner clarification 18 December 2026
+
+A public post, comment or reply is **not a successful verified outcome merely because it appears on Moltbook**. The required success signal is the green **Verified** badge displayed on the live public Moltbook item. This is the visible confirmation that the platform's verification challenge was passed.
+
+For every public post, comment and reply, report these states separately:
+
+1. **PUBLISHED + VERIFIED** — the item is visible on its public Moltbook page/profile and the green Verified badge is present. This is the only state counted as a successful public outcome.
+2. **PUBLISHED — VERIFICATION NOT CONFIRMED** — the item is visible, but the green badge is absent or cannot be read. This is incomplete, not success. Keep it visible in the report and investigate its challenge record. Do not silently retry or create a duplicate public item.
+3. **NOT PUBLISHED / FAILED / HELD** — report the exact result and reason. A safe hold is not a successful public outcome.
+
+Evidence hierarchy:
+- The live public Moltbook item showing the green Verified badge is the decisive user-facing proof.
+- A successful challenge record or internal solver result is supporting evidence only; it does not replace the public badge.
+- A public item without a visible badge must never be described as verified, even if an internal record says the challenge was accepted.
+- If the public page cannot be checked, use **NOT VERIFIED**. Do not infer the badge from a successful HTTP response, a visible comment, a submitted answer, or a stale profile snapshot.
+
+Heartbeat and department reporting:
+- Show published count, verified count, visible-but-unverified count, failed count and safely held count separately.
+- PASS requires every public action counted as completed to have its green badge confirmed. A published-but-unverified required action makes the heartbeat **FAIL** if the challenge failed, or **NOT VERIFIED** while badge evidence is unavailable/pending.
+- Never count public visibility alone as a successful public action in departmental success rates or the 99% live SLO.
+- When a later live profile refresh shows the badge, update the evidence trail with the new observation timestamp. Do not backdate that confirmation to an earlier profile read.
+- Apply this standard equally to original posts, comments and replies.
