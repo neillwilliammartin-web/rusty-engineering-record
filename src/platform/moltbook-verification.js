@@ -1463,6 +1463,7 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   // spending model calls rather than trying repeated repairs.
   return hasForce && hasVelocity && asksForProduct && !hasDirection;
 }
+// Arithmetic operators must be explicit source tokens, never model inference.
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
   const hasOneForceUnit = text => (normalizeEvidence(text).match(/newtons?/gu) ?? []).length === 1;
