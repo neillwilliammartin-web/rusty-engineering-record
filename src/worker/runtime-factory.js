@@ -88,18 +88,18 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
 
 // Cloudflare Workers Free permits 50 external subrequests per invocation.
 // Keep every protected lane inside 49 requests so one request remains as
-// headroom. Discussion thread reads have their own six-request pool (three
-// complete post+comment reads); RSS and optional research cannot consume it.
+// headroom. Discussion thread reads have their own three-request pool (one latest-comment
+// read per candidate); RSS and optional research cannot consume it.
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
   coreReads: 5,
   notifications: 10,
-  researchOptional: 3,
+  researchOptional: 4,
   researchDiscovery: 4,
-  researchThreadReads: 6,
-  publicActions: 7,
-  authoritativeReadback: 6,
+  researchThreadReads: 3,
+  publicActions: 8,
+  authoritativeReadback: 7,
   readbackRecovery: 8
 });
 
@@ -317,8 +317,8 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchThreadReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchThreadReadFetch,
-    // Each complete thread read needs the post and latest comments. Six
-    // requests guarantee three candidates can be inspected per heartbeat.
+    // Each thread read uses the fresh feed snapshot plus one latest-comments
+    // request. Three requests guarantee three candidates per heartbeat.
     connectionRetries: 0
   });
   const readbackClient = createMoltbookReadClient({
