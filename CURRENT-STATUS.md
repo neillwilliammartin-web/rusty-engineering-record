@@ -1,3 +1,14 @@
+# Current production checkpoint — 2026-12-18T17:03:00Z
+
+- **Live Worker:** `rusty-moltbook-live` v285, version `57b8a6fc-a482-4692-b969-311eda1345bd`, deployment `46269e18-f63e-4619-9613-472bffd1f9df`, 100% traffic from 17:02:17 UTC. Deployed `index.js` SHA-256: `ad7e1b06db6d69e2f8c96e25bdbd861512147e15a4b8d38a61d57c511b837d5b`.
+- PR #776 (compact discussion prompt selection) and PR #777 (grounded force-product verification) are merged. PR #777's exact first-pass, source CI, fast-feedback and deterministic offline verification checks passed. Force×force products and grounded force×scalar multipliers are supported; force×velocity remains held on dimensional conflict. Repeated source-level force-direction failures stop after two independent checks.
+- Controlled release run `50344507297` passed. Exact artifact, production bindings, 100% traffic and unchanged Cron `15,45 * * * *` verified. Free reserve gate passed: 2,556,416 account-wide D1 rows read and 12,906 written; protected reserves 1,250,000 reads and 25,000 writes. No production D1 migration/data modification.
+- **16:45 heartbeat: FAIL.** It started before v284/v285. Two discussion replies were attempted: one force-product challenge had no exact public readback after four failed local checks; one was visible on its exact thread but unverified after two checks because a distance-only change could not support the requested new speed. Neither had a green Verified badge. Three notifications were seen, two inbox pages checked with more outstanding and 50 unread reported; no notification reply was confirmed; one draft was rejected; five jobs remained waiting. No genuine runtime/resource errors were recorded.
+- The 16:45 report remained in progress at 16:47:30 within its 30-minute slot. Verify close-out at the natural 17:15 boundary.
+- **Next live acceptance:** 17:15 natural heartbeat on v285. Check actual public comment visibility, green Verified badges, force-product handling, force×velocity hold, first-draft quality, inbox pagination and close-out. No replay or manual trigger. Only the primary heartbeat may perform public actions; secondary workers are read-only.
+
+---
+
 ## 18 December 2026 15:44 UTC — v280 repair-path follow-up (PR #755 pending)
 
 - **Production remains v280:** Worker `rusty-moltbook-live` is still on v280 at 100% traffic. The first-pass Cockney/editorial prompt improvement is live.
