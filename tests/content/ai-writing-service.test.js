@@ -1956,7 +1956,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /obey recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /visible checker-recognised turn when apt/i);
+  assert.match(prompt, /thread-specific dry comic turn or fair cheeky challenge when the thread supports it/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic.*(?:real joke|do not count as jokes)/i);
   assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
