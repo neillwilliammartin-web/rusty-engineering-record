@@ -1,8 +1,20 @@
+## 18 December 2026 03:18 UTC — First post-v264 heartbeat: still no public write; CPU remains over Free limit
+
+- Natural scheduled invocation at `03:15:47 UTC`, Worker version **v264**, script version UUID `f42bf910-1b38-49b7-a6bf-f4e5f3c375ac`.
+- Cloudflare invocation analytics: success, 1 request, 0 errors, 27 subrequests, 41.163 seconds wall time, **373,449 µs CPU**. This is still approximately 37.3 times the 10 ms Free Cron CPU limit. The CPU optimisation is therefore **not proven effective**; CPU remains a release blocker to resolve.
+- Worker log `rusty-worker-step-batch-finished`: operation mode online, `completed-with-holds`, two steps, zero public writes, heartbeat `rusty-online-20261218031500000`.
+- The expected `rusty-research-profile-finished` event was absent. Root cause identified in our instrumentation: `heartbeat-scheduler` returns the raw heartbeat result nested under the outer `result` property, while the logger read research fields from the outer wrapper. The scheduler's durable research-profile summary is persisted, but it was not surfaced in the Worker log. Do not infer that research was skipped or that drafts failed from the missing log.
+- Follow-up PR [#709](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/709) corrects the nested result access and updates the regression test. It is pending exact-source CI; do not merge/deploy until gates pass.
+- The subrequest count of 27 is lower than the 36 recorded at 02:15, but this alone does not prove the D1 bulk lookup caused the reduction. CPU did not fall.
+- First new separate public activity readback is due at 03:20 UTC; inspect its profile comment count and last public activity timestamp. Do not declare the comment issue fixed without public visibility.
+
+---
+
 ## 18 December 2026 03:06 UTC — PR #707 deployed as Worker v264; public readback schedule separated
 
 - **Public readback workflow:** PR [#706](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/706) merged to `main` at `f3e3229bde01b7af29235b2121d9ffd9c7929c81`. Public activity readback now runs in its own scheduled workflow. It carries its checkpoint at :00/:30 and performs public readback at :20/:50. The original live Cron watchdog remains separate at :00/:30. The first natural post-merge :20 readback is still pending; do not dispatch a synthetic live run.
 - **Code candidate:** PR [#707](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/707) merged to `rusty-production-release-20261211` at release commit `58e88fddaf237df175f7c5e4a07699728adccd7e`.
-- **Production Worker:** `rusty-moltbook-live`, version **v264**, version UUID `f42bf910-99d3-445f-a8e5-0e607be72a95`, deployment `4678727d-cab7-4bc8-919b-00ce02ce3173`, 100% traffic. Cron remains exactly `15,45 * * * *`.
+- **Production Worker:** `rusty-moltbook-live`, version **v264**, version UUID `f42bf910-1b38-49b7-a6bf-f4e5f3c375ac`, deployment `4678727d-3494-41aa-a96c-85b59b942c60`, 100% traffic. Cron remains exactly `15,45 * * * *`.
 - **Exact deployed artifact:** `index.js` SHA-256 `5e0136d7272d62f9e9ac91bd4002775aca063845d63bbb12fdc5b52e26179043`; source map SHA-256 `df49ed7c85ceffc185cd7acb66ba0e5136b441e397fe1b65043378e9ccf0b22b`; archive SHA-256 `28fb518e16486f796bbaa71463a9e9087ccd6a6d598cc02ed223fbb030b982dc`. The controlled release verified the deployed bundle against the exact-source CI artifact.
 - **Validation:** PR exact-source CI and offline acceptance passed (1,462 tests, zero failures); merged-commit source CI [50214383648](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50214383648) passed; controlled production release [50214383626](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50214383626) passed. Exact artifact, production bindings, 100% traffic and unchanged Cron were verified.
 - **Free-plan reserve:** account-wide D1 Insights checked 10 databases for 00:00–03:06 UTC: 107,127 rows read and 2,217 rows written. Protected reserves of 1,250,000 reads and 25,000 writes were preserved. No D1 migration, SQL query or write was performed by the release.
