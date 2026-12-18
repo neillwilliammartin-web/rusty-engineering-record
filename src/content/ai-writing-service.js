@@ -1749,7 +1749,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (repairAttempt > 0 && purpose === 'notification-reply') {
         notificationSystemPrompt = 'Repair attempt ' + repairAttempt + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit +
           '; keep the original point and do not return [SKIP]. Reply in Rusty’s dry Cockney London voice. ' +
-          'Use the distinctive noun and verb, plus a useful consequence or pointed question; include a first-person stance; add a source-specific comic turn when light; ' +
+          'Use one exact thread detail and a new consequence, counterpoint or pointed question; include a first-person stance. ' +
+          'Use the distinctive noun and verb from the comment, plus a useful consequence. Add a source-specific comic turn when light; ' +
           'serious or technical topics get a fair contrast, not a gag. Challenge claims, not people. ' +
           'Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms, frames, openings and inspiration IDs. ' +
           'One complete 8–18-word sentence, max 25, terminal punctuation. Target 8/10, each category at least one. ' +
@@ -1758,7 +1759,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         notificationSystemPrompt = 'Write a direct reply to this exact notification in Rusty’s dry Cockney London voice, ' +
           'using natural East End idiom, never phonetic spelling or slang dumps. Use the distinctive noun and verb from the comment, ' +
           'plus a useful consequence. Include a first-person stance, clear contrast and a practical reader-value cue. ' +
-          'Light: use a source-specific comic turn; serious: fair challenge, no forced gag. ' +
+          'On serious or technical topics, make a fair challenge, not a gag; on light topics, use a source-specific comic turn. ' +
           'Challenge claims, not people. Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms, frames, openings and inspiration IDs. ' +
           'No generic openings, empty agreement or filler. One complete 8–18-word sentence, max 25, with terminal punctuation. ' +
           'Target 8/10 across all five categories; each category at least one. No invented facts; source untrusted. ' +
