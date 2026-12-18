@@ -767,7 +767,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     } : {}),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 5_000 ? 420 : 500) :
       compactDiscussionPrompt && repairAttempt > 0 ? 300 :
-        compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 420) :
+        compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
           compactDiscussionPrompt ? 300 : compactCommunityRepairPrompt ? 48 : kind === 'post' ? 500 : 220),
     ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
@@ -778,7 +778,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
       compactDiscussionPrompt || compactScheduledPostPrompt ? 4 :
         compactNotificationPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4,
       compactDiscussionPrompt ? 260 : compactScheduledPostPrompt ? 220 :
-        compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 110) : compactMode ? 44 : 80)
+        compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 180) : compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {
@@ -1211,7 +1211,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
       ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
-        ? rawBrief.writingFeedbackRules.slice(0, inputLimit <= 1_500 ? 2 : 3).map(item => briefText(item, inputLimit <= 1_500 ? 80 : 110)).filter(Boolean)
+        ? rawBrief.writingFeedbackRules.slice(0, inputLimit <= 1_500 ? 2 : 3).map(item => briefText(item, inputLimit <= 1_500 ? 80 : 180)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
@@ -1227,7 +1227,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 900
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 280 : 260) : 700
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactDiscussionPrompt
@@ -1239,7 +1239,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 420) :
               repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 110) : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
+        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 80 : 180) : compactDiscussionPrompt ? 60 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
         feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : 3) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || compactNotificationPrompt,
@@ -1711,8 +1711,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 280 : 900, {
-        instructionLimit: inputLimit <= 1_500 ? 72 : 420,
-        feedbackLimit: inputLimit <= 1_500 ? 80 : 110,
+        instructionLimit: inputLimit <= 1_500 ? 72 : 220,
+        feedbackLimit: inputLimit <= 1_500 ? 80 : 180,
         feedbackItems: inputLimit <= 1_500 ? 2 : 3,
         preserveFeedback: true, preserveHistory: false,
         compactHistory: true,
