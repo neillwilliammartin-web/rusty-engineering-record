@@ -640,6 +640,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     else summary.unknown += 1;
     return summary;
   }, { verified: 0, profileOnlyVerified: 0, pending: 0, notVerified: 0, unknown: 0 });
+  if (verificationSummary.profileOnlyVerified > 0) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE, detail: verificationSummary.profileOnlyVerified + ' comment(s) are marked verified by the public agent-comments list but have not had that badge confirmed in their exact public thread.' });
   const checkedAt = new Date().toISOString();
   const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
@@ -688,9 +689,14 @@ export function formatSummary(report) {
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available')];
   if (report.commentsEndpoint) lines.push('**Comments endpoint:** GET ' + COMMENTS_ENDPOINT + '; HTTP ' + (report.commentsEndpoint.httpStatus ?? 'not available') +
     '; records: ' + (report.commentsEndpoint.recordsReceived ?? 'not available') + '; status: ' + (report.commentsEndpointStatus ?? 'unknown') + '.');
-  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified; ' +
-    report.verificationSummary.pending + ' pending; ' + report.verificationSummary.notVerified + ' not verified; ' +
-    report.verificationSummary.unknown + ' unknown.');
+  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified by exact thread readback; ' +
+    report.verificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.verificationSummary.pending + ' pending; ' +
+    report.verificationSummary.notVerified + ' not verified; ' + report.verificationSummary.unknown + ' unknown.');
+  if (report.postVerificationSummary) lines.push('**Public post badges:** ' + report.postVerificationSummary.verified + ' verified by exact post readback; ' +
+    report.postVerificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.postVerificationSummary.pending + ' pending; ' +
+    report.postVerificationSummary.notVerified + ' not verified; ' + report.postVerificationSummary.unknown + ' unknown.');
+  if (report.postReadbacks) lines.push('**Exact post checks:** ' + report.postReadbacks.filter(item => ['checked', 'previous_public_readback'].includes(item.status)).length +
+    ' confirmed; ' + report.postReadbacks.filter(item => item.status !== 'checked' && item.status !== 'previous_public_readback').length + ' not confirmed this run.');
   if (report.threadReadbacks) lines.push('**Exact thread checks:** ' + report.threadReadbacks.filter(item => item.status === 'checked').length +
     ' checked; ' + report.threadReadbacks.filter(item => item.status !== 'checked').length + ' unavailable or rate-limited; ' +
     (report.coverage?.threadReadbacksSkipped ?? 0) + ' skipped by the safe limit.');
