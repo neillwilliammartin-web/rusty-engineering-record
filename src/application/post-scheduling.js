@@ -39,7 +39,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       if (intent) continue;
       const slotKey = typeof held.payload?.postSlotKey === 'string'
         ? held.payload.postSlotKey : held.sourceId;
-      if (typeof slotKey !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}:[a-z-]+$/u.test(slotKey)) continue;
+      if (typeof slotKey !== 'string' || !/^\d{4}-\d{2}-\d{2}:[a-z-]+$/u.test(slotKey)) continue;
       const date = slotKey.slice(0, 10);
       if (!slotsByDate.has(date)) {
         const slots = await repository.listPostSlots(date);
