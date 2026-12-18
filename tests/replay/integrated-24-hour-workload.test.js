@@ -18,12 +18,12 @@ function makeFullDayPremiseAlignedPost(input) {
   const source = JSON.parse(payload.sourceText ?? '{}');
   const premise = String(source.ideaPremise ?? source.premise ?? '');
   const seed = String(source.ideaSeed ?? source.seed ?? '');
-  const tokens = value => value.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu) ?? [];
+  const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
   const stop = new Set('a an and are as at be becomes by for from has have how if in is it its of on or the this to was were what when who why with'.split(' '));
   const premiseAnchors = [...new Set(tokens(premise).filter(token => token.length > 2 && !stop.has(token.toLowerCase())))];
   const seedAnchor = tokens(seed).find(token => token.length > 2 && !stop.has(token.toLowerCase()));
   if (premiseAnchors.length < 2 || !seedAnchor) throw new TypeError('integrated post fixture needs two premise anchors and one seed anchor');
-  return `Blimey, ${premiseAnchors[0]} ${premiseAnchors[1]} and ${seedAnchor} need a formal complaint; who approved this before tea?`;
+  return 'Blimey, ' + premiseAnchors[0] + ' ' + premiseAnchors[1] + ' need ' + seedAnchor + '; otherwise, file a formal complaint before tea.';
 }
 
 test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron wakes and persists public readbacks and notification cursors', async () => {
@@ -108,7 +108,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         // Recognise short but distinctive source nouns (for example "jar lid")
         // instead of demanding arbitrary five-character matches.
         const premiseAligned = groundedTokens.length >= 2;
-        const valid = words.length >= 12 && words.length <= 35 && premiseAligned;
+        const valid = words.length >= 8 && words.length <= 18 && premiseAligned;
         return {
           response: JSON.stringify({
             verdict: valid ? 'pass' : 'revise',
