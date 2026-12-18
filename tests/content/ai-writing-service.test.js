@@ -756,7 +756,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /20–60 words across 1–3 sentences/i);
   assert.match(prompt, /shorter 8–19-word one-liner is welcome/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
-  assert.match(prompt, /Build one clear idea to a specific comic payoff/i);
+  assert.match(prompt, /one clear comic engine and a satisfying, premise-specific payoff/i);
   assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value/i);
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
