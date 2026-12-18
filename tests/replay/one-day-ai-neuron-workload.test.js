@@ -137,18 +137,18 @@ function sourceAlignedComment(input, variation = 0) {
   const first = anchors[0];
   const second = anchors[1] ?? first;
   const templates = [
-    `Blimey, check "${first}" against the receipt before anyone signs it off, mate.`,
-    `I'd verify "${first}" first; "${second}" can wait until the numbers agree, guv.`,
-    `Who owns "${first}" when "${second}" goes walkabout, boss?`,
-    `That "${first}" needs a timestamp; otherwise "${second}" becomes another mystery, chief.`,
-    `If "${first}" changes, record "${second}" before the next shift inherits it, sunshine.`,
-    `No point trusting "${first}" until "${second}" survives an independent check, mate.`,
-    `Cor, "${first}" deserves a proper test, not another confident nod about "${second}".`,
-    `Keep "${first}" visible and give "${second}" an owner before handover, guv.`,
-    `I'd ask who checked "${first}" and where "${second}" is recorded, boss.`,
-    `A quick readback of "${first}" beats guessing what happened to "${second}", chief.`,
-    `Put "${first}" on the checklist; "${second}" needs proof, not promises, mate.`,
-    `Oi, show the receipt for "${first}" before blaming "${second}", sunshine.`
+    `Blimey, "${first}" needs checking; otherwise "${second}" will file a formal complaint before tea, mate.`,
+    `I'd test "${first}" against "${second}", or the clipboard will file a formal complaint, guv.`,
+    `Who checked "${first}" before "${second}" went missing; the kettle's already on strike, boss?`,
+    `Keep "${first}" beside "${second}", otherwise the handover files a formal complaint, mate.`,
+    `I'd verify "${first}" before "${second}" shifts again; the clipboard's filing paperwork, chief.`,
+    `Check "${first}" against "${second}", or the warranty will demand a performance review, sunshine.`,
+    `Cor, "${first}" needs proof; otherwise "${second}" gets diplomatic immunity, mate.`,
+    `Log "${first}" with "${second}", or the next shift will file a complaint, guv.`,
+    `No point trusting "${first}" until "${second}" survives a check; the kettle's on strike, mate.`,
+    `Put "${first}" on the checklist; "${second}" can file its own formal complaint, boss.`,
+    `Oi, show the receipt for "${first}" and "${second}", or the clipboard files paperwork, chief.`,
+    `A readback of "${first}" beats guessing about "${second}"; the paperwork's on strike, mate.`
   ];
   return templates[Math.abs(Number(variation) || 0) % templates.length];
 }
