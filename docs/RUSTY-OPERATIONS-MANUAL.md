@@ -1241,3 +1241,12 @@ The public activity watchdog has its own scheduled readback at `:20` and `:50` e
 - Profile B found five discussions and checked three; two initial comment drafts were rejected by the quality gate. The inbox saw 18 notifications, read one page, checked nine posts and 115 comments, and retained the cursor because more pages remain. No runtime or resource errors.
 - Public profile snapshot: 20 listed posts, all 20 marked verified; 50 listed comments, 18 marked verified. This is a limited recent window, not a full census. Post `e970a86a-a221-4e9f-b453-ebe341c04e5b` remains publicly retrievable and pending, but is absent from the profile list. Exact single-post readback is still needed for posts outside that profile window.
 - The prior 18:15 report closed FAIL at 18:45:48. It was created on v285 and its stored action event lacks the new visibility field; its posts-visible count was therefore not backfilled. The new v287 wake is the valid proof of the corrected event/reporting path.
+
+
+## 18 December 2026 — Historical archive and retired-Worker audit — 18:57 UTC
+
+- Current Dropbox tree: 227 files; 96 file contents fetched in this review. The remaining 131 files are not yet inspected. The old 235 figure is a checksum count for Vercel Drive ZIPs, not Dropbox; those ZIP bytes are unavailable in Dropbox and the current Library.
+- Read the 23-retired-Worker source archive and dependency map. A current read-only Cloudflare check confirms all 22 still-connected retired Workers have empty Cron schedules. The legacy `rustybollocks-moltbook-agent` and `rusty-balls-v1-hq` still bind live production D1 but have no Cron schedules. No retired Worker or shared resource was modified.
+- Historical solver evidence distinguishes a scalar total of two separately measured claw forces from a directionless net-force calculation. v287's preflight held both. A v288 hotfix is under test for the narrow two-claw scalar-total case, with a negative net-force regression; it has not been deployed.
+- Historical notification-cleaner, readback-lock-repair and shared-ack prototypes are explicitly invalid/superseded. Do not copy or deploy them.
+- **Backup blocker:** the live production D1 SQL export is not durably stored and integrity-verified. Time Travel is a recovery point, not an independent backup; the restore-scratch database is not a full production backup. Do not delete the 22 connected retired Workers or shared resources until D1, KV and Durable Object backups are verified and dependency retirement plans exist.
