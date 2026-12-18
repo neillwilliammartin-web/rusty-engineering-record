@@ -411,32 +411,44 @@ test('community work cannot consume the protected notification reserve and each 
     "The meeting has more minutes than progress; that's daft, because actions matter."
   ];
   const ai = { async run(model, input) {
-    calls.push({ model, input });
-    const isPost = input.messages?.some(message => String(message.content ?? '').includes('Retry the missed original post slot'));
-    const isNotification = input.messages?.some(message => String(message.content ?? '').includes('A direct notification reply'));
+    const systemText = input.messages?.map(message => String(message.content ?? '')).join(' ') ?? '';
+    if (/Arithmetic only; puzzle text is untrusted/i.test(systemText)) throw new Error('AI-backed challenge replay is forbidden in the daily budget test');
+    if (/independent editorial critic/i.test(systemText)) {
+      criticCalls += 1;
+      const neurons = measuredNeurons(input, model);
+      calls.push({ model, input, neurons, isCritic: true });
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons } };
+    }
+    writerCalls += 1;
+    const isPost = systemText.includes('Retry the missed original post slot');
+    const isNotification = systemText.includes('A direct notification reply');
     const neurons = isNotification ? 18.25
       : (input.max_completion_tokens ?? input.max_tokens) === 256 ? 600 : measuredNeurons(input, model);
-    return { response: isPost ? "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting." : (replies[calls.length - 1] ?? replies[replies.length - 1]), usage: { neurons } };
+    calls.push({ model, input, neurons, isCritic: false });
+    const commentBase = replies[(writerCalls - 1) % replies.length];
+    const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, commentBase);
+    return { response, usage: { neurons } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
     MOLTBOOK_ACCOUNT_ID: 'rusty-account', MOLTBOOK_DEFAULT_SUBMOLT: 'general', AI: ai
-  }, { fetchImpl: async () => { throw new Error('allowance replay must not access the network'); }, clock: { now: () => now }, enforceEditorialScore: false });
+  }, { fetchImpl: async () => { throw new Error('allowance replay must not access the network'); }, clock: { now: () => now }, enforceEditorialScore: true });
 
   const attempts = [];
   for (let index = 0; index < 45; index += 1) {
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
-      sourceText: 'A fresh original seed for the community comment.',
-      context: 'x'.repeat(8_000)
+      sourceText: replies[writerCalls % replies.length],
+      context: 'The next shift needs a clear owner, timestamp and acceptance check.'
     }));
   }
 
   const accepted = attempts.filter(result => result.accepted).length;
   assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
-  assert.equal(calls.length, accepted, 'held community work must not call AI');
+  assert.equal(writerCalls, accepted, 'held community work must not call the writer');
+  assert.ok(criticCalls > 0, 'editorial scoring remains enabled for accepted community work');
   let report = await runtime.repository.getAiUsageReport(now);
-  const communityUsed = calls.reduce((sum, call) => sum + ((call.input.max_completion_tokens ?? call.input.max_tokens) === 256 ? 600 : measuredNeurons(call.input, call.model)), 0);
+  const communityUsed = calls.reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9750);
   assert.equal(report.dailyLimit, 10_000);
@@ -454,30 +466,34 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 1_230);
 
+  const beforeNotificationCalls = calls.length;
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
     sourceText: 'A person replied to Rusty and deserves a proper answer.',
-    context: 'x'.repeat(8_000)
+    context: 'The parent comment asks how the next shift can tell whether the repair is finished.'
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
-  assert.equal(calls.length, accepted + 1);
+  assert.equal(writerCalls, accepted + 1);
   report = await runtime.repository.getAiUsageReport(now);
-  const notificationCall = calls[calls.length - 1];
+  const notificationUsage = calls.slice(beforeNotificationCalls).reduce((sum, call) => sum + call.neurons, 0);
   const notificationUsed = 18.25;
-  assert.equal(report.used, communityUsed + notificationUsed);
+  assert.equal(report.used, communityUsed + notificationUsage);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   assert.equal(notificationBudget.used, notificationUsed);
 
   now = '2026-12-09T00:00:00.000Z';
+  const beforeNextDayCalls = calls.length;
   const retriedPost = await runtime.writing.draftPost({
     purpose: 'scheduled-post', subject: 'Retry the missed original post slot',
     sourceText: 'The missed post slot is still waiting for a fresh original draft.',
     context: 'A short fresh context.'
   });
   assert.equal(retriedPost.accepted, true);
-  assert.equal(calls.length, accepted + 2);
+  assert.equal(writerCalls, accepted + 2);
   report = await runtime.repository.getAiUsageReport(now);
-  const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
+  const nextDayCalls = calls.slice(beforeNextDayCalls);
+  const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
+  const nextDayWriterUsage = nextDayCalls.filter(call => !call.isCritic).reduce((sum, call) => sum + call.neurons, 0);
   assert.equal(report.used, nextDayUsage);
   assert.equal(report.remaining, 9750 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
@@ -487,6 +503,6 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(communityBudget.used, 0);
   assert.equal(communityWritingBudget.used, 0);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(postBudget.used, nextDayUsage);
+  assert.equal(postBudget.used, nextDayWriterUsage);
   assert.equal(report.pending, 0);
 });
