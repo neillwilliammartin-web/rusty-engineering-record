@@ -1752,13 +1752,14 @@ export function createMoltbookNotificationSynchronizer({
           try {
             // Clear only the continuation cursor. Keep the bounded processed-ID
             // set so a fresh isolate cannot redraft a comment already handled.
-            const saved = await repository.setNotificationCommentPageState(currentPostId, {
-              cursor: null,
-              processedCommentIds: [...coveredCommentIds].slice(-500),
-              retry: false
-            });
+            const processedIds = [...coveredCommentIds].slice(-500);
+            const completedState = processedIds.length
+              ? { cursor: null, processedCommentIds: processedIds, retry: false }
+              : null;
+            const saved = await repository.setNotificationCommentPageState(currentPostId, completedState);
             if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
-            commentPageStates.set(currentPostId, saved);
+            if (completedState) commentPageStates.set(currentPostId, saved);
+            else commentPageStates.delete(currentPostId);
             pendingCommentPagePostIds.delete(currentPostId);
           } catch (error) {
             if (isD1DailyRowReadLimitError(error)) throw error;
