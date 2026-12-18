@@ -2124,3 +2124,48 @@ Wait for the next natural :15/:45 heartbeat. Do not replay heartbeats, AI drafts
 
 A deployment is not a live-behaviour pass. Keep every action held if public visibility or explicit verification is unknown. Cockney voice and editorial thresholds were not changed in v273; the v271 restoration remains in place. PR #727 is still diagnostic-only and unmerged.
 
+## 18 December 2026 — Worker v274 core profile read correction
+
+### What the first v273 heartbeat proved
+The natural 12:45 heartbeat confirmed that the larger authoritative readback lane could support two notification replies: both were visible on their exact public threads. Neither was green-verified because each received a total-force challenge with two force magnitudes but no direction. The solver correctly quarantined both as force-direction-ambiguous before inference; no answers were submitted.
+
+The remaining failure was a different lane. The independent profile check requires five core API reads:
+1. Agent status.
+2. Own profile.
+3. Public agent profile.
+4. Author-filtered posts.
+5. Author-filtered comments.
+
+v273 had only four core requests, so the fifth read failed with WORKER_SUBREQUEST_BUDGET_EXHAUSTED. The two older conversation reply reservations also remained held because no authoritative public readback was established; they were not resubmitted. Notification pagination advanced through a bounded slice and retained its cursor.
+
+### v274 allocation
+The final protected Cloudflare Free request plan remains 49 requests plus one headroom request:
+- Core reads: 5.
+- Notifications: 4.
+- Optional research: 2.
+- Discussion discovery: 7.
+- Public actions: 8.
+- Authoritative post/comment readback: 16.
+- Held-action recovery: 7.
+
+Only the stale held-action recovery pool was reduced by one. It remains isolated from core profile reads and new public-action readbacks; incomplete recovery stays held and resumes on a later heartbeat. The profile check and notification pagination retain their full required allocations.
+
+### Release evidence
+- PR #732 merged as b3ae5cc66c621be06fb4e04093804c85fa4f672b.
+- Full offline suite 1,480/1,480; independent verification regression checks and fast PR feedback passed; arithmetic/post benchmarks 10/10; comment/notification drafting 100/100.
+- Production and isolated runtime dry-run builds passed. Offline validation used zero Cloudflare resources.
+- Controlled release run 50300662241 passed. Worker rusty-moltbook-live v274, version f661d747-6ceb-49e9-b8bc-9643f994da8b, deployed at 13:02:38 UTC with 100% traffic.
+- Deployed index.js SHA-256: 28fbac10119b31ae513cba893f8c797c7e2cf9e1a34b1894c2e8bc5fd0d398f0.
+- Production bindings, agent identity, public-action setting, traffic allocation and unchanged Cron were verified. Cron remains 15,45 * * * *.
+- Account-wide D1 reserve gate passed at 13:02:32 UTC: 1,193,520 rows read and 8,801 rows written; protected reserves 1,250,000 reads and 25,000 writes. No D1 migration or production D1 data modification occurred.
+
+### Next natural heartbeat: 13:15 UTC
+Do not invoke or replay a heartbeat. Inspect the natural run for:
+1. Five successful core profile reads and a completed public profile check.
+2. Notification cursor advancement without repeating earlier items.
+3. Seven-source discovery and suitable discussion selection.
+4. Public visibility plus explicit verification status for each new comment.
+5. Remaining AI Neurons and Cloudflare Free reserves.
+
+The two 12:45 comments are visible but not green-verified. The old uncertain conversation reservations remain held; never repost them without proof that the original action is absent. Cockney voice and editorial thresholds were not changed in v274. PR #727 remains diagnostic-only.
+
