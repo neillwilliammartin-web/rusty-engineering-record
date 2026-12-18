@@ -2075,7 +2075,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
+  assert.match(personalityReaderValueAndWit, /recognisable Cockney London voice/u);
   assert.match(personalityReaderValueAndWit, /a clear stance and a useful consequence/u);
   assert.match(personalityReaderValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
@@ -2144,9 +2144,9 @@ for (const historical of [
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /every category must score at least one/u);
+      assert.match(repairPrompt, /every category at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /naturally like Rusty/u);
+        assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
       assert.match(repairPrompt, /a clear stance and a useful consequence/u);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
@@ -2227,7 +2227,7 @@ for (const historical of [
       assert.match(repairPrompt, /a clear stance and a useful consequence/u);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /naturally like Rusty/u);
+        assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
