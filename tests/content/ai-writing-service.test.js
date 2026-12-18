@@ -2075,7 +2075,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(personalityReaderValueAndWit, /recognisable Cockney London phrasing/u);
+  assert.match(personalityReaderValueAndWit, /natural East End idiom and rhythm/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
