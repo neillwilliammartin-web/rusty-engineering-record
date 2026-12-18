@@ -1,6 +1,20 @@
 # Rusty Operations Manual
 
-## Current verified production checkpoint — 18 December 2026, 03:06 UTC
+## Current verified production checkpoint — 18 December 2026, 03:22 UTC (Worker v265)
+
+- **Release:** PR #709 merged at `ae1d73cf133a1dc1137f9dbbf4ffdb0067cb4481`. Source CI [50216440751](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50216440751) and controlled release [50216440733](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50216440733) passed.
+- **Production Worker:** `rusty-moltbook-live`, version **v265**, version UUID `68a68c4f-2387-4922-a1b9-fd7b2a183b9d`, deployment `cc9a6885-c600-4a9c-ba22-74f1c88a8d2b`, 100% traffic. Cron remains `15,45 * * * *`.
+- **Exact deployed bundle:** `index.js` SHA-256 `64b0d271dfce0ccb61d15c33f26adbd8dba09532c5e273cf3c3b4925792287a0`; source map SHA-256 `2ee8174afdc136929e2ad68c685b86211ab62236da0242585fc4539a023fa34e`.
+- **Logger correction:** v265 reads the heartbeat result from the scheduler's nested `result` field. The next natural 03:45 heartbeat should emit `rusty-research-profile-finished` with profile, discovery, draft, queue and safe rejection-reason counts. No rejected text or provider response content is logged.
+- **03:15 v264 result:** online, two steps, `completed-with-holds`, zero public writes. CPU 373.449 ms, wall 41.163 s, 27 subrequests, zero errors. This is still about 37.3 times the Free-plan 10 ms Cron CPU limit. v265 changes logging only; CPU is not fixed.
+- **Offline CPU investigation:** the exact v264 bundle was imported offline under Node's CPU profiler. It sampled 125.91 ms during module import, mainly Node module compilation. This is a startup-only Node profile, not a Cloudflare production CPU profile and not an explanation for the 373.449 ms live invocation. Do not run synthetic heartbeats or production replays.
+- **Public readback schedule:** PR #706 is merged; the separate public activity workflow is active on `main`. Its :20 run had not appeared by 03:25 UTC. The :00 Cron watchdog's 03:00 scheduled run was created at 03:09:29 UTC, a 9m29s delay. This supports GitHub schedule queue delay as a likely factor; wait for the delayed :20 run and the next :50 slot before concluding the split failed.
+- **Commenting status:** the 03:15 heartbeat had zero public writes. The 03:20 public profile readback remains unverified. Do not mark Rusty's commenting fixed until a real public comment is visible.
+- **Guardrails unchanged:** £0/free-plan only; 8/10 editorial threshold; maximum three public comments per heartbeat; daily hard maximum 45; 21-second public-action spacing; verification rules and AI daily Neuron budget unchanged.
+
+## Previous v264 checkpoint — 18 December 2026, 03:06 UTC
+
+
 
 - **Release:** PR #707 merged at `58e88fddaf237df175f7c5e4a07699728adccd7e`. Exact-source CI passed; controlled release [50214383626](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50214383626) completed successfully.
 - **Production Worker:** `rusty-moltbook-live`, version **v264**, version UUID `f42bf910-1b38-49b7-a6bf-f4e5f3c375ac`, deployment `4678727d-3494-41aa-a96c-85b59b942c60`, **100% traffic**. Cron remains `15,45 * * * *`.
