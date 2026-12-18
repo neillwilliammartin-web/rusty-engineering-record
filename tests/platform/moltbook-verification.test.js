@@ -2892,6 +2892,42 @@ async function verifyCapturedChallenge(challengeText, solution) {
   return { result, solverCalls, submissions, verificationCode };
 }
 
+test('uses maximum for an explicitly asked stronger-claw force comparison', { timeout: 15000 }, async () => {
+  const challenge = 'A lobster has two claws. The left claw exerts twenty newtons and the right claw exerts thirty newtons. What is the force of the stronger claw?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 20, operandB: 30, operator: '+', confidence: 0.99,
+    aE: 'twenty newtons', bE: 'thirty newtons',
+    opE: 'plus', qE: 'What is the force of the stronger claw?'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.solverCalls, 2, 'two independent parses remain mandatory');
+  assert.equal(replay.submissions.length, 1, 'the one-shot verification code is submitted only once');
+  assert.equal(replay.submissions[0].answer, '30.00', 'stronger means maximum, not sum');
+  assert.ok(replay.result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
+test('uses minimum for an explicitly asked weaker-claw force comparison', { timeout: 15000 }, async () => {
+  const challenge = 'A lobster has two claws. The left claw exerts twenty newtons and the right claw exerts thirty newtons. What is the force of the weaker claw?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 20, operandB: 30, operator: '+', confidence: 0.99,
+    aE: 'twenty newtons', bE: 'thirty newtons',
+    opE: 'plus', qE: 'What is the force of the weaker claw?'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions.length, 1);
+  assert.equal(replay.submissions[0].answer, '20.00', 'weaker means minimum, not sum');
+});
+
+test('does not treat a stronger-claw narrative as a maximum when the question asks total force', { timeout: 15000 }, async () => {
+  const challenge = 'The stronger claw exerts twenty newtons and the weaker claw exerts thirty newtons. What is the total force?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 20, operandB: 30, operator: '+', confidence: 0.99,
+    aE: 'twenty newtons', bE: 'thirty newtons',
+    opE: 'plus', qE: 'What is the total force?'
+  });
+  assert.notEqual(replay.result.status, 'verified', 'comparison is allowed only when the question itself asks for it');
+  assert.equal(replay.submissions.length, 0, 'ambiguous force direction must not burn the one-shot code');
+});
 test('replays captured two-claw multiplier when the source explicitly says it uses two claws', { timeout: 15000 }, async () => {
   const challenge = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?';
   const replay = await verifyCapturedChallenge(challenge, {
