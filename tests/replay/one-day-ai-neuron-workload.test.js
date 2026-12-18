@@ -596,7 +596,7 @@ test('community work cannot consume the protected notification reserve and each 
     context: 'A short fresh context.'
   });
   assert.equal(retriedPost.accepted, true, JSON.stringify({ reason: retriedPost.reason, diagnostics: retriedPost.draftDiagnostics ?? retriedPost.editorialReview ?? retriedPost.reservationDiagnostics, responseDiagnostics: retriedPost.responseDiagnostics, writerCalls, aiCalls: calls.slice(beforeNextDayCalls).map(call => ({ model: call.model, isCritic: call.isCritic, subject: (() => { try { return JSON.parse(call.input.messages.find(message => message.role === 'user')?.content ?? '{}').subject; } catch { return 'unparsed'; } })() })) }));
-  assert.equal(writerCalls, accepted + 2);
+  assert.equal(writerCalls, accepted + 1, 'the notification draft uses one first-pass writer call after the community reserve is used');
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayCalls = calls.slice(beforeNextDayCalls);
   const nextDayUsage = nextDayCalls.reduce((sum, call) => sum + call.neurons, 0);
