@@ -1485,13 +1485,17 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const secondUnit = forceUnits[1];
   // A scalar total may use a binary plus between force operands or a
   // trailing plus immediately before its total-force question.
-  const additionCue = /\\+|\\bplus\\b/iu.exec(raw);
-  const questionCue = /\\b(?:what|how|calculate|find|work)\\b/iu.exec(raw);
-  const firstClawCue = /claw/iu.exec(raw);
+  const lowerRaw = raw.toLocaleLowerCase('en-US');
+  const symbolIndex = raw.indexOf('+');
+  const plusWordIndex = lowerRaw.indexOf('plus');
+  const additionCueIndex = symbolIndex < 0 ? plusWordIndex :
+    plusWordIndex < 0 ? symbolIndex : Math.min(symbolIndex, plusWordIndex);
+  const questionCueIndex = lowerRaw.search(/what|how|calculate|find|work/u);
+  const firstClawIndex = lowerRaw.indexOf('claw');
   // The exception requires a literal plus/plus-word in the source before
   // the question and after the first claw. A model-supplied '+' is not evidence.
-  if (!additionCue || !firstClawCue || additionCue.index <= firstClawCue.index ||
-      (questionCue && additionCue.index >= questionCue.index)) return false;
+  if (additionCueIndex < 0 || firstClawIndex < 0 || additionCueIndex <= firstClawIndex ||
+      (questionCueIndex >= 0 && additionCueIndex >= questionCueIndex)) return false;
   const clawIndex = source.indexOf('claw');
   const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
   // The first claw is named before its measured force; "the other" must
