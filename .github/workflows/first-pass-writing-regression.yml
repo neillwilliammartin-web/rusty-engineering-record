@@ -1,6 +1,7 @@
 name: First-pass writing regression
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - rusty-production-release-20261211
@@ -9,14 +10,13 @@ on:
       - tests/unit/first-pass-writing-contract.test.js
       - tests/content/ai-writing-service.test.js
       - .github/workflows/first-pass-writing-regression.yml
+  # This is a required exact-SHA production release gate. Run it on every
+  # release-branch push, not only writing-file changes, because deployment
+  # requires a successful result for the exact candidate commit.
   push:
     branches:
       - rusty-production-release-20261211
       - rusty-one-release-candidate-*
-    paths:
-      - src/content/ai-writing-service.js
-      - tests/unit/first-pass-writing-contract.test.js
-      - .github/workflows/first-pass-writing-regression.yml
 
 permissions:
   # Read-only checks: no AI calls, live heartbeats or challenge replay.
