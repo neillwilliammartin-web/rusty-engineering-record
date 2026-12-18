@@ -1455,13 +1455,12 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   });
   const hasVelocity = /(?:^|\|)(?:\*metre|\*meter|\*kilometre|\*kilometer|\*centimetre|\*centimeter|\*mile)\|\/second/u.test(units) ||
     hasVelocityMagnitude;
-  const asksForProduct = source.includes('productof') ||
-    /(?:multiply|multiplied|multiplication)/u.test(source);
+  const asksForPhysicalPower = /(?:power|dotproduct|rateofwork)/u.test(source);
   const hasDirection = /(?:samedirection|op+ositedirection|actinginthesamedirection|actinginop+ositedirections)/u.test(source);
-  // Force × velocity is a directional (dot) product. Without an explicit
-  // direction, its magnitude cannot be inferred safely; quarantine before
-  // spending model calls rather than trying repeated repairs.
-  return hasForce && hasVelocity && asksForProduct && !hasDirection;
+  // A physical power/dot-product request needs direction. An explicit
+  // arithmetic "multiplication product" question is only asking for the
+  // numeric product; do not misclassify it as a power calculation.
+  return hasForce && hasVelocity && asksForPhysicalPower && !hasDirection;
 }
 function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
@@ -1963,7 +1962,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const forceVelocityDimensions = (dimensionA === 'force' && dimensionB === 'speed') ||
     (dimensionA === 'speed' && dimensionB === 'force');
   const forceVelocityPowerRequest = forceVelocityDimensions &&
-    containsNoisyTerm(rawEvidence.question, ['power']);
+    containsNoisyTerm(rawEvidence.question, ['power', 'dot product', 'rate of work']);
   const forceVelocityRawDirectionText = challengeText + ' ' + rawEvidence.question;
   const forceVelocityDirectionText = normalizeEvidence(forceVelocityRawDirectionText);
   const forceVelocityOppositeDirection =
@@ -2036,10 +2035,16 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Do not mistake the force unit in the source for a request to add force
   // vectors; the requested quantity is power, a scalar derived product.
   const forceVelocityPowerProduct = forceVelocityPowerInferred && effectiveOperator === '*';
+  const explicitForceVelocityArithmeticProduct = effectiveOperator === '*' &&
+    detectedOperations.length === 1 && detectedOperations[0] === '*' &&
+    containsNoisyTerm(rawEvidence.question, ['multiplication', 'multiply', 'multiplied']) &&
+    containsNoisyTerm(rawEvidence.question, ['product']) &&
+    containsNoisyTerm(challengeText, ['velocity', 'speed']) &&
+    !forceVelocityPowerRequest;
   const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
     totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence ||
-    explicitCompoundProduct || forceVelocityPowerProduct || explicitTwoClawScalarTotal;
+    explicitCompoundProduct || forceVelocityPowerProduct || explicitForceVelocityArithmeticProduct || explicitTwoClawScalarTotal;
   const symbolSupportsOperator = sourceSymbolOperators.length === 1 &&
     sourceSymbolOperators[0] === effectiveOperator;
   if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
@@ -2047,7 +2052,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   if (!operationCueMatches(OPERATION_CUES[effectiveOperator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
-  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct && !explicitCompoundProduct && !forceVelocityPowerProduct && !speedDeltaUnitCompletion) return fail('operand-dimensions-conflict');
+  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct && !explicitCompoundProduct && !forceVelocityPowerProduct &&
+      !explicitForceVelocityArithmeticProduct && !speedDeltaUnitCompletion) return fail('operand-dimensions-conflict');
   const dimension = source;
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
@@ -2096,7 +2102,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       (forceProductOperation && (forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction &&
-      !explicitForceIncrease && !explicitForceScale && !torqueProduct && !explicitTwoClawScalarTotal) {
+      !explicitForceIncrease && !explicitForceScale && !torqueProduct && !explicitTwoClawScalarTotal &&
+      !explicitForceVelocityArithmeticProduct) {
     return fail('force-direction-ambiguous');
   }
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
@@ -2131,7 +2138,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const validTorqueProduct = torqueProduct && Boolean(unitsA) && Boolean(unitsB);
   const validExplicitCompoundProduct = explicitCompoundProduct && Boolean(unitsA) && Boolean(unitsB);
   const validForceVelocityPowerProduct = forceVelocityPowerProduct && Boolean(unitsA) && Boolean(unitsB);
-  if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct && !validTorqueProduct && !validExplicitCompoundProduct && !validForceVelocityPowerProduct &&
+  const validForceVelocityArithmeticProduct = explicitForceVelocityArithmeticProduct &&
+    Boolean(unitsA) && unitsA === sourceUnits && (!unitsB || dimensionB === 'speed');
+  if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct && !validTorqueProduct &&
+      !validExplicitCompoundProduct && !validForceVelocityPowerProduct && !validForceVelocityArithmeticProduct &&
       ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
     if (Array.isArray(diagnostics)) diagnostics.unitCheck = {
       rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB, effectiveUnitsB,
