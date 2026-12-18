@@ -1157,7 +1157,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
-      assert.match(firstPrompt, /useful reader consequence/i);
+      assert.match(firstPrompt, /useful consequence for the reader/i);
       assert.match(firstPrompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
       assert.match(firstPrompt, /fair contrast, evidence challenge or pointed question/i);
     }
@@ -1220,7 +1220,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
   assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /useful reader consequence/i);
+  assert.match(prompt, /useful consequence for the reader/i);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -1949,14 +1949,14 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /Use only current thread sourceText/i);
-  assert.match(prompt, /sharp, cheeky, dry Cockney London voice/i);
+  assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
-  assert.match(prompt, /useful reader consequence/i);
+  assert.match(prompt, /useful consequence for the reader/i);
   assert.match(prompt, /Vary opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
-  assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /thread-specific dry turn or cheeky challenge/i);
+  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
