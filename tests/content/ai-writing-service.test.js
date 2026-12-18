@@ -2680,8 +2680,7 @@ test('compact initial-discussion repairs preserve the exact thread when feedback
   const calls = [];
   const outputs = [
     { response: 'That is a useful point, and I think it is worth considering carefully.', usage: { neurons: 12 } },
-    { response: '{"verdict":"revise","categories":["specificity","personality","readerValue","witAndEdge"]}', usage: { neurons: 4 } },
-    { response: 'I reckon failed tool handoffs need task-state recovery, otherwise the queue files a formal complaint.', usage: { neurons: 10 } }
+    { response: 'If a handoff drops its state, test the retry boundary before the queue gets a performance review.', usage: { neurons: 10 } }
   ];
   const history = Array.from({ length: 10 }, (_, index) => ({
     text: 'STYLE_HISTORY_' + index + ' distinct previous wording and sentence pattern',
@@ -2698,8 +2697,7 @@ test('compact initial-discussion repairs preserve the exact thread when feedback
     enforceEditorialScore: true,
     modelsByPurpose: {
       'initial-discussion-comment': '@cf/openai/gpt-oss-20b',
-      'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
-      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+      'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
     }
   });
   const result = await writer.draft({
@@ -2738,19 +2736,19 @@ test('compact initial-discussion repairs preserve the exact thread when feedback
     draftDiagnostics: result.draftDiagnostics, calls: safeCallSummary
   }));
   assert.equal(result.repairAttempts, 1);
-  assert.equal(calls.length, 3, 'the repair inference must run after the independent critic asks for a revision');
+  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
+  assert.equal(calls.length, 2, 'the recursive repair inference must run immediately after the first draft is rejected');
   assert.deepEqual(calls.map(call => call.model), [
     '@cf/openai/gpt-oss-20b',
-    '@cf/zai-org/glm-4.7-flash',
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
-  const repairSystem = calls[2].input.messages[0].content;
-  const repairUser = calls[2].input.messages[1].content;
+  const repairSystem = calls[1].input.messages[0].content;
+  const repairUser = calls[1].input.messages[1].content;
   const repairPayload = JSON.parse(repairUser);
   assert.ok(repairPayload.sourceText.includes('THREAD_SOURCE_SENTINEL'),
     'the repair must retain the exact thread source rather than exhausting the user-context reserve');
   assert.ok(repairSystem.length + repairUser.length <= 2_500,
     'the complete repair request must remain inside the compact input allowance');
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
-  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 3);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
