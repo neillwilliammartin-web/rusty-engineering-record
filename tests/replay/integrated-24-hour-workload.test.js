@@ -97,7 +97,16 @@ function makeFullDaySourceAlignedComment(input, variation = 0, sourceTexts = [],
     requirePremiseAlignment: true,
     kind: 'comment'
   };
-  const orderedPatterns = [...patterns.slice(sourceIndex % patterns.length), ...patterns.slice(0, sourceIndex % patterns.length)];
+  const fallbackPatterns = [
+    `I disagree: "${first}" needs "${second}" first; who checks it?`,
+    `I don't buy "${first}" until "${second}" is recorded; who confirms it?`,
+    `I'm not convinced by "${first}" without "${second}"; who verifies it?`,
+    `I reckon "${first}" needs "${second}" before sign-off; who checks the record?`
+  ];
+  const patternOffset = (sourceIndex + Math.max(0, Math.trunc(Number(variation) || 1) - 1)) % patterns.length;
+  const orderedPatterns = [
+    ...patterns.slice(patternOffset), ...patterns.slice(0, patternOffset), ...fallbackPatterns
+  ];
   const selected = orderedPatterns.find(candidate => scoreMoltbookEditorialDraft(candidate, reviewOptions).passed);
   if (!selected) throw new TypeError('full-day notification fixture could not produce a first-pass 8/10 source-grounded reply');
   return selected;
