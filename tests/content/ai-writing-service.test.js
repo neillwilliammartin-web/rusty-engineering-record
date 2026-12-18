@@ -1778,7 +1778,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.match(inputs[0].messages[0].content, /practical reader-value cue/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Use one exact detail from the notification comment, then add a useful consequence or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /Use one exact comment detail, a natural first-person stance and one useful consequence or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the point and do not reconsider \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
