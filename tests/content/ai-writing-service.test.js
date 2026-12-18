@@ -1121,12 +1121,12 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard; avoid blocked terms/i
-      : /obey recentStyleGuard for style patterns only/i);
+      : /obey recentStyleGuard for style only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /vary the opening and sentence shape; also vary the angle/i);
+      assert.match(firstPrompt, /Vary opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /direct reply.*Rusty’s dry Cockney London voice/i
@@ -1156,10 +1156,10 @@ for (const scenario of [
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
-      assert.match(firstPrompt, /useful reader consequence/i);
-      assert.match(firstPrompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
-      assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
+      assert.match(firstPrompt, /Serious: fair contrast, evidence challenge or pointed question/i);
+      assert.match(firstPrompt, /useful consequence/i);
+      assert.match(firstPrompt, /Serious: fair contrast, evidence challenge or pointed question/i);
+      assert.match(firstPrompt, /fair contrast, evidence challenge or pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1215,17 +1215,17 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /vary the opening and sentence shape; also vary the angle/i);
-  assert.match(prompt, /Avoid explanation-led because\/which means\/that means\/the point is constructions/i);
+  assert.match(prompt, /Avoid because\/which-means explanations/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /a practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /scorer-recognised edge cue/i);
+  assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /useful reader consequence/i);
-  assert.match(prompt, /thread-specific dry comic turn or fair cheeky challenge when the thread supports it/i);
+  assert.match(prompt, /thread-specific dry turn or cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
-  assert.match(prompt, /generic.*(?:real joke|do not count as jokes)/i);
+  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
   assert.match(prompt, /use a natural, source-specific stance with a scorer-recognised edge cue/i);
-  assert.match(prompt, /Do not use 'I do not buy' as a stock catchphrase/i);
+  assert.match(prompt, /stock “I do not buy”/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
 });
 
