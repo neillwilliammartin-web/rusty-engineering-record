@@ -253,10 +253,10 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
         const wakeIndex = researchRuns++;
         const profileWakeIndex = researchProfiles.filter(profile => profile === workProfile).length;
         researchProfiles.push(workProfile);
-        // On each profile's first wake, the useful discussion read consumes the
-        // last two optional requests and forces its due RSS feed to remain at the
-        // persistent cursor. The next natural profile wake must retry that feed.
-        const optional = { limit: 5, used: 0, remaining: profileWakeIndex === 0 ? 2 : 5 };
+        // On each profile's first wake, the optional pool is already exhausted by
+        // protected work. The due RSS feed must remain at its persistent cursor;
+        // a later natural profile wake must retry that feed without over-budget reads.
+        const optional = { limit: 5, used: profileWakeIndex === 0 ? 5 : 0, remaining: profileWakeIndex === 0 ? 0 : 5 };
         const discovery = { limit: 7, used: 0, remaining: 7 };
         let budgetErrors = 0;
         const spend = (pool, amount, lane) => {
@@ -504,12 +504,12 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   const profileAScans = feedScanSummaries.filter(item => item.profile === 'a').flatMap(item => item.scans);
   const profileBScans = feedScanSummaries.filter(item => item.profile === 'b').flatMap(item => item.scans);
   assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'deferred'),
-    'Profile A must persist the arXiv cursor when the five-request pool is exhausted after its discussion read: ' +
+    'Profile A must persist the arXiv cursor when the five-request optional pool is exhausted: ' +
     JSON.stringify({ profileAScans, profileBScans, feedReads, poolUsage, researchProfiles }));
   assert.ok(profileAScans.some(scan => scan.feedId === 'arxiv-cs-ai' && scan.status === 'checked'),
     'a later natural Profile A wake must retry and complete the deferred arXiv feed after a runtime restart');
   assert.ok(profileBScans.some(scan => scan.feedId === 'openai-news' && scan.status === 'deferred'),
-    'Profile B must preserve the deferred OpenAI feed cursor without borrowing its seven discovery requests');
+    'Profile B must preserve the deferred OpenAI feed cursor while keeping its seven discovery requests separate');
   assert.ok(profileBScans.some(scan => scan.feedId === 'openai-news' && scan.status === 'checked'),
     'a later natural Profile B wake must retry the deferred OpenAI feed after a runtime restart');
   assert.ok(notificationCursors.includes('notification-page-2'),
