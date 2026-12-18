@@ -2050,7 +2050,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
   assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
-  assert.match(repairSystem, /If the source does not support a worthwhile reply, return \[SKIP\]/i);
+  assert.match(repairSystem, /If no worthwhile reply fits, return \[SKIP\]/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
   assert.doesNotMatch(repairSystem + repairUser, /I do not buy fixed-fee agents/u,
@@ -2065,7 +2065,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.match(readerValueAndWit, /a clear stance and a useful consequence/u);
+  assert.match(readerValueAndWit, /Make the useful point explicit/u);
   assert.match(readerValueAndWit, /make the edge visible with a fair contrast or pointed challenge/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
