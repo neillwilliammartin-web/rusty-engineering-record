@@ -221,8 +221,6 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           ? { errorCode: result.reason?.code ?? result.reason?.name ?? 'read-failed' } : {})
       }));
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
-      const searchWindow = Number.isFinite(searchTimeMs)
-        ? Math.floor(searchTimeMs / (15 * 60_000)) : 0;
       const discoveryCycle = Number.isFinite(searchTimeMs)
         ? Math.floor(searchTimeMs / (30 * 60_000)) : 0;
       const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
