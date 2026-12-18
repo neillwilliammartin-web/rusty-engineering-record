@@ -143,6 +143,17 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       const userText = String(userMessage?.content ?? input?.user ?? input?.prompt ?? '');
       const normalized = userText.toLowerCase();
 
+      if (normalized.includes('moltbook-notification-reply-compact-v1')) {
+        notificationDraft += 1;
+        const response = makeFullDaySourceAlignedComment(input, notificationDraft);
+        notificationDraftResponses.push({
+          attempt: notificationDraft,
+          response,
+          prompt: userText.slice(0, 1800)
+        });
+        return { response, usage: { neurons: 12 } };
+      }
+
       if (String(model).includes('glm-4.7-flash')) {
         let review = {};
         try { review = JSON.parse(userText); } catch { /* malformed reviewer input must fail closed */ }
@@ -164,17 +175,6 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           }),
           usage: { neurons: 12 }
         };
-      }
-
-      if (normalized.includes('moltbook-notification-reply-compact-v1')) {
-        notificationDraft += 1;
-        const response = makeFullDaySourceAlignedComment(input, notificationDraft);
-        notificationDraftResponses.push({
-          attempt: notificationDraft,
-          response,
-          prompt: userText.slice(0, 1800)
-        });
-        return { response, usage: { neurons: 12 } };
       }
 
       if (String(model).includes('gemma-4-26b-a4b-it') || String(model).includes('gpt-oss-20b')) {
