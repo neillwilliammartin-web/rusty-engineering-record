@@ -1544,6 +1544,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: true, preserveHistory: false, compactHistory: false,
         compactDiscussionPrompt: true
       });
+    } else if (compactScheduledPostPrompt) {
+      // Route-specific history and carried-forward QA lessons are attached
+      // after the first projection above. Refit once more before composing the
+      // system prompt, otherwise the final JSON brief can exceed the model's
+      // reserved input and fail before the provider is called.
+      const scheduledPostBriefLimit = Math.max(250, Math.floor((inputLimit - 760) * 0.42));
+      compactBrief = fitCompactWritingBrief(compactBrief, scheduledPostBriefLimit, {
+        instructionLimit: inputLimit <= 2_000 ? 160 : 400,
+        repairInstructionLimit: inputLimit <= 2_000 ? 150 : 180,
+        feedbackLimit: inputLimit <= 2_000 ? 50 : 220,
+        feedbackItems: inputLimit <= 2_000 ? 4 : 4,
+        preserveFeedback: true,
+        preserveHistory: true,
+        compactScheduledPostPrompt: true
+      });
     }
     const standardSystemPrompt = kind === 'recommendation'
       ? stageOnly
