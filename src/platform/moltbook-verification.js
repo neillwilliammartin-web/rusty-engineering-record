@@ -1445,8 +1445,7 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const source = normalizeEvidence(challengeText);
   const units = unitSignature(challengeText);
   const hasForce = physicalDimension(challengeText) === 'force';
-  const velocityTokens = String(challengeText ?? '').trim().split(/\s+/u)
-    .map(token => normalizeEvidence(token)).filter(Boolean);
+  const velocityTokens = normalizeCueTokens(challengeText);
   const hasVelocityMagnitude = velocityTokens.some((token, index) => {
     if (token !== 'velocity' && token !== 'speed') return false;
     const nextIndex = ['of', 'is', 'at', 'equals'].includes(velocityTokens[index + 1]) ? index + 2 : index + 1;
@@ -2044,7 +2043,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     effectiveOperator === '*' && detectedOperations.length === 1 && detectedOperations[0] === '*' &&
     containsNoisyTerm(rawEvidence.question, ['multiplication', 'multiply', 'multiplied']) &&
     containsNoisyTerm(rawEvidence.question, ['product']) &&
-    (source.includes('velocity') || source.includes('speed')) &&
+    normalizeCueTokens(challengeText).join('').includes('velocity') &&
     !forceVelocityPowerRequest;
   const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
