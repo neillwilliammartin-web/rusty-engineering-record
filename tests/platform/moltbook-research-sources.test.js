@@ -668,3 +668,33 @@ test('discussion discovery rotates a dedicated agent self-improvement search eve
   assert.notEqual(specialistQueries[1], specialistQueries[2]);
   assert.ok(specialistQueries.some(query => /multi-agent collaboration/u.test(query)));
 });
+
+
+test('new discussion context reads comments in one request without a second post-detail fetch', async () => {
+  const calls = [];
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(postId) { return { postId }; },
+    async getPost() {
+      calls.push('post-detail');
+      throw new Error('discovery already supplied the post body');
+    },
+    async getPostComments(postId, options) {
+      calls.push({ postId, options });
+      return { data: { post_id: postId, comments: [
+        { id: 'newest', content: 'Newest reply.', created_at: '2026-12-18T03:00:00Z' },
+        { id: 'older', content: 'Earlier reply.', created_at: '2026-12-18T02:00:00Z' }
+      ], has_more: false } };
+    }
+  };
+  const snapshot = await createMoltbookResearchSources({ client }).getDiscussionComments('thread-one-call');
+  assert.equal(snapshot.available, true);
+  assert.equal(snapshot.complete, true);
+  assert.deepEqual(snapshot.comments.map(comment => comment.id), ['older', 'newest']);
+  assert.deepEqual(calls, [{
+    postId: 'thread-one-call',
+    options: { sort: 'new', limit: 100 }
+  }]);
+});

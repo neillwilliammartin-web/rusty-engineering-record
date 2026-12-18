@@ -1,5 +1,5 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { conversationDraftDecision, conversationFollowUpLimitReached } from './conversation-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
@@ -20,13 +20,13 @@ async function loadCreativeHistory(repository) {
   try {
     creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 50 });
   } catch (error) {
-    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (isD1DailyResourceLimitError(error)) throw error;
     /* The public-comment history below can still prevent repeated material. */
   }
   if (typeof repository.listRecentPublicComments === 'function') {
     try { publicComments = await repository.listRecentPublicComments(10); }
     catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       /* Do not discard a valid discussion because optional history failed. */
     }
   }
@@ -82,13 +82,28 @@ function captureDiscussionDraftDiagnostics(result) {
       ? [...new Set(firstSource.reasons.filter(item => typeof item === 'string'))].slice(0, 8) : [];
   const rejectedText = safeText(result.rejectedText);
   const firstAttemptRejectedText = safeText(result.firstAttemptRejectedText);
-  const failure = result.firstAttemptFailure ?? result.reason ?? null;
+  const captureSafeDiagnostics = source => {
+    if (!source || typeof source !== 'object') return null;
+    const safe = {};
+    if (['pipeline-error', 'provider-error', 'content-rejected', 'content-candidate', 'output-limited'].includes(source.failureClass)) safe.failureClass = source.failureClass;
+    if (['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement', 'writing-pipeline', 'repair-pipeline'].includes(source.failureStage)) safe.failureStage = source.failureStage;
+    if (typeof source.providerInvoked === 'boolean') safe.providerInvoked = source.providerInvoked;
+    if (typeof source.pipelineErrorName === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(source.pipelineErrorName)) safe.pipelineErrorName = source.pipelineErrorName;
+    if (typeof source.pipelineErrorCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(source.pipelineErrorCode)) safe.pipelineErrorCode = source.pipelineErrorCode;
+    if (typeof source.providerCode === 'string' && /^[a-z0-9-]{2,64}$/iu.test(source.providerCode)) safe.providerCode = source.providerCode;
+    return Object.keys(safe).length ? safe : null;
+  };
+  const responseDiagnostics = captureSafeDiagnostics(result.responseDiagnostics);
+  const repairDiagnostics = captureSafeDiagnostics(result.repairDiagnostics);
+  const failure = result.reason ?? result.firstAttemptFailure ?? null;
   return {
     ...(rejectedText ? { rejectedText } : {}),
     ...(firstAttemptRejectedText ? { firstAttemptRejectedText } : {}),
     ...(finalReview && Object.keys(finalReview).length ? { editorialReview: finalReview } : {}),
     ...(firstReview && Object.keys(firstReview).length ? { firstAttemptEditorialReview: firstReview } : {}),
     ...(reasons.length ? { reasons } : {}),
+    ...(responseDiagnostics ? { responseDiagnostics } : {}),
+    ...(repairDiagnostics ? { repairDiagnostics } : {}),
     ...(typeof failure === 'string' ? { failure: failure.slice(0, 100) } : {})
   };
 }
@@ -171,7 +186,7 @@ async function readFollowPlanningRecords(repository, kind, summary) {
   try {
     return await read();
   } catch (firstError) {
-      if (isD1DailyRowReadLimitError(firstError)) {
+      if (isD1DailyResourceLimitError(firstError)) {
       summary.warnings.push('follow-planning-' + kind + '-daily-row-read-limit');
       throw firstError;
     }
@@ -182,7 +197,7 @@ async function readFollowPlanningRecords(repository, kind, summary) {
     try {
       return await read();
     } catch (secondError) {
-      if (isD1DailyRowReadLimitError(secondError)) throw secondError;
+      if (isD1DailyResourceLimitError(secondError)) throw secondError;
       summary.warnings.push('follow-planning-' + kind + '-read-failed:' +
         (secondError?.code ?? secondError?.name ?? 'read-failed'));
       throw secondError;
@@ -232,7 +247,7 @@ async function planDiscoveredFollowJobs({
         summary.warnings.push('follow-planning-following-read-unusable:positive-match-list-missing');
       }
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push('follow-planning-following-read-failed:' + (error?.code ?? error?.name ?? 'read-failed'));
     }
   }
@@ -247,12 +262,12 @@ async function planDiscoveredFollowJobs({
     (async () => {
       try { return await listFollowPlanningJobs(); }
       catch (firstError) {
-      if (isD1DailyRowReadLimitError(firstError)) throw firstError;
+      if (isD1DailyResourceLimitError(firstError)) throw firstError;
         summary.warnings.push('follow-planning-open-jobs-read-retry:' +
           (firstError?.code ?? firstError?.name ?? 'read-failed'));
         try { return await listFollowPlanningJobs(); }
         catch (secondError) {
-      if (isD1DailyRowReadLimitError(secondError)) throw secondError;
+      if (isD1DailyResourceLimitError(secondError)) throw secondError;
           summary.warnings.push('follow-planning-open-jobs-read-failed:' +
             (secondError?.code ?? secondError?.name ?? 'read-failed'));
           throw secondError;
@@ -363,7 +378,7 @@ async function planDiscoveredFollowJobs({
         eligibilityObservedAt: now, ...evidence
       });
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       stats.skipped.profileReadFailed += 1;
       summary.warnings.push('follow-planning-profile:' + id + ':' + (error?.code ?? error?.name ?? 'read-failed'));
     }
@@ -462,7 +477,7 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
     try {
       fullResponse = await sources.getFullPost(String(item.id));
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       continue;
     }
     const fullPost = fullResponse?.post ?? fullResponse?.data?.post ??
@@ -539,7 +554,7 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
       else if (status === 'already-voted') summary.votesAlreadyDone += 1;
       else if (status === 'rate-limited') summary.warnings.push('vote-rate-limited:' + item.id);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       // Keep the original pending claim. A write with an unknown outcome is
       // never automatically repeated, because Moltbook may already have cast it.
       summary.warnings.push('vote-outcome-uncertain:' + item.id + ':' + (error?.code ?? error?.name ?? 'unknown'));
@@ -567,7 +582,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         savedLessons.filter(item => item.status === 'rejected'), 'comment'
       );
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`writing-feedback-context:${error?.code ?? error?.name ?? 'Error'}`);
       writingFeedbackRules = [];
     }
@@ -582,7 +597,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       .sort((a, b) => Date.parse(b.publishedAt ?? b.createdAt) - Date.parse(a.publishedAt ?? a.createdAt))
       .slice(0, 12);
   } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
     summary.warnings.push(`rss-context:${error?.code ?? error?.name ?? 'Error'}`);
   }
   const schedule = (key, interval) => repository.setSchedule(key, new Date(Date.parse(observedAt) + interval).toISOString());
@@ -789,7 +804,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   }
                 });
               } catch (error) {
-                if (isD1DailyRowReadLimitError(error)) throw error;
+                if (isD1DailyResourceLimitError(error)) throw error;
                 drafted = { accepted: false, reason: 'ai-request-failed' };
               }
               const draftDecision = drafted?.accepted === true && isAiWritingProof(drafted.aiWriting)
@@ -913,12 +928,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary.conversationsChecked += 1;
           if (newActivity) summary.conversationsWithNewActivity += 1;
         } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push(`conversation-check:${conversation.threadId ?? conversation.subjectId}:${error.message}`);
         }
       }
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`conversation-list:${error.message}`);
     }
   }
@@ -967,6 +982,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         Number(item.draftQaAttemptCount ?? 0) > 0 &&
         Number(item.draftAttemptCount ?? 0) <= 1 &&
         item.draftPromptVersion !== INITIAL_DISCUSSION_PROMPT_VERSION;
+      // Older releases mislabeled repair/pipeline exceptions as ai-request-failed
+      // and imposed a 24-hour cooldown. These candidates had no public action.
+      const isLegacyMisclassifiedPipelineCandidate = item => item.status === 'ai-skipped' &&
+        item.lastDraftReason === 'ai-request-failed' &&
+        item.terminalSkip !== true &&
+        Number(item.draftAttemptCount ?? 0) <= 1 &&
+        Number(item.draftQaAttemptCount ?? 0) === 0;
       const isTerminallySkippedCandidate = item => !isPromptRevisionRetryCandidate(item) && (
         item.terminalSkip === true ||
         (item.status === 'ai-skipped' &&
@@ -975,7 +997,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const temporarilySkipped = candidates.filter(item =>
         item.status === 'join-queued' ||
         isTerminallySkippedCandidate(item) ||
-        (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs) ||
+        (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs &&
+          !isLegacyMisclassifiedPipelineCandidate(item)) ||
         (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
         (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
           Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
@@ -1056,22 +1079,26 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
-        if (typeof sources.getDiscussionThread !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
-        // A discussion inspection needs a bounded pair of public reads (post
-        // plus comments). Never start it unless both fit in the optional pool;
-        // otherwise leave the candidate saved for the next natural profile wake
-        // and allow the due RSS cursor to be handled below.
+        const commentsOnlyReader = typeof sources.getDiscussionComments === 'function';
+        const discussionReader = commentsOnlyReader ? sources.getDiscussionComments : sources.getDiscussionThread;
+        if (typeof discussionReader !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
+        // Discovery already supplied the post body and author. One fresh
+        // comments-list read builds context; the queued action still performs
+        // its own authoritative post + comments read before any public write.
+        const threadReadRequestCost = commentsOnlyReader ? 1 : 2;
         const threadReadBudget = typeof sources.getBudgetSnapshot === 'function'
           ? sources.getBudgetSnapshot() : null;
-        if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < 2) {
+        if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < threadReadRequestCost) {
           summary.warnings.push('discussion-thread-read-deferred-to-preserve-due-rss-and-lower-priority-work');
           summary.initialThreadsDeferredForBudget = (summary.initialThreadsDeferredForBudget ?? 0) + 1;
           continue;
         }
         try {
-          const snapshot = await sources.getDiscussionThread(item.id);
+          const snapshot = await discussionReader(item.id);
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
-          const post = snapshot.post ?? {};
+          const post = snapshot.post ?? item ?? {};
+          const returnedPostId = post.id ?? post.post_id ?? post.postId ?? item.id ?? null;
+          if (returnedPostId === null || String(returnedPostId) !== String(item.id)) continue;
           const authorName = post.author_name ?? post.author?.name ?? item.authorName ?? '';
           const authorId = post.author_id ?? post.author?.id ?? item.authorId ?? null;
           if ((settings.ownAgentId && authorId === settings.ownAgentId) ||
@@ -1096,7 +1123,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             try {
               discussionCreativeHistory = await loadCreativeHistory(repository);
             } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
               discussionCreativeHistoryUnavailable = true;
               summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
               continue;
@@ -1133,8 +1160,22 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             sourceText: [postTitle, postBody, ...sourceComments.map(comment => `${comment.author}: ${comment.text}`)].join('\n'),
             writingBrief
           }); } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
-            drafted = { accepted: false, reason: 'ai-request-failed' };
+            if (isD1DailyResourceLimitError(error)) throw error;
+            const errorName = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(error.name)
+              ? error.name : 'Error';
+            const errorCode = typeof error?.code === 'string' && /^[A-Z0-9_]{2,48}$/u.test(error.code.toUpperCase())
+              ? error.code.toUpperCase() : null;
+            drafted = {
+              accepted: false,
+              reason: 'draft-pipeline-failed',
+              responseDiagnostics: {
+                failureClass: 'pipeline-error',
+                failureStage: 'writing-pipeline',
+                providerInvoked: null,
+                pipelineErrorName: errorName,
+                pipelineErrorCode: errorCode
+              }
+            };
           }
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
@@ -1149,16 +1190,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // Do not schedule another 30-minute QA retry for the same thread: that
             // duplicates repair work, spends more Neurons and builds a stale backlog.
             const canRepair = false;
-            const transientProviderFailure = ['ai-request-failed', 'ai-provider-error', 'ai-provider-timeout'].includes(reason);
+            const transientProviderFailure = ['ai-provider-error', 'ai-provider-timeout'].includes(reason);
+            const pipelineFailure = ['draft-pipeline-failed', 'draft-repair-pipeline-failed', 'ai-request-failed'].includes(reason);
             const budgetDeferred = isAiBudgetUnavailable(reason);
             const nextDraftAttemptCount = budgetDeferred ? priorDraftAttemptCount : priorDraftAttemptCount + 1;
-            // Only retry a definite transient provider outage once. Content that
-            // has no useful contribution or fails editorial/self-check is terminal.
+            // Provider/pipeline failures get one bounded retry on the next
+            // natural wake. The 8/10 quality gate remains unchanged.
             const retryTransientOnce = transientProviderFailure && nextDraftAttemptCount <= 1;
-            const terminalSkip = !budgetDeferred && !retryTransientOnce;
+            const retryPipelineOnce = pipelineFailure && nextDraftAttemptCount <= 1;
+            const retryNextWake = retryTransientOnce || retryPipelineOnce;
+            const terminalSkip = !budgetDeferred && !retryNextWake;
             const updated = {
               ...candidateRecord,
-              status: canRepair || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
+              status: retryNextWake || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
               draftAttemptCount: nextDraftAttemptCount,
               terminalSkip,
               lastDraftAttemptAt: observedAt,
@@ -1173,12 +1217,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               ...(draftDiagnostics.firstAttemptEditorialReview ? { firstDraftEditorialReview: draftDiagnostics.firstAttemptEditorialReview } : {}),
               ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
               ...(draftDiagnostics.failure ? { lastDraftFailureReason: draftDiagnostics.failure } : {}),
-              nextAttemptAt: canRepair
+              ...(draftDiagnostics.responseDiagnostics ? { lastDraftResponseDiagnostics: draftDiagnostics.responseDiagnostics } : {}),
+              ...(draftDiagnostics.repairDiagnostics ? { lastDraftRepairDiagnostics: draftDiagnostics.repairDiagnostics } : {}),
+              nextAttemptAt: retryNextWake
                 ? new Date(nowMs + 30 * 60_000).toISOString()
                 : budgetDeferred
                   ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
                   : null,
-              skipUntil: retryTransientOnce ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
+              skipUntil: null
             };
             await repository.saveResearchRecord(updated);
             summary.initialCommentsSkipped += 1;
@@ -1254,7 +1300,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           });
           summary.initialCommentsQueued += 1;
         } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push(`initial-discussion-comment:${item.id}:${error.message}`);
         }
       }
@@ -1276,7 +1322,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             publicActionState
           });
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
         }
       } else {
@@ -1284,7 +1330,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`discussion-discovery:${error.message}`);
     }
   }
@@ -1372,7 +1418,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             orderedProfileFeeds[feedWindow.length]?.id ??
             orderedProfileFeeds[0]?.id ?? feed.id;
         } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
           if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
             feedBudgetExhausted = true;
             nextFeedId = feed.id;
@@ -1393,7 +1439,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               summary: `Feed could not be read (${errorCode})${errorMessage ? ': ' + errorMessage : ''}`, evidence: { feedId: feed.id, errorCode, errorMessage: errorMessage || null }
             });
           } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             /* diagnostic writes must never stop the other feeds */
           }
           nextFeedId = feedWindow[feedIndex + 1]?.id ??
@@ -1420,7 +1466,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       await schedule(feedScheduleKey, feedBudgetExhausted
         ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`feed-discovery:${error.message}`);
     }
   }
@@ -1453,7 +1499,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary.warnings.push('agent-discovery-following-read:unusable-positive-match-list');
           }
         } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push('agent-discovery-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
         }
       }
@@ -1492,7 +1538,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       summary.agentCandidatesSaved = ranked.length;
       await schedule('agents', settings.agentScanIntervalMs ?? 7200000);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`agent-discovery:${error.message}`);
     }
   }
@@ -1517,7 +1563,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
       await schedule('follow-planning', followRetryDelay);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.followPlanning = {
         ...(summary.followPlanning && typeof summary.followPlanning === 'object' ? summary.followPlanning : {}),
         status: 'failed',
@@ -1687,7 +1733,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       await schedule('recommendations', settings.recommendationScanIntervalMs ?? 21600000);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`recommendation-review:${error.message}`);
     }
   }
@@ -1719,7 +1765,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       });
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push('research-diagnostics-save-failed:' +
         (error?.code ?? error?.name ?? 'write-failed'));
     }

@@ -1094,7 +1094,7 @@ for (const scenario of [
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800
     });
 
-    assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+    assert.equal(result.accepted, true, JSON.stringify(result));
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
@@ -2501,4 +2501,94 @@ test('independent critic provider failure does not discard a locally accepted dr
   assert.equal(result.criticReview.status, 'provider-error');
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2,
     'both the writer and failed critic reservations are settled conservatively');
+});
+
+
+test('a repair reservation failure preserves the first draft and records a safe pipeline diagnosis', async () => {
+  const repo = repository();
+  const originalReserve = repo.reserveUsage.bind(repo);
+  let reservationCalls = 0;
+  repo.reserveUsage = async (...args) => {
+    reservationCalls += 1;
+    if (reservationCalls === 2) {
+      throw Object.assign(new Error('temporary ledger failure'), { code: 'D1_QUERY_FAILED' });
+    }
+    return originalReserve(...args);
+  };
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      modelCalls += 1;
+      return { response: 'Not quite yet.', usage: { neurons: 8 } };
+    } },
+    repository: repo,
+    clock,
+    modelsByPurpose: {
+      'community-comment': '@cf/zai-org/glm-4.7-flash',
+      'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'community-comment',
+    subject: 'A thread about queue arrival times',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.equal(result.repairAttempted, true);
+  assert.equal(result.repairAttempts, 0, 'a failed reservation is not counted as a model repair call');
+  assert.equal(result.repairDiagnostics.failureClass, 'pipeline-error');
+  assert.equal(result.repairDiagnostics.pipelineErrorCode, 'D1_QUERY_FAILED');
+  assert.equal(result.repairDiagnostics.providerInvoked, null);
+  assert.ok(result.firstAttemptDiagnostics);
+  assert.equal(modelCalls, 1, 'the repair model is not called without a successful reservation');
+});
+
+test('independent critic reviews a weak first discussion draft before local rejection and guides its repair', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: 'That is a useful point, and I think it is worth considering carefully.', usage: { neurons: 12 } },
+    { response: '{"verdict":"revise","categories":["specificity","personality","readerValue","witAndEdge"]}', usage: { neurons: 4 } },
+    { response: 'If agents lose context after a failed handoff, test the retry boundary before the queue gets a performance review.', usage: { neurons: 10 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
+    repository: repo,
+    clock,
+    enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/openai/gpt-oss-20b',
+      'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    subject: 'Agent recovery after tool failures',
+    context: 'The thread discusses agent coordination and recovery after tool failures, with the queue backing up when handoffs lose context.',
+    sourceText: 'Agents need to recover from failed tool handoffs without losing task state.',
+    writingBrief: {
+      kind: 'comment',
+      instruction: 'Add a specific, useful point about agent recovery after tool failures.',
+      rules: ['Do not agree generically.', 'Use one thread-specific observation and a natural Rusty voice.']
+    }
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.criticReview.status, 'completed');
+  assert.equal(result.criticReview.verdict, 'revise');
+  assert.equal(result.repairAttempts, 1);
+  assert.deepEqual(calls.map(call => call.model), [
+    '@cf/openai/gpt-oss-20b',
+    '@cf/zai-org/glm-4.7-flash',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+  const criticPayload = JSON.parse(calls[1].input.messages[1].content);
+  assert.equal(criticPayload.localReview.passed, false,
+    'the critic receives the failed deterministic score rather than being skipped');
+  assert.match(calls[2].input.messages[0].content, /personality|witAndEdge|readerValue/u, 'the repair system prompt must carry the critic feedback');
 });

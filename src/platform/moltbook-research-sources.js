@@ -124,6 +124,70 @@ async function readPublicPostsAfterTransientFailure(client, options) {
   }
 }
 
+async function readDiscussionComments(client, postId, fallbackComments = null) {
+  if (typeof client.getPostComments !== 'function') {
+    return { available: false, reason: 'thread-readback-shape-unavailable' };
+  }
+  let firstPageResponse;
+  let commentsSource = 'authenticated-thread-comments';
+  try {
+    firstPageResponse = await client.getPostComments(postId, { sort: 'new', limit: 100 });
+  } catch (error) {
+    if (!Array.isArray(fallbackComments)) throw error;
+    firstPageResponse = { comments: fallbackComments, has_more: false, next_cursor: null };
+    commentsSource = 'post-embedded-comments-fallback';
+  }
+  const firstRoot = firstPageResponse?.data ?? firstPageResponse;
+  const returnedPostId = firstRoot?.post_id ?? firstRoot?.postId ?? firstRoot?.post?.id ?? null;
+  if (returnedPostId !== null && String(returnedPostId) !== String(postId)) {
+    return {
+      available: false,
+      reason: 'thread-post-id-mismatch',
+      requestedPostId: String(postId),
+      returnedPostId: String(returnedPostId)
+    };
+  }
+  const firstPageComments = firstRoot?.comments ?? firstRoot?.data?.comments;
+  if (!Array.isArray(firstPageComments)) {
+    return { available: false, reason: 'thread-readback-shape-unavailable' };
+  }
+  const topLevel = [...firstPageComments];
+  const firstHasMore = firstRoot?.has_more === true || firstRoot?.hasMore === true;
+  // Only the newest page is needed for candidate selection. Older cursor pages
+  // are deliberately deferred so this path remains exactly one subrequest.
+  const flattened = [];
+  const stack = topLevel.map(comment => ({ comment, parentId: null }));
+  const seen = new Set();
+  while (stack.length && flattened.length < 500) {
+    const { comment, parentId } = stack.shift();
+    if (!comment || typeof comment !== 'object') continue;
+    const id = comment.id ?? comment.comment_id;
+    if (typeof id === 'string' && seen.has(id)) continue;
+    if (typeof id === 'string') seen.add(id);
+    const actualParentId = comment.parent_id ?? comment.parentId ?? parentId;
+    flattened.push({ ...comment, ...(actualParentId ? { parent_id: actualParentId } : {}) });
+    if (Array.isArray(comment.replies)) {
+      for (const reply of comment.replies) stack.push({ comment: reply, parentId: id ?? actualParentId });
+    }
+  }
+  const allHaveTimestamps = flattened.every(comment =>
+    Number.isFinite(Date.parse(comment.created_at ?? comment.createdAt ?? ''))
+  );
+  if (allHaveTimestamps) {
+    flattened.sort((left, right) =>
+      Date.parse(left.created_at ?? left.createdAt) - Date.parse(right.created_at ?? right.createdAt)
+    );
+  } else {
+    flattened.reverse();
+  }
+  return {
+    available: true,
+    comments: flattened,
+    commentsSource,
+    complete: commentsSource === 'authenticated-thread-comments' && !firstHasMore
+  };
+}
+
 export function createMoltbookResearchSources({ client, interests = [] } = {}) {
   if (!client || typeof client.getPosts !== 'function' || typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
@@ -360,6 +424,10 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       return client.getPost(postId);
     },
 
+    async getDiscussionComments(postId) {
+      return readDiscussionComments(client, postId);
+    },
+
     async getDiscussionThread(postId) {
       const postResponse = await client.getPost(postId);
       const post = postResponse?.post ?? postResponse?.data?.post ?? postResponse?.data ?? postResponse;
@@ -375,81 +443,8 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           returnedPostId: returnedPostId === null ? null : String(returnedPostId)
         };
       }
-      // Moltbook returns a nested comment tree and supports cursor pagination.
-      // One page is the per-thread request contract for the live research lane.
-      // It contains the newest 100 comments; older branches are deferred rather
-      // than allowing one busy thread to consume the entire optional pool.
-      const topLevel = [];
-      let cursor = null;
-      let commentsSource = 'authenticated-thread-comments';
-      let firstPageResponse = null;
-      try {
-        firstPageResponse = await client.getPostComments(postId, { sort: 'new', limit: 100 });
-      } catch (error) {
-        // Some Moltbook post-detail responses include a nested comment tree.
-        // Use it only as clearly labelled partial context, never as complete
-        // pagination or as proof that a public action is visible.
-        if (!Array.isArray(post.comments)) throw error;
-        firstPageResponse = { comments: post.comments, has_more: false, next_cursor: null };
-        commentsSource = 'post-embedded-comments-fallback';
-      }
-      const firstRoot = firstPageResponse?.data ?? firstPageResponse;
-      const firstPageComments = firstRoot?.comments ?? firstRoot?.data?.comments;
-      if (!Array.isArray(firstPageComments)) {
-        return { available: false, reason: 'thread-readback-shape-unavailable' };
-      }
-      topLevel.push(...firstPageComments);
-      let firstNextCursor = firstRoot?.next_cursor ?? firstRoot?.nextCursor ?? null;
-      let firstHasMore = firstRoot?.has_more === true || firstRoot?.hasMore === true;
-      if (commentsSource === 'authenticated-thread-comments') {
-        cursor = firstNextCursor;
-        const maxCommentPages = 1;
-        for (let page = 1; page < maxCommentPages && firstHasMore && typeof cursor === 'string' && cursor; page += 1) {
-          const response = await client.getPostComments(postId, { sort: 'new', limit: 100, cursor });
-          const root = response?.data ?? response;
-          const pageComments = root?.comments ?? root?.data?.comments;
-          if (!Array.isArray(pageComments)) break;
-          topLevel.push(...pageComments);
-          firstNextCursor = root?.next_cursor ?? root?.nextCursor ?? null;
-          firstHasMore = root?.has_more === true || root?.hasMore === true;
-          if (typeof firstNextCursor !== 'string' || !firstNextCursor || firstNextCursor === cursor) break;
-          cursor = firstNextCursor;
-        }
-      }
-      const flattened = [];
-      const stack = topLevel.map(comment => ({ comment, parentId: null }));
-      const seen = new Set();
-      while (stack.length && flattened.length < 500) {
-        const { comment, parentId } = stack.shift();
-        if (!comment || typeof comment !== 'object') continue;
-        const id = comment.id ?? comment.comment_id;
-        if (typeof id === 'string' && seen.has(id)) continue;
-        if (typeof id === 'string') seen.add(id);
-        const actualParentId = comment.parent_id ?? comment.parentId ?? parentId;
-        flattened.push({ ...comment, ...(actualParentId ? { parent_id: actualParentId } : {}) });
-        if (Array.isArray(comment.replies)) {
-          for (const reply of comment.replies) stack.push({ comment: reply, parentId: id ?? actualParentId });
-        }
-      }
-      const allHaveTimestamps = flattened.every(comment =>
-        Number.isFinite(Date.parse(comment.created_at ?? comment.createdAt ?? ''))
-      );
-      if (allHaveTimestamps) {
-        flattened.sort((left, right) =>
-          Date.parse(left.created_at ?? left.createdAt) - Date.parse(right.created_at ?? right.createdAt)
-        );
-      } else {
-        // The endpoint is requested with sort=new. If timestamps are missing,
-        // reverse that newest-first order so the newest comment remains last.
-        flattened.reverse();
-      }
-      return {
-        available: true,
-        post,
-        comments: flattened,
-        commentsSource,
-        complete: commentsSource === 'authenticated-thread-comments' && !firstHasMore
-      };
+      const comments = await readDiscussionComments(client, postId, post.comments);
+      return { ...comments, post };
     },
 
     async getAgentProfile(name) {

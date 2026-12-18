@@ -1,5 +1,5 @@
 import { createLimitTable } from '../domain/limits.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { ideaCards } from '../content/idea-cards.js';
@@ -17,7 +17,7 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } fro
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { selectReusableWritingExamples } from '../content/writing-quality-spec.js';
+import { EDITORIAL_SCORE_RULES, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
 
 function requiredBinding(value, name) {
@@ -129,30 +129,30 @@ const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // results prove which specialist wins each task. The budget below prices every
 // first-draft and repair lane separately, so no model switch can under-reserve it.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  // GPT-OSS handles high-value original posts, first-time discussion joins and
-  // verification; GLM handles routine high-volume replies; Gemma is the repair
-  // specialist. This mix is performance-led and keeps a 250-Neuron protected reserve.
-  scheduledPosts: '@cf/openai/gpt-oss-20b',
+  // Gemma handles original posts, first-time discussion joins, repairs and the
+  // independent verification reader. GLM handles routine replies, the separate
+  // verification solver and independent editorial criticism.
+  scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
   communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
   conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
-  initialDiscussionComments: '@cf/openai/gpt-oss-20b',
+  initialDiscussionComments: '@cf/google/gemma-4-26b-a4b-it',
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
   verificationReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationSolver: '@cf/openai/gpt-oss-20b',
+  verificationSolver: '@cf/zai-org/glm-4.7-flash',
   verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationFallbackSolver: '@cf/openai/gpt-oss-20b',
-  // Compatibility alias for budget overrides and older diagnostics.
-  verification: '@cf/openai/gpt-oss-20b',
+  verificationFallbackSolver: '@cf/zai-org/glm-4.7-flash',
+  // Compatibility alias follows the independent GLM solver lane.
+  verification: '@cf/zai-org/glm-4.7-flash',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
   researchScouts: '@cf/zai-org/glm-4.7-flash',
-  researchSkeptics: '@cf/openai/gpt-oss-20b',
+  researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
   researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
-  // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
+  // GLM independently critiques Gemma high-value drafts; capped at 15 calls/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
@@ -475,7 +475,7 @@ export function createRustyWorkerRuntime(env, {
           // is a resource contract; keep it aligned with getRecentHistory().
           ? await runtime.repository.listPostDraftHistory(40) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         return [];
       }
     })();
@@ -495,7 +495,7 @@ export function createRustyWorkerRuntime(env, {
             return true;
           }).slice(0, 40);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         return [];
       }
     })();
@@ -507,7 +507,7 @@ export function createRustyWorkerRuntime(env, {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
           ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         return [];
       }
     })();
@@ -517,7 +517,7 @@ export function createRustyWorkerRuntime(env, {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
           ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         return [];
       }
     })();
@@ -526,7 +526,7 @@ export function createRustyWorkerRuntime(env, {
         return typeof runtime.repository.listPublicActionHistory === 'function'
           ? await runtime.repository.listPublicActionHistory(40) : [];
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         return [];
       }
     })();
@@ -544,7 +544,7 @@ export function createRustyWorkerRuntime(env, {
           return typeof runtime.researchRepository?.listResearchRecords === 'function'
             ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           return [];
         }
       })();
@@ -557,7 +557,7 @@ export function createRustyWorkerRuntime(env, {
           return typeof runtime.researchRepository?.listResearchRecords === 'function'
             ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           return [];
         }
       })();
@@ -662,7 +662,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     try {
       await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       /* Learning storage must not turn a safe draft rejection into a public action. */
     }
   };
@@ -674,7 +674,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
     ];
     const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
-    const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
+    const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(EDITORIAL_SCORE_RULES.rewriteLimit, result.repairAttempts)) : 0;
     const editorialReview = result?.editorialReview ??
       result?.draftDiagnostics?.editorialReview ??
       result?.firstAttemptDiagnostics?.editorialReview ?? null;
@@ -740,7 +740,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       attemptCount: candidateProduced ? repairAttempts + 1 : 0,
       firstPass: result?.accepted === true && !unscoredAccepted && repairAttempts === 0,
       finalPass: result?.accepted === true && !unscoredAccepted,
-      repairAttempted: repairAttempts > 0,
+      repairAttempted: result?.repairAttempted === true || repairAttempts > 0,
       repairAttempts,
       firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 100) : null,
       rejection: unscoredAccepted ? 'editorial-review-missing' : result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
@@ -765,6 +765,16 @@ function actionableWritingLessonReasons(reasons, contentType) {
       appliedFeedbackRules: (Array.isArray(input.appliedWritingFeedbackRules)
         ? input.appliedWritingFeedbackRules : []).slice(0, 6)
         .filter(rule => typeof rule === 'string').map(rule => rule.slice(0, 240)),
+      repairDiagnostics: result?.repairDiagnostics && typeof result.repairDiagnostics === 'object' ? {
+        failureClass: result.repairDiagnostics.failureClass === 'pipeline-error' ? 'pipeline-error' : 'unknown',
+        failureStage: ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement', 'writing-pipeline', 'repair-pipeline'].includes(result.repairDiagnostics.failureStage)
+          ? result.repairDiagnostics.failureStage : null,
+        pipelineErrorName: typeof result.repairDiagnostics.pipelineErrorName === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(result.repairDiagnostics.pipelineErrorName)
+          ? result.repairDiagnostics.pipelineErrorName : null,
+        pipelineErrorCode: typeof result.repairDiagnostics.pipelineErrorCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.repairDiagnostics.pipelineErrorCode)
+          ? result.repairDiagnostics.pipelineErrorCode : null,
+        providerInvoked: typeof result.repairDiagnostics.providerInvoked === 'boolean' ? result.repairDiagnostics.providerInvoked : null
+      } : null,
       responseDiagnostics: result?.responseDiagnostics ? {
         failureClass: result.responseDiagnostics.failureClass ?? null,
         // The writer exposes only a short allow-listed provider category here;
@@ -777,6 +787,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
         providerInvoked: typeof result.responseDiagnostics.providerInvoked === 'boolean' ? result.responseDiagnostics.providerInvoked : null,
         providerErrorName: typeof result.responseDiagnostics.providerErrorName === 'string'
           ? result.responseDiagnostics.providerErrorName.slice(0, 32) : null,
+        pipelineErrorName: typeof result.responseDiagnostics.pipelineErrorName === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(result.responseDiagnostics.pipelineErrorName)
+          ? result.responseDiagnostics.pipelineErrorName : null,
+        pipelineErrorCode: typeof result.responseDiagnostics.pipelineErrorCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.responseDiagnostics.pipelineErrorCode)
+          ? result.responseDiagnostics.pipelineErrorCode : null,
         providerHttpStatus: Number.isInteger(result.responseDiagnostics.providerHttpStatus) && result.responseDiagnostics.providerHttpStatus >= 400 && result.responseDiagnostics.providerHttpStatus <= 599
           ? result.responseDiagnostics.providerHttpStatus : null,
         providerCauseCode: typeof result.responseDiagnostics.providerCauseCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.responseDiagnostics.providerCauseCode)
@@ -817,7 +831,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     try {
       await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
     } catch (error) {
-      if (isD1DailyRowReadLimitError(error)) throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       /* Metrics must never block a safe draft or public-action checks. */
     }
   };
@@ -894,7 +908,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
       item => item?.id ?? item?.sourceUrl ?? item?.title, 2);
     const writingCockney = mergeCreativeItems(suppliedCockney, sharedCreativeContext.cockneyVocabulary,
       item => item?.phrase, 4);
-    const drafted = await aiWriting.draft({
+    let drafted;
+    try {
+      drafted = await aiWriting.draft({
       ...draftInput,
       kind,
       context: JSON.stringify({
@@ -930,6 +946,24 @@ function actionableWritingLessonReasons(reasons, contentType) {
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'community-comment-repair' ? 'community-repair' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
     });
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      const pipelineErrorName = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(error.name)
+        ? error.name : 'Error';
+      const pipelineErrorCode = typeof error?.code === 'string' && /^[A-Z0-9_]{2,48}$/u.test(error.code.toUpperCase())
+        ? error.code.toUpperCase() : null;
+      drafted = {
+        accepted: false,
+        reason: 'draft-pipeline-failed',
+        responseDiagnostics: {
+          failureClass: 'pipeline-error',
+          failureStage: 'writing-pipeline',
+          providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null,
+          pipelineErrorName,
+          pipelineErrorCode
+        }
+      };
+    }
     if (kind === 'comment' && purpose === 'conversation-follow-up' && drafted?.accepted === true && drafted.text === '[END]') return drafted;
     if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
     const outcomeInput = { ...input, appliedWritingFeedbackRules: writingFeedbackRules };
