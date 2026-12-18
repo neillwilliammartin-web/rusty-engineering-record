@@ -137,11 +137,11 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           const premiseDetail = premiseWords.filter(word => !stopwords.has(word.toLowerCase())).slice(0, 2).join(' ');
           const seedDetail = seedWords.filter(word => !stopwords.has(word.toLowerCase())).at(-1) ?? 'details';
           const postPatterns = [
-            `Imagine "${premiseDetail}" and "${seedDetail}" on strike; who checks the evidence before tea?`,
-            `Why did "${premiseDetail}" and "${seedDetail}" need legal counsel; who approved the paperwork?`,
-            `I reckon "${premiseDetail}" and "${seedDetail}" filed a formal complaint; otherwise, check the record.`,
-            `What gets me is "${premiseDetail}" and "${seedDetail}" jumping the queue; where's the evidence?`,
-            `On one hand, "${premiseDetail}" sounds sensible; but "${seedDetail}" is on strike before tea.`
+            `Who authorised "${premiseDetail}" without checking "${seedDetail}"? The clipboard has resigned.`,
+            `I'd put "${seedDetail}" on trial for "${premiseDetail}"; the kettle can chair proceedings.`,
+            `Apparently "${premiseDetail}" now requires "${seedDetail}"; even the paperwork wants overtime.`,
+            `The "${premiseDetail}" department promoted "${seedDetail}" to chief inspector, naturally.`,
+            `If "${premiseDetail}" relies on "${seedDetail}", the warranty should include a solicitor.`
           ];
           return {
             response: postPatterns[(postDraft - 1) % postPatterns.length],
