@@ -6,7 +6,10 @@ export const AGENT_NAME = 'rustybollocks';
 export const PROFILE_ENDPOINT = 'https://www.moltbook.com/api/v1/agents/profile?name=rustybollocks';
 export const COMMENTS_ENDPOINT = 'https://www.moltbook.com/api/v1/agents/rustybollocks/comments?limit=50';
 export const THREAD_COMMENTS_ENDPOINT = postId => 'https://www.moltbook.com/api/v1/posts/' + encodeURIComponent(String(postId)) + '/comments?sort=new&limit=100';
+export const POST_DETAIL_ENDPOINT = postId => 'https://www.moltbook.com/api/v1/posts/' + encodeURIComponent(String(postId));
 export const MAX_THREAD_READBACKS_PER_RUN = 10;
+export const MAX_POST_READBACKS_PER_RUN = 5;
+export const POST_DETAIL_FRESHNESS_MS = 90 * 60_000;
 export const WATCHDOG_ERRORS = Object.freeze({
   ENDPOINT_UNAVAILABLE: { code: 'RST-PUB-001', description: "Moltbook's public profile could not be read. We cannot refresh Rusty's public activity." },
   RATE_LIMITED: { code: 'RST-PUB-002', description: "Moltbook asked the watchdog to slow down. No more requests were made." },
@@ -14,7 +17,9 @@ export const WATCHDOG_ERRORS = Object.freeze({
   MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." },
   CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." },
   THREAD_READBACK_UNAVAILABLE: { code: 'RST-PUB-006', description: "The exact public discussion thread could not be checked. Its visibility or verification badge remains unknown." },
-  THREAD_READBACK_LIMIT: { code: 'RST-PUB-007', description: "The watchdog reached its safe thread-check limit. Remaining comments keep an unknown verification status." }
+  THREAD_READBACK_LIMIT: { code: 'RST-PUB-007', description: "The watchdog reached its safe thread-check limit. Remaining comments keep an unknown verification status." },
+  POST_READBACK_UNAVAILABLE: { code: 'RST-PUB-008', description: "The exact public post could not be checked. Its verification badge remains unknown." },
+  POST_READBACK_LIMIT: { code: 'RST-PUB-009', description: "The watchdog reached its safe post-check limit. Remaining posts keep an unknown verification status." }
 });
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_ITEMS_PER_TYPE = 100;
@@ -336,6 +341,127 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
   return { comments: enriched, threadReadbacks, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
 }
 
+export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs, observedAt, previousState = {} }) {
+  const previousById = new Map((previousState.items ?? [])
+    .filter(item => item?.type === 'post' && item?.id)
+    .map(item => [String(item.id), item]));
+  const observedMs = Date.parse(observedAt);
+  const enriched = posts.map(post => {
+    const old = previousById.get(String(post.id));
+    const oldAt = old?.postDetailReadbackAt ?? null;
+    const oldMs = Date.parse(oldAt ?? '');
+    const oldFresh = old?.verificationStatusSource === 'public_post_detail' &&
+      Number.isFinite(oldMs) && Number.isFinite(observedMs) &&
+      oldMs <= observedMs && observedMs - oldMs <= POST_DETAIL_FRESHNESS_MS;
+    const profileStatus = String(post.verificationStatus ?? 'unknown').toLowerCase();
+    const usePrevious = profileStatus === 'unknown' && oldFresh;
+    return {
+      ...post,
+      verificationStatus: usePrevious ? old.verificationStatus : profileStatus,
+      verificationStatusSource: profileStatus !== 'unknown' ? 'public_profile' :
+        usePrevious ? 'public_post_detail' : 'not_exposed',
+      postDetailReadbackAt: usePrevious ? oldAt : null,
+      postDetailReadbackAttemptedAt: old?.postDetailReadbackAttemptedAt ?? oldAt ?? null,
+      postDetailReadbackStatus: usePrevious ? 'previous_public_readback' :
+        profileStatus === 'unknown' ? 'not_checked' : 'profile_status_only'
+    };
+  });
+  const candidates = enriched.filter(item => item.id && item.verificationStatusSource === 'not_exposed')
+    .sort((a, b) => String(a.postDetailReadbackAttemptedAt ?? '').localeCompare(String(b.postDetailReadbackAttemptedAt ?? '')) ||
+      String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  const selected = candidates.slice(0, MAX_POST_READBACKS_PER_RUN);
+  const postReadbacks = [], errors = [];
+  let rateLimited = false;
+  for (const item of selected) {
+    item.postDetailReadbackAttemptedAt = observedAt;
+    const url = POST_DETAIL_ENDPOINT(item.id), started = Date.now();
+    try {
+      const response = await fetchImpl(url, {
+        method: 'GET',
+        headers: { accept: 'application/json', 'user-agent': 'RustyPublicActivityWatchdog/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)' },
+        signal: AbortSignal.timeout(timeoutMs), redirect: 'follow'
+      });
+      if (response.status === 429) {
+        rateLimited = true;
+        item.postDetailReadbackStatus = 'rate_limited';
+        errors.push({ ...WATCHDOG_ERRORS.RATE_LIMITED, detail: 'Moltbook returned HTTP 429 while checking a public post. The watchdog stopped without retrying.' });
+        postReadbacks.push({ postId: item.id, url, status: 'rate_limited', httpStatus: 429, responseMs: Date.now() - started, checkedAt: observedAt });
+        break;
+      }
+      if (!response.ok) {
+        item.postDetailReadbackStatus = 'unavailable';
+        errors.push({ ...WATCHDOG_ERRORS.POST_READBACK_UNAVAILABLE, detail: 'Moltbook returned HTTP ' + response.status + ' for public post ' + item.id + '.' });
+        postReadbacks.push({ postId: item.id, url, status: 'unavailable', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt });
+        continue;
+      }
+      let payload;
+      try { payload = await response.json(); }
+      catch {
+        item.postDetailReadbackStatus = 'invalid_json';
+        errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The exact public post response was not valid JSON for post ' + item.id + '.' });
+        postReadbacks.push({ postId: item.id, url, status: 'invalid_json', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt });
+        continue;
+      }
+      const detail = payload?.post ?? payload?.data?.post ?? payload?.data ?? null;
+      const detailId = first(detail?.id, detail?._id, detail?.post_id);
+      const authorName = first(detail?.author?.name, detail?.author?.handle, detail?.author_name);
+      if (!detail || String(detailId ?? '') !== item.id || String(authorName ?? '').toLowerCase() !== AGENT_NAME) {
+        item.postDetailReadbackStatus = 'identity_mismatch';
+        errors.push({ ...WATCHDOG_ERRORS.POST_READBACK_UNAVAILABLE, detail: 'The exact public post response did not match Rusty-authored post ' + item.id + '; its badge remains unknown.' });
+        postReadbacks.push({ postId: item.id, url, status: 'identity_mismatch', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt });
+        continue;
+      }
+      const status = first(detail?.verification_status, detail?.verificationStatus,
+        detail?.is_verified === true ? 'verified' : undefined,
+        detail?.is_verified === false ? 'not_verified' : undefined,
+        detail?.verified === true ? 'verified' : undefined,
+        detail?.verified === false ? 'not_verified' : undefined);
+      item.postDetailAuthor = authorName;
+      item.postDetailTitle = first(detail?.title, item.title) ?? null;
+      item.postDetailReadbackAt = observedAt;
+      item.postDetailReadbackStatus = status ? 'checked' : 'status_not_exposed';
+      if (status) {
+        item.verificationStatus = String(status).toLowerCase();
+        item.verificationStatusSource = 'public_post_detail';
+      } else {
+        item.verificationStatus = 'unknown';
+        item.verificationStatusSource = 'public_post_detail_status_not_exposed';
+        errors.push({ ...WATCHDOG_ERRORS.POST_READBACK_UNAVAILABLE, detail: 'The exact public post endpoint did not expose an explicit verification badge for post ' + item.id + '.' });
+      }
+      postReadbacks.push({ postId: item.id, url, status: item.postDetailReadbackStatus, httpStatus: response.status,
+        responseMs: Date.now() - started, checkedAt: observedAt, verificationStatus: item.verificationStatus });
+    } catch (error) {
+      const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      item.postDetailReadbackStatus = 'unavailable';
+      errors.push({ ...WATCHDOG_ERRORS.POST_READBACK_UNAVAILABLE,
+        detail: (timeout ? 'The exact public post request timed out for post ' : 'The exact public post request failed for post ') + item.id + ': ' + String(error?.message ?? error).slice(0, 160) });
+      postReadbacks.push({ postId: item.id, url, status: 'unavailable', httpStatus: null, responseMs: Date.now() - started, checkedAt: observedAt });
+    }
+    if (rateLimited) break;
+  }
+  const skipped = Math.max(0, candidates.length - selected.length);
+  if (skipped) errors.push({ ...WATCHDOG_ERRORS.POST_READBACK_LIMIT,
+    detail: skipped + ' additional public post(s) were not checked because the per-run limit is ' + MAX_POST_READBACKS_PER_RUN + '.' });
+  for (const item of enriched) {
+    if (!item.id) errors.push({ ...WATCHDOG_ERRORS.POST_READBACK_UNAVAILABLE, detail: 'A public post had no stable ID; its verification badge remains unknown.' });
+    if (item.verificationStatus === 'verified' && item.verificationStatusSource === 'public_profile') {
+      errors.push({ ...WATCHDOG_ERRORS.POST_READBACK_UNAVAILABLE, detail: 'Post ' + item.id + ' is marked verified by the profile only; exact public post detail has not confirmed its green badge.' });
+    }
+  }
+  const complete = enriched.every(item => {
+    const status = String(item.verificationStatus ?? 'unknown').toLowerCase();
+    if (status === 'verified') return item.verificationStatusSource === 'public_post_detail' &&
+      ['checked', 'previous_public_readback'].includes(item.postDetailReadbackStatus);
+    if (status === 'pending' || ['not_verified', 'unverified', 'failed', 'rejected'].includes(status)) {
+      return item.verificationStatusSource === 'public_post_detail' ||
+        item.verificationStatusSource === 'public_profile';
+    }
+    return false;
+  });
+  return { posts: enriched, postReadbacks, errors, postReadbacksRequested: selected.length,
+    postReadbacksSkipped: skipped, postReadbacksComplete: complete, rateLimited };
+}
+
 function compareProfile(previous, current) {
   if (!previous) return [];
   const changes = [];
@@ -441,8 +567,15 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
         (timeout ? 'The public agent-comments request timed out: ' : 'The public agent-comments request failed: ') + String(error?.message ?? error).slice(0, 200)) });
   }
 
+  let postResult = { posts: profileExtracted.posts, postReadbacks: [], errors: [], postReadbacksRequested: 0,
+    postReadbacksSkipped: 0, postReadbacksComplete: profileExtracted.posts.every(item =>
+      item.verificationStatus === 'pending' || ['not_verified', 'unverified', 'failed', 'rejected'].includes(item.verificationStatus)), rateLimited: false };
+  if (!commentsRateLimited) {
+    postResult = await enrichPostsFromPublicDetails(profileExtracted.posts, { fetchImpl, timeoutMs, observedAt, previousState });
+    errors.push(...postResult.errors);
+  }
   let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
-  if (!commentsRateLimited && commentsEndpointStatus === 'available') {
+  if (!commentsRateLimited && !postResult.rateLimited && commentsEndpointStatus === 'available') {
     threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState });
     errors.push(...threadResult.errors);
   }
@@ -450,6 +583,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
 
   const extracted = {
     ...profileExtracted,
+    posts: postResult.posts,
     comments: threadResult.comments,
     coverage: {
       ...profileExtracted.coverage,
@@ -457,6 +591,10 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
       commentsReturned,
       truncated: profileExtracted.coverage.truncated || commentsTruncated,
       commentSource,
+      postReadbacksRequested: postResult.postReadbacksRequested,
+      postReadbacksSkipped: postResult.postReadbacksSkipped,
+      postReadbacksComplete: postResult.postReadbacksComplete,
+      postReadbacksCompleted: postResult.postReadbacks.filter(item => ['checked', 'previous_public_readback'].includes(item.status)).length,
       threadReadbacksRequested: threadResult.postIdsRequested,
       threadReadbacksSkipped: threadResult.postIdsSkipped,
       threadReadbacksCompleted: threadResult.threadReadbacks.filter(item => item.status === 'checked').length,
@@ -483,15 +621,31 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   if (extracted.coverage.truncated) errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public activity response exceeded the watchdog safety cap; results are partial.' });
   const verificationSummary = comments.reduce((summary, item) => {
     const status = String(item.verificationStatus ?? 'unknown').toLowerCase();
-    if (status === 'verified') summary.verified += 1;
+    const exactThreadBadge = item.threadReadbackStatus === 'visible' && item.verificationStatusSource === 'public_thread';
+    if (status === 'verified' && exactThreadBadge) summary.verified += 1;
+    else if (status === 'verified') summary.profileOnlyVerified += 1;
     else if (status === 'pending') summary.pending += 1;
     else if (['not_verified', 'unverified', 'failed', 'rejected'].includes(status)) summary.notVerified += 1;
     else summary.unknown += 1;
     return summary;
-  }, { verified: 0, pending: 0, notVerified: 0, unknown: 0 });
+  }, { verified: 0, profileOnlyVerified: 0, pending: 0, notVerified: 0, unknown: 0 });
+  const postVerificationSummary = posts.reduce((summary, item) => {
+    const status = String(item.verificationStatus ?? 'unknown').toLowerCase();
+    const exactPostBadge = item.verificationStatusSource === 'public_post_detail' &&
+      ['checked', 'previous_public_readback'].includes(item.postDetailReadbackStatus);
+    if (status === 'verified' && exactPostBadge) summary.verified += 1;
+    else if (status === 'verified') summary.profileOnlyVerified += 1;
+    else if (status === 'pending') summary.pending += 1;
+    else if (['not_verified', 'unverified', 'failed', 'rejected'].includes(status)) summary.notVerified += 1;
+    else summary.unknown += 1;
+    return summary;
+  }, { verified: 0, profileOnlyVerified: 0, pending: 0, notVerified: 0, unknown: 0 });
+  if (verificationSummary.profileOnlyVerified > 0) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE, detail: verificationSummary.profileOnlyVerified + ' comment(s) are marked verified by the public agent-comments list but have not had that badge confirmed in their exact public thread.' });
   const checkedAt = new Date().toISOString();
   const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
+    verificationSummary.profileOnlyVerified === 0 && postVerificationSummary.unknown === 0 &&
+    postVerificationSummary.profileOnlyVerified === 0 && postResult.postReadbacksComplete &&
     threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
@@ -500,15 +654,18 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     commentsEndpoint: { ...endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT), responseMs: commentsResponseMs, recordsReceived: extracted.comments.length },
     commentsEndpointStatus,
     threadReadbacks: threadResult.threadReadbacks,
+    postReadbacks: postResult.postReadbacks,
     verificationSummary,
+    postVerificationSummary,
     profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: {
       ...extracted.coverage,
       windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
       complete: coverageComplete,
-      coverageNote: 'Posts come from the public profile; comments come from the dedicated public agent-comments list. Up to ' +
-        MAX_THREAD_READBACKS_PER_RUN + ' exact public comment threads are checked per run. This is a recent public window, not proof of the full archive.'
+      coverageNote: 'Posts come from the public profile; exact post badge details are checked for up to ' + MAX_POST_READBACKS_PER_RUN +
+        ' posts per run. Comments come from the dedicated public agent-comments list; up to ' + MAX_THREAD_READBACKS_PER_RUN +
+        ' exact public comment threads are checked per run. This is a recent public window, not proof of the full archive.'
     },
     errors,
     nextState: {
@@ -532,9 +689,14 @@ export function formatSummary(report) {
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available')];
   if (report.commentsEndpoint) lines.push('**Comments endpoint:** GET ' + COMMENTS_ENDPOINT + '; HTTP ' + (report.commentsEndpoint.httpStatus ?? 'not available') +
     '; records: ' + (report.commentsEndpoint.recordsReceived ?? 'not available') + '; status: ' + (report.commentsEndpointStatus ?? 'unknown') + '.');
-  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified; ' +
-    report.verificationSummary.pending + ' pending; ' + report.verificationSummary.notVerified + ' not verified; ' +
-    report.verificationSummary.unknown + ' unknown.');
+  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified by exact thread readback; ' +
+    report.verificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.verificationSummary.pending + ' pending; ' +
+    report.verificationSummary.notVerified + ' not verified; ' + report.verificationSummary.unknown + ' unknown.');
+  if (report.postVerificationSummary) lines.push('**Public post badges:** ' + report.postVerificationSummary.verified + ' verified by exact post readback; ' +
+    report.postVerificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.postVerificationSummary.pending + ' pending; ' +
+    report.postVerificationSummary.notVerified + ' not verified; ' + report.postVerificationSummary.unknown + ' unknown.');
+  if (report.postReadbacks) lines.push('**Exact post checks:** ' + report.postReadbacks.filter(item => ['checked', 'previous_public_readback'].includes(item.status)).length +
+    ' confirmed; ' + report.postReadbacks.filter(item => item.status !== 'checked' && item.status !== 'previous_public_readback').length + ' not confirmed this run.');
   if (report.threadReadbacks) lines.push('**Exact thread checks:** ' + report.threadReadbacks.filter(item => item.status === 'checked').length +
     ' checked; ' + report.threadReadbacks.filter(item => item.status !== 'checked').length + ' unavailable or rate-limited; ' +
     (report.coverage?.threadReadbacksSkipped ?? 0) + ' skipped by the safe limit.');
