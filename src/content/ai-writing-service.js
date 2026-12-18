@@ -1279,17 +1279,18 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         brief.writingFeedbackRules = retainedWritingFeedbackRules;
       }
       if (compactScheduledPostPrompt && Array.isArray(writingBrief?.recentHistory)) {
-        brief.recentHistory = selectRecentWritingHistory(writingBrief.recentHistory, 3).map(item => ({
-          text: briefText(item?.text, 28),
-          category: briefText(item?.category ?? item?.topicKey, 14),
-          premise: briefText(item?.premise, 28),
-          angleKey: briefText(item?.angleKey, 16),
-          jokeMechanism: briefText(item?.jokeMechanism, 16),
-          openingPattern: briefText(item?.openingPattern, 18),
-          structureKey: briefText(item?.structureKey ?? item?.structure, 16),
-          openingKey: briefText(item?.openingKey, 16),
-          topics: briefStrings(item?.topics, 1, 12),
-          vocabularyTags: briefStrings(item?.vocabularyTags, 1, 12)
+        const historyLimit = inputLimit <= 2_000 ? 1 : inputLimit <= 5_000 ? 4 : 10;
+        brief.recentHistory = selectRecentWritingHistory(writingBrief.recentHistory, historyLimit).map(item => ({
+          text: briefText(item?.text, inputLimit <= 5_000 ? 28 : 52),
+          category: briefText(item?.category ?? item?.topicKey, 18),
+          premise: briefText(item?.premise, 36),
+          angleKey: briefText(item?.angleKey, 20),
+          jokeMechanism: briefText(item?.jokeMechanism, 20),
+          openingPattern: briefText(item?.openingPattern, 24),
+          structureKey: briefText(item?.structureKey ?? item?.structure, 18),
+          openingKey: briefText(item?.openingKey, 18),
+          topics: briefStrings(item?.topics, 2, 14),
+          vocabularyTags: briefStrings(item?.vocabularyTags, 2, 14)
         }));
       }
       if (compactDiscussionPrompt) {
