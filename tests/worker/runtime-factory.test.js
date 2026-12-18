@@ -319,7 +319,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.text, 'The inbox appointed itself judge, but who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5, JSON.stringify({ firstAttemptDiagnostics: drafted.firstAttemptDiagnostics, draftDiagnostics: drafted.draftDiagnostics, editorialReview: drafted.editorialReview, repairAttempts: drafted.repairAttempts }));
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(commentPrompt, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/u);
+  assert.match(commentPrompt, /Vary (?:the )?opening, angle and sentence shape using recentHistory and recentStyleGuard/u);
   assert.match(commentPrompt, /Fresh RSS marker for every common writing route/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After-hours kettles and tea-break policies', context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.' });
@@ -1092,7 +1092,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
-  assert.match(firstCommentPrompt, /Cockney London voice audible|recognisable Cockney London/u);
+  assert.match(firstCommentPrompt, /recognisable Cockney London voice: sharp, cheeky and dry|recognisable Cockney London/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
   assert.equal(usage.measured, 19);
