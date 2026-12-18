@@ -103,12 +103,12 @@ function sourceAlignedComment(input, base = '') {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const variation = Math.abs(String(base).length) % 4;
+  const variation = Math.abs(String(base ?? '').length) % 4;
   const options = [
-    `Keep "${first}" with "${second}" in the handover, mate, or the next shift gets a right dog's breakfast.`,
-    `Blimey, verify "${first}" against "${second}" before the next shift inherits a daft mystery tour.`,
-    `Put an owner and time beside "${first}" and "${second}", mate, or the paperwork wears a fancy hat.`,
-    `Check "${first}" and "${second}" together, or we're chasing our tails like a pair of daft spaniels.`
+    `I reckon "${first}" and "${second}" need a formal complaint; who owns the fix before tea, mate?`,
+    `Fair play, "${first}" and "${second}" are on strike; who checks the result before tea?`,
+    `The "${first}" and "${second}" deserve a performance review; who signs off the fix, then?`,
+    `I reckon "${first}" jumped the queue, but where's the check before anyone calls it sorted?`
   ];
   return options[variation];
 }
