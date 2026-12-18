@@ -564,7 +564,7 @@ test('matches digit evidence to one exact spelled-out source number without repa
 });
 
 test('quarantines a force-times-velocity product without direction before spending solver calls', async () => {
-  const challengeText = String.raw`The claw force is ThIrTy TwO NeW/ToNs and its push makes a wave with velocity of FoUr. What is the multiplication product?`;
+  const challengeText = String.raw`A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIr.]tY TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}`;
   const interpretation = {
     operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
     aE: '32 Newtons', bE: '4', opE: 'multiplication product',
