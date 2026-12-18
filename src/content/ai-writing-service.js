@@ -1747,7 +1747,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           'Use one exact thread detail and a new consequence, counterpoint or pointed question; include a first-person stance; add a source-specific comic turn when light; ' +
           'serious or technical topics get a fair contrast, not a gag. Challenge claims, not people. ' +
           'Obey recentStyleGuard and failed-category lessons in Brief; avoid blocked terms, frames, openings and inspiration IDs. ' +
-          'One complete 8–18-word sentence, max 25, with terminal punctuation. Target 8/10, each category at least one. ' +
+          'One complete 8–18-word sentence, max 25, terminal punctuation. Target 8/10, each category at least one. ' +
           'No invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.';
       } else if (purpose === 'notification-reply') {
         notificationSystemPrompt = 'Write a direct reply to this exact notification in Rusty’s dry Cockney London voice, ' +
