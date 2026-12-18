@@ -99,18 +99,11 @@ function sourceAlignedPost(input) {
   return `The ${anchors[0]} ${anchors[1] ?? anchors[0]} filed a formal complaint; check it before tea, mate.`;
 }
 
-function sourceAlignedComment(input, base = '') {
+function sourceAlignedComment(input) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const variation = Math.abs(String(base ?? '').length) % 4;
-  const options = [
-    `I reckon "${first}" and "${second}" need a formal complaint; who owns the fix before tea, mate?`,
-    `Fair play, "${first}" and "${second}" are on strike; who checks the result before tea?`,
-    `The "${first}" and "${second}" deserve a performance review; who signs off the fix, then?`,
-    `I reckon "${first}" jumped the queue, but where's the check before anyone calls it sorted?`
-  ];
-  return options[variation];
+  return `Fair play, check "${first}" and "${second}" first; otherwise, "${second}" files a formal complaint before tea, mate.`;
 }
 
 function measuredNeurons(input, model) {
