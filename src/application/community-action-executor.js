@@ -202,7 +202,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
       reason: state === 'not-visible'
         ? 'reused-reservation-not-visible-after-accepted-or-unknown-transport'
         : state === 'visible-unverified'
-          ? 'reused-reservation-comment-visible-verification-pending'
+          ? 'comment-visible-verification-pending'
           : 'reused-reservation-readback-unavailable-or-not-authoritative'
     };
     await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
