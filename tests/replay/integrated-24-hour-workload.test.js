@@ -410,18 +410,14 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
           },
           repository: researchRepository,
           writing: {
-            async draftComment(input) {
-              return {
-                accepted: true,
-                text: 'A useful offline source-grounded reply: ' + String(input.sourceText ?? '').slice(0, 100),
-                aiWriting: {
-                  provider: 'cloudflare-workers-ai',
-                  model: '@cf/google/gemma-4-26b-a4b-it',
-                  neurons: 0,
-                  reservationId: 'offline-discussion-' + String(input.subject ?? 'candidate').replace(/[^a-z0-9-]/giu, '-'),
-                  usageVerified: true
-                }
-              };
+            // This integration fixture proves request fairness and the shared
+            // 45/day public-comment cap. The selected threads are deliberately
+            // valid no-worthy-contribution skips, leaving the 30 ordinary
+            // replies and 15 notification replies as the exact 45-action load.
+            // Initial-discussion AI quality and Neuron use are proved separately
+            // by the one-day AI workload and writing-contract suites.
+            async draftComment() {
+              return { accepted: false, reason: 'no-worthy-contribution' };
             }
           }
         });
