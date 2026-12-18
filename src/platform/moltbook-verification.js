@@ -1453,11 +1453,11 @@ function hasExplicitPlusCue(value) {
   const raw = String(value ?? '');
   const hasNumber = tokens => {
     for (let index = 0; index < tokens.length; index += 1) {
-      if (matchLeadingChallengeNumber(normalizeEvidence(tokens.slice(index).join(' ')))) return true;
+      if (/^\\d+(?:\\.\\d+)?$/u.test(tokens[index]) || numberWordMatch(tokens, index)) return true;
     }
     return false;
   };
-  const symbolPattern = /\+/gu;
+  const symbolPattern = /\\+/gu;
   let match;
   while ((match = symbolPattern.exec(raw)) !== null) {
     const left = normalizeCueTokens(raw.slice(0, match.index));
@@ -1467,16 +1467,16 @@ function hasExplicitPlusCue(value) {
   const tokens = normalizeCueTokens(raw);
   for (let index = 0; index < tokens.length; index += 1) {
     if (tokens[index] !== 'plus') continue;
-    if (hasNumber(tokens.slice(index + 1, index + 6))) return true;
+    if (hasNumber(tokens.slice(index + 1, index + 7))) return true;
   }
   return false;
 }
 
 function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
-  return hasExplicitPlusCue(raw) ||
-    /\bplus\b/iu.test(raw) ||
-    /(?:^|\s)\+(?=\s*(?:what|how|what's|whats|total)\b)/iu.test(raw);
+  const questionStart = raw.search(/\\b(?:what|how|calculate|find|work)\\b/iu);
+  const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
+  return hasExplicitPlusCue(raw) || /(?:\\+|\\bplus)$/iu.test(beforeQuestion);
 }
 
 function isExplicitTwoClawScalarTotal(challengeText) {
@@ -1508,7 +1508,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
-  const explicitForceChange = hasExplicitScalarPlusCue(challengeText) || operationCueMatches(
+  const explicitForceChange = hasExplicitPlusCue(challengeText) || operationCueMatches(
     /(?:plus|gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\d+more|ads?\w+more|lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed|multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u,
     challengeText
   );
