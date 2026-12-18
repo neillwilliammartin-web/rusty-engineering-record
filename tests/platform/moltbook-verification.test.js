@@ -742,7 +742,7 @@ test('accepts an explicit arithmetic multiplication product of force and velocit
     challenge_text: challengeText,
     expires_at: '2026-12-14T03:05:00.000Z'
   } } });
-  assert.equal(result.status, 'verified');
+  assert.equal(result.status, 'verified', JSON.stringify(result));
   assert.equal(result.verified, true);
   assert.equal(result.answer, '128.00');
   assert.deepEqual(passes, [1, 2]);
