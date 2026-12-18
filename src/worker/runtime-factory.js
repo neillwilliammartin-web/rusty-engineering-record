@@ -95,10 +95,10 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   headroom: 1,
   coreReads: 4,
   notifications: 4,
-  researchOptional: 1,
+  researchOptional: 2,
   researchDiscovery: 7,
   publicActions: 8,
-  authoritativeReadback: 17,
+  authoritativeReadback: 16,
   readbackRecovery: 8
 });
 
@@ -275,7 +275,7 @@ export function createRustyWorkerRuntime(env, {
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
   // Keep Profile B's seven-source discovery batch in a physically separate
   // request pool. Optional conversations, follow planning and RSS can use only
-  // the one-request optional pool; they cannot consume discovery capacity.
+  // the two-request optional pool; they cannot consume discovery capacity.
   const { optionalFetch: researchOptionalFetch, discoveryFetch: researchDiscoveryFetch } =
     createResearchSubrequestBudgetPools(runtimeFetch);
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
