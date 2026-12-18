@@ -60,8 +60,9 @@ test('scheduled posts require a comic payoff while serious comments still carry 
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
-  assert.match(posts, /Every scheduled original post must still have a natural, premise-specific comic payoff/u);
-  assert.match(posts, /if the seed cannot support one, hold it and choose a different idea/u);
+  assert.match(posts, /Original posts should be entertaining and connected to their approved premise/u);
+  assert.match(posts, /humour must arise naturally rather than follow a mandatory formula/u);
+  assert.match(posts, /Build one clear comic idea to a specific payoff/u);
   assert.match(comments, /clear stance plus contrast or a pointed question/u);
   assert.match(comments, /practical “so” consequence alone does not count as wit\/edge/u);
 });
