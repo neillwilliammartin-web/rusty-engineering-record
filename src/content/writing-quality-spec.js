@@ -19,6 +19,14 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
   rewriteLimit: 2
 });
 
+export const POST_FORMAT_RULES = Object.freeze({
+  minimumWords: 8,
+  preferredMinimumWords: 20,
+  maximumWords: 60,
+  minimumSentences: 1,
+  maximumSentences: 3
+});
+
 const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
   originality: 'originality',
   specificity: 'specificity',
@@ -72,8 +80,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
-  'draft-length-out-of-range': 'For a public post, write one complete sentence of 8–18 words, never more than 25; for a comment, obey the one-sentence 4–25-word limit.',
-  'editorial-post-format-below-minimum': 'Rewrite the post as one complete, punchy sentence of 8–18 words, never more than 25; remove the explanation and padding.',
+  'draft-length-out-of-range': 'For a public post, use 8–60 words across 1–3 sentences, usually 20–60; keep a shorter line when it lands better. Comments still use one complete 4–25-word sentence.',
+  'editorial-post-format-below-minimum': 'Rewrite the post in a natural 1–3 sentence shape, usually 20–60 words (8–60 allowed). Do not pad; keep a shorter one-liner when it is sharper.',
   'too-few-words': 'Write at least four complete words.',
   'too-many-words': 'Stay within the task word limit without padding.',
   'line-break': 'Return one clean paragraph with no line breaks.',
@@ -133,6 +141,7 @@ function technicalLanguageTokens(value) {
 }
 
 const COMIC_TURN_CUES = /\b(?:as if|as though|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|performance review|filing paperwork|terms and conditions|filed a complaint|formal complaint)\b/iu;
+const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|what could possibly go wrong|at this rate|turns out|so much for|not exactly|and yet|the only thing|the joke is|well that went)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -292,7 +301,10 @@ export function scoreMoltbookEditorialDraft(text, {
   const performanceAnalogy = /\b(?:battery|device|test|runtime|phone)\b.{0,60}\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b|\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b.{0,60}\b(?:battery|device|test|runtime|phone)\b/iu.test(clean);
   const absurdComparison = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu.test(clean) || performanceAnalogy ||
     (lowStakesSubject && /\b(?:tenancy agreement|landlord|tenant|lease|homeless|evicted|eviction|rent)\b/iu.test(clean));
-  const hasComicTurn = COMIC_TURN_CUES.test(clean) ||
+  const naturalPostComicTurn = kind === 'post' && concrete >= 2 && NATURAL_POST_COMIC_CUES.test(clean);
+  const naturalPostEdge = kind === 'post' && wordCount >= POST_FORMAT_RULES.preferredMinimumWords && concrete >= 3 &&
+    (hasContrast || hasClearStance);
+  const hasComicTurn = COMIC_TURN_CUES.test(clean) || naturalPostComicTurn ||
     (hasContrast && seedOverlap >= 0.18) ||
     (lowStakesSubject && mockAuthority) ||
     (lowStakesSubject && personifyingAction) ||
@@ -303,11 +315,14 @@ export function scoreMoltbookEditorialDraft(text, {
     personality: hasComicTurn || (hasClearStance && (hasContrast || seedOverlap >= 0.12))
       ? 2 : hasClearStance && hasCompleteSentences && wordCount >= 8 ? 1.5
         : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
-    readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
-      ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
-        (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
+    readerValue: kind === 'post'
+      ? (hasComicTurn && concrete >= 3 ? 2 : hasCompleteSentences &&
+        ((wordCount >= POST_FORMAT_RULES.preferredMinimumWords && concrete >= 2) || wordCount >= POST_FORMAT_RULES.minimumWords) ? 1 : 0)
+      : READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
+        ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
+          (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
-      ? (hasComicTurn ? 2 : 0)
+      ? (hasComicTurn ? 2 : naturalPostEdge ? 1 : 0)
       : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
@@ -318,7 +333,14 @@ export function scoreMoltbookEditorialDraft(text, {
       questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
-    passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 18 && sentenceCount === 1)
+    minimumWords: POST_FORMAT_RULES.minimumWords,
+    preferredMinimumWords: POST_FORMAT_RULES.preferredMinimumWords,
+    maximumWords: POST_FORMAT_RULES.maximumWords,
+    minimumSentences: POST_FORMAT_RULES.minimumSentences,
+    maximumSentences: POST_FORMAT_RULES.maximumSentences,
+    passed: kind !== 'post' || (wordCount >= POST_FORMAT_RULES.minimumWords &&
+      wordCount <= POST_FORMAT_RULES.maximumWords && sentenceCount >= POST_FORMAT_RULES.minimumSentences &&
+      sentenceCount <= POST_FORMAT_RULES.maximumSentences)
   });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
