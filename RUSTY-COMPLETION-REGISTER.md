@@ -1359,3 +1359,10 @@ As of 01:34 UTC on 18 December, no scheduled public-readback run had completed. 
 - CPU investigation: a bounded sample of 12 natural scheduled invocations showed successful outcomes but 345–1,676 ms CPU per invocation. One sampled invocation trace contained 491 spans and no recorded trace errors. These are material rollover readings, not confirmed `exceededCpu` failures; no CPU limit or plan change is permitted.
 - One read-only Observability telemetry query scanned 4.4 million rows / 7.65 GB while returning the bounded invocation sample. It did not invoke the Worker or use D1, KV, Workers AI or Moltbook, but it was broader than necessary. Further broad telemetry scans are stopped; use the narrow scheduled-invocation Analytics dataset for ongoing checks.
 - The direct public activity watchdog remains configured for :20/:50, but its first scheduled run is still absent from Actions. Do not use manual dispatch, synthetic heartbeats or test public writes to fill this gap.
+
+
+## 18 December 2026 01:48 UTC — offline CPU profile result
+
+- Offline profile workflow [run 50203871666](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50203871666) passed the 48-wake integrated workload test (1 test, 0 failures; test duration about 1.88 seconds). Its profile is a Node test-harness profile, not a Cloudflare Worker profile.
+- The largest sampled self-time was in `tests/helpers/d1.js` (the in-memory D1 test adapter), followed by garbage collection and `structuredClone`; production modules such as D1 repository parsing/stable serialization, time conversion, heartbeat report formatting and editorial scoring were smaller contributors. This does not establish the source of live Cloudflare CPU readings, so no production optimisation was guessed or deployed from this profile.
+- The first profile workflow run [50203687782](https://github.com/neillwilliammartin-web/actions/runs/50203687782) failed because the test path was absent on that earlier commit; the next commit corrected the workflow path and the subsequent profile run passed. No Cloudflare credentials or external network calls were used by either profile run.
