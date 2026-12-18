@@ -188,6 +188,45 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(store.state.activeLogicalHeartbeat, null);
 });
 
+test('slot-boundary report closure remains compatible with repositories without event history', async () => {
+  const oldHeartbeat = {
+    id: 'rusty-online-20261207151500000',
+    scheduledSlot: '2026-12-07T15:15:00.000Z',
+    startedAt: '2026-12-07T15:15:00.000Z',
+    mode: 'online'
+  };
+  const initial = createOperationModeState();
+  initial.activeLogicalHeartbeat = oldHeartbeat;
+  initial.lastStartedSlot = oldHeartbeat.scheduledSlot;
+  const oldReport = {
+    heartbeatId: oldHeartbeat.id,
+    status: 'in-progress',
+    startedAt: oldHeartbeat.startedAt,
+    updatedAt: oldHeartbeat.startedAt,
+    finishedAt: null,
+    problems: ['earlier-safe-hold'],
+    whatHappened: 'Earlier work was safely held.'
+  };
+  const store = repository(initial, [oldReport]);
+  const legacyRepository = {
+    getOperationModeState: (...args) => store.getOperationModeState(...args),
+    saveOperationModeState: (...args) => store.saveOperationModeState(...args),
+    getHeartbeatReport: (...args) => store.getHeartbeatReport(...args),
+    saveHeartbeatReport: (...args) => store.saveHeartbeatReport(...args)
+  };
+  await runScheduledHeartbeatStep({
+    repository: legacyRepository,
+    at: '2026-12-07T15:45:00.000Z',
+    runId: 'legacy-report-store',
+    runStep: async () => ({ heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:45:10.000Z' } })
+  });
+  const closed = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
+  assert.equal(closed.status, 'completed-with-holds');
+  assert.deepEqual(closed.problems, ['earlier-safe-hold', 'logical-heartbeat-slot-window-ended']);
+  assert.match(closed.whatHappened, /Earlier work was safely held/);
+  assert.match(closed.whatHappened, /Unfinished work remains queued or held for the next heartbeat/);
+});
+
 test('an online Moltbook error is recorded and the heartbeat resumes without going offline', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
   const first = await runScheduledHeartbeatStep({
