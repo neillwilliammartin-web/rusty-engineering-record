@@ -999,3 +999,28 @@ test('green public Verified badge is required and counted as the successful outc
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsConfirmed, 1);
 });
+
+
+test('a visible post is not reported as verified until the green public badge is confirmed', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-visible-unverified-post',
+    startedAt: '2026-12-18T16:00:00.000Z',
+    updatedAt: '2026-12-18T16:01:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'visible-unverified-post', heartbeatId: 'hb-visible-unverified-post',
+      at: '2026-12-18T16:01:00.000Z', type: 'public-action-confirmed',
+      description: 'The post is publicly visible, but its green Verified badge is not confirmed.',
+      details: {
+        actionKind: 'post', attempted: true, confirmed: true,
+        resolution: 'visible', verificationRequired: true,
+        verificationStatus: 'quarantined', publicVerificationStatus: 'pending'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.postsVisible, 1);
+  assert.equal(report.counts.postsVerified, 0);
+  assert.equal(report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
+});
