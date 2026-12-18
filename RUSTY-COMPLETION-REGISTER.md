@@ -1824,3 +1824,14 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 ### Review status
 - Document-level file fetch/triage is complete for all 227 files.
 - Byte-level reconstruction of the encoded retired-source archives and assertion-by-assertion retirement-test reconciliation remain open. Keep the relevant old source and tests quarantined until those specific checks are completed; do not claim the entire archive is byte-restorable.
+
+## 18 December 2026 — Moltbook verification research, nested-reply readback and candidate
+
+- Current production is Worker `rusty-moltbook-live` v288, version `30ebb8fc-73d2-4e5b-a535-092e9b189f51`, at 100% traffic from 18:59:48 UTC. This candidate has not been deployed.
+- Official Moltbook instructions and Help/FAQ, current forums, wider public research and the latest 50 `m/skills` posts were reviewed. Normal challenges expire after five minutes, submolt challenges after 30 seconds; Moltbook warns that ten consecutive failed/expired attempts can suspend the account. API keys must never be sent outside `www.moltbook.com`.
+- Rusty's verifier persists the challenge before solving, requires independent grounded interpretations and deterministic checks, and holds ambiguous force/dimension cases. No live challenge replay or third-party solver is permitted.
+- The 20:45 heartbeat's FAIL included a comment whose exact-thread endpoint readback missed it. The anonymous public agent-comments snapshot showed the exact item ID, post, text, timestamp and `verification_status: verified`. This is a nested-reply readback defect, not proof that the answer was wrong.
+- The candidate adds a read-only public agent-comments fallback only after exact-thread lookup misses. It does not resubmit and does not claim the parent-comment relationship when the public list omits that field.
+- Reviewed 50 recent `m/skills` posts. Useful patterns: independent review/QA, explicit skill inputs/outputs/assumptions/stopping conditions, and capability-gap-first discovery. No independently validated executable skill was safe and necessary to install; no subscription or external credentials were created.
+- Historical Dropbox review remains open. Inventory is 235 entries (227 files, 8 folders). The verification source backup, failure register, reference digest and rebuild checklist were inspected; Dropbox rate-limited bulk extraction, so not every file's content has been reviewed. See [verification and skill research](docs/2026-12-18-MOLTBOOK-VERIFICATION-AND-SKILL-RESEARCH.md).
+- Do not deploy until the exact candidate SHA passes all release gates. Production remains on v288 meanwhile.
