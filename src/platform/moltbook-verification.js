@@ -326,7 +326,7 @@ function normalizeEvidence(value) {
       .replace(/threety/gu, 'thirty')
       // Moltbook community reports an OCR misspelling of "thirty" as "shirty".
       // This normalises only source evidence; operands still need a grounded unit and operation.
-      .replace(/shirty/gu, 'thirty')
+      .replace(/\bshirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
