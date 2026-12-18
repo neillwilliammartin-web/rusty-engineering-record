@@ -1445,7 +1445,10 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   const source = normalizeEvidence(challengeText);
   const units = unitSignature(challengeText);
   const hasForce = physicalDimension(challengeText) === 'force';
-  const velocityTokens = normalizeCueTokens(challengeText);
+  const velocitySourceText = String(challengeText ?? '').toLowerCase()
+    .replace(/velo[^a-z0-9]*o?city/gu, 'velocity');
+  const velocityTokens = velocitySourceText.trim().split(/\s+/u)
+    .map(token => normalizeEvidence(token)).filter(Boolean);
   const hasVelocityMagnitude = velocityTokens.some((token, index) => {
     if (token !== 'velocity' && token !== 'speed') return false;
     const nextIndex = ['of', 'is', 'at', 'equals'].includes(velocityTokens[index + 1]) ? index + 2 : index + 1;
@@ -1964,7 +1967,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   let effectiveOperator = value.operator;
   const forceVelocityDimensions = (dimensionA === 'force' && dimensionB === 'speed') ||
     (dimensionA === 'speed' && dimensionB === 'force');
-  const normalizedQuestionCues = normalizeCueTokens(rawEvidence.question).join('');
+  const normalizedQuestionCues = normalizeEvidence(rawEvidence.question);
   const forceVelocityPowerRequest = forceVelocityDimensions &&
     /(?:power|dotproduct|rateofwork)/u.test(normalizedQuestionCues);
   const forceVelocityRawDirectionText = challengeText + ' ' + rawEvidence.question;
@@ -2044,7 +2047,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     effectiveOperator === '*' && detectedOperations.length === 1 && detectedOperations[0] === '*' &&
     /(?:multiplication|multiply|multiplied)/u.test(normalizedQuestionCues) &&
     normalizedQuestionCues.includes('product') &&
-    normalizeCueTokens(challengeText).join('').includes('velocity') &&
+    normalizeEvidence(challengeText).replace(/veloocity/gu, 'velocity').includes('velocity') &&
     !forceVelocityPowerRequest;
   const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
