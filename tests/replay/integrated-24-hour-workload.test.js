@@ -746,7 +746,10 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
     return typeof payload?.draft === 'string' && typeof payload?.discussion === 'string';
   });
   assert.equal(postDraft, 5, 'all five scheduled posts must pass their first writer call');
-  assert.equal(notificationDraft, 15, 'all fifteen notification replies must pass the local editorial scorer on their first writer call');
+  assert.equal(notificationDraft, 15, 'all fifteen notification replies must pass the local editorial scorer on their first writer call: ' + JSON.stringify({
+    firstPassSources: notificationDraftResponses.filter(item => item.sourceAttempt === 1).map(item => item.sourceIndex),
+    attempts: notificationDraftResponses.map(item => ({ sourceIndex: item.sourceIndex, sourceAttempt: item.sourceAttempt, response: item.response }))
+  }));
   assert.equal(postDraft + notificationDraft, 20, 'all twenty public drafts must be first-pass');
   assert.equal(criticAiCalls.length, 20, 'each of the twenty drafts receives one independent quality review');
 
