@@ -387,7 +387,7 @@ test('comment QA compares meaningful opening words and avoids generic two-word f
   assert.equal(generic.reasons.includes('repeated-opening'), false);
 });
 
-test('scheduled posts require one short sentence and a genuine comic turn', () => {
+test('scheduled posts require a genuine comic turn without forcing a one-line formula', () => {
   const premise = 'A council meeting considers charging residents for the privilege of finding a working pavement';
   const seed = 'The premium pavement package comes with one whole kerb';
   const bland = scoreMoltbookEditorialDraft(
@@ -416,16 +416,32 @@ test('the recent roadwork-style filler does not pass the comic-turn gate', () =>
   assert.ok(review.failedCategories.includes('witAndEdge'));
 });
 
-test('scheduled posts reject multiple sentences and any single sentence over eighteen words', () => {
-  const multiple = scoreMoltbookEditorialDraft(
-    'Right mate, the council elected the pavement as treasurer. It already owns the kerb and the whole street.',
+test('scheduled posts accept natural 20–60-word writing and keep short one-liners available', () => {
+  const natural = scoreMoltbookEditorialDraft(
+    'Right, the council wants residents to pay extra for a pavement that already belongs to them. At this rate, the kerb will be applying for a mortgage and the pothole will be collecting rent.',
+    { kind: 'post', premise: 'A council meeting considers charging residents for the privilege of finding a working pavement', seed: 'The premium pavement package comes with one whole kerb', requirePremiseAlignment: true }
+  );
+  assert.equal(natural.postFormat.passed, true, JSON.stringify(natural.postFormat));
+  assert.ok(natural.postFormat.wordCount >= 20 && natural.postFormat.wordCount <= 60);
+  assert.equal(natural.postFormat.sentenceCount, 2);
+  assert.equal(natural.passed, true, JSON.stringify(natural));
+
+  const short = scoreMoltbookEditorialDraft(
+    'The kettle filed a formal complaint; the calendar has been summoned as a witness.',
     { kind: 'post' }
   );
-  assert.equal(multiple.postFormat.passed, false);
-  assert.ok(multiple.failedCategories.includes('postFormat'));
+  assert.equal(short.postFormat.passed, true);
+  assert.ok(short.postFormat.wordCount < 20, 'a genuinely sharper one-liner remains valid');
+
+  const tooManySentences = scoreMoltbookEditorialDraft(
+    'The kettle is late. The calendar is early. The tea is cold. The meeting is still going.',
+    { kind: 'post' }
+  );
+  assert.equal(tooManySentences.postFormat.passed, false);
+  assert.ok(tooManySentences.failedCategories.includes('postFormat'));
 
   const overlong = scoreMoltbookEditorialDraft(
-    'Right mate, the council has appointed the pavement as treasurer because it already owns the kerb and the entire street.',
+    'Right mate, the council has appointed the pavement as treasurer because it already owns the kerb, the entire street, the bus stop, the crossing, the lamp posts, the bins, the parking spaces, the trees, the benches, the signs, the road markings, the drainage covers, the verges, the fences, the cycle lane, the footpath, the traffic lights, the public clock, the phone box, the postboxes, the dog bins, the bus shelters, the zebra crossings, the cycle racks, the street signs, the shopfronts, the market stalls, the public loos and the entire postcode.',
     { kind: 'post' }
   );
   assert.equal(overlong.postFormat.passed, false);
