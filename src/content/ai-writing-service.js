@@ -1473,14 +1473,25 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               instruction: briefText(brief.instruction, 30),
               // At the 1,800-character notification limit, source text outranks
               // optional research, vocabulary and inspiration; retain one verified craft example.
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, 48).map(item => ({
+              // Keep the verification receipt when projecting the already-validated
+              // example; the final budget fitter validates it again.
+              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 48).map(item => ({
+                contentType: item.contentType,
                 tier: item.tier,
+                publicationConfirmed: true,
+                verificationStatus: item.verificationStatus,
+                threadListed: true,
+                readbackSource: item.readbackSource,
                 text: briefText(item.text, 40),
                 instruction: 'Study craft only; never copy wording or jokes.'
               })),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 32)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 60) } : {}),
+              inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
+              research: Array.isArray(brief.research) ? brief.research.slice(0, 1) : [],
+              cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
+              ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 24),
                 category: briefText(item?.category ?? item?.topicKey, 16),
