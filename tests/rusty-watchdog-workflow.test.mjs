@@ -16,7 +16,11 @@ test('live Cron analytics and public activity readback use independent scheduled
   assert.match(publicWorkflow, /- cron: '20 \* \* \* \*'/u);
   assert.match(publicWorkflow, /- cron: '50 \* \* \* \*'/u);
   assert.match(publicWorkflow, /carry-forward-public-state:\s*\n\s+if:.*github\.event\.schedule == '0,30 \* \* \* \*'/su);
+  assert.match(publicWorkflow, /workflow_run:\s*\n\s+workflows: \["Rusty independent Cron wake watchdog"\]/u);
   assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '20 \* \* \* \*'.*github\.event\.schedule == '50 \* \* \* \*'/su);
+  assert.match(publicWorkflow, /github\.event\.workflow_run\.event == 'schedule'/u);
+  assert.match(publicWorkflow, /isPublicReadbackDue/u);
+  assert.match(publicWorkflow, /\.event == "workflow_run"/u);
   assert.equal((publicWorkflow.match(/gh run list --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 2);
   assert.doesNotMatch(publicWorkflow, /gh run list --workflow rusty-cron-watchdog\.yml/u);
   assert.match(publicWorkflow, /name: rusty-public-activity-state/u);
