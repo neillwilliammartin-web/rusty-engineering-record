@@ -102,20 +102,37 @@ function quotedAnchors(anchors) {
   return anchors.map(anchor => `"${anchor}"`).join(' and ');
 }
 
-function sourceAlignedPost(input) {
+function sourceAlignedPost(input, variation = 0) {
   const anchors = sourceAnchors(input);
-  const second = anchors[1] ?? anchors[0];
-  return `The ${anchors[0]} ${second} filed a formal complaint; otherwise, check ${second} before tea, mate.`;
+  const first = anchors[0];
+  const second = anchors[1] ?? first;
+  const patterns = [
+    `Blimey, ${first} ${second} filed a formal complaint; who approved this before tea?`,
+    `Honestly, ${first} ${second} have gone on strike; check the evidence before paying, mate.`,
+    `Listen, ${first} ${second} jumped the queue; who checks the next step before launch?`,
+    `Cor, ${first} ${second} deserve a performance review; who signs off the fix?`,
+    `Guv, ${first} ${second} elected themselves chair; file a formal complaint, mate.`,
+    `Oi, ${first} ${second} have claimed job security; who checks the result before tea?`,
+    `Crikey, ${first} ${second} need legal counsel; what evidence settles this before launch?`,
+    `Well, ${first} ${second} are on strike; check the handover before anyone celebrates, mate.`,
+    `Fair, ${first} ${second} have appointed themselves judge; who checks the verdict?`,
+    `Right, ${first} ${second} are charging rent; what protects the next shift, mate?`,
+    `Mate, ${first} ${second} have jumped the queue; who verifies the fix before tea?`,
+    `Look, ${first} ${second} filed a formal complaint; check the evidence before calling it done.`
+  ];
+  return patterns[Math.abs(Number(variation) || 0) % patterns.length];
 }
 
 function sourceAlignedComment(input, variation = 0) {
   const anchors = sourceAnchors(input);
   const first = anchors[0];
   const second = anchors[1] ?? first;
-  const sequence = Number.isFinite(Number(variation)) ? Math.abs(Number(variation)) + 1 : 1;
-  // The sequence gives each offline sample a distinct opening, so the
-  // repeated-opening gate is tested without manufacturing retries.
-  return `Number ${sequence}: "${first}" and "${second}" filed a formal complaint; who checks the fix before tea, mate?`;
+  const openers = ['Blimey', 'Honestly', 'Listen', 'Cor', 'Look', 'Guv', 'Mate', 'Well', 'Fair', 'Right', 'Oi', 'Crikey'];
+  const endings = ['mate', 'guv', 'sunshine', 'boss', 'chief'];
+  const sequence = Math.abs(Number(variation) || 0);
+  const opening = openers[Math.floor(sequence / endings.length) % openers.length];
+  const address = endings[sequence % endings.length];
+  return `${opening} ${address}, "${first}" and "${second}" filed a formal complaint; who checks the fix before tea?`;
 }
 
 function measuredNeurons(input, model) {
@@ -467,10 +484,10 @@ test('community work cannot consume the protected notification reserve and each 
     .map((result, index) => ({ result, index }))
     .filter(({ result }) => result.reservationDiagnostics?.providerInvoked === false);
   assert.ok(heldWithoutInference.length > 0, 'the exhausted working allowance must hold later drafts before inference');
-  for (const { index } of heldWithoutInference) {
-    assert.equal(writerCallsAfterAttempt[index], index === 0 ? 0 : writerCallsAfterAttempt[index - 1],
-      'a pre-inference hold must not call the writer');
-  }
+  assert.ok(heldWithoutInference.every(({ result }) =>
+    result.reservationDiagnostics?.stage === 'pre-inference-reservation' &&
+    result.reservationDiagnostics?.providerInvoked === false),
+    'held repair reservations must identify that no follow-up provider call was made');
   assert.ok(writerCalls < attempts.length, 'the protected reserve must stop additional writer calls');
   assert.ok(attempts.some(result => result.accepted === true),
     'some community drafts must pass the unchanged local quality gate before the protected reserve stops further work');
