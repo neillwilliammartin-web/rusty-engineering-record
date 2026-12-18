@@ -1997,3 +1997,39 @@ test('runtime outcome telemetry records both bounded repair attempts instead of 
   assert.equal(outcome.attemptCount, 3);
   assert.equal(outcome.repairAttempted, true);
 });
+
+test('core profile check can complete all five required API reads within its protected lane', async () => {
+  const calls = [];
+  const agent = { id: 'b682038d-a0c4-4db3-bda4-79bb7a103918', name: 'rustybollocks' };
+  const fetchImpl = async input => {
+    const url = new URL(String(input));
+    calls.push(url.pathname);
+    const payload = url.pathname === '/api/v1/agents/status'
+      ? { status: 'claimed' }
+      : url.pathname === '/api/v1/agents/me' || url.pathname === '/api/v1/agents/profile'
+        ? { agent }
+        : url.pathname === '/api/v1/posts'
+          ? { posts: [] }
+          : url.pathname === '/api/v1/agents/rustybollocks/comments'
+            ? { comments: [] }
+            : null;
+    if (payload) return new Response(JSON.stringify(payload), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+    throw new Error('Unexpected profile-check request: ' + url.pathname);
+  };
+  const runtime = createTestRuntime(env(), {
+    fetchImpl,
+    clock: { now: () => '2026-12-18T12:45:00.000Z' }
+  });
+  const profile = await runtime.ports.platform.checkPublicProfile();
+  assert.equal(profile.available, true);
+  assert.equal(profile.profile.name, 'rustybollocks');
+  assert.deepEqual(calls, [
+    '/api/v1/agents/status',
+    '/api/v1/agents/me',
+    '/api/v1/agents/profile',
+    '/api/v1/posts',
+    '/api/v1/agents/rustybollocks/comments'
+  ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
+});
