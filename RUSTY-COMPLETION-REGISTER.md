@@ -1320,7 +1320,7 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 
 - A separate read-only public activity watchdog has been added on feature branch `feat/rusty-public-activity-watchdog-20261218`; it is not merged or active yet.
 - It is separate from the existing Cron wake watchdog, which remains unchanged.
-- The candidate runs on the quarter-hour (:00, :15, :30, :45 UTC). The :00/:30 checks are post-heartbeat readbacks and pre-checks for the next slot; :15/:45 checks refresh public evidence at the heartbeat boundary. GitHub Actions can delay scheduled runs, so every report must show its actual evidence-current timestamp.
+- The candidate runs six times per hour (:00, :15, :20, :30, :45, :50 UTC). :00/:30 are pre-heartbeat snapshots, :15/:45 are boundary snapshots, and :20/:50 are the post-slot public readbacks. GitHub Actions can delay scheduled runs, so every report must show its actual evidence-current timestamp.
 - Initial implementation makes one unauthenticated GET to the public agent profile endpoint and reads recent posts/comments if both are exposed. It sends no Moltbook credentials and makes no writes.
 - The anonymous endpoint and exact response schema are not yet proven live. The first scheduled run after merge must verify that it returns HTTP success and both recent activity fields. A 401/403, 404, 429, timeout or schema mismatch is an endpoint/readback warning or failure, never proof that Rusty did not publish.
 - Each item retains full returned text, ID, author, public URL where supplied, source-created timestamp, observed timestamp, explicit verification status where supplied, parent/community fields and available counters.
@@ -1341,7 +1341,7 @@ Full detail and exact resume pointers: `WORK-RESUME-STATE.md`.
 
 ## Report-time freshness
 
-Pull-request runs remain offline-fixture-only. Scheduled runs at :00, :15, :20, :30, :45 and :50 UTC and explicit workflow_dispatch report refreshes each make one unauthenticated public GET.
+Pull-request and manually dispatched runs remain offline-fixture-only. Only scheduled runs at :00, :15, :20, :30, :45 and :50 UTC make one unauthenticated public GET.
 
 When a heartbeat report is requested, use the :20/:50 scheduled post-slot readback for the :15/:45 heartbeat, and include its actual `checkedAt`, HTTP status, history status and coverage. The :15/:45 checks are boundary snapshots; the :20/:50 checks provide the post-slot readback. The :00/:30 checks are pre-heartbeat snapshots. GitHub Actions may delay a scheduled run, so never treat the cron schedule minute as the observation timestamp. If the newest report is stale, delayed or unavailable, state that limitation plainly and do not present old data as fresh.
 
