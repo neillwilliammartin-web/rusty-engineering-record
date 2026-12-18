@@ -265,7 +265,7 @@ test('actual production scheduled handler replays posts, community comments and 
         notificationDraft += 1;
         const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
-          response: `Number ${sourceNumber} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
+          response: `Blimey, "Number ${sourceNumber}" matters, but "the claim" still needs evidence; check the source, mate.`,
           usage: { neurons: 12 }
         };
       }
