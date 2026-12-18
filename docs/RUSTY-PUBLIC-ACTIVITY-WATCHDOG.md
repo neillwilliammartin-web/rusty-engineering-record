@@ -81,6 +81,4 @@ At every user-requested :15 or :45 report, identify the previous heartbeat and u
 
 ## Current implementation status
 
-The implementation is in PR #680 and is not yet merged or active. The dedicated offline suite passed 15/15 tests (run 50188218874). The existing source-CI workflow passed (run 50188218870); its broader app build/test stages are skipped because the repository baseline has no npm lockfile. The manual-offline/scheduled-only workflow guard passed in PR run 50188456178, where the live collection job was skipped.
-
-The first scheduled run after merge must establish whether Moltbook currently permits the profile endpoint without authentication and whether the response contains both recent posts and recent comments. Until that happens, public readback is not yet confirmed working. No Rusty production allowance or Moltbook write has been used.
+The implementation was merged in PR #680 as commit `469a70b12696bbb84bc134bf936f7683bc4478b9` and the scheduled workflow is now active on the default branch. Its first scheduled anonymous GET and artifact restore/save are still pending. The endpoint's anonymous access and exact response schema are not yet confirmed. Keep issue #679 open until a scheduled run verifies both recent post and recent comment fields and a checkpoint is saved. No Rusty production allowance or Moltbook write has been used.
