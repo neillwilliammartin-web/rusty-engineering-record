@@ -672,12 +672,17 @@ function numberWordMatch(tokens, start) {
         continue;
       }
       if (candidate.length < 4) continue;
+      // Preserve token boundaries: only compare candidates sharing both
+      // boundary letters, with at most one internal OCR edit. This avoids
+      // reading ordinary words such as "right" or "neighbour" as numbers.
       const candidates = (NUMBER_WORDS_BY_PREFIX.get(candidate[0]) || [])
-        .filter(([word]) => Math.abs(word.length - candidate.length) <= 2);
+        .filter(([word]) =>
+          Math.abs(word.length - candidate.length) <= 1 &&
+          word.at(-1) === candidate.at(-1)
+        );
       for (const [word, value] of candidates) {
         const distance = editDistance(candidate, word);
-      const maximumDistance = size >= 3 || (size === 2 && joined.length >= 7) ? 2 : 1;
-        if (distance <= maximumDistance) matches.push({ value, size, distance });
+        if (distance <= 1) matches.push({ value, size, distance });
       }
     }
   }
