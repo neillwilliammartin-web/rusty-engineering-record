@@ -1157,9 +1157,9 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
-      assert.match(firstPrompt, /useful consequence/i);
+      assert.match(firstPrompt, /useful reader consequence/i);
       assert.match(firstPrompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
-      assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
+      assert.match(firstPrompt, /fair contrast, evidence challenge or pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 2/i);
@@ -1219,14 +1219,14 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
-  assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /useful reader consequence/i);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
   assert.match(prompt, /Serious: fair contrast, evidence challenge or pointed question; keep it source-specific/i);
   assert.match(prompt, /stock “I do not buy”/i);
-  assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -2309,7 +2309,7 @@ for (const historical of [
     assert.match(repairPrompt, /make the useful point explicit/iu);
     assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
     assert.match(repairPrompt, /recognisable Cockney London voice/u);
-    assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
+    assert.match(repairPrompt, /Apply failed-category lessons; obey recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
