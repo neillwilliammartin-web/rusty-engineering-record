@@ -556,7 +556,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let rustyResearchContext = [];
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
@@ -1186,7 +1186,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // decision, not a failed draft. Keep real quality/format/provider
             // failures visible in the heartbeat report.
             const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
-            if (!intentionalNoWorthySkip) summary.initialCommentsDraftFailures += 1;
+            if (!intentionalNoWorthySkip) {
+              summary.initialCommentsDraftFailures += 1;
+              const failureCode = typeof reason === 'string' && /^[a-z0-9-]{1,80}$/u.test(reason) ? reason : 'unknown';
+              summary.initialCommentDraftFailureReasons[failureCode] =
+                (summary.initialCommentDraftFailureReasons[failureCode] ?? 0) + 1;
+              for (const qaReason of qaReasons) {
+                summary.initialCommentDraftQaFailures[qaReason] =
+                  (summary.initialCommentDraftQaFailures[qaReason] ?? 0) + 1;
+              }
+            }
             if (aiBudgetUnavailable) break;
             continue;
           }

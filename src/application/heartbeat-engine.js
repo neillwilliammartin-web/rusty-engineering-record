@@ -972,25 +972,62 @@ export async function runHeartbeat(input, ports) {
   // snapshot immediately before selection, so inbox/list refreshes cannot
   // accidentally make an old reservation look like fresh work.
   const heldReadbackRecoveryIds = new Set();
+  const readbackRecoveryCheckCache = new Map();
   const refreshReadbackRecoveryIds = async () => {
     heldReadbackRecoveryIds.clear();
-    if (typeof ports.storage.getPublicActionIntent !== 'function') return;
-    for (const candidate of input.jobs) {
-      if (!['queued', 'deferred', 'held', 'completed'].includes(candidate.state) ||
-          !PUBLIC_ACTION_KINDS.has(candidate.kind) ||
-          !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
-      try {
-        const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-        if (!savedIntent) continue;
-        const outcome = typeof ports.storage.getPublicOutcome === 'function'
-          ? await ports.storage.getPublicOutcome(candidate.id) : null;
-        const outcomeAllowsReadback = !outcome ||
-          (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
-            !['visible', 'not-visible'].includes(outcome.resolution?.state));
-        if (outcomeAllowsReadback) heldReadbackRecoveryIds.add(candidate.id);
-      } catch (error) {
-        if (isD1DailyResourceLimitError(error)) throw error;
-        // An unreadable intent/outcome remains held; never guess and never submit.
+    const candidates = input.jobs.filter(candidate =>
+      ['queued', 'deferred', 'held', 'completed'].includes(candidate.state) &&
+      PUBLIC_ACTION_KINDS.has(candidate.kind) &&
+      isDue({ ...candidate, state: 'queued' }, nowMs));
+    const unchecked = candidates.filter(candidate => !readbackRecoveryCheckCache.has(candidate.id));
+    if (unchecked.length) {
+      if (typeof ports.storage.listPublicActionStatesForJobs === 'function') {
+        try {
+          const states = await ports.storage.listPublicActionStatesForJobs(unchecked.map(candidate => candidate.id));
+          if (!Array.isArray(states)) throw new Error('public-action-state-bulk-read-invalid');
+          const byJobId = new Map(states.map(state => [state.jobId, state]));
+          for (const candidate of unchecked) {
+            const state = byJobId.get(candidate.id);
+            if (!state?.intent) {
+              readbackRecoveryCheckCache.set(candidate.id, false);
+              continue;
+            }
+            const outcome = state.outcome ?? null;
+            const outcomeAllowsReadback = !outcome ||
+              (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
+                !['visible', 'not-visible'].includes(outcome.resolution?.state));
+            readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
+          }
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          // A failed bulk lookup is not evidence that an intent is absent.
+          for (const candidate of unchecked) readbackRecoveryCheckCache.set(candidate.id, true);
+        }
+      } else if (typeof ports.storage.getPublicActionIntent === 'function') {
+        for (const candidate of unchecked) {
+          try {
+            const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+            if (!savedIntent) {
+              readbackRecoveryCheckCache.set(candidate.id, false);
+              continue;
+            }
+            const outcome = typeof ports.storage.getPublicOutcome === 'function'
+              ? await ports.storage.getPublicOutcome(candidate.id) : null;
+            const outcomeAllowsReadback = !outcome ||
+              (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
+                !['visible', 'not-visible'].includes(outcome.resolution?.state));
+            readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
+          } catch (error) {
+            if (isD1DailyResourceLimitError(error)) throw error;
+            // An unreadable intent/outcome remains held; never guess and never submit.
+            readbackRecoveryCheckCache.set(candidate.id, true);
+          }
+        }
+      }
+    }
+    for (const candidate of candidates) {
+      if (readbackRecoveryCheckCache.get(candidate.id) === true) {
+        heldReadbackRecoveryIds.add(candidate.id);
       }
     }
   };
@@ -1030,6 +1067,7 @@ export async function runHeartbeat(input, ports) {
       if (result?.readbackRequestUsed === true) threadRecoveryJobsRemaining -= 1;
       if (result?.readbackOnlyRecovery !== true) continue;
       heldReadbackRecoveryIds.delete(candidate.id);
+      readbackRecoveryCheckCache.set(candidate.id, false);
       lastThreadReadbackRecoveryResult = result;
       processed += 1;
       if (!Array.isArray(input.readbackRecoveries)) input.readbackRecoveries = [];

@@ -463,3 +463,60 @@ test('generic D1 error 7500 is a database fault, not proof of daily exhaustion',
   assert.equal(result.errorCode, 'RST-DB-001');
   assert.notEqual(result.heartbeatStatus, 'allowance-exhausted');
 });
+
+
+test('scheduled handler logs safe discussion drafting outcomes without exposing rejected text', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          publicWrites: 0,
+          logicalHeartbeatId: 'research-diagnostics-heartbeat',
+          heartbeatStatus: 'in-progress',
+          heartbeatReport: { status: 'in-progress' },
+          researchProfileAttempted: 'a',
+          researchProfileStatus: 'completed',
+          research: {
+            discussionsFound: 18,
+            initialThreadsChecked: 3,
+            initialCommentsQueued: 0,
+            initialCommentsSkipped: 0,
+            initialCommentsDraftFailures: 3,
+            initialCommentDraftFailureReasons: {
+              'writing-quality-rejected': 2,
+              'ai-request-failed': 1,
+              'raw provider text': 99
+            },
+            initialCommentDraftQaFailures: {
+              'editorial-reader-value-below-minimum': 2
+            },
+            feedItemsFound: 4,
+            rejectedDraftText: 'must never be logged'
+          }
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+
+  await handler(tick(), {});
+  const event = events.find(item => item.event === 'rusty-research-profile-finished');
+  assert.ok(event, JSON.stringify(events));
+  assert.equal(event.heartbeatId, 'research-diagnostics-heartbeat');
+  assert.equal(event.discussionsFound, 18);
+  assert.equal(event.initialThreadsChecked, 3);
+  assert.equal(event.initialCommentsQueued, 0);
+  assert.equal(event.initialCommentsDraftFailures, 3);
+  assert.deepEqual(event.initialCommentDraftFailureReasons, {
+    'writing-quality-rejected': 2,
+    'ai-request-failed': 1
+  });
+  assert.deepEqual(event.initialCommentDraftQaFailures, {
+    'editorial-reader-value-below-minimum': 2
+  });
+  assert.equal(Object.hasOwn(event, 'rejectedDraftText'), false);
+});
