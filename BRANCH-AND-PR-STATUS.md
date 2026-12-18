@@ -1,3 +1,12 @@
+## 18 December 2026 — latest release branch status
+
+- [#735 — Avoid notification reads after the protected lane is exhausted](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/735): **merged and deployed** as Worker v276; release commit `ca52d34671f38203eae0455a22c2295951c39cf7`.
+- [#734 — Fix verification retries and protect discussion and notification capacity](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/734): **merged and deployed** as Worker v275.
+- [#733 — Fix compact discussion repair context exhaustion](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/733): remains **open** and based on the pre-v275 release head `8f7a45cb268b74712b431d66910794a19aa1d7a7`; update/revalidate before merging.
+- v276 is at 100% traffic. First live v275 :45 cycle verified one fresh discussion comment and left a second queued. The 14:15 v276 heartbeat is the next live acceptance point.
+
+---
+
 ## 18 December 2026 — PR #734 merged and deployed
 
 - [#734 — Fix verification retries and protect discussion and notification capacity](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/734): **merged** as `0a9865f75c668b378f7a1c9780d28462f26098f1`.
