@@ -1449,12 +1449,32 @@ function isUnanswerableForceVelocityProduct(challengeText) {
   // spending model calls rather than trying repeated repairs.
   return hasForce && hasVelocity && asksForProduct && !hasDirection;
 }
+function isExplicitTwoClawScalarTotal(challengeText) {
+  const raw = String(challengeText ?? '');
+  const source = normalizeEvidence(raw);
+  const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
+  if (physicalDimension(raw) !== 'force' || !question.includes('totalforce')) return false;
+  if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
+  if (!/(?:\\+|\\bplus\\b)/iu.test(raw)) return false;
+  const forceUnits = [...source.matchAll(/newtons?/gu)];
+  if (forceUnits.length !== 2) return false;
+  const firstUnit = forceUnits[0];
+  const secondUnit = forceUnits[1];
+  const clawIndex = source.indexOf('claw');
+  const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
+  // The first claw is named before its measured force; "the other" must
+  // explicitly introduce the second measured claw-force magnitude.
+  return clawIndex >= 0 && clawIndex < firstUnit.index &&
+    otherClawIndex > firstUnit.index && otherClawIndex < secondUnit.index;
+}
+
 function isUnanswerableTotalForceDirection(challengeText) {
   const source = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText);
   const asksTotalForce = normalizeEvidence(question ?? '').includes('totalforce') ||
     source.includes('totalforce');
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
+  if (isExplicitTwoClawScalarTotal(challengeText)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Match the same explicit scalar-change exceptions used by checkedSolution.
   // A bare "plus" or "total force" does not establish vector direction.
@@ -1974,9 +1994,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // Do not mistake the force unit in the source for a request to add force
   // vectors; the requested quantity is power, a scalar derived product.
   const forceVelocityPowerProduct = forceVelocityPowerInferred && effectiveOperator === '*';
+  const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === effectiveOperator) ||
     totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence ||
-    explicitCompoundProduct || forceVelocityPowerProduct;
+    explicitCompoundProduct || forceVelocityPowerProduct || explicitTwoClawScalarTotal;
   const symbolSupportsOperator = sourceSymbolOperators.length === 1 &&
     sourceSymbolOperators[0] === effectiveOperator;
   if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
@@ -2034,7 +2055,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (countedForceScaleEvidence ||
       (forceProductOperation && (forceProductUsesMatchingUnits || forceProductUsesScalarMultiplier))) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
+  if (asksForce && !forceVelocityPowerProduct && !hasForceDirection && !explicitForceReduction &&
+      !explicitForceIncrease && !explicitForceScale && !torqueProduct && !explicitTwoClawScalarTotal) {
+    return fail('force-direction-ambiguous');
+  }
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -2300,7 +2324,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction. Narrow exception: two claw magnitudes may be added only with an explicit other-claw reference, a plus cue and a scalar total-force question; net/resultant force still needs direction.',
   'force-velocity-direction-unknown': 'Force multiplied by velocity is directional power: require explicit direction of force relative to motion; if the source does not establish it, hold and do not submit.',
   'force-velocity-direction-opposed': 'The source says force opposes motion. Do not submit a positive power product or guess a sign; hold unless the challenge explicitly defines the signed convention.',
   'force-source-count-not-grounded': 'Multiply only when the source ties the same named entity to the force and counted group; count only source-shown objects sharing that entity and unit; otherwise hold.',
@@ -2388,7 +2412,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the source operation cue.',
   'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Force direction explicit; same-source counts multiply only when source nouns match.',
+  'force-direction-ambiguous': 'Require direction for vector/net force; allow only the explicit other-claw plus scalar-total exception.',
   'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
@@ -2407,7 +2431,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'operation-evidence-not-recognised': 'No clear operation cue; hold.',
     'force-source-count-not-grounded': 'Same named force source only.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
+    'force-direction-ambiguous': 'Vector/net force needs direction; only explicit other-claw plus scalar-total wording permits the narrow addition exception.',
     'same-operand-evidence-not-distinct': 'Use distinct values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
     'solver-output-not-object': 'JSON only.',
@@ -2421,7 +2445,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
     'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
-    'force-direction-ambiguous': 'Force direction must be explicit; a total alone never proves same or opposite direction.',
+    'force-direction-ambiguous': 'A total alone never proves vector direction; only explicit other-claw plus scalar-total wording permits adding the two magnitudes.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
     'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
@@ -2639,7 +2663,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction.',
+      'Add/subtract matching dimensions only. Same-source counts scale one quantity. Two claw magnitudes may be added only with an explicit other-claw reference, a plus cue and a scalar total-force question; net/resultant force still needs direction.',
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',
