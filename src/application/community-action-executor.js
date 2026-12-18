@@ -183,11 +183,12 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     previousOutcome?.resolution?.state === 'not-visible' &&
     previousOutcome?.resolution?.retryable === true;
   let resolution;
-  if (state === 'visible' || state === 'visible-unverified') {
-    resolution = state === 'visible-unverified'
-      ? { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' }
-      : { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
+  if (state === 'visible') {
+    resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
+  } else if (state === 'visible-unverified') {
+    resolution = { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' };
+    await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
     await storage.releaseCommunityAction(reservation.idempotencyKey, { now, verifiedNotVisible: true });
@@ -201,7 +202,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
       reason: state === 'not-visible'
         ? 'reused-reservation-not-visible-after-accepted-or-unknown-transport'
         : state === 'visible-unverified'
-          ? 'reused-reservation-comment-visible-verification-pending'
+          ? 'comment-visible-verification-pending'
           : 'reused-reservation-readback-unavailable-or-not-authoritative'
     };
     await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
@@ -453,13 +454,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     publicReadback = publicReadbackState(readback);
     submitResponse = submissionForReadback;
   }
-  const resolution = publicReadback === 'visible-unverified' && intent.kind === 'thread-participation'
-    ? {
-        state: 'visible',
-        retryable: false,
-        reason: 'public-readback-confirmed-verification-pending'
-      }
-    : resolvePublicAction(intent, transportOutcome, publicReadback);
+  const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
 
   let followStateSaved = false;
   if (intent.kind === 'thread-participation' && resolution.state === 'visible') {
