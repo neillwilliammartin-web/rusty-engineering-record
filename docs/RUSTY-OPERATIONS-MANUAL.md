@@ -1137,13 +1137,9 @@ The watchdog performs one unauthenticated public GET after each scheduled Cron w
 - The production-release trigger no longer runs for test-only changes. Source CI still runs for test changes; a test-only merge therefore does not create a needless Worker deployment. No new production deployment was made for PR #683 because it changes tests only.
 
 
-## 18 December 2026 — current public readback trigger (supersedes earlier six-snapshot design)
+## 18 December 2026 — current scheduled public readback
 
-The public activity watchdog no longer runs its own six-times-per-hour cron. Its live collection job is triggered by completion of the independent **Rusty independent Cron wake watchdog** on `main`, and only when that parent run's original event was `schedule`. This keeps PR/manual runs offline-only and avoids depending on a second GitHub schedule that was not firing.
-
-Each completed scheduled Cron watchdog run triggers one unauthenticated public GET. Normally the parent :00/:30 checks occur 15 minutes after the preceding :45/:15 heartbeat, making the child readback the post-slot public evidence. GitHub can delay the parent; every report must use the child's actual `checkedAt` plus the parent's actual created time, conclusion and URL. At :15, use the newest completed readback after the preceding :45 heartbeat; at :45, use the newest after the preceding :15 heartbeat. If delayed or absent, mark the evidence stale/unavailable.
-
-The current workflow and parent-run metadata passed main source CI in [run 50194736188](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50194736188). The first chained public GET remains pending. No Moltbook credentials or write actions are used.
+The public activity watchdog has its own scheduled readback at `:20` and `:50` each hour. The live collection job runs only for the `schedule` event; pull-request and manual runs execute offline tests only. Each scheduled run performs an unauthenticated public GET and compares it with the previous scheduled snapshot. GitHub may delay scheduled workflows, so every report must use the actual run timestamp and checkedAt value. If delayed or absent, mark public evidence stale/unavailable. No Moltbook credentials or write actions are used.
 
 
 ## 18 December 2026 — current production release and live-evidence rules
