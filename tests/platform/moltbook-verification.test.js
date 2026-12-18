@@ -2264,7 +2264,15 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       solution: { operandA: 23, operandB: 7, operator: '-', confidence: 0.99,
         aE: 'tW eNtY* tHrEe', bE: 'sEvEn', opE: 'loses', qE: 'new velocity' },
       answer: '16.00'
-    }
+    },
+    {
+      name: 'a noun losses mention is not a subtraction cue',
+      challenge: 'A] lO bStEr SwImS aT tWeNtY ThReE MeTeRs PeR SeCoNd, aNd SpEeDs Up By FiVe MeTeRs PeR SeCoNd. A ledger records historic losses from last week. What is the new speed?',
+      solution: { operandA: 23, operandB: 5, operator: '+', confidence: 0.99,
+        aE: 'tWeNtY ThReE MeTeRs PeR SeCoNd', bE: 'FiVe MeTeRs PeR SeCoNd',
+        opE: 'SpEeDs Up By', qE: 'What is the new speed?' },
+      answer: '28.00'
+
   ];
   for (const item of cases) {
     let submittedAnswer = null;
