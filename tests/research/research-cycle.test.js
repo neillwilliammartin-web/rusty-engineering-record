@@ -1900,7 +1900,7 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
   assert.equal(result.initialCommentsSkipped, 1);
   assert.equal(result.initialCommentsDraftFailures, 1);
   assert.deepEqual(result.initialCommentDraftFailureReasons, { 'writing-quality-rejected': 1 });
-  assert.deepEqual(result.initialCommentDraftQaFailures, {});
+  assert.deepEqual(result.initialCommentDraftQaFailures, { 'editorial-score-below-threshold': 1 });
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, 'thread-second');
