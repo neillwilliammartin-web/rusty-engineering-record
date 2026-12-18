@@ -186,16 +186,16 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
       let criticPayload = {};
       try { criticPayload = JSON.parse(userText); } catch { /* writer prompts are not critic payloads */ }
       const isCritic = typeof criticPayload?.draft === 'string' && typeof criticPayload?.discussion === 'string';
-      const serialized = JSON.stringify(input ?? {});
-      const sourceIndex = notificationSourceTexts.findIndex(source => serialized.includes(source));
+      const notificationPostMatch = String(criticPayload.subject ?? '').match(/\\bon post notice-post-(\\d+)\\b/iu);
+      const sourceIndex = notificationPostMatch ? Number(notificationPostMatch[1]) - 1 : -1;
 
-      // Route only prompts carrying one of the exact notification-source
-      // fixtures. Generic "reply to" wording appears in ordinary comments
-      // too, while production notification prompts do not expose a stable
-      // notification-kind marker to this isolated AI adapter.
-      if (!isCritic && sourceIndex >= 0) {
+      // The production notification writer's subject retains the exact post
+      // ID even when the compact model prompt omits the untrusted comment.
+      // Use that stable fixture ID rather than generic "reply to" language,
+      // which also appears in ordinary discussion prompts.
+      if (!isCritic && sourceIndex >= 0 && sourceIndex < notificationSourceTexts.length) {
         notificationDraft += 1;
-        const resolvedSourceIndex = sourceIndex >= 0 ? sourceIndex : Math.max(0, (notificationDraft - 1) % notificationSourceTexts.length);
+        const resolvedSourceIndex = sourceIndex;
         const sourceAttempt = (notificationDraftAttemptsBySource.get(resolvedSourceIndex) ?? 0) + 1;
         notificationDraftAttemptsBySource.set(resolvedSourceIndex, sourceAttempt);
         const response = makeFullDaySourceAlignedComment(input, sourceAttempt, notificationSourceTexts, resolvedSourceIndex);
