@@ -3832,7 +3832,7 @@ test('solves live OCR force-times-velocity wording when the question explicitly 
   assert.equal(result.answerSubmissionAttempted, true);
   assert.equal(solverCalls, 2, 'both independent parses must agree before submission');
   assert.equal(submissions, 1, 'the one-use code is submitted exactly once');
-  assert.equal(saved.at(-1).challengeReliabilityClass, 'verified');
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'passed');
 });
 
 test('stops after two independent grounded parses identify the same mixed-unit speed challenge', async () => {
