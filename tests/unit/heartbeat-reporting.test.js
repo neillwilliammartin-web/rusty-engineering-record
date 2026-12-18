@@ -813,7 +813,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
 });
 
 
-test('draft failures are reported as heartbeat failures while preserving their counts', () => {
+test('rejected drafts are safe deferrals and preserve their counts without failing the heartbeat', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'heartbeat-draft-failure',
     startedAt: '2026-12-16T02:15:00.000Z',
@@ -825,9 +825,10 @@ test('draft failures are reported as heartbeat failures while preserving their c
       { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
     ]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.counts.initialCommentsDraftFailures, 3);
   assert.equal(report.counts.notificationDraftFailures, 1);
+  assert.match(formatHeartbeatReport(report), /3 initial discussion comment draft\\(s\\) were rejected and not published/u);
   assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
 });
 
