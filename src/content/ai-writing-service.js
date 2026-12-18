@@ -1678,19 +1678,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // The earlier fitter runs before this projection; without a final pass the
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
-      compactBrief = fitCompactWritingBrief(compactBrief, inputLimit <= 1_500 ? 220 : 760, {
-        instructionLimit: inputLimit <= 1_500 ? 72 : 300,
-        feedbackLimit: inputLimit <= 1_500 ? 56 : 110,
-        feedbackItems: inputLimit <= 1_500 ? 2 : 3,
-        preserveFeedback: true, preserveHistory: true,
+      compactBrief = fitCompactWritingBrief(compactBrief,
+        inputLimit <= 1_500 ? 220 : purpose === 'notification-reply' && repairAttempt > 0 ? 360 : 760, {
+        instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 120 : 300) : inputLimit <= 1_500 ? 72 : 300,
+        feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 60 : 110) : inputLimit <= 1_500 ? 56 : 110,
+        feedbackItems: purpose === 'notification-reply' ? (repairAttempt > 0 ? 2 : 3) : inputLimit <= 1_500 ? 2 : 3,
+        preserveFeedback: true, preserveHistory: repairAttempt === 0,
         compactHistory: true,
-        compactNotificationPrompt: true
+        compactNotificationPrompt: true,
+        compactNotificationRepair: purpose === 'notification-reply' && repairAttempt > 0
       });
       // Keep recent accepted material in the anti-repetition window. Notification
       // replies need one compact fingerprint; ordinary community comments and
       // follow-ups retain two full examples so an older accepted opening is not
       // displaced by the latest draft.
-      compactBrief.recentHistory = selectRecentWritingHistory(
+      compactBrief.recentHistory = repairAttempt > 0 ? [] : selectRecentWritingHistory(
         compactBriefSource.recentHistory,
         purpose === 'notification-reply' ? 1 : 2
       ).map(item => ({
