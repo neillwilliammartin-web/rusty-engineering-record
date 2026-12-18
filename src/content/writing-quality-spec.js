@@ -187,14 +187,14 @@ const QUESTION_TERM_ALIASES = Object.freeze({
 });
 
 function extractFinalDirectQuestion(seed) {
-  const source = String(seed ?? '').replace(/\\s+/gu, ' ').trim();
+  const source = String(seed ?? '').replace(/\s+/gu, ' ').trim();
   const end = source.lastIndexOf('?');
   if (end < 0) return '';
   const start = Math.max(source.lastIndexOf('.', end - 1), source.lastIndexOf('!', end - 1),
     source.lastIndexOf('?', end - 1)) + 1;
   const question = source.slice(start, end + 1).trim();
   if (question.length < 16 ||
-      !/\\b(?:who|what|when|where|why|how|which|did|do|does|can|could|would|should|have|has|is|are)\\b/iu.test(question)) {
+      !/\b(?:who|what|when|where|why|how|which|did|do|does|can|could|would|should|have|has|is|are)\b/iu.test(question)) {
     return '';
   }
   return question;
@@ -208,9 +208,9 @@ function scoreQuestionAlignment(text, seed) {
   });
   const draftTokens = new Set(concreteTokens(text));
   const questionTokens = concreteTokens(question);
-  const optionsMatch = question.match(/(?:—|:)\\s*(?:the\\s+)?([a-z][a-z'-]+)\\s*,\\s*(?:the\\s+)?([a-z][a-z'-]+)\\s*,?\\s+or\\s+(both|neither|(?:the\\s+)?[a-z][a-z'-]+)\\s*\\?$/iu);
+  const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\\?$/iu);
   if (optionsMatch) {
-    const options = optionsMatch.slice(1, 4).map(option => option.replace(/^the\\s+/iu, '').toLocaleLowerCase('en-GB'));
+    const options = optionsMatch.slice(1, 4).map(option => option.replace(/^the\s+/iu, '').toLocaleLowerCase('en-GB'));
     const matchedOptions = options.filter(option =>
       [option, ...(QUESTION_TERM_ALIASES[option] ?? [])].some(token => draftTokens.has(token))
     );
