@@ -2048,9 +2048,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const forceVelocityPowerProduct = forceVelocityPowerInferred && effectiveOperator === '*';
   const explicitForceVelocityArithmeticProduct = dimensionA === 'force' &&
     Number.isFinite(operandA) && Number.isFinite(operandB) &&
-    effectiveOperator === '*' && detectedOperations.length === 1 && detectedOperations[0] === '*' &&
-    /(?:multiplication|multiply|multiplied)/u.test(normalizedQuestionCues) &&
-    normalizedQuestionCues.includes('product') &&
+    effectiveOperator === '*' &&
+    normalizeEvidence(rawEvidence.operation).includes('multiplicationproduct') &&
+    normalizedQuestionCues.includes('multiplicationproduct') &&
     normalizeEvidence(challengeText).replace(/veloocity/gu, 'velocity').includes('velocity') &&
     !forceVelocityPowerRequest;
   const explicitTwoClawScalarTotal = effectiveOperator === '+' && isExplicitTwoClawScalarTotal(challengeText);
