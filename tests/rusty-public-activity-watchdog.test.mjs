@@ -137,7 +137,8 @@ test('items outside the recent profile window are retained historically, not dec
 
 test('live public readback runs directly at :20 and :50; manual dispatch stays offline', () => {
   const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /schedule:\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
+  assert.match(workflow, /schedule:\s*\n\s*- cron: '20 \* \* \* \*'\s*\n\s*- cron: '50 \* \* \* \*'/u);
+  assert.match(workflow, /Record scheduled trigger[\s\S]*github\.event\.schedule/u);
   assert.match(workflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule'/u);
   assert.doesNotMatch(workflow, /workflow_run:/u);
   assert.match(workflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
