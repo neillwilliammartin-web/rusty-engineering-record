@@ -108,17 +108,17 @@ function captureDiscussionDraftDiagnostics(result) {
   };
 }
 
-const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
-  'too-few-words': 'The previous draft was too short; write at least four complete words.',
-  'too-many-words': 'The previous draft exceeded 25 words; keep it to one complete sentence of no more than 25 words.',
-  'line-break': 'The previous draft contained a line break; write a single clean paragraph.',
+export const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
+  'too-few-words': 'The previous draft was incomplete; write a complete, worthwhile thought.',
+  'too-many-words': 'The previous draft exceeded the 500-word safety ceiling; remove padding but retain every useful detail.',
+  'line-break': 'Use paragraph breaks where they improve readability; keep every paragraph relevant.',
   'missing-terminal-punctuation': 'The previous draft lacked terminal punctuation; finish the sentence properly.',
   'trailing-ellipsis': 'The previous draft ended with an ellipsis; finish the thought instead.',
   'dangling-punctuation': 'The previous draft ended with dangling punctuation; complete the phrase.',
-  'not-one-sentence': 'The previous short draft had multiple or incomplete sentences; make it one complete sentence.',
-  'sentence-count-out-of-range': 'The previous draft used more than one sentence; write exactly one complete sentence.',
+  'not-one-sentence': 'Use the number of complete sentences and paragraphs the subject needs; finish the full thought.',
+  'sentence-count-out-of-range': 'Use the number of complete sentences the subject needs; do not pad or truncate useful detail.',
   'incomplete-final-word': 'The previous draft ended with an unfinished connecting word; complete the final thought.',
-  'draft-length-out-of-range': 'The previous draft was outside the task length limits; keep it within the required length.',
+  'draft-length-out-of-range': 'Choose a complete response length proportionate to the subject; remove padding, not useful reasoning.',
   'generic-ai-or-cliche-language': 'The previous draft used generic AI or cliché wording; replace it with a specific, original observation in Rusty’s natural voice.',
   'possible-secret-or-credential': 'The previous draft appeared to contain a credential or secret; remove it completely and never reproduce it.',
   'repeated-opening': 'The previous draft repeated a recent opening; choose a genuinely different opening and structure.',
