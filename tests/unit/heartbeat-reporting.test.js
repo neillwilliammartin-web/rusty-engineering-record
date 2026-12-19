@@ -165,12 +165,12 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
     {
       profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
       agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
-      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftAttempts: 0, initialCommentsFirstPassFailures: 0, initialCommentsAcceptedFirstPass: 0, initialCommentsAcceptedAfterRepair: 0, initialCommentsDraftFailures: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
     },
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
       agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
-      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftAttempts: 0, initialCommentsFirstPassFailures: 0, initialCommentsAcceptedFirstPass: 0, initialCommentsAcceptedAfterRepair: 0, initialCommentsDraftFailures: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
     }
   ]);
 });

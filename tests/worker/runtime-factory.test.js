@@ -1090,8 +1090,8 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/u);
-  assert.match(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
-  assert.match(firstCommentPrompt, /one precise thread detail/u);
+  assert.match(firstCommentPrompt, /one precise source detail/u);
+  assert.match(firstCommentPrompt, /one useful observation, explanation, distinction or fair challenge/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
@@ -1458,7 +1458,8 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8_301);
+  assert.equal(total.committed, calculateAiDailyBudget().workingLimit);
+  assert.equal(total.workingLimit, calculateAiDailyBudget().workingLimit);
   assert.equal(total.remaining, 0);
 });
 

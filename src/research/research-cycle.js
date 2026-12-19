@@ -1154,7 +1154,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Read the entire thread and answer its final direct question. Use one precise detail, a clear stance after it, a useful consequence and a source-grounded contrast or pointed why/evidence question. Target 8/10 across all five editorial categories; each must score at least one. Light topics get a genuine thread-specific dry turn; serious topics get a grounded challenge, never forced humour. Vary openings; do not reuse recent jokes or catchphrases.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Read the entire thread and answer its final direct question or strongest claim. Stay anchored to the actual premise and use one precise detail from the source. Add one useful observation, explanation, distinction or fair challenge. Use a clear stance, consequence, contrast or question when it genuinely improves the answer; do not force a checklist, joke or first-person phrase. Choose the length the subject needs and finish the thought. Target 8/10 across all five editorial categories; 7/10 remains the acceptance floor, with every category at least one. Vary openings and avoid recent jokes or catchphrases.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           summary.initialCommentsDraftAttempts += 1;
@@ -1287,6 +1287,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             ...item, id: item.id, title: postTitle, url: item.url ?? null,
             authorId, authorName, relevanceScore: item.relevanceScore
           };
+          const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
           const baseJob = createThreadParticipationJob({
             discussion, ownAgentId: settings.ownAgentId ?? null,
             commentDraft: commentText, draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
@@ -1303,7 +1304,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             commentDraftFirstAttemptProviderModel: draftDiagnostics.firstAttemptResponseDiagnostics?.providerModel ?? null
           } });
           await repository.saveJob(job);
-          const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
           await repository.saveResearchRecord({
             ...candidateRecord, status: 'join-queued', joinJobId: job.id,
             draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
