@@ -26,12 +26,11 @@ test('writing reservation uses padded model-specific neuron pricing', () => {
   assert.equal(estimateWritingReservation(), estimate);
 });
 
-test('writing routes first drafts and repairs to their assigned specialist models', async () => {
+test('community comments use their assigned first-draft specialist model', async () => {
   const repo = repository();
   const models = [];
   const inputs = [];
   const outputs = [
-    { response: 'Not quite yet.' },
     { response: 'Check arrival times first; otherwise the queue gets promoted to management.', usage: { neurons: 19 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -57,12 +56,9 @@ test('writing routes first drafts and repairs to their assigned specialist model
     maxInputChars: 2_500
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.deepEqual(models, [
-    '@cf/zai-org/glm-4.7-flash',
-    '@cf/google/gemma-4-26b-a4b-it'
-  ]);
-  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it',
-    'the returned proof identifies the model that produced the accepted repair');
+  assert.deepEqual(models, ['@cf/zai-org/glm-4.7-flash']);
+  assert.equal(result.model, '@cf/zai-org/glm-4.7-flash',
+    'the returned proof identifies the model that produced the accepted first draft');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls[0][1], 'aiCommunityComments');
   assert.equal(repo.calls[2][1], 'aiCommunityCommentRepairs');
@@ -1022,7 +1018,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Let the point set the length/u);
-  assert.match(request.messages[0].content, /Let the point set the length; never pad or cut useful detail/u);
+  assert.match(request.messages[0].content, /Choose the natural length and sentence count the point needs/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
   assert.match(request.messages[0].content, /lecturer/);
@@ -1900,7 +1896,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
-  assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
+  assert.match(inputs[0].messages[0].content, /Reply to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /comment’s distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
@@ -2131,7 +2127,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/i);
+  assert.match(systemPrompt, /Use only this thread’s sourceText as factual authority/i);
   assert.match(systemPrompt, /Include one precise thread detail/u);
   assert.match(systemPrompt, /at least two concrete terms from sourceText/u);
   assert.match(systemPrompt, /Let the point set the length/i);
@@ -2725,7 +2721,7 @@ test('a repair reservation failure preserves the first draft and records a safe 
   const writer = createAccountedAiWritingService({
     ai: { async run() {
       modelCalls += 1;
-      return { response: 'Not quite yet.', usage: { neurons: 8 } };
+      return { response: 'That sounds useful, but', usage: { neurons: 8 } };
     } },
     repository: repo,
     clock,
