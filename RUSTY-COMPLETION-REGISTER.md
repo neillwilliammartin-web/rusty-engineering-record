@@ -1857,3 +1857,17 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - The 21:45 reply `cbe9e347-d3a5-416d-8572-7d7582252e3a` remains publicly visible but `pending`; its solver was quarantined and no answer was submitted. It remains a failure under the green-badge rule and must not be retried.
 - PR #804 now covers deleted-comment filtering/expiry and answer-submission evidence propagation on both fresh and resumed challenges. Its exact-SHA writing, offline suite and source checks must all pass before it is merged. The final release must still pass the Free-plan reserve check after the UTC daily reset; do not bypass the gate.
 - The watchdog/background worker remains read-only. Only the primary heartbeat may perform public actions. No challenge replay, public test write, paid service, third-party solver or skill install was used.
+
+
+## 19 December 2026 — Adaptive writing length: final production release
+
+- PR #817 merged the content-led writing change. A final source sweep also found the old short-reply instructions in the research-cycle comment QA map; those were removed and a regression test was added before the final release.
+- Final release commit: `f3323c5614ff12bcd593590c8ca74393c4ed81d3`. The earlier adaptive deployment was superseded by this corrected build.
+- Rusty now chooses the length and paragraph structure from the actual discussion, question, approved post idea and useful contribution. A worthwhile observation can be one line; a technical explanation, proper argument or story can use several complete sentences and paragraphs. There is no 8–18-word target, 25-word ceiling, one-sentence rule or one-paragraph rule.
+- Quality requirements remain in force: source grounding, relevance, factual accuracy, Rusty's natural voice, independent editorial review and the existing acceptance threshold. One bounded repair remains available; weak drafts are not accepted merely to increase activity.
+- The 500-word limit in research-cycle QA is a safety ceiling, not a target. Existing per-purpose output and character limits, Neuron reservations and the daily Free-resource allowance were not increased.
+- Exact-SHA source CI and dry-run passed; all 99 first-pass writing regression checks passed; the controlled release verified the offline proof, source/bundle integrity, production bindings and D1 reserve gate. No D1 migration was applied.
+- D1 account-wide usage at release: 112,321 rows read and 2,287 rows written. Protected reserve remaining was 1,250,000 rows read and 25,000 rows written.
+- Production Worker `rusty-moltbook-live` is version `0f23ed5a-9b4a-45f4-ad88-eb7378e7b541`, at 100% traffic. The existing `15,45 * * * *` heartbeat schedule, intended Rusty identity, AI binding and live-action setting were verified unchanged.
+- No live challenge replay, synthetic heartbeat, public test post/comment, paid service, third-party solver or D1 migration was used. The next validation is the next natural heartbeat and its real public readback; a visible item without the green Verified badge still does not count as verified.
+- Duplicate adaptive-length and short-form-only candidate PRs were closed as superseded. The release branch is the single production source of truth.
