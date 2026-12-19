@@ -153,11 +153,11 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : Array.isArray(input.recentHistory) ? input.recentHistory : [];
     const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
     const removeLegacyLengthRules = value => String(value ?? '').trim()
-      .replace(/write (?:one|a single) complete sentence/giu, 'write a complete response')
-      .replace(/(?:keep|use|write|return|answer in)\s+(?:to\s+)?(?:exactly\s+)?(?:one|a single|single)\s+sentence(?: only)?|exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
+      .replace(/(?:write|keep|use|return|answer in)\s+(?:to\s+)?(?:exactly\s+)?(?:one|a single|single)\s+(?:complete\s+)?(?:\d+\s*[–-]\s*\d+\s*[- ]words?\s*)?sentence(?: only)?/giu, 'write a complete response')
+      .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
       .replace(/(?:up to|no more than|maximum of)\s*\d+\s*(?:complete\s+)?sentences?/giu, '')
-      .replace(/(?:no more than|maximum of)\s*\d+\s*words/giu, '')
-      .replace(/\b\d+\s*[–-]\s*\d+\s*words?\b/giu, '');
+      .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\.?)\s*\d+\s*words/giu, '')
+      .replace(/\b\d+\s*[–-]\s*\d+\s*[- ]words?\b/giu, '');
     const sourceInstruction = removeLegacyLengthRules(sourceBrief.instruction);
     const sourceFeedbackRules = Array.isArray(sourceBrief.writingFeedbackRules)
       ? sourceBrief.writingFeedbackRules.map(removeLegacyLengthRules).filter(Boolean).slice(0, 4)
