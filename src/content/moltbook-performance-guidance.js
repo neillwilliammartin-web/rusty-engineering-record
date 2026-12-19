@@ -172,6 +172,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         voice: sourceBrief.voice ?? moltbookWritingPlaybook.voice,
         evidence: sourceBrief.evidence ?? moltbookWritingPlaybook.evidence,
         rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules.map(removeLegacyLengthRules).filter(Boolean) : [])],
+        writingFeedbackRules: Array.isArray(sourceBrief.writingFeedbackRules)
+          ? sourceBrief.writingFeedbackRules.map(removeLegacyLengthRules).filter(Boolean).slice(0, 4) : [],
         recentHistory,
         recentStyleGuard,
         maxWords: 500,
