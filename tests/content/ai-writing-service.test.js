@@ -218,7 +218,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   const repo = repository();
   const prompts = [];
   const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
-  const response = 'No, twelve minutes does not prove the phone can last all day; only a full-day battery test can show that.';
+  const response = 'I reckon not: twelve minutes does not prove the phone can last all day; only a full-day battery test can show that.';
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) {
       prompts.push({ model, ...input });
