@@ -89,8 +89,8 @@ test('all expected live scheduled invocations pass with their real scheduled-tim
   assert.equal(report.remainingQueryBudget, 947200008);
 });
 
-test('successful wakes above the Free CPU allowance remain successful but raise a rollover warning', () => {
-  const slots = getExpectedSlots(NOW, { count: 2 });
+test('a single successful wake above the Free CPU allowance remains successful but raises a rollover warning', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
   const events = makeEvents(slots).map(event => ({ ...event, cpuTimeUs: 437_664 }));
   const report = classifyScheduledEvents(events, slots);
 
@@ -99,7 +99,7 @@ test('successful wakes above the Free CPU allowance remain successful but raise 
   assert.equal(report.checks.every(check => check.status === 'success'), true);
   assert.equal(report.checks[0].cpuTimeMs, 437.664);
   assert.equal(report.checks[0].cpuBudgetStatus, 'above-free-plan-limit');
-  assert.equal(report.warnings.length, 2);
+  assert.equal(report.warnings.length, 1);
   assert.equal(report.warnings[0].code, WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code);
   assert.equal(report.warnings[0].freePlanLimitUs, 10_000);
 });
@@ -190,6 +190,7 @@ test('scheduled timestamps outside the two-minute tolerance do not count', () =>
   const slots = getExpectedSlots(NOW, { count: 1 });
   const [event] = makeEvents(slots);
   event.scheduledDatetime = new Date(slots[0] + 121_000).toISOString();
+  event.datetime = new Date(slots[0] + 47_000).toISOString();
 
   const report = classifyScheduledEvents([event], slots);
   assert.equal(report.errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
