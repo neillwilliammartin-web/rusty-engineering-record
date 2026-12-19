@@ -66,6 +66,8 @@ test('notification adapter neutralises legacy one-sentence and word-cap instruct
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.doesNotMatch(received.writingBrief.instruction, /one complete sentence|no more than 25 words|8–20 words/u);
   assert.doesNotMatch(received.writingBrief.rules.join(' '), /one sentence|25 words/u);
+  assert.doesNotMatch(received.writingBrief.writingFeedbackRules.join(' '), /one sentence|single sentence|three sentences|25 words/u);
+  assert.equal(received.writingBrief.maxSentences, null);
   assert.doesNotMatch(received.writingBrief.writingFeedbackRules.join(' '), /single sentence/u);
   assert.match(received.writingBrief.instruction, /complete response|natural length and sentence count/u);
 });
