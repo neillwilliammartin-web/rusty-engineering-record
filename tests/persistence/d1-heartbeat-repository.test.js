@@ -1172,6 +1172,56 @@ test('no-reply notifications can be durably retired without using reply acknowle
   );
 });
 
+test('notification reply linking and no-reply retirement cannot overwrite each other', async () => {
+  // Link-first ordering: once a reply job is linked, retirement must lose.
+  const linkFirst = fixture();
+  await linkFirst.repository.saveNotification({
+    id: 'notification-link-first',
+    receivedAt: '2026-12-19T16:14:00.000Z',
+    source: 'moltbook-post-comment',
+    content: 'A comment that needs a reply'
+  });
+  const firstReply = job('notification-link-first-reply', 'notification-reply', 1);
+  await linkFirst.repository.saveJob(firstReply);
+  const linked = await linkFirst.repository.linkNotificationReplyJob(
+    'notification-link-first', firstReply.id
+  );
+  assert.equal(linked.replyJobId, firstReply.id);
+  await assert.rejects(
+    linkFirst.repository.retireNotification(
+      'notification-link-first', '2026-12-19T16:15:00.000Z', 'no-reply-needed'
+    ),
+    /already-linked-to-reply-or-terminal-state/
+  );
+  const linkFirstSaved = await linkFirst.repository.getNotification('notification-link-first');
+  assert.equal(linkFirstSaved.replyJobId, firstReply.id);
+  assert.equal(linkFirstSaved.retiredAt, undefined);
+
+  // Retirement-first ordering: once retired, a later reply link must lose.
+  const retireFirst = fixture();
+  await retireFirst.repository.saveNotification({
+    id: 'notification-retire-first',
+    receivedAt: '2026-12-19T16:14:00.000Z',
+    source: 'moltbook-inbox-event',
+    content: 'A notification that needs no reply'
+  });
+  const retired = await retireFirst.repository.retireNotification(
+    'notification-retire-first', '2026-12-19T16:15:00.000Z', 'no-reply-needed'
+  );
+  assert.equal(retired.state, 'retired');
+  const secondReply = job('notification-retire-first-reply', 'notification-reply', 1);
+  await retireFirst.repository.saveJob(secondReply);
+  await assert.rejects(
+    retireFirst.repository.linkNotificationReplyJob(
+      'notification-retire-first', secondReply.id
+    ),
+    /terminal-notification-cannot-be-linked-to-reply/
+  );
+  const retireFirstSaved = await retireFirst.repository.getNotification('notification-retire-first');
+  assert.equal(retireFirstSaved.retiredAt, '2026-12-19T16:15:00.000Z');
+  assert.equal(retireFirstSaved.replyJobId, undefined);
+});
+
 test('notification API page and post cursors persist and can be reset safely', async () => {
   const { repository } = fixture();
   await repository.setNotificationPageCursor('page-2-token');
