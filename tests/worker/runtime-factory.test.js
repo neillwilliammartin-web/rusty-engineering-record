@@ -613,8 +613,8 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 64);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 64);
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 400);
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 400);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -1090,12 +1090,13 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/u);
-  assert.match(firstCommentPrompt, /Include one precise thread detail and two exact source terms from sourceText/u);
+  assert.match(firstCommentPrompt, /Include one precise thread detail/u);
+  assert.match(firstCommentPrompt, /at least two concrete terms from sourceText/u);
   assert.match(firstCommentPrompt, /State a clear first-person view.*natural contrast/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
-  assert.match(firstCommentPrompt, /recognisable Cockney London voice: sharp, cheeky and dry|recognisable Cockney London/u);
+  assert.match(firstCommentPrompt, /sharp, cheeky, dry Cockney London voice|recognisable Cockney London/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
   assert.equal(usage.measured, 19);
