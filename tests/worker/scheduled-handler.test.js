@@ -504,6 +504,10 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
             initialCommentDraftQaFailures: {
               'editorial-reader-value-below-minimum': 2
             },
+            initialCommentEditorialScores: [{
+              scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 0 },
+              total: 6, passed: false, failedCategories: ['witAndEdge']
+            }],
             feedScans: [
               { feedId: 'feed-one', lane: 'owner_factory', itemCount: 2, status: 'checked' },
               { feedId: 'feed-two', lane: 'owner_stocks_shares', itemCount: 0, status: 'unavailable' }
@@ -545,6 +549,10 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.deepEqual(event.initialCommentDraftQaFailures, {
     'editorial-reader-value-below-minimum': 2
   });
+  assert.deepEqual(event.initialCommentEditorialScores, [{
+    scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 0 },
+    total: 6, passed: false, failedCategories: ['witAndEdge']
+  }]);
   assert.equal(Object.hasOwn(event, 'rejectedDraftText'), false);
   const batch = events.find(item => item.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
@@ -555,6 +563,10 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     'writing-quality-rejected': 2,
     'ai-request-failed': 1
   });
+  assert.deepEqual(batch.stepSummaries[0].research.editorialScores, [{
+    scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 0 },
+    total: 6, passed: false, failedCategories: ['witAndEdge']
+  }]);
   assert.deepEqual(batch.stepSummaries[0].research.feedScans, {
     attempted: 2,
     checked: 1,
