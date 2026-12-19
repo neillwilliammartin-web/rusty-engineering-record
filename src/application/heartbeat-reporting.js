@@ -116,7 +116,7 @@ function countHeldItems(events, status) {
       ('anonymous-held-' + heldKeys.size);
     heldKeys.add(String(key));
   }
-  const statusImpliesHold = status === 'completed-with-holds' || status === 'held';
+  const statusImpliesHold = status === 'completed-with-holds' || status === 'held' || status === 'paused';
   return Math.max(heldKeys.size, statusImpliesHold ? 1 : 0);
 }
 
@@ -469,7 +469,7 @@ export function buildHeartbeatReport({
   if (counts.initialCommentsDraftFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsDraftFailures} initial discussion comment draft(s) were rejected and not published.`);
   }
-  if (counts.heldItems > 0 || status === 'completed-with-holds' || status === 'held') {
+  if (counts.heldItems > 0 || status === 'completed-with-holds' || status === 'held' || status === 'paused') {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
@@ -488,7 +488,7 @@ export function buildHeartbeatReport({
   const deferredByDailyAiExhaustion = normalizedEvents.some(event =>
     /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
-    status === 'completed-with-holds' || status === 'held' || counts.heldItems > 0 ||
+    status === 'completed-with-holds' || status === 'held' || status === 'paused' || counts.heldItems > 0 ||
     counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 || deferredByDailyAiExhaustion ||
     counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
