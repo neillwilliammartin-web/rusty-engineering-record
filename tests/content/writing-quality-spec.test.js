@@ -25,7 +25,7 @@ test('post format accepts a concise one-liner and developed multi-paragraph writ
     'The kettle has appointed itself treasurer, and the tea bags now need expense approval. It has put the biscuits on a rolling budget and sent the milk an invoice for its services.',
     'Management asked for a meeting to discuss the new process. The kettle declined, citing a prior engagement with the boiling point.',
     'The mug has appealed to HR, while the spoon insists it was only stirring up trouble. Nobody has been given a budget, but the kettle has already scheduled a review of the sugar.'
-  ].join('\\n\\n');
+  ].join('\n\n');
   const developedReview = scoreMoltbookEditorialDraft(developed, { kind: 'post' });
   assert.ok(developedReview.postFormat.wordCount > 60);
   assert.ok(developedReview.postFormat.sentenceCount > 3);
