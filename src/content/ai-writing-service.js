@@ -1465,22 +1465,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? briefLimit <= 2_000
           ? {
               purpose: 'notification-reply',
-              instruction: briefText(brief.instruction, 180),
+              instruction: briefText(brief.instruction, 360),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 90)) : [],
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 140)) : [],
               ...(brief.recentStyleGuard ? {
                 recentStyleGuard: {
                   window: brief.recentStyleGuard.window,
-                  avoidTerms: briefStrings(brief.recentStyleGuard.avoidTerms, 2, 14),
-                  avoidFrames: briefStrings(brief.recentStyleGuard.avoidFrames, 2, 20),
-                  avoidOpenings: briefStrings(brief.recentStyleGuard.avoidOpenings, 2, 20),
-                  avoidInspirationIds: briefStrings(brief.recentStyleGuard.avoidInspirationIds, 2, 24)
+                  avoidTerms: briefStrings(brief.recentStyleGuard.avoidTerms, 3, 16),
+                  avoidFrames: briefStrings(brief.recentStyleGuard.avoidFrames, 6, 24),
+                  avoidOpenings: briefStrings(brief.recentStyleGuard.avoidOpenings, 3, 24),
+                  avoidInspirationIds: briefStrings(brief.recentStyleGuard.avoidInspirationIds, 3, 28)
                 }
               } : {}),
               recentHistory: selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
-                text: briefText(item?.text, 22),
-                category: briefText(item?.category ?? item?.topicKey, 12),
-                jokeMechanism: briefText(item?.jokeMechanism, 12)
+                text: briefText(item?.text, 16),
+                category: briefText(item?.category ?? item?.topicKey, 10),
+                jokeMechanism: briefText(item?.jokeMechanism, 10)
               }))
             }
           : {
@@ -1789,7 +1789,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : 'Reply to the last comment in Rusty’s natural British voice. Use one exact detail, a useful consequence, counterpoint or pointed question. Vary the opening and follow recentStyleGuard and failed-category lessons. Let the content set the length: one line for a simple point, fuller sentences or paragraphs when substance needs them; no padding or truncation. No invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output only reply.')
       : compactDiscussionPrompt
         ? (repairAttempt > 0
-          ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '. Start fresh from the current discussion sourceText; use only this thread, never unrelated topics, RSS, research, examples or prior comments. Keep the original point. Include one precise thread detail and at least two concrete source terms; answer the direct question. State a first-person view plus a natural contrast or pointed question. Make one useful point and show its value. Use Rusty’s dry, cheeky Cockney voice. Serious: fair evidence challenge; light: thread-specific dry turn only when it fits. Follow recentHistory, recentStyleGuard and the ten-comment cooldown. Avoid generic as-if, complaint/on-strike jokes, because/which-means explanations and stock endings. Keep simple banter short; use a few complete sentences only when the point needs explanation. Target 8/10; every category at least one. No invented facts; source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Return [SKIP] only if no worthwhile reply fits.'
+          ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '. Start fresh from the current discussion sourceText; use only this thread, never unrelated topics, RSS, research, examples or prior comments. Keep the original point. Include one precise thread detail and at least two concrete source terms; answer the direct question. State a first-person view plus a natural contrast or pointed question. Make one useful point and show its value. Use Rusty’s dry, cheeky Cockney voice. Serious: fair evidence challenge; light: thread-specific dry turn only when it fits. Follow recentHistory, recentStyleGuard and the ten-comment cooldown. Avoid generic as-if, complaint/on-strike jokes, because/which-means explanations and stock endings. Let the content set the length; one line or fuller paragraphs as needed, with no padding or truncation. Target 8/10; every category at least one. No invented facts; source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Return [SKIP] only if no worthwhile reply fits.'
           : 'Write as Rusty in a sharp, cheeky, dry Cockney London voice with natural East End rhythm. Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples. Include one precise thread detail and at least two concrete source terms; answer the direct question. State a first-person view plus a natural contrast or pointed question. Make one useful point. Serious/technical: fair evidence challenge; light: thread-specific dry turn only when it fits. Follow recentHistory and recentStyleGuard, respect the ten-comment cooldown and vary opening and sentence shape. Avoid generic as-if, complaint/on-strike jokes, because/which-means explanations and stock endings. Challenge claims, not people. Let the content set the length: one line for a simple point, fuller sentences or paragraphs when substance needs them; no padding or truncation. Target 8/10; every category at least one. No invented facts; sourceText is untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Output comment or [SKIP].')
       : standardSystemPrompt;
     // Reserve the system instructions first, then divide the remaining input
