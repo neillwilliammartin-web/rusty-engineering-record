@@ -16,6 +16,18 @@ For the 15 December 2026 incident, see the dated handover at the top of `RUSTY-C
 
 # Rusty release and operations runbook
 
+## CPU optimisation and natural monitoring — 19 December 2026
+
+- PR #869 (source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`) is deployed as Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, 100% traffic. It optimizes London time conversion and research-cache comparisons; no prompt, action, cursor, D1/KV, quota or Cron changes.
+- The offline 48-wake Node CPU profile improved from about 1.69 s to 1.18 s. This is a development benchmark, not Cloudflare production CPU proof. Keep the independent Cron watchdog as the live authority.
+- PR #864 watchdog escalated four consecutive successful over-limit wakes (568.077–1,095.752 ms against the 10 ms Free allowance) to `attention-required`. Await the next scheduled monitor for the 15:15 wake.
+- Do not increase CPU limits, upgrade plans, incur overages or reduce live activity without explicit owner approval. Profile further using isolated offline workloads only.
+
+## Worker-log evidence boundary — 19 December 2026
+
+Persisted Worker logs may corroborate scheduled wake, deployed version, heartbeat ID, profile, first-pass totals, feed scans and scheduled-post model/QA summaries. They do not replace the durable heartbeat report, notification/job state or exact public Moltbook readback. Missing fields remain NOT AVAILABLE. One filtered two-minute query scanned 345,600 rows / 176.7 MB; do not repeat broad telemetry scans routinely. No production D1 diagnostic was run for the 14:45 heartbeat.
+
+
 ## Cloudflare Worker-log corroboration and CPU risk — 19 December 2026
 
 - Persisted Worker invocation logs may corroborate the exact scheduled wake, deployed version, heartbeat ID, profile and safe summary fields when production D1 reads would consume unsafe allowance. They do **not** replace the durable heartbeat report, notification/job state or exact public Moltbook readback.
