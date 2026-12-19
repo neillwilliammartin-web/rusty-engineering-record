@@ -1356,14 +1356,14 @@ export async function runHeartbeat(input, ports) {
     now = refreshClock();
     await refreshReadbackRecoveryIds();
     await runReservedThreadReadbackLane();
-    await preflightAgedNotificationBudget();
+    applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
-    await preflightAgedNotificationBudget();
+    applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
