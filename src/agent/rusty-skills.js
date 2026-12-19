@@ -27,7 +27,9 @@ export const RUSTY_SKILL_CATALOG = Object.freeze([
   defineSkill({ id: 'notification-triage', name: 'Notification triage', mode: 'runtime', appliesTo: ['comment'], description: 'Paginate inbox work safely and preserve durable continuation.', implementation: 'src/platform/moltbook-notification-sync.js' }),
   defineSkill({ id: 'resource-guard', name: 'Free-resource guard', mode: 'runtime', appliesTo: ['post', 'comment', 'recommendation'], description: 'Enforce existing free-tier AI, request and public-action budgets.', implementation: 'src/worker/runtime-factory.js; src/content/ai-writing-service.js' }),
   defineSkill({ id: 'quality-learning', name: 'Quality learning loop', mode: 'runtime', appliesTo: ['post', 'comment'], description: 'Apply editorial feedback, verified examples and repetition controls.', implementation: 'src/content/writing-quality-feedback.js; src/content/writing-quality-spec.js' }),
-  defineSkill({ id: 'scheduled-post-recovery', name: 'Scheduled post recovery', mode: 'runtime', appliesTo: ['post'], description: 'Preserve scheduled post slots and recover missed slots safely.', implementation: 'src/domain/post-slots.js; src/content/post-writer.js' })
+  defineSkill({ id: 'scheduled-post-recovery', name: 'Scheduled post recovery', mode: 'runtime', appliesTo: ['post'], description: 'Preserve scheduled post slots and recover missed slots safely.', implementation: 'src/domain/post-slots.js; src/content/post-writer.js' }),
+  defineSkill({ id: 'platform-post-limit', name: 'Platform post limit', mode: 'runtime', appliesTo: ['post'], description: 'Enforce the platform original-post character limit before publishing.', implementation: 'src/content/post-writer.js' }),
+  defineSkill({ id: 'comment-length-safety', name: 'Comment length safety', mode: 'runtime', appliesTo: ['comment'], description: 'Reject incomplete or overlong replies without forcing a short sentence.', implementation: 'src/content/moltbook-comment-draft.js' })
 ]);
 
 const TASK_PROFILES = Object.freeze({
@@ -37,8 +39,7 @@ const TASK_PROFILES = Object.freeze({
       'originality-learning', 'research-grounding', 'community-safety'
     ]),
     rules: Object.freeze([
-      'Hook the idea; land a real comic payoff.',
-      'Stay under 500 chars; never reuse recent work.'
+      'Hook the idea; land a real comic payoff.'
     ])
   }),
   comment: Object.freeze({
@@ -47,8 +48,7 @@ const TASK_PROFILES = Object.freeze({
       'technical-explanation', 'research-grounding', 'community-safety', 'originality-learning'
     ]),
     rules: Object.freeze([
-      'Answer the exact point; add one useful detail.',
-      'Keep wit natural; challenge claims, not people.'
+      'Answer the exact point; add one useful detail.'
     ])
   }),
   notification: Object.freeze({
@@ -63,8 +63,7 @@ const TASK_PROFILES = Object.freeze({
   recommendation: Object.freeze({
     skillIds: Object.freeze(['research-grounding', 'research-synthesis', 'risk-review']),
     rules: Object.freeze([
-      'Separate evidence from inference; never invent.',
-      'State costs, risks and a measurable next check.'
+      'Separate evidence from inference; never invent.'
     ])
   })
 });
