@@ -36,7 +36,7 @@ test('legacy writing lessons are injected, including thread grounding, natural v
     'stock-opening',
     'forced-cockney',
     'fake-personal-experience'
-  ]);
+  ], 'comment');
   for (const phrase of [
     'actual parent discussion',
     'worthwhile observation',
