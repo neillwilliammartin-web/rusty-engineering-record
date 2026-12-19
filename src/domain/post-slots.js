@@ -1,5 +1,7 @@
 import { getUtcInstantForLondonSlot } from './time.js';
 
+// Recovery schema/version only: this is not evidence of which model actually wrote a post.
+// The invoked provider is recorded separately as postDraftProviderModel from AI.run.
 export const POST_DRAFT_RECOVERY_VERSION = 'gpt-oss-low-reasoning-v3-2026-12-18';
 
 const definitions = [
