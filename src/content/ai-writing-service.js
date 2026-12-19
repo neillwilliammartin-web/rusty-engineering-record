@@ -1272,7 +1272,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const targetedRepairInstruction = failedEditorialCategories.length
         ? 'Fix failed categories: ' + failedEditorialCategories.join(', ') + '. ' +
           buildWritingLessonInstruction(reasons) +
-          ' Meet the 8/10 acceptance floor, while preserving the approved premise and one-sentence format.'
+          ' Meet the 8/10 acceptance floor while preserving the approved premise and choosing the natural length and structure the idea needs.'
         : instruction;
       const repairBrief = compactScheduledPostPrompt
         ? {
