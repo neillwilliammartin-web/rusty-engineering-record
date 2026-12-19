@@ -1783,7 +1783,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('comment QA permits at most two bounded repair attempts', async () => {
+test('comment QA permits at most one bounded repair attempt', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
@@ -1791,9 +1791,9 @@ test('comment QA permits at most two bounded repair attempts', async () => {
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
 });
 
 
@@ -2492,6 +2492,46 @@ test('compact notification and follow-up prompts preserve source context inside 
   }
 });
 
+
+test('initial discussion first draft uses GPT-OSS and the independent critic without a rewrite', async () => {
+  const repo = repository();
+  const calls = [];
+  const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
+  const response = 'I reckon that battery test proves speed, but the phone still needs an all-day run.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      return model === '@cf/zai-org/glm-4.7-flash'
+        ? { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } }
+        : { response, usage: { neurons: 12 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/openai/gpt-oss-20b',
+      'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment',
+    subject: 'A phone battery test lasted twelve minutes',
+    context: 'The author asks whether a short battery test proves all-day performance.',
+    sourceText, compactPrompt: 'initial-discussion', maxInputChars: 2_500
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(calls.length, 2, 'one first draft and one independent critic call');
+  assert.deepEqual(calls.map(call => call.model), [
+    '@cf/openai/gpt-oss-20b',
+    '@cf/zai-org/glm-4.7-flash'
+  ]);
+  assert.match(calls[0].input.messages[0].content, /at least two concrete terms from sourceText/u);
+  assert.match(calls[0].input.messages[0].content, /first-person stance/u);
+  assert.match(calls[0].input.messages[0].content, /contrast or a pointed question/u);
+  assert.equal(result.criticReview.status, 'completed');
+  assert.equal(result.criticReview.verdict, 'pass');
+  assert.equal(result.editorialReview.passed, true);
+});
 
 test('independent critic reviews a high-value first draft and records its separate budget', async () => {
   const repo = repository();
