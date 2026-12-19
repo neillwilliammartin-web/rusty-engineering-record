@@ -132,6 +132,15 @@ function sumEventDetail(events, type, key) {
   }, 0);
 }
 
+function sumResearchProfileDetail(events, key) {
+  const profileEvents = ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'];
+  return events.reduce((total, event) => {
+    if (!profileEvents.includes(event.type)) return total;
+    const value = Number(event.details?.[key] ?? event.details?.summary?.[key] ?? 0);
+    return total + (Number.isFinite(value) && value > 0 ? value : 0);
+  }, 0);
+}
+
 function maxEventDetail(events, type, key) {
   return events.reduce((maximum, event) => {
     if (event.type !== type) return maximum;
@@ -444,6 +453,17 @@ export function buildHeartbeatReport({
       const value = Number(event.details?.initialCommentsDraftFailures ?? event.details?.summary?.initialCommentsDraftFailures ?? 0);
       return total + (Number.isFinite(value) && value > 0 ? value : 0);
     }, 0),
+    initialCommentsFirstPassAccepted: sumResearchProfileDetail(normalizedEvents, 'initialCommentsFirstPassAccepted'),
+    initialCommentsFirstPassFailures: sumResearchProfileDetail(normalizedEvents, 'initialCommentsFirstPassFailures'),
+    initialCommentsRepairedAccepted: sumResearchProfileDetail(normalizedEvents, 'initialCommentsRepairedAccepted'),
+    initialCommentsFirstPassAttempts: sumResearchProfileDetail(normalizedEvents, 'initialCommentsFirstPassAccepted') +
+      sumResearchProfileDetail(normalizedEvents, 'initialCommentsFirstPassFailures'),
+    initialCommentsFirstPassAcceptancePercent: (() => {
+      const accepted = sumResearchProfileDetail(normalizedEvents, 'initialCommentsFirstPassAccepted');
+      const failed = sumResearchProfileDetail(normalizedEvents, 'initialCommentsFirstPassFailures');
+      const attempts = accepted + failed;
+      return attempts > 0 ? Math.round((accepted / attempts) * 1000) / 10 : null;
+    })(),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
     notificationWarnings: Math.max(
@@ -468,6 +488,10 @@ export function buildHeartbeatReport({
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
   if (counts.initialCommentsDraftFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsDraftFailures} initial discussion comment draft(s) were rejected and not published.`);
+  }
+  if (counts.initialCommentsFirstPassFailures > 0) {
+    const attempts = counts.initialCommentsFirstPassAccepted + counts.initialCommentsFirstPassFailures;
+    cleanProblems.push(`${counts.initialCommentsFirstPassFailures} initial discussion draft(s) needed repair after the first pass; first-pass acceptance was ${counts.initialCommentsFirstPassAccepted}/${attempts} (${counts.initialCommentsFirstPassAcceptancePercent}%).`);
   }
   if (counts.heldItems > 0 || status === 'completed-with-holds' || status === 'held' || status === 'paused') {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
@@ -561,6 +585,9 @@ export function buildHeartbeatReport({
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
           initialCommentsDraftFailures: event.details?.initialCommentsDraftFailures ?? summary.initialCommentsDraftFailures ?? 0,
+          initialCommentsFirstPassAccepted: event.details?.initialCommentsFirstPassAccepted ?? summary.initialCommentsFirstPassAccepted ?? 0,
+          initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? 0,
+          initialCommentsRepairedAccepted: event.details?.initialCommentsRepairedAccepted ?? summary.initialCommentsRepairedAccepted ?? 0,
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
           followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
           followPlanning: (event.details?.followPlanning ?? summary.followPlanning) &&
@@ -698,7 +725,8 @@ export function formatHeartbeatReport(report) {
   lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No additional notes.']));
   lines.push('', 'RECORDED COUNTS');
   for (const [label, value] of Object.entries(report.counts ?? {})) {
-    lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${value}`);
+    const displayValue = value === null ? 'not measured' : value;
+    lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${displayValue}`);
   }
   lines.push('', 'DAILY ALLOWANCE');
   const allowanceEntries = Object.entries(report.resourceUsage ?? {}).filter(([name]) => name !== 'aiUsage');
