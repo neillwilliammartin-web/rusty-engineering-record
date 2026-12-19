@@ -1947,10 +1947,10 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Rusty speaks in a recognisable Cockney London voice/iu);
-  assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
+  assert.match(prompts[1], /Rusty uses a dry, cheeky Cockney London voice/iu);
+  assert.match(prompts[1], /thread-specific dry turn only when apt/iu);
   assert.match(prompts[1], /natural East End idiom and rhythm/u);
-  assert.match(prompts[1], /thread-specific dry turn or fair cheeky challenge/iu);
+  assert.match(prompts[1], /thread-specific dry turn only when apt/iu);
 });
 
 
@@ -2273,7 +2273,7 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /recognisable Cockney London voice/u);
+        assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
       }
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
@@ -2354,7 +2354,7 @@ for (const historical of [
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /recognisable Cockney London voice/u);
+        assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
@@ -2417,7 +2417,7 @@ for (const historical of [
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /make the useful point explicit/iu);
     assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
-    assert.match(repairPrompt, /recognisable Cockney London voice/u);
+    assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
     assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
