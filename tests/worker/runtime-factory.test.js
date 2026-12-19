@@ -591,7 +591,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair keeps the current discussion context');
 });
 
-test('live community writer keeps first drafts and its single repair within the 128-token comment cap', async () => {
+test('live community writer keeps first drafts and its single repair within the 256-token comment cap', async () => {
   const aiCalls = [];
   let attempt = 0;
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
@@ -1089,7 +1089,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/u);
+  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/u);
   assert.match(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
   assert.match(firstCommentPrompt, /one precise thread detail/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
@@ -1323,7 +1323,7 @@ test('notification output-limit repair stays within the same concise token cap a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [128, 128], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256, 256], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
