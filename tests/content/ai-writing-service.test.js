@@ -1280,6 +1280,10 @@ for (const scenario of [
     assert.match(repairPrompt, /Repair attempt 1 of 1/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
     assert.match(repairPrompt, /8\/10/iu);
+    if (scenario.purpose === 'notification-reply') {
+      assert.match(repairPrompt, /distinctive noun and verb.*natural first-person stance.*useful consequence/iu);
+      assert.match(repairPrompt, /Let the content set the length/iu);
+    }
     assert.ok(repairPrompt.length + repairInput.messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, scenario.purpose === 'initial-discussion-comment' ? 3 : 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, scenario.purpose === 'initial-discussion-comment' ? 3 : 2);
@@ -1906,6 +1910,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /Reply (?:directly )?to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
   assert.match(inputs[1].messages[0].content, /one concrete comment detail/i);
