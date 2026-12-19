@@ -76,7 +76,7 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     'the production Gemma writing and dedicated verification lanes must be priced above the lower-cost specialist mix');
   assert.ok(budget.safetyReserve > productionBudget.safetyReserve);
   assert.ok(productionBudget.safetyReserve >= 925,
-    'the measured GPT-OSS workload must retain at least 925 neurons for Free-plan headroom');
+    'the production model mix must retain at least 925 neurons for Free-plan headroom');
   assert.equal(productionBudget.workingLimit + productionBudget.safetyReserve, 10_000);
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
@@ -621,7 +621,7 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
-test('full runtime factory uses the configured GPT-OSS scheduled-post model and settles the real D1 repository', async () => {
+test('full runtime factory uses the configured Gemma scheduled-post model and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
