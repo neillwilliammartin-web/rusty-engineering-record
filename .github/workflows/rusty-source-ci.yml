@@ -95,7 +95,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
-              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
+              ".github/workflows/deploy-live-release.yml": {"push"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -192,21 +192,32 @@ jobs:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
-          if set(release_workflow["on"].keys()) != {"workflow_dispatch"}:
-              raise SystemExit("Production release must require explicit manual dispatch and must not deploy on push.")
-          if "workflow_run" in release_workflow["on"]:
-              raise SystemExit("Production promotion must not use a completion-event trigger.")
+          if set(release_workflow["on"].keys()) != {"push"}:
+              raise SystemExit("Production release must start only from the owner-approved release-branch merge.")
+          if "workflow_run" in release_workflow["on"] or "workflow_dispatch" in release_workflow["on"]:
+              raise SystemExit("Production release must not have an unattended or manually dispatched alternate trigger.")
+          release_push = release_workflow["on"]["push"]
+          if release_push.get("branches") != ["rusty-production-release-20261211"]:
+              raise SystemExit("Production release push trigger must be limited to the dedicated release branch.")
+          release_paths = release_push.get("paths", [])
+          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-d1-free-reserve.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
+              if required_path not in release_paths:
+                  raise SystemExit(f"Production release trigger is missing required path rule '{required_path}'.")
+          if any(item.startswith(".github/workflows/") for item in release_paths):
+              raise SystemExit("Workflow-only changes must not trigger a live Worker deployment.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
-          for required_gate in ["github.event_name == 'workflow_dispatch'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
+          for required_gate in ["github.event_name == 'push'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
               if required_gate not in release_condition:
-                  raise SystemExit("Production release is missing its owner-only event authorisation gate.")
-          if "Authorize the release event and verify the exact current release-branch head" not in [step.get("name", "") for step in release_job["steps"]]:
-              raise SystemExit("Production promotion must authorise the owner dispatch and recheck the exact current branch head.")
-          dispatch_inputs = release_workflow["on"]["workflow_dispatch"]["inputs"]
-          for name in ["release_sha", "confirmation"]:
-              if dispatch_inputs.get(name, {}).get("required") != "true" or dispatch_inputs.get(name, {}).get("type") != "string":
-                  raise SystemExit(f"Manual production dispatch must require string input '{name}'.")
+                  raise SystemExit("Production release is missing its owner-only merge-push authorisation gate.")
+          release_steps = release_job["steps"]
+          if "Authorize the owner-merged PR and verify the exact current release-branch head" not in [step.get("name", "") for step in release_steps]:
+              raise SystemExit("Production promotion must verify the owner-merged PR and exact current branch head.")
+          authorisation_step = next(step for step in release_steps if step.get("name", "") == "Authorize the owner-merged PR and verify the exact current release-branch head")
+          authorisation_script = authorisation_step.get("run", "")
+          for required_check in ["commits/$RELEASE_SHA/pulls", ".merge_commit_sha == $sha", ".merged_by.login == $owner", ".base.ref == $branch", "git rev-parse FETCH_HEAD"]:
+              if required_check not in authorisation_script:
+                  raise SystemExit(f"Production merge authorisation is missing check '{required_check}'.")
           release_steps = release_job["steps"]
           release_step_names = [step.get("name", "") for step in release_steps]
           isolated_step = "Require successful isolated runtime validation for this exact candidate"
