@@ -1786,7 +1786,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
     draftAttemptCount: 1,
     draftPromptVersion: 'rusty-final-v2-initial-comment-2026-12-16',
     draftQaAttemptCount: 1,
-    draftQaFeedback: { reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-below-minimum'] },
+    draftQaFeedback: { reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-below-minimum', 'too-many-words', 'not-one-sentence', 'line-break'] },
     summary: 'A queue that repeats work should verify the result before moving on.',
     sourceAuthorId: 'human',
     sourceAuthorName: 'Human',
@@ -1824,6 +1824,10 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
       assert.match(input.writingBrief.instruction, /Previous automated draft QA findings:/);
       assert.match(input.writingBrief.instruction, /cheeky, plain-spoken British phrasing/);
       assert.match(input.writingBrief.instruction, /thread-specific cheeky observation/);
+      assert.match(input.writingBrief.instruction, /4,000-character quality ceiling is a safety bound, not a target/u);
+      assert.match(input.writingBrief.instruction, /Use as many complete sentences and paragraphs as the subject needs/u);
+      assert.match(input.writingBrief.instruction, /Use paragraph breaks when they make a substantive answer easier to read/u);
+      assert.doesNotMatch(input.writingBrief.instruction, /25 words|exactly one complete sentence|single clean paragraph/u);
       return {
         accepted: true,
         text: 'I reckon checking the queue receipt prevents repeat tickets, but the printer still wants overtime.',
