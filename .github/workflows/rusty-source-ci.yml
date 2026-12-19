@@ -165,6 +165,13 @@ jobs:
           proof_step = "Verify exact-commit offline acceptance proof generation"
           if source_step_names.count(proof_step) != 1:
               raise SystemExit("Source CI must validate the exact offline proof generator exactly once.")
+          runtime_proof_step = "Run local Workerd restart and concurrency proof"
+          if source_step_names.count(runtime_proof_step) != 1:
+              raise SystemExit("Source CI must run the local Workerd restart and concurrency proof exactly once.")
+          if source_step_names.index("Run full offline test suite") >= source_step_names.index(runtime_proof_step):
+              raise SystemExit("Local Workerd proof must follow the full offline test suite.")
+          if source_step_names.index(runtime_proof_step) >= source_step_names.index(proof_step):
+              raise SystemExit("Offline acceptance proof generation must follow the local Workerd proof.")
           if source_step_names.index("Run full offline test suite") >= source_step_names.index(proof_step):
               raise SystemExit("Offline proof generation must follow the full offline test suite.")
           attach_proof_step = "Attach exact-SHA offline proof to candidate artifact"
@@ -265,6 +272,10 @@ jobs:
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
         run: npm test
+
+      - name: Run local Workerd restart and concurrency proof
+        if: hashFiles('package-lock.json') != ''
+        run: node scripts/run-isolated-workerd-proof.mjs
 
       - name: Verify exact-commit offline acceptance proof generation
         if: hashFiles('package-lock.json') != ''

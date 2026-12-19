@@ -291,6 +291,65 @@ export default {
         outboundNetwork
       });
     }
+    if (url.pathname === '/lease-concurrency-check') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      const diagnosticRunId = url.searchParams.get('run_id');
+      if (!diagnosticRunId || !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
+        return Response.json({ ok: false, error: 'Invalid concurrency proof parameters' }, { status: 400 });
+      }
+      try {
+        await resetIsolatedRuntimeState(env);
+        const now = new Date().toISOString();
+        const initialState = { activeRun: null, recoveryAlarm: null, nextHeartbeatAt: null, lastRun: null };
+        await env.DB.prepare(`INSERT INTO rusty_runtime_records
+          (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+          .bind('heartbeat_state', 'singleton', now, now, JSON.stringify(initialState)).run();
+        const runtime = testRuntime(env);
+        const attempts = await Promise.all([
+          runtime.repository.acquireHeartbeatLease(diagnosticRunId + '-one', now, 60_000),
+          runtime.repository.acquireHeartbeatLease(diagnosticRunId + '-two', now, 60_000)
+        ]);
+        const winners = attempts.filter(result => result.acquired === true);
+        const blocked = attempts.filter(result => result.acquired !== true);
+        let completed = false;
+        if (winners.length === 1) {
+          await runtime.repository.completeHeartbeat(winners[0].runId, new Date().toISOString(), {
+            status: 'completed', reason: 'isolated-concurrent-lease-proof'
+          }, null);
+          const finalState = await runtime.repository.getHeartbeatState();
+          completed = finalState?.activeRun === null &&
+            finalState?.lastRun?.runId === winners[0].runId &&
+            finalState?.lastRun?.status === 'completed';
+        }
+        const ok = winners.length === 1 && blocked.length === 1 &&
+          blocked[0].reason === 'heartbeat-already-running' && completed;
+        return Response.json({
+          ok,
+          mode: 'isolated-concurrent-heartbeat-lease-proof',
+          simultaneousAttempts: attempts.length,
+          acquiredLeases: winners.length,
+          blockedLeases: blocked.length,
+          blockedReason: blocked[0]?.reason ?? null,
+          winningRunId: winners[0]?.runId ?? null,
+          winningLeaseReleased: completed,
+          publicWritesEnabled: runtime.publicWritesEnabled,
+          externalNetwork: 'blocked-by-test-adapter',
+          externalFetchAttempts: blockedFetchCalls
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error),
+          publicWritesEnabled: false,
+          externalNetwork: 'blocked-by-test-adapter',
+          externalFetchAttempts: blockedFetchCalls
+        }, { status: 500 });
+      }
+    }
+
     if (url.pathname === '/network-self-test') {
       if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
       const now = new Date().toISOString();

@@ -112,6 +112,29 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
   assert.equal(heartbeatPayload.lastRun.status, 'completed');
 });
 
+test('isolated heartbeat lease allows only one of two concurrent contenders', async () => {
+  const env = {
+    DB: createD1(),
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
+  };
+  const url = 'https://isolated.test/lease-concurrency-check?run_id=concurrent-unit-run';
+  const response = await isolatedWorker.fetch(new Request(url, {
+    method: 'POST',
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.simultaneousAttempts, 2);
+  assert.equal(result.acquiredLeases, 1);
+  assert.equal(result.blockedLeases, 1);
+  assert.equal(result.blockedReason, 'heartbeat-already-running');
+  assert.equal(result.winningLeaseReleased, true);
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.externalFetchAttempts, 0);
+});
+
 test('isolated network proof checks one bounded profile read without inbox or research work', async () => {
   const env = {
     DB: createD1(),
