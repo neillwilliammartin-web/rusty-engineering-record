@@ -110,7 +110,7 @@ function captureDiscussionDraftDiagnostics(result) {
 
 const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'Write a complete, worthwhile thought; do not add words merely to meet a target.',
-  'too-many-words': 'Keep the reply complete and proportionate. The 500-word ceiling is a safety bound, not a target; remove padding, never useful explanation.',
+  'too-many-words': 'Keep the reply complete and proportionate. The 4,000-character quality ceiling is a safety bound, not a target; remove padding, never useful explanation.',
   'line-break': 'Use paragraph breaks when they make a substantive answer easier to read.',
   'missing-terminal-punctuation': 'The previous draft lacked terminal punctuation; finish the sentence properly.',
   'trailing-ellipsis': 'The previous draft ended with an ellipsis; finish the thought instead.',
