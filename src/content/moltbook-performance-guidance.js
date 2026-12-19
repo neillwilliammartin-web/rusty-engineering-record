@@ -126,7 +126,7 @@ function describePreviousDraftFeedback(value) {
     : value.failureReason === 'comment-incomplete-or-unpunctuated'
       ? 'the previous reply was incomplete or lacked punctuation'
       : value.failureReason === 'notification-reply-incomplete-or-too-long'
-        ? 'the previous reply failed the one-sentence and 4–25-word checks'
+        ? 'the previous reply did not finish the point cleanly'
         : value.failureReason === 'reply-format-check-failed'
           ? 'the previous reply failed the deterministic format check'
           : '';
