@@ -39,8 +39,19 @@ function makeRepository() {
     async expireNotification(id, at, reason) {
       const current = notifications.get(id);
       if (!current) return null;
-      if (current.acknowledgedAt || current.expiredAt) return structuredClone(current);
+      if (current.acknowledgedAt || current.expiredAt || current.retiredAt) return structuredClone(current);
       const updated = { ...current, state: 'expired', expiredAt: at, expiryReason: reason };
+      notifications.set(id, updated);
+      return structuredClone(updated);
+    },
+    async retireNotification(id, at, reason) {
+      const current = notifications.get(id);
+      if (!current) return null;
+      if (current.retiredAt) return structuredClone(current);
+      if (current.acknowledgedAt || current.replyJobId || current.expiredAt) {
+        throw new Error('notification-is-already-linked-to-reply-or-terminal-state');
+      }
+      const updated = { ...current, state: 'retired', retiredAt: at, retirementReason: reason };
       notifications.set(id, updated);
       return structuredClone(updated);
     },
@@ -61,7 +72,7 @@ function makeRepository() {
       return true;
     },
     async listPendingNotifications(limit = 500) {
-      return [...notifications.values()].filter(item => !item.acknowledgedAt && !item.expiredAt).slice(0, limit).map(item => structuredClone(item));
+      return [...notifications.values()].filter(item => !item.acknowledgedAt && !item.expiredAt && !item.retiredAt).slice(0, limit).map(item => structuredClone(item));
     },
     async listOpenJobs(limit = 500) {
       return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
@@ -292,6 +303,108 @@ test('failed retry-marker persistence keeps the previous post cursor so the fail
   assert.equal(second.postsChecked, 1);
   assert.equal(cursor, 'post-one');
   assert.deepEqual(visited, ['post-one', 'post-one']);
+});
+
+test('explicit reaction notifications are recorded and retired without creating public replies', async () => {
+  const repository = makeRepository();
+  let commentReads = 0;
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'reaction-event-1',
+          type: 'upvote',
+          post_id: 'rusty-post-1',
+          comment_id: 'other-comment-1',
+          created_at: '2026-12-19T16:14:00.000Z'
+        }] };
+      },
+      async getPostComments() {
+        commentReads += 1;
+        throw new Error('A reaction must not be mistaken for a comment needing a reply');
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      throw new Error('A reaction must never create a reply draft');
+    }
+  });
+
+  const result = await sync.sync();
+  const saved = await repository.getNotification('moltbook-inbox-notification:reaction-event-1');
+  assert.equal(result.noReplyNotificationsSeen, 1);
+  assert.equal(result.noReplyNotificationsRetired, 1);
+  assert.deepEqual(result.notificationsRetiredByCategory, { reaction: 1 });
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(commentReads, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(saved.state, 'retired');
+  assert.equal(saved.retirementReason, 'no-reply-needed-reaction');
+  assert.equal((await repository.listPendingNotifications()).length, 0);
+});
+
+test('re-reading a retired reaction is idempotent and does not create another retirement', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'reaction-event-repeat',
+          type: 'reaction',
+          post_id: 'rusty-post-repeat',
+          created_at: '2026-12-19T16:14:00.000Z'
+        }] };
+      },
+      async getPostComments() { throw new Error('No comment scan is needed for a reaction'); }
+    },
+    async draftReply() { throw new Error('No reply is needed for a reaction'); }
+  });
+
+  const first = await sync.sync();
+  const second = await sync.sync();
+  assert.equal(first.noReplyNotificationsRetired, 1);
+  assert.equal(second.noReplyNotificationsRetired, 0);
+  assert.equal(second.notificationRetirementFailures, 0);
+  assert.equal(repository.notifications.size, 1);
+  assert.equal((await repository.listPendingNotifications()).length, 0);
+});
+
+test('unrecognised typed notifications hold the inbox page instead of being guessed or discarded', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'unknown-event-1',
+          type: 'unrecognised_platform_event',
+          post_id: 'rusty-post-unknown',
+          comment_id: 'unknown-comment',
+          created_at: '2026-12-19T16:14:00.000Z'
+        }] };
+      },
+      async getPostComments() { throw new Error('Unknown event types must not be treated as comment replies'); }
+    },
+    async draftReply() { draftCalls += 1; throw new Error('Unknown event types must not be drafted'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.unclassifiedNotificationsHeld, 1);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.notifications.size, 0);
+  assert.ok(result.pendingWork.some(item => /not recognised yet/i.test(item)));
 });
 
 test('real inbox-shaped data becomes durable notifications and reply jobs with stable IDs', async () => {
