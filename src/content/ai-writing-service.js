@@ -1357,7 +1357,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           writingBrief: {
             ...brief,
             ...(!outputLimitedDiscussion ? { draftToRepair: briefText(rejectedDraftText, 80) } : {}),
-            instruction: repairInstruction,
+            instruction: compactNotificationPrompt ? repairInstruction + ' Target 8/10; every editorial category at least one.' : repairInstruction,
             ...((compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
               ? { writingFeedbackRules: repairLessonsForRetry } : {})
           },
