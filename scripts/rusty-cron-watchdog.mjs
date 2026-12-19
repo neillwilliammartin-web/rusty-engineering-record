@@ -31,6 +31,10 @@ export const WATCHDOG_ERRORS = Object.freeze({
   CPU_PERSISTENT_OVERRUN: {
     code: 'RST-WDG-006',
     description: 'Several consecutive Rusty wakes exceeded the Free-plan 10 ms CPU allowance. Cloudflare recorded them as successful, but this repeated overrun needs urgent investigation because future wakes may be terminated.'
+  },
+  SCHEDULE_TIMESTAMP_MISMATCH: {
+    code: 'RST-WDG-007',
+    description: 'Cloudflare returned different scheduled and actual timestamps. The wake is matched only when at least one timestamp is within the bounded slot window; inspect the timestamp evidence before treating it as a missed wake.'
   }
 });
 
@@ -108,17 +112,24 @@ export function buildScheduledInvocationsQuery(accountTag, from, to) {
   return { query };
 }
 
-function sameSlot(event, expectedSlotMs) {
+function matchSlot(event, expectedSlotMs) {
   const scheduledMs = Date.parse(event?.scheduledDatetime ?? '');
-  if (Number.isFinite(scheduledMs)) {
-    return Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
-  }
-  // Some analytics rows omit scheduledDatetime while retaining the actual
-  // invocation time. Use that timestamp only as a bounded fallback; never
-  // turn an unrelated late invocation into evidence for this slot.
   const actualMs = Date.parse(event?.datetime ?? '');
-  return Number.isFinite(actualMs) &&
+  const scheduledMatches = Number.isFinite(scheduledMs) &&
+    Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
+  const actualMatches = Number.isFinite(actualMs) &&
     Math.abs(actualMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
+  return {
+    matches: scheduledMatches || actualMatches,
+    matchedBy: scheduledMatches && actualMatches ? 'scheduled-and-actual' :
+      scheduledMatches ? 'scheduledDatetime' : actualMatches ? 'datetime' : null,
+    disagreement: Number.isFinite(scheduledMs) && Number.isFinite(actualMs) &&
+      scheduledMatches !== actualMatches
+  };
+}
+
+function sameSlot(event, expectedSlotMs) {
+  return matchSlot(event, expectedSlotMs).matches;
 }
 
 function queryFailure(message, details = {}) {
@@ -141,11 +152,11 @@ export function classifyScheduledEvents(events, slots) {
   const warnings = [];
 
   for (const slotMs of slots) {
-    const matching = events.filter(event =>
+    const matching = events.map(event => ({ event, slotMatch: matchSlot(event, slotMs) })).filter(({ event, slotMatch }) =>
       event?.scriptName === RUSTY_WORKER_NAME &&
       event?.cron === RUSTY_CRON &&
       event?.environmentName === RUSTY_ENVIRONMENT &&
-      sameSlot(event, slotMs)
+      slotMatch.matches
     );
 
     const slot = new Date(slotMs).toISOString();
@@ -170,7 +181,7 @@ export function classifyScheduledEvents(events, slots) {
       continue;
     }
 
-    const event = matching[0];
+    const { event, slotMatch } = matching[0];
     const cpuTimeUs = Number(event.cpuTimeUs);
     const hasCpuTime = Number.isFinite(cpuTimeUs) && cpuTimeUs >= 0;
     const cpuTimeMs = hasCpuTime ? Number((cpuTimeUs / 1_000).toFixed(3)) : null;
@@ -180,6 +191,8 @@ export function classifyScheduledEvents(events, slots) {
       status: event.status === 'success' ? 'success' : 'failed',
       scheduledDatetime: event.scheduledDatetime,
       actualDatetime: event.datetime,
+      matchedBy: slotMatch.matchedBy,
+      timestampDisagreement: slotMatch.disagreement,
       invocationStatus: event.status,
       cpuTimeUs: hasCpuTime ? cpuTimeUs : null,
       cpuTimeMs,
@@ -187,6 +200,14 @@ export function classifyScheduledEvents(events, slots) {
       cpuBudgetStatus: !hasCpuTime ? 'unavailable' : cpuOverFreeLimit ? 'above-free-plan-limit' : 'within-free-plan-limit'
     };
     checks.push(check);
+
+    if (slotMatch.disagreement) {
+      warnings.push({
+        ...WATCHDOG_ERRORS.SCHEDULE_TIMESTAMP_MISMATCH,
+        slot,
+        detail: `Scheduled timestamp ${event.scheduledDatetime}; actual timestamp ${event.datetime}; matched by ${slotMatch.matchedBy}.`
+      });
+    }
 
     if (cpuOverFreeLimit) {
       warnings.push({
