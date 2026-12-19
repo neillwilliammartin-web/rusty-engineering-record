@@ -1247,12 +1247,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
       if (retainedWritingFeedbackRules.length && (repairAttempt === 0 || compactNotificationPrompt)) {
-        brief.writingFeedbackRules = retainedWritingFeedbackRules;
+        brief.writingFeedbackRules = compactNotificationPrompt && repairAttempt > 0
+          ? retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 40))
+          : retainedWritingFeedbackRules;
       }
       // Keep discussion repair lessons in their own protected field, separate
       // from the original task instruction. Notification repairs remain compact.
       if (repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)) {
-        brief.writingFeedbackRules = retainedWritingFeedbackRules;
+        brief.writingFeedbackRules = compactNotificationPrompt && repairAttempt > 0
+          ? retainedWritingFeedbackRules.slice(0, 2).map(item => briefText(item, 40))
+          : retainedWritingFeedbackRules;
       }
       if (compactScheduledPostPrompt && Array.isArray(writingBrief?.recentHistory)) {
         brief.recentHistory = selectRecentWritingHistory(writingBrief.recentHistory, 3).map(item => ({
