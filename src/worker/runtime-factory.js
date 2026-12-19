@@ -889,11 +889,11 @@ function actionableWritingLessonReasons(reasons, contentType) {
   });
   const purposeOutputLimits = Object.freeze({
     'scheduled-post': 320,
-    'community-comment': 256,
+    'community-comment': 512,
     'community-comment-repair': 512,
-    'conversation-follow-up': 256,
-    'initial-discussion-comment': 256,
-    'notification-reply': 256,
+    'conversation-follow-up': 512,
+    'initial-discussion-comment': 512,
+    'notification-reply': 512,
     'research-recommendation': 400,
     'research-scout': 120,
     'research-skeptic': 120,
