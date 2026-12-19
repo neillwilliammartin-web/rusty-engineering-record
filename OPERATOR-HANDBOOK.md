@@ -18,7 +18,7 @@ This section supersedes the older 02:07 UTC v295 snapshot and 14:54 UTC interim 
 - Do not run further production D1 diagnostics for the 14:45 heartbeat. Its notification cursor/backlog remains NOT AVAILABLE from the safe independent sources.
 
 ### Current candidate
-- Branch `fix-heartbeat-feed-scan-model-log-20261219` adds feed-scan coverage and scheduled-post model/QA/score summaries. It is reporting-only and candidate-only until exact-head CI, isolated persistence and controlled release pass.
+- PR #867 on branch `fix-heartbeat-feed-scan-model-log-20261219` adds feed-scan coverage and scheduled-post model/QA/score summaries. It is reporting-only and candidate-only until exact-head CI, isolated persistence and controlled release pass. PR #865 was closed as superseded.
 
 ---
 
