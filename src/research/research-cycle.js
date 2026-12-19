@@ -108,6 +108,7 @@ function captureDiscussionDraftDiagnostics(result) {
   };
 }
 
+// Response length and paragraph structure follow the source; 500 words is a safety ceiling, never a target.
 export const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was incomplete; write a complete, worthwhile thought.',
   'too-many-words': 'The previous draft exceeded the 500-word safety ceiling; remove padding but retain every useful detail.',
