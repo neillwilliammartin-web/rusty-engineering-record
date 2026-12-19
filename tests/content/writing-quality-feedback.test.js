@@ -27,7 +27,7 @@ test('shared writing feedback carries specific post lessons into later prompts',
     ] }
   ]);
   assert.equal(rules.length, 4);
-  assert.match(rules[0], /at least 40 characters/u);
+  assert.match(rules[0], /do not pad to meet an arbitrary character target/u);
   assert.match(rules[1], /Remove unsupported factual claims/u);
   assert.match(rules[2], /never force a joke/u);
   assert.match(rules[3], /reflective essays/u);
