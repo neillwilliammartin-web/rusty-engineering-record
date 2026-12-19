@@ -301,6 +301,7 @@ function stripLegacyWritingLengthRules(value) {
   return String(value ?? '').trim()
     .replace(/write (?:exactly )?(?:one|a single) (?:complete )?sentence/giu, 'write a complete response')
     .replace(/(?:one|a single) complete (?:\d+[–-]\d+[- ]word )?sentence/giu, 'a complete response')
+    .replace(/\b\d+[–-]\d+[- ]word sentence\b/giu, 'complete response')
     .replace(/(?:exactly )?one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
     .replace(/(?:no more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\s*\d+\s*words?/giu, '')
     .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '')
