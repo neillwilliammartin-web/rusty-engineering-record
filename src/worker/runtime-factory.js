@@ -876,12 +876,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
   };
 
   const purposeInputLimits = Object.freeze({
-    'scheduled-post': 4_299,
-    'community-comment': 2_500,
+    'scheduled-post': 512_299,
+    'community-comment': 512_500,
     'community-comment-repair': 1_800,
-    'conversation-follow-up': 3_280,
-    'initial-discussion-comment': 2_500,
-    'notification-reply': 1_800,
+    'conversation-follow-up': 512_280,
+    'initial-discussion-comment': 512_500,
+    'notification-reply': 512_800,
     'research-recommendation': 2_048,
     'research-scout': 2_048,
     'research-skeptic': 2_048,
