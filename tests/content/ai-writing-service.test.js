@@ -218,7 +218,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   const repo = repository();
   const prompts = [];
   const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
-  const response = 'I reckon that battery test proves speed, but the phone still needs an all-day run.';
+  const response = 'I reckon that battery test proves speed, but the phone needs a longer run to last all day.';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       prompts.push(input);
@@ -248,7 +248,7 @@ test('a comment gets at most one corrective rewrite after its first draft', asyn
   const outputs = [
     'The battery test ran for twelve minutes, and that is a useful result.',
     'The battery test ran for twelve minutes, and that is a useful result.',
-    'I reckon that battery test proves speed, but the phone still needs an all-day run.'
+    'I reckon that battery test proves speed, but the phone needs a longer run to last all day.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() {
