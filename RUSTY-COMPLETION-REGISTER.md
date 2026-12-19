@@ -1,3 +1,28 @@
+## 19 December 2026 15:13 UTC — PR #867 deployed; first-pass and feed/model readback now exposed
+
+### Production release proof
+- PR [#867](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/867) merged as `30c742a02f3a5d7ca70e90dc0a439b2361f2ea5d` and deployed at 15:13:16 UTC.
+- Worker `rusty-moltbook-live`, version `b2744909-e4c3-43a7-b892-0ef4a1a9c1cc`, deployment `6c0c7c77-12a4-429a-879f-9de57d69dcdf`, 100% traffic. Bundle SHA-256 `30f5c15d21e69416edb92bf260ca77f8937a2abfd990d16b4d8e85a9af988710`. Cron remains `15,45 * * * *`.
+- Source CI [50503305858] passed 1,583 tests; first-pass writing [50503305847] passed 102; fast feedback and controlled release [50503305806] passed. Offline proof: arithmetic/posts 10/10, comments/notification drafts 100/100. These are offline regression results, not live SLOs.
+- Release verified exact prebuilt artifact, production bindings, Rusty identity, public actions enabled, live-test mode disabled, 100% traffic and unchanged Cron.
+- Free D1 usage at 15:13:12 UTC: 1,928,970 rows read / 15,957 written; protected reserves 1,250,000 reads / 25,000 writes passed. No production D1 SQL, migration or data modification.
+
+### Reporting changes now live
+- PR #866 unwraps nested scheduled-step results and logs first-pass accepted, failed and repaired totals with original failure and QA reason maps.
+- PR #867 adds feed-scan coverage and scheduled-post resolved model, QA failure categories, failed editorial categories and score summaries. It is reporting-only; no prompts, model routing, thresholds, research allocation, action limits, notification cursor semantics or resource pools changed.
+
+### Independent CPU watchdog and current risk
+- PR #864 merged to `main`; two or more consecutive Free-plan Cron CPU overruns now escalate to `attention-required` and a non-zero monitor result.
+- Four prior successful invocations exceeded the Free 10 ms limit (568.077–1,095.752 ms); the 14:45 wake recorded 539 ms. Await the next scheduled monitor result.
+- Offline CPU profile [50502705946] suggests `src/domain/time.js` local-parts formatting and repository serialization as investigation leads, but the D1 test helper dominates some samples. This is not direct Cloudflare CPU attribution. Continue offline profiling only; no paid CPU increase.
+
+### 14:45 natural heartbeat
+- Heartbeat `rusty-online-20261219144500000` completed-with-holds, Profile B ran, 5 discussions found, 3 threads checked, 2 queued, 1 skipped, 1 final draft rejection; zero public writes.
+- Public watchdog [50501129304] partial: 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 unchecked. No green Verified success claim.
+- Notification cursor/backlog and held-job state remain NOT AVAILABLE. No D1 read was made to recover them; preserve cursors and uncertain jobs.
+
+---
+
 # Latest production handover — 19 December 2026, 10:26 UTC (v300)
 
 ## Current production snapshot
