@@ -733,6 +733,80 @@ test('persistent thread replies use ordinary-comment budget, not notification re
   assert.equal((await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now())).used, 0);
 });
 
+test('notification daily-cap hold survives a D1 runtime restart and leaves joined discussions runnable', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-19T20:15:00.000Z');
+  const platform = createFakePlatform();
+  const options = { db, limits: limits(), clock, platform };
+  const firstRuntime = createD1HeartbeatRuntime(options);
+
+  for (let index = 0; index < 15; index += 1) {
+    const reservation = await firstRuntime.repository.reserveUsage(
+      'notificationReplies', 1, `prior-notification-${index}`, clock.now()
+    );
+    assert.equal(reservation.ok, true);
+    await firstRuntime.repository.settleUsage(reservation.reservation.id, 1);
+  }
+
+  const firstNotification = createJob({
+    id: 'persisted-cap-notification', idempotencyKey: 'persisted-cap-notification',
+    priority: 3, reason: 'reply to a notification', kind: 'notification-reply',
+    sourceId: 'notification-post-1',
+    payload: { text: 'A complete reply to the first notification.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await firstRuntime.repository.saveJob(firstNotification);
+
+  const first = await firstRuntime.run({ runId: 'persist-cap-first-run', leaseMs: 60000 });
+  assert.equal(first.job.reason, 'resource-exhausted');
+  assert.equal(first.job.state, 'deferred');
+
+  const savedState = await firstRuntime.repository.getHeartbeatState();
+  assert.equal(savedState.notificationReplyDailyLimitHold.snapshot.status, 'exhausted');
+  assert.equal(savedState.notificationReplyDailyLimitHold.snapshot.committed, 15);
+  assert.equal(savedState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
+
+  clock.advanceBy(30 * 60_000);
+  const communityWrites = [];
+  const restartedRuntime = createD1HeartbeatRuntime({
+    ...options,
+    communityActions: {
+      async submit(intent) {
+        communityWrites.push(intent.kind);
+        return { accepted: true, status: 201, remoteId: 'joined-thread-reply' };
+      },
+      async readback() {
+        return { available: true, authoritative: true, visible: true, verified: true };
+      }
+    }
+  });
+  const waitingNotification = createJob({
+    id: 'persisted-cap-backlog-notification', idempotencyKey: 'persisted-cap-backlog-notification',
+    priority: 3, reason: 'reply to an older notification', kind: 'notification-reply',
+    sourceId: 'notification-post-2',
+    payload: { text: 'A complete reply to the next notification.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  const joinedDiscussion = createJob({
+    id: 'persisted-cap-joined-discussion', idempotencyKey: 'persisted-cap-joined-discussion',
+    priority: 2, reason: 'join a relevant discussion', kind: 'thread-participation',
+    sourceId: 'joined-thread-1',
+    payload: { text: 'A specific reply that adds a useful point to this discussion.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await restartedRuntime.repository.saveJob(waitingNotification);
+  await restartedRuntime.repository.saveJob(joinedDiscussion);
+
+  const second = await restartedRuntime.run({ runId: 'persist-cap-after-restart', leaseMs: 60000 });
+  assert.equal(second.job.kind, 'thread-participation');
+  assert.equal(second.job.state, 'completed');
+  assert.deepEqual(communityWrites, ['thread-participation']);
+  assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
+  assert.equal((await restartedRuntime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.resetAt,
+    '2026-12-20T00:00:00.000Z');
+  assert.equal(platform.writes.length, 0);
+});
+
 test('runtime composes the autonomous research cycle with persistent D1 research history', async () => {
   const clock = createFakeClock('2026-12-07T15:00:00.000Z');
   let scans = 0;
