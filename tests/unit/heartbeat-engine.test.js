@@ -1301,7 +1301,7 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     },
     async readback() {
       return {
-        available: true, visible: true, verified: true,
+        available: true, authoritative: true, visible: true, verified: true,
         verificationStatus: 'verified', remoteId: 'remote-thread-1'
       };
     }
