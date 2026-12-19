@@ -1886,7 +1886,7 @@ export async function runHeartbeat(input, ports) {
       }
       draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
         history: draftHistory, createdAt: now, maximumCharacters: MOLTBOOK_POST_BODY_MAX_CHARACTERS,
-        model: generated.model ?? generated.aiWriting?.model ?? generated.responseDiagnostics?.providerModel ?? null,
+        model: generated.model ?? generated.aiWriting?.model ?? null,
         inspirationIds: inspirationContext.inspiration.map(item => item.id),
         researchIds: inspirationContext.research.map(item => item.id),
         responseDiagnostics: generated.responseDiagnostics ?? null
