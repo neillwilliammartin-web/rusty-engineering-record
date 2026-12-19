@@ -123,8 +123,10 @@ function matchSlot(event, expectedSlotMs) {
     matches: scheduledMatches || actualMatches,
     matchedBy: scheduledMatches && actualMatches ? 'scheduled-and-actual' :
       scheduledMatches ? 'scheduledDatetime' : actualMatches ? 'datetime' : null,
+    // A delayed invocation is normal when the scheduled timestamp matches.
+    // Flag only the suspicious case where actual time rescues a mismatched schedule.
     disagreement: Number.isFinite(scheduledMs) && Number.isFinite(actualMs) &&
-      scheduledMatches !== actualMatches
+      !scheduledMatches && actualMatches
   };
 }
 
