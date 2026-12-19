@@ -1032,12 +1032,14 @@ test('verification parses use distinct A/B providers and switch provider for cor
   assert.doesNotMatch(calls[0].prompt, /One controlled correction pass/u);
   assert.doesNotMatch(calls[1].prompt, /One controlled correction pass/u);
   assert.equal(calls[0].model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it',
+  assert.equal(calls[0].model, '@cf/google/gemma-4-26b-a4b-it',
+    'Gemma 4 26B is the first challenge-reading model');
+  assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash',
     'the independent second parse uses the other free provider');
-  assert.equal(calls[2].model, '@cf/google/gemma-4-26b-a4b-it',
+  assert.equal(calls[2].model, '@cf/zai-org/glm-4.7-flash',
     'a corrected first parse switches away from its failed primary provider');
   assert.equal(calls[3].model, '@cf/google/gemma-4-26b-a4b-it',
-    'a retry also uses the other provider');
+    'a corrected second parse switches away from its failed primary provider');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
