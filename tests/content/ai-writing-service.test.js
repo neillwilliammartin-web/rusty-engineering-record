@@ -1807,7 +1807,7 @@ test('comment QA permits at most one bounded repair attempt', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
-    ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
+    ai: { async run() { calls += 1; return { response: 'That sounds useful', usage: { neurons: 8 } }; } },
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
@@ -2639,7 +2639,7 @@ test('a repair reservation failure preserves the first draft and records a safe 
   const writer = createAccountedAiWritingService({
     ai: { async run() {
       modelCalls += 1;
-      return { response: 'Not quite yet.', usage: { neurons: 8 } };
+      return { response: 'Not quite yet', usage: { neurons: 8 } };
     } },
     repository: repo,
     clock,
