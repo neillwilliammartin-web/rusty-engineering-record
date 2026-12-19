@@ -47,3 +47,34 @@ test('confirmed D1 daily row-read exhaustion propagates instead of becoming an o
     caught => caught === error
   );
 });
+
+test('shared daily budget preserves a parent temporary hold from the existing snapshot read', async () => {
+  let parentReads = 0;
+  let communityReads = 0;
+  const retryAt = '2026-12-19T20:30:00.000Z';
+  const result = await getSharedCommentReplyBudget({
+    async getBudgetSnapshot(bucket, now) {
+      parentReads += 1;
+      assert.equal(bucket, 'commentReplyAttempts');
+      assert.equal(now, '2026-12-19T20:15:00.000Z');
+      return {
+        status: 'temporarily-held',
+        reason: 'storage-write-contention',
+        retryAt,
+        committed: 12
+      };
+    },
+    async getCommunityActionBudgetSnapshot() {
+      communityReads += 1;
+      return { buckets: { ordinary_comment: { committed: 3 } } };
+    }
+  }, '2026-12-19T20:15:00.000Z');
+
+  assert.equal(result.ok, true);
+  assert.equal(result.parentStatus, 'temporarily-held');
+  assert.equal(result.parentReason, 'storage-write-contention');
+  assert.equal(result.parentRetryAt, retryAt);
+  assert.equal(result.committed, 15);
+  assert.equal(parentReads, 1, 'parent hold metadata must come from the existing snapshot read');
+  assert.equal(communityReads, 1, 'joined-discussion count must be read only once');
+});
