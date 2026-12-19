@@ -44,7 +44,7 @@ test('D1 returns compact discovery history projections without changing the 2,00
       id: 'candidate-older-' + index, kind: 'discussion-candidate', lane: 'moltbook',
       subjectId: 'older-ai-skipped-' + index, status: 'ai-skipped',
       lastDraftReason: 'writing-quality-rejected', draftQaAttemptCount: 1,
-      createdAt: new Date(now - (3000 + index) * 1000).toISOString()
+      createdAt: new Date(now - (10_000_000 + index) * 1000).toISOString()
     });
   }
 
