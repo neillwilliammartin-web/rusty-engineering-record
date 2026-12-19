@@ -1423,6 +1423,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ? error.stage : 'repair-pipeline',
             pipelineErrorName: safeErrorName(error?.name) ?? 'error',
             pipelineErrorCode: safePipelineErrorCode(error?.code),
+            pipelineErrorDetail: String(error?.message ?? '').slice(0, 160),
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
