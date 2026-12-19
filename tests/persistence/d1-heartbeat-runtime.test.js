@@ -1731,6 +1731,59 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), true);
 });
 
+test('no-reply notification retirement is reported without a public write', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-19T16:15:00.000Z');
+  const platform = createFakePlatform();
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
+  const notificationSync = createMoltbookNotificationSynchronizer({
+    repository: runtime.repository,
+    agentName: 'Rusty',
+    clock,
+    readClient: {
+      async getNotifications() {
+        return {
+          notifications: [{
+            id: 'reaction-event-runtime',
+            type: 'upvote',
+            post_id: 'rusty-post-runtime',
+            created_at: '2026-12-19T16:14:00.000Z'
+          }]
+        };
+      },
+      async getPostComments() {
+        throw new Error('A reaction must not trigger a comment scan');
+      }
+    },
+    async draftReply() {
+      throw new Error('A reaction must not trigger a reply draft');
+    }
+  });
+  runtime.ports.notifications = notificationSync;
+
+  await runtime.run({
+    runId: 'notification-retirement-runtime-run',
+    logicalHeartbeatId: 'logical-notification-retirement',
+    scheduledSlot: '2026-12-19T16:15:00.000Z'
+  });
+
+  const saved = await runtime.repository.getNotification(
+    'moltbook-inbox-notification:reaction-event-runtime'
+  );
+  const events = await runtime.repository.listHeartbeatEvents('logical-notification-retirement');
+  assert.equal(saved.state, 'retired');
+  assert.equal(saved.retirementReason, 'no-reply-needed-reaction');
+  assert.equal(platform.writes.length, 0);
+  assert.equal(events.some(event =>
+    event.type === 'notification-retired' &&
+    event.details?.category === 'reaction' &&
+    /no reply was needed/i.test(event.description)
+  ), true);
+  const inboxEvent = events.find(event => event.type === 'notification-inbox-checked');
+  assert.equal(inboxEvent?.details?.noReplyNotificationsRetired, 1);
+  assert.deepEqual(inboxEvent?.details?.notificationsRetiredByCategory, { reaction: 1 });
+});
+
 test('a visible but unverified notification reply stays held and is not acknowledged', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T17:15:00.000Z');
