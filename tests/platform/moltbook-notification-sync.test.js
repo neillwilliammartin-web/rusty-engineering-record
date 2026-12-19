@@ -3255,5 +3255,5 @@ test('reply notification type hyphens and spaces normalize while targetless even
   assert.equal(result.unclassifiedNotificationsHeld, 0);
   assert.equal(result.postsRemainingInPage, true);
   assert.equal(result.replyJobsCreated, 0);
-  assert.ok(result.pendingWork.some(item => item.includes('without a usable post ID')));
+  assert.ok(result.pendingWork.some(item => item.includes('need their post details checked')));
 });
