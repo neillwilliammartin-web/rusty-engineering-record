@@ -1092,6 +1092,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const recentTextsForQuality = ['comment', 'post'].includes(kind) && Array.isArray(writingBrief?.recentHistory)
       ? selectRecentWritingHistory(writingBrief.recentHistory, 40).map(item => briefText(item?.text, 120)).filter(Boolean)
       : [];
+    const isOptionalWritingContextPlaceholder = item => Object.values(
+      item && typeof item === 'object' ? item : {}
+    ).some(value => typeof value === 'string' && /\bOPTIONAL_[A-Z0-9_]+\b/u.test(value));
     let rawBrief = compactCommunityRepairPrompt ? {
       version: 'moltbook-community-comment-repair-compact-v1',
       kind: 'comment',
@@ -1121,15 +1124,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Choose response length from the exact subject, question and useful contribution. A quick observation can be one line; a technical explanation, proper argument or story may use several complete sentences or paragraphs. Never pad or truncate useful detail.'
       ],
       inspiration: (purpose === 'notification-reply' || sourceText.length > 300 ? [] :
-        (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
+        (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).filter(item => !isOptionalWritingContextPlaceholder(item)).slice(0, 1))
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
       research: (purpose === 'notification-reply' || sourceText.length > 300 ? [] :
-        (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1))
+        (writingBrief?.research ?? writingBrief?.researchContext ?? []).filter(item => !isOptionalWritingContextPlaceholder(item)).slice(0, 1))
         .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
       cockneyVocabulary: (purpose === 'notification-reply' || sourceText.length > 300 ? [] :
-        (writingBrief?.cockneyVocabulary ?? []).slice(0, 1))
+        (writingBrief?.cockneyVocabulary ?? []).filter(item => !isOptionalWritingContextPlaceholder(item)).slice(0, 1))
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
-      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 || sourceText.length > 300 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
+      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 || sourceText.length > 300 ? [] : (writingBrief?.ideaPromptPool ?? []).filter(item => !isOptionalWritingContextPlaceholder(item)).slice(0, 1))
         .map(item => ({
           category: briefText(item.category, 20),
           guidance: 'Use the category only; never reuse the card premise, joke or wording.'
@@ -1511,7 +1514,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
-        ? (purpose === 'notification-reply' || briefLimit <= 1_280)
+        ? briefLimit <= 1_280
           ? {
               purpose,
               instruction: briefText(brief.instruction, 360),
@@ -1534,7 +1537,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             }
           : {
               purpose,
-              instruction: briefText(brief.instruction, 60),
+              instruction: briefText(brief.instruction, 120),
               voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
               inspiration: repairAttempt > 0 ? [] : inspirationItems.slice(0, 1).map(item => ({
