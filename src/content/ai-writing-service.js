@@ -551,14 +551,16 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars && compact.cockneyVocabulary?.length) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && compact.ideaPromptPool?.length) delete compact.ideaPromptPool;
   if (compactNotificationPrompt && maxChars <= 300) {
-    // The compact comment and notification lanes preserve up to three learned
-    // rules and a short style guard; optional garnish yields before thread,
-    // safety or editorial instructions.
+    // Keep the 1,800-character notification lane small while retaining one
+    // relevant research cue, the strongest feedback rules and the ten-comment guard.
     compact.instruction = briefText(source.instruction, 36);
     compact.voice = [];
     compact.rules = [];
     compact.inspiration = [];
-    compact.research = [];
+    compact.research = compactNotificationRepair ? [] : (Array.isArray(compact.research)
+      ? compact.research.slice(0, 1).map(item => ({
+          title: briefText(item.title, 40), summary: briefText(item.summary, 28)
+        })) : []);
     compact.cockneyVocabulary = [];
     compact.ideaPromptPool = [];
     compact.recentHistory = [];
@@ -566,12 +568,12 @@ function fitCompactWritingBrief(value, maxChars, {
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, compactNotificationRepair ? 3 : 5, compactNotificationRepair ? 16 : 24),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, compactNotificationRepair ? 3 : 5, compactNotificationRepair ? 32 : 36),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, compactNotificationRepair ? 2 : 5, compactNotificationRepair ? 20 : 36),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 3 : 6, compactNotificationRepair ? 48 : 64),
-        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 6, 40),
-        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 6, 40)
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 14),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 18),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 18),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36),
+        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 20),
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 20)
       };
     }
   }
@@ -1194,7 +1196,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Compact discussion prompts always preserve source room first. Keep
       // optional brief material bounded on both the first draft and its repairs.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : inputLimit <= 1_800 ? 320 : (repairAttempt > 0 ? 520 : 760)
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : inputLimit <= 1_800 ? 300 : (repairAttempt > 0 ? 520 : 760)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactNotificationPrompt
@@ -1699,7 +1701,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief,
-        inputLimit <= 1_500 ? 220 : inputLimit <= 1_800 ? 320 : purpose === 'notification-reply' && repairAttempt > 0 ? 360 : 520, {
+        inputLimit <= 1_500 ? 220 : inputLimit <= 1_800 ? 300 : purpose === 'notification-reply' && repairAttempt > 0 ? 360 : 520, {
         instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 100 : 220) : inputLimit <= 1_500 ? 72 : 300,
         feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 50 : 80) : inputLimit <= 1_500 ? 56 : 110,
         feedbackItems: purpose === 'notification-reply' ? (repairAttempt > 0 ? 2 : 3) : inputLimit <= 1_500 ? 2 : 3,
