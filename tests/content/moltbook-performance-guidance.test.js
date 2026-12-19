@@ -70,7 +70,7 @@ test('scheduled posts require a comic payoff while serious comments still carry 
 test('scheduled posts favour flexible, natural comic writing rather than a forced one-line checklist', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
-  assert.match(posts, /Choose the post's length and structure from the approved idea/u);
+  assert.match(posts, /Choose the post’s length and structure from the approved idea/u);
   assert.match(posts, /go longer when the idea genuinely needs room/u);
   assert.match(posts, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.match(posts, /Do not bolt on a practical lesson, forced consequence or generic engagement question/u);
