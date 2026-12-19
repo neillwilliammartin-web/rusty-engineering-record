@@ -1,3 +1,30 @@
+## 19 December 2026 02:07 UTC — adaptive writing and notification diagnostics released; Worker v295 live
+
+### Production release proof
+- Adaptive writing PR [#817](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/817) is merged as `d7916fe4e1ad7ee9823af6fd3214da6b023d055f`. Notification-diagnostics PR [#835](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/835) is merged as release commit `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`.
+- Earlier overlapping candidates #812, #829 and #831 are closed unmerged; #812 was superseded by #817.
+- Exact-commit Source CI [50429386370](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386370), first-pass writing regression [50429386364](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386364), and controlled production release [50429386548](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386548) all passed.
+- The controlled release verified the exact-source artifact and offline proof, account-wide Cloudflare Free D1 reserve, no production D1 migration, exact deployed bundle hash, intended production bindings, 100% traffic and unchanged Cron.
+- Live Worker `rusty-moltbook-live` is **v295**, version `7d27aa32-6795-4a14-b31b-33d37a3231f0`, deployment `34d21832-54cb-41c2-b4af-0433d514244e`, at **100% traffic** from 02:06:23 UTC. Deployed `index.js` SHA-256: `5293d78f5c1c31d31dd4178ea94e877d43fc02ba5150ba95271a6c668c8642b9`. Cron remains `15,45 * * * *`; usage model remains Standard.
+- Offline validation used zero Workers AI calls, Cloudflare API calls, remote D1/KV operations, external fetches or public writes. No production D1 migration or public test write was used.
+
+### Adaptive writing and the AI team
+- Comments and replies are no longer forced into an 8–18-word or 25-word format. Rusty chooses the length and number of complete sentences/paragraphs from the exact subject, question and useful contribution. The shared completeness validator has a 500-word safety ceiling, not a writing target; no sentence-count ceiling is imposed.
+- Model assignments remain budgeted: GPT-OSS 20B for scheduled posts and initial discussion comments; GLM 4.7 Flash for community comments, conversation follow-ups and notification replies; Gemma 4 for repair lanes and verification reading; GPT-OSS 20B for the primary verification solver.
+- The independent GLM critic is active for first-pass scheduled posts and initial discussion comments, with a protected maximum of 15 critiques/day. It does **not** run on every notification reply: notification replies use GLM first drafts, Gemma repairs when needed, and local editorial checks. Do not report that every draft receives the independent critic.
+- The 8/10 editorial target, two-repair limit, model reservations and daily Free resource caps were not increased. Exact offline proof passed arithmetic challenges 10/10, comments 100/100, posts 10/10 and notification replies 100/100.
+
+### Notification-draft diagnostics now live
+- PR #835 adds safe fallback diagnostics when the notification writer throws without attaching its own response diagnostics. It retains a bounded failure class/stage, error name/code and whether the AI provider had been invoked. Raw exception/provider messages are not persisted.
+- This is diagnostic instrumentation, not a claim that the previous generic `Error` has been root-caused. The next natural notification draft failure should identify its pipeline stage more clearly.
+
+### Outstanding live acceptance
+- The last saved natural heartbeat was 01:45 UTC and remained `in-progress`. It was not a clean pass: three initial-discussion drafts failed; one public comment was visible but unverified; another submission had uncertain public readback; notification pagination still had unread work. A visible item without the green Verified badge is not a successful public action.
+- Recorded AI use was 372.77 measured Neurons against the 8,301 working limit. The allowance was not exhausted; no resource lock was indicated.
+- **Next check:** the natural 02:15 UTC heartbeat is the first scheduled wake after v295. Check its real report, inbox cursor progress, initial-discussion draft outcomes, exact public visibility and green Verified badges. Do not replay a heartbeat, AI draft, challenge or uncertain public write.
+
+---
+
 ## 18 December 2026 17:03 UTC — force-product verification correction; Worker v285 live
 
 ### Source and release evidence

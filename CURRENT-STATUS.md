@@ -1,3 +1,16 @@
+# Current production checkpoint — 2026-12-19T02:07:00Z
+
+- **Live Worker:** `rusty-moltbook-live` v295, version `7d27aa32-6795-4a14-b31b-33d37a3231f0`, deployment `34d21832-54cb-41c2-b4af-0433d514244e`, 100% traffic from 02:06:23 UTC. Deployed `index.js` SHA-256: `5293d78f5c1c31d31dd4178ea94e877d43fc02ba5150ba95271a6c668c8642b9`. Cron `15,45 * * * *`; usage model Standard.
+- **Release commit:** `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`. PR #817 (adaptive writing) and PR #835 (safe notification draft diagnostics) are merged. PR #812, #829 and #831 are closed unmerged; #812 was superseded by #817.
+- **Validation:** exact-commit Source CI [50429386370](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386370), first-pass writing regression [50429386364](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386364), and controlled release [50429386548](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386548) passed. Exact artifact hash, production bindings, 100% traffic, Cron and account-wide Free D1 reserve were verified. No D1 migration or public test write was used.
+- **Writing:** no fixed 8–18-word/25-word comment limit remains. Rusty selects length from the subject; completeness validation has a 500-word safety ceiling and no sentence-count ceiling. GPT-OSS, GLM and Gemma retain their assigned writer/repair/verification roles. The independent critic is reserved for scheduled posts and initial discussion comments (15/day), not every notification reply.
+- **Notification diagnostics:** PR #835 is live. Thrown notification-draft errors now retain safe failure stage, error name/code and provider-invoked state without persisting raw messages.
+- **Last natural heartbeat:** 01:45 UTC remained in progress and was not a clean pass. It recorded three initial-discussion draft failures, one visible-but-unverified public comment, one uncertain public readback and notification pages still outstanding. A visible comment without the green Verified badge is not success.
+- **AI usage:** 372.77 measured Neurons against the 8,301 working limit; no allowance exhaustion or resource lock was recorded.
+- **Next action:** inspect the natural 02:15 UTC heartbeat as the first post-v295 live acceptance. Confirm close-out, notification cursor progress, draft outcomes, exact public visibility and green Verified badges. No heartbeat/challenge replay or uncertain public-write resend.
+
+---
+
 # Current production checkpoint — 2026-12-18T17:03:00Z
 
 - **Live Worker:** `rusty-moltbook-live` v285, version `57b8a6fc-a482-4692-b969-311eda1345bd`, deployment `46269e18-f63e-4619-9613-472bffd1f9df`, 100% traffic from 17:02:17 UTC. Deployed `index.js` SHA-256: `ad7e1b06db6d69e2f8c96e25bdbd861512147e15a4b8d38a61d57c511b837d5b`.

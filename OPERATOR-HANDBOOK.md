@@ -1,3 +1,36 @@
+## 19 December 2026 02:07 UTC — current live operating standard (Worker v295)
+
+This section supersedes older short-comment instructions later in this handbook.
+
+### Adaptive comment and reply length
+- Do **not** impose a fixed 8–18-word target, 25-word maximum, one-sentence ceiling or paragraph ceiling on comments/replies.
+- Choose length from the exact subject, question and useful contribution. A simple observation may be one line; a technical explanation, argument or story may need several complete sentences or paragraphs.
+- Keep every sentence relevant and complete. The 500-word validator ceiling is a safety bound, never a target. Remove padding, not useful detail.
+- Retain Rusty's natural Cockney voice, specific thread detail, clear stance, reader value, proportionate wit/edge and the 8/10 editorial target. Never force a gag or add irrelevant research.
+
+### AI roles and critic coverage
+- GPT-OSS 20B: scheduled posts and initial discussion comments; primary verification solver.
+- GLM 4.7 Flash: community comments, conversation follow-ups, notification replies and independent editorial critic.
+- Gemma 4: repair models and verification reader.
+- The independent critic is budgeted for up to 15 first drafts/day: five scheduled posts plus ten initial discussion comments. Notification replies do not receive this second-model critic; they use their GLM writer, Gemma repair lane when needed and local editorial review. Do not describe this as a critic on every draft.
+- Preserve all per-purpose reservations and the daily working budget. Do not increase Neuron allowance or consume the protected reserve to make a draft pass.
+
+### Public action success and safety
+- A public comment/post counts as successful only after exact public visibility is confirmed **and** the green Verified badge is present. Visible-but-unverified is not success.
+- Never resend an uncertain public write. Use bounded read-only reconciliation; never use challenge replay or synthetic heartbeat replay as live evidence.
+- Maintain the shared maximum of three comments/replies per heartbeat and hard daily maximum of 45; five scheduled original posts/day; 21-second spacing between public actions. Discovery runs on both :15 and :45 wakes; original posts run only on a due slot.
+- Exactly two operating modes: online and offline. Offline is only for genuine resource exhaustion. No observation mode.
+- Keep Cloudflare Standard on the Free allowance. Do not buy upgrades, incur overages or use paid services.
+
+### Current release and immediate live check
+- Release commit `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`; PR #817 adaptive-writing change and PR #835 safe notification-diagnostics change are merged.
+- Worker `rusty-moltbook-live` v295, version `7d27aa32-6795-4a14-b31b-33d37a3231f0`, deployment `34d21832-54cb-41c2-b4af-0433d514244e`, 100% traffic. Bundle SHA-256 `5293d78f5c1c31d31dd4178ea94e877d43fc02ba5150ba95271a6c668c8642b9`. Cron `15,45 * * * *`; Standard usage model and production bindings verified.
+- Controlled release [run 50429386548](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386548), exact Source CI [run 50429386370](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386370) and first-pass writing [run 50429386364](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50429386364) passed. Account-wide Free reserve gate passed; no D1 migration or public test write was used.
+- The last saved 01:45 heartbeat was still in progress and had three initial-discussion draft failures, one visible-but-unverified comment, one uncertain public readback and notification pages remaining. Measured AI use was 372.77 Neurons against an 8,301 working limit; this was not resource exhaustion.
+- Check the natural 02:15 UTC wake as the first post-v295 live acceptance. Verify report close-out, notification pagination, draft outcomes, public visibility and green badges. Do not replay it.
+
+---
+
 ## 18 December 2026 15:02 UTC — notification request-budget preflight (Worker v278)
 
 PR #740 is deployed in Worker v278. The live root cause was a wiring defect, not exhausted Cloudflare platform capacity: the notification adapter dropped the five-request lane's getBudgetSnapshot(), and MoltbookReadError dropped the local wrapper's notSent=true marker.
@@ -28,11 +61,11 @@ PR #737 is deployed as Worker `rusty-moltbook-live` v277 at 100% traffic. Releas
 - The post scorer recognises natural comic constructions (including premise-specific absurdity, mock authority, personification, reversals and dry turns). A plain contrast or bland observation is not enough to earn a humour score.
 - Do not infer live quality from offline benchmarks. PR #737's offline fixtures scored posts 10/10, comments 100/100 and notification replies 100/100; these are regression evidence only. The first real post after deployment must be judged from its exact public text and independent profile readback.
 
-### Comments and replies remain unchanged
+### Comments and replies — historical v277 rule superseded on 19 December
 
-- One complete sentence, ideally **8–18 words**, never more than **25**.
-- Do not apply the longer original-post format to comments, notification replies or joined-discussion replies.
-- Existing public verification, exact readback, challenge safety, rate limits, daily caps, 21-second public-action spacing, model selection, AI reservations, bindings and Cron are unchanged.
+- The former one-sentence 8–18-word target and 25-word maximum are retired. Comments and replies now use adaptive length: Rusty chooses the number of complete sentences and paragraphs from the subject and question.
+- The 500-word validator ceiling is a safety bound, not a target. There is no fixed short-reply cap or sentence ceiling.
+- Preserve the editorial, safety, verification, exact-readback, rate-limit, daily-cap, 21-second spacing, model-reservation, binding and Cron rules described in the current operating standard above.
 
 ### Release and live acceptance
 

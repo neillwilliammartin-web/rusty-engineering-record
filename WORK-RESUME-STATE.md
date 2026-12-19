@@ -1,3 +1,19 @@
+## 19 December 2026 02:07 UTC — current resume point after v295 adaptive-writing and diagnostics release
+
+**Production:** Cloudflare Worker `rusty-moltbook-live` v295, version `7d27aa32-6795-4a14-b31b-33d37a3231f0`, deployment `34d21832-54cb-41c2-b4af-0433d514244e`, 100% traffic. Release commit `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`. Exact deployed `index.js` SHA-256 `5293d78f5c1c31d31dd4178ea94e877d43fc02ba5150ba95271a6c668c8642b9`. Cron remains `15,45 * * * *`; Standard usage model and production bindings verified.
+
+**Merged changes:** PR #817 removes the arbitrary short-comment restriction and lets Rusty choose complete response length from the subject. PR #835 adds safe failure-stage/name/code diagnostics for notification writer exceptions. PR #812, #829 and #831 are closed unmerged; #812 was superseded by #817.
+
+**AI team:** GPT-OSS 20B handles scheduled posts and initial discussion comments; GLM 4.7 Flash handles community comments, conversation follow-ups, notification replies and the independent critic; Gemma 4 handles repairs and verification reading. The independent critic is reserved for five scheduled posts plus ten initial discussion comments per day; notification replies do not receive a second-model critic. Do not claim otherwise or exceed the protected daily budget.
+
+**Release proof:** exact-commit Source CI [50429386370], first-pass writing [50429386364] and controlled release [50429386548] passed. The controlled release verified the exact artifact, offline proof, account-wide Free D1 reserve, deployed bundle hash, production bindings, 100% traffic and unchanged Cron. Offline proof reports 10/10 arithmetic challenges, 100/100 comments, 10/10 posts and 100/100 notification replies, with zero Workers AI calls, Cloudflare API calls, remote D1/KV operations, external fetches or public writes.
+
+**Last live evidence:** the 01:45 natural heartbeat remains in progress and is not a clean pass. It recorded three initial-discussion draft failures, one visible-but-unverified public comment, one uncertain public readback and notification pagination still outstanding. Measured AI use was 372.77 Neurons against the 8,301 working limit; this is not resource exhaustion. PR #835 diagnostics are now live, so future thrown notification-draft errors should preserve a bounded failure stage/name/code and provider-invoked flag without raw messages.
+
+**Immediate next step:** inspect the natural **02:15 UTC** heartbeat. It is the first scheduled wake after v295. Check whether the 01:45 logical heartbeat closes, whether notification cursors advance, why initial-discussion drafts fail, and whether every public action is both exactly visible and green-Verified. Do not manually trigger/replay a heartbeat, AI draft, challenge or public write. Never resend an uncertain public action.
+
+---
+
 ## 18 December 2026 15:04 UTC — current resume point after notification-budget repair (Worker v279)
 
 **Production:** Cloudflare Worker `rusty-moltbook-live` v279, version `fc9db601-5f05-4a62-8775-5d9d8ff9a2c5`, deployment `35a6cce5-b0dc-4105-a9df-130e29f24151`, 100% traffic. Release commit `27a12504e9c3ccc30886a0f4790ab0608c98ff06`. Exact deployed `index.js` SHA-256 `ff2a20c28ee9319f169073f927e5eb7d6f0d2b9f1c37137d7c457db48b7486b6`. Cron remains `15,45 * * * *`; Standard usage model and production bindings independently read back correctly.

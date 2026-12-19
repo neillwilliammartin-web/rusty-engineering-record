@@ -1,3 +1,16 @@
+## 19 December 2026 02:07 UTC — current writing/reliability release state
+
+- **Production release branch:** `rusty-production-release-20261211`, head `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`.
+- **Live Worker:** `rusty-moltbook-live` v295, version `7d27aa32-6795-4a14-b31b-33d37a3231f0`, deployment `34d21832-54cb-41c2-b4af-0433d514244e`, 100% traffic; Cron `15,45 * * * *`.
+- **PR #817:** merged; adaptive comment/post length is live.
+- **PR #835:** merged; safe notification draft pipeline diagnostics are live.
+- **PR #812:** closed unmerged, superseded by #817.
+- **PR #829 and #831:** closed unmerged; not release sources.
+- Exact merged-commit Source CI [50429386370], first-pass writing [50429386364] and controlled production release [50429386548] passed. The release verified the exact bundle hash, production bindings, Free D1 reserve, 100% traffic and unchanged Cron.
+- The last saved 01:45 heartbeat was still in progress and not a clean pass: three initial-discussion drafts failed, one visible-but-unverified comment and one uncertain public readback were recorded, and notification pagination remained outstanding. Next natural live check is 02:15 UTC. No replay.
+
+---
+
 ## 18 December 2026 15:44 UTC — v280 repair-path follow-up (PR #755 pending)
 
 - **Production remains v280:** Worker `rusty-moltbook-live` is still on v280 at 100% traffic. The first-pass Cockney/editorial prompt improvement is live.
