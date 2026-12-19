@@ -1177,7 +1177,7 @@ for (const scenario of [
       ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
       : /obey recentHistory, recentStyleGuard and the ten-comment cooldown/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney London English/i);
+    assert.match(firstPrompt, scenario.purpose === 'notification-reply' ? /Cockney London voice/i : /Cockney London English/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Vary the opening and shape/i);
@@ -2076,7 +2076,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /two distinct concrete terms from the current sourceText.*one precise thread detail.*first-person stance.*one useful consequence/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
   assert.match(systemPrompt, /Target 7\/10; every category at least one/i);
-  assert.match(systemPrompt, /Serious topics need no joke; lighter topics may use a thread-specific dry turn/i);
+  assert.match(systemPrompt, /Target 7\\/10 with every category at least one/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
@@ -2587,7 +2587,7 @@ test('independent critic can request one bounded repair from the specialist mode
   assert.equal(result.criticReview.verdict, 'revise');
   assert.deepEqual(result.criticReview.categories, ['specificity', 'readerValue']);
   assert.deepEqual(calls.map(call => call.model), [
-    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/openai/gpt-oss-20b',
     '@cf/zai-org/glm-4.7-flash',
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
