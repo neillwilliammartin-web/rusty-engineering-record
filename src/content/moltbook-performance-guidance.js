@@ -161,7 +161,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // Keep the parent comment, recent context and research cue available while
       // allowing the model enough output room for a substantive response.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: Math.max(512, input.maxOutputTokens ?? 512),
+      maxOutputTokens: Math.max(256, input.maxOutputTokens ?? 256),
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
