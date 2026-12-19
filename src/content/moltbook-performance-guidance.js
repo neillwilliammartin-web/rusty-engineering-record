@@ -104,7 +104,7 @@ const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
-  'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
+  'draft-length-out-of-range': 'Choose a complete response length proportionate to the subject; remove padding, not useful reasoning.',
   'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
   'line-break': 'The previous reply contained a line break; write one clean paragraph.',
   'missing-terminal-punctuation': 'The previous reply did not end with punctuation; finish with terminal punctuation.',
