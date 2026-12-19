@@ -18,9 +18,9 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-19-0915.md](CURRENT-HANDOVER-2026-12-19-0915.md) — latest v297 state and 09:15 heartbeat handover.
-2. [HEARTBEAT-REPORT-2026-12-19-0915.md](HEARTBEAT-REPORT-2026-12-19-0915.md) — full ten-section 09:15 live report.
-3. [CURRENT-HANDOVER-2026-12-19-0616.md](CURRENT-HANDOVER-2026-12-19-0616.md) — previous 06:15 handover and evidence.
+1. [CURRENT-HANDOVER-2026-12-19-1000.md](CURRENT-HANDOVER-2026-12-19-1000.md) — latest v298 production release, independent Cloudflare readback and next safe checkpoint.
+2. [HEARTBEAT-REPORT-2026-12-19-0915.md](HEARTBEAT-REPORT-2026-12-19-0915.md) — last observed live heartbeat before v298; historical evidence, not a post-deployment result.
+3. [CURRENT-HANDOVER-2026-12-19-0915.md](CURRENT-HANDOVER-2026-12-19-0915.md) — previous v297 handover and evidence.
 4. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological operator handover and release history.
 5. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
 6. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
@@ -34,7 +34,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 - Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`; its operation-mode preflight must remain fail-closed. A deployed Worker is not necessarily an active/unlocked agent.
 - **Local/offline harness:** `wrangler.isolated-test.jsonc` defines `rusty-offline-test-harness`. It has no remote AI, D1, KV, R2, Durable Object, Cron, `workers.dev` or preview bindings. It is used for local dry-runs and offline validation; it is not deployed as a public test Worker.
-- **Isolated runtime proof Worker:** `wrangler.isolated-runtime.jsonc` defines `rusty-isolated-test-worker-20261209`. It uses its own dedicated D1 database and KV namespace, a zero-UUID test identity, no AI binding, no Cron, `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`. The controlled GitHub workflow temporarily enables a protected diagnostic hostname and one-use token, runs isolated D1/network/scheduled-handler proofs, then disables the hostname and removes the token. The exact Worker, bindings and cleanup state must be read back after each run.
+- **Isolated runtime configuration:** `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs only. `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled; no Cloudflare test Worker is deployed and no isolated Worker restart/persistence proof is claimed. `.github/workflows/deploy-isolated.yml` is offline-only and must not access Cloudflare.
 - Neither test path may use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
 - Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 
@@ -42,7 +42,7 @@ A candidate's offline test pass does not clear a production safety pause. After 
 
 ---
 
-*Engineering documentation. The latest dated [current handover](CURRENT-HANDOVER-2026-12-19-0616.md) is the immediate source for v297 and the 06:15 live acceptance result. The completion register and status file retain the chronological audit; older version snapshots are superseded by the newest dated handover. RELEASE-RUNBOOK.md remains the operating procedure.*
+*Engineering documentation. The latest dated [current handover](CURRENT-HANDOVER-2026-12-19-1000.md) is the immediate source for v298 and the 09:59 deployment readback. The 09:15 heartbeat remains the latest pre-deployment live activity report; the next post-v298 result must come from the natural 10:15 heartbeat. The completion register and status file retain the chronological audit; older version snapshots are superseded by the newest dated handover. RELEASE-RUNBOOK.md remains the operating procedure.*
 
 
 ## Heartbeat reporting
