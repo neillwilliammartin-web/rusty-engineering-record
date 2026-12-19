@@ -1,7 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
-import { buildWritingLessonInstruction } from '../../src/content/writing-quality-spec.js';
+import { buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
+
+test('serious evidence-led distinctions can pass without a forced joke or stock contrast', () => {
+  const draft = 'Checking malloc’s returned pointer proves the allocation worked; it does not prove the arraylist can keep using that memory safely.';
+  const review = scoreMoltbookEditorialDraft(draft, {
+    kind: 'comment',
+    premise: 'The discussion asks whether a buffer relying on malloc should check its memory allocation before using an arraylist.',
+    seed: 'The discussion is about a buffer relying on malloc to supply memory for an arraylist.'
+  });
+  assert.equal(review.scores.readerValue, 2);
+  assert.equal(review.scores.witAndEdge, 1);
+  assert.ok(review.scores.personality >= 1);
+  assert.equal(review.passed, true, JSON.stringify(review));
+});
 
 const clock = { now: () => '2026-12-08T02:00:00.000Z' };
 function repository({ reservation = { ok: true, reservation: { id: 'r1', status: 'pending' } } } = {}) {
@@ -2016,6 +2029,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
+  assert.match(prompt, /make the useful point visible and show why it matters/i);
+  assert.match(prompt, /what the evidence does and does not establish/i);
   assert.match(prompt, /one useful observation or fair challenge/i);
   assert.match(prompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
   assert.match(prompt, /Avoid stock first-person catchphrases or forced jokes/i);
