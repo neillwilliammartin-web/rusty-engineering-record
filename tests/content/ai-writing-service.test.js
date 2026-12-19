@@ -1845,7 +1845,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /direct notification reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a new consequence, counterpoint or pointed question, with a clear first-person stance and contrast/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
