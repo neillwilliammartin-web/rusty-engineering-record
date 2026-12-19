@@ -1307,7 +1307,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -2030,18 +2030,18 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice/i);
-  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
-  assert.match(prompt, /a useful reader consequence/i);
-  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
-  assert.match(prompt, /a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /Use two concrete terms from sourceText when natural/u);
+  assert.match(prompt, /Make one useful point without sounding like a checklist/u);
+  assert.match(prompt, /Use two concrete terms from sourceText when natural/u);
+  assert.match(prompt, /State a clear first-person view/u);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -2106,7 +2106,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
-  assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
+  assert.match(systemPrompt, /Use two concrete terms from sourceText when natural/u);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
@@ -2148,8 +2148,8 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 128);
-  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 64);
+  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 64);
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
