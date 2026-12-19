@@ -920,7 +920,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: input.maxOutputTokens ?? 512,
+      maxOutputTokens: input.maxOutputTokens ?? 256,
       maxInputChars: input.maxInputChars ?? 1_800,
       compactPrompt: true,
       writingBrief: {
