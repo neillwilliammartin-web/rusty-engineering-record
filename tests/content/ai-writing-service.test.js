@@ -2130,7 +2130,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   }
   assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail and two exact source terms/u);
-  assert.match(systemPrompt, /Choose the length and sentence count the thread needs/i);
+  assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /Light topics: thread-specific dry turn or fair cheeky challenge; never force a gag/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
