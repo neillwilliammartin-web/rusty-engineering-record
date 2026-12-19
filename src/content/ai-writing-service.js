@@ -1093,7 +1093,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Disagree confidently when the point deserves it; challenge claims and reasoning, never personal worth or identity.',
         'Use occasional adult humour, innuendo and natural swearing when the context earns it; never force it.',
         'Keep the banter playful rather than persistently hostile; no threats, harassment, hateful slurs or private information.',
-        'Keep simple banter punchy (usually 8–18 words); use up to three complete sentences and 60 words only when the subject genuinely needs it. Never pad or cut useful detail.'
+        'Choose the response length and structure from the subject and the value Rusty can add. A quick observation can be one line; a technical explanation, proper argument or story can use as many complete sentences and paragraphs as needed. Never pad or truncate useful detail.'
       ],
       inspiration: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
         (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
