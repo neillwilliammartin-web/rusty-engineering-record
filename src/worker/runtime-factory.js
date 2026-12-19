@@ -122,22 +122,21 @@ export function createReadbackSubrequestBudgetPools(fetchImpl) {
 
 const AI_FREE_DAILY_LIMIT = 10_000;
 
-// Budget reservations follow Rusty's selected live inference model.
-// Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
-const AI_BUDGET_MODEL = '@cf/openai/gpt-oss-20b';
+// Gemma 4 26B is Rusty's default writing model. Historical GPT-OSS usage
+// remains counted by the durable ledger; it is not selected for new writing.
+const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
-// GPT-OSS is Rusty's preferred high-value drafting and primary verification
-// model. Gemma remains the independent verification reader; GLM remains the
-// separate routine-reply and editorial-critic lane. Every model is budgeted
+// Gemma is Rusty's default model for original posts and first-pass discussion
+// drafts. Other lanes retain explicit specialist assignments; each is budgeted
 // against its own measured reservation below.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  scheduledPosts: '@cf/openai/gpt-oss-20b',
+  scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
   communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
   conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
-  initialDiscussionComments: '@cf/openai/gpt-oss-20b',
+  initialDiscussionComments: '@cf/google/gemma-4-26b-a4b-it',
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
