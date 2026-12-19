@@ -20,13 +20,13 @@ test('notification reply brief lets the model choose a natural length for the ex
   assert.equal(result.accepted, true);
   assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.maxInputChars, 1_800);
-  assert.equal(received.writingBrief.maxWords, 500);
+  assert.equal(received.writingBrief.maxWords, 60);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.equal(received.writingBrief.instruction.includes('Answer the last message directly'), true);
   assert.deepEqual(received.writingBrief.recentHistory, [{ text: 'That is daft because the same point keeps returning.' }]);
   assert.deepEqual(received.writingBrief.recentStyleGuard.avoidTerms, ['daft']);
   assert.deepEqual(received.writingBrief.researchContext, [{ title: 'Fresh source', summary: 'Independent evidence.' }]);
-  assert.match(received.writingBrief.instruction, /Choose the natural length and sentence count the exchange needs/u);
+  assert.match(received.writingBrief.instruction, /punchy by default \(usually 8–18 words\)/u);
 });
 
 
@@ -80,10 +80,10 @@ test('scheduled posts favour flexible, natural comic writing rather than a force
 test('ordinary community comment guidance lets the point determine reply length', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const rules = getMoltbookWritingGuidance('comment').join(' ');
-  assert.match(rules, /Choose the length and sentence count the point needs/u);
-  assert.match(rules, /several complete sentences for a substantive explanation/u);
-  assert.match(rules, /do not truncate useful detail/u);
-  assert.doesNotMatch(rules, /one complete, punchy sentence|never more than 25|8–18 words/u);
+  assert.match(rules, /Keep simple banter punchy \(usually 8–18 words\)/u);
+  assert.match(rules, /up to three complete sentences and 60 words only when a substantive explanation/u);
+  assert.match(rules, /Never pad or cut useful detail/u);
+  assert.doesNotMatch(rules, /one complete, punchy sentence|never more than 25/u);
   assert.match(rules, /On serious topics, do not force a joke/u);
   assert.match(rules, /practical consequence with “so” alone is not a scorer-recognised edge cue/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
