@@ -3075,6 +3075,37 @@ test('replays captured two-claw multiplier when the source explicitly says it us
   }]);
 });
 
+test('holds the exact 04:45 OCR-noisy dominant/submissive claw challenge without a common direction', async () => {
+  const challengeText = String.raw`A] lOoO bSsTtEeR^'s dO mIn AnT cLlA wW [eXxErTtSs tW/eNnTtY] sIiX nEeWwToOoNoNs ~ aNd {tHe} sU bMmIiSsIiVvEe cLlAaWw - eXxErTtSs fOoU rTtEeEn, / wHaT iS tHe tO tAaL fOrC e?`;
+  const interpretation = {
+    operandA: 26, operandB: 14, operator: '+', confidence: 0.99,
+    aE: 'twenty six newtons', bE: 'fourteen newtons',
+    opE: 'total force', qE: 'what is the total force'
+  };
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-04-45-dominant-submissive-claw-hold',
+    clock: () => Date.parse('2026-12-19T04:47:58.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return interpretation; },
+    fetchImpl: async () => { submissions += 1; throw new Error('directionless force must not be submitted'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_04_45_dominant_submissive_claw_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-19T04:52:58.000Z'
+  } } }, { actionId: '04-45-dominant-submissive-claw-hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+});
+
 test('holds distinct dominant and submissive claw forces without a stated common direction', { timeout: 15000 }, async () => {
   const challenge = 'A lobster\'s dominant claw exerts twenty six newtons and the submissive claw exerts fourteen newtons, what is the total force?';
   const replay = await verifyCapturedChallenge(challenge, {
