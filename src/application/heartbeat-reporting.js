@@ -1,7 +1,7 @@
 const STATUS_TEXT = Object.freeze({
   'in-progress': 'Rusty is still working. This heartbeat is not finished yet.',
   completed: 'Rusty finished this heartbeat.',
-  'completed-with-holds': 'Rusty finished the available work, but one or more items are on hold and still need checking.',
+  'completed-with-holds': 'Rusty finished the available work, but held work remains. This heartbeat is a FAIL, not a PASS.',
   paused: 'This heartbeat step is held for checking; Rusty remains online.',
   held: 'Rusty stopped this heartbeat safely because something needs checking.',
   failed: 'This heartbeat failed. Do not treat it as successful.',
@@ -440,7 +440,9 @@ export function buildHeartbeatReport({
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
-    heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
+    heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held' ||
+      event.details?.held === true || event.details?.status === 'held' || event.details?.state === 'held' ||
+      event.details?.jobState === 'held' || event.details?.job?.state === 'held'),
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
@@ -452,6 +454,9 @@ export function buildHeartbeatReport({
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
   if (counts.initialCommentsDraftFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsDraftFailures} initial discussion comment draft(s) were rejected and not published.`);
+  }
+  if (counts.heldItems > 0 || status === 'completed-with-holds' || status === 'held') {
+    cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
   const resourceLock = status === 'allowance-exhausted' ? {
@@ -468,6 +473,7 @@ export function buildHeartbeatReport({
   // Keep both rejection counters visible in the report, but fail only on runtime,
   // resource, verification, or public-readback failures.
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
+    status === 'completed-with-holds' || status === 'held' || counts.heldItems > 0 ||
     counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
