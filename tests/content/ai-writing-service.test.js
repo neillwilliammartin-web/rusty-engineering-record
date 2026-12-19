@@ -259,12 +259,14 @@ test('a comment gets at most one corrective rewrite after its first draft', asyn
   let calls = 0;
   const outputs = [
     'The battery test ran for twelve minutes, and that is a useful result.',
-    'The battery test ran for twelve minutes, and that is a useful result.',
-    'I reckon that battery test proves speed, but the phone needs a longer run to last all day.'
+    'I reckon that battery test proves speed, but'
   ];
   const writer = createAccountedAiWritingService({
-    ai: { async run() {
+    ai: { async run(model) {
       calls += 1;
+      if (model === '@cf/zai-org/glm-4.7-flash') {
+        return { response: '{"verdict":"revise","categories":["specificity","witAndEdge"]}', usage: { neurons: 4 } };
+      }
       return { response: outputs.shift(), usage: { neurons: 10 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
@@ -1862,11 +1864,11 @@ test('comment QA permits at most one bounded repair attempt', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
-    ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
+    ai: { async run() { calls += 1; return { response: 'That sounds useful, but', usage: { neurons: 8 } }; } },
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3, 'writer, independent critic and one repair call');
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
 });
@@ -1895,7 +1897,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 512);
+  assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /comment’s distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence/i);
