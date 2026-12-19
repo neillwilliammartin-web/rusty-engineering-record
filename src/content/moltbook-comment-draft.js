@@ -42,6 +42,14 @@ export function countMoltbookCommentWords(value) {
   return (String(value ?? '').match(WORD_PATTERN) ?? []).length;
 }
 
+/** Reserve extra generation room only when the source genuinely calls for long-form writing. */
+export function selectMoltbookCommentOutputTokens({ subject = '', context = '', sourceText = '' } = {}) {
+  const source = String(sourceText ?? '');
+  const combined = `${subject} ${context} ${source}`;
+  const longFormCue = /\\b(?:technical|architecture|mechanism|step[- ]by[- ]step|walk me through|in detail|detailed explanation|compare|comparison|trade[- ]offs?|pros and cons|argument|story|analysis|debug|troubleshoot|design decision|long-form|several paragraphs)\\b/iu;
+  return source.length >= 280 || longFormCue.test(combined) ? 512 : 256;
+}
+
 export function inspectMoltbookCommentDraft(value) {
   const text = String(value ?? '').trim();
   const wordCount = countMoltbookCommentWords(text);
