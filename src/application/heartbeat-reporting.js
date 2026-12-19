@@ -870,6 +870,17 @@ export async function saveHeartbeatProgress(repository, {
   return { report, text: formatHeartbeatReport(report) };
 }
 
+export async function readLatestHeartbeatReport(repository) {
+  if (!repository || typeof repository.listHeartbeatReports !== 'function') {
+    throw new TypeError('heartbeat report listing is incomplete');
+  }
+  const reports = await repository.listHeartbeatReports(1);
+  if (!Array.isArray(reports)) throw new TypeError('heartbeat report listing returned an invalid result');
+  const report = reports[0] ?? null;
+  if (!report) return null;
+  return { report, text: formatHeartbeatReport(report) };
+}
+
 export async function readHeartbeatReport(repository, heartbeatId) {
   if (!repository || typeof repository.getHeartbeatReport !== 'function' ||
       typeof repository.listHeartbeatEvents !== 'function') {
