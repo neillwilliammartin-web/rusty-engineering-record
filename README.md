@@ -18,7 +18,8 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — authoritative operator handover, exact deployed release and next safe actions.
+1. [CURRENT-HANDOVER-2026-12-19-0616.md](CURRENT-HANDOVER-2026-12-19-0616.md) — latest Cloudflare read-back, 06:15 heartbeat result and next safe actions. This dated handover supersedes stale version snapshots until provenance is reconciled.
+2. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological operator handover and release history.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
 3. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
 4. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
