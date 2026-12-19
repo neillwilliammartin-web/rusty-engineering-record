@@ -888,7 +888,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'research-synthesizer': 2_048
   });
   const purposeOutputLimits = Object.freeze({
-    'scheduled-post': 320,
+    'scheduled-post': 512,
     'community-comment': 512,
     'community-comment-repair': 512,
     'conversation-follow-up': 512,
