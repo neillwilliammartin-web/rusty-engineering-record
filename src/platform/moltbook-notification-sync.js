@@ -3,6 +3,7 @@ import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
+import { ideaCards } from '../content/idea-cards.js';
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
 
 const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
@@ -844,17 +845,17 @@ export function createMoltbookNotificationSynchronizer({
         try {
           const [history, research] = await Promise.all([
             repository.listResearchRecords({ kind: 'creative-use', limit: 40 }),
-            repository.listResearchRecords({ kind: 'rss-item', limit: 12 })
+            repository.listResearchRecords({ limit: 28 })
           ]);
           const context = buildInspirationContext({
             now: checkedAt,
             history: Array.isArray(history) ? history : [],
             research: Array.isArray(research) ? research : [],
-            ideaCards: [],
+            ideaCards,
             maxInspiration: 1,
             maxResearch: 1,
             maxVocabulary: 2,
-            maxIdeaPromptPool: 0,
+            maxIdeaPromptPool: 1,
             vocabularySeed: 'notification-reply'
           });
           notificationWritingContext = {
