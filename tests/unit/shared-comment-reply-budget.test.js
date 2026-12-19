@@ -14,7 +14,10 @@ test('shared daily count adds joined discussions to ordinary comments and notifi
     }
   };
   const result = await getSharedCommentReplyBudget(storage, '2026-12-14T17:15:00.000Z');
-  assert.deepEqual(result, { ok: true, committed: 31, limit: 45, remaining: 14 });
+  assert.deepEqual(result, {
+    ok: true, committed: 31, sharedCommitted: 1, joinedCommitted: 30,
+    limit: 45, remaining: 14
+  });
 });
 
 test('shared daily count fails closed when either durable allowance cannot be read', async () => {
