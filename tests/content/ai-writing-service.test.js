@@ -1212,7 +1212,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
       assert.match(firstPrompt, /useful reader consequence/i);
-      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+      assert.match(firstPrompt, /natural contrast, fair challenge or pointed question/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1270,15 +1270,15 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /Avoid because\/which-means explanations/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /useful reader consequence|useful consequence for the reader/i);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /stock “I do not buy”/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
 });
@@ -1997,23 +1997,23 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
-  assert.match(prompt, /include one precise thread detail.*at least one exact concrete word from sourceText.*first-person stance.*useful reader consequence/i);
+  assert.match(prompt, /two distinct concrete terms from the current sourceText.*one precise thread detail.*first-person stance.*one useful consequence/i);
   assert.match(prompt, /a useful reader consequence/i);
-  assert.match(prompt, /include one precise thread detail.*at least one exact concrete word from sourceText.*first-person stance.*useful reader consequence/i);
-  assert.match(prompt, /a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /two distinct concrete terms from the current sourceText.*one precise thread detail.*first-person stance.*one useful consequence/i);
+  assert.match(prompt, /first-person stance.*one useful consequence/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /useful reader consequence|useful consequence for the reader/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /useful reader consequence|useful consequence for the reader/i);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
+  assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 7\/10; every category at least one/i);
   assert.match(prompt, /Choose the response length and structure from the exact thread/i);
@@ -2073,7 +2073,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/i);
-  assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
+  assert.match(systemPrompt, /two distinct concrete terms from the current sourceText.*one precise thread detail.*first-person stance.*one useful consequence/i);
   assert.match(systemPrompt, /Choose the response length and structure from the exact thread/i);
   assert.match(systemPrompt, /Target 7\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
@@ -2587,7 +2587,7 @@ test('independent critic can request one bounded repair from the specialist mode
   assert.equal(result.criticReview.verdict, 'revise');
   assert.deepEqual(result.criticReview.categories, ['specificity', 'readerValue']);
   assert.deepEqual(calls.map(call => call.model), [
-    '@cf/openai/gpt-oss-20b',
+    '@cf/google/gemma-4-26b-a4b-it',
     '@cf/zai-org/glm-4.7-flash',
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
@@ -2716,7 +2716,7 @@ test('independent critic reviews a weak first discussion draft before local reje
     clock,
     enforceEditorialScore: true,
     modelsByPurpose: {
-      'initial-discussion-comment': '@cf/openai/gpt-oss-20b',
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
       'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
       'writing-critic': '@cf/zai-org/glm-4.7-flash'
     }
@@ -2739,7 +2739,7 @@ test('independent critic reviews a weak first discussion draft before local reje
   assert.equal(result.criticReview.verdict, 'revise');
   assert.equal(result.repairAttempts, 1);
   assert.deepEqual(calls.map(call => call.model), [
-    '@cf/openai/gpt-oss-20b',
+    '@cf/google/gemma-4-26b-a4b-it',
     '@cf/zai-org/glm-4.7-flash',
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
@@ -2855,7 +2855,7 @@ test('compact initial-discussion draft passes at 7/10 without unnecessary repair
     clock,
     enforceEditorialScore: true,
     modelsByPurpose: {
-      'initial-discussion-comment': '@cf/openai/gpt-oss-20b',
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
       'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
     }
   });
@@ -2887,7 +2887,7 @@ test('compact initial-discussion draft passes at 7/10 without unnecessary repair
   assert.equal(result.repairAttempts, 0, 'the 7/10 threshold should not force a repair for this usable first draft');
   assert.equal(result.firstAttemptFailure ?? null, null);
   assert.equal(calls.length, 1, 'a usable first draft should pass without an unnecessary repair');
-  assert.deepEqual(calls[0].model, '@cf/openai/gpt-oss-20b');
+  assert.deepEqual(calls[0].model, '@cf/google/gemma-4-26b-a4b-it');
   const firstPayload = JSON.parse(calls[0].input.messages[1].content);
   assert.ok(firstPayload.sourceText.includes('malloc') && firstPayload.sourceText.includes('arraylist'),
     'the first draft must retain the source details that its repair will need');
