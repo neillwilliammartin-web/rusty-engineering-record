@@ -1203,7 +1203,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? Math.min(300, Math.max(250, Math.floor((inputLimit - 1_600) * 0.16)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
-        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? (repairAttempt > 0 ? 120 : 60) : 400) :
+        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 120 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
               repairAttempt > 0 ? 260 : 72,
@@ -1512,7 +1512,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactScheduledPostPrompt && briefLimit <= 2_000
           ? {
               kind: 'post',
-              instruction: safeSourceContext(compactBriefSource.instruction, 60),
+              instruction: safeSourceContext(compactBriefSource.instruction, 120),
               subject: safeSourceContext(compactBriefSource.subject, 70),
               sourceText: safeSourceContext(compactBriefSource.sourceText, 90),
               rules: [],
