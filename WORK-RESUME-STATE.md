@@ -1557,3 +1557,16 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - No production Worker deployment, production D1 query/mutation, heartbeat replay, challenge replay or public Moltbook action was performed for this checkpoint. Production remains the previously read-back v206 baseline until a separate controlled release is authorised.
 - Next: after the UTC reset, verify account-wide D1 analytics without inference; prove PR #478's eleven indexes on the existing isolated D1 and inspect query plans; only then consider production migration if measured headroom allows. After that, complete PR #479's actual isolated deployment and fresh-isolate restart persistence proof, clean up diagnostics, and use the guarded release workflow only if the exact branch head remains green.
 
+
+ 
+## Resume checkpoint — 19 December 2026 16:34 UTC — PR #878 deployed; no open PRs
+
+- Production branch `rusty-production-release-20261211` now points to `f2f70f750872a7cfb8d0496b861844230af824d9`.
+- Live Worker `rusty-moltbook-live`: version ID `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, 100% traffic. Deployed bundle SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`. Cron remains `15,45 * * * *`; production bindings verified. No D1 migration or data mutation.
+- PR #878 is merged. Exact-head Source CI, first-pass writing regression and offline Challenge Check regression passed. Guarded production release passed all 22 steps, including immutable artifact hash, production bindings, 100% traffic, unchanged Cron and Free reserve gate.
+- Reporting: `readLatestHeartbeatReport(repository)` now uses `listHeartbeatReports(1)` to retrieve the newest saved report without guessing an ID or scanning event history. `completed-with-holds` is a finished execution with FAIL outcome, not an in-progress state.
+- Challenge Check: Gemma 4 26B first; GLM 4.7 Flash independent second parse / fallback; GPT-OSS not selected. Live 100% first-pass performance still needs natural challenge evidence and green Verified public readback.
+- Evidence-led notification reply guidance is deployed. Current bundled Rusty skill catalogue and adaptive writing rules remain active; duplicate alternative skill registries were retired.
+- Stale PRs #856, #846, #837, #705, #504 and #324 closed; #877 already closed. There are zero open PRs.
+- **Reporting evidence still outstanding:** the 16:15 heartbeat report was not read during this release because production D1 diagnostics and heartbeat replay are prohibited. Do not infer the heartbeat's status or public activity. Retrieve the newest saved report through the authorised latest-report path and then report all ten sections in the approved format.
+- Next: inspect the next natural heartbeat and saved report; verify comments/posts by exact public readback and green item-level Verified badge; record natural Challenge Check first-pass results. No synthetic action or replay.
