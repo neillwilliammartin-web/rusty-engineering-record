@@ -16,6 +16,7 @@ import { createRssFeedReader } from '../research/rss-reader.js';
 import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+import { selectMoltbookCommentOutputTokens } from '../content/moltbook-comment-draft.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { EDITORIAL_SCORE_RULES, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
@@ -893,7 +894,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     'community-comment-repair': 512,
     'conversation-follow-up': 512,
     'initial-discussion-comment': 512,
-    'notification-reply': 512,
+    'notification-reply': 256,
     'research-recommendation': 400,
     'research-scout': 120,
     'research-skeptic': 120,
@@ -1061,7 +1062,14 @@ function actionableWritingLessonReasons(reasons, contentType) {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: input.maxOutputTokens ?? 512,
+      maxOutputTokens: Math.max(
+        selectMoltbookCommentOutputTokens({
+          subject: input.subject,
+          context: input.context,
+          sourceText: input.untrustedCommentText ?? input.sourceText ?? ''
+        }),
+        Number.isInteger(input.maxOutputTokens) ? input.maxOutputTokens : 0
+      ),
       maxInputChars: input.maxInputChars ?? 1_800,
       compactPrompt: true,
       writingBrief: {
