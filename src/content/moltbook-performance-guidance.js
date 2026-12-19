@@ -25,9 +25,9 @@ const sharedRules = Object.freeze([
 
 const notificationReplyRules = Object.freeze([
   ...sharedRules,
-  'Notification replies must be one complete sentence of 4–25 words; prefer 8–20 words on the first attempt.',
+  'Notification replies may be one sharp sentence or several complete sentences; choose the length and detail the actual exchange needs.',
   'First-pass acceptance checklist: respond to the exact point, add one useful observation or fair challenge, sound naturally like Rusty, and finish the thought completely. Silently repair the sentence before returning it if the final word is a dangling connector or preposition (including “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”).',
-  'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
+  'A format repair must fix the identified defect without shortening or flattening a substantive reply.',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
   'On light or neutral topics, use one natural British personality marker and one clear dry comic turn or fair cheeky challenge tied to a concrete thread detail; on serious topics, stay useful and plain without forcing humour. Never force Cockney or copy stock examples.',
   'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
@@ -59,7 +59,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
-    'Usually write 20–60 words across 1–3 sentences. A sharper 8–19-word one-liner is welcome; never pad to hit a target.',
+    'Usually write 20–60 words across 1–3 sentences, but go longer when the idea genuinely needs room; a sharper one-liner is welcome when it lands better. Never pad to hit a target.',
     'Choose a natural form: observation, opinion, short story, mini-rant, list, mock review or comic scene. Sound like Rusty talking, not delivering a campaign slogan.',
     'Use the approved premise or seed as the starting point and include a distinctive detail naturally; do not mechanically cram in two details or repeat the seed.',
     'Build one clear comic idea to a specific payoff: a surprising turn, absurd comparison, dry observation, status reversal, self-own or cheeky opinion. Generic “as if” comparisons, formal complaints and “on strike” wording are weak shortcuts, not punchlines. Let the humour emerge; do not force a canned phrase or exact formula.',
@@ -71,8 +71,8 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   commentRules: Object.freeze([
     ...sharedRules,
-    'Write one complete, punchy sentence, ideally 8–18 words and never more than 25. If the point needs an essay, skip or make one sharper point.',
-    'First-pass acceptance checklist: include one precise thread detail and at least two concrete source terms on longer threads, one useful point, and a clear first-person stance plus a natural contrast or pointed question so the source-relevance and editorial checks agree. Light/neutral topics need a thread-specific dry turn or fair challenge; serious/technical topics need a clear stance plus contrast or a pointed question. A practical “so” consequence alone does not count as wit/edge. Do not open with I reckon/I think/I do not buy; put the stance after the thread detail. Never force a gag; skip if no worthwhile line fits.',
+    'Choose the length and sentence count the point needs: a sharp one-liner for simple banter, several complete sentences for a substantive explanation, argument or story. Never pad, but do not truncate useful detail.',
+    'First-pass acceptance checklist: include one exact thread detail, one useful point and a natural Rusty stance plus a scorer-recognised edge cue. For initial discussion comments, use at least two concrete source terms, a clear first-person view and a natural contrast or pointed question so the independent relevance and editorial checks agree. Light/neutral topics need a thread-specific dry turn or fair challenge; serious/technical topics need a clear stance plus contrast or a pointed question. A practical “so” consequence alone does not count as wit/edge. Do not open with I reckon/I think/I do not buy; put the stance after the thread detail. Never force a gag; skip if no worthwhile line fits.',
     'Finish the complete thought. Never end on a dangling connector or preposition such as “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”; check the final word before returning.',
     'On light/neutral topics, prefer a cheeky observation, dry punchline or fair challenge tied to the thread; on serious/technical topics, stay human and useful without a gag, but use a clear stance plus contrast or a pointed question to supply wit/edge.',
     'For technical threads, use jargon only when the discussion genuinely needs it; explain necessary details in plain English and do not turn every comment into a technical lesson.',
@@ -100,8 +100,8 @@ export function getMoltbookWritingGuidance(kind = 'post') {
 
 const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
-  'too-many-words': 'Keep the community comment to one complete sentence of no more than 25 words; aim for 8–18 and remove any padding.',
-  'not-one-sentence': 'Rewrite as exactly one complete sentence; do not add a second sentence or paragraph.',
+  'too-many-words': 'Stay within the hard 500-word platform safety ceiling, but choose the natural length and sentence count the point needs; remove padding, not useful explanation.',
+  'not-one-sentence': 'Use complete sentences and a natural paragraph shape; keep all useful detail while correcting the identified defect.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
@@ -126,7 +126,7 @@ function describePreviousDraftFeedback(value) {
     : value.failureReason === 'comment-incomplete-or-unpunctuated'
       ? 'the previous reply was incomplete or lacked punctuation'
       : value.failureReason === 'notification-reply-incomplete-or-too-long'
-        ? 'the previous reply failed the one-sentence and 4–25-word checks'
+        ? 'the previous reply failed its completion or punctuation checks'
         : value.failureReason === 'reply-format-check-failed'
           ? 'the previous reply failed the deterministic format check'
           : '';
@@ -158,11 +158,11 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
-      // A one-sentence reply does not need a 12k-character prompt. Keep enough
+      // Keep the notification prompt bounded while preserving room for the actual reply and useful context.
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 256),
+      maxOutputTokens: input.maxOutputTokens ?? 256,
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
@@ -172,14 +172,14 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
         recentHistory,
         recentStyleGuard,
-        maxWords: sourceBrief.maxWords ?? 25,
-        preferredWords: retrying ? '6–14 words' : (sourceBrief.preferredWords ?? '8–20 words'),
+        maxWords: sourceBrief.maxWords ?? 500,
+        preferredWords: sourceBrief.preferredWords ?? 'length determined by the subject',
         instruction: [
           defaultInstruction,
           sourceInstruction,
           retrying
-            ? 'This is one format-repair attempt. Write exactly one complete 6–14-word sentence, end with punctuation, and do not add a preamble, label, quote or second sentence.'
-            : 'Write exactly one complete 4–25-word sentence, preferably 8–20 words; end with punctuation and do not add a preamble, label, quote or second sentence.',
+            ? 'This is one format-repair attempt. Correct the identified defect, preserve the original point and all useful detail, choose the natural length and sentence count, and finish complete thoughts with punctuation.'
+            : 'Choose the natural length and sentence count the exchange needs; a simple comeback can be one line, while a substantive reply may need several sentences. Finish complete thoughts with punctuation; no padding or preamble.',
           'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
           previousFeedbackInstruction
         ].filter(Boolean).join(' ')
