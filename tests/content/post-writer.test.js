@@ -11,11 +11,24 @@ test('builds a finished, self-contained Rusty post from an approved idea card', 
   const result = buildPostDraft(card, { createdAt: '2026-12-07T19:00:00.000Z' });
   assert.equal(result.status, 'ready');
   assert.equal(result.cardId, card.id);
-  assert.ok(result.text.length >= 80 && result.text.length <= 500);
+  assert.ok(result.text.length >= 80 && result.text.length <= 40_000);
   assert.equal(result.text, result.text.trim());
   assert.ok(result.text.toLowerCase().includes(card.seed.toLowerCase()));
   assert.ok(result.text.toLowerCase().includes(card.premise.toLowerCase()));
   assert.equal(validatePostDraft(result).valid, true);
+});
+
+test('accepts long-form post bodies beyond the old 500-character local cap but respects Moltbook limits', () => {
+  const draft = buildPostDraft(ideaCards[0]);
+  const longText = Array.from({ length: 60 }, () => 'A useful detail belongs in a developed post.').join(' ');
+  const longHash = createHash('sha256').update(longText).digest('hex');
+  const accepted = validatePostDraft({ ...draft, text: longText, contentHash: longHash });
+  assert.equal(accepted.errors.includes('post is too long'), false);
+
+  const tooLong = 'A'.repeat(40_001) + '.';
+  const tooLongHash = createHash('sha256').update(tooLong).digest('hex');
+  const rejected = validatePostDraft({ ...draft, text: tooLong, contentHash: tooLongHash });
+  assert.equal(rejected.errors.includes('post is too long'), true);
 });
 
 test('rejects an AI post that ends mid-quote even when its content hash matches', () => {
@@ -94,7 +107,7 @@ test('some post patterns use a specific participation hook rather than a generic
   const drafts = Array.from({ length: 80 }, (_, index) => buildPostDraft({ ...card, id: `${card.id}-hook-${index}` }));
   const withQuestion = drafts.find((draft) => draft.status === 'ready' && draft.text.includes('?'));
   assert.ok(withQuestion, 'the pattern bank should offer a question-led ending');
-  assert.ok(withQuestion.text.length <= 500);
+  assert.ok(withQuestion.text.length <= 40_000);
   assert.equal(validatePostDraft(withQuestion).valid, true);
 });
 
