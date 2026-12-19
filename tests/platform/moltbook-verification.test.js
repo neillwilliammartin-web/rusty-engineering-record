@@ -1700,10 +1700,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Conflicts or unclear cues hold.'));
  assert.ok(prompt.includes('Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.'));
  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Two-claw CAPTCHA rule:'));
+ assert.ok(prompt.includes('Exception: two claws each explicitly exert'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Two-claw CAPTCHA rule:'));
+ assert.ok(prompt.includes('Exception: two claws each explicitly exert'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
  assert.ok(prompt.includes('Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.'));
@@ -1732,7 +1732,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Two-claw CAPTCHA rule:'));
+ assert.ok(prompt.includes('Exception: two claws each explicitly exert'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
  assert.ok(prompt.includes('Add/subtract matching dimensions only. Multiply units only for a requested product.'));
