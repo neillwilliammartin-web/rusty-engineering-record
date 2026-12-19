@@ -156,7 +156,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       ? sourceBrief.instruction.trim()
         .replace(/write (?:one|a single) complete sentence/giu, 'write a complete response')
         .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
-        .replace(/(?:no more than|maximum of)\s*\\d+\s*words/giu, '')
+        .replace(/(?:no more than|maximum of)\s*\d+\s*words/giu, '')
         .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '')
       : '';
     const defaultInstruction = retrying
