@@ -102,11 +102,11 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createTestRuntime({}), /D1 binding DB is required/);
 });
 
-test('notification editorial-score feedback matches the 8/10 threshold', () => {
+test('notification editorial-score feedback matches the 7/10 threshold', () => {
   const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
   assert.equal(rules.length, 1);
-  assert.ok(rules.some(rule => rule.includes('8/10')));
-  assert.equal(rules[0].includes('8/10'), true);
+  assert.ok(rules.some(rule => rule.includes('7/10')));
+  assert.equal(rules[0].includes('7/10'), true);
 });
 
 test('runtime builder requires the Moltbook key and account identity', () => {
@@ -257,7 +257,7 @@ test('notification reply repair translates editorial rejection reasons into acti
   ]);
   assert.equal(rules.length, 7);
   assert.match(rules[0], /thread-specific dry twist|pointed contrast/u);
-  assert.match(rules[1], /aim for 8\/10/u);
+  assert.match(rules[1], /aim for 7\/10/u);
   assert.match(rules[2], /genuinely new angle/u);
   assert.match(rules[3], /one concrete detail/u);
   assert.match(rules[4], /natural cheeky/u);
@@ -853,7 +853,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, strengthen the natural comic payoff and tie it to the approved premise/);
   assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
-  assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
+  assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 7\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
