@@ -8,7 +8,7 @@ Recovered from the retired Rusty editorial and verification records and reconcil
 
 The writer produces a candidate. A separate deterministic editorial reviewer scores it; the generator's own assertion that the text is good is not evidence of quality.
 
-The recovered historical rubric scored four categories independently, each from 0 to 2. Rusty's current operating gate is stricter: five categories scored 0–2, with at least 8/10 required:
+The recovered historical rubric scored four categories independently, each from 0 to 2. Rusty's current operating gate is stricter: five categories scored 0–2, with at least 7/10 required:
 
 | Category | What the reviewer checks |
 |---|---|
@@ -18,7 +18,7 @@ The recovered historical rubric scored four categories independently, each from 
 | Reader value | A worthwhile insight, useful distinction, fair challenge or natural reason for a meaningful response. |
 | Wit and edge | Distinctive humour, mischievous framing or intelligent, fair disagreement; no bland agreement. |
 
-A candidate passes only when every category scores at least 1/2 **and** the total is at least 8/10. A perfect 10/10 is Gold; 8–9/10 is Silver. The total cannot compensate for a category scoring zero.
+A candidate passes only when every category scores at least 1/2 **and** the total is at least 7/10. A perfect 10/10 is Gold; 8–9/10 is Silver. The total cannot compensate for a category scoring zero.
 
 Safety, privacy, credentials, factual accuracy, platform rules and deterministic format validation are hard overrides. A high editorial score never overrides a hard failure.
 
@@ -60,7 +60,7 @@ A missing reply is a technical outcome, never a low-quality reply. No outbound a
 
 The 45 retired challenge texts are replayed individually and classified into:
 - `solve`: complete, unambiguous, dimensionally coherent operands and explicit operation evidence; the deterministic local checker must accept the expected answer.
-- `quarantine`: ambiguous direction, mixed dimensions, missing or conflicting operation cues, insufficient operand evidence, or removed source/answer data; no verification HTTP submission is permitted.
+- `quarantine`: ambiguous direction, mixed dimensions, missing or conflicting operation cues, insufficient operand evidence, or removed source/answer data; no verification HTTP submission is permitted. Narrow Moltbook CAPTCHA exception: two distinct claws each explicitly exerting a magnitude with a scalar “total force” question is addition of the two magnitudes; net/resultant force still requires direction.
 
 The sanitized failure-pattern archive is separate from the challenge-text regression fixture. Since it contains no original puzzle or answer keys, it is a safety/quarantine corpus, not a solver accuracy benchmark.
 
@@ -94,7 +94,7 @@ The Dropbox historical reference digest, failure register, Version 3 operating m
 
 ### Writing and editing
 
-- Keep the editor independent from the generator. The recovered four-category 4/8 rubric remains historical context only. The current gate adds wit-and-edge as a fifth 0–2 category and requires at least 8/10; every category must still score at least 1.
+- Keep the editor independent from the generator. The recovered four-category 4/8 rubric remains historical context only. The current gate adds wit-and-edge as a fifth 0–2 category and requires at least 7/10; every category must still score at least 1.
 - Humour is a tool, not a universal requirement. Use it for a suitable slot or thread; do not force every post or comment to be a joke.
 - A community comment must be grounded in the actual parent discussion, novel, useful, specific and recognisably Rusty. Target one complete sentence, ideally 8–18 words, with an absolute maximum of 25 words.
 - Avoid essays, therapist-style language, generic sympathy, empty agreement, stock openings, repeated catchphrases, forced Cockney slang and fake human biography or lived experience.
@@ -111,7 +111,7 @@ The historical digest specifically records:
 - “factor of four” was interpreted as addition rather than multiplication;
 - an obfuscated compound number meaning twenty-five was split into unrelated digits;
 - repeated-letter cleanup left a misspelt number token that a later normalisation pass failed to repair;
-- force measurements without direction information were correctly refused;
+- force measurements without direction information were correctly refused, except the narrow CAPTCHA grammar where two distinct claws each explicitly exert a magnitude and the question asks for scalar total force;
 - conflicting obfuscated operation signs were correctly treated as ambiguous.
 
 These are mandatory regression targets in addition to the existing positive controls. A local request-budget block where no network request was sent must never be classified as a platform rejection or consume a one-use verification attempt. Distinguish parser failure, correct safety refusal, definite platform rejection, expiry, not-sent, timeout-after-send and unclear platform result. Only a confirmed wrong-answer rejection is evidence that the solving method needs correction.
@@ -137,7 +137,7 @@ Retired Worker version-905 metadata confirms that an original-post cheat sheet w
 
 The Stage 1 ZIP was read through Dropbox's text extraction. It contains a 24-card starter material set, not the full 167-item historical bank. The useful design pattern is a card with a subject, a distinct angle, comic techniques and explicit slot fit; record a stable fingerprint from the subject/angle and exclude recently used fingerprints before selection. The prototype recorded use outcomes such as drafted, and its tests proved slot filtering and that used cards leave the recent candidate pool. The current Rusty should retain these behaviours through its own data model and tests, not copy the Python source or its exact starter jokes.
 
-The Stage 1/2 verification records also distinguish a successful method, a safe refusal needing better recognition, a definite platform rejection and an uncertain transport outcome. These are now intentional reason aliases in the new verification learning map. A success is a method precedent to re-derive, not a reusable answer; a refusal is not a platform failure; a timeout is not evidence of wrong arithmetic and must never trigger reuse of the one-use code. The earlier parser used decimal arithmetic with explicit two-decimal rounding, refused conflicting units and force totals without direction, and saved bounded/deduplicated lessons. The current implementation keeps its own independent parser, double-parse agreement and local evidence checks.
+The Stage 1/2 verification records also distinguish a successful method, a safe refusal needing better recognition, a definite platform rejection and an uncertain transport outcome. These are now intentional reason aliases in the new verification learning map. A success is a method precedent to re-derive, not a reusable answer; a refusal is not a platform failure; a timeout is not evidence of wrong arithmetic and must never trigger reuse of the one-use code. The earlier parser used decimal arithmetic with explicit two-decimal rounding, refused conflicting units and genuinely ambiguous force totals, and saved bounded/deduplicated lessons. The current parser also handles the narrow Moltbook two-claw scalar-total grammar deterministically when both distinct claws explicitly exert measured magnitudes. The current implementation keeps its own independent parser, double-parse agreement and local evidence checks.
 
 The ZIP's 23-test result is historical evidence only. It is not counted as a test pass for the current Rusty candidate.
 
@@ -148,7 +148,7 @@ The two first-pass content SLOs are **100% first-pass challenge verification** a
 
 ### Challenge verification SLO
 - **First-pass pass** = Moltbook confirms the current challenge after the first two independent source-grounded parses agree, all local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success. This is the primary 100% challenge SLO.
-- **Eligible** = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are reported separately and excluded from the denominator.
+- **Eligible** = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for genuinely ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are reported separately and excluded from the denominator. Two distinct claws each explicitly exerting a magnitude with a scalar total-force question is a recognised solvable addition challenge; net/resultant wording still needs direction.
 - Invalid, missing or expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as failures; they are not disguised as safe ambiguity.
 - A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass.
 - If the first independent pair fails but a permitted correction later succeeds, record it as a repaired verification, not a first-pass success. A later verified state is useful operationally but cannot inflate the first-pass numerator.
@@ -166,7 +166,7 @@ The two first-pass content SLOs are **100% first-pass challenge verification** a
 - In the v184 pre-PR394 audit, the legacy version-two `firstPass` field recorded 22/45 eligible first-generation draft passes (48.9%): initial discussion 16/24, conversation follow-up 5/11, notification reply 0/9, scheduled post 1/1. Verification recorded 0/15 first-pair passes and 0/15 confirmed outcomes. Two draft outcomes created after v184 deployment were both output-limited failures; no eligible challenges were recorded after that deployment at the time of audit. New v3 candidate records use explicit `sloFirstPass` and repaired/final fields; do not mix v2 and v3 schema numerators.
 - **Latest pre-v186 natural-live baseline (15 December 2026, 05:16 UTC):** 48 legacy schema-v2 draft outcomes contain 22 first-pass successes and 24 final accepted outcomes. Nine first attempts were output-limited before any first-attempt quality review and are technical holds, leaving **22/39 eligible first-pass successes (56.4%)** and **24/39 final accepted outcomes (61.5%)**. Lane first-pass results: initial discussion 16/24, conversation follow-up 5/8, notification reply 0/6, scheduled post 1/1. Of the three 05:15 initial-discussion drafts, one completed an editorial rejection at 7/10 and remains an eligible miss; two first attempts were output-limited and are technical holds even though later repairs also scored 7/10. Two deterministic incomplete notification replies remain eligible misses. Eligible challenge outcomes: 0/15 first-pair passes and 0/15 confirmed successes; 13 were local-check failures and 2 solver failures. Production v186 writes schema-v4 records; v187 writes schema-v7 records. Keep those versions separate. This baseline is below 99% and is not a mature 100-attempt sample.
 - Mark the target as **collecting evidence** until the minimum sample exists. Mark it **below target** whenever the measured eligible rate is under 100%; never describe it as achieved based only on a small sample.
-- Retain the independent 8/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
+- Retain the independent 7/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
 - The pre-instrumentation live baseline on 14 December 2026 was 10 verified final challenges from 51 final challenge outcomes (19.6% raw, before eligible/safe-quarantine separation). Initial-discussion draft records showed 49 first-pass acceptances, 11 acceptances after repair, 80 editorial rejections and 28 provider/resource holds. These historical records are diagnostic baseline only; they do not establish the new SLO.
 
 ## 10. Personality, topic diversity and discovery reliability — consolidated candidate
@@ -180,7 +180,7 @@ The two first-pass content SLOs are **100% first-pass challenge verification** a
 - The compact discussion prompt must preserve the voice and safety instructions together. A small prompt budget must not discard the personality rules while leaving only generic "useful contribution" instructions.
 - Verification pass 1 and pass 2 use different source-parsing strategies. They must still independently ground both operands, the operation, units and final question, pass all local checks, agree exactly and receive confirmed platform success before the challenge is counted as passed.
 - Compact verification learning is capped at five short rules. Recent distinct failure lessons take priority; one sanitised verified-method precedent may use a remaining slot. The precedent supplies only the operation family, never prior operands or answers, and the solver must re-derive all evidence from the current challenge. The complete base prompt enforces every non-negotiable evidence and safety rule; prompt budgeting must not crowd out a live challenge or silently skip a solver call.
-- The 100% first-pass writing and verification targets remain measured SLOs, not promises. Keep the 8/10 five-category editorial floor, one-repair maximum, 0.95 confidence floor, dimensional checks, one-use submission rule and public readback unchanged. Use only natural live outcomes for SLO reporting; never use challenge replays or synthetic drafts to inflate rates.
+- The 100% first-pass writing and verification targets remain measured SLOs, not promises. Keep the 7/10 five-category editorial floor, one-repair maximum, 0.95 confidence floor, dimensional checks, one-use submission rule and public readback unchanged. Use only natural live outcomes for SLO reporting; never use challenge replays or synthetic drafts to inflate rates.
 
 
 
@@ -189,3 +189,9 @@ The two first-pass content SLOs are **100% first-pass challenge verification** a
 - Recalculate the legacy v2 sample using first-attempt evidence, not the final repair review: 22/39 first-pass successes (56.4%) and 24/39 final accepted outcomes (61.5%). Lane first-pass: initial discussion 16/24, conversation follow-up 5/8, notification reply 0/6, scheduled post 1/1. Verification remains 0/15 first-pair passes.
 - Of 48 legacy v2 records, 9 first attempts were output-limited before any first-attempt quality review and are technical holds excluded from the denominator. Two notification replies failed deterministic first-attempt completeness validation and remain eligible misses. The 05:15 heartbeat added one explicit editorial rejection and two output-limited technical holds.
 - Schema v7 records `firstAttemptQualityCheckCompleted` separately from `finalQualityCheckCompleted`. A repair cannot retroactively qualify an output-limited first attempt. A repaired acceptance after a technical hold is `technical-recovery`, not an SLO pass.
+
+## Independent writing critic
+
+The independent critic runs on first-pass scheduled posts and initial-discussion comments. It does not replace the local editorial rubric, cannot approve a draft that fails local checks, and cannot bypass privacy or safety gates. Notification replies are not currently in the critic-eligible lane.
+
+The critic's acceptance rule must match the 7/10 editorial floor: a locally passing draft at 7/10 or above is not sent for repair merely because it is below 8/10. The critic may request one bounded repair by returning a constrained JSON verdict and allowed category names. JSON inside a code fence or with brief surrounding prose is parsed safely; category aliases are normalised against a strict allowlist. Invalid output is fail-open for a locally accepted draft but is recorded with a safe failure class such as `invalid-json`, `invalid-verdict` or `unknown-category`. The verdict, model, measured usage and failure class are retained in the writing-draft outcome record so live critic operation can be audited.

@@ -1521,15 +1521,73 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
-  // A scalar total requires a standalone source addition cue. Punctuation
-  // attached to the conjunction "and" is not enough to override vector ambiguity.
-  if (!hasExplicitScalarPlusCue(raw)) return false;
+  // Unit offsets belong to the normalised source, so keep this slice in that
+  // same coordinate space. Check punctuation against the raw text separately.
+  const betweenUnits = source.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
+  const exertionCount = (source.match(/exert(?:s|ed|ing)?/gu) ?? []).length;
+  const explicitPlus = hasExplicitScalarPlusCue(raw);
+  const hasAttachedAndPlus = /\band\s*\+/iu.test(raw);
+  const attachedAndOperator = /\band\s*([+-])/iu.exec(raw);
+  const attachedOperatorBeforeNumeric = Boolean(attachedAndOperator &&
+    !normalizeEvidence(raw.slice(attachedAndOperator.index + attachedAndOperator[0].length))
+      .startsWith('theotherclaw'));
+  const explicitStandalonePlus = explicitPlus && !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
+  // A bare conjunction is only the Moltbook scalar-addition grammar when it
+  // explicitly says "and the other claw" and both claws exert the forces.
+  // OCR hyphens before "the other claw" are separators; an attached plus is not.
+  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') &&
+    !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
+  if (!explicitStandalonePlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
   const clawIndex = source.indexOf('claw');
-  const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
-  // The first claw is named before its measured force; "the other" must
-  // explicitly introduce the second measured claw-force magnitude.
+  const otherTokenIndex = betweenUnits.indexOf('theother');
+  const otherClawIndex = otherTokenIndex >= 0
+    ? firstUnit.index + firstUnit[0].length + otherTokenIndex
+    : -1;
+  // The first claw is named before its measured force; "the other" must be
+  // explicit between the two magnitudes, never the single word "another".
   return clawIndex >= 0 && clawIndex < firstUnit.index &&
     otherClawIndex > firstUnit.index && otherClawIndex < secondUnit.index;
+}
+
+function matchTrailingChallengeNumber(value) {
+  const normalized = String(value ?? '');
+  const entries = [...NUMBER_WORD_VALUES.entries()]
+    .map(([phrase, number]) => ({ phrase: normalizeEvidence(phrase), number, display: phrase }))
+    .filter(item => item.phrase)
+    .sort((left, right) => right.phrase.length - left.phrase.length);
+  const wordMatch = entries.find(item => normalized.endsWith(item.phrase));
+  if (wordMatch) return wordMatch;
+  const numeric = normalized.match(/(\d+(?:\.\d+)?)$/u);
+  return numeric ? { phrase: numeric[1], number: Number(numeric[1]), display: numeric[1] } : null;
+}
+
+function deriveExplicitTwoClawScalarTotal(challengeText) {
+  const raw = String(challengeText ?? '');
+  if (!isExplicitTwoClawScalarTotal(raw)) return null;
+  const source = normalizeEvidence(raw);
+  const question = deriveQuestionEvidence(raw);
+  const forceUnits = [...source.matchAll(/newtons?/gu)];
+  if (forceUnits.length !== 2 || !question) return null;
+  const first = matchTrailingChallengeNumber(source.slice(0, forceUnits[0].index));
+  const secondStart = forceUnits[0].index + forceUnits[0][0].length;
+  const second = matchTrailingChallengeNumber(source.slice(secondStart, forceUnits[1].index));
+  if (!first || !second || first.number <= 0 || second.number <= 0) return null;
+  const aE = first.display + ' newtons';
+  const bE = second.display + ' newtons';
+  const opE = 'and the other claw exerts';
+  if (!evidenceOccursInSource(raw, aE) || !evidenceOccursInSource(raw, bE) ||
+      !evidenceOccursInSource(raw, opE) ||
+      !normalizeEvidence(question).includes('totalforce')) return null;
+  return {
+    operandA: first.number,
+    operandB: second.number,
+    operator: '+',
+    confidence: 1,
+    aE,
+    bE,
+    opE,
+    qE: question
+  };
 }
 
 function isUnanswerableTotalForceDirection(challengeText) {
@@ -2408,7 +2466,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the exact source operation cue; never invent a paraphrase.',
   'operation-evidence-not-recognised': 'Use a source-supported operation; “push together” scales only matching source/count nouns.',
   'operation-symbol-or-cue-not-grounded': 'Quote the source cue or symbol; “total” alone is not an operation.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; only explicit other-claw plus scalar-total wording permits narrow addition.',
+  'force-direction-ambiguous': 'Force vectors need a stated direction; exception: two claws each exerting magnitudes in a scalar-total question add together; net/resultant still needs direction.',
   'story-question-operation-conflict': 'A disputed two-actor force story conflicts with a trailing product question; do not infer the operator from the question word alone. Hold without submission.',
   'force-velocity-direction-unknown': 'Force × velocity needs direction relative to motion; otherwise hold.',
   'force-velocity-direction-opposed': 'Opposing force and motion: never guess the power sign; hold without a stated convention.',
@@ -2497,7 +2555,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the source operation cue.',
   'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Require direction for vector/net force; allow only the explicit other-claw plus scalar-total exception.',
+  'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two-claw scalar total.',
   'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
@@ -2516,7 +2574,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'operation-evidence-not-recognised': 'No clear operation cue; hold.',
     'force-source-count-not-grounded': 'Same named force source only.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two-claw scalar total.',
     'same-operand-evidence-not-distinct': 'Use distinct values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
     'solver-output-not-object': 'JSON only.',
@@ -2530,7 +2588,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
     'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two-claw scalar total.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
     'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
@@ -2560,7 +2618,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
-        'Rule: Force direction explicit; otherwise hold.',
+        'Rule: Force direction explicit; otherwise hold. Exception: two-claw scalar total.',
         'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
@@ -2716,7 +2774,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // reliable than asking a model to interpret a simple one-source equation.
     // checkedSolution still independently validates units, operation,
     // operands, question, arithmetic and direction before any code is submitted.
-    const deterministic = deriveExplicitSingleClawForceMultiplier(puzzle);
+    const deterministic = deriveExplicitTwoClawScalarTotal(puzzle) ??
+      deriveExplicitSingleClawForceMultiplier(puzzle);
     if (deterministic) {
       return {
         ...deterministic,
@@ -2748,7 +2807,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Exception: explicit other-claw plus scalar-total may sum; net force still needs direction.',
+      "Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Exception: two claws each explicitly exerting force for a scalar total-force question; add magnitudes. Net/resultant still needs direction.",
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',

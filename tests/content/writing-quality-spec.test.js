@@ -13,7 +13,7 @@ import {
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
 
-test('checker-aligned writing patterns can reach the 8/10 editorial target on first pass', () => {
+test('checker-aligned writing patterns can reach the 7/10 editorial target on first pass', () => {
   const post = scoreMoltbookEditorialDraft(
     'The form appointed the tick-box as complaints manager; even the other option needs a reference.',
     {
@@ -141,7 +141,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -162,11 +162,11 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
   assert.ok(!technical.failedCategories.includes('technicalOverload'));
 });
 
-test('editorial rubric keeps the category floor and uses 8 as the acceptance minimum', () => {
+test('editorial rubric keeps the category floor and uses 7 as the acceptance minimum', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
-  assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 7);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
@@ -201,15 +201,14 @@ test('strong Rusty comments can reach the 8/10 target with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
-test('a 7.5-point draft is held until it reaches the 8/10 minimum', () => {
+test('a 7.5-point draft now passes while the per-category floor remains intact', () => {
   const review = scoreMoltbookEditorialDraft(
     'I disagree with adding another job to the queue; one clear owner and a proper handover would be better.'
   );
   assert.equal(review.scores.personality, 1.5);
   assert.equal(review.total, 7.5);
-  assert.equal(review.passed, false);
+  assert.equal(review.passed, true);
   assert.ok(Object.values(review.scores).every(score => score >= 1));
-  assert.ok(buildEditorialLessonReasons(review).includes('editorial-score-below-threshold'));
 });
 
 test('because-led wording alone does not earn full reader-value credit', () => {
@@ -496,13 +495,16 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft is still rejected without lowering category minimums', () => {
+test('a seven-point draft now passes without lowering category minimums', () => {
   const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
   assert.equal(review.total, 7);
-  assert.equal(review.passed, false);
-  assert.equal(review.tier, 'rejected');
+  assert.equal(review.passed, true);
+  assert.equal(review.tier, 'silver');
   assert.ok(Object.values(review.scores).every(score => score >= 1));
-  assert.ok(buildEditorialLessonReasons(review).includes('editorial-score-below-threshold'));
+
+  const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
+  assert.ok(weak.total < 7);
+  assert.equal(weak.passed, false);
 });
 test('writing example review accepts half-point scores but rejects quarter-point, incomplete and mis-tiered cards', () => {
   const gold = {

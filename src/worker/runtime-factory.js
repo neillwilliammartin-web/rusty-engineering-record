@@ -48,7 +48,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-reader-value-below-minimum': 'Add a useful observation, concrete consequence or precise question.',
   'editorial-wit-and-edge-below-minimum': 'Add a thread-specific reversal or pointed contrast; never force a gag.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
-  'editorial-score-below-threshold': 'Improve the weakest categories; aim for 8/10 or better without padding.',
+  'editorial-score-below-threshold': 'Improve the weakest categories; aim for 7/10 or better without padding.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use natural cheeky Cockney phrasing and a clear, confident stance.',

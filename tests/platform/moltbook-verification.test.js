@@ -415,29 +415,37 @@ test('preflights a noisy total-force challenge with no direction before any mode
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
-test('preflights a one-unit total-force question with two exertion clauses and no direction', async () => {
-  const challengeText = 'A lobster dominant claw eXxErTtSs twenty six newtons and the submissive claw eXxErTtSs fourteen; what is the tO tAaL fOrC e?';
+test('accepts the Moltbook scalar-total grammar when both distinct claws explicitly exert magnitudes', async () => {
+  const challengeText = 'A lobster claw eXxErTtSs twenty six newtons and the other claw eXxErTtSs fourteen newtons; what is the tO tAaL fOrC e?';
+  const interpretation = {
+    operandA: 26, operandB: 14, operator: '+', confidence: 1,
+    aE: 'twenty six newtons', bE: 'fourteen newtons',
+    opE: 'and the other claw exerts', qE: 'what is the total force?'
+  };
   let solverCalls = 0;
   let submissions = 0;
   const saved = [];
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-one-unit-force-direction-hold',
+    apiKey: 'offline-two-claw-exertion-scalar-total',
     clock: () => Date.parse('2026-12-17T17:16:00.000Z'),
     saveAttempt: async record => { saved.push(record); return true; },
-    solveChallenge: async () => { solverCalls += 1; return {}; },
-    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+    solveChallenge: async () => { solverCalls += 1; return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '40.00');
+      return response({ success: true });
+    }
   });
   const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_one_unit_force_direction_hold',
+    verification_code: 'moltbook_verify_two_claw_exertion_scalar_total',
     challenge_text: challengeText,
     expires_at: '2026-12-17T17:25:00.000Z'
-  } } }, { actionId: 'one-unit-force-direction-hold', kind: 'thread-participation' });
-  assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(result.verificationAttemptCount, 0);
-  assert.equal(solverCalls, 0);
-  assert.equal(submissions, 0);
-  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  } } }, { actionId: 'two-claw-exertion-scalar-total', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(solverCalls, 2, 'two independent source interpretations are still required');
+  assert.equal(submissions, 1);
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
 test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
@@ -1692,10 +1700,10 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Conflicts or unclear cues hold.'));
  assert.ok(prompt.includes('Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.'));
  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Exception: two claws each explicitly exert'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
   assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Exception: two claws each explicitly exert'));
  assert.ok(prompt.includes('Rule: One operation cue; conflicts hold.'));
  assert.match(prompt,/Confidence must be a JSON number 0\.95–1\.0/iu);
  assert.ok(prompt.includes('Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.'));
@@ -1724,7 +1732,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Use two distinct finite operands. aE/bE each quote the smallest complete phrase for exactly one numeric operand plus its unit or counted noun; never include a neighbouring number or both operands in one quote.'));
- assert.ok(prompt.includes('Rule: Force direction explicit; otherwise hold.'));
+ assert.ok(prompt.includes('Exception: two claws each explicitly exert'));
  assert.ok(prompt.includes('Rule: One cue; conflicts hold.'));
   assert.ok(prompt.includes('Rule: Quote exact source phrases.'));
  assert.ok(prompt.includes('Add/subtract matching dimensions only. Multiply units only for a requested product.'));
@@ -3760,6 +3768,21 @@ test('deterministic source parser verifies the exact live force-multiplied-by-fo
   assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
   assert.ok(result.verificationAttempts.every(attempt =>
     attempt.responseDiagnostics?.solverMethod === 'deterministic-source-parser'));
+});
+
+test('deterministically parses the live noisy two-claw exertion total before calling a model', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  let modelCalls = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run() { modelCalls += 1; throw new Error('deterministic two-claw grammar must not call AI'); }
+  });
+  const result = await solver(challengeText, { pass: 1 });
+  assert.equal(result.operandA, 35);
+  assert.equal(result.operandB, 12);
+  assert.equal(result.operator, '+');
+  assert.equal(result.confidence, 1);
+  assert.equal(result._responseDiagnostics.solverMethod, 'deterministic-source-parser');
+  assert.equal(modelCalls, 0);
 });
 
 test('quarantines an undirected force-times-velocity product before spending AI or submitting a challenge', async () => {

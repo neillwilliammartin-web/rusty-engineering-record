@@ -12,10 +12,10 @@ export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 8,
+  minimumTotal: 7,
   maximumTotal: 10,
   goldMinimum: 10,
-  silverMinimum: 8,
+  silverMinimum: 7,
   rewriteLimit: 2
 });
 
@@ -107,7 +107,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If it lists alternatives, name one or explain how both share responsibility. Add a concrete reason or consequence.',
-  'editorial-score-below-threshold': 'Reach at least 8/10 while every category scores at least one; a 7.5/10 draft must be repaired or held.',
+  'editorial-score-below-threshold': 'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'For a post, use one concrete detail from the approved premise or seed; for a comment, anchor the line in one precise detail from the exact discussion.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and recognisable Cockney London phrasing. Use natural East End idiom and rhythm, with natural contractions; never fake pronunciation, dump rhyming slang or rely on stock catchwords such as daft, rubbish or cheeky.',

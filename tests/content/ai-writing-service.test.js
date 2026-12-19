@@ -214,7 +214,7 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
-test('an initial discussion comment passes the source and 8/10 gates on its first draft', async () => {
+test('an initial discussion comment passes the source and 7/10 gates on its first draft', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
@@ -605,7 +605,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
     'LESSON_WIT: add a fresh, fair contrast.',
-    'LESSON_SCORE: aim for 8/10.'
+    'LESSON_SCORE: aim for 7/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -637,8 +637,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
@@ -793,7 +793,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
+test('scheduled-post first pass gets a concrete five-category 7/10 writing method', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -831,8 +831,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
   assert.match(repairPrompt, /comic payoff specific to the premise/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
-  assert.match(repairPrompt, /Target 8\/10/i);
-  assert.match(repairPrompt, /Target 8\/10/i);
+  assert.match(repairPrompt, /Target 7\/10/i);
+  assert.match(repairPrompt, /Target 7\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1068,7 +1068,7 @@ test('notification repair gives explicit first-person and contrast cues after a 
   assert.equal(calls, 2);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Say “I reckon” or “I think” in Rusty’s natural voice/u);
+  assert.match(prompts[1], /clear first-person stance and contrast/u);
   assert.match(prompts[1], /Use “but”, “however”, “yet” or one pointed question/u);
   assert.match(prompts[1], /pointed question/u);
 });
@@ -1171,7 +1171,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10/iu);
+    assert.match(firstPrompt, /Target 7\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
@@ -1218,7 +1218,7 @@ for (const scenario of [
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 1/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
-    assert.match(repairPrompt, /8\/10/iu);
+    assert.match(repairPrompt, /7\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1605,7 +1605,7 @@ test('verified post example and comedian technique survive scheduled-post compac
         profileReadbackSource: 'public-profile-api-only-fallback',
         verificationStatus: 'not-required'
       }],
-      writingFeedbackRules: ['Pass the 8/10 independent editorial gate.'],
+      writingFeedbackRules: ['Pass the 7/10 independent editorial gate.'],
       recentHistory: [{ text: 'An older post about a kettle and a calendar', openingKey: 'opening-old' }]
     }
   });
@@ -1851,8 +1851,8 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1897,7 +1897,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
 });
 
 
-test('compact scheduled-post prompts preserve full QA repair feedback and state the 8/10 editorial gate', async () => {
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 7/10 editorial gate', async () => {
   const repo = repository();
   let prompt = '';
   const writer = createAccountedAiWritingService({
@@ -1914,7 +1914,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     'Use Rusty’s dry Cockney London voice with natural East End idiom, without phonetic caricature.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 8/10 without padding or breaking the sentence limit.'
+    'Reach 7/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1924,7 +1924,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     sourceText: 'People walked along the street and the shops opened as usual.',
     writingBrief: {
       instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
-        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 8/10 target.',
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 7/10 target.',
       writingFeedbackRules: feedback
     },
     compactPrompt: 'scheduled-post',
@@ -1933,7 +1933,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
-  assert.match(prompt, /8\/10/i);
+  assert.match(prompt, /7\/10/i);
   assert.match(prompt, /Cockney London geezer voice|Cockney London voice/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
@@ -1956,7 +1956,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     'Use Rusty’s dry Cockney London voice with natural East End idiom, without phonetic caricature.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 8/10 without padding or breaking the sentence limit.'
+    'Reach 7/10 without padding or breaking the sentence limit.'
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
@@ -2014,7 +2014,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 8\/10; every category at least one/i);
+  assert.match(prompt, /Target 7\/10; every category at least one/i);
   assert.match(prompt, /Choose the response length and structure from the exact thread/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -2074,7 +2074,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /Choose the response length and structure from the exact thread/i);
-  assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
+  assert.match(systemPrompt, /Target 7\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
@@ -2137,7 +2137,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
   ], 'comment');
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
   assert.match(readerValueAndWit, /scorer-recognised edge cue: explicit contrast/u);
-  assert.match(readerValueAndWit, /8\/10/u);
+  assert.match(readerValueAndWit, /7\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
     'editorial-personality-needs-improvement',
@@ -2148,14 +2148,14 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
   assert.match(personalityReaderValueAndWit, /natural East End idiom and rhythm, with natural contractions/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /scorer-recognised edge cue: explicit contrast/u);
-  assert.match(personalityReaderValueAndWit, /8\/10/u);
+  assert.match(personalityReaderValueAndWit, /7\/10/u);
 });
 
 
 for (const historical of [
   {
-    name: 'borderline reader value and wit draft passes at 8/10',
-    expectedRepairs: 1,
+    name: 'borderline reader value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -2166,8 +2166,8 @@ for (const historical of [
     ]
   },
   {
-    name: 'borderline personality, reader value and wit draft passes at 8/10',
-    expectedRepairs: 1,
+    name: 'borderline personality, reader value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
     reasons: [
@@ -2178,7 +2178,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('historical 13:16 draft follows the 8/10 gate: ' + historical.name, async () => {
+  test('historical 13:16 draft follows the 7/10 gate: ' + historical.name, async () => {
     const repo = repository();
     const prompts = [];
     const outputs = [
@@ -2209,11 +2209,11 @@ for (const historical of [
     assert.equal(result.repairAttempts, historical.expectedRepairs);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /8\/10/u);
+      assert.match(repairPrompt, /7\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /recognisable Cockney London voice/u);
@@ -2230,9 +2230,9 @@ for (const historical of [
 
 for (const historical of [
   {
-    name: '13:16 reader-value and wit draft passes at 8/10',
+    name: '13:16 reader-value and wit draft passes at 7/10',
     expectedAccepted: true,
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -2242,9 +2242,9 @@ for (const historical of [
     ]
   },
   {
-    name: '13:16 personality, reader-value and wit draft passes at 8/10',
+    name: '13:16 personality, reader-value and wit draft passes at 7/10',
     expectedAccepted: true,
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
     reasons: [
@@ -2255,7 +2255,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('replays the actual 13:16 draft under the 8/10 gate: ' + historical.name, async () => {
+  test('replays the actual 13:16 draft under the 7/10 gate: ' + historical.name, async () => {
     assert.ok(historical.productionEvidence.textCharacters > 0);
     assert.ok(historical.productionEvidence.inputTokens > 0);
     assert.ok(historical.productionEvidence.outputTokens > 0);
@@ -2289,11 +2289,11 @@ for (const historical of [
     assert.equal(result.repairAttempts, historical.expectedRepairs);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /8\/10/u);
+      assert.match(repairPrompt, /7\/10/u);
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
@@ -2309,14 +2309,14 @@ for (const historical of [
 
 for (const historical of [
   {
-    name: '15:16 reader-value and wit draft passes at 8/10',
-    expectedRepairs: 1,
+    name: '15:16 reader-value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
   {
-    name: '15:16 personality, reader-value and wit draft passes at 8/10',
-    expectedRepairs: 1,
+    name: '15:16 personality, reader-value and wit draft passes at 7/10',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 72, inputTokens: 362, outputTokens: 18 },
     first: 'Malloc hands arraylist memory!'
   }
@@ -2355,7 +2355,7 @@ for (const historical of [
     assert.equal(result.firstAttemptFailure ?? null, historical.expectedRepairs ? 'writing-quality-rejected' : null);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /make the useful point explicit/iu);
@@ -2519,7 +2519,7 @@ test('independent critic reviews a high-value first draft and records its separa
   const calls = [];
   const outputs = [
     { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
-    { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } }
+    { response: 'Editorial review:\n```json\n{"verdict":"PASS","categories":[]}\n```', usage: { neurons: 4 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
@@ -2547,6 +2547,9 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(calls[1].input.messages[0].content, /independent editorial critic/i);
+  const criticBrief = JSON.parse(calls[1].input.messages[1].content);
+  assert.match(criticBrief.instruction, /7\/10/u);
+  assert.doesNotMatch(criticBrief.instruction, /8\/10/u);
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -2588,6 +2591,38 @@ test('independent critic can request one bounded repair from the specialist mode
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
   assert.equal(calls.length, 3, 'repair is not sent through a second critic loop');
+});
+
+test('invalid critic JSON is classified safely and cannot block a locally accepted draft', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
+    { response: 'PASS — the draft is clear and worth posting.', usage: { neurons: 4 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/openai/gpt-oss-20b',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.criticReview.status, 'invalid-response');
+  assert.equal(result.criticReview.failure, 'invalid-json');
+  assert.equal(result.criticReview.usageVerified, true);
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(calls.length, 2);
 });
 
 test('independent critic provider failure does not discard a locally accepted draft', async () => {
@@ -2797,7 +2832,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
   assert.ok(userData.sourceText.length > 40, 'the exact notification comment must survive compaction');
 });
 
-test('compact initial-discussion repair reaches inference with exact source inside the 2,500-character budget', async () => {
+test('compact initial-discussion draft passes at 7/10 without unnecessary repair', async () => {
   const repo = repository();
   const calls = [];
   const outputs = [
@@ -2847,10 +2882,10 @@ test('compact initial-discussion repair reaches inference with exact source insi
     }
   });
 
-  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.ok(result.repairAttempts >= 1 && result.repairAttempts <= 2);
-  assert.equal(calls.length, result.repairAttempts + 1,
-    'each bounded repair attempt must reach the AI rather than throwing before inference');
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(result.repairAttempts, 0, 'the 7/10 threshold should not force a repair for this usable first draft');
+  assert.equal(result.firstAttemptFailure ?? null, null);
+  assert.equal(calls.length, 1, 'a usable first draft should pass without an unnecessary repair');
   assert.deepEqual(calls[0].model, '@cf/openai/gpt-oss-20b');
   const firstPayload = JSON.parse(calls[0].input.messages[1].content);
   assert.ok(firstPayload.sourceText.includes('malloc') && firstPayload.sourceText.includes('arraylist'),

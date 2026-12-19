@@ -171,7 +171,7 @@ test('learning guidance keeps distinct failure classes instead of repeating the 
   ];
   const prompt = buildVerificationLearningGuidance(records);
   assert.match(prompt, /finite numeric operands/u);
-  assert.match(prompt, /Force vectors need explicit same\/opposite direction; only explicit other-claw plus scalar-total wording permits narrow addition/u);
+  assert.match(prompt, /Force vectors need a stated direction; exception: two claws each exerting magnitudes in a scalar-total question add together/u);
   assert.match(prompt, /unitless speed-change amount may inherit the established speed unit only for a clear new-speed question/u);
   assert.ok(prompt.length <= 700);
 });
