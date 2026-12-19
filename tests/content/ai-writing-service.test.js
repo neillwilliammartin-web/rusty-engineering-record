@@ -132,7 +132,7 @@ test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning 
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
-  assert.equal(captured.input.max_tokens, 128);
+  assert.equal(captured.input.max_tokens, 64);
   assert.equal(captured.input.reasoning_effort, 'low');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
 });
@@ -513,7 +513,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 128,
+    outputTokenLimit: 64,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -1233,7 +1233,7 @@ for (const scenario of [
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /Use only current thread sourceText/i);
-      assert.match(firstPrompt, /at least one exact concrete word from sourceText/i);
+      assert.match(firstPrompt, /two concrete terms from sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1253,7 +1253,7 @@ for (const scenario of [
       ? /obey recentHistory and recentStyleGuard/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /two concrete terms from sourceText/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /useful consequence for the reader/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
