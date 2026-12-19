@@ -2794,7 +2794,7 @@ test('scheduled runtime reports D1 daily row-write exhaustion with its own code'
 });
 
 
-test('first-pass discussion metrics survive a D1-backed heartbeat runtime restart', async () => {
+test('first-pass discussion metrics survive heartbeat runtime recreation against the same SQLite test database', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-19T12:15:10.000Z');
   const options = {
@@ -2841,7 +2841,7 @@ test('first-pass discussion metrics survive a D1-backed heartbeat runtime restar
   assert.equal(firstReport.report.counts.initialCommentsRepairedAccepted, 1);
   assert.equal(firstReport.report.counts.initialCommentsFirstPassAcceptancePercent, 66.7);
 
-  // Recreate the runtime over the same D1 database to model a Worker restart.
+  // Recreate the runtime over the same in-memory SQLite-backed D1 adapter; this proves repository/runtime reconstruction, not a Cloudflare Worker isolate restart.
   const restartedRuntime = createD1HeartbeatRuntime(options);
   const events = await restartedRuntime.repository.listHeartbeatEvents(result.logicalHeartbeatId);
   const profileEvent = events.find(event => event.type === 'research-profile-completed');
