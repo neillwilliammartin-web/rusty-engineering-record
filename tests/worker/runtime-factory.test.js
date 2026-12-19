@@ -75,7 +75,7 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   assert.ok(productionBudget.safetyReserve >= 925,
     'the revised Gemma workload must retain at least 925 neurons for Free-plan headroom');
   assert.equal(productionBudget.workingLimit + productionBudget.safetyReserve, 10_000);
-  assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
+  assert.throws(() => calculateAiDailyBudget({ ...gptOssAlternative, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
 
@@ -1087,7 +1087,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/u);
-  assert.match(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
+  assert.match(firstCommentPrompt, /two distinct concrete terms from the current sourceText/u);
   assert.match(firstCommentPrompt, /one precise thread detail/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
