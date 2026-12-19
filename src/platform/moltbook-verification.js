@@ -1505,9 +1505,8 @@ function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
   const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
-  const trailingPlusSymbol = (beforeQuestion.endsWith('+') &&
-    !/[a-z]/iu.test(beforeQuestion.at(-2) ?? '')) ||
-    /\\bnewtons?\\s*\\+\\s*(?:what|how|calculate|find|work)\\b/iu.test(raw);
+  const trailingPlusSymbol = beforeQuestion.endsWith('+') &&
+    !/[a-z]/iu.test(beforeQuestion.at(-2) ?? '');
   const trailingPlusWord = /(?:^|[^a-z])plus$/iu.test(beforeQuestion);
   return hasExplicitPlusCue(raw) || trailingPlusSymbol || trailingPlusWord;
 }
@@ -1527,17 +1526,17 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const betweenUnits = source.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
   const exertionCount = (source.match(/exert(?:s|ed|ing)?/gu) ?? []).length;
   const explicitPlus = hasExplicitScalarPlusCue(raw);
-  const hasAndSymbol = /\band\s*[+-]/iu.test(raw);
-  const explicitStandalonePlus = explicitPlus && !hasAndSymbol;
+  const hasAttachedAndPlus = /\band\s*\+/iu.test(raw);
   const attachedAndOperator = /\band\s*([+-])/iu.exec(raw);
-  const andHasAttachedOperator = Boolean(attachedAndOperator &&
+  const attachedOperatorBeforeNumeric = Boolean(attachedAndOperator &&
     !normalizeEvidence(raw.slice(attachedAndOperator.index + attachedAndOperator[0].length))
       .startsWith('theotherclaw'));
+  const explicitStandalonePlus = explicitPlus && !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   // A bare conjunction is only the Moltbook scalar-addition grammar when it
   // explicitly says "and the other claw" and both claws exert the forces.
-  // A symbol attached to "and" is OCR punctuation only before "the other claw";
-  // attached symbols before a numeric operand remain ambiguous operator cues.
-  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') && !andHasAttachedPlus;
+  // OCR hyphens before "the other claw" are separators; an attached plus is not.
+  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') &&
+    !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
