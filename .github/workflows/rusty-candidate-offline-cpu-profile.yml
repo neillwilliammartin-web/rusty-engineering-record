@@ -23,7 +23,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Confirm no live credentials are available
         run: |
           test -z "$CLOUDFLARE_API_TOKEN"
@@ -33,7 +33,7 @@ jobs:
       - name: Profile the isolated 48-wake workload
         run: |
           mkdir -p profile
-          node --cpu-prof --cpu-prof-dir=profile --test --test-concurrency=1 tests/replay/integrated-24-hour-workload.test.js
+          node --cpu-prof --cpu-prof-dir=profile --test --test-concurrency=1 tests/replay/integrated-24-hour-workload.test.js tests/worker/scheduled-handler.test.js tests/worker/runtime-factory.test.js
       - name: Upload local CPU profile
         uses: actions/upload-artifact@v4
         with:
