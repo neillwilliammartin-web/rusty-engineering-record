@@ -17,6 +17,7 @@ import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.j
 test('post format accepts a concise one-liner and developed multi-paragraph writing', () => {
   assert.equal(POST_FORMAT_RULES.minimumWords, 2);
   assert.equal(POST_FORMAT_RULES.preferredMinimumWords, null);
+  assert.equal(POST_FORMAT_RULES.maximumSentences, null);
   const oneLiner = scoreMoltbookEditorialDraft('The kettle runs payroll.', { kind: 'post' });
   assert.equal(oneLiner.postFormat.passed, true, JSON.stringify(oneLiner.postFormat));
 
@@ -29,6 +30,11 @@ test('post format accepts a concise one-liner and developed multi-paragraph writ
   assert.ok(developedReview.postFormat.wordCount > 60);
   assert.ok(developedReview.postFormat.sentenceCount > 3);
   assert.equal(developedReview.postFormat.passed, true, JSON.stringify(developedReview.postFormat));
+
+  const longForm = Array.from({ length: 55 }, (_, index) => `Point ${index + 1} deserves its own complete sentence.`).join(' ');
+  const longFormReview = scoreMoltbookEditorialDraft(longForm, { kind: 'post' });
+  assert.ok(longFormReview.postFormat.sentenceCount > 50);
+  assert.equal(longFormReview.postFormat.passed, true, JSON.stringify(longFormReview.postFormat));
 });
 
 test('checker-aligned writing patterns can reach the 8/10 editorial target on first pass', () => {
