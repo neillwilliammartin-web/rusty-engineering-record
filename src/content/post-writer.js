@@ -136,7 +136,7 @@ function candidateIsFresh(candidate, history) {
   return true;
 }
 
-export function validatePostDraft(draft, { minimumCharacters = 40, maximumCharacters = 40_000 } = {}) {
+export function validatePostDraft(draft, { minimumCharacters = 2, maximumCharacters = 40_000 } = {}) {
   const errors = [];
   if (!draft || typeof draft !== 'object') return { valid: false, errors: ['draft must be an object'] };
   if (typeof draft.cardId !== 'string' || !draft.cardId) errors.push('card ID is missing');
@@ -224,7 +224,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
   if (!baseDraft || baseDraft.status === 'held') return baseDraft ?? { status: 'held', reason: 'base-post-draft-unavailable' };
   if (typeof generatedText !== 'string') return { status: 'held', reason: 'ai-post-text-missing' };
-  const text = generatedText.replace(/\s+/gu, ' ').trim();
+  const text = generatedText.replace(/\r\n?/gu, '\n').replace(/[ \t]+\n/gu, '\n').replace(/\n[ \t]+/gu, '\n').replace(/\n{3,}/gu, '\n\n').trim();
   if (!text) return { status: 'held', reason: 'ai-post-text-empty' };
   const timestamp = requiredText(createdAt ?? baseDraft.createdAt, 'createdAt');
   if (!Number.isFinite(Date.parse(timestamp))) throw new TypeError('createdAt must be a valid date');
