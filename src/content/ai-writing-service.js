@@ -1699,7 +1699,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief,
-        inputLimit <= 1_500 ? 220 : purpose === 'notification-reply' && repairAttempt > 0 ? 320 : 520, {
+        inputLimit <= 1_500 ? 220 : inputLimit <= 1_800 ? 320 : purpose === 'notification-reply' && repairAttempt > 0 ? 360 : 520, {
         instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 100 : 220) : inputLimit <= 1_500 ? 72 : 300,
         feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 50 : 80) : inputLimit <= 1_500 ? 56 : 110,
         feedbackItems: purpose === 'notification-reply' ? (repairAttempt > 0 ? 2 : 3) : inputLimit <= 1_500 ? 2 : 3,
