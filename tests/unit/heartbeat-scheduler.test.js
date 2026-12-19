@@ -803,7 +803,7 @@ test('held notification completion preserves the profile outcome and refreshes i
       researchProfileAttempted: 'a',
       researchProfileCompleted: 'a',
       researchProfileStatus: 'completed-with-warnings',
-      research: { feedItemsFound: 12, feedScans: [{ feedId: 'self' }], followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warnings: ['one feed unavailable'] },
+      research: { initialCommentsQueued: 3, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 2, initialCommentsFirstPassFailures: 1, initialCommentsRepairedAccepted: 1, feedItemsFound: 12, feedScans: [{ feedId: 'self' }], followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warnings: ['one feed unavailable'] },
       heartbeatStatus: 'safe-work-pending',
       reason: 'notification-reply-needs-a-safe-draft',
       heartbeatReport: { status: 'completed-with-holds', finishedAt: '2026-12-11T04:15:12.000Z' }
@@ -815,11 +815,21 @@ test('held notification completion preserves the profile outcome and refreshes i
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.initialCommentsFirstPassAccepted, 2);
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.initialCommentsFirstPassFailures, 1);
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.initialCommentsRepairedAccepted, 1);
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.followPlanning.jobsQueued, 1);
-  assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
+  const profileEvent = store.events.find(event => event.type === 'research-profile-completed' && event.details.profile === 'a');
+  assert.equal(profileEvent.details.summary.initialCommentsFirstPassAccepted, 2);
+  assert.equal(profileEvent.details.summary.initialCommentsFirstPassFailures, 1);
+  assert.equal(profileEvent.details.summary.initialCommentsRepairedAccepted, 1);
   const storedReport = store.reports.find(report => report.heartbeatId === heartbeatId);
   assert.equal(storedReport.counts.researchProfilesAttempted, 1);
   assert.equal(storedReport.counts.researchProfilesCompleted, 1);
+  assert.equal(storedReport.counts.initialCommentsFirstPassAccepted, 2);
+  assert.equal(storedReport.counts.initialCommentsFirstPassFailures, 1);
+  assert.equal(storedReport.counts.initialCommentsRepairedAccepted, 1);
+  assert.equal(storedReport.counts.initialCommentsFirstPassAcceptancePercent, 66.7);
   assert.equal(storedReport.proof.researchProfiles[0].profile, 'a');
   assert.equal(storedReport.proof.researchProfiles[0].feedItemsFound, 12);
 });

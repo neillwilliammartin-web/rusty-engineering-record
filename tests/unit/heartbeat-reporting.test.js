@@ -38,10 +38,15 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsConfirmed, 0);
   assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
+  assert.equal(report.counts.initialCommentsFirstPassFailures, null);
+  assert.equal(report.counts.initialCommentsRepairedAccepted, null);
+  assert.equal(report.counts.initialCommentsFirstPassAcceptancePercent, null);
+  assert.match(report.plainEnglish, /initial comments first pass accepted: not available/i);
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
     agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
-    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
+    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
   }]);
   assert.match(report.plainEnglish, /Rusty completed research Profile A/);
   assert.match(report.plainEnglish, /not finished yet/i);
@@ -165,12 +170,12 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
     {
       profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
       agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
-      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
     },
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
       agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
-      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
     }
   ]);
 });

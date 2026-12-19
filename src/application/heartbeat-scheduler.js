@@ -507,6 +507,9 @@ export async function runScheduledHeartbeatStep({
         initialCommentsQueued: Number(result.research?.initialCommentsQueued ?? 0),
         initialCommentsSkipped: Number(result.research?.initialCommentsSkipped ?? 0),
         initialCommentsDraftFailures: Number(result.research?.initialCommentsDraftFailures ?? 0),
+        initialCommentsFirstPassAccepted: Number(result.research?.initialCommentsFirstPassAccepted ?? 0),
+        initialCommentsFirstPassFailures: Number(result.research?.initialCommentsFirstPassFailures ?? 0),
+        initialCommentsRepairedAccepted: Number(result.research?.initialCommentsRepairedAccepted ?? 0),
         initialCommentDraftFailureReasons: Object.fromEntries(Object.entries(result.research?.initialCommentDraftFailureReasons ?? {})
           .filter(([key]) => /^[a-z0-9-]{1,80}$/u.test(key)).slice(0, 12)
           .map(([key, value]) => [key, Math.max(0, Math.floor(Number(value) || 0))])),
