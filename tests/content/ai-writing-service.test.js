@@ -1232,7 +1232,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i
-      : /Follow recentHistory and recentStyleGuard, respect the ten-comment cooldown and vary opening and sentence shape/i);
+      : /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney voice|Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
@@ -1265,7 +1265,7 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /Follow recentHistory and recentStyleGuard/i
-      : /Follow recentStyleGuard; avoid blocked terms, frames, openings and inspiration IDs/i);
+      : /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail/i);
       assert.match(firstPrompt, /at least two concrete source terms/i);
@@ -1882,7 +1882,7 @@ test('notification replies repair one output-limited response within the same bo
   const inputs = [];
   const outputs = [
     { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'The warning deserves a proper check; guessing at safety is a daft little gamble.',
+    { response: 'I reckon that warning deserves a proper check, but guessing at safety is a daft little gamble.',
       finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
