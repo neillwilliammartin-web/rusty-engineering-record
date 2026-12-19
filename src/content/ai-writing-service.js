@@ -1,4 +1,5 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
+import { selectRustySkills } from '../agent/rusty-skills.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 import { EDITORIAL_SCORE_RULES, buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
@@ -1143,7 +1144,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Write a complete notification reply at the length and structure the exchange needs. Use multiple sentences or paragraphs when useful; finish every thought and do not pad or truncate.'
         : ''
     };
-    const safeRawBrief = sanitizeWritingBriefValue(rawBrief);
+    const selectedRustySkills = selectRustySkills({ kind, purpose });
+    const safeRawBrief = sanitizeWritingBriefValue({ ...rawBrief, rules: selectedRustySkills.rules });
     if (['comment', 'post'].includes(kind) && safeRawBrief && typeof safeRawBrief === 'object' && !Array.isArray(safeRawBrief)) {
       if (typeof safeRawBrief.instruction === 'string') safeRawBrief.instruction = stripLegacyWritingLengthRules(safeRawBrief.instruction);
       if (Array.isArray(safeRawBrief.rules)) safeRawBrief.rules = safeRawBrief.rules.map(stripLegacyWritingLengthRules).filter(Boolean);
