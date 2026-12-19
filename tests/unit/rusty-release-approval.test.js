@@ -92,5 +92,6 @@ test('hydrates abbreviated commit-associated PRs with full PR details before val
   assert.match(releaseWorkflow, /gh api --paginate "repos\/\$GITHUB_REPOSITORY\/commits\/\$RELEASE_SHA\/pulls"/);
   assert.match(releaseWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/pulls\/\$pr_number"/);
   assert.match(releaseWorkflow, /rusty-associated-pull-requests-full\.json/);
+  assert.ok(releaseWorkflow.includes("printf '[]\\n'"));
   assert.match(releaseWorkflow, /verify-rusty-release-approval\.mjs "\$full_prs_file"/);
 });
