@@ -1495,7 +1495,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? compactBriefSource.research : Array.isArray(compactBriefSource.researchContext) ? compactBriefSource.researchContext : [];
     const notificationStopWords = new Set(['about', 'after', 'again', 'also', 'because', 'before', 'being', 'could', 'does', 'from', 'have', 'into', 'just', 'more', 'must', 'only', 'over', 'that', 'their', 'there', 'these', 'this', 'those', 'through', 'under', 'upon', 'very', 'what', 'when', 'where', 'which', 'while', 'with', 'without', 'would', 'your', 'research', 'fresh', 'comment', 'reply', 'notification']);
     const notificationReferenceTerms = new Set(
-      (subject + ' ' + context + ' ' + sourceText).toLowerCase().match(/[a-z0-9]{4,}/g) || []
+      (subject + ' ' + sourceText).toLowerCase().match(/[a-z0-9]{4,}/g) || []
     );
     const relevantNotificationResearch = researchItems.filter(item => {
       const terms = ((item?.title || '') + ' ' + (item?.summary || '')).toLowerCase().match(/[a-z0-9]{4,}/g) || [];
