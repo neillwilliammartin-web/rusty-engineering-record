@@ -28,7 +28,8 @@ test('accepts a hash-pinned text-only skill from a Moltbook post', () => {
 });
 
 test('rejects a changed package whose content no longer matches its pinned hash', () => {
-  const result = candidate(safeContent + '\nChanged after review.');
+  const changed = safeContent + '\nChanged after review.';
+  const result = candidate(changed, { expectedSha256: hashCommunitySkill(safeContent) });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'content-hash-mismatch');
 });
