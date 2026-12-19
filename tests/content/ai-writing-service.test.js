@@ -220,11 +220,18 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
   const response = 'I reckon that battery test proves speed, but the phone needs a longer run to last all day.';
   const writer = createAccountedAiWritingService({
-    ai: { async run(_model, input) {
-      prompts.push(input);
-      return { response, usage: { neurons: 12 } };
+    ai: { async run(model, input) {
+      prompts.push({ model, ...input });
+      return model === '@cf/zai-org/glm-4.7-flash'
+        ? { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } }
+        : { response, usage: { neurons: 12 } };
     } },
-    repository: repo, clock, enforceEditorialScore: true
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/openai/gpt-oss-20b',
+      'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'initial-discussion-comment',
@@ -234,9 +241,13 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
-  assert.equal(prompts.length, 1);
+  assert.equal(prompts.length, 2, 'one writer call and one independent critic call');
+  assert.equal(prompts[0].model, '@cf/openai/gpt-oss-20b');
+  assert.equal(prompts[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(prompts[0].messages[0].content, /two concrete terms from sourceText/u);
   assert.match(prompts[0].messages[0].content, /clear first-person view/u);
+  assert.equal(result.criticReview.status, 'completed');
+  assert.equal(result.criticReview.verdict, 'pass');
   assert.equal(result.editorialReview.passed, true);
   assert.equal(result.editorialReview.premiseAlignment.passed, true);
   assert.equal(result.editorialReview.questionAlignment.passed, true);
