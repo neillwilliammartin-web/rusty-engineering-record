@@ -57,7 +57,7 @@ jobs:
           workload_tests="tests/replay/integrated-24-hour-workload.test.js tests/worker/scheduled-handler.test.js tests/worker/runtime-factory.test.js"
           echo "BASE_SHA=$BASE_SHA"
           (cd ../rusty-baseline && node --cpu-prof --cpu-prof-dir="$GITHUB_WORKSPACE/profile/base" --test --test-concurrency=1 $workload_tests)
-          echo "CANDIDATE_SHA=$GITHUB_SHA"
+          echo "CANDIDATE_SHA=${{ github.event.pull_request.head.sha || github.sha }}"
           node --cpu-prof --cpu-prof-dir=profile/candidate --test --test-concurrency=1 $workload_tests
       - name: Profile candidate-only discovery and fake-D1 regressions
         run: |
