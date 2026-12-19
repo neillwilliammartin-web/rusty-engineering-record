@@ -554,8 +554,8 @@ export function createScheduledHandler({
       publicWrites: steps.reduce((total, step) => total + Math.max(0, Number(step?.publicWrites ?? 0)), 0),
       maxStepsPerCron,
       publicWriteGapMs,
-      finished: last?.heartbeatReport?.status === 'completed' ||
-        last?.heartbeatStatus === 'completed' || last?.status === 'completed'
+      finished: ['completed', 'completed-with-holds'].includes(last?.heartbeatReport?.status) ||
+        ['completed', 'completed-with-holds'].includes(last?.heartbeatStatus ?? last?.status)
     };
 
     if (typeof logger?.info === 'function') {
@@ -570,6 +570,7 @@ export function createScheduledHandler({
         ran: steps.some((step) => step?.ran === true),
         operationMode: last?.operationMode ?? 'online',
         status: last?.heartbeatReport?.status ?? last?.heartbeatStatus ?? last?.status ?? 'unknown',
+        finished: batch.finished,
         reason: safeStepReasonCode(last?.reason),
         stepSummaries: steps.map(summariseScheduledStep),
         errorName: last?.errorName ?? null,
