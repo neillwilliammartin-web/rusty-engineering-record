@@ -1,3 +1,15 @@
+## 19 December 2026 15:31 UTC — ten-comment opening cooldown follow-up candidate
+
+- **Production:** PR #869 live; Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic.
+- **PR #864:** independent CPU watchdog escalation merged to main; four consecutive successful invocations above Free 10 ms were correctly marked attention-required.
+- **PR #867:** feed-scan and scheduled-post model/QA telemetry deployed.
+- **PR #866:** first-pass counters and nested-result reporting deployed.
+- **PR #865:** closed unmerged as superseded.
+- **Candidate branch:** `fix-comment-opening-cooldown-10-20261219` separates the ten-item opening cooldown from the full recent-history similarity guard. No PR opened yet; tests/CI pending.
+- **15:15 Profile A:** first-pass 0 accepted / 3 failed / 1 repaired, two final draft failures; two `repeated-opening` QA failures; feed scans 2/1/1/0; zero public writes.
+
+---
+
 ## 19 December 2026 15:04 UTC — PR #866 live; CPU watchdog escalation merged
 
 - **Production release branch:** `rusty-production-release-20261211`, head `a9d6b8694813f3b454fc01bd973c418505601e53`.

@@ -1,3 +1,17 @@
+# Current investigation checkpoint — 2026-12-19T15:31:00Z
+
+- **Live Worker:** `rusty-moltbook-live`, version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. Source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834` (PR #869). Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`; Cron `15,45 * * * *`.
+- **PR #869:** live CPU optimisation. Offline 48-wake Node profile improved ~30%; live CPU still awaits natural watchdog proof. PR #864 watchdog remains the live authority and has escalated four consecutive successful invocations above 10 ms.
+- **15:15 heartbeat:** Profile A completed-with-holds, zero public writes. Five discussions found, three threads checked, first-pass accepted 0 / failed 3 / repaired 1, two final draft failures. Two QA failures were `repeated-opening`; one first-pass critic revision. Feed scans 2 attempted / 1 checked / 1 deferred / 0 items.
+- **Opening-cooldown diagnosis:** `buildRecentStyleGuard` constructs a ten-item recent-opening window. However, `ai-writing-service.js` passes up to 20 recent-history entries to `inspectMoltbookWritingQuality`, whose repeated-opening check scanned the full supplied history. This mismatch can reject an opening repeated outside the intended ten-item window. The overall text-similarity guard and its existing cap must remain unchanged.
+- **Candidate fix:** branch `fix-comment-opening-cooldown-10-20261219` separates the ten-item opening history from the full recent-history similarity check. It does not lower the overall similarity threshold or change prompts/model routing. Regression tests cover an opening repeated only at item 11 and prove the long-window similarity guard still catches copied material. Candidate only; not deployed.
+- **15:16 public readback:** partial; 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 skipped. Newest comment was not found in its exact thread; no green Verified badge claim.
+- **Notifications:** one reply job created at 15:15, none resumed, two pending at the later step; cursor remains NOT AVAILABLE. Do not reset or acknowledge.
+- **Held post:** `ai-post-writing-quality-rejected` reported at 15:15; one-time prompt-version recovery is allowed only for an older held post with no public-action intent. Slot key/counter absent, so exact slot is NOT VERIFIED. Do not trigger another recovery.
+- **Next:** validate the ten-comment cooldown fix, then use the 15:45 Profile B heartbeat and 15:50 CPU watchdog as natural evidence. No D1 diagnostics, live replays or paid upgrade.
+
+---
+
 # Current production checkpoint — 2026-12-19T15:04:14Z
 
 - **Live Worker:** `rusty-moltbook-live`, version ID `a98f2c47-6d85-47a5-b6da-cefd488f6bf0`, deployment ID `91ef2f00-476b-43aa-8ced-6eacc688bdbe`, 100% traffic from 15:04:10 UTC. Release commit `a9d6b8694813f3b454fc01bd973c418505601e53` (PR #866). Deployed bundle SHA-256 `5f58b8d336b07b4c8513f2401b5698cda865bb0ff3f663735c0bc1289a78b99d`. Cron remains `15,45 * * * *`; Standard usage model. The controlled release independently verified the exact bundle, D1/AI bindings, Rusty identity, live actions enabled, live-test mode disabled, 100% traffic and unchanged Cron.

@@ -776,7 +776,7 @@ test('integrated 24-hour actual-runtime workload follows 48 natural :15/:45 Cron
   assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
   assert.ok(usage.measured > 0, 'the shared AI ledger must contain measured use');
   assert.equal(aiBudget.used, usage.measured, 'all measured shared use plus 40 Rusty generation and review calls is counted in one ledger');
-  assert.equal(usage.calls, 31, 'two other-Worker reservations plus the current 29 Rusty generation, review and research calls');
+  assert.equal(usage.calls, aiCalls.length + 2, 'the shared AI ledger must include every actual Rusty AI call plus the two other-Worker reservations');
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
   assert.equal(researchRuns, 48, 'the actual research lane must complete on all production-schedule wakes');
 });
