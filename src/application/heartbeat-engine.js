@@ -1747,10 +1747,12 @@ export async function runHeartbeat(input, ports) {
           ? [...new Set(generated.editorialReview.failedCategories.filter(value =>
               typeof value === 'string' && /^[a-z][a-zA-Z]{0,39}$/u.test(value)))].slice(0, 6)
           : [];
-        const resolvedModel = generated?.model ?? generated?.aiWriting?.model ??
-          responseDiagnostics?.providerModel ?? null;
+        const resolvedModel = generated?.model ?? generated?.aiWriting?.model ?? null;
         const model = typeof resolvedModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(resolvedModel)
           ? resolvedModel : null;
+        const requestedModel = typeof responseDiagnostics?.providerModel === 'string' &&
+          /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(responseDiagnostics.providerModel)
+          ? responseDiagnostics.providerModel : null;
         const provider = typeof generated?.aiWriting?.provider === 'string' &&
           /^[a-z0-9._-]{1,60}$/iu.test(generated.aiWriting.provider)
           ? generated.aiWriting.provider : null;
@@ -1776,7 +1778,8 @@ export async function runHeartbeat(input, ports) {
               ? responseDiagnostics.providerInvoked : model !== null ? true : null,
             provider,
             providerModel: model,
-            modelAttribution: model ? 'provider-response' : 'not-confirmed',
+            requestedModel,
+            modelAttribution: model ? 'provider-response' : requestedModel ? 'invocation-target-only' : 'not-confirmed',
             failureClass: typeof responseDiagnostics?.failureClass === 'string'
               ? responseDiagnostics.failureClass.slice(0, 60) : null,
             failureStage: typeof responseDiagnostics?.failureStage === 'string'
