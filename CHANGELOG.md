@@ -1,3 +1,14 @@
+## RUSTY-20261219-1454-001 — heartbeat telemetry completeness candidate
+
+- **Observed:** the 14:45 natural heartbeat `rusty-online-20261219144500000` ran on PR #863's deployed Worker and completed-with-holds with zero public writes. Profile B completed with warnings. The external log showed 3 first-pass reason occurrences and 2 QA failures but omitted the explicit first-pass accepted/failed/repaired totals and exact feed-scan count.
+- **Root cause in reporting:** the scheduled-step summariser read top-level fields even when the runtime returned them under `result`; the separate Profile B log also omitted the first-pass totals and feed-scan summary. The first-pass reason map intentionally includes drafts repaired successfully, while final draft rejections are counted separately.
+- **Candidate change:** source/test commit `8b7e56ebcad96a67dfd0aa10ab27f7bbe8bb06cb`; paths `src/worker/scheduled-handler.js` and `tests/worker/scheduled-handler.test.js`. It unwraps the nested result, records explicit first-pass accepted/failed/repaired counts, feed-scan coverage, and scheduled-post model/QA/editorial-score summaries. No prompt, model routing, QA threshold, D1/KV, public action, notification cursor, secret, Cron or quota behaviour changes.
+- **Validation state:** candidate branch `fix-heartbeat-telemetry-readback-20261219`; PR not yet opened; exact-head CI and isolated gates not yet run. No production deployment.
+- **Operational risk discovered:** four consecutive successful Cron wakes exceeded the Free 10 ms CPU allowance; the 14:45 invocation recorded 539 ms. Investigate CPU use offline. No paid upgrade/overage.
+- **Readback caution:** exact filtered Cloudflare telemetry readback scanned 345,600 rows / 176,700,891 bytes for a two-minute window. This is not D1 usage; do not repeat broad scans. No production D1 diagnostic was run for this investigation.
+
+---
+
 ## RUSTY-20261218-1502-001 — notification request-budget preflight fix deployed
 
 - PR [#740](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/740) corrected the 14:45 live notification read failure. The adapter forwards the shared five-request notification budget snapshot, and MoltbookReadError preserves notSent plus safe lane metadata. Unsent inbox/comment GETs are safe deferrals, not outages; cursors remain unchanged and saved D1 work continues.
