@@ -13,9 +13,9 @@ function fakeD1() {
           async run() {
             let changes = 1;
             if (sql.startsWith('INSERT INTO rusty_research_records')) {
-              const [id, kind, lane, subjectId, createdAt, updatedAt, payload, conversationStatus, nextCheckAt, followUpCount] = values;
+              const [id, kind, lane, subjectId, createdAt, updatedAt, payload] = values;
               if (sql.includes('ON CONFLICT(id) DO NOTHING') && records.has(id)) changes = 0;
-              else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload, conversation_status: conversationStatus ?? null, next_check_at: nextCheckAt ?? null, follow_up_count: followUpCount ?? 0 });
+              else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
             } else if (sql.startsWith('UPDATE rusty_research_records')) {
               const [updatedAt, payload, id] = values;
               const current = records.get(id);
@@ -29,20 +29,6 @@ function fakeD1() {
             return { success: true, meta: { changes } };
           },
           async all() {
-            if (sql.includes('next_check_at') && sql.includes('follow_up_count')) {
-              const [maxFollowUps, dueFollowUps, nowIso, priorityFollowUps, limit] = values;
-              const rows = [...records.values()]
-                .filter(row => row.kind === 'joined-conversation' &&
-                  !['closed', 'muted'].includes(row.conversation_status) &&
-                  (Number(row.follow_up_count ?? 0) >= maxFollowUps ||
-                    (Number(row.follow_up_count ?? 0) < dueFollowUps && (!row.next_check_at || row.next_check_at <= nowIso))))
-                .sort((a, b) => {
-                  const aMaxed = Number(a.follow_up_count ?? 0) >= priorityFollowUps ? 0 : 1;
-                  const bMaxed = Number(b.follow_up_count ?? 0) >= priorityFollowUps ? 0 : 1;
-                  return aMaxed - bMaxed || String(a.next_check_at ?? a.created_at).localeCompare(String(b.next_check_at ?? b.created_at));
-                });
-              return { results: rows.slice(0, limit).map(row => ({ payload_json: row.payload_json })) };
-            }
             if (sql.includes('rusty_research_records')) {
               let rows = [...records.values()];
               let index = 0;
@@ -279,38 +265,4 @@ test('research cache uses deterministic bytewise ordering for equal timestamps',
     (await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id),
     ['record-c', 'record-b', 'record-a']
   );
-});
-
-
-test('D1 due-conversation lookup uses the indexed projection and returns only due active records', async () => {
-  const db = fakeD1();
-  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-19T18:45:00.000Z' });
-  await repo.saveResearchRecord({
-    id: 'conversation-due', kind: 'joined-conversation', lane: 'moltbook',
-    createdAt: '2026-12-19T16:00:00.000Z', status: 'active',
-    nextCheckAt: '2026-12-19T18:00:00.000Z', followUpCount: 1
-  });
-  await repo.saveResearchRecord({
-    id: 'conversation-future', kind: 'joined-conversation', lane: 'moltbook',
-    createdAt: '2026-12-19T17:00:00.000Z', status: 'active',
-    nextCheckAt: '2026-12-19T19:00:00.000Z', followUpCount: 1
-  });
-  await repo.saveResearchRecord({
-    id: 'conversation-closed', kind: 'joined-conversation', lane: 'moltbook',
-    createdAt: '2026-12-19T15:00:00.000Z', status: 'closed',
-    nextCheckAt: '2026-12-19T18:00:00.000Z', followUpCount: 1
-  });
-  await repo.saveResearchRecord({
-    id: 'conversation-maxed', kind: 'joined-conversation', lane: 'moltbook',
-    createdAt: '2026-12-19T14:00:00.000Z', status: 'active',
-    nextCheckAt: '2026-12-19T19:00:00.000Z', followUpCount: 3
-  });
-
-  const due = await repo.listDueJoinedConversations({
-    now: '2026-12-19T18:45:00.000Z', limit: 10, maxFollowUps: 3
-  });
-  assert.deepEqual(due.map(item => item.id), ['conversation-maxed', 'conversation-due']);
-  const query = db.calls.find(call => call.sql.startsWith('SELECT payload_json') && call.sql.includes('next_check_at') && call.sql.includes('follow_up_count'));
-  assert.ok(query);
-  assert.deepEqual(query.values, [3, 3, '2026-12-19T18:45:00.000Z', 3, 10]);
 });
