@@ -322,6 +322,27 @@ test('a pending telemetry gap does not erase the latest known consecutive CPU ov
   assert.equal(report.alerts[0].affectedSlots.length, 2);
 });
 
+test('missing scheduledDatetime uses bounded actual invocation time as fallback', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const [event] = makeEvents(slots);
+  delete event.scheduledDatetime;
+
+  const report = classifyScheduledEvents([event], slots);
+  assert.equal(report.ok, true);
+  assert.equal(report.checks[0].status, 'success');
+  assert.equal(report.checks[0].scheduledDatetime, undefined);
+});
+
+test('valid out-of-window scheduled time is not rescued by an in-window actual time', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const [event] = makeEvents(slots);
+  event.scheduledDatetime = new Date(slots[0] + 121_000).toISOString();
+  event.datetime = new Date(slots[0] + 47_000).toISOString();
+
+  const report = classifyScheduledEvents([event], slots);
+  assert.equal(report.errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
+});
+
 test('a late-arriving wake restores the full consecutive CPU overrun sequence', () => {
   const slots = [
     Date.parse('2026-12-19T17:15:00.000Z'),

@@ -115,8 +115,15 @@ export function buildScheduledInvocationsQuery(accountTag, from, to) {
 
 function sameSlot(event, expectedSlotMs) {
   const scheduledMs = Date.parse(event?.scheduledDatetime ?? '');
-  return Number.isFinite(scheduledMs) &&
-    Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
+  if (Number.isFinite(scheduledMs)) {
+    return Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
+  }
+  // Analytics may omit scheduledDatetime while retaining the actual invocation
+  // time. Use this bounded fallback only when the scheduled field is absent or
+  // invalid; a valid out-of-window schedule must remain a miss.
+  const actualMs = Date.parse(event?.datetime ?? '');
+  return Number.isFinite(actualMs) &&
+    Math.abs(actualMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
 }
 
 function queryFailure(message, details = {}) {

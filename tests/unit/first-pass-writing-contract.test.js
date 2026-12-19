@@ -98,8 +98,10 @@ test('initial discussion guidance aligns source relevance with the first-pass ed
   const rules = moltbookWritingPlaybook.commentRules.join(' ');
   assert.match(rules, /answer the exact question or main claim/u);
   assert.match(rules, /anchor the reply in one precise source detail/u);
-  assert.match(rules, /one useful, original observation or fair challenge/u);
-  assert.match(rules, /No fixed word count, mandatory first-person wording or forced joke/u);
+  assert.match(rules, /use a clear, varied stance in Rusty’s natural London voice/u);
+  assert.match(rules, /make reader value explicit with a reason/u);
+  assert.match(rules, /visible, natural edge through contrast/u);
+  assert.match(rules, /No fixed word count, mandatory first-person phrasing or forced joke/u);
 });
 
 

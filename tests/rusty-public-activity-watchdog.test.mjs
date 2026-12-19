@@ -31,6 +31,30 @@ test('extracts the dedicated public agent-comments response', () => {
   assert.equal(result.comments[0].verificationStatus, 'verified');
 });
 
+test('profile-only verified comment badges remain uncounted without exact thread readback', async () => {
+  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 1 }, (_, index) => ({
+    id: 'profile-only-comment-' + index,
+    content: 'A public comment with a distinct thread ' + index + '.',
+    post_id: 'profile-only-post-' + index,
+    created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
+    author: { name: 'rustybollocks' },
+    verification_status: 'verified'
+  }));
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: [], recentComments: [] });
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    const comment = comments.find(item => url === THREAD_COMMENTS_ENDPOINT(item.post_id));
+    if (comment) return response({ success: true, comments: [{ ...comment, verification_status: 'verified' }] });
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.verificationSummary.verified, MAX_THREAD_READBACKS_PER_RUN);
+  assert.equal(report.verificationSummary.profileOnlyVerified, 1);
+  assert.equal(report.comments.find(item => item.id === 'profile-only-comment-10').threadReadbackStatus, 'skipped_limit');
+  assert.equal(report.status, 'partial');
+  assert.equal(report.coverage.complete, false);
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE.code));
+});
+
 test('exact public post detail overrides an unknown profile badge', async () => {
   const post = { id: 'post-detail-1', title: 'A public Rusty post', content: 'A visible post body.',
     created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' } };
