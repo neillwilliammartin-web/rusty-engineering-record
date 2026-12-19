@@ -1,5 +1,37 @@
 name: Rusty controlled production release
-# A release PR merged by the authorised repository owner is the single approval action.
+# A release PR merged by the authorised repository owner is the single approval actio      - name: Authorize the owner-merged PR and verify the exact current release-branch head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+          AUTHORISED_OWNER: neillwilliammartin-web
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character merge commit SHA is required."; exit 1; }
+          [[ "$GITHUB_ACTOR" == "$AUTHORISED_OWNER" ]] || { echo "::error::The release push was not made by the authorised repository owner."; exit 1; }
+          [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Production release must originate from the dedicated release branch."; exit 1; }
+          [[ "$GITHUB_EVENT_NAME" == "push" ]] || { echo "::error::Only an approved PR merge push can start production release."; exit 1; }
+
+          associated_prs_file="$RUNNER_TEMP/rusty-associated-pull-requests.json"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" > "$associated_prs_file"
+          approval="$(node scripts/verify-rusty-release-approval.mjs "$associated_prs_file" "$RELEASE_SHA" "$RELEASE_BRANCH" "$AUTHORISED_OWNER" "$GITHUB_REPOSITORY")"
+          pr_number="$(jq -r '.pullRequestNumber' <<< "$approval")"
+          pr_head="$(jq -r '.pullRequestHeadSha' <<< "$approval")"
+          echo "Authorised PR #$pr_number was merged by $AUTHORISED_OWNER."
+          echo "Approved PR head: $pr_head"
+          echo "Exact merge commit: $RELEASE_SHA"
+
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          branch_sha="$(git rev-parse FETCH_HEAD)"
+          [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
+            echo "::error::Candidate is no longer the exact current release-branch head."
+            echo "Candidate: $RELEASE_SHA"
+            echo "Current:   $branch_sha"
+            exit 1
+          }
+          echo "Owner-approved PR merge and exact current release-branch head verified."
+n.
 # Only code-affecting pushes to the dedicated release branch can start this workflow.
 # The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
@@ -14,6 +46,7 @@ on:
       - "staging/**"
       - "scripts/**"
       - "!scripts/verify-rusty-d1-free-reserve.mjs"
+      - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
       - "package.json"
       - "package-lock.json"
@@ -39,56 +72,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-
-      - name: Authorize the owner-merged PR and verify the exact current release-branch head
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ github.sha }}
-          RELEASE_BRANCH: rusty-production-release-20261211
-          AUTHORISED_OWNER: neillwilliammartin-web
-        run: |
-          set -euo pipefail
-          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character merge commit SHA is required."; exit 1; }
-          [[ "$GITHUB_ACTOR" == "$AUTHORISED_OWNER" ]] || { echo "::error::The release push was not made by the authorised repository owner."; exit 1; }
-          [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Production release must originate from the dedicated release branch."; exit 1; }
-          [[ "$GITHUB_EVENT_NAME" == "push" ]] || { echo "::error::Only an approved PR merge push can start production release."; exit 1; }
-
-          associated_prs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls")"
-          approved_pr="$(jq -c --arg sha "$RELEASE_SHA" --arg branch "$RELEASE_BRANCH" --arg owner "$AUTHORISED_OWNER" --arg repo "$GITHUB_REPOSITORY" '
-            [.[] | select(
-              .merged_at != null and
-              .merge_commit_sha == $sha and
-              .merged_by.login == $owner and
-              .base.ref == $branch and
-              .base.repo.full_name == $repo and
-              .head.repo.full_name == $repo
-            )] | if length == 1 then .[0] else empty end
-          ' <<< "$associated_prs")"
-          [[ -n "$approved_pr" ]] || {
-            echo "::error::This commit is not the unique merge commit of a PR merged by the authorised owner into the production release branch."
-            exit 1
-          }
-          pr_number="$(jq -r '.number' <<< "$approved_pr")"
-          pr_head="$(jq -r '.head.sha' <<< "$approved_pr")"
-          echo "Authorised PR #$pr_number was merged by $AUTHORISED_OWNER."
-          echo "Approved PR head: $pr_head"
-          echo "Exact merge commit: $RELEASE_SHA"
-
-          git fetch --no-tags origin "$RELEASE_BRANCH"
-          branch_sha="$(git rev-parse FETCH_HEAD)"
-          [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
-            echo "::error::Candidate is no longer the exact current release-branch head."
-            echo "Candidate: $RELEASE_SHA"
-            echo "Current:   $branch_sha"
-            exit 1
-          }
-          echo "Owner-approved PR merge and exact current release-branch head verified."
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
 
       - name: Install locked dependencies
         run: npm ci
