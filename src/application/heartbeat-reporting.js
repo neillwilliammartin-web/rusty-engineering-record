@@ -419,6 +419,29 @@ export function buildHeartbeatReport({
     }
     return totals;
   };
+  const sumScheduledPostMap = (key) => {
+    const totals = {};
+    for (const event of normalizedEvents) {
+      if (event.type !== 'scheduled-post-draft-attempt') continue;
+      const raw = event.details?.[key];
+      if (!Array.isArray(raw)) continue;
+      for (const label of raw) {
+        if (typeof label !== 'string' || !/^[a-z0-9][a-z0-9-]{0,79}$/iu.test(label)) continue;
+        totals[label] = (totals[label] ?? 0) + 1;
+      }
+    }
+    return totals;
+  };
+  const sumScheduledPostModels = () => {
+    const totals = {};
+    for (const event of normalizedEvents) {
+      if (event.type !== 'scheduled-post-draft-attempt') continue;
+      const model = event.details?.providerModel;
+      if (typeof model !== 'string' || !/^@cf\/[a-z0-9._/-]{1,100}$/iu.test(model)) continue;
+      totals[model] = (totals[model] ?? 0) + 1;
+    }
+    return totals;
+  };
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
@@ -469,6 +492,15 @@ export function buildHeartbeatReport({
     initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted', { missingAsNull: true }),
     initialCommentDraftFailureReasons: sumResearchProfileMap('initialCommentDraftFailureReasons'),
     initialCommentDraftQaFailures: sumResearchProfileMap('initialCommentDraftQaFailures'),
+    scheduledPostDraftAttempts: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt'),
+    scheduledPostDraftsAccepted: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && event.details?.accepted === true),
+    scheduledPostDraftsRejected: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && event.details?.accepted === false),
+    scheduledPostQaFailureReasons: sumScheduledPostMap('qaReasons'),
+    scheduledPostEditorialFailedCategories: sumScheduledPostMap('editorialFailedCategories'),
+    scheduledPostProviderInvoked: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && event.details?.providerInvoked === true),
+    scheduledPostProviderNotInvoked: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && event.details?.providerInvoked === false),
+    scheduledPostProviderInvocationUnknown: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && typeof event.details?.providerInvoked !== 'boolean'),
+    scheduledPostModels: sumScheduledPostModels(),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
     notificationWarnings: Math.max(
