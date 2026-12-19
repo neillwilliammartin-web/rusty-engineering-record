@@ -13,7 +13,7 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 1. Use the same ten sections and order every time. Do not redesign the layout between heartbeats.
 2. Report the exact scheduled slot, actual start/finish time, active Profile A/B, live Worker version and overall PASS/FAIL.
 3. Inspect the natural heartbeat that already ran. Never manually invoke a production heartbeat, replay a public action, or manufacture a successful report.
-4. Read the saved D1 heartbeat report, events, operation mode, job queues, notification state, research records, challenge-learning records and usage ledger for the exact heartbeat ID.
+4. Use `listHeartbeatReports(1)` to discover the newest saved D1 heartbeat report; do not guess or require an exact heartbeat ID. Read the saved report first. Load its event history only when a specific detail is missing from the saved snapshot.
 5. A scheduled wake or internal attempt is not proof that work completed. Confirm each public post, comment, reply, vote or follow by exact public Moltbook readback before marking it successful. The profile header's green Verified badge is not proof that every individual comment passed its own challenge; record visibility and item-level verification separately.
 6. If evidence for an individual action or metric is absent, label that item **NOT VERIFIED**. Never guess, estimate, or turn missing evidence green. The overall heartbeat result remains PASS or FAIL only.
 7. Use status colours consistently: green = working and evidenced; amber = attention/evidence incomplete; red = failed; grey = not due/not applicable.
@@ -50,6 +50,16 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 ## Secondary readback source — Cloudflare Worker observability (added 19 December 2026)
 
 Persisted Worker invocation logs may corroborate the scheduled wake, exact deployed version, heartbeat ID, profile and safe event summaries when production D1 readback would be unsafe. They do not replace the saved D1 heartbeat report, notification/job state or exact public Moltbook readback. If a field is absent, mark it NOT AVAILABLE rather than infer it. Record telemetry rows/bytes scanned and avoid repeated broad queries; a filtered two-minute query scanned 345,600 rows / 176.7 MB. An empty Agent-trace response does not prove that no Worker invocation occurred.
+
+
+## Latest-report retrieval and completion state — corrected 19 December 2026
+
+- The D1 repository and runtime already provide `listHeartbeatReports(limit)`. The missing exact heartbeat ID is not a reason to abandon retrieval.
+- Use `readLatestHeartbeatReport(repository)` for the newest saved report. It reads one report row and formats the saved snapshot without loading up to 500 event rows. Use `readHeartbeatReport(repository, heartbeatId)` only when detailed event evidence is genuinely needed.
+- A missing dated Notion page means the manual archive step was not completed; it does **not** prove that Rusty failed to save the report. Deliver the report in chat first, then create a dated Notion snapshot when useful.
+- `completed-with-holds` means the heartbeat execution has finished but has held work and therefore a FAIL outcome. It is not an in-progress report. The scheduled batch's `finished` flag must be true for both `completed` and `completed-with-holds`; never confuse finished execution with a PASS.
+- The scheduled Worker is Cron-only and has no public report-fetch endpoint. Do not add an unauthenticated report endpoint. Do not use broad Worker telemetry scans as a substitute for the saved report or spend production D1 allowance on diagnostics.
+- One 20-minute service-filtered telemetry query scanned 181,784 rows / 256 MB. Do not repeat broad scans to retrieve a report; use the saved report record and only the minimum evidence needed.
 
 ## First live application — 22:45 UTC, 13 December 2026
 
