@@ -639,6 +639,7 @@ test('scheduled heartbeat telemetry preserves internal budget usage without call
   assert.equal(batch.stepSummaries[0].resourceLimit.classification, 'rusty-internal');
   assert.equal(batch.stepSummaries[0].resourceLimit.bucket, 'notificationReplies');
   assert.equal(batch.stepSummaries[0].resourceLimit.bucketUsage.remaining, 0);
+  assert.equal(batch.stepSummaries[0].resourceLimit.bucketUsage.dayUtc, '2026-12-19');
   assert.equal(batch.stepSummaries[0].resourceLimit.sharedCommentReplyBudget.remaining, 25);
   assert.equal(batch.stepSummaries[0].resourceLimit.cloudflareQuotaStatus,
     'not-assessed-by-this-internal-budget-gate');
