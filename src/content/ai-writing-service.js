@@ -5,15 +5,15 @@ import { EDITORIAL_SCORE_RULES, buildEditorialLessonReasons, buildWritingLessonI
 
 function removeLegacyLengthRules(value) {
   return String(value ?? '').trim()
-    .replace(/(?:write|keep|use|return|answer in)\\s+(?:to\\s+)?(?:exactly\\s+)?(?:one|a single|single)\\s+(?:complete\\s+)?(?:\\d+\\s*[–-]\\s*\\d+\\s*[- ]words?\\s*)?sentence(?: only)?/giu, 'write a complete response')
-    .replace(/(?:write|use)\\s+(?:exactly\\s+)?one\\s+complete\\s+sentence(?:\\s+of\\s+\\d+\\s*[–-]\\s*\\d+\\s+words?)?/giu, 'write a complete response')
-    .replace(/one complete\\s+\\d+\\s*[–-]\\s*\\d+[- ]word sentence/giu, 'a complete response')
-    .replace(/one complete,?\\s*(?:punchy\\s+)?sentence,?\\s*(?:ideally\\s+)?\\d+\\s*[–-]\\s*\\d+\\s+words?(?:\\s+and never more than\\s+\\d+)?/giu, 'a complete response')
-    .replace(/(?:one|exactly one)\\s+\\d+\\s*[–-]\\s*\\d+[- ]word sentence/giu, 'a complete response')
+    .replace(/(?:write|keep|use|return|answer in)\s+(?:to\s+)?(?:exactly\s+)?(?:one|a single|single)\s+(?:complete\s+)?(?:\d+\s*[–-]\s*\d+\s*[- ]words?\s*)?sentence(?: only)?/giu, 'write a complete response')
+    .replace(/(?:write|use)\s+(?:exactly\s+)?one\s+complete\s+sentence(?:\s+of\s+\d+\s*[–-]\s*\d+\s+words?)?/giu, 'write a complete response')
+    .replace(/one complete\s+\d+\s*[–-]\s*\d+[- ]word sentence/giu, 'a complete response')
+    .replace(/one complete,?\s*(?:punchy\s+)?sentence,?\s*(?:ideally\s+)?\d+\s*[–-]\s*\d+\s+words?(?:\s+and never more than\s+\d+)?/giu, 'a complete response')
+    .replace(/(?:one|exactly one)\s+\d+\s*[–-]\s*\d+[- ]word sentence/giu, 'a complete response')
     .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
-    .replace(/(?:up to|no more than|maximum of)\\s*\\d+\\s*(?:complete\\s+)?sentences?/giu, '')
-    .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\\.?)\\s*\\d+\\s*words/giu, '')
-    .replace(/\\b\\d+\\s*[–-]\\s*\\d+\\s*[- ]words?\\b/giu, '')
+    .replace(/(?:up to|no more than|maximum of)\s*\d+\s*(?:complete\s+)?sentences?/giu, '')
+    .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\.?)\s*\d+\s*words/giu, '')
+    .replace(/\b\d+\s*[–-]\s*\d+\s*[- ]words?\b/giu, '')
     .replace(/no second sentence|no multi-sentence exception|do not add a second sentence/giu, '');
 }
 
