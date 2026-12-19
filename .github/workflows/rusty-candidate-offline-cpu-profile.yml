@@ -1,26 +1,42 @@
 name: Rusty candidate offline CPU profile
 
 on:
-  push:
+  pull_request:
     branches:
-      - 'perf/rusty-json-equality-20261218'
-      - 'perf/rusty-london-time-format-20261219'
+      - rusty-production-release-20261211
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
 
 permissions:
   contents: read
 
+concurrency:
+  group: rusty-candidate-offline-cpu-profile-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  profile-offline-workload:
+  profile:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [base, candidate]
     env:
       CLOUDFLARE_API_TOKEN: ""
       CLOUDFLARE_ACCOUNT_ID: ""
       MOLTBOOK_API_KEY: ""
       MOLTBOOK_API_TOKEN: ""
     steps:
-      - name: Check out candidate source
+      - name: Check out exact comparison source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source == 'base' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -31,14 +47,14 @@ jobs:
           test -z "$CLOUDFLARE_ACCOUNT_ID"
           test -z "$MOLTBOOK_API_KEY"
           test -z "$MOLTBOOK_API_TOKEN"
-      - name: Profile the isolated 48-wake workload
+      - name: Profile isolated 48-wake workload
         run: |
           mkdir -p profile
-          node --cpu-prof --cpu-prof-dir=profile --test --test-concurrency=1 tests/replay/integrated-24-hour-workload.test.js tests/worker/scheduled-handler.test.js tests/worker/runtime-factory.test.js
-      - name: Upload local CPU profile
+          node --cpu-prof --cpu-prof-dir=profile --test --test-concurrency=1 tests/replay/integrated-24-hour-workload.test.js
+      - name: Upload offline CPU profile
         uses: actions/upload-artifact@v4
         with:
-          name: rusty-candidate-cpu-profile-${{ github.sha }}
+          name: rusty-offline-cpu-profile-${{ matrix.source }}-${{ github.sha }}
           path: profile/*.cpuprofile
           if-no-files-found: error
           retention-days: 3
