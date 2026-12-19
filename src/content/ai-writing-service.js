@@ -441,10 +441,10 @@ function fitCompactWritingBrief(value, maxChars, {
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
     ...(verifiedExamples.length ? { successfulExamples: verifiedExamples } : {}),
-    ...(source.kind === 'post' && !compactScheduledPostPrompt ? {
-      subject: briefText(source.subject, 72),
-      context: briefText(source.context, 80),
-      sourceText: briefText(source.sourceText, 100)
+    ...(source.kind === 'post' ? {
+      subject: briefText(source.subject, 110),
+      context: briefText(source.context, 120),
+      sourceText: briefText(source.sourceText, 150)
     } : {}),
     ...(source.recentStyleGuard && typeof source.recentStyleGuard === 'object' ? {
       recentStyleGuard: {
