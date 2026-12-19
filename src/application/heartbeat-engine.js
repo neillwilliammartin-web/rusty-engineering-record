@@ -589,11 +589,12 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     return;
   }
   const todayLondon = getLondonDate(now);
+  // Recover technical failures only. Editorial and structural failures have
+  // already received their bounded repair; regenerating the same slot without
+  // new evidence just spends more Neurons on another weak draft.
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
     'ai-post-ai-response-output-limited',
-    'ai-post-writing-quality-rejected',
-    'ai-post-draft-failed-validation',
     'scheduled-post-slot-expired'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {

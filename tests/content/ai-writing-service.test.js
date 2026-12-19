@@ -528,9 +528,14 @@ test('the live editorial policy applies to original posts and allows one bounded
     { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
     { response: 'The kettle has appointed itself treasurer, so tea bags now need expense approval before the next brew.', usage: { neurons: 11 } }
   ];
+  const calls = [];
   const writer = createAccountedAiWritingService({
-    ai: { async run() { return outputs.shift(); } },
-    repository: repo, clock, enforceEditorialScore: true
+    ai: { async run(model) { calls.push(model); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
   });
   const result = await writer.draft({ kind: 'post', subject: 'The kettle has more authority than the work calendar', context: 'The kettle knows when everyone needs a proper break.' });
   assert.equal(result.accepted, true);
@@ -539,14 +544,17 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
   assert.match(result.text, /kettle has appointed itself treasurer/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.deepEqual(calls, [
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ], 'the independent critic must not spend critique units after local QA has rejected the first draft');
 });
 
 
-test('the AI writer allows the second bounded post repair after one earlier attempt', async () => {
+test('the AI writer does not spend a second scheduled-post repair after one earlier attempt', async () => {
   const repo = repository();
   const outputs = [
-    { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 11 } }
+    { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -558,11 +566,11 @@ test('the AI writer allows the second bounded post repair after one earlier atte
     context: 'The kettle knows when everyone needs a proper break.',
     repairAttempt: 1
   });
-  assert.equal(result.accepted, true);
-  assert.equal(result.repairAttempts, 2);
-  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'writing-quality-rejected');
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, undefined);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1);
 });
 
 test('original posts reject material that reuses a recent published premise and punchline', async () => {
@@ -867,12 +875,11 @@ test('AI writer repairs an incomplete post ending once before accepting it', asy
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('AI writer holds a post that remains incomplete after two bounded repairs', async () => {
+test('AI writer holds a post that remains incomplete after one bounded repair', async () => {
   const repo = repository();
   const outputs = [
     { response: 'A perfectly ordinary observation that never reaches its final point', usage: { neurons: 7 } },
-    { response: 'The repair also stops halfway through the thought', usage: { neurons: 9 } },
-    { response: 'The final repair still stops halfway through the thought', usage: { neurons: 10 } }
+    { response: 'The repair also stops halfway through the thought', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -883,9 +890,9 @@ test('AI writer holds a post that remains incomplete after two bounded repairs',
   });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'post-incomplete-or-unpunctuated');
-  assert.equal(result.repairAttempts, 2);
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
-  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 3);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
@@ -1214,7 +1221,8 @@ for (const scenario of [
       assert.match(firstPrompt, /one useful observation or fair challenge/i);
       assert.match(firstPrompt, /one useful observation or fair challenge/i);
       assert.match(firstPrompt, /Light topics may take a thread-specific dry turn or fair cheeky challenge when natural/i);
-      assert.match(firstPrompt, /Use contrast or an evidence question only when it clarifies/i);
+      assert.match(firstPrompt, /natural, recognisable stance and one useful distinction or consequence/i);
+      assert.match(firstPrompt, /fair contrast, evidence challenge or pointed question/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
     const repairPrompt = inputs[1].messages[0].content;

@@ -167,7 +167,7 @@ test('editorial rubric keeps the category floor and uses 7 as the acceptance min
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
   assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 7);
-  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
+  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
   );

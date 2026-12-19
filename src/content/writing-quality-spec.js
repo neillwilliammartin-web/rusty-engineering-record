@@ -18,7 +18,7 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
   maximumTotal: 10,
   goldMinimum: 10,
   silverMinimum: 7,
-  rewriteLimit: 2
+  rewriteLimit: 1
 });
 
 export const POST_FORMAT_RULES = Object.freeze({
