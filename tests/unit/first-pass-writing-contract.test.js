@@ -90,7 +90,7 @@ test('initial discussion guidance keeps source grounding and lets the subject de
   assert.match(rules, /clear first-person view/u);
   assert.match(rules, /natural contrast or pointed question/u);
   assert.match(rules, /quick observation can be one line/u);
-  assert.match(rules, /several complete sentences and paragraphs as needed/u);
+  assert.match(rules, /several complete sentences and paragraphs when needed/u);
   assert.match(rules, /Never pad or truncate useful detail/u);
   assert.doesNotMatch(rules, /8–18 words|25-word ceiling|one complete sentence/u);
 });
