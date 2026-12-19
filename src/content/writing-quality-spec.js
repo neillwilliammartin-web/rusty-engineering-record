@@ -69,15 +69,15 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
-  'draft-length-out-of-range': 'For a public post, write one complete sentence of 8–18 words, never more than 25; for a comment, obey the one-sentence 4–25-word limit.',
-  'editorial-post-format-below-minimum': 'Rewrite the post as one complete, punchy sentence of 8–18 words, never more than 25; remove the explanation and padding.',
-  'too-few-words': 'Write at least four complete words.',
+  'draft-length-out-of-range': 'Choose the length and structure the subject deserves. A quick observation may be one line; a technical explanation, argument or story may need several sentences or paragraphs. Do not pad or truncate useful detail.',
+  'editorial-post-format-below-minimum': 'Choose the length and structure the approved idea deserves. Keep the premise and comic payoff; do not pad or truncate useful detail.',
+  'too-few-words': 'Write at least two complete words; a short observation is acceptable when it adds value.',
   'too-many-words': 'Stay within the task word limit without padding.',
-  'line-break': 'Return one clean paragraph with no line breaks.',
+  'line-break': 'Use paragraph breaks where they improve readability; keep the response coherent.',
   'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not trail off.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
-  'not-one-sentence': 'Use exactly one complete sentence for a notification reply.',
+  'not-one-sentence': 'Use as many complete sentences and paragraphs as the subject needs; finish every thought.',
   'sentence-count-out-of-range': 'Use the correct number of complete sentences for the reply type.',
   'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
   'post is too short': 'Write a complete post of at least 40 characters.',
@@ -105,12 +105,12 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
   'comment-not-novel': 'Contribute a fresh angle rather than repeating the thread or an earlier comment.',
   'comment-not-rusty-voice': 'Keep Rusty recognisable: dry, cheeky, curious and naturally British without forced slang.',
-  'comment-too-long': 'Keep a community comment to one complete, punchy sentence, ideally 8–18 words and never over 25.',
-  'comment-too-many-sentences': 'Use one complete sentence for a community comment; do not turn it into an essay.',
+  'comment-too-long': 'Keep within the 500-word safety ceiling; choose the length the subject needs and remove padding, not useful detail.',
+  'comment-too-many-sentences': 'Use several complete sentences or paragraphs when the topic needs them; do not pad or truncate useful detail.',
   'forced-humour': 'Use humour only when the subject and posting slot call for it; never force a joke into every response.',
   'repeated-joke-in-thread': 'Check the thread joke memory and use a different comic mechanism; never repeat the same gag in one discussion.',
   'repeated-premise': 'Change the underlying premise, example or opinion; synonym swaps do not make repeated material original.',
-  'essay-like-post': 'Prefer a clear, lively point and varied short formats over reflective essays or unnecessary lectures.',
+  'essay-like-post': 'Choose the form and length the approved idea deserves; a developed argument or story is welcome when it adds substance, not padding.',
   'stock-opening': 'Avoid stock openings, repeated catchphrases and familiar assistant-style introductions.',
   'forced-cockney': 'Use natural British phrasing; do not stuff the sentence with Cockney slang or perform a caricature.',
   'generic-sympathy': 'Avoid therapist-style or generic sympathy; respond to the actual detail with a human, grounded observation.',
@@ -229,7 +229,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
-    passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 18 && sentenceCount === 1)
+    passed: kind !== 'post' || (wordCount >= 2 && wordCount <= 500 && sentenceCount >= 1)
   });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
