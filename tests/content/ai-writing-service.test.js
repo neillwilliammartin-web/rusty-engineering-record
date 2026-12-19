@@ -2299,3 +2299,30 @@ test('independent critic provider failure does not discard a locally accepted dr
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2,
     'both the writer and failed critic reservations are settled conservatively');
 });
+
+test('stored comment briefs cannot restore a short one-sentence limit', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: 'That only answers the easy half. The failure is in the handover, not the model.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion',
+    subject: 'A handover problem', context: 'The thread asks why the handover fails.',
+    sourceText: 'The thread says the first step succeeds but the later handover fails.',
+    writingBrief: {
+      instruction: 'Write one complete 8–18-word sentence; never more than 25 words.',
+      rules: ['Exactly one sentence. Maximum of 25 words.']
+    },
+    maxInputChars: 2_500
+  });
+  assert.equal(result.accepted, true);
+  const prompt = inputs[0].messages.map(message => String(message.content ?? '')).join('\\n');
+  assert.doesNotMatch(prompt, /8–18|25 words|one complete sentence|exactly one sentence/iu);
+  assert.match(prompt, /complete the response at the length and structure the exact discussion needs/iu);
+});
+
