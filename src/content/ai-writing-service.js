@@ -1154,9 +1154,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Vary openings, structures and joke mechanisms.',
         'Invite a meaningful response only when it suits the subject.'
       ] : [
-        'Write one complete, punchy sentence, ideally 8–18 words and never more than 25.',
+        'Choose the length and sentence count the subject needs; use a sharp one-liner for a simple point and several complete sentences when a proper explanation, argument or story needs room.',
         'Judge the reply length from the actual comment: simple banter, opinions and straightforward questions get one short, sharp line.',
-        'Do not add a second sentence or exceed 25 words; if the point needs an essay, skip or make one sharper point.',
+        'Do not force a short reply when the point needs room; explain the relevant parts fully without padding, repetition or lecturing.',
         'A longer reply must answer the actual points directly; never pad, repeat, lecture or turn a simple exchange into an essay.',
         'React to the exact point with cheek, dry wit, a quick retort or playful disagreement.',
         'Be argumentative and mischievous about ideas, never cruel to people.',
@@ -1433,7 +1433,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const commentLengthGuidance = compactNotificationPrompt
       ? ''
       : compactCommunityRepairPrompt
-        ? 'For this controlled repair, preserve the amount of detail the point needs; use complete sentences and finish with punctuation.'
+        ? 'For this controlled repair, preserve the amount of detail the point needs; choose the natural length and sentence count, use complete sentences and finish with punctuation.'
         : compactDiscussionPrompt
           ? 'Choose the length and sentence count the point needs; do not truncate useful detail. '
           : 'Choose the length and sentence count the subject needs. A sharp one-liner is fine for a simple point; use several sentences when a proper explanation, argument or story needs room. No padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
