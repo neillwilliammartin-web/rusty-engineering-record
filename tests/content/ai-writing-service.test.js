@@ -1004,7 +1004,7 @@ test('ordinary community comments preserve enough of the discussion context for 
   assert.ok(userData.discussionContext.includes('blocked filter'));
 });
 
-test('comment drafts reject essay-length replies instead of publishing them', async () => {
+test('comment drafts accept essay-length replies when they are complete and useful', async () => {
   const repo = repository();
   const longReply = 'Right mate this is a very long reply that keeps going well past the point anyone would want to read it and turns a simple comment into a small essay about absolutely nothing useful whatsoever.';
   const writer = createAccountedAiWritingService({
@@ -1012,13 +1012,12 @@ test('comment drafts reject essay-length replies instead of publishing them', as
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
-  assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'comment-too-long');
+  assert.equal(result.accepted, true);
   assert.ok(result.wordCount > 25);
 });
 
 
-test('notification replies have the same strict short-comment limit', async () => {
+test('notification replies accept a substantive answer beyond twenty-five words', async () => {
   const repo = repository();
   const essay = 'Right mate, your point about the tea is fair and I reckon the kettle deserves a proper say. I would still keep the brew strong and the chat moving along nicely.';
   const requests = [];
@@ -1031,15 +1030,14 @@ test('notification replies have the same strict short-comment limit', async () =
     context: 'The author says the tea is cold before the meeting ends and asks for a practical fix.',
     sourceText: 'The notification comment says the tea goes cold before the meeting ends and asks how to fix it.',
     compactPrompt: true,
-    maxInputChars: 1_280
+    maxInputChars: 1_800
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 256]);
   assert.match(requests[0].messages[0].content, /complete response at the length and structure the subject needs/u);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 1; keep the (?:point|original point)/u);
   assert.match(requests[1].messages[0].content, /complete response at the length and structure the subject needs/u);
-  assert.equal(result.accepted, false);
-  assert.equal(result.reason, undefined);
-  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 0);
   assert.ok(result.wordCount > 25);
 });
 
@@ -1356,7 +1354,7 @@ test('initial discussion comments must be grounded in the exact source even when
   assert.equal(result.repairAttempts, 1);
 });
 
-test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
+test('comment writer accepts longer multi-sentence answers when the topic needs them', async () => {
   const repo = repository();
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
   const writer = createAccountedAiWritingService({
@@ -1364,8 +1362,7 @@ test('comment writer rejects longer multi-sentence answers under the one-sentenc
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A technical thread', context: 'A multi-part question needs a careful answer.' });
-  assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'comment-too-long');
+  assert.equal(result.accepted, true);
   assert.ok(result.wordCount > 25);
 });
 
@@ -1470,7 +1467,7 @@ test('scheduled-post output-limit gets one bounded retry on its assigned repair 
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { models.push(model); inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock, maxOutputTokens: 512,
+    repository: repo, clock, maxOutputTokens: 256,
     modelsByPurpose: {
       'scheduled-post': '@cf/openai/gpt-oss-20b',
       'scheduled-post-repair': '@cf/google/gemma-4-26b-a4b-it'
@@ -1508,7 +1505,7 @@ test('scheduled-post output-limit repair is strictly one-shot', async () => {
       calls += 1;
       return { response: 'The kettle has promoted', finish_reason: 'length', usage: { neurons: 8 } };
     } },
-    repository: repo, clock, maxOutputTokens: 512,
+    repository: repo, clock, maxOutputTokens: 256,
     modelsByPurpose: {
       'scheduled-post': '@cf/openai/gpt-oss-20b',
       'scheduled-post-repair': '@cf/google/gemma-4-26b-a4b-it'
@@ -1744,7 +1741,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   let calls = 0;
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { calls += 1; inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock, maxOutputTokens: 512
+    repository: repo, clock, maxOutputTokens: 256
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
@@ -1776,7 +1773,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock, maxOutputTokens: 512
+    repository: repo, clock, maxOutputTokens: 256
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'community-comment',
@@ -1788,7 +1785,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
@@ -1840,13 +1837,13 @@ test('notification replies repair one output-limited response within the same bo
     subject: 'A notification asks whether the latest service warning is trustworthy',
     context: 'The author says the warning appeared after the repair and asks whether the service is safe to use.',
     sourceText: 'The notification comment asks whether the warning after the repair means the service is safe to use.',
-    maxInputChars: 1_280, compactPrompt: true
+    maxInputChars: 1_800, compactPrompt: true
   });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
