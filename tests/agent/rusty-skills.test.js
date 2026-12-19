@@ -33,6 +33,8 @@ test('notification replies load direct-reply and proportionate-comeback skills',
   const selected = selectRustySkills({ kind: 'comment', purpose: 'notification-reply' });
   assert.ok(selected.skillIds.includes('notification-replies'));
   assert.ok(selected.skillIds.includes('self-defence'));
+  assert.ok(selected.skillIds.includes('notification-triage'));
+  assert.ok(selected.skillIds.includes('comment-length-safety'));
   assert.deepEqual(selected.rules, [
     'Reply directly; keep comebacks fair and safe.'
   ]);
@@ -43,6 +45,8 @@ test('original posts load premise, comedy, originality and deterministic platfor
   assert.ok(selected.skillIds.includes('original-post-writing'));
   assert.ok(selected.skillIds.includes('comedy-craft'));
   assert.ok(selected.skillIds.includes('originality-learning'));
+  assert.ok(selected.skillIds.includes('platform-post-limit'));
+  assert.ok(selected.skillIds.includes('scheduled-post-recovery'));
   assert.deepEqual(selected.rules, [
     'Hook the idea; land a real comic payoff.'
   ]);
@@ -53,6 +57,7 @@ test('research recommendations load evidence and risk-review skills', () => {
   assert.ok(selected.skillIds.includes('research-grounding'));
   assert.ok(selected.skillIds.includes('research-synthesis'));
   assert.ok(selected.skillIds.includes('risk-review'));
+  assert.ok(selected.skillIds.includes('rss-research'));
   assert.deepEqual(selected.rules, [
     'Separate evidence from inference; never invent.'
   ]);
