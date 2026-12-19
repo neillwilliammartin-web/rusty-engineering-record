@@ -58,7 +58,7 @@ test('legacy stored notification instructions cannot reintroduce one-sentence or
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(received.writingBrief.instruction, /length and structure the subject needs/u);
+  assert.match(received.writingBrief.instruction, /Choose the response length and paragraph structure/u);
   assert.doesNotMatch(received.writingBrief.instruction, /one complete sentence|25 words|exactly one sentence/iu);
   assert.doesNotMatch(received.writingBrief.rules.join(' '), /one sentence|25 words/iu);
 });
