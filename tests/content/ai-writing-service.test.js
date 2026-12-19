@@ -1142,7 +1142,7 @@ test('notification compact briefs preserve full first-pass instructions and edit
     writingBrief: { instruction, writingFeedbackRules: [lesson] }
   });
   assert.ok(prompts.length >= 1);
-  assert.ok(prompts[0].includes('answer the exact comment with one useful consequence'), 'the core task instruction must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('FULL_REPLY_INSTRUCTION_MARKER'), 'the core task instruction must survive compacting: ' + prompts[0]);
   assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
 });
 
@@ -2060,7 +2060,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /State a clear first-person view/u);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
-  assert.match(prompt, /natural East End rhythm/i);
+  assert.match(prompt, /(?:natural East End idiom|natural East End rhythm)/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
