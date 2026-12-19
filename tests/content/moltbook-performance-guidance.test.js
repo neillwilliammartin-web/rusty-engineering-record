@@ -18,7 +18,7 @@ test('notification reply writing brief leaves length and structure to the subjec
     }
   });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 400);
+  assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.writingBrief.instruction.includes('Answer the last message directly'), true);
   assert.deepEqual(received.writingBrief.recentHistory, [{ text: 'That is daft because the same point keeps returning.' }]);
