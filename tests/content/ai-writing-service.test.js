@@ -2972,3 +2972,35 @@ test('AI writer injects task-specific Rusty skills and records them within the e
     maxOutputTokens: outputTokens
   }));
 });
+
+
+test('initial discussion first pass uses Gemma, gets a full response budget and records the actual provider', async () => {
+  const repo = repository();
+  const gemma = '@cf/google/gemma-4-26b-a4b-it';
+  const draftText = 'I think the queue needs an arrival timestamp, but the service owner must also record who changed it. Otherwise the oldest ticket still looks newest when the list is refreshed.';
+  let call;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { call = { model, input }; return { response: draftText, usage: { neurons: 12 } }; } },
+    repository: repo,
+    clock,
+    modelsByPurpose: { 'initial-discussion-comment': gemma },
+    enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'A thread about queue arrival times',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'Arrival times are not recorded. How should the service owner decide which ticket is oldest?',
+    writingBrief: { instruction: 'Add one source-grounded point to the exact thread.' },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    maxOutputTokens: 256
+  });
+  assert.equal(call.model, gemma);
+  assert.equal(call.input.max_tokens, 256);
+  assert.match(call.input.messages[0].content, /two distinct concrete source terms/u);
+  assert.match(call.input.messages[0].content, /Answer the final direct question explicitly/u);
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.responseDiagnostics.providerModel, gemma);
+});
