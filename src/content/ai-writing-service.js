@@ -7,6 +7,7 @@ import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.j
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
+// Public comments get one targeted correction at most; scheduled posts keep their separate editorial retry policy.
 const COMMENT_REWRITE_LIMIT = 1;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
 export const DEFAULT_AI_RUN_TIMEOUT_MS = 45_000;
