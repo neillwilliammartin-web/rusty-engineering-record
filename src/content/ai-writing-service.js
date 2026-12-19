@@ -1093,7 +1093,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Disagree confidently when the point deserves it; challenge claims and reasoning, never personal worth or identity.',
         'Use occasional adult humour, innuendo and natural swearing when the context earns it; never force it.',
         'Keep the banter playful rather than persistently hostile; no threats, harassment, hateful slurs or private information.',
-        'Keep simple banter to a sharp one-liner; use a few complete sentences only when a technical explanation, proper argument or story genuinely needs them. Keep the reply as concise as the point allows; never pad or truncate useful detail.'
+        'Choose response length from the exact subject, question and useful contribution. A quick observation can be one line; a technical explanation, proper argument or story may use several complete sentences or paragraphs. Never pad or truncate useful detail.'
       ],
       inspiration: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
         (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
