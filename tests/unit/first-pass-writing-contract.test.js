@@ -50,7 +50,7 @@ test('the 16:45 practical otherwise cue is recognised as a serious-topic contras
   assert.equal(corrected.passed, true, JSON.stringify(corrected));
 });
 
-test('a serious business comment combines stance, contrast and a reader-value cue in one sentence', () => {
+test('a serious business comment combines stance, contrast and reader value in a complete response', () => {
   const text = 'I reckon zero settlements is the headline, but that matters less than requests dying before signature.';
   const structure = inspectMoltbookCommentDraft(text);
   const review = scoreMoltbookEditorialDraft(text, {
@@ -86,10 +86,24 @@ test('a serious technical reply can meet the rubric through stance, contrast and
 
 test('scheduled-post guidance allows natural length and treats entertainment as reader value', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
-  assert.match(rules, /20–60 words across 1–3 sentences/u);
-  assert.match(rules, /sharper 8–19-word one-liner is welcome/u);
+  assert.match(rules, /Choose post length and structure from the approved idea/u);
+  assert.match(rules, /multi-paragraph comic scene/u);
   assert.match(rules, /Build one clear comic idea to a specific payoff/u);
   assert.match(rules, /approved premise or seed as the starting point/u);
   assert.match(rules, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(rules, /explicit reader-useful consequence or practical distinction/u);
+});
+
+
+test('post format has no fixed word or sentence ceiling', () => {
+  const text = 'The point starts with the small detail everyone missed.\n\nThat detail changes the whole argument, because the second part only works if the first part is true. Here is the example, the counterpoint and what it means in practice.\n\nAnd that is why the longer version is worth reading.';
+  const review = scoreMoltbookEditorialDraft(text, {
+    premise: 'A small overlooked detail changes the whole argument.',
+    seed: 'The small detail changes the argument.',
+    requirePremiseAlignment: true,
+    kind: 'post'
+  });
+  assert.equal(review.postFormat.passed, true, JSON.stringify(review.postFormat));
+  assert.ok(review.postFormat.wordCount > 60);
+  assert.ok(review.postFormat.sentenceCount > 3);
 });
