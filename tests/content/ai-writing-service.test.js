@@ -251,7 +251,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.equal(prompts[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(prompts[0].messages[0].content, /Include one precise thread detail/u);
   assert.match(prompts[0].messages[0].content, /at least two concrete (?:source )?terms/u);
-  assert.match(prompts[0].messages[0].content, /State a first-person view/u);
+  assert.match(prompts[0].messages[0].content, /State a clear first-person view/u);
   assert.match(prompts[0].messages[0].content, /Let the content set the length: one line for a simple point, or as many complete sentences and paragraphs as substance needs/u);
   assert.doesNotMatch(prompts[0].messages[0].content, /8–18-word|never over 25 words|single sentence only|maximum of 25 words/u);
   assert.equal(result.criticReview.status, 'completed');
@@ -1279,7 +1279,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
       assert.match(firstPrompt, /Make one useful point/i);
       assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
-      assert.match(firstPrompt, /State a first-person view plus a natural contrast or pointed question/i);
+      assert.match(firstPrompt, /State a clear first-person view plus a natural contrast or pointed question/i);
     }
     const repairInput = inputs[scenario.purpose === 'initial-discussion-comment' ? 2 : 1];
     const repairPrompt = repairInput.messages[0].content;
@@ -1344,14 +1344,14 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
-  assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
+  assert.match(prompt, /State a clear first-person view plus a natural contrast or pointed question/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /stock endings/i);
-  assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
+  assert.match(prompt, /State a clear first-person view plus a natural contrast or pointed question/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -2074,7 +2074,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Make one useful point/u);
   assert.match(prompt, /Include one precise thread detail/u);
   assert.match(prompt, /at least two concrete (?:source )?terms/u);
-  assert.match(prompt, /State a first-person view/u);
+  assert.match(prompt, /State a clear first-person view/u);
   assert.match(prompt, /Use only this thread’s sourceText/i);
   assert.match(prompt, /sharp, cheeky, dry Cockney London voice/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
