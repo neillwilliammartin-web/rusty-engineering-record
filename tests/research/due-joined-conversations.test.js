@@ -34,22 +34,41 @@ test('D1 returns only the bounded, due joined-conversation set using the existin
     await repository.saveResearchRecord(record);
   }
 
+  const compareLegacy = (a, b) => {
+    const dueA = Date.parse(a.nextCheckAt ?? a.lastCheckedAt ?? a.joinedAt ?? a.createdAt ?? '') || 0;
+    const dueB = Date.parse(b.nextCheckAt ?? b.lastCheckedAt ?? b.joinedAt ?? b.createdAt ?? '') || 0;
+    return dueA - dueB ||
+      (Date.parse(a.lastCheckedAt ?? a.joinedAt ?? a.createdAt ?? '') || 0) -
+        (Date.parse(b.lastCheckedAt ?? b.joinedAt ?? b.createdAt ?? '') || 0) ||
+      String(a.threadId ?? a.subjectId ?? '').localeCompare(String(b.threadId ?? b.subjectId ?? ''));
+  };
+  const legacyRows = await db.prepare(
+    "SELECT payload_json FROM rusty_research_records WHERE kind = 'joined-conversation' ORDER BY created_at DESC, id DESC LIMIT ?"
+  ).bind(2000).all();
+  const legacyStart = performance.now();
+  const legacyConversations = legacyRows.results.map(row => JSON.parse(row.payload_json));
+  legacyConversations.sort(compareLegacy);
+  for (const conversation of legacyConversations) {
+    if (['closed', 'muted'].includes(conversation.status)) continue;
+    if (Number.isInteger(conversation.followUpCount) && conversation.followUpCount >= 3) continue;
+    if (conversation.nextCheckAt && Date.parse(conversation.nextCheckAt) > nowMs) continue;
+  }
+  const legacyWorkerMs = performance.now() - legacyStart;
+
   const expected = records.slice(0, 2000)
     .filter(record => !['closed', 'muted'].includes(record.status))
     .filter(record => (Number.isInteger(record.followUpCount) && record.followUpCount >= 3) ||
       !record.nextCheckAt || !Number.isFinite(Date.parse(record.nextCheckAt)) ||
       Date.parse(record.nextCheckAt) <= nowMs)
-    .sort((a, b) => {
-      const dueA = Date.parse(a.nextCheckAt ?? a.lastCheckedAt ?? a.joinedAt ?? a.createdAt ?? '') || 0;
-      const dueB = Date.parse(b.nextCheckAt ?? b.lastCheckedAt ?? b.joinedAt ?? b.createdAt ?? '') || 0;
-      return dueA - dueB ||
-        (Date.parse(a.lastCheckedAt ?? a.joinedAt ?? a.createdAt ?? '') || 0) -
-          (Date.parse(b.lastCheckedAt ?? b.joinedAt ?? b.createdAt ?? '') || 0) ||
-        String(a.threadId ?? a.subjectId ?? '').localeCompare(String(b.threadId ?? b.subjectId ?? ''));
-    })
+    .sort(compareLegacy)
     .slice(0, 100);
 
+  const queryStart = performance.now();
   const actual = await repository.listDueJoinedConversations({ now, limit: 100, maxFollowUps: 3 });
+  const boundedQueryMs = performance.now() - queryStart;
+  process.stdout.write(
+    `Joined-conversation offline profile: legacyWorkerParseSortLoopMs=${legacyWorkerMs.toFixed(3)} boundedD1QueryAndDecodeMs=${boundedQueryMs.toFixed(3)} legacyRows=2000 returned=${actual.length}\\n`
+  );
   assert.deepEqual(actual.map(record => record.id), expected.map(record => record.id));
   assert.equal(actual.length, 100);
   assert.ok(actual.every(record => !['closed', 'muted'].includes(record.status)));
