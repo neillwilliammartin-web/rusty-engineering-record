@@ -459,6 +459,7 @@ function fitCompactWritingBrief(value, maxChars, {
   }));
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
+    ...(typeof source.purpose === 'string' ? { purpose: source.purpose } : {}),
     ...(verifiedExamples.length ? { successfulExamples: verifiedExamples } : {}),
     ...(source.kind === 'post' && !compactScheduledPostPrompt ? {
       subject: briefText(source.subject, 72),
@@ -1510,9 +1511,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
-        ? briefLimit <= 1_280
+        ? (purpose === 'notification-reply' || briefLimit <= 1_280)
           ? {
-              purpose: 'notification-reply',
+              purpose,
               instruction: briefText(brief.instruction, 360),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 140)) : [],
@@ -1532,7 +1533,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               }))
             }
           : {
-              purpose: 'notification-reply',
+              purpose,
               instruction: briefText(brief.instruction, 60),
               voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
