@@ -122,7 +122,7 @@ test('opening repetition uses the ten-comment cooldown, not the forty-item simil
   assert.equal(result.reasons.includes('too-similar-to-recent-material'), false);
 });
 
-test('the forty-item similarity guard still catches copied material outside the ten-comment opening window', () => {
+test('the full recent-history similarity guard still catches copied material outside the ten-item opening window', () => {
   const copied = 'The point about football is that the away side changed its shape after half-time.';
   const recentTexts = [
     'A different view begins with a concrete example from the factory.',
