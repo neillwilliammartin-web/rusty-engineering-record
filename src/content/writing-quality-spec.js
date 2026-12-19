@@ -20,11 +20,11 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
 });
 
 export const POST_FORMAT_RULES = Object.freeze({
-  minimumWords: 8,
+  minimumWords: 2,
   preferredMinimumWords: 20,
-  maximumWords: 60,
+  maximumWords: 500,
   minimumSentences: 1,
-  maximumSentences: 3
+  maximumSentences: 100
 });
 
 const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
@@ -80,15 +80,15 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
-  'draft-length-out-of-range': 'For a public post, use 8–60 words across 1–3 sentences, usually 20–60; keep a shorter line when it lands better. Comments still use one complete 4–25-word sentence.',
-  'editorial-post-format-below-minimum': 'Rewrite the post in a natural 1–3 sentence shape, usually 20–60 words (8–60 allowed). Do not pad; keep a shorter one-liner when it is sharper.',
+  'draft-length-out-of-range': 'Choose the length and structure the subject deserves. A quick observation may be one line; a technical explanation, argument or story may need several sentences or paragraphs. Do not pad or truncate useful detail. Keep within the 500-word safety ceiling.',
+  'editorial-post-format-below-minimum': 'Choose the length and structure the approved idea deserves. Do not pad or truncate useful detail; keep within the 500-word safety ceiling.',
   'too-few-words': 'Write at least four complete words.',
   'too-many-words': 'Stay within the task word limit without padding.',
   'line-break': 'Return one clean paragraph with no line breaks.',
   'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not trail off.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
-  'not-one-sentence': 'Use exactly one complete sentence for a notification reply.',
+  'not-one-sentence': 'Complete the response naturally; use as many complete sentences and paragraphs as the subject needs.',
   'sentence-count-out-of-range': 'Use the correct number of complete sentences for the reply type.',
   'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
   'post is too short': 'Write a complete post of at least 40 characters.',
@@ -117,8 +117,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
   'comment-not-novel': 'Contribute a fresh angle rather than repeating the thread or an earlier comment.',
   'comment-not-rusty-voice': 'Keep Rusty recognisable: dry, cheeky, curious and naturally Cockney London, with idiomatic East End phrasing rather than forced slang.',
-  'comment-too-long': 'Keep a community comment to one complete, punchy sentence, ideally 8–18 words and never over 25.',
-  'comment-too-many-sentences': 'Use one complete sentence for a community comment; do not turn it into an essay.',
+  'comment-too-long': 'Choose the response length from the subject and useful contribution; keep within the 500-word safety ceiling without padding.',
+  'comment-too-many-sentences': 'Use as many complete sentences and paragraphs as the subject needs; do not pad or truncate useful detail.',
   'forced-humour': 'Use humour only when the subject and posting slot call for it; never force a joke into every response.',
   'repeated-joke-in-thread': 'Check the thread joke memory and use a different comic mechanism; never repeat the same gag in one discussion.',
   'repeated-premise': 'Change the underlying premise, example or opinion; synonym swaps do not make repeated material original.',
