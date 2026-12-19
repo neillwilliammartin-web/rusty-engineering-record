@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { evaluateD1FreeReserve } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+
+const requiredDatabaseIds = ['rusty-live-db', 'rusty-support-db'];
+const since = '2026-12-19T00:00:00.000Z';
+const until = '2026-12-20T00:00:00.000Z';
+
+function databaseList(ids = [...requiredDatabaseIds, 'another-account-db']) {
+  return {
+    success: true,
+    result: ids.map(uuid => ({ uuid })),
+    result_info: { total_count: ids.length }
+  };
+}
+
+function usage(rows = [
+  { database_id: 'rusty-live-db', rows_read: 100, rows_written: 2 },
+  { database_id: 'another-account-db', rows_read: 400, rows_written: 8 }
+]) {
+  return {
+    success: true,
+    result: rows,
+    result_info: {
+      query_window: { from: since, to: until },
+      count: rows.length
+    }
+  };
+}
+
+function evaluate(overrides = {}) {
+  return evaluateD1FreeReserve({
+    databaseList: databaseList(),
+    usage: usage(),
+    since,
+    until,
+    requiredDatabaseIds,
+    ...overrides
+  });
+}
+
+test('sums every account database and treats an omitted but confirmed Rusty database as zero usage', () => {
+  const result = evaluate();
+  assert.deepEqual(result.accountWideTotals, { rows_read: 500, rows_written: 10 });
+  assert.equal(result.accountDatabaseCount, 3);
+  assert.equal(result.databasesWithUsage, 2);
+  assert.deepEqual(result.requiredDatabaseUsage, [
+    { databaseId: 'rusty-live-db', rowsRead: 100, rowsWritten: 2, omittedByInsights: false },
+    { databaseId: 'rusty-support-db', rowsRead: 0, rowsWritten: 0, omittedByInsights: true }
+  ]);
+  assert.equal(result.protectedReadReserve, 1_250_000);
+  assert.equal(result.protectedWriteReserve, 25_000);
+});
+
+test('refuses an unsuccessful or incomplete account database list', () => {
+  assert.throws(() => evaluate({
+    databaseList: { ...databaseList(), success: false }
+  }), /complete D1 database list/);
+  assert.throws(() => evaluate({
+    databaseList: {
+      ...databaseList(),
+      result_info: { total_count: 4 }
+    }
+  }), /database list is incomplete/);
+});
+
+test('does not treat a required Rusty database as zero when the account list cannot find it', () => {
+  assert.throws(() => evaluate({
+    databaseList: databaseList(['rusty-live-db', 'another-account-db'])
+  }), /does not contain required Rusty database rusty-support-db/);
+});
+
+test('refuses unsuccessful usage data, a mismatched time window or an incomplete result count', () => {
+  assert.throws(() => evaluate({
+    usage: { ...usage(), success: false }
+  }), /complete account-wide D1 usage data/);
+  assert.throws(() => evaluate({
+    usage: {
+      ...usage(),
+      result_info: { query_window: { from: '2026-12-18T00:00:00.000Z', to: until }, count: 2 }
+    }
+  }), /does not match today’s allowance check/);
+  assert.throws(() => evaluate({
+    usage: {
+      ...usage(),
+      result_info: { query_window: { from: since, to: until }, count: 3 }
+    }
+  }), /incomplete D1 usage result count/);
+});
+
+test('refuses usage results that may have been truncated at the API result ceiling', () => {
+  const rows = Array.from({ length: 1_000 }, (_, index) => ({
+    database_id: 'account-db-' + index,
+    rows_read: 1,
+    rows_written: 1
+  }));
+  assert.throws(() => evaluate({ usage: usage(rows) }), /may have been truncated/);
+});
+
+test('fails closed when account-wide reads reach the protected working limit', () => {
+  assert.throws(() => evaluate({
+    usage: usage([{ database_id: 'rusty-live-db', rows_read: 3_750_000, rows_written: 0 }])
+  }), /Protected Free D1 reserve would be breached/);
+});
+
+test('fails closed when account-wide writes reach the protected working limit', () => {
+  assert.throws(() => evaluate({
+    usage: usage([{ database_id: 'rusty-live-db', rows_read: 0, rows_written: 75_000 }])
+  }), /Protected Free D1 reserve would be breached/);
+});
+
+test('rejects negative or unsafe usage counters rather than silently accepting them', () => {
+  assert.throws(() => evaluate({
+    usage: usage([{ database_id: 'rusty-live-db', rows_read: -1, rows_written: 0 }])
+  }), /invalid rows read value/);
+  assert.throws(() => evaluate({
+    usage: usage([{ database_id: 'rusty-live-db', rows_read: Number.MAX_SAFE_INTEGER + 1, rows_written: 0 }])
+  }), /invalid rows read value/);
+});
