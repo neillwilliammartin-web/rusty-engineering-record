@@ -141,7 +141,7 @@ const LANE_SKILLS = Object.freeze({
   'initial-discussion-comment': Object.freeze(['rusty-voice', 'thread-intelligence', 'comedy-originality', 'source-trust', 'public-platform-safety']),
   'community-comment': Object.freeze(['rusty-voice', 'thread-intelligence', 'conversation-defence', 'source-trust', 'public-platform-safety']),
   'notification-reply': Object.freeze(['rusty-voice', 'conversation-defence', 'conversation-continuity', 'source-trust', 'public-platform-safety']),
-  'conversation-follow-up': Object.freeze(['rusty-voice', 'conversation-defence', 'conversation-continuity', 'source-trust']),
+  'conversation-follow-up': Object.freeze(['rusty-voice', 'conversation-defence', 'conversation-continuity', 'source-trust', 'public-platform-safety']),
   'research-scout': Object.freeze(['rss-research', 'source-trust', 'self-learning']),
   'research-skeptic': Object.freeze(['rss-research', 'source-trust', 'self-learning']),
   'research-synthesizer': Object.freeze(['rss-research', 'source-trust', 'self-learning']),
@@ -150,7 +150,7 @@ const LANE_SKILLS = Object.freeze({
   'heartbeat': Object.freeze(['resource-guardian', 'priority-scheduling', 'diagnostics-recovery', 'public-platform-safety'])
 });
 
-const DEFAULT_SKILLS = Object.freeze(['rusty-voice', 'thread-intelligence', 'source-trust', 'resource-guardian']);
+const DEFAULT_SKILLS = Object.freeze(['rusty-voice', 'thread-intelligence', 'source-trust', 'resource-guardian', 'public-platform-safety']);
 
 function normaliseTask(value) {
   return String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9-]+/gu, '-').replace(/^-+|-+$/gu, '');
