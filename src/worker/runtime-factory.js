@@ -124,20 +124,20 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 
 // Budget reservations follow Rusty's selected live inference model.
 // Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
-const AI_BUDGET_MODEL = '@cf/openai/gpt-oss-20b';
+const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
-// GPT-OSS is Rusty's preferred high-value drafting and primary verification
-// model. Gemma remains the independent verification reader; GLM remains the
-// separate routine-reply and editorial-critic lane. Every model is budgeted
-// against its own measured reservation below.
+// Gemma 4 26B is Rusty's default writing brain and first-pass model for
+// scheduled posts and initial discussions. GLM remains the routine-reply and
+// independent editorial-critic lane; GPT-OSS remains a dedicated verification
+// solver. Every model is budgeted against its own measured reservation below.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  scheduledPosts: '@cf/openai/gpt-oss-20b',
+  scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
   communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
   conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
-  initialDiscussionComments: '@cf/openai/gpt-oss-20b',
+  initialDiscussionComments: '@cf/google/gemma-4-26b-a4b-it',
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
@@ -775,6 +775,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
       editorialReviewPresent,
       editorialScorePassed,
       contentType: kind, purpose: input.purpose ?? lane,
+      model: typeof result?.model === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(result.model)
+        ? result.model
+        : typeof result?.responseDiagnostics?.providerModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(result.responseDiagnostics.providerModel)
+          ? result.responseDiagnostics.providerModel : null,
       ...(kind === 'comment' && result?.accepted === true && typeof result.text === 'string' && result.text.trim()
         ? {
             text: result.text.trim().replace(/\s+/gu, ' ').slice(0, 500),
