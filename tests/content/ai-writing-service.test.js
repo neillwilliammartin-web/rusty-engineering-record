@@ -798,7 +798,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'The newest employee's been lumbered with kettle duty again, so I've promoted the kettle to office manager; it now signs off tea breaks and refuses meetings without a mug of its own. Frankly, it's the only manager who knows when we're all knackered.', usage: { neurons: 10 } }
+    { response: "The newest employee's been lumbered with kettle duty again, so I've promoted the kettle to office manager; it now signs off tea breaks and refuses meetings without a mug of its own. Frankly, it's the only manager who knows when we're all knackered.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
