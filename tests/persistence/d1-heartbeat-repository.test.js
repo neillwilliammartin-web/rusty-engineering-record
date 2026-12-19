@@ -1421,17 +1421,26 @@ test('heartbeat event history is read once per repository instance and rehydrate
     type: 'worker-step-finished',
     description: 'second event'
   };
+  const earlier = {
+    id: 'cache-event-0',
+    heartbeatId: 'cache-heartbeat',
+    at: '2026-12-07T11:59:59.000Z',
+    type: 'late-readback',
+    description: 'an older event discovered after the cache was populated'
+  };
 
   await f.repository.recordHeartbeatEvent(first);
   assert.deepEqual((await f.repository.listHeartbeatEvents('cache-heartbeat')).map(item => item.id), [first.id]);
   assert.equal(eventListQueryCount(), 1);
 
   await f.repository.recordHeartbeatEvent(second);
-  assert.deepEqual((await f.repository.listHeartbeatEvents('cache-heartbeat')).map(item => item.id), [first.id, second.id]);
+  await f.repository.recordHeartbeatEvent(earlier);
+  const expected = [earlier.id, first.id, second.id];
+  assert.deepEqual((await f.repository.listHeartbeatEvents('cache-heartbeat')).map(item => item.id), expected);
   assert.equal(eventListQueryCount(), 1, 'same-instance continuation should use the confirmed append-only cache');
 
   const reopened = createD1HeartbeatRepository(f.db, { limits: f.limits, clock: () => '2026-12-07T12:00:02.000Z' });
-  assert.deepEqual((await reopened.listHeartbeatEvents('cache-heartbeat')).map(item => item.id), [first.id, second.id]);
+  assert.deepEqual((await reopened.listHeartbeatEvents('cache-heartbeat')).map(item => item.id), expected);
   assert.equal(eventListQueryCount(), 2, 'a new Worker instance must rehydrate from D1');
 });
 
