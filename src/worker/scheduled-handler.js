@@ -209,6 +209,19 @@ function safeScoreMap(value) {
     .map(([key, score]) => [key, Number(score)]));
 }
 
+function safeEditorialScoreSamples(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 3).map(sample => ({
+    scores: safeScoreMap(sample?.scores),
+    ...(Number.isFinite(sample?.total) ? { total: Number(sample.total) } : {}),
+    passed: sample?.passed === true,
+    failedCategories: Array.isArray(sample?.failedCategories)
+      ? [...new Set(sample.failedCategories.filter(item =>
+          typeof item === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/u.test(item)))].slice(0, 8)
+      : []
+  }));
+}
+
 function isTerminalStep(result) {
   if (result?.ran !== true) return true;
   const reportStatus = result?.heartbeatReport?.status;
@@ -272,6 +285,7 @@ function summariseScheduledStep(step, index) {
       repairedAccepted: count(research.initialCommentsRepairedAccepted),
       failureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
       qaFailures: safeCountMap(research.initialCommentDraftQaFailures),
+      editorialScores: safeEditorialScoreSamples(research.initialCommentEditorialScores),
       feedScans: summariseFeedScans(research.feedScans),
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
@@ -540,6 +554,7 @@ export function createScheduledHandler({
           initialCommentsRepairedAccepted: Number(research.initialCommentsRepairedAccepted ?? 0),
           initialCommentDraftFailureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
           initialCommentDraftQaFailures: safeCountMap(research.initialCommentDraftQaFailures),
+          initialCommentEditorialScores: safeEditorialScoreSamples(research.initialCommentEditorialScores),
           feedScans: summariseFeedScans(research.feedScans),
           feedItemsFound: Number(research.feedItemsFound ?? 0)
         });
