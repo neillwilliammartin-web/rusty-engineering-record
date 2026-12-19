@@ -701,6 +701,63 @@ test('any held work reports FAIL even when the hold safely prevents a public act
   assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
 });
 
+test('heartbeat report preserves first-pass discussion failure reasons and QA category counts', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-first-pass-reasons',
+    startedAt: '2026-12-19T13:15:00.000Z',
+    updatedAt: '2026-12-19T13:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'first-pass-reason-summary',
+      heartbeatId: 'hb-first-pass-reasons',
+      at: '2026-12-19T13:15:45.000Z',
+      type: 'research-profile-execution',
+      description: 'Profile A discussion drafts were rejected on first pass.',
+      details: {
+        profile: 'a',
+        summary: {
+          initialCommentsFirstPassAccepted: 0,
+          initialCommentsFirstPassFailures: 3,
+          initialCommentsRepairedAccepted: 2,
+          initialCommentDraftFailureReasons: {
+            'editorial-quality-rejected': 2,
+            'comment-self-check-failed': 1
+          },
+          initialCommentDraftQaFailures: {
+            'reader-value': 2,
+            'specificity': 1,
+            'personality': 2,
+            'wit-edge': 1
+          }
+        }
+      }
+    })]
+  });
+
+  assert.deepEqual(report.counts.initialCommentDraftFailureReasons, {
+    'editorial-quality-rejected': 2,
+    'comment-self-check-failed': 1
+  });
+  assert.deepEqual(report.counts.initialCommentDraftQaFailures, {
+    'reader-value': 2,
+    specificity: 1,
+    personality: 2,
+    'wit-edge': 1
+  });
+  assert.deepEqual(report.proof.researchProfiles[0].initialCommentDraftFailureReasons, {
+    'editorial-quality-rejected': 2,
+    'comment-self-check-failed': 1
+  });
+  assert.deepEqual(report.proof.researchProfiles[0].initialCommentDraftQaFailures, {
+    'reader-value': 2,
+    specificity: 1,
+    personality: 2,
+    'wit-edge': 1
+  });
+  assert.match(report.plainEnglish, /Initial discussion draft failure reasons: editorial-quality-rejected 2, comment-self-check-failed 1/u);
+  assert.match(report.plainEnglish, /Initial discussion QA checks failed: reader-value 2, specificity 1, personality 2, wit-edge 1/u);
+});
+
 test('completed-with-holds reports FAIL even if the held-job event was omitted', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-missing-hold-event', startedAt: '2026-12-15T15:15:00.000Z',
