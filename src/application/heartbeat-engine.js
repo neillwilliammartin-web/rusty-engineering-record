@@ -23,6 +23,7 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Allow one bounded catch-up after the technical retry cooldown. This must
 // include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
 const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
+const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
 
@@ -44,7 +45,7 @@ export function postDraftQaInstruction(feedback) {
 }
 
 function postRepairAccounting(job, generated) {
-  const limit = EDITORIAL_SCORE_RULES.rewriteLimit;
+  const limit = SCHEDULED_POST_REPAIR_LIMIT;
   const boundedCount = value => {
     const count = Number(value ?? 0);
     return Number.isFinite(count) ? Math.max(0, Math.min(limit, Math.trunc(count))) : 0;
@@ -1689,7 +1690,7 @@ export async function runHeartbeat(input, ports) {
           // heartbeat retry. A resumed repair must not start a second repair.
           repairAttempt: Number(job.payload?.postSlotRecoveryAttemptCount ?? 0) > 0
             ? 0
-            : Math.max(0, Math.min(EDITORIAL_SCORE_RULES.rewriteLimit, Math.trunc(Number(job.payload?.postDraftAttemptCount ?? 0) || 0))),
+            : Math.max(0, Math.min(SCHEDULED_POST_REPAIR_LIMIT, Math.trunc(Number(job.payload?.postDraftAttemptCount ?? 0) || 0))),
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sharedCreativeContext: compactCreativeContext,
