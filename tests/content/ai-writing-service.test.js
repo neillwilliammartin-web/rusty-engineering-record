@@ -793,7 +793,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 7/10 writing method', async () => {
+test('scheduled-post first pass targets eight while retaining the seven-point acceptance floor', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -1852,8 +1852,8 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10 or better/i);
+  assert.match(inputs[1].messages[0].content, /7\/10 remains the acceptance floor/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
