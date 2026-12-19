@@ -64,7 +64,7 @@ jobs:
           associated_prs_file="$RUNNER_TEMP/rusty-associated-pull-requests.json"
           full_prs_file="$RUNNER_TEMP/rusty-associated-pull-requests-full.json"
           gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" | jq -s 'add' > "$associated_prs_file"
-          printf '[]\\n' > "$full_prs_file"
+          printf '[]\n' > "$full_prs_file"
           while IFS= read -r pr_number; do
             [[ "$pr_number" =~ ^[0-9]+$ ]] || { echo "::error::GitHub returned an invalid associated PR number."; exit 1; }
             pr_details_file="$RUNNER_TEMP/rusty-pr-$pr_number.json"
