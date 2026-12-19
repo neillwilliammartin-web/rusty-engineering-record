@@ -245,7 +245,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.equal(prompts[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(prompts[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(prompts[0].messages[0].content, /Include one precise thread detail and two exact source terms/u);
-  assert.match(prompts[0].messages[0].content, /clear first-person view/u);
+  assert.match(prompts[0].messages[0].content, /State a first-person view/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
   assert.equal(result.editorialReview.passed, true);
@@ -1266,7 +1266,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail and two exact source terms/i);
       assert.match(firstPrompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
-      assert.match(firstPrompt, /Make one useful point without sounding like a checklist/i);
+      assert.match(firstPrompt, /Make one useful point, not a checklist/i);
       assert.match(firstPrompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
@@ -2128,7 +2128,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
+  assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail and two exact source terms/u);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
