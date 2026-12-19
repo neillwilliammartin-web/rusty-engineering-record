@@ -337,7 +337,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 512, 'scheduled post drafts have bounded room for complete ideas');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
@@ -852,7 +852,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, strengthen the natural comic payoff and tie it to the approved premise/);
-  assert.match(aiCalls[0].input.messages[0].content, /20–60 words across 1–3 sentences/u);
+  assert.match(aiCalls[0].input.messages[0].content, /Choose the response length and structure from the subject/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
@@ -1323,7 +1323,7 @@ test('notification output-limit repair stays within the same concise token cap a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [128, 128], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [512, 512], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
