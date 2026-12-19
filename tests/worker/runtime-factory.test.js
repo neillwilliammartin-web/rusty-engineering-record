@@ -276,9 +276,9 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 256);
-  assert.equal(received.writingBrief.maxWords, 25);
-  assert.equal(received.writingBrief.preferredWords, '8–20 words');
+  assert.equal(received.maxOutputTokens, 512);
+  assert.equal(received.writingBrief.maxWords, 500);
+  assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
 });
 
@@ -321,7 +321,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /exactly one complete 8–18-word sentence/iu);
+  assert.match(postPrompt, /Choose the post’s length and structure from its approved idea/iu);
+  assert.doesNotMatch(postPrompt, /8–18-word sentence|never more than 25 words/iu);
   assert.match(postPrompt, /Choose one fresh comic mechanism and land a fair, dry payoff tied to the premise/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
