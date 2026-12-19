@@ -1521,22 +1521,24 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
-  const betweenUnits = raw.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
+  // Unit offsets belong to the normalised source, so keep this slice in that
+  // same coordinate space. Check punctuation against the raw text separately.
+  const betweenUnits = source.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
   const exertionCount = (source.match(/exert(?:s|ed|ing)?/gu) ?? []).length;
   const explicitPlus = hasExplicitScalarPlusCue(raw);
+  const andHasAttachedOperator = /\band\s*[+-]/iu.test(raw);
   // A bare conjunction is only the Moltbook scalar-addition grammar when it
   // explicitly says "and the other claw" and both claws exert the forces.
   // OCR punctuation attached to "and" (and+/and-) is ambiguous, not a cue.
-  const plainAndOtherClaw = /\band\s+the\s+other\s+claw\b/iu.test(betweenUnits) &&
-    !/\band\s*[+-]/iu.test(betweenUnits);
+  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') && !andHasAttachedOperator;
   if (!explicitPlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
   const clawIndex = source.indexOf('claw');
-  const otherToken = /\bother\b/iu.exec(betweenUnits);
-  const otherClawIndex = otherToken
-    ? firstUnit.index + firstUnit[0].length + otherToken.index
+  const otherTokenIndex = betweenUnits.indexOf('theother');
+  const otherClawIndex = otherTokenIndex >= 0
+    ? firstUnit.index + firstUnit[0].length + otherTokenIndex
     : -1;
-  // The first claw is named before its measured force; "other" must be a
-  // separate source token between the two measured magnitudes, never "another".
+  // The first claw is named before its measured force; "the other" must be
+  // explicit between the two magnitudes, never the single word "another".
   return clawIndex >= 0 && clawIndex < firstUnit.index &&
     otherClawIndex > firstUnit.index && otherClawIndex < secondUnit.index;
 }
