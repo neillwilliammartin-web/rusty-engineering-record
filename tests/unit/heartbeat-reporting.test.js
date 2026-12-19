@@ -756,6 +756,8 @@ test('heartbeat report preserves first-pass discussion failure reasons and QA ca
   });
   assert.match(report.plainEnglish, /Initial discussion draft failure reasons: editorial-quality-rejected 2, comment-self-check-failed 1/u);
   assert.match(report.plainEnglish, /Initial discussion QA checks failed: reader-value 2, specificity 1, personality 2, wit-edge 1/u);
+  assert.match(report.plainEnglish, /initial comment draft failure reasons: editorial-quality-rejected 2, comment-self-check-failed 1/u);
+  assert.doesNotMatch(report.plainEnglish, /\[object Object\]/u);
 });
 
 test('completed-with-holds reports FAIL even if the held-job event was omitted', () => {
