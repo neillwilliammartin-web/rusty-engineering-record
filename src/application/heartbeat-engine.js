@@ -9,6 +9,7 @@ import { getLondonDate } from '../domain/time.js';
 import { sortWorkByPriority } from './priority.js';
 import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
+import { MOLTBOOK_POST_BODY_MAX_CHARACTERS } from '../domain/moltbook-limits.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
@@ -1824,7 +1825,8 @@ export async function runHeartbeat(input, ports) {
         return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
       }
       draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
-        history: draftHistory, createdAt: now, maximumCharacters: 500,
+        history: draftHistory, createdAt: now, maximumCharacters: MOLTBOOK_POST_BODY_MAX_CHARACTERS,
+        model: generated.model ?? generated.aiWriting?.model ?? generated.responseDiagnostics?.providerModel ?? null,
         inspirationIds: inspirationContext.inspiration.map(item => item.id),
         researchIds: inspirationContext.research.map(item => item.id),
         responseDiagnostics: generated.responseDiagnostics ?? null
@@ -1890,6 +1892,8 @@ export async function runHeartbeat(input, ports) {
       ideaTheme: postSlotName,
       ideaRepetitionScore: selected.repetitionScore,
       postDraftId: savedDraft.draftId,
+      postDraftModel: savedDraft.aiModel ?? null,
+      postDraftModelSource: savedDraft.aiModel ? 'workers-ai-resolved-model' : null,
       postDraftEditorialReview: draft.editorialReview && typeof draft.editorialReview === 'object' ? {
         passed: draft.editorialReview.passed === true,
         tier: ['gold', 'silver'].includes(draft.editorialReview.tier) ? draft.editorialReview.tier : null,
