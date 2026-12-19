@@ -1733,6 +1733,56 @@ export async function runHeartbeat(input, ports) {
           }
         };
       }
+      // Record what the writing service actually returned. A configured default
+      // is not proof that a provider answered; absent invocation/model evidence
+      // remains explicitly unknown in the heartbeat.
+      if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
+        const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
+          ? generated.responseDiagnostics : null;
+        const qaReasons = Array.isArray(generated?.draftDiagnostics?.reasons)
+          ? [...new Set(generated.draftDiagnostics.reasons.filter(value =>
+              typeof value === 'string' && Object.hasOwn(POST_DRAFT_QA_GUIDANCE, value)))].slice(0, 8)
+          : [];
+        const editorialCategories = Array.isArray(generated?.editorialReview?.failedCategories)
+          ? [...new Set(generated.editorialReview.failedCategories.filter(value =>
+              typeof value === 'string' && /^[a-z][a-zA-Z]{0,39}$/u.test(value)))].slice(0, 6)
+          : [];
+        const resolvedModel = generated?.model ?? generated?.aiWriting?.model ??
+          responseDiagnostics?.providerModel ?? null;
+        const model = typeof resolvedModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(resolvedModel)
+          ? resolvedModel : null;
+        const provider = typeof generated?.aiWriting?.provider === 'string' &&
+          /^[a-z0-9._-]{1,60}$/iu.test(generated.aiWriting.provider)
+          ? generated.aiWriting.provider : null;
+        await ports.storage.recordHeartbeatEvent({
+          id: input.runId + ':scheduled-post-draft:' + job.id + ':' +
+            Math.max(1, Number(job.payload?.postDraftAttemptCount ?? 0) + 1),
+          heartbeatId: input.logicalHeartbeatId,
+          at: now,
+          type: 'scheduled-post-draft-attempt',
+          description: generated?.accepted === true
+            ? 'Rusty received a scheduled-post draft from the writing service.'
+            : 'Rusty received a rejected or incomplete scheduled-post draft from the writing service.',
+          details: {
+            workerRunId: input.runId,
+            wakeSlot: input.wakeSlot ?? null,
+            jobId: job.id,
+            accepted: generated?.accepted === true,
+            reason: typeof generated?.reason === 'string' ? generated.reason.slice(0, 80) : null,
+            qaReasons,
+            editorialFailedCategories: editorialCategories,
+            providerInvoked: typeof responseDiagnostics?.providerInvoked === 'boolean'
+              ? responseDiagnostics.providerInvoked : null,
+            provider,
+            providerModel: model,
+            modelAttribution: model ? 'provider-response' : 'not-confirmed',
+            failureClass: typeof responseDiagnostics?.failureClass === 'string'
+              ? responseDiagnostics.failureClass.slice(0, 60) : null,
+            failureStage: typeof responseDiagnostics?.failureStage === 'string'
+              ? responseDiagnostics.failureStage.slice(0, 60) : null
+          }
+        });
+      }
       if (generated?.accepted !== true) {
         const reason = generated?.reason ?? 'ai-post-draft-not-accepted';
         const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
