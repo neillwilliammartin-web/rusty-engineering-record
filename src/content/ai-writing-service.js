@@ -334,6 +334,17 @@ function briefText(value, maxChars = 120) {
   return typeof value === 'string' ? value.trim().slice(0, maxChars) : '';
 }
 
+function removeLegacyLengthRules(value) {
+  return String(value ?? '').trim()
+    .replace(/(?:write|use|keep|return|answer(?:\\s+in)?)\\s+(?:exactly\\s+)?(?:one|a single|single)\\s+(?:complete\\s+)?sentence(?: only)?/giu, 'write a complete response')
+    .replace(/\\bone useful sentence\\b/giu, 'one useful response')
+    .replace(/(?:no more than|maximum of|under)\\s*\\d+\\s*words/giu, '')
+    .replace(/\\b\\d+\\s*[–-]\\s*\\d+\\s*words?\\b/giu, '')
+    .replace(/(?:up to|no more than|maximum of)\\s*\\d+\\s*(?:complete\\s+)?sentences?/giu, '')
+    .replace(/\\b(?:one|single)-sentence(?: only)?\\b/giu, 'a complete response');
+}
+
+
 function briefStrings(value, maxItems, maxChars) {
   if (!Array.isArray(value)) return [];
   const unique = [...new Set(value
@@ -1088,7 +1099,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const recentTextsForQuality = ['comment', 'post'].includes(kind) && Array.isArray(writingBrief?.recentHistory)
       ? selectRecentWritingHistory(writingBrief.recentHistory, 40).map(item => briefText(item?.text, 120)).filter(Boolean)
       : [];
-    const rawBrief = compactCommunityRepairPrompt ? {
+    let rawBrief = compactCommunityRepairPrompt ? {
       version: 'moltbook-community-comment-repair-compact-v1',
       kind: 'comment',
       instruction: typeof writingBrief?.instruction === 'string'
@@ -1193,6 +1204,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Choose the length and sentence count the point needs; no padding or preamble.'
         : ''
     };
+    if (kind === 'comment' || kind === 'post') {
+      rawBrief = {
+        ...rawBrief,
+        instruction: removeLegacyLengthRules(rawBrief.instruction),
+        rules: Array.isArray(rawBrief.rules) ? rawBrief.rules.map(removeLegacyLengthRules).filter(Boolean) : [],
+        writingFeedbackRules: Array.isArray(rawBrief.writingFeedbackRules)
+          ? rawBrief.writingFeedbackRules.map(removeLegacyLengthRules).filter(Boolean)
+          : [],
+        maxWords: kind === 'post' ? 6_000 : 500,
+        minWords: 2,
+        preferredWords: 'length determined by the subject',
+        preferredMinimumWords: null,
+        maxSentences: null
+      };
+    }
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
       ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
