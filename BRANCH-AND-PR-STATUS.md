@@ -677,3 +677,16 @@
 - Next acceptance gate: natural 13:15 heartbeat on v274. Verify five core reads/profile check, notification pagination, discovery, and exact public visibility plus explicit verification. Do not replay a heartbeat or challenge.
 - PR #727 remains open, unmerged and diagnostic-only. Cockney voice and editorial thresholds are unchanged since v271.
 
+
+ 
+## 19 December 2026 16:34 UTC — Release #878 complete; branch and PR cleanup
+
+- Production branch: `rusty-production-release-20261211`.
+- Production commit: `f2f70f750872a7cfb8d0496b861844230af824d9`.
+- PR #878: merged. The single release includes latest heartbeat report lookup, finished-with-holds reporting, Gemma-first / GLM-fallback Challenge Check routing, evidence-led notification reply guidance and the corrected 16 December report archive.
+- Cloudflare Worker `rusty-moltbook-live` version ID `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, bundle SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`, 100% traffic. Cron unchanged at `15,45 * * * *`; production bindings verified; no D1 migration/data mutation; Free reserve gate passed.
+- Exact-head CI, first-pass writing regression, offline Challenge Check regression, reproducible build and guarded release all passed.
+- Closed stale PRs: #856 (included in #878), #846 and #837 (duplicate/obsolete registry and adaptive-writing branches; the live bundled catalogue and adaptive writing rules remain active), #705 and #504 (reports archived in #878), and #324 (obsolete CI branch). PR #877 was already closed.
+- **Open PR count: 0.** No candidate branch is awaiting merge or deployment.
+- The 16:15 heartbeat report remains NOT VERIFIED in this investigation. No production D1 diagnostic read or heartbeat replay was used. The new latest-report helper is available for the authorised report retrieval path; do not infer the 16:15 result.
+- Next acceptance gate: next natural :15/:45 heartbeat, saved report, public readback and item-level green Verified proof. Live Challenge Check first-pass KPI requires natural challenge evidence; offline tests are not a substitute.
