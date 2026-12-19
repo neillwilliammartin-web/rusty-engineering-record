@@ -1321,6 +1321,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           : 'Choose the response length and paragraph structure from the actual point and the value Rusty can add. A quick retort may be one line; a technical explanation or proper argument may need several sentences or paragraphs. No padding, waffle, therapist or lecturer voice, forced slang or forced humour.';
     const briefLimit = inputLimit;
     const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
+    if (['comment', 'post'].includes(kind) && compactBriefSource && typeof compactBriefSource === 'object' && !Array.isArray(compactBriefSource)) {
+      if (typeof compactBriefSource.instruction === 'string') compactBriefSource.instruction = stripLegacyWritingLengthRules(compactBriefSource.instruction);
+      if (Array.isArray(compactBriefSource.rules)) compactBriefSource.rules = compactBriefSource.rules.map(stripLegacyWritingLengthRules).filter(Boolean);
+      if (Array.isArray(compactBriefSource.writingFeedbackRules)) compactBriefSource.writingFeedbackRules = compactBriefSource.writingFeedbackRules.map(stripLegacyWritingLengthRules).filter(Boolean);
+    }
     const compactItem = value => {
       if (typeof value === 'string') return value.slice(0, 140);
       if (!value || typeof value !== 'object') return value;
