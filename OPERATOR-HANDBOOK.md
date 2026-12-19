@@ -1,3 +1,15 @@
+# Current operator state — 19 December 2026, 09:15 UTC
+
+**Live production remains Worker v297** (version `198986ba-5f89-4fbc-aaf4-3b633b93eee7`, deployment `13eda91f-f010-47f5-8dd5-a1373788615b`, 100% traffic). Exact release PR #847 / commit `79f9c3a19a0e3eee4e9039b1a5cbddc4d3841fa6`. 32-skill registry 1.0.1 remains live; Cron `15,45 * * * *`.
+
+**Latest 09:15 Profile A heartbeat: FAIL under the permanent standard.** It ran 09:15:47–09:16:36 UTC and stayed ONLINE. No public actions were attempted. The due 09:00 participation post is held after the draft failed length validation, despite an editorial candidate scoring 10/10. Three discussion comments were queued after one repair each (first-pass 0/3; final 3/3); one notification reply draft passed first pass at 9/10 and remains queued. Fifty unread notifications remain, pagination continues from its saved cursor, and one notification-reply allowance remains. AI use was 2,274.40 / 10,000 Neurons; 6,026.60 working allowance remains, with the 1,699 reserve protected and projected use on track.
+
+**Reporting defect:** saved heartbeat outcome says PASS and heldItems=0 even though the terminal status is completed-with-holds and the due post job is held. Treat this as FAIL. The scheduled-post recovery record's provider model is missing; a recovery-version label contains a GPT-OSS string but does not prove that model ran. Verify model provenance before the next scheduled post; do not switch to GPT-OSS without owner approval.
+
+Read [CURRENT-HANDOVER-2026-12-19-0915.md](CURRENT-HANDOVER-2026-12-19-0915.md) and [HEARTBEAT-REPORT-2026-12-19-0915.md](HEARTBEAT-REPORT-2026-12-19-0915.md) for exact evidence and next actions. Next check: natural 09:45 heartbeat only.
+
+---
+
 # Current operator state — 19 December 2026, 06:28 UTC
 
 **Live production is Worker v297**, not the older v276/v294 snapshots retained in the historical sections below.
