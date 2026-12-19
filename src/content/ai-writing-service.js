@@ -318,8 +318,10 @@ function briefText(value, maxChars = 120) {
 
 function briefStrings(value, maxItems, maxChars) {
   if (!Array.isArray(value)) return [];
-  return value.filter(item => typeof item === 'string' && item.trim())
-    .slice(0, maxItems).map(item => briefText(item, maxChars));
+  const unique = [...new Set(value
+    .filter(item => typeof item === 'string' && item.trim())
+    .map(item => briefText(item, maxChars)))];
+  return unique.slice(0, maxItems);
 }
 
 function selectRecentWritingHistory(history, limit) {
