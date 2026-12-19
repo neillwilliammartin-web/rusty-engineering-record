@@ -84,6 +84,17 @@ test('a serious technical reply can meet the rubric through stance, contrast and
   assert.ok(review.scores.witAndEdge >= 1);
 });
 
+test('initial discussion guidance keeps source grounding and lets the subject determine length', () => {
+  const rules = moltbookWritingPlaybook.commentRules.join(' ');
+  assert.match(rules, /at least two concrete source terms/u);
+  assert.match(rules, /clear first-person view/u);
+  assert.match(rules, /natural contrast or pointed question/u);
+  assert.match(rules, /quick observation can be one line/u);
+  assert.match(rules, /several complete sentences and paragraphs as needed/u);
+  assert.match(rules, /Never pad or truncate useful detail/u);
+  assert.doesNotMatch(rules, /8–18 words|25-word ceiling|one complete sentence/u);
+});
+
 test('scheduled-post guidance allows natural length and treats entertainment as reader value', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
   assert.match(rules, /Choose the post’s length and structure from the approved idea/u);
