@@ -53,7 +53,7 @@ test('legacy stored notification instructions cannot reintroduce one-sentence or
   const result = await adapter({
     notification: { content: 'A technical question.' },
     writingBrief: {
-      instruction: 'Write one complete sentence, no more than 25 words.',
+      instruction: 'Write one complete 8–18-word sentence; never more than 25 words.',
       rules: ['Exactly one sentence; maximum of 25 words.']
     }
   });
