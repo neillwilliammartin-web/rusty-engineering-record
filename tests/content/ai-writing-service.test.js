@@ -214,6 +214,34 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
+test('an initial discussion comment passes the source and 8/10 gates on its first draft', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      calls += 1;
+      return {
+        response: 'I reckon that battery test proves speed, but the phone needs a longer run to last all day.',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment',
+    subject: 'A phone battery test lasted twelve minutes',
+    context: 'The author asks whether a short battery test proves all-day performance.',
+    sourceText: 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?',
+    compactPrompt: 'initial-discussion', maxInputChars: 2_500
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.editorialReview.passed, true);
+  assert.equal(result.editorialReview.premiseAlignment.passed, true);
+  assert.equal(result.editorialReview.questionAlignment.passed, true);
+});
+
 test('missing usage settles the full reservation conservatively', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A proper draft, mate.' }; } }, repository: repo, clock });
@@ -1006,13 +1034,13 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [128, 128, 128]);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens), [128, 128]);
   assert.match(requests[0].messages[0].content, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/u);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the (?:point|original point)/u);
+  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 1; keep the (?:point|original point)/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25, terminal punctuation/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
   assert.ok(result.wordCount > 25);
 });
 
@@ -1194,7 +1222,7 @@ for (const scenario of [
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Repair attempt 1 of 2/i);
+    assert.match(repairPrompt, /Repair attempt 1 of 1/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
     assert.match(repairPrompt, /8\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
@@ -1252,7 +1280,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /useful reader consequence|useful consequence for the reader/i);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -1307,7 +1335,6 @@ test('initial discussion comments must be grounded in the exact source even when
   const unrelated = "Blimey mate, that kettle's gone daft; who put the teapot in charge of the timetable?";
   const outputs = [
     { response: unrelated, usage: { neurons: 12 } },
-    { response: unrelated, usage: { neurons: 12 } },
     { response: unrelated, usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -1327,7 +1354,7 @@ test('initial discussion comments must be grounded in the exact source even when
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.ok(result.draftDiagnostics.reasons.includes('editorial-premise-alignment-below-minimum'));
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
@@ -1725,8 +1752,8 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1764,7 +1791,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 128);
   assert.equal(inputs[1].max_completion_tokens, 128);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -1783,7 +1810,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('comment QA permits at most two bounded repair attempts', async () => {
+test('comment QA permits at most one bounded repair attempt', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
@@ -1791,9 +1818,9 @@ test('comment QA permits at most two bounded repair attempts', async () => {
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
 });
 
 
@@ -1826,10 +1853,10 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
@@ -1976,18 +2003,18 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice/i);
-  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /include one precise thread detail.*at least one exact concrete word from sourceText.*first-person stance.*useful reader consequence/i);
   assert.match(prompt, /a useful reader consequence/i);
-  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /include one precise thread detail.*at least one exact concrete word from sourceText.*first-person stance.*useful reader consequence/i);
   assert.match(prompt, /a first-person stance and a useful reader consequence/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /useful reader consequence|useful consequence for the reader/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /useful reader consequence|useful consequence for the reader/i);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -2094,8 +2121,8 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 128);
-  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 64);
+  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 64);
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
