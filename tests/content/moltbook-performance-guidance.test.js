@@ -38,7 +38,7 @@ test('notification reply adapter preserves full output room on its one repair', 
   });
   const result = await adapter({ retryAttempt: 1, notification: { content: 'Any thoughts?' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 256);
+  assert.equal(received.maxOutputTokens, 512);
   assert.equal(received.retryAttempt, 1);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.match(received.writingBrief.instruction, /format-repair attempt/u);
