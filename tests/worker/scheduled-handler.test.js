@@ -568,3 +568,30 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     editorialScores: { personality: 1.5, readerValue: 2 }
   });
 });
+
+
+test('a completed-with-holds heartbeat is marked finished without being called a PASS', async () => {
+  const logs = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          status: 'completed-with-holds',
+          heartbeatStatus: 'completed-with-holds',
+          heartbeatReport: { status: 'completed-with-holds' },
+          publicWrites: 0
+        };
+      }
+    }),
+    logger: { info(entry) { logs.push(entry); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+  const result = await handler(tick(), {});
+  assert.equal(result.heartbeatStatus, 'completed-with-holds');
+  assert.equal(result.stepBatch.finished, true);
+  const batch = logs.find(entry => entry.event === 'rusty-worker-step-batch-finished');
+  assert.equal(batch.finished, true);
+  assert.equal(batch.status, 'completed-with-holds');
+});
