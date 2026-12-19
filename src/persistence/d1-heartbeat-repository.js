@@ -96,6 +96,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     const value = clone(event);
     const last = cached.events[cached.events.length - 1];
     if (!last || compareHeartbeatEvents(last, value) <= 0) {
+      // listHeartbeatEvents reads the oldest bounded window (ASC + LIMIT).
+      // Once full, a newer append is durable in D1 but must not evict an
+      // earlier cached row or the cache would disagree with a fresh read.
+      if (cached.events.length >= cached.limit) return;
       cached.events.push(value);
     } else {
       let low = 0;
@@ -106,12 +110,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         else high = middle;
       }
       cached.events.splice(low, 0, value);
+      if (cached.events.length > cached.limit) {
+        const removed = cached.events.pop();
+        cached.ids.delete(removed.id);
+      }
     }
     cached.ids.add(value.id);
-    while (cached.events.length > cached.limit) {
-      const removed = cached.events.shift();
-      cached.ids.delete(removed.id);
-    }
   }
   function cacheHeartbeatEvents(events) {
     for (const event of events) rememberHeartbeatEvent(event);
