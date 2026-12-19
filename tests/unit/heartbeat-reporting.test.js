@@ -1117,6 +1117,7 @@ test('a heartbeat with completed-with-holds can never be reported as PASS', () =
     events: []
   });
   assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.heldItems, 1, 'completed-with-holds must not report zero held work');
   assert.match(report.plainEnglish, /held work remains unfinished/i);
 });
 
