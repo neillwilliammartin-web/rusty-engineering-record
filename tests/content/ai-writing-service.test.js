@@ -1306,7 +1306,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /visible edge through a natural contrast/i);
-  assert.match(prompt, /avoid stock “I reckon” or “I think” openings/i);
+  assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /visible edge through a natural contrast/i);
 });
