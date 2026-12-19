@@ -192,7 +192,7 @@ async function safeProviderMessageFingerprint(value) {
 }
 
 // Keep provider diagnostics useful without retaining prompts, raw output or secrets.
-function summarizeAiResponse(result, text) {
+function summarizeAiResponse(result, text, model = null) {
   const usage = result?.usage ?? result?.result?.usage ?? {};
   const outputItems = Array.isArray(result?.output) ? result.output : [];
   const choice = result?.choices?.[0];
@@ -255,6 +255,7 @@ function summarizeAiResponse(result, text) {
     providerCode,
     failureStage: providerError ? 'workers-ai-response' : null,
     providerInvoked: true,
+    providerModel: typeof model === 'string' ? model.slice(0, 120) : null,
     providerErrorName,
     providerHttpStatus,
     providerCauseCode,
@@ -2000,7 +2001,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const measured = positiveNeuronUsage(result);
     const settled = measured === null ? callReservationEstimate : measured;
     const text = responseText(result);
-    const responseDiagnostics = summarizeAiResponse(result, text);
+    const responseDiagnostics = summarizeAiResponse(result, text, resolvedModel);
     if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
       await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
     }
