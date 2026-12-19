@@ -246,7 +246,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.equal(prompts[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(prompts[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(prompts[0].messages[0].content, /Include one precise thread detail/u);
-  assert.match(prompts[0].messages[0].content, /Anchor the comment in at least two concrete terms from sourceText/u);
+  assert.match(prompts[0].messages[0].content, /at least two concrete source terms/u);
   assert.match(prompts[0].messages[0].content, /State a first-person view/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
@@ -822,7 +822,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /one or more distinctive details naturally/i);
   assert.match(prompt, /Choose the post’s length and structure from the approved idea/i);
-  assert.match(prompt, /go longer when the idea needs room/i);
+  assert.match(prompt, /one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
   assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value/i);
@@ -1021,7 +1021,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Choose the length and sentence count the subject needs/u);
-  assert.match(request.messages[0].content, /several complete sentences or paragraphs/u);
+  assert.match(request.messages[0].content, /Choose the natural length and sentence count the point needs; use complete sentences and do not truncate useful detail/u);
   assert.match(request.messages[0].content, /Choose the natural length and sentence count the point needs/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
@@ -1077,7 +1077,7 @@ test('notification replies can use multiple sentences when the subject needs the
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [400]);
-  assert.match(requests[0].messages[0].content, /Let the point set the length/i);
+  assert.match(requests[0].messages[0].content, /Let the content set the length/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
   assert.ok(result.text.length > 150);
@@ -1232,7 +1232,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i
-      : /obey recentHistory and recentStyleGuard for style patterns only/i);
+      : /Follow recentHistory and recentStyleGuard, respect the ten-comment cooldown and vary opening and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney voice|Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
@@ -1324,7 +1324,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /Follow recentHistory and recentStyleGuard, respect the ten-comment cooldown and vary opening and sentence shape/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -1903,7 +1903,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /Include the comment’s distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Refer to one concrete detail from the comment. Give a clear first-person stance and a useful contrast or pointed question/i);
   assert.match(inputs[0].messages[0].content, /one useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
@@ -1950,10 +1950,10 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Rusty: dry, cheeky Cockney with natural East End rhythm/iu);
-  assert.match(prompts[1], /thread-specific dry turn only when apt/iu);
+  assert.match(prompts[1], /Use Rusty’s dry, cheeky Cockney voice/iu);
+  assert.match(prompts[1], /thread-specific dry turn only when it fits/iu);
   assert.match(prompts[1], /natural East End rhythm/u);
-  assert.match(prompts[1], /thread-specific dry turn only when apt/iu);
+  assert.match(prompts[1], /thread-specific dry turn only when it fits/iu);
 });
 
 
@@ -2057,17 +2057,17 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
   assert.match(prompt, /Include one precise thread detail/u);
-  assert.match(prompt, /at least two concrete terms from sourceText/u);
+  assert.match(prompt, /at least two concrete source terms/u);
   assert.match(prompt, /Make one useful point without sounding like a checklist/u);
   assert.match(prompt, /Include one precise thread detail/u);
-  assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
+  assert.match(prompt, /at least two concrete source terms/u);
   assert.match(prompt, /State a first-person view/u);
   assert.match(prompt, /Use only this thread’s sourceText/i);
   assert.match(prompt, /sharp, cheeky, dry Cockney London voice, with natural East End idiom and rhythm/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
-  assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
+  assert.match(prompt, /Follow recentHistory and recentStyleGuard, respect the ten-comment cooldown and vary opening and sentence shape/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
@@ -2135,7 +2135,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   }
   assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail/u);
-  assert.match(systemPrompt, /at least two concrete terms from sourceText/u);
+  assert.match(systemPrompt, /at least two concrete source terms/u);
   assert.match(systemPrompt, /Let the content set the length/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it; never force a gag/i);
@@ -2182,7 +2182,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
-  assert.match(repairSystem, /Start fresh from the current discussion sourceText; use only this thread’s sourceText, never other topics, RSS, research, examples or prior comments/i);
+  assert.match(repairSystem, /Start fresh from the current discussion sourceText; use only this thread, never unrelated topics, RSS, research, examples or prior comments/i);
   assert.match(repairSystem, /Return \[SKIP\] only if no worthwhile reply fits/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
@@ -2282,7 +2282,7 @@ for (const historical of [
         assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
       assert.match(repairPrompt, /make one useful point/iu);
-      assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
+      assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
       assert.match(repairPrompt, /use only this thread’s sourceText/iu);
       assert.match(repairPrompt, /No invented facts/u);
     }
@@ -2358,7 +2358,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /make one useful point/iu);
-      assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
+      assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
@@ -2421,8 +2421,8 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /make one useful point; make its value explicit/iu);
-    assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
+    assert.match(repairPrompt, /Make one useful point and show its value/iu);
+    assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
     assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
     assert.match(repairPrompt, /Apply .*failed-category lessons/u);
     assert.match(repairPrompt, /recentStyleGuard/u);
