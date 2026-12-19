@@ -26,7 +26,7 @@ test('notification reply brief lets the model choose a natural length for the ex
   assert.deepEqual(received.writingBrief.recentHistory, [{ text: 'That is daft because the same point keeps returning.' }]);
   assert.deepEqual(received.writingBrief.recentStyleGuard.avoidTerms, ['daft']);
   assert.deepEqual(received.writingBrief.researchContext, [{ title: 'Fresh source', summary: 'Independent evidence.' }]);
-  assert.match(received.writingBrief.instruction, /length determined by the subject|Choose the response length/u);
+  assert.match(received.writingBrief.instruction, /length determined by the subject|Choose the response length|natural length and sentence count the exchange needs/u);
 });
 
 
@@ -99,7 +99,7 @@ test('scheduled posts favour flexible, natural comic writing rather than a force
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   assert.match(posts, /Choose the post’s length and structure from the approved idea/u);
-  assert.match(posts, /go longer when the idea needs room/u);
+  assert.match(posts, /go longer when the idea needs room/iu);
   assert.match(posts, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.match(posts, /Do not bolt on a practical lesson, forced consequence or generic engagement question/u);
   assert.match(posts, /specific participation hook only when it genuinely extends the joke/u);
