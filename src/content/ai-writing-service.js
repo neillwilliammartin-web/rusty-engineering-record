@@ -16,8 +16,8 @@ function removeLegacyLengthRules(value) {
     .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\.?)\s*\d+\s*words/giu, '')
     .replace(/\b\d+\s*[–-]\s*\d+\s*[- ]words?\b/giu, '')
     .replace(/no second sentence|no multi-sentence exception|do not add a second sentence|no preamble or extra sentence/giu, 'no preamble')
-    .replace(/,\s*,/gu, ',').replace(/,\s*\./gu, '.').replace(/\bof\s*\./gu, '.')
-    .replace(/\s{2,}/gu, ' ').trim();
+    .replace(/,\s*,/gu, ',').replace(/[,;:]\s*\./gu, '.').replace(/\bof\s*\./gu, '.')
+    .replace(/\s+\./gu, '.').replace(/\s{2,}/gu, ' ').trim();
 }
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
