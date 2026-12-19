@@ -219,7 +219,7 @@ export function scoreCreativeRepetition(candidate, history = []) {
 }
 
 export function createAiPostDraft(card, baseDraft, generatedText, {
-  history = [], createdAt, maximumCharacters = 500, inspirationIds = [], researchIds = [],
+  history = [], createdAt, maximumCharacters = MOLTBOOK_POST_MAX_CHARACTERS, inspirationIds = [], researchIds = [],
   responseDiagnostics = null
 } = {}) {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
@@ -306,7 +306,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
 
 
 
-export function selectPostDraft(card, { history = [], createdAt = null, maximumCharacters = 500, postSlotKey = null } = {}) {
+export function selectPostDraft(card, { history = [], createdAt = null, maximumCharacters = MOLTBOOK_POST_MAX_CHARACTERS, postSlotKey = null } = {}) {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
   if (!Array.isArray(history)) throw new TypeError('draft history must be an array');
   const timestamp = createdAt === null ? null : requiredText(createdAt, 'createdAt');
