@@ -1512,7 +1512,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactScheduledPostPrompt && briefLimit <= 2_000
           ? {
               kind: 'post',
-              instruction: safeSourceContext(compactBriefSource.instruction, 90) + ' Subject: ' + safeSourceContext(compactBriefSource.subject, 110) + ' Source: ' + safeSourceContext(compactBriefSource.sourceText, 150),
+              instruction: safeSourceContext(compactBriefSource.instruction, 90) + ' Subject: ' + safeContext(subject, 110) + ' Source: ' + safeContext(sourceText, 150),
               subject: safeSourceContext(compactBriefSource.subject, 110),
               sourceText: safeSourceContext(compactBriefSource.sourceText, 150),
               rules: briefStrings(compactBriefSource.rules, 2, 60),
@@ -1521,7 +1521,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactScheduledPostPrompt && repairAttempt > 0
           ? {
               kind: 'post',
-              instruction: safeSourceContext(compactBriefSource.instruction, 180) + ' Subject: ' + safeSourceContext(compactBriefSource.subject, 110) + ' Source: ' + safeSourceContext(compactBriefSource.sourceText, 150),
+              instruction: safeSourceContext(compactBriefSource.instruction, 180) + ' Subject: ' + safeContext(subject, 110) + ' Source: ' + safeContext(sourceText, 150),
               subject: safeSourceContext(compactBriefSource.subject, 110),
               sourceText: safeSourceContext(compactBriefSource.sourceText, 150),
               repairInstruction: safeSourceContext(compactBriefSource.repairInstruction, 180),
