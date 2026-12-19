@@ -540,8 +540,12 @@ export function createScheduledHandler({
           initialCommentsQueued: Number(research.initialCommentsQueued ?? 0),
           initialCommentsSkipped: Number(research.initialCommentsSkipped ?? 0),
           initialCommentsDraftFailures: Number(research.initialCommentsDraftFailures ?? 0),
+          initialCommentsFirstPassAccepted: safeOptionalCount(research.initialCommentsFirstPassAccepted),
+          initialCommentsFirstPassFailures: safeOptionalCount(research.initialCommentsFirstPassFailures),
+          initialCommentsRepairedAccepted: safeOptionalCount(research.initialCommentsRepairedAccepted),
           initialCommentDraftFailureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
           initialCommentDraftQaFailures: safeCountMap(research.initialCommentDraftQaFailures),
+          feedScans: summariseFeedScans(research.feedScans),
           feedItemsFound: Number(research.feedItemsFound ?? 0)
         });
       }
