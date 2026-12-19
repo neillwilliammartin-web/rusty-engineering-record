@@ -106,7 +106,7 @@ const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
   'draft-length-out-of-range': 'Choose a complete response length proportionate to the subject; remove padding, not useful reasoning.',
   'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
-  'line-break': 'The previous reply contained a line break; write one clean paragraph.',
+  'line-break': 'Use paragraph breaks when they improve readability; keep each paragraph complete and relevant.',
   'missing-terminal-punctuation': 'The previous reply did not end with punctuation; finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
