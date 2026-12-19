@@ -1243,7 +1243,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
-      assert.match(firstPrompt, /Use only current thread sourceText/i);
+      assert.match(firstPrompt, /Use only the current thread in sourceText/i);
       assert.match(firstPrompt, /Include one precise thread detail and two exact source terms/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
@@ -1266,7 +1266,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail and two exact source terms/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
-      assert.match(firstPrompt, /Make one useful point, not a checklist/i);
+      assert.match(firstPrompt, /Make one useful point without sounding like a checklist/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
@@ -2173,8 +2173,8 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 192);
-  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 192);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 400);
+  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 400);
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
@@ -2585,7 +2585,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /Choose the length and sentence count/i);
+      assert.match(promptText, /Let the point set the length/i);
       assert.match(promptText, /terminal punctuation/i);
       assert.match(promptText, /source-specific comic turn/i);
     }
