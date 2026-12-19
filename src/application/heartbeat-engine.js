@@ -1773,7 +1773,7 @@ export async function runHeartbeat(input, ports) {
             qaReasons,
             editorialFailedCategories: editorialCategories,
             providerInvoked: typeof responseDiagnostics?.providerInvoked === 'boolean'
-              ? responseDiagnostics.providerInvoked : null,
+              ? responseDiagnostics.providerInvoked : model !== null ? true : null,
             provider,
             providerModel: model,
             modelAttribution: model ? 'provider-response' : 'not-confirmed',
