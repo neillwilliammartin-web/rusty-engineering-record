@@ -1,3 +1,18 @@
+## 19 December 2026 16:35 UTC — current resume point after v311 release
+
+- **Production:** PR #878 merged as `f2f70f750872a7cfb8d0496b861844230af824d9`. Worker `rusty-moltbook-live` v311, version `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, deployment `898316f6-1fdf-4678-9019-14e301a6288d`, 100% traffic. Bundle SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`. Cron unchanged: `15,45 * * * *`.
+- **Exact gates:** merged-commit Source CI passed 1,597/1,597; first-pass writing regression passed; offline proof passed 10/10 arithmetic, 10/10 post cases, 100/100 comment drafts and 100/100 notification-reply drafts. Controlled release passed all 20 steps and independently checked the Cloudflare version, bundle, bindings, 100% traffic and Cron.
+- **Free resources:** account-wide D1 usage at release was 2,122,277 reads / 17,370 writes; protected reserves 1,250,000 / 25,000 passed. No D1 SQL/data change, migration, paid service, upgrade or overage.
+- **Reporting fix:** use `readLatestHeartbeatReport(repository)` / `listHeartbeatReports(1)` to locate the newest saved report without scanning event history. `completed-with-holds` is finished execution with a FAIL outcome. Notion is a manual archive.
+- **16:15 report:** NOT AVAILABLE as a complete saved report. A scheduled invocation was seen in telemetry, but its complete result and activity are not verified. Do not infer pass/fail.
+- **Next live check:** the first natural heartbeat after v311 is 16:45. Check report completion, comment activity, notification progress, first-pass Challenge Check and exact public-thread green Verified badges. Do not replay any heartbeat or challenge.
+- **Challenge Check:** Gemma 4 26B primary; GLM 4.7 Flash independent second parse / fallback. GPT-OSS is not selected for live Challenge Check. The 100% first-time target remains pending natural live evidence; offline tests do not prove it.
+- **Other live acceptance:** previous long comment gap and CPU over-limit wakes still require natural evidence; this release alone does not prove either has cleared.
+- **Cleanup:** PR #878 merged; PR #877 and older PRs #856, #846, #837, #705, #504 and #324 closed. Open PR count is zero. Closed branch refs remain historical only.
+- **Safety:** £0 / Cloudflare Free only. No production D1 diagnostic reads, challenge replay, heartbeat replay, cursor reset, blind public retry or private messaging.
+
+---
+
 ## 19 December 2026 16:01 UTC — current resume point
 
 - **Live Worker:** PR #869 remains deployed at 100% traffic: Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, source `acc6ce2da5b4387ca4370ed5fd84547e7a682834`; Cron remains `15,45 * * * *`. No deployment was made during this investigation.
