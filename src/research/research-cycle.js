@@ -95,6 +95,7 @@ function captureDiscussionDraftDiagnostics(result) {
     return Object.keys(safe).length ? safe : null;
   };
   const responseDiagnostics = captureSafeDiagnostics(result.responseDiagnostics);
+  const firstAttemptResponseDiagnostics = captureSafeDiagnostics(firstSource);
   const repairDiagnostics = captureSafeDiagnostics(result.repairDiagnostics);
   const failure = result.reason ?? result.firstAttemptFailure ?? null;
   return {
@@ -104,6 +105,7 @@ function captureDiscussionDraftDiagnostics(result) {
     ...(firstReview && Object.keys(firstReview).length ? { firstAttemptEditorialReview: firstReview } : {}),
     ...(reasons.length ? { reasons } : {}),
     ...(responseDiagnostics ? { responseDiagnostics } : {}),
+    ...(firstAttemptResponseDiagnostics ? { firstAttemptResponseDiagnostics } : {}),
     ...(repairDiagnostics ? { repairDiagnostics } : {}),
     ...(typeof failure === 'string' ? { failure: failure.slice(0, 100) } : {})
   };
