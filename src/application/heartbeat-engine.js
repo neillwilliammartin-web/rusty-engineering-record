@@ -2211,13 +2211,17 @@ export async function runHeartbeat(input, ports) {
           ? await ports.storage.getBudgetSnapshot(bucket, now)
           : getBudgetDecision(ports.ledger, bucket, now);
       const parentBucket = 'commentReplyAttempts';
+      const parentTemporarilyHeld = sharedCommentReplyBudget?.parentStatus === 'temporarily-held';
+      const parentExhausted = sharedCommentReplyBudget?.parentStatus === 'exhausted';
       const limitingBuckets = [
         ...(decision?.status === 'exhausted' ? [bucket] : []),
-        ...(sharedCommentReplyBudget?.remaining === 0 ? [parentBucket] : [])
+        ...(sharedCommentReplyBudget?.remaining === 0 || parentTemporarilyHeld || parentExhausted
+          ? [parentBucket] : [])
       ];
-      const temporarilyHeld = decision.status === 'temporarily-held';
-      const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted';
-      const nextAttemptAt = temporarilyHeld ? decision.retryAt
+      const temporarilyHeld = decision.status === 'temporarily-held' || parentTemporarilyHeld;
+      const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted' || parentExhausted;
+      const nextAttemptAt = temporarilyHeld
+        ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
         : exhausted ? nextMidnight(now) : null;
       if (bucket === 'notificationReplies' &&
           ['exhausted', 'temporarily-held'].includes(decision?.status) && nextAttemptAt) {
@@ -2246,7 +2250,12 @@ export async function runHeartbeat(input, ports) {
         attributionStatus: limitingBuckets.length ? 'identified' : 'unconfirmed',
         actionBudget: decision,
         sharedBudget: sharedCommentReplyBudget ? {
-          status: sharedCommentReplyBudget.remaining === 0 ? 'exhausted' : 'available',
+          status: parentTemporarilyHeld ? 'temporarily-held'
+            : parentExhausted || sharedCommentReplyBudget.remaining === 0 ? 'exhausted'
+              : 'available',
+          parentStatus: sharedCommentReplyBudget.parentStatus ?? null,
+          parentReason: sharedCommentReplyBudget.parentReason ?? null,
+          parentRetryAt: sharedCommentReplyBudget.parentRetryAt ?? null,
           committed: sharedCommentReplyBudget.committed,
           sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
           joinedDiscussionCommitted: sharedCommentReplyBudget.joinedCommitted ?? null,
