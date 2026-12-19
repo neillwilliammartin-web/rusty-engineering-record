@@ -242,7 +242,7 @@ test('the captured live noisy centimetres-per-second challenge preserves matchin
   assert.equal(submissions[0].answer, '30.00');
 });
 
-test('the captured live two-claw force total rejects a solver that contradicts its explicit and-minus cue', async () => {
+test('the captured live two-claw force total passes the exact noisy exertion wording', async () => {
   const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wHaT] Is^ tHe/ ToTaL- FoR|cE?';
   const parse = {
     operandA: 35,
@@ -257,10 +257,14 @@ test('the captured live two-claw force total rejects a solver that contradicts i
   let solverCalls = 0;
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-captured-live-ambiguous-force',
+    apiKey: 'offline-captured-live-two-claw-scalar-total',
     clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
     solveChallenge: async () => { solverCalls += 1; return { ...parse }; },
-    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '47.00');
+      return response({ success: true });
+    }
   });
   const result = await handler({ success: true, data: { verification: {
     verification_code: 'moltbook_verify_offline_captured_force_case',
@@ -268,12 +272,9 @@ test('the captured live two-claw force total rejects a solver that contradicts i
     expires_at: '2026-12-12T17:00:00.000Z'
   } } });
 
-  // The source says "and the other claw exerts", not an arithmetic minus.
-  // Total force has no stated direction, so quarantine it before model inference.
-  assert.equal(solverCalls, 0, 'ambiguous force direction is rejected before any model call');
-  assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(submissions, 0, 'no answer is submitted without grounded force direction');
+  assert.equal(solverCalls, 2, 'the two independent source interpretations remain required');
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions, 1, 'the one-use challenge is submitted once');
 });
 
 test('unknown nested solver wrappers remain quarantined while sanitized field-shape diagnostics are retained', async () => {
