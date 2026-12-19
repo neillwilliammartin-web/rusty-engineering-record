@@ -1106,3 +1106,35 @@ test('a visible post is not reported as verified until the green public badge is
   assert.equal(report.counts.postsVisibleButUnverified, 1);
   assert.equal(report.counts.postsConfirmed, 0);
 });
+
+
+test('a heartbeat with completed-with-holds can never be reported as PASS', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-held-is-fail',
+    startedAt: '2026-12-19T09:15:00.000Z',
+    updatedAt: '2026-12-19T09:16:00.000Z',
+    status: 'completed-with-holds',
+    events: []
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.match(report.plainEnglish, /held work remains unfinished/i);
+});
+
+test('nested held jobs are counted and force a heartbeat FAIL even when the step says completed', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-nested-held-job',
+    startedAt: '2026-12-19T09:15:00.000Z',
+    updatedAt: '2026-12-19T09:16:00.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: 'step-with-held-post',
+      heartbeatId: 'hb-nested-held-job',
+      at: '2026-12-19T09:15:50.000Z',
+      type: 'worker-step-finished',
+      description: 'The scheduled post remains held.',
+      details: { status: 'completed', job: { id: 'scheduled-post:2026-12-19:participation', state: 'held' } }
+    })]
+  });
+  assert.equal(report.counts.heldItems, 1);
+  assert.equal(report.outcome, 'FAIL');
+});
