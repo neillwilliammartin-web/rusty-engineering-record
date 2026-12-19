@@ -181,7 +181,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
           defaultInstruction,
           sourceInstruction,
           retrying
-            ? 'This is one bounded repair attempt. Complete the response at the length and structure the subject needs; use multiple sentences or paragraphs when useful. Finish every thought and do not pad or truncate.'
+            ? 'This is one bounded format-repair attempt. Complete the response at the length and structure the subject needs; use multiple sentences or paragraphs when useful. Finish every thought and do not pad or truncate.'
             : 'Choose the response length and paragraph structure from the exact exchange. A quick retort may be one line; a substantive answer may need several sentences or paragraphs. Finish every thought; no padding or truncation.',
           'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
           previousFeedbackInstruction
