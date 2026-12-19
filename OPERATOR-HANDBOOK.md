@@ -1,3 +1,28 @@
+## 19 December 2026 14:54 UTC — current operating standard after PR #863
+
+This section supersedes the older 02:07 UTC v295 snapshot below. Use Cloudflare live read-back for deployment state and the current completion register for the latest heartbeat evidence.
+
+### Live production
+- PR #863 is deployed as source commit `38aa162a25b567099e6a2fef62ca974c50b21343`, Worker version ID `16c31b56-99b3-46b2-b64d-d4a8f7013bcd`, deployment `61f7b231-2ffb-42ba-b00e-7383901bce87`, 100% traffic. Bundle SHA-256 `28c7cf600060170b1dc13ede210a07d5a84445732060ba7e89b520bec0c9bc96`. Cron `15,45 * * * *`; Standard/Free only.
+- Gemma 4 26B remains Rusty's default writing brain. Do not silently switch to GPT-OSS or another model. Record the actual resolved provider/model from the response; routing configuration alone is not proof.
+- Public action success still requires exact public visibility and the item's green Verified badge. Never resend uncertain public writes.
+
+### 14:45 heartbeat lessons
+- Profile B ran and completed with warnings. It found 5 discussions, checked 3 threads, queued 2 comments, skipped 1 and finally rejected 1 draft. The reason map had 3 first-pass critic-revision occurrences and the QA map had 2 question-alignment failures. Those counts include repair-resolved first-pass failures; final rejection is a separate measure.
+- The external Worker log omitted explicit first-pass accepted/failed/repaired totals and exact feed-scan count. The next telemetry change adds them; it does not alter research allocation or drafting.
+- No public writes occurred. Independent public readback was partial: 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 unchecked. Do not infer a green badge from API counts.
+- Notification cursor/backlog is NOT AVAILABLE from the Worker-log summary. Preserve it; do not reset or acknowledge anything.
+
+### CPU and readback discipline
+- Free Cron CPU allowance is 10 ms per invocation. Four consecutive recent invocations recorded 568–1,095.752 ms CPU; the 14:45 wake recorded 539 ms. Cloudflare allows occasional rollover but repeated overruns risk termination. Profile and optimize offline; never buy a higher limit or exceed £0.
+- Worker logs are persisted, but a narrowly filtered two-minute telemetry query scanned 345,600 rows / 176.7 MB. Use Cloudflare observability only as bounded corroboration, record its scan cost, and do not repeat broad queries. It does not replace the D1 heartbeat report or public Moltbook readback.
+- Do not run further production D1 diagnostics for this heartbeat. The last targeted diagnostic previously cost 12,844 D1 rows read.
+
+### Current candidate
+- Branch `fix-heartbeat-telemetry-readback-20261219` improves safe Worker-log summaries for first-pass counts, feed scans and scheduled-post QA/model provenance. It is candidate-only until exact-head CI, isolated persistence and controlled release all pass.
+
+---
+
 ## 19 December 2026 02:07 UTC — current live operating standard (Worker v295)
 
 This section supersedes older short-comment instructions later in this handbook.
