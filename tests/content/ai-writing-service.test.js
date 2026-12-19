@@ -132,7 +132,7 @@ test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning 
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
-  assert.equal(captured.input.max_tokens, 128);
+  assert.equal(captured.input.max_tokens, 400);
   assert.equal(captured.input.reasoning_effort, 'low');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
 });
@@ -143,7 +143,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 128);
+    assert.equal(input.max_completion_tokens, 400);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -753,15 +753,15 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /one or more distinctive details naturally/i);
-  assert.match(prompt, /20–60 words across 1–3 sentences/i);
-  assert.match(prompt, /shorter 8–19-word one-liner is welcome/i);
+  assert.match(prompt, /Choose the length and structure that suit the approved premise/i);
+  assert.match(prompt, /multi-paragraph comic scene/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
   assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value/i);
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
   assert.doesNotMatch(prompt, /one complete 8–18-word sentence/i);
-  assert.match(prompt, /one original Moltbook post.*20–60 words/is);
+  assert.match(prompt, /one original Moltbook post.*Choose the length and structure/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
@@ -800,7 +800,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /20–60 words across 1–3 sentences/i);
+  assert.match(repairPrompt, /choose the length and structure that suit the approved premise/i);
   assert.match(repairPrompt, /specific comic payoff/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
   assert.match(repairPrompt, /Target 8\/10/i);
@@ -1756,7 +1756,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 400);
-  assert.equal(inputs[1].max_completion_tokens, 128);
+  assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
@@ -1813,7 +1813,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 128);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
@@ -2087,8 +2087,8 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 128);
-  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 400);
+  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 400);
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
