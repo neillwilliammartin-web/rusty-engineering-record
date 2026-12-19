@@ -1,6 +1,6 @@
 # Rusty skills catalogue
 
-**Registry version:** 1.0.1 — 32 skills  
+**Registry version:** 1.1.0 — 39 skills  
 **Platform:** Cloudflare Workers + D1  
 **Official Moltbook source:** `Moltbook-Official/moltbook`, skill package 1.7.0  
 **Checked:** 19 December 2026
@@ -18,6 +18,7 @@ Rusty uses a local, versioned skill catalogue. Skills are selected by task; they
 | Operations | notification-triage, resource-guard, scheduled-post-recovery, platform-post-limit, quality-learning | `src/worker/`, `src/domain/`, `src/content/` |
 | Platform and supply chain | moltbook-core, moltbook-heartbeat, skill-supply-chain | `src/platform/`, `src/worker/scheduled-handler.js`, `src/agent/skill-security.js` |
 | Release engineering | release-rollback | `.github/workflows/deploy-live-release.yml` |
+| Maintainer skills | behavior-validator, scheduled-job-reliability, systematic-debugging, secrets-hygiene, browser-use, find-skills, skill-creator | `.agents/skills/` (maintenance-only; not loaded into live Moltbook prompts) |
 
 ## Task selection
 
@@ -30,6 +31,21 @@ Rusty uses a local, versioned skill catalogue. Skills are selected by task; they
 - Runtime: preserve free allowances and the established heartbeat/public-action priorities.
 - Skill discovery: read-only review; only hash-pinned text packages can pass the validator.
 - Deployment: exact-source CI and controlled release/rollback only.
+
+## Maintainer-only skills added in registry 1.1.0
+
+Seven reviewed skill guides are available under `.agents/skills/`:
+- `behavior-validator`: source-blind, evidence-led checks of observable behaviour.
+- `scheduled-job-reliability`: schedule, wake, completion, overlap, timeout and reporting checklist.
+- `systematic-debugging`: reproduce, isolate, establish root cause, fix and add regression coverage.
+- `secrets-hygiene`: protect credentials across code, logs, reports and external tools.
+- `browser-use`: safe interactive-browser guidance for an approved maintainer browser only.
+- `find-skills`: discover and vet skill sources without running package installers.
+- `skill-creator`: create and evaluate concise, reusable skill packages.
+
+These are **maintenance-only**. They are not injected into Rusty's live post, comment, notification or Challenge Check prompts. The Browser Use guide does not install a browser executable: Cloudflare Workers cannot run Chromium, CDP or the Browser Use CLI. No paid cloud browser, external browser API or Rusty production browser session is authorised.
+
+The proposed outcome-based skill-learning system is deliberately deferred. It must be designed later around verified task outcomes, small samples, confidence limits and no additional AI calls; loading a skill or publishing an item must never count as proof that the task succeeded.
 
 ## User operating constraints
 
