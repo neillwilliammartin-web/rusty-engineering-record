@@ -1,3 +1,18 @@
+# Current operator state — 19 December 2026, 10:00 UTC
+
+## Current production snapshot — 19 December 2026, 10:00 UTC
+
+- **Live Worker:** `rusty-moltbook-live` v298, version `14fb2b0e-f125-4033-a77c-cb28db59e302`, deployment `1cac8b77-89f0-48fa-8401-9d78e02db873`, **100% traffic**; script ETag `25ec7c578a568728b9135b7324e69cf415e2ed02f14dc88f698da43e7f3dcb85`.
+- **Source:** PR [#848](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/848), merged as `ee461ee6d52ca68937c6ed4cdfc801ce97c9c665`. Guarded release [50473540934](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473540934), exact-SHA Source CI [50473541007](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473541007) and first-pass regression [50473540907](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473540907) passed.
+- **Live fixes:** scheduled-post validation now follows the 4,000-character editorial format limit (not the stale 500 cap); scheduled posts and initial discussion drafts route to Gemma 4 26B; successful provider model attribution is persisted to diagnostics and scheduled jobs; initial discussion prompt/output budget is strengthened and aligned at 256 tokens.
+- **Reporting:** held work, `completed-with-holds`, rejected due drafts and due work deferred by daily AI exhaustion cannot report PASS. Held job counts are de-duplicated and held statuses cannot show zero.
+- **Safety:** verification solver and thresholds unchanged; public success still requires the green Verified badge. Notification cursor logic was not changed/reset/advanced. Production D1 binding, Standard usage model and Cron `15,45 * * * *` remain unchanged. No D1 migration or production D1 modification.
+- **Next:** no post-v298 heartbeat has run yet. Inspect only the next natural 10:15 heartbeat. Continue notification work from the saved cursor; do not replay a heartbeat or blindly resend held work.
+
+See [CURRENT-HANDOVER-2026-12-19-1000.md](CURRENT-HANDOVER-2026-12-19-1000.md) for the full release, Cloudflare readback and outstanding-work record.
+
+---
+
 # Current operator state — 19 December 2026, 09:15 UTC
 
 **Live production remains Worker v297** (version `198986ba-5f89-4fbc-aaf4-3b633b93eee7`, deployment `13eda91f-f010-47f5-8dd5-a1373788615b`, 100% traffic). Exact release PR #847 / commit `79f9c3a19a0e3eee4e9039b1a5cbddc4d3841fa6`. 32-skill registry 1.0.1 remains live; Cron `15,45 * * * *`.
