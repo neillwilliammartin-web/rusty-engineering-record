@@ -863,7 +863,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
-  assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
+  assert.match(firstPrompt, /without (?:forcing|demanding) 2\/2 everywhere/);
   assert.match(firstPrompt, /wit and edge/i);
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
