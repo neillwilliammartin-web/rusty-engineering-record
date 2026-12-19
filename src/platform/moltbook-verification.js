@@ -1521,15 +1521,22 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
+  const betweenUnits = raw.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
   const exertionCount = (source.match(/exert(?:s|ed|ing)?/gu) ?? []).length;
-  // Moltbook's two-claw CAPTCHA uses "one claw exerts X and the other claw
-  // exerts Y; what is the total force?" as scalar addition. Keep this narrow:
-  // two separately measured claw exertions plus a total-force question.
-  if (!hasExplicitScalarPlusCue(raw) && exertionCount < 2) return false;
+  const explicitPlus = hasExplicitScalarPlusCue(raw);
+  // A bare conjunction is only the Moltbook scalar-addition grammar when it
+  // explicitly says "and the other claw" and both claws exert the forces.
+  // OCR punctuation attached to "and" (and+/and-) is ambiguous, not a cue.
+  const plainAndOtherClaw = /\band\s+the\s+other\s+claw\b/iu.test(betweenUnits) &&
+    !/\band\s*[+-]/iu.test(betweenUnits);
+  if (!explicitPlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
   const clawIndex = source.indexOf('claw');
-  const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
-  // The first claw is named before its measured force; "the other" must
-  // explicitly introduce the second measured claw-force magnitude.
+  const otherToken = /\bother\b/iu.exec(betweenUnits);
+  const otherClawIndex = otherToken
+    ? firstUnit.index + firstUnit[0].length + otherToken.index
+    : -1;
+  // The first claw is named before its measured force; "other" must be a
+  // separate source token between the two measured magnitudes, never "another".
   return clawIndex >= 0 && clawIndex < firstUnit.index &&
     otherClawIndex > firstUnit.index && otherClawIndex < secondUnit.index;
 }
