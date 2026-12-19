@@ -2,8 +2,13 @@ function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
 function compareResearchRecords(a, b) {
-  return String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')) ||
-    String(b.id).localeCompare(String(a.id));
+  const createdAtA = String(a.createdAt ?? '');
+  const createdAtB = String(b.createdAt ?? '');
+  const createdAtOrder = createdAtB < createdAtA ? -1 : createdAtB > createdAtA ? 1 : 0;
+  if (createdAtOrder !== 0) return createdAtOrder;
+  const idA = String(a.id);
+  const idB = String(b.id);
+  return idB < idA ? -1 : idB > idA ? 1 : 0;
 }
 
 function decode(row) {
@@ -24,13 +29,18 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
   const updateRecordCache = (record) => {
     const storageLane = record.lane ?? 'owner_other';
     for (const [key, cached] of recordCache) {
-      const [kind, lane] = JSON.parse(key);
-      const previous = cached.records.find(item => item.id === record.id) ?? null;
+      const kind = cached.kind;
+      const lane = cached.lane;
+      let previous = null;
+      const records = [];
+      for (const item of cached.records) {
+        if (item.id === record.id) previous = item;
+        else records.push(item);
+      }
       const wasPresent = previous !== null;
       const matches = (!kind || record.kind === kind) && (!lane || storageLane === lane);
       const movedOlder = wasPresent &&
-        String(record.createdAt ?? '').localeCompare(String(previous.createdAt ?? '')) < 0;
-      const records = cached.records.filter(item => item.id !== record.id);
+        String(record.createdAt ?? '') < String(previous.createdAt ?? '');
       if (matches) {
         const nextRecord = structuredClone(record);
         let low = 0;
@@ -122,7 +132,10 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         const fetchLimit = Math.max(bounded, cached?.limit ?? 0);
         const rows = await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, fetchLimit);
         const records = rows.map(decode);
-        cached = { records, limit: fetchLimit, complete: records.length < fetchLimit };
+        cached = {
+        records, limit: fetchLimit, complete: records.length < fetchLimit,
+        kind: kind ?? null, lane: lane ?? null
+      };
         recordCache.set(key, cached);
       }
       return cached.records.slice(0, bounded);
