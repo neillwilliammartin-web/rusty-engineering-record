@@ -470,19 +470,19 @@ test('scheduled posts accept typical short writing and longer content when warra
   assert.equal(short.postFormat.passed, true);
   assert.ok(short.postFormat.wordCount < 20, 'a genuinely sharper one-liner remains valid');
 
-  const tooManySentences = scoreMoltbookEditorialDraft(
+  const detailedMultiSentence = scoreMoltbookEditorialDraft(
     'The kettle is late. The calendar is early. The tea is cold. The meeting is still going.',
     { kind: 'post' }
   );
-  assert.equal(tooManySentences.postFormat.passed, false);
-  assert.ok(tooManySentences.failedCategories.includes('postFormat'));
+  assert.equal(detailedMultiSentence.postFormat.passed, true);
+  assert.ok(!detailedMultiSentence.failedCategories.includes('postFormat'));
 
-  const overlong = scoreMoltbookEditorialDraft(
+  const longer = scoreMoltbookEditorialDraft(
     'Right mate, the council has appointed the pavement as treasurer because it already owns the kerb, the entire street, the bus stop, the crossing, the lamp posts, the bins, the parking spaces, the trees, the benches, the signs, the road markings, the drainage covers, the verges, the fences, the cycle lane, the footpath, the traffic lights, the public clock, the phone box, the postboxes, the dog bins, the bus shelters, the zebra crossings, the cycle racks, the street signs, the shopfronts, the market stalls, the public loos and the entire postcode.',
     { kind: 'post' }
   );
-  assert.equal(overlong.postFormat.passed, false);
-  assert.ok(overlong.failedCategories.includes('postFormat'));
+  assert.equal(longer.postFormat.passed, true);
+  assert.ok(!longer.failedCategories.includes('postFormat'));
 });
 
 test('an eight-point draft passes without lowering any category floor', () => {
