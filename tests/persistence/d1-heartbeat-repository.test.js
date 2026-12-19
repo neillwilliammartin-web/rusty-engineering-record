@@ -1172,54 +1172,88 @@ test('no-reply notifications can be durably retired without using reply acknowle
   );
 });
 
-test('notification reply linking and no-reply retirement cannot overwrite each other', async () => {
-  // Link-first ordering: once a reply job is linked, retirement must lose.
-  const linkFirst = fixture();
-  await linkFirst.repository.saveNotification({
-    id: 'notification-link-first',
+function holdNextD1Update(db, sqlFragment) {
+  const originalPrepare = db.prepare.bind(db);
+  let held = false;
+  let signalReached;
+  let releaseUpdate;
+  const reached = new Promise(resolve => { signalReached = resolve; });
+  const gate = new Promise(resolve => { releaseUpdate = resolve; });
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (!held && sql.includes(sqlFragment)) {
+      held = true;
+      return {
+        bind(...values) {
+          statement.bind(...values);
+          return this;
+        },
+        async run() {
+          signalReached();
+          await gate;
+          return statement.run();
+        }
+      };
+    }
+    return statement;
+  };
+  return { reached, release: releaseUpdate };
+}
+
+test('concurrent notification retirement and reply linking cannot overwrite each other', async () => {
+  // Force the reply link to win after retirement has read the old pending row.
+  const linkWins = fixture();
+  await linkWins.repository.saveNotification({
+    id: 'notification-link-wins',
     receivedAt: '2026-12-19T16:14:00.000Z',
     source: 'moltbook-post-comment',
     content: 'A comment that needs a reply'
   });
-  const firstReply = job('notification-link-first-reply', 'notification-reply', 1);
-  await linkFirst.repository.saveJob(firstReply);
-  const linked = await linkFirst.repository.linkNotificationReplyJob(
-    'notification-link-first', firstReply.id
+  const firstReply = job('notification-link-wins-reply', 'notification-reply', 1);
+  await linkWins.repository.saveJob(firstReply);
+  const retirementGate = holdNextD1Update(
+    linkWins.db, "SET payload_json=?,state='retired'"
+  );
+  const retirementAttempt = linkWins.repository.retireNotification(
+    'notification-link-wins', '2026-12-19T16:15:00.000Z', 'no-reply-needed'
+  );
+  await retirementGate.reached;
+  const linked = await linkWins.repository.linkNotificationReplyJob(
+    'notification-link-wins', firstReply.id
   );
   assert.equal(linked.replyJobId, firstReply.id);
-  await assert.rejects(
-    linkFirst.repository.retireNotification(
-      'notification-link-first', '2026-12-19T16:15:00.000Z', 'no-reply-needed'
-    ),
-    /already-linked-to-reply-or-terminal-state/
-  );
-  const linkFirstSaved = await linkFirst.repository.getNotification('notification-link-first');
-  assert.equal(linkFirstSaved.replyJobId, firstReply.id);
-  assert.equal(linkFirstSaved.retiredAt, undefined);
+  retirementGate.release();
+  await assert.rejects(retirementAttempt, /already-linked-to-reply-or-terminal-state/);
+  const linkWinsSaved = await linkWins.repository.getNotification('notification-link-wins');
+  assert.equal(linkWinsSaved.replyJobId, firstReply.id);
+  assert.equal(linkWinsSaved.retiredAt, undefined);
 
-  // Retirement-first ordering: once retired, a later reply link must lose.
-  const retireFirst = fixture();
-  await retireFirst.repository.saveNotification({
-    id: 'notification-retire-first',
+  // Force retirement to win after the reply linker has read the old pending row.
+  const retirementWins = fixture();
+  await retirementWins.repository.saveNotification({
+    id: 'notification-retirement-wins',
     receivedAt: '2026-12-19T16:14:00.000Z',
     source: 'moltbook-inbox-event',
     content: 'A notification that needs no reply'
   });
-  const retired = await retireFirst.repository.retireNotification(
-    'notification-retire-first', '2026-12-19T16:15:00.000Z', 'no-reply-needed'
+  const secondReply = job('notification-retirement-wins-reply', 'notification-reply', 1);
+  await retirementWins.repository.saveJob(secondReply);
+  const linkGate = holdNextD1Update(
+    retirementWins.db, "SET payload_json=?,state='pending'"
+  );
+  const linkAttempt = retirementWins.repository.linkNotificationReplyJob(
+    'notification-retirement-wins', secondReply.id
+  );
+  await linkGate.reached;
+  const retired = await retirementWins.repository.retireNotification(
+    'notification-retirement-wins', '2026-12-19T16:16:00.000Z', 'no-reply-needed'
   );
   assert.equal(retired.state, 'retired');
-  const secondReply = job('notification-retire-first-reply', 'notification-reply', 1);
-  await retireFirst.repository.saveJob(secondReply);
-  await assert.rejects(
-    retireFirst.repository.linkNotificationReplyJob(
-      'notification-retire-first', secondReply.id
-    ),
-    /terminal-notification-cannot-be-linked-to-reply/
-  );
-  const retireFirstSaved = await retireFirst.repository.getNotification('notification-retire-first');
-  assert.equal(retireFirstSaved.retiredAt, '2026-12-19T16:15:00.000Z');
-  assert.equal(retireFirstSaved.replyJobId, undefined);
+  linkGate.release();
+  await assert.rejects(linkAttempt, /terminal-notification-cannot-be-linked-to-reply/);
+  const retirementWinsSaved = await retirementWins.repository.getNotification('notification-retirement-wins');
+  assert.equal(retirementWinsSaved.retiredAt, '2026-12-19T16:16:00.000Z');
+  assert.equal(retirementWinsSaved.replyJobId, undefined);
 });
 
 test('notification API page and post cursors persist and can be reset safely', async () => {
