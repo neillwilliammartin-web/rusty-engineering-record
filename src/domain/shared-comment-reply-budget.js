@@ -30,8 +30,15 @@ export async function getSharedCommentReplyBudget(storage, now) {
     return {
       ok: true,
       committed,
+      sharedCommitted,
+      joinedCommitted,
       limit: COMMENT_POLICY.PER_DAY,
-      remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed)
+      remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed),
+      // Preserve the parent ledger decision from this same read. A child
+      // action bucket can be available while its parent is temporarily held.
+      parentStatus: typeof shared?.status === 'string' ? shared.status : null,
+      parentReason: typeof shared?.reason === 'string' ? shared.reason : null,
+      parentRetryAt: typeof shared?.retryAt === 'string' ? shared.retryAt : null
     };
   } catch (error) {
     if (isD1DailyRowReadLimitError(error)) throw error;

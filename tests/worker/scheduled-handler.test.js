@@ -570,6 +570,61 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
 });
 
 
+test('scheduled telemetry labels internal notification caps separately from Cloudflare allowances', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          status: 'deferred',
+          heartbeatStatus: 'deferred',
+          reason: 'resource-exhausted',
+          job: { kind: 'notification-reply' },
+          resourceBudgetDiagnostics: {
+            scope: 'rusty-internal-daily-action-budget',
+            resourceClass: 'application-policy',
+            actionKind: 'notification-reply',
+            reservationBucket: 'notificationReplies',
+            parentBucket: 'commentReplyAttempts',
+            reservationReason: 'exhausted',
+            limitingBuckets: ['notificationReplies'],
+            attributionStatus: 'identified',
+            actionBudget: {
+              status: 'exhausted', reason: 'working-limit-reached',
+              used: 15, pending: 0, uncertain: 0, committed: 15,
+              dailyLimit: 15, workingLimit: 15, remaining: 0, dayUtc: '2026-12-19'
+            },
+            sharedBudget: {
+              status: 'available', committed: 15, sharedLedgerCommitted: 15,
+              joinedDiscussionCommitted: 0, dailyLimit: 45, workingLimit: 45,
+              remaining: 30, dayUtc: '2026-12-19'
+            },
+            resetAt: '2026-12-20T00:00:00.000Z'
+          }
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+
+  await handler(tick(), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.stepSummaries[0].reasonCode, 'resource-exhausted');
+  assert.equal(batch.stepSummaries[0].jobKind, 'notification-reply');
+  assert.equal(batch.stepSummaries[0].internalActionBudget.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(batch.stepSummaries[0].internalActionBudget.actionBudget.used, 15);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.actionBudget.remaining, 0);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.committed, 15);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.joinedDiscussionCommitted, 0);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 30);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.resetAt, '2026-12-20T00:00:00.000Z');
+});
+
 test('a completed-with-holds heartbeat is marked finished without being called a PASS', async () => {
   const logs = [];
   const handler = createScheduledHandler({

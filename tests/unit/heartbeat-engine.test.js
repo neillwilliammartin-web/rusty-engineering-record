@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
+import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
+import { createAiWritingProof } from '../../src/content/ai-writing-proof.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
@@ -1178,6 +1180,201 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   assert.equal(h.events.includes('submit'), false);
   assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 3);
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
+});
+
+test('notification daily action exhaustion is identified as Rusty internal budget, not Cloudflare quota', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 15; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+
+  const notification = job('notification-at-daily-cap', 'notification-reply', 3, now);
+  const result = await engine.runHeartbeat({
+    runId: 'notification-daily-cap-diagnostics',
+    logicalHeartbeatId: 'notification-daily-cap-heartbeat',
+    leaseMs: 60_000,
+    jobs: [notification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.reason, 'resource-exhausted');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 30);
+  assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('shared 45-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 45; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-ordinary-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+
+  const notification = job('notification-at-shared-daily-cap', 'notification-reply', 3, now);
+  const result = await engine.runHeartbeat({
+    runId: 'shared-daily-cap-diagnostics',
+    logicalHeartbeatId: 'shared-daily-cap-heartbeat',
+    leaseMs: 60_000,
+    jobs: [notification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.equal(result.resourceBudgetDiagnostics.parentBucket, 'commentReplyAttempts');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget, null);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 45);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 45);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
+  assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('an exhausted notification daily cap is remembered and cannot starve joined discussions', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 15; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+
+  const firstNotification = createJob({
+    id: 'first-notification-at-cap', idempotencyKey: 'first-notification-at-cap',
+    priority: 3, reason: 'reply to an older notification', kind: 'notification-reply',
+    sourceId: 'post-notification-1', createdAt: now, scheduledAt: now,
+    payload: { text: 'A complete reply to the first notification.' }
+  });
+  const first = await engine.runHeartbeat({
+    runId: 'first-notification-cap-detection',
+    logicalHeartbeatId: 'first-notification-cap-detection-hb',
+    leaseMs: 60_000,
+    jobs: [firstNotification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(first.job.reason, 'resource-exhausted');
+  assert.equal(first.job.state, 'deferred');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'exhausted');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
+
+  h.clock.set('2026-12-19T20:45:00.000Z');
+  h.storage.getCommunityActionReservation = async () => null;
+  h.storage.reserveCommunityAction = async ({ idempotencyKey, actionType }) => ({
+    ok: true, reservation: { idempotencyKey, actionType, status: 'reserved' }
+  });
+  h.storage.settleCommunityAction = async () => true;
+  h.storage.markCommunityActionUncertain = async () => true;
+  h.storage.releaseCommunityAction = async () => true;
+  h.storage.saveResearchRecord = async () => true;
+  const communityWrites = [];
+  h.ports.communityActions = {
+    async submit(intent) {
+      communityWrites.push(intent);
+      return {
+        accepted: true, status: 201, actionId: intent.id, remoteId: 'remote-thread-1',
+        submittedAt: h.clock.now(), verificationRequired: true,
+        verificationStatus: 'verified', verified: true
+      };
+    },
+    async readback() {
+      return {
+        available: true, authoritative: true, visible: true, verified: true,
+        verificationStatus: 'verified', remoteId: 'remote-thread-1'
+      };
+    }
+  };
+
+  const waitingNotification = createJob({
+    id: 'second-aged-notification', idempotencyKey: 'second-aged-notification',
+    priority: 3, reason: 'reply to another older notification', kind: 'notification-reply',
+    sourceId: 'post-notification-2', createdAt: '2026-12-19T19:00:00.000Z',
+    scheduledAt: '2026-12-19T19:00:00.000Z',
+    payload: { text: 'A complete reply to the second notification.' }
+  });
+  const thread = createJob({
+    id: 'queued-joined-discussion', idempotencyKey: 'queued-joined-discussion',
+    priority: 2, reason: 'join a relevant discussion', kind: 'thread-participation',
+    sourceId: 'thread-1', createdAt: '2026-12-19T19:00:00.000Z',
+    scheduledAt: '2026-12-19T19:00:00.000Z',
+    payload: {
+      threadId: 'thread-1',
+      commentText: 'A specific reply that adds a useful point to this discussion.',
+      aiWriting: createAiWritingProof({
+        model: '@cf/google/gemma-4-26b-it', neurons: 12,
+        reservationId: 'thread-ai-reservation', usageVerified: true
+      }),
+      threadTitle: 'A useful discussion',
+      threadAuthorId: 'author-1',
+      threadAuthorName: 'Author One',
+      threadUrl: 'https://www.moltbook.com/post/thread-1',
+      joinedAt: h.clock.now(),
+      submolt: 'general',
+      budgetClass: 'ordinary-comment',
+      relevanceScore: 5
+    }
+  });
+  const second = await engine.runHeartbeat({
+    runId: 'second-notification-cap-heartbeat',
+    logicalHeartbeatId: 'second-notification-cap-heartbeat-id',
+    leaseMs: 60_000,
+    jobs: [waitingNotification, thread],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(communityWrites.length, 1);
+  assert.equal(communityWrites[0].kind, 'thread-participation');
+  assert.equal(second.job.kind, 'thread-participation');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(waitingNotification.state, 'queued', 'the capped notification stays queued for the next UTC day');
+  assert.equal(second.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(second.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.deepEqual(second.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.resourceBudgetDiagnostics.actionBudget.committed, 15);
+  assert.equal(second.resourceBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.equal(second.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+
+  h.clock.set('2026-12-20T00:15:00.000Z');
+  const afterMidnight = createJob({
+    id: 'notification-after-midnight', idempotencyKey: 'notification-after-midnight',
+    priority: 3, reason: 'reply after daily cap reset', kind: 'notification-reply',
+    sourceId: 'post-notification-next-day', createdAt: '2026-12-20T00:15:00.000Z',
+    scheduledAt: '2026-12-20T00:15:00.000Z',
+    payload: { text: 'A reply after the UTC daily budget reset.' }
+  });
+  h.platform.readbacks.push('notification-after-midnight');
+  const third = await engine.runHeartbeat({
+    runId: 'notification-cap-after-midnight-reset',
+    logicalHeartbeatId: 'notification-cap-after-midnight-reset-hb',
+    leaseMs: 60_000,
+    jobs: [afterMidnight],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(third.job.state, 'completed');
+  assert.equal(third.publicWrites, 1);
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
@@ -3684,4 +3881,54 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   assert.equal(postDraftCalls, 1, 'the post repair must wait for the next official wake');
   assert.equal(h.platform.writes.some(action => action.id === notification.id), true);
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
+});
+
+test('parent comment-reply temporary hold is attributed from the existing shared snapshot', async () => {
+  const { setTemporaryBudgetHold } = await import('../../src/domain/resource-ledger.js');
+  const now = '2026-12-19T20:15:00.000Z';
+  const retryAt = '2026-12-19T20:30:00.000Z';
+  const h = createHarness({ now });
+  setTemporaryBudgetHold(h.ledger, 'commentReplyAttempts', retryAt, 'parent-storage-contention');
+
+  const notification = job('notification-under-parent-temporary-hold', 'notification-reply', 3, now);
+  const result = await engine.runHeartbeat({
+    runId: 'parent-comment-budget-temporary-hold',
+    logicalHeartbeatId: 'parent-comment-budget-temporary-hold-hb',
+    leaseMs: 60_000,
+    jobs: [notification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'resource-temporarily-held');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.status, 'temporarily-held');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
+  assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'temporarily-held');
+  assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'available');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.sharedBudget.parentReason, 'parent-storage-contention');
+
+  // A later wake must recognise the persisted parent hold even though the
+  // notification-specific child bucket itself remains available.
+  h.clock.set('2026-12-19T20:20:00.000Z');
+  const laterNotification = job('notification-during-persisted-parent-hold', 'notification-reply', 3,
+    h.clock.now(), h.clock.now());
+  const later = await engine.runHeartbeat({
+    runId: 'parent-comment-budget-temporary-hold-next-wake',
+    logicalHeartbeatId: 'parent-comment-budget-temporary-hold-next-wake-hb',
+    leaseMs: 60_000,
+    jobs: [laterNotification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.notEqual(later.job?.kind, 'notification-reply');
+  assert.equal(laterNotification.state, 'queued');
+  assert.equal(later.resourceBudgetDiagnostics.limitingBuckets[0], 'commentReplyAttempts');
+  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(later.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(h.platform.writes.length, 0);
 });

@@ -794,6 +794,8 @@ async function finish(input, ports, now, status, details = {}) {
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...(Array.isArray(input.readbackRecoveries) && input.readbackRecoveries.length
       ? { readbackRecoveries: input.readbackRecoveries } : {}),
+    ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics
+      ? { resourceBudgetDiagnostics: input.resourceBudgetDiagnostics } : {}),
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
@@ -1249,13 +1251,48 @@ export async function runHeartbeat(input, ports) {
       input.heartbeatState.lastPostJobHeartbeatId === logicalHeartbeatId) &&
     !(candidate.kind === 'notification-reply' &&
       !isReadbackRecoveryJob(candidate) &&
-      typeof ports.notifications?.sync === 'function' &&
-      input.notificationSyncSummary?.available === false &&
-      input.notificationSyncSummary?.durableBacklogAvailable !== true);
+      (input.notificationReplyBudgetHold === true ||
+        (typeof ports.notifications?.sync === 'function' &&
+         input.notificationSyncSummary?.available === false &&
+         input.notificationSyncSummary?.durableBacklogAvailable !== true)));
+  const applyPersistedNotificationReplyBudgetHold = () => {
+    const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
+    if (!hold) return;
+    const currentNowMs = Date.parse(now);
+    const resetAt = typeof hold.resetAt === 'string' ? hold.resetAt : null;
+    const resetMs = Date.parse(resetAt ?? '');
+    if (!Number.isFinite(resetMs) || resetMs <= currentNowMs) {
+      delete input.heartbeatState.notificationReplyDailyLimitHold;
+      return;
+    }
+    const snapshot = hold.snapshot;
+    const holdStatus = hold.status ?? snapshot?.status;
+    if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
+    const limitingBuckets = Array.isArray(hold.limitingBuckets)
+      ? hold.limitingBuckets
+      : holdStatus === 'exhausted' ? ['notificationReplies'] : [];
+    input.notificationReplyBudgetHold = true;
+    input.notificationReplyBudgetHoldUntil = resetAt;
+    input.notificationReplyBudgetSnapshot = snapshot;
+    input.resourceBudgetDiagnostics = {
+      scope: 'rusty-internal-daily-action-budget',
+      resourceClass: 'application-policy',
+      actionKind: 'notification-reply',
+      reservationBucket: 'notificationReplies',
+      parentBucket: 'commentReplyAttempts',
+      reservationReason: hold.reason ?? holdStatus,
+      limitingBuckets,
+      attributionStatus: limitingBuckets.length > 0 ? 'identified' : 'unconfirmed',
+      actionBudget: snapshot,
+      sharedBudget: hold.sharedBudget ?? null,
+      resetAt
+    };
+  };
   const selectRunnableJob = () => {
     // Keep the shared public-work order: original posts, ordinary comments,
-    // notification replies, then joined-thread participation. A continuous
-    // stream of newly discovered threads must not starve an older inbox reply.
+    // notification replies, then joined-thread participation. If the notification
+    // daily cap is spent, bypass that held lane so it cannot consume every step
+    // while joined discussions wait.
     const runnable = input.jobs.filter(isRunnableNow);
     // Thread-participation readback recovery is handled in its own reserved
     // lane above and must never fall back into a public submission path.
@@ -1305,6 +1342,7 @@ export async function runHeartbeat(input, ports) {
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   await refreshReadbackRecoveryIds();
   await runReservedThreadReadbackLane();
+  applyPersistedNotificationReplyBudgetHold();
   let job = selectRunnableJob();
   if (!job) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
@@ -1321,12 +1359,14 @@ export async function runHeartbeat(input, ports) {
     now = refreshClock();
     await refreshReadbackRecoveryIds();
     await runReservedThreadReadbackLane();
+    applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
+    applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
@@ -2097,6 +2137,7 @@ export async function runHeartbeat(input, ports) {
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
 
+  let sharedCommentReplyBudget = null;
   if (bucket) {
     const sharedBudget = await getSharedCommentReplyBudget(ports.storage, now);
     if (!sharedBudget.ok) {
@@ -2104,13 +2145,41 @@ export async function runHeartbeat(input, ports) {
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
+    sharedCommentReplyBudget = sharedBudget;
     if (sharedBudget.committed >= sharedBudget.limit) {
       const deferred = transitionJob(job, 'deferred', {
         reason: 'shared-comment-reply-daily-limit',
         nextAttemptAt: nextMidnight(now)
       });
+      const resourceBudgetDiagnostics = {
+        scope: 'rusty-internal-daily-action-budget',
+        resourceClass: 'application-policy',
+        actionKind: job.kind,
+        reservationBucket: bucket,
+        parentBucket: 'commentReplyAttempts',
+        reservationReason: 'shared-comment-reply-daily-limit',
+        limitingBuckets: ['commentReplyAttempts'],
+        attributionStatus: 'identified',
+        actionBudget: null,
+        sharedBudget: {
+          status: 'exhausted',
+          committed: sharedBudget.committed,
+          sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
+          joinedDiscussionCommitted: sharedBudget.joinedCommitted ?? null,
+          dailyLimit: sharedBudget.limit,
+          workingLimit: sharedBudget.limit,
+          remaining: sharedBudget.remaining,
+          dayUtc: now.slice(0, 10)
+        },
+        resetAt: deferred.nextAttemptAt
+      };
       await replaceAndSave(input, ports, job, deferred);
-      return finish(input, ports, now, 'deferred', { job: deferred, reason: deferred.reason, nextAttemptAt: deferred.nextAttemptAt });
+      return finish(input, ports, now, 'deferred', {
+        job: deferred,
+        reason: deferred.reason,
+        nextAttemptAt: deferred.nextAttemptAt,
+        resourceBudgetDiagnostics
+      });
     }
   }
 
@@ -2136,13 +2205,54 @@ export async function runHeartbeat(input, ports) {
       ? await ports.storage.reserveUsage(bucket, 1, job.id, now)
       : reserveUsage(ports.ledger, bucket, 1, job.id, now);
     if (!reserved.ok) {
-      const decision = typeof ports.storage.getBudgetSnapshot === 'function'
-        ? await ports.storage.getBudgetSnapshot(bucket, now)
-        : getBudgetDecision(ports.ledger, bucket, now);
-      const temporarilyHeld = decision.status === 'temporarily-held';
-      const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted';
-      const nextAttemptAt = temporarilyHeld ? decision.retryAt
+      // The combined 45/day pre-check already read the shared ledger and
+      // joined-discussion reservations. Reuse that evidence here rather than
+      // spending another production D1 read for diagnostics.
+      const decision = bucket === 'notificationReplies' && input.notificationReplyBudgetSnapshot
+        ? input.notificationReplyBudgetSnapshot
+        : typeof ports.storage.getBudgetSnapshot === 'function'
+          ? await ports.storage.getBudgetSnapshot(bucket, now)
+          : getBudgetDecision(ports.ledger, bucket, now);
+      const parentBucket = 'commentReplyAttempts';
+      const parentTemporarilyHeld = sharedCommentReplyBudget?.parentStatus === 'temporarily-held';
+      const parentExhausted = sharedCommentReplyBudget?.parentStatus === 'exhausted';
+      const limitingBuckets = [
+        ...(['exhausted', 'temporarily-held'].includes(decision?.status) ? [bucket] : []),
+        ...(sharedCommentReplyBudget?.remaining === 0 || parentTemporarilyHeld || parentExhausted
+          ? [parentBucket] : [])
+      ];
+      const temporarilyHeld = decision.status === 'temporarily-held' || parentTemporarilyHeld;
+      const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted' || parentExhausted;
+      const nextAttemptAt = temporarilyHeld
+        ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
         : exhausted ? nextMidnight(now) : null;
+      if (bucket === 'notificationReplies' && (temporarilyHeld || exhausted) && nextAttemptAt) {
+        input.heartbeatState.notificationReplyDailyLimitHold = {
+          status: temporarilyHeld ? 'temporarily-held' : 'exhausted',
+          resetAt: nextAttemptAt,
+          reason: temporarilyHeld
+            ? (parentTemporarilyHeld ? sharedCommentReplyBudget?.parentReason ?? 'temporarily-held'
+              : decision.reason ?? 'temporarily-held')
+            : decision.reason ?? 'exhausted',
+          limitingBuckets,
+          snapshot: decision,
+          sharedBudget: sharedCommentReplyBudget ? {
+            status: parentTemporarilyHeld ? 'temporarily-held'
+              : parentExhausted || sharedCommentReplyBudget.remaining === 0 ? 'exhausted' : 'available',
+            parentStatus: sharedCommentReplyBudget.parentStatus ?? null,
+            parentReason: sharedCommentReplyBudget.parentReason ?? null,
+            parentRetryAt: sharedCommentReplyBudget.parentRetryAt ?? null,
+            committed: sharedCommentReplyBudget.committed,
+            sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
+            joinedDiscussionCommitted: sharedCommentReplyBudget.joinedCommitted ?? null,
+            dailyLimit: sharedCommentReplyBudget.limit,
+            workingLimit: sharedCommentReplyBudget.limit,
+            remaining: sharedCommentReplyBudget.remaining,
+            dayUtc: now.slice(0, 10)
+          } : null,
+          recordedAt: now
+        };
+      }
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
       const base = job.state === 'deferred' && nextState === 'deferred'
         ? transitionJob(job, 'queued') : job;
@@ -2150,11 +2260,39 @@ export async function runHeartbeat(input, ports) {
         reason: `resource-${reserved.reason}`,
         nextAttemptAt
       });
+      const resourceBudgetDiagnostics = {
+        scope: 'rusty-internal-daily-action-budget',
+        resourceClass: 'application-policy',
+        actionKind: job.kind,
+        reservationBucket: bucket,
+        parentBucket,
+        reservationReason: reserved.reason ?? 'unknown',
+        limitingBuckets,
+        attributionStatus: limitingBuckets.length ? 'identified' : 'unconfirmed',
+        actionBudget: decision,
+        sharedBudget: sharedCommentReplyBudget ? {
+          status: parentTemporarilyHeld ? 'temporarily-held'
+            : parentExhausted || sharedCommentReplyBudget.remaining === 0 ? 'exhausted'
+              : 'available',
+          parentStatus: sharedCommentReplyBudget.parentStatus ?? null,
+          parentReason: sharedCommentReplyBudget.parentReason ?? null,
+          parentRetryAt: sharedCommentReplyBudget.parentRetryAt ?? null,
+          committed: sharedCommentReplyBudget.committed,
+          sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
+          joinedDiscussionCommitted: sharedCommentReplyBudget.joinedCommitted ?? null,
+          dailyLimit: sharedCommentReplyBudget.limit,
+          workingLimit: sharedCommentReplyBudget.limit,
+          remaining: sharedCommentReplyBudget.remaining,
+          dayUtc: now.slice(0, 10)
+        } : null,
+        resetAt: nextAttemptAt
+      };
       await replaceAndSave(input, ports, job, updated);
       return finish(input, ports, now, nextState, {
         job: updated,
         reason: updated.reason,
-        nextAttemptAt
+        nextAttemptAt,
+        resourceBudgetDiagnostics
       });
     }
     reservation = reserved.reservation;
