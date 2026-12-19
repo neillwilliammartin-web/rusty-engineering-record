@@ -81,7 +81,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
   'draft-length-out-of-range': 'Match length to the subject: simple points can be brief; technical explanations, arguments and stories can take several sentences. Do not pad or truncate useful detail.',
-  'editorial-post-format-below-minimum': 'Use a natural structure and the length the idea deserves. Around 20–60 words is a useful default, but develop a longer argument, story or comic scene when substance warrants it. Do not pad; keep a shorter one-liner when it is sharper.',
+  'editorial-post-format-below-minimum': 'Choose the post’s length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Never pad or truncate useful detail.',
   'too-few-words': 'Write at least four complete words.',
   'missing-complete-sentence': 'Finish at least one complete sentence; choose the number of sentences the point needs.',
   'too-many-words': 'Stay within the task word limit without padding.',
