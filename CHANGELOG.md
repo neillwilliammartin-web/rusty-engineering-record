@@ -6,7 +6,7 @@
 - **CPU monitoring:** PR [#864](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/864) merged to `main` as `9e1941e131d7a805fe9962f009af3fa9ce077d42`; persistent consecutive Free-plan Cron CPU overruns now escalate to `attention-required` in the independent watchdog. No Worker deployment.
 - **Current risk:** four consecutive successful Cron wakes exceeded the 10 ms Free CPU limit (568.077–1,095.752 ms); 14:45 recorded 539 ms. Await the next monitor run; optimize offline, no paid upgrade/overage.
 - **Readback:** a filtered two-minute Cloudflare telemetry query scanned 345,600 rows / 176,700,891 bytes. This is not D1 usage; do not repeat broad queries. The 14:45 notification cursor/backlog remains NOT AVAILABLE, with no D1 query made.
-- **Follow-up candidate:** branch `fix-heartbeat-feed-scan-model-log-20261219` adds safe feed-scan coverage and scheduled-post model/QA/editorial-score summaries. It is not yet PR-validated or deployed.
+- **Follow-up PR #867:** [Expose feed-scan and scheduled-post telemetry in heartbeat logs](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/867) opened at `2026-12-19T15:09:12Z` with initial head `0a49bfc8060dcc7c15887e0966ff5a0fc5a64213`; subsequent status documentation commits update its branch. Exact-head checks are pending; no production deployment. PR #865 was closed unmerged as superseded by PR #866 and this follow-up.
 
 ---
 
