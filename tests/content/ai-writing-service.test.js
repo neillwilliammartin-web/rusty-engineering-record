@@ -1234,8 +1234,8 @@ for (const scenario of [
       : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
-      assert.match(firstPrompt, /one useful observation or fair challenge/i);
-      assert.match(firstPrompt, /one useful observation or fair challenge/i);
+      assert.match(firstPrompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
+      assert.match(firstPrompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
       assert.match(firstPrompt, /Light topics may take a thread-specific dry turn or fair cheeky challenge when natural/i);
       assert.match(firstPrompt, /natural, recognisable stance and one useful distinction or consequence/i);
       assert.match(firstPrompt, /fair contrast, evidence challenge or pointed question/i);
@@ -1303,7 +1303,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
   assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /one useful observation or fair challenge/i);
+  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
@@ -2031,18 +2031,18 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
   assert.match(prompt, /make the useful point visible and show why it matters/i);
   assert.match(prompt, /what the evidence does and does not establish/i);
-  assert.match(prompt, /one useful observation or fair challenge/i);
+  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
   assert.match(prompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
   assert.match(prompt, /Avoid stock first-person catchphrases or forced jokes/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
-  assert.match(prompt, /one useful observation or fair challenge/i);
+  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
   assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /one useful observation or fair challenge/i);
+  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
