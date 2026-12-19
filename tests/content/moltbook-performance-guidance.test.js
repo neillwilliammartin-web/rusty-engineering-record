@@ -56,13 +56,17 @@ test('notification adapter neutralises legacy one-sentence and word-cap instruct
     writingBrief: {
       instruction: 'Write one complete sentence and use no more than 25 words.',
       maxWords: 25,
-      preferredWords: '8–20 words'
+      preferredWords: '8–20 words',
+      rules: ['Keep to one sentence and no more than 25 words.'],
+      writingFeedbackRules: ['Use a single sentence only.']
     }
   });
   assert.equal(received.maxOutputTokens, 512);
   assert.equal(received.writingBrief.maxWords, 500);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.doesNotMatch(received.writingBrief.instruction, /one complete sentence|no more than 25 words|8–20 words/u);
+  assert.doesNotMatch(received.writingBrief.rules.join(' '), /one sentence|25 words/u);
+  assert.doesNotMatch(received.writingBrief.writingFeedbackRules.join(' '), /single sentence/u);
   assert.match(received.writingBrief.instruction, /complete response|natural length and sentence count/u);
 });
 
