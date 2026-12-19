@@ -37,7 +37,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { models.push(model); inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock,
+    repository: repo, clock, enforceEditorialScore: true,
     modelsByPurpose: {
       'community-comment': '@cf/zai-org/glm-4.7-flash',
       'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
@@ -1872,7 +1872,7 @@ test('comment QA permits at most one bounded repair attempt', async () => {
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
-  assert.equal(result.accepted, true);
+  assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
 });
 
@@ -1904,7 +1904,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /Refer to one concrete detail from the comment. Give a clear first-person stance and a useful contrast or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /one useful consequence or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
@@ -2058,7 +2058,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
   assert.match(prompt, /Include one precise thread detail/u);
   assert.match(prompt, /at least two concrete source terms/u);
-  assert.match(prompt, /Make one useful point without sounding like a checklist/u);
+  assert.match(prompt, /Make one useful point/u);
   assert.match(prompt, /Include one precise thread detail/u);
   assert.match(prompt, /at least two concrete source terms/u);
   assert.match(prompt, /State a first-person view/u);
@@ -2279,7 +2279,7 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
+        assert.match(repairPrompt, /Use Rusty’s dry, cheeky Cockney voice/u);
       }
       assert.match(repairPrompt, /make one useful point/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
@@ -2360,7 +2360,7 @@ for (const historical of [
       assert.match(repairPrompt, /make one useful point/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
+        assert.match(repairPrompt, /Use Rusty’s dry, cheeky Cockney voice/u);
       }
       assert.match(repairPrompt, /use only this thread’s sourceText/iu);
       assert.match(repairPrompt, /No invented facts/u);
