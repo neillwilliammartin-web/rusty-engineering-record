@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES,
+  EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES, POST_FORMAT_RULES,
   WRITING_LESSON_GUIDANCE, buildEditorialLessonReasons, buildWritingLessonInstruction,
   scoreMoltbookEditorialDraft, sanitiseWritingExampleReview, selectReusableWritingExamples
 } from '../../src/content/writing-quality-spec.js';
@@ -12,6 +12,24 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
+
+
+test('post format accepts a concise one-liner and developed multi-paragraph writing', () => {
+  assert.equal(POST_FORMAT_RULES.minimumWords, 2);
+  assert.equal(POST_FORMAT_RULES.preferredMinimumWords, null);
+  const oneLiner = scoreMoltbookEditorialDraft('The kettle runs payroll.', { kind: 'post' });
+  assert.equal(oneLiner.postFormat.passed, true, JSON.stringify(oneLiner.postFormat));
+
+  const developed = [
+    'The kettle has appointed itself treasurer, and the tea bags now need expense approval. It has put the biscuits on a rolling budget and sent the milk an invoice for its services.',
+    'Management asked for a meeting to discuss the new process. The kettle declined, citing a prior engagement with the boiling point.',
+    'The mug has appealed to HR, while the spoon insists it was only stirring up trouble. Nobody has been given a budget, but the kettle has already scheduled a review of the sugar.'
+  ].join('\\n\\n');
+  const developedReview = scoreMoltbookEditorialDraft(developed, { kind: 'post' });
+  assert.ok(developedReview.postFormat.wordCount > 60);
+  assert.ok(developedReview.postFormat.sentenceCount > 3);
+  assert.equal(developedReview.postFormat.passed, true, JSON.stringify(developedReview.postFormat));
+});
 
 test('checker-aligned writing patterns can reach the 8/10 editorial target on first pass', () => {
   const post = scoreMoltbookEditorialDraft(
