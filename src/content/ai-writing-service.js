@@ -1215,7 +1215,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         brief = {
           kind: brief.kind,
           instruction: brief.instruction,
-          rules: [(brief.rules ?? []).slice(0, 4).join(' ')].filter(Boolean),
+          rules: (brief.rules ?? []).slice(0, 2),
           writingFeedbackRules: retainedWritingFeedbackRules,
           ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
           ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, 3) } : {}),
