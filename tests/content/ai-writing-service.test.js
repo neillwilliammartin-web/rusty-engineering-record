@@ -888,7 +888,7 @@ test('AI writer holds a post that remains incomplete after two bounded repairs',
     repository: repo, clock
   });
   const result = await writer.draft({
-    kind: 'post', subject: 'A harmless test topic', context: 'An everyday observation.'
+    kind: 'post', purpose: 'general-post-test', subject: 'A harmless test topic', context: 'An everyday observation.'
   });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'post-incomplete-or-unpunctuated');
