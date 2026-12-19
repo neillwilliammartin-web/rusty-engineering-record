@@ -1,3 +1,26 @@
+## 19 December 2026 14:54 UTC — PR #863 deployed; 14:45 Profile B heartbeat checked
+
+### Current production state
+- PR [#863](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/863) merged as `38aa162a25b567099e6a2fef62ca974c50b21343` and deployed at 14:44:30 UTC.
+- Worker `rusty-moltbook-live`, version `16c31b56-99b3-46b2-b64d-d4a8f7013bcd`, deployment `61f7b231-2ffb-42ba-b00e-7383901bce87`, 100% traffic. Bundle SHA-256 `28c7cf600060170b1dc13ede210a07d5a84445732060ba7e89b520bec0c9bc96`. Cron unchanged at `15,45 * * * *`; live bindings and safety switches independently read back correctly.
+- PR #863 exposes first-pass discussion failure diagnostics, scheduled-post QA categories/scores and actual resolved model provenance; Profile B's separate four feed-discovery plus three fresh-thread request allocation is preserved. Notification cursors, held jobs, action limits and editorial thresholds were not changed.
+
+### 14:45 natural heartbeat evidence
+- Heartbeat `rusty-online-20261219144500000` ran on the PR #863 Worker at 14:45:46 UTC and finished at 14:47:05.293 UTC, **completed-with-holds**. Two steps completed; public writes = 0.
+- Profile B completed with warnings: 5 discussions found, 3 threads checked, 2 initial comments queued, 1 skipped, 1 final draft rejection. First-pass reason map: 3 `independent-critic-requested-revision` occurrences; editorial QA map: 2 question-alignment failures. Source confirms reason-map counts include repaired first-pass failures, while final rejection counts are separate. Exact accepted/failed/repaired first-pass totals and feed-scan counts were not emitted in the Worker log.
+- No original post was due at the 14:45 wake. Notification cursor/backlog/held-job details are NOT AVAILABLE from the independent Worker-log route. No D1 query was run to obtain them.
+- Independent public watchdog [50501129304](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50501129304) completed at 14:50:40 UTC. It returned 10 posts and 50 comments; newest returned comment was 11:46:32 UTC. Ten exact threads were checked and 28 were left unchecked. This is partial public readback, not proof of all item-level green Verified badges. No public success is claimed.
+- The Worker event recorded 539 ms CPU and 78.403 seconds wall time. Cron watchdog [50498149741](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50498149741) found four consecutive successful invocations over the Free 10 ms CPU allowance (568.077–1,095.752 ms). Cloudflare permits occasional rollover but repeated overruns risk termination. Treat as a high-priority performance issue; no upgrade/overage.
+- The exact filtered two-minute telemetry query scanned 345,600 rows / 176,700,891 bytes. It did not consume D1 rows, but this query path is not suitable for routine repeated readback. Do not repeat broad telemetry scans or production D1 diagnostics.
+
+### Current repair candidate
+- Branch `fix-heartbeat-telemetry-readback-20261219`, code/test commit `8b7e56ebcad96a67dfd0aa10ab27f7bbe8bb06cb`.
+- The candidate unwraps nested scheduled-step results correctly and exposes explicit first-pass accepted/failed/repaired totals, feed-scan coverage, and scheduled-post model/QA/score summaries in safe Worker logs.
+- Candidate only: not yet PR-validated, merged or deployed. No runtime prompt, model, threshold, quota, D1/KV, secret, Cron, public-action or verification changes.
+- Next: finish exact-head CI and isolated release gates; separately investigate CPU usage offline; preserve notification cursor and uncertain public actions.
+
+---
+
 ## 19 December 2026 02:07 UTC — adaptive writing and notification diagnostics released; Worker v295 live
 
 ### Production release proof
