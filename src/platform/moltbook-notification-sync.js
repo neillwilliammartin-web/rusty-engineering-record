@@ -842,20 +842,28 @@ export function createMoltbookNotificationSynchronizer({
         notificationWritingContext = { recentHistory: [], recentStyleGuard: { window: 10, avoidTerms: [], avoidFrames: [], avoidOpenings: [] } };
         if (typeof repository.listResearchRecords !== 'function') return notificationWritingContext;
         try {
-          const history = await repository.listResearchRecords({ kind: 'creative-use', limit: 40 });
+          const [history, research] = await Promise.all([
+            repository.listResearchRecords({ kind: 'creative-use', limit: 40 }),
+            repository.listResearchRecords({ kind: 'rss-item', limit: 12 })
+          ]);
           const context = buildInspirationContext({
             now: checkedAt,
             history: Array.isArray(history) ? history : [],
-            research: [],
+            research: Array.isArray(research) ? research : [],
             ideaCards: [],
-            maxInspiration: 0,
-            maxResearch: 0,
-            maxVocabulary: 0,
-            maxIdeaPromptPool: 0
+            maxInspiration: 1,
+            maxResearch: 1,
+            maxVocabulary: 2,
+            maxIdeaPromptPool: 0,
+            vocabularySeed: 'notification-reply'
           });
           notificationWritingContext = {
             recentHistory: [...context.recentHistory].reverse().slice(0, 10),
-            recentStyleGuard: context.recentStyleGuard
+            recentStyleGuard: context.recentStyleGuard,
+            creativeIngredients: context.inspiration,
+            researchContext: context.research,
+            cockneyVocabulary: context.cockneyVocabulary,
+            ideaPromptPool: context.ideaPromptPool
           };
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
