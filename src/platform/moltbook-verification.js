@@ -1543,7 +1543,7 @@ function matchTrailingChallengeNumber(value) {
     .sort((left, right) => right.phrase.length - left.phrase.length);
   const wordMatch = entries.find(item => normalized.endsWith(item.phrase));
   if (wordMatch) return wordMatch;
-  const numeric = normalized.match(/(\\d+(?:\\.\\d+)?)$/u);
+  const numeric = normalized.match(/(\d+(?:\.\d+)?)$/u);
   return numeric ? { phrase: numeric[1], number: Number(numeric[1]), display: numeric[1] } : null;
 }
 
