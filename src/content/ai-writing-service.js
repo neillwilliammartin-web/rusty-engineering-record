@@ -68,11 +68,11 @@ function inspectPostCompletion(text) {
 
 function removeLegacyReplyLengthRules(value) {
   return String(value ?? '').trim()
-    .replace(/(?:write|keep|use|return|answer in)\s+(?:to\s+)?(?:exactly\s+)?(?:one|a single|single)\s+(?:complete\s+)?(?:\\d+\s*[–-]\s*\\d+\s*[- ]words?\s*)?sentence(?: only)?/giu, 'write a complete response')
+    .replace(/(?:write|keep|use|return|answer in)\s+(?:to\s+)?(?:exactly\s+)?(?:one|a single|single)\s+(?:complete\s+)?(?:\d+\s*[–-]\s*\d+\s*[- ]words?\s*)?sentence(?: only)?/giu, 'write a complete response')
     .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
-    .replace(/(?:up to|no more than|maximum of)\s*\\d+\s*(?:complete\s+)?sentences?/giu, '')
-    .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\\.?)\s*\\d+\s*words/giu, '')
-    .replace(/\b\\d+\s*[–-]\s*\\d+\s*[- ]words?\b/giu, '');
+    .replace(/(?:up to|no more than|maximum of)\s*\d+\s*(?:complete\s+)?sentences?/giu, '')
+    .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\.?)\s*\d+\s*words/giu, '')
+    .replace(/\b\d+\s*[–-]\s*\d+\s*[- ]words?\b/giu, '');
 }
 
 function responseText(result) {
