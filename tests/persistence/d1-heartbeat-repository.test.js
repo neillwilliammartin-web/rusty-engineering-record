@@ -1253,7 +1253,7 @@ test('concurrent notification retirement and reply linking cannot overwrite each
   await assert.rejects(linkAttempt, /terminal-notification-cannot-be-linked-to-reply/);
   const retirementWinsSaved = await retirementWins.repository.getNotification('notification-retirement-wins');
   assert.equal(retirementWinsSaved.retiredAt, '2026-12-19T16:16:00.000Z');
-  assert.equal(retirementWinsSaved.replyJobId, undefined);
+  assert.equal(retirementWinsSaved.replyJobId, null);
 });
 
 test('notification API page and post cursors persist and can be reset safely', async () => {
