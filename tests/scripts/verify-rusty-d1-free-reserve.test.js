@@ -117,3 +117,16 @@ test('rejects negative or unsafe usage counters rather than silently accepting t
     usage: usage([{ database_id: 'rusty-live-db', rows_read: Number.MAX_SAFE_INTEGER + 1, rows_written: 0 }])
   }), /invalid rows read value/);
 });
+
+
+test('refuses missing or null row counters instead of silently treating them as zero', () => {
+  assert.throws(() => evaluate({
+    usage: usage([{ database_id: 'rusty-live-db', rows_written: 0 }])
+  }), /missing or invalid rows read value/);
+  assert.throws(() => evaluate({
+    usage: usage([{ database_id: 'rusty-live-db', rows_read: 0 }])
+  }), /missing or invalid rows written value/);
+  assert.throws(() => evaluate({
+    usage: usage([{ database_id: 'rusty-live-db', rows_read: null, rows_written: 0 }])
+  }), /missing or invalid rows read value/);
+});

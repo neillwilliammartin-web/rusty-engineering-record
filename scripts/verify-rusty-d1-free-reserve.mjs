@@ -10,10 +10,11 @@ function requireCondition(condition, message) {
 }
 
 function count(value, field, source) {
-  const number = Number(value ?? 0);
-  requireCondition(Number.isSafeInteger(number) && number >= 0,
-    `Cloudflare returned an invalid ${field} value for ${source}.`);
-  return number;
+  // D1 Insights marks usage counters as optional. Missing values are not zero:
+  // they mean the account-wide usage response is incomplete and must fail closed.
+  requireCondition(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0,
+    `Cloudflare returned a missing or invalid ${field} value for ${source}.`);
+  return value;
 }
 
 export function evaluateD1FreeReserve({
