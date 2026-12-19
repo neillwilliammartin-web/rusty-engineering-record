@@ -2591,7 +2591,7 @@ test('compact notification and follow-up prompts preserve source context inside 
       assert.match(promptText, /first-person stance/i);
       assert.match(promptText, /Let the content set the length/i);
       assert.match(promptText, /Finish complete thoughts with punctuation/i);
-      assert.match(promptText, /source-specific comic turn/i);
+      assert.match(promptText, /source-specific dry turn/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
