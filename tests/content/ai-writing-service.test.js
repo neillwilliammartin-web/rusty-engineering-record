@@ -1333,7 +1333,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
-  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
+  assert.match(prompt, /Avoid generic as-if, complaint, on-strike and explanation-led jokes/i);
   assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /stock “I do not buy”/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
@@ -2067,7 +2067,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
-  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
+  assert.match(prompt, /Avoid generic as-if, complaint, on-strike and explanation-led jokes/i);
   assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
@@ -2176,7 +2176,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
-  assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
+  assert.match(repairSystem, /Use only this thread’s sourceText; no other topics, RSS, research, examples or prior comments/i);
   assert.match(repairSystem, /Return \[SKIP\] only if no worthwhile reply fits/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
@@ -2275,7 +2275,7 @@ for (const historical of [
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
-      assert.match(repairPrompt, /make the useful point explicit/iu);
+      assert.match(repairPrompt, /make one useful point/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       assert.match(repairPrompt, /Use only this thread’s sourceText/u);
       assert.match(repairPrompt, /No invented facts/u);
@@ -2351,7 +2351,7 @@ for (const historical of [
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /make the useful point explicit/iu);
+      assert.match(repairPrompt, /make one useful point/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
@@ -2415,7 +2415,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /make the useful point explicit/iu);
+    assert.match(repairPrompt, /make one useful point/iu);
     assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
     assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
     assert.match(repairPrompt, /Apply .*failed-category lessons/u);
@@ -2482,7 +2482,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
   assert.match(prompt, /first-person stance/i);
   assert.match(prompt, /clear contrast/i);
-  assert.match(prompt, /useful consequence or pointed question/i);
+  assert.match(prompt, /useful consequence/i);
   assert.match(prompt, /distinctive noun and verb/i);
   assert.match(prompt, /Serious: fair challenge/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
