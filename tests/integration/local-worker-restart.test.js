@@ -111,7 +111,7 @@ test('local Wrangler Worker persists isolated D1 proof across a full process res
     const writeProof = await writeResponse.json();
     assert.equal(writeResponse.status, 200, JSON.stringify(writeProof));
     assert.equal(writeProof.ok, true, JSON.stringify(writeProof));
-    assert.equal(writeProof.mode, 'isolated-real-cloudflare-d1');
+    assert.equal(writeProof.mode, 'isolated-local-d1');
     assert.equal(writeProof.publicWritesEnabled, false);
     assert.equal(writeProof.externalFetchAttempts, 0);
 
