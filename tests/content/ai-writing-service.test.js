@@ -249,7 +249,7 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /clear, varied stance/u);
   assert.match(prompt, /Make reader value explicit/u);
   assert.match(prompt, /visible edge/u);
-  assert.match(prompt, /avoid stock “I reckon” or “I think” openings/u);
+  assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/u);
 });
 
 test('missing usage settles the full reservation conservatively', async () => {
