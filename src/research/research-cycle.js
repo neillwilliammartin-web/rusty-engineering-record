@@ -584,7 +584,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, initialCommentEditorialScores: [], conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let rustyResearchContext = [];
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
@@ -1163,7 +1163,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Rusty: answer the thread’s actual question or strongest claim. Anchor the reply in one precise detail from sourceText, then add one useful observation, reasoned stance or fair challenge. Light topics may take a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. Use natural British/Cockney voice without stock markers. Vary openings and angles; don’t reuse recent jokes. Choose the length the subject needs; finish the thought. No fixed word target, forced joke or invented facts.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Rusty: answer the question or strongest claim. Anchor one precise source detail. Use a clear, varied stance (not a stock “I reckon” or “I think” opening). Make reader value explicit with a reason, distinction, risk, trade-off, benefit or genuine question. Give it a visible, natural edge: contrast or fair why/evidence challenge on serious topics; thread-specific dry turn on light topics. For serious or technical threads, a precise distinction about what the evidence does and does not establish counts as reader value and edge. Keep natural Cockney rhythm; no forced slang or gag. Vary openings, finish the thought, don’t reuse recent jokes or invent facts.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
@@ -1199,16 +1199,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
             if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
             const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
-            const firstEditorialReview = draftDiagnostics.firstAttemptEditorialReview ?? draftDiagnostics.editorialReview;
-            if (firstEditorialReview && summary.initialCommentEditorialScores.length < 3) {
-              summary.initialCommentEditorialScores.push({
-                scores: firstEditorialReview.scores ?? {},
-                total: Number.isFinite(firstEditorialReview.total) ? firstEditorialReview.total : null,
-                passed: firstEditorialReview.passed === true,
-                failedCategories: Array.isArray(firstEditorialReview.failedCategories)
-                  ? firstEditorialReview.failedCategories.slice(0, 8) : []
-              });
-            }
             const qaReasonSource = Array.isArray(drafted?.firstAttemptDiagnostics?.reasons)
               ? drafted.firstAttemptDiagnostics.reasons : draftDiagnostics.reasons;
             const qaReasons = Array.isArray(qaReasonSource)
