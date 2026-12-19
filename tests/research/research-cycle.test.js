@@ -508,7 +508,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
 
 
 
-  assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
+  assert.doesNotMatch(writerInput.writingBrief.instruction, /force slang|stock catchphrase/i);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That check is daft')), 'the ten newest verified public comments must reach the writer');
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That plan is rubbish')));
