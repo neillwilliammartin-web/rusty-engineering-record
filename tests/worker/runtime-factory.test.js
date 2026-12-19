@@ -62,30 +62,27 @@ test('public-action availability does not make a comment mandatory for heartbeat
 });
 
 test('daily AI budget prices each specialist lane using its own assigned model', () => {
-  const specialistMix = {
+  const gptOssAlternative = {
     ...AI_MODEL_ASSIGNMENTS,
-    scheduledPosts: '@cf/zai-org/glm-4.7-flash',
-    initialDiscussionComments: '@cf/zai-org/glm-4.7-flash',
-    verificationSolver: '@cf/zai-org/glm-4.7-flash',
-    verificationFallbackSolver: '@cf/zai-org/glm-4.7-flash',
-    researchSkeptics: '@cf/google/gemma-4-26b-a4b-it'
+    scheduledPosts: '@cf/openai/gpt-oss-20b',
+    initialDiscussionComments: '@cf/openai/gpt-oss-20b'
   };
-  const budget = calculateAiDailyBudget(specialistMix);
+  const alternativeBudget = calculateAiDailyBudget(gptOssAlternative);
   const productionBudget = calculateAiDailyBudget();
-  assert.ok(budget.workingLimit < productionBudget.workingLimit,
-    'the selected GPT-OSS high-value lanes must be priced above the lower-cost specialist mix');
-  assert.ok(budget.safetyReserve > productionBudget.safetyReserve);
+  assert.ok(productionBudget.workingLimit < alternativeBudget.workingLimit,
+    'the agreed Gemma writing routes must cost less than routing those lanes through GPT-OSS');
+  assert.ok(productionBudget.safetyReserve > alternativeBudget.safetyReserve);
   assert.ok(productionBudget.safetyReserve >= 925,
-    'the measured GPT-OSS workload must retain at least 925 neurons for Free-plan headroom');
+    'the revised Gemma workload must retain at least 925 neurons for Free-plan headroom');
   assert.equal(productionBudget.workingLimit + productionBudget.safetyReserve, 10_000);
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
 });
 
-test('production model assignments use GPT-OSS for high-value drafts and primary verification with an independent reader', () => {
-  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/openai/gpt-oss-20b');
+test('production model assignments use Gemma for writing and retain a separate primary verification solver', () => {
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/google/gemma-4-26b-a4b-it');
@@ -620,10 +617,10 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
-test('full runtime factory uses the configured GPT-OSS scheduled-post model and settles the real D1 repository', async () => {
+test('full runtime factory uses the configured Gemma scheduled-post model and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
-    assert.equal(model, '@cf/openai/gpt-oss-20b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.ok(Array.isArray(input.messages));
     return {
       response: "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.",
