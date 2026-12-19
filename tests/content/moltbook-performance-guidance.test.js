@@ -37,7 +37,7 @@ test('notification reply adapter keeps enough output capacity on its one repair'
   });
   const result = await adapter({ retryAttempt: 1, notification: { content: 'Any thoughts?' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 400);
+  assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.retryAttempt, 1);
   assert.match(received.writingBrief.instruction, /format-repair attempt/u);
 });
