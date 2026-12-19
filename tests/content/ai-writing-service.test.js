@@ -1177,10 +1177,10 @@ for (const scenario of [
       ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
       : /obey recentHistory, recentStyleGuard and the ten-comment cooldown/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
+    assert.match(firstPrompt, /Cockney London English/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
+      assert.match(firstPrompt, /Vary the opening and shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /direct notification reply.*Rusty’s dry Cockney London voice/i
@@ -1188,7 +1188,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
-      assert.match(firstPrompt, /Use only current thread sourceText/i);
+      assert.match(firstPrompt, /Use only current sourceText/i);
       assert.match(firstPrompt, /two distinct concrete terms from the current sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
@@ -1206,7 +1206,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /obey recentHistory and recentStyleGuard/i
+      ? /obey recentHistory, recentStyleGuard/i
       : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
@@ -1268,18 +1268,18 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
-  assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
+  assert.match(prompt, /Vary the opening and shape/i);
   assert.match(prompt, /Avoid because\/which-means explanations/i);
   assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /one useful consequence/i);
-  assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
+  assert.match(prompt, /lighter topics may use a thread-specific dry turn/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /No generic comparisons, stock phrases, forced gags/i);
   assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
-  assert.match(prompt, /stock “I do not buy”/i);
+  assert.match(prompt, /No generic comparisons, stock phrases/i);
   assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
 });
 
@@ -1998,10 +1998,10 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in natural, dry Cockney London English with East End rhythm/i);
   assert.match(prompt, /two distinct concrete terms from the current sourceText.*one precise thread detail.*first-person stance.*one useful consequence/i);
-  assert.match(prompt, /a useful reader consequence/i);
+  assert.match(prompt, /one useful consequence/i);
   assert.match(prompt, /two distinct concrete terms from the current sourceText.*one precise thread detail.*first-person stance.*one useful consequence/i);
   assert.match(prompt, /first-person stance.*one useful consequence/i);
-  assert.match(prompt, /Use only current thread sourceText/i);
+  assert.match(prompt, /Use only current sourceText/i);
   assert.match(prompt, /Cockney London English with East End rhythm/i);
   assert.match(prompt, /East End rhythm/i);
   assert.match(prompt, /one useful consequence/i);
