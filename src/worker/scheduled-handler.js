@@ -243,6 +243,43 @@ function safeEditorialScoreSummary(value) {
   };
 }
 
+function summariseResourceLimit(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const count = item => Number.isSafeInteger(item) && item >= 0 ? item : null;
+  const snapshot = item => item && typeof item === 'object' ? {
+    bucket: safeStepReasonCode(item.bucket),
+    dayUtc: typeof item.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(item.dayUtc) ? item.dayUtc : null,
+    used: count(item.used),
+    pending: count(item.pending),
+    uncertain: count(item.uncertain),
+    committed: count(item.committed),
+    dailyLimit: count(item.dailyLimit),
+    workingLimit: count(item.workingLimit),
+    remaining: count(item.remaining),
+    status: ['available', 'warning', 'exhausted', 'temporarily-held', 'unknown'].includes(item.status) ? item.status : 'unknown',
+    reason: safeStepReasonCode(item.reason)
+  } : null;
+  const shared = value.sharedCommentReplyBudget;
+  return {
+    classification: value.classification === 'rusty-internal' ? 'rusty-internal' : 'unknown',
+    scope: safeStepReasonCode(value.scope),
+    bucket: safeStepReasonCode(value.bucket),
+    reservationReason: safeStepReasonCode(value.reservationReason),
+    bucketUsage: snapshot(value.bucketUsage),
+    sharedCommentReplyBudget: shared && typeof shared === 'object' ? {
+      committed: count(shared.committed),
+      limit: count(shared.limit),
+      remaining: count(shared.remaining),
+      status: safeStepReasonCode(shared.status),
+      reason: safeStepReasonCode(shared.reason)
+    } : null,
+    resetAt: typeof value.resetAt === 'string' && Number.isFinite(Date.parse(value.resetAt))
+      ? new Date(value.resetAt).toISOString() : null,
+    cloudflareQuotaStatus: value.cloudflareQuotaStatus === 'not-assessed-by-this-internal-budget-gate'
+      ? value.cloudflareQuotaStatus : 'not-assessed'
+  };
+}
+
 function summariseScheduledStep(step, index) {
   const result = step?.result && typeof step.result === 'object' ? step.result : step;
   const research = result?.research && typeof result.research === 'object' ? result.research : null;
@@ -292,6 +329,7 @@ function summariseScheduledStep(step, index) {
     status: step?.heartbeatReport?.status ?? result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
     action: step?.action ?? result?.action ?? null,
     reasonCode: safeStepReasonCode(step?.reason ?? result?.reason ?? step?.heartbeatReport?.reason),
+    resourceLimit: summariseResourceLimit(result?.resourceLimit ?? step?.resourceLimit),
     jobKind: result?.job?.kind ?? step?.job?.kind ?? result?.jobKind ?? step?.jobKind ?? null,
     publicWrites: count(result?.publicWrites ?? step?.publicWrites) ?? 0,
     ordinaryCommentsSent: count(result?.ordinaryCommentsSent ?? step?.ordinaryCommentsSent) ?? 0,
