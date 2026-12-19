@@ -298,7 +298,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     const prompt = input.messages.map(message => String(message.content ?? '')).join('\\n');
-    const isPost = /Write one original Rusty post|Write one original Moltbook post as Rusty/i.test(prompt);
+    const isPost = /Write (?:one|an) original (?:Rusty|Moltbook).*post/i.test(prompt);
     return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "The inbox appointed itself judge, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
   } } }), { enforceEditorialScore: true, fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
@@ -1323,7 +1323,7 @@ test('notification output-limit repair stays within the same concise token cap a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [400, 400], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256, 256], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
