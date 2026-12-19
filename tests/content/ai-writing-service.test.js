@@ -1018,8 +1018,8 @@ test('comment drafts choose length from the subject and reserve enough output fo
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
-  assert.match(request.messages[0].content, /Choose the length and sentence count the subject needs/u);
-  assert.match(request.messages[0].content, /several sentences when a proper explanation, argument or story needs room/u);
+  assert.match(request.messages[0].content, /Let the point set the length/u);
+  assert.match(request.messages[0].content, /do not truncate useful detail/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
   assert.match(request.messages[0].content, /lecturer/);
@@ -1074,9 +1074,9 @@ test('notification replies can use multiple sentences when the subject needs the
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [400]);
-  assert.match(requests[0].messages[0].content, /Choose the length and sentence count/i);
+  assert.match(requests[0].messages[0].content, /Let the point set the length/i);
   assert.match(requests[1].messages[0].content, /Repair attempt 1 of 1; keep the (?:point|original point)/u);
-  assert.match(requests[1].messages[0].content, /Choose the length and sentence count/i);
+  assert.equal(requests.length, 1);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
   assert.ok(result.wordCount > 25);
@@ -1232,7 +1232,7 @@ for (const scenario of [
       ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i
       : /obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
+    assert.match(firstPrompt, /dry Cockney voice|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
@@ -1243,7 +1243,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
-      assert.match(firstPrompt, /Use only current thread sourceText/i);
+      assert.match(firstPrompt, /Use only this thread’s sourceText/i);
       assert.match(firstPrompt, /Include one precise thread detail and two exact source terms/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
@@ -1990,7 +1990,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
   assert.match(prompt, /8\/10/i);
-  assert.match(prompt, /Cockney London geezer voice|Cockney London voice/i);
+  assert.match(prompt, /dry Cockney voice|Cockney London voice/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
@@ -2058,7 +2058,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Include one precise thread detail/u);
   assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompt, /State a clear first-person view/u);
-  assert.match(prompt, /Use only current thread sourceText/i);
+  assert.match(prompt, /Use only this thread’s sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /(?:natural East End idiom|natural East End rhythm)/i);
   assert.match(prompt, /natural contrast/u);
