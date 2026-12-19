@@ -575,7 +575,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsDraftAttempts: 0, initialCommentsFirstPassFailures: 0, initialCommentsAcceptedAfterRepair: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsDraftAttempts: 0, initialCommentsFirstPassFailures: 0, initialCommentsAcceptedFirstPass: 0, initialCommentsAcceptedAfterRepair: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let rustyResearchContext = [];
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
@@ -1194,6 +1194,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           );
           if (firstPassFailed) summary.initialCommentsFirstPassFailures += 1;
           if (drafted?.accepted === true && firstPassFailed) summary.initialCommentsAcceptedAfterRepair += 1;
+          if (drafted?.accepted === true && !firstPassFailed) summary.initialCommentsAcceptedFirstPass += 1;
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
             if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
