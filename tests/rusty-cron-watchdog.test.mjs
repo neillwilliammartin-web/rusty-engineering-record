@@ -183,9 +183,22 @@ test('scheduled timestamps outside the two-minute tolerance do not count', () =>
   const slots = getExpectedSlots(NOW, { count: 1 });
   const [event] = makeEvents(slots);
   event.scheduledDatetime = new Date(slots[0] + 121_000).toISOString();
+  event.datetime = new Date(slots[0] + 47_000).toISOString();
 
   const report = classifyScheduledEvents([event], slots);
   assert.equal(report.errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
+});
+
+
+test('missing scheduledDatetime uses bounded actual invocation time as fallback', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const [event] = makeEvents(slots);
+  delete event.scheduledDatetime;
+
+  const report = classifyScheduledEvents([event], slots);
+  assert.equal(report.ok, true);
+  assert.equal(report.checks[0].status, 'success');
+  assert.equal(report.checks[0].scheduledDatetime, null);
 });
 
 test('a GraphQL error is reported as a watchdog query problem, not a missing Rusty wake', async () => {
