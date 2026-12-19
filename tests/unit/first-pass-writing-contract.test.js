@@ -101,7 +101,7 @@ test('initial discussion guidance aligns source relevance with the first-pass ed
   assert.match(rules, /use a clear, varied stance in Rusty’s natural London voice/u);
   assert.match(rules, /make reader value explicit with a reason/u);
   assert.match(rules, /visible, natural edge through contrast/u);
-  assert.match(rules, /No fixed word count, mandatory first-person wording or forced joke/u);
+  assert.match(rules, /No fixed word count, mandatory first-person phrasing or forced joke/u);
 });
 
 
