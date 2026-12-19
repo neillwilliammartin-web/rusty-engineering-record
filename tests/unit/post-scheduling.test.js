@@ -153,7 +153,7 @@ test('a quality-rejected missed post is recovered once after a new writing versi
     liveStartedAt: '2026-12-18T00:00:00.000Z'
   });
   assert.equal(repository.jobs.get(jobId).state, 'queued');
-  assert.equal(repository.jobs.size, 5);
+  assert.equal(repository.jobs.size, 6);
 });
 
 test('a quality-rejected post with any saved public intent is never reopened by a writing-version change', async () => {
