@@ -2176,7 +2176,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
-  assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
+  assert.match(repairSystem, /Ignore prior drafts, RSS, research, examples and inspiration/i);
   assert.match(repairSystem, /Return \[SKIP\] only if no worthwhile reply fits/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
