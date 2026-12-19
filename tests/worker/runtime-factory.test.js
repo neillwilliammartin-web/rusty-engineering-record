@@ -334,7 +334,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
   assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
-  assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
+  assert.match(postPrompt, /build one clear idea to a specific comic payoff/iu);
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
