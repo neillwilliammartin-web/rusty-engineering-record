@@ -27,7 +27,6 @@ const notificationReplyRules = Object.freeze([
   ...sharedRules,
   'Choose notification-reply length from the exact message and useful point. A quick retort can be one line; a substantial answer may use several sentences or paragraphs. No padding or arbitrary word target.',
   'First-pass acceptance checklist: respond to the exact point, add one useful observation or fair challenge, sound naturally like Rusty, and finish the thought completely. Silently repair the sentence before returning it if the final word is a dangling connector or preposition (including “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”).',
-  'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
   'On light or neutral topics, use one natural British personality marker and one clear dry comic turn or fair cheeky challenge tied to a concrete thread detail; on serious topics, stay useful and plain without forcing humour. Never force Cockney or copy stock examples.',
   'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
@@ -106,7 +105,7 @@ const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
   'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
-  'too-few-words': 'The previous reply was too short; write at least four complete words.',
+  'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
   'line-break': 'The previous reply contained a line break; write one clean paragraph.',
   'missing-terminal-punctuation': 'The previous reply did not end with punctuation; finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
@@ -152,7 +151,17 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const recentHistory = Array.isArray(sourceBrief.recentHistory) ? sourceBrief.recentHistory
       : Array.isArray(input.recentHistory) ? input.recentHistory : [];
     const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
-    const sourceInstruction = typeof sourceBrief.instruction === 'string' ? sourceBrief.instruction.trim() : '';
+    const sanitiseAdaptiveLengthText = value => String(value ?? '')
+      .replace(/\\b(?:write|use|return)\\s+(?:exactly\\s+)?one\\s+(?:complete\\s+)?sentence(?:\\s+of\\s+\\d+[–-]\\d+\\s+words?)?/giu, 'write a complete response')
+      .replace(/\\b(?:8[–-]18|8[–-]20|6[–-]14|4[–-]25)\\s*[- ]?words?\\b/giu, '')
+      .replace(/\\b(?:never|no more than|maximum(?: of)?|max)\\s+\\d+\\s+words?\\b/giu, '')
+      .replace(/\\b(?:one-sentence|single-sentence)\\s+(?:only|format|reply|response)\\b/giu, 'complete response')
+      .replace(/\\s{2,}/gu, ' ')
+      .trim();
+    const sourceInstruction = typeof sourceBrief.instruction === 'string'
+      ? sanitiseAdaptiveLengthText(sourceBrief.instruction) : '';
+    const sourceRules = Array.isArray(sourceBrief.rules)
+      ? sourceBrief.rules.map(sanitiseAdaptiveLengthText).filter(Boolean) : [];
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
@@ -168,7 +177,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         kind: 'comment',
         voice: sourceBrief.voice ?? moltbookWritingPlaybook.voice,
         evidence: sourceBrief.evidence ?? moltbookWritingPlaybook.evidence,
-        rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
+        rules: [...notificationReplyRules, ...sourceRules],
         recentHistory,
         recentStyleGuard,
         instruction: [
