@@ -1159,6 +1159,9 @@ test('notification reply writing uses the shared current research and Rusty crea
     status: 'new'
   });
 
+  const storedRss = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 12 });
+  assert.ok(storedRss.some(item => item.id === 'rss-notification-research'),
+    'the exact RSS item must be visible to the shared writing-material reader: ' + JSON.stringify(storedRss));
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
