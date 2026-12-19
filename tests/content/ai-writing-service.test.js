@@ -132,7 +132,7 @@ test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning 
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
-  assert.equal(captured.input.max_tokens, 128);
+  assert.equal(captured.input.max_tokens, 64);
   assert.equal(captured.input.reasoning_effort, 'low');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
 });
@@ -143,7 +143,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 128);
+    assert.equal(input.max_completion_tokens, 64);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -170,7 +170,7 @@ test('per-request output token limits are honoured in both reservation and model
     context: 'A short point.', maxOutputTokens: 120
   });
   assert.equal(result.accepted, true);
-  assert.equal(modelInput.max_completion_tokens, 120);
+  assert.equal(modelInput.max_completion_tokens, 64);
   const defaultEstimate = estimateWritingReservation({
     maxInputChars: modelInput.messages.reduce((sum, message) => sum + message.content.length, 0),
     maxOutputTokens: 400
@@ -1016,7 +1016,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_completion_tokens, 128);
+  assert.equal(request.max_completion_tokens, 64);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -1187,7 +1187,13 @@ for (const scenario of [
       publicReadback: { visible: true }
     }));
     const writer = createAccountedAiWritingService({
-      ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+      ai: { async run(model, input) {
+        inputs.push({ model, ...input });
+        if (model === '@cf/zai-org/glm-4.7-flash') {
+          return { response: '{"verdict":"revise","categories":["personality","readerValue","witAndEdge"]}', usage: { neurons: 4 } };
+        }
+        return outputs.shift();
+      } },
       repository: repo, clock, enforceEditorialScore: true
     });
     const result = await writer.draft({
@@ -1213,7 +1219,11 @@ for (const scenario of [
 
     assert.equal(result.accepted, true, JSON.stringify(result));
     assert.equal(result.repairAttempts, 1);
-    assert.equal(inputs.length, 2);
+    assert.equal(inputs.length, scenario.purpose === 'initial-discussion-comment' ? 3 : 2);
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.equal(inputs[1].model, '@cf/zai-org/glm-4.7-flash', 'the independent critic reviews the first draft before repair');
+      assert.equal(inputs[2].model, '@cf/google/gemma-4-26b-a4b-it', 'the specialist repair model handles critic feedback');
+    }
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
@@ -1827,7 +1837,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens, 64);
   assert.equal(inputs[1].max_completion_tokens, 64);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
