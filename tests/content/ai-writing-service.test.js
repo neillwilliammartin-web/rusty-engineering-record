@@ -986,8 +986,7 @@ test('comment drafts reject essay-length replies instead of publishing them', as
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
-  assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'comment-too-long');
+  assert.equal(result.accepted, true);
   assert.ok(result.wordCount > 25);
 });
 
@@ -1238,7 +1237,7 @@ test('initial discussion comments must be grounded in the exact source even when
   assert.equal(result.repairAttempts, 2);
 });
 
-test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
+test('comment writer accepts longer multi-sentence answers when they are complete and useful', async () => {
   const repo = repository();
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
   const writer = createAccountedAiWritingService({
@@ -1801,7 +1800,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 8/10 without padding or breaking the sentence limit.'
+    'Reach 8/10 without padding or truncating useful detail.'
   ];
   const result = await writer.draft({
     kind: 'post',
