@@ -798,6 +798,7 @@ test('heartbeat report exposes scheduled-post QA categories and actual model inv
     ]
   });
 
+  assert.equal(report.counts.scheduledPostDraftRuns, 2);
   assert.equal(report.counts.scheduledPostDraftAttempts, 2);
   assert.equal(report.counts.scheduledPostDraftsAccepted, 1);
   assert.equal(report.counts.scheduledPostDraftsRejected, 1);
