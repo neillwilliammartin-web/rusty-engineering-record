@@ -2639,7 +2639,7 @@ test('a repair reservation failure preserves the first draft and records a safe 
   const writer = createAccountedAiWritingService({
     ai: { async run() {
       modelCalls += 1;
-      return { response: 'Not quite yet.', usage: { neurons: 8 } };
+      return { response: 'Not quite yet', usage: { neurons: 8 } };
     } },
     repository: repo,
     clock,
