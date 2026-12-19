@@ -670,7 +670,7 @@ test('logical heartbeat does not double-count unread inbox snapshots or repeated
   assert.equal(report.counts.notificationCommentsChecked, 188);
 });
 
-test('safe no-comment completion or deferral reports PASS', () => {
+test('held no-comment completion or deferral reports FAIL', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-safe-no-comment',
     startedAt: '2026-12-15T15:15:00.000Z',
@@ -683,8 +683,8 @@ test('safe no-comment completion or deferral reports PASS', () => {
       details: { reason: 'draft-retry-cooldown-active' }
     })]
   });
-  assert.equal(report.outcome, 'PASS');
-  assert.match(formatHeartbeatReport(report), /Result: PASS/u);
+  assert.equal(report.outcome, 'FAIL');
+  assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
 });
 
 test('failed verification with no visible comment reports FAIL', () => {
@@ -840,7 +840,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
 });
 
 
-test('rejected drafts are safe deferrals and preserve their counts without failing the heartbeat', () => {
+test('rejected initial discussion drafts are counted and fail the heartbeat', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'heartbeat-draft-failure',
     startedAt: '2026-12-16T02:15:00.000Z',
@@ -852,7 +852,7 @@ test('rejected drafts are safe deferrals and preserve their counts without faili
       { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
     ]
   });
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.initialCommentsDraftFailures, 3);
   assert.equal(report.counts.notificationDraftFailures, 1);
   assert.ok(report.problems.some(problem => problem.includes('3 initial discussion comment draft(s) were rejected')));
@@ -938,7 +938,7 @@ test('a rejected Moltbook verification answer has its own clear error code', () 
 });
 
 
-test('Workers AI daily allowance is reported as a resource warning without failing safe work', () => {
+test('a due scheduled post deferred by Workers AI allowance exhaustion fails while reporting the resource warning', () => {
   const event = createHeartbeatEvent({
     id: 'ai-daily-limit', heartbeatId: 'hb-ai-lane-limit',
     at: '2026-12-17T22:15:30.000Z', type: 'worker-step-finished',
@@ -958,7 +958,7 @@ test('Workers AI daily allowance is reported as a resource warning without faili
   });
   assert.equal(report.counts.errors, 0);
   assert.equal(report.counts.resourceWarnings, 1);
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.resourceWarnings[0].errorCode, 'RST-RES-005');
   assert.match(report.resourceWarnings[0].errorDescription, /free writing allowance/);
   assert.match(report.resourceWarnings[0].nextStep, /keep doing other safe work/);
@@ -995,7 +995,7 @@ test('green public Verified badge is required and counted as the successful outc
     startedAt: '2026-12-18T15:45:00.000Z',
     updatedAt: '2026-12-18T15:47:00.000Z',
     finishedAt: '2026-12-18T15:47:00.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [
       createHeartbeatEvent({
         id: 'verified-comment', heartbeatId: 'hb-green-verified-badge',
