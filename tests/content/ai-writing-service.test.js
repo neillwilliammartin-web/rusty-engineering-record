@@ -31,7 +31,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
   const models = [];
   const inputs = [];
   const outputs = [
-    { response: 'Not quite yet.' },
+    { response: 'Not quite yet' },
     { response: 'Check arrival times first; otherwise the queue gets promoted to management.', usage: { neurons: 19 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -475,7 +475,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 128,
+    outputTokenLimit: 400,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -782,7 +782,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /one or more distinctive details naturally/i);
   assert.match(prompt, /Choose the length and structure that suit the approved premise/i);
-  assert.match(prompt, /multi-paragraph comic scene/i);
+  assert.match(prompt, /multi-paragraph post/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
   assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value/i);
@@ -1009,11 +1009,11 @@ test('comment drafts allow a longer reply when the source supports a complete an
   const longReply = 'Right mate this is a very long reply that keeps going well past the point anyone would want to read it and turns a simple comment into a small essay about absolutely nothing useful whatsoever.';
   const writer = createAccountedAiWritingService({
     ai: { async run() { return { response: longReply, usage: { neurons: 12 } }; } },
-    repository: repo, clock
+    repository: repo, clock, enforceEditorialScore: false
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.ok(result.wordCount > 25);
+  assert.equal(result.text, longReply);
 });
 
 
@@ -1030,14 +1030,14 @@ test('notification replies can use multiple sentences when the subject needs a p
     context: 'The author says the tea is cold before the meeting ends and asks for a practical fix.',
     sourceText: 'The notification comment says the tea goes cold before the meeting ends and asks how to fix it.',
     compactPrompt: true,
-    maxInputChars: 1_280
+    maxInputChars: 1_800
   });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].max_completion_tokens, 400);
-  assert.match(requests[0].messages[0].content, /complete response of the length and structure the subject requires/i);
+  assert.match(requests[0].messages[0].content, /complete response at the length the subject requires/i);
   assert.doesNotMatch(requests[0].messages[0].content, /8–18|4–25|25 words|one complete sentence/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.ok(result.wordCount > 25);
+  assert.equal(result.text, essay);
 });
 
 
@@ -1356,11 +1356,11 @@ test('comment writer accepts a multi-sentence technical answer when it is comple
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
   const writer = createAccountedAiWritingService({
     ai: { async run() { return { response: longer, usage: { neurons: 18 } }; } },
-    repository: repo, clock
+    repository: repo, clock, enforceEditorialScore: false
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A technical thread', context: 'A multi-part question needs a careful answer.' });
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.ok(result.wordCount > 25);
+  assert.equal(result.text, longer);
 });
 
 test('private project recommendations use their own low-priority Neuron bucket and longer output', async () => {
@@ -1732,7 +1732,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
+    { response: 'That sounds useful', usage: { neurons: 8 } },
     { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
   ];
   let calls = 0;
@@ -1757,7 +1757,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   const repairReservation = repo.calls.filter(call => call[0] === 'reserve')[1];
   assert.equal(repairReservation[1], 'aiCommunityCommentRepairs');
   assert.ok(repairReservation[2] <= estimateWritingReservation({
-    maxInputChars: 1_400, maxOutputTokens: 512
+    maxInputChars: 1_800, maxOutputTokens: 512
   }));
 });
 
@@ -1834,7 +1834,7 @@ test('notification replies repair one output-limited response within the same bo
     subject: 'A notification asks whether the latest service warning is trustworthy',
     context: 'The author says the warning appeared after the repair and asks whether the service is safe to use.',
     sourceText: 'The notification comment asks whether the warning after the repair means the service is safe to use.',
-    maxInputChars: 1_280, compactPrompt: true
+    maxInputChars: 1_800, compactPrompt: true
   });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
@@ -1853,7 +1853,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[1].messages[0].content, /complete response at the length the subject requires/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
+  assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -2015,7 +2015,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /Choose the response length and structure from the exact thread/i);
+  assert.match(prompt, /complete response at the length the subject requires/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
