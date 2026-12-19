@@ -1269,8 +1269,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const duplicate = commentText.length < 8 || commentText.length > 2000 ||
             comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
             commentSimilarity(postBody, commentText) >= 0.82;
-          if (duplicate || commentText === '[SKIP]') {
+          if (commentText === '[SKIP]') {
+            await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'no-worthy-contribution', skipUntil: null });
+            summary.initialCommentsSkipped += 1;
+            continue;
+          }
+          if (duplicate) {
             summary.initialCommentsFirstPassFailures += 1;
+            summary.initialCommentDraftFailureReasons['comment-self-check-failed'] =
+              (summary.initialCommentDraftFailureReasons['comment-self-check-failed'] ?? 0) + 1;
             await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'comment-self-check-failed', skipUntil: null });
             summary.initialCommentsSkipped += 1;
             continue;
@@ -1312,6 +1319,22 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           if (repairAttempts > 0) {
             summary.initialCommentsFirstPassFailures += 1;
             summary.initialCommentsRepairedAccepted += 1;
+            // A successful repair still represents a first-pass failure.
+            // Preserve the original failure and QA reasons so heartbeat totals
+            // reconcile even when the final draft was accepted.
+            const firstPassFailure = drafted.firstAttemptFailure ?? 'writing-quality-rejected';
+            const failureCode = typeof firstPassFailure === 'string' &&
+              /^[a-z0-9-]{1,80}$/u.test(firstPassFailure) ? firstPassFailure : 'unknown';
+            summary.initialCommentDraftFailureReasons[failureCode] =
+              (summary.initialCommentDraftFailureReasons[failureCode] ?? 0) + 1;
+            const firstPassQaReasons = Array.isArray(drafted.firstAttemptDiagnostics?.reasons)
+              ? [...new Set(drafted.firstAttemptDiagnostics.reasons.filter(value =>
+                  typeof value === 'string' && Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
+              : [];
+            for (const qaReason of firstPassQaReasons) {
+              summary.initialCommentDraftQaFailures[qaReason] =
+                (summary.initialCommentDraftQaFailures[qaReason] ?? 0) + 1;
+            }
           } else {
             summary.initialCommentsFirstPassAccepted += 1;
           }
