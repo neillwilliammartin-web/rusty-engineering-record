@@ -1038,8 +1038,8 @@ test('verification parses use distinct A/B providers and switch provider for cor
     'the independent second parse uses the other free provider');
   assert.equal(calls[2].model, '@cf/zai-org/glm-4.7-flash',
     'a corrected first parse switches away from its failed primary provider');
-  assert.equal(calls[3].model, '@cf/google/gemma-4-26b-a4b-it',
-    'a corrected second parse switches away from its failed primary provider');
+  assert.equal(calls[3].model, '@cf/zai-org/glm-4.7-flash',
+    'a retry of the first parse also switches away from its failed primary provider');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
@@ -2225,7 +2225,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 512);
   assert.equal(captured.input.max_completion_tokens, undefined);
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
@@ -2237,7 +2237,7 @@ test('verification AI output has enough room for complete JSON and requests nume
 });
 
 
-test('challenge solver uses one accounted Gemma fallback after a transient GLM provider error', async () => {
+test('challenge solver uses one accounted GLM fallback after a transient Gemma provider error', async () => {
   const calls = [];
   const solver = createWorkersAiChallengeSolver({
     async run(model, input) {
@@ -2250,15 +2250,15 @@ test('challenge solver uses one accounted Gemma fallback after a transient GLM p
   assert.equal(result.operandA, 20);
   assert.equal(result.operandB, 5);
   assert.equal(calls.length, 2, 'provider fallback is bounded to one additional call');
-  assert.equal(calls[0].model, '@cf/zai-org/glm-4.7-flash');
-  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
   assert.equal(calls[0].input.max_tokens, 512);
   assert.equal(calls[0].input.max_completion_tokens, undefined);
   assert.equal(calls[1].input.max_tokens, 512,
     'Gemma must receive its supported output-limit field rather than silently using its 384-token default');
   assert.equal(calls[1].input.max_completion_tokens, undefined);
-  assert.equal(result._responseDiagnostics.solverModel, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result._responseDiagnostics.solverModel, '@cf/zai-org/glm-4.7-flash');
 });
 
 test('challenge solver falls back once when the primary model truncates its JSON response', async () => {
@@ -2276,7 +2276,7 @@ test('challenge solver falls back once when the primary model truncates its JSON
   assert.equal(result.operandA, 20);
   assert.equal(result.operandB, 5);
   assert.equal(calls.length, 2);
-  assert.equal(calls[1].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.equal(calls[0].input.messages[0].content, calls[1].input.messages[0].content);
 });
 
