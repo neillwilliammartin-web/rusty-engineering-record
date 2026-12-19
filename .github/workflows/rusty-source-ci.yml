@@ -267,7 +267,7 @@ jobs:
             for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
               git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
               if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
-                echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
+                echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
                 diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
                 exit 1
               fi
