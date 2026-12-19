@@ -18,15 +18,15 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-19-0616.md](CURRENT-HANDOVER-2026-12-19-0616.md) — latest Cloudflare read-back, 06:15 heartbeat result and next safe actions. This dated handover supersedes stale version snapshots until provenance is reconciled.
+1. [CURRENT-HANDOVER-2026-12-19-0616.md](CURRENT-HANDOVER-2026-12-19-0616.md) — latest Cloudflare read-back, 06:15 heartbeat result and next safe actions. This dated handover supersedes stale version snapshots; exact release provenance is PR #847 and its controlled release proof.
 2. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological operator handover and release history.
-2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
-3. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
-4. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
-5. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
-6. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
-7. [docs/verification-decision-process.md](docs/verification-decision-process.md) — when Rusty solves, requests a fresh challenge, holds, or reconciles a public action.
-8. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
+3. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
+4. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
+5. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
+6. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
+7. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
+8. [docs/verification-decision-process.md](docs/verification-decision-process.md) — when Rusty solves, requests a fresh challenge, holds, or reconciles a public action.
+9. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
 
 ## Deployment boundary
 
