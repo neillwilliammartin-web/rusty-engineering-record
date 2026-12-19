@@ -888,8 +888,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               } else {
                 if (isAiBudgetUnavailable(drafted?.reason)) aiBudgetUnavailable = true;
                 const rejectedDiagnostics = captureDiscussionDraftDiagnostics(drafted);
-                const qaReasons = Array.isArray(rejectedDiagnostics.reasons)
-                  ? [...new Set(rejectedDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
+                const qaReasonSource = Array.isArray(drafted?.firstAttemptDiagnostics?.reasons)
+                  ? drafted.firstAttemptDiagnostics.reasons : rejectedDiagnostics.reasons;
+                const qaReasons = Array.isArray(qaReasonSource)
+                  ? [...new Set(qaReasonSource.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
                   : [];
                 const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(drafted?.reason) && qaReasons.length > 0;
                 const priorQaAttempts = Number(conversation.draftQaAttemptCount ?? 0);
@@ -1253,7 +1255,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
             if (!intentionalNoWorthySkip) {
               summary.initialCommentsDraftFailures += 1;
-              recordInitialDiscussionFirstPassFailure(summary, rejectedDiagnostics.failure ?? reason, qaReasons);
+              recordInitialDiscussionFirstPassFailure(summary, drafted?.firstAttemptFailure ?? rejectedDiagnostics.failure ?? reason, qaReasons);
             }
             if (aiBudgetUnavailable) break;
             continue;
@@ -1324,7 +1326,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary.initialCommentsRepairedAccepted += 1;
             recordInitialDiscussionFirstPassFailure(
               summary,
-              draftDiagnostics.failure ?? 'unknown',
+              drafted.firstAttemptFailure ?? 'unknown',
               draftDiagnostics.reasons ?? []
             );
           } else {
