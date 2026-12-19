@@ -562,6 +562,7 @@ test('the AI writer does not spend a second scheduled-post repair after one earl
   });
   const result = await writer.draft({
     kind: 'post',
+    purpose: 'scheduled-post',
     subject: 'The kettle has more authority than the work calendar',
     context: 'The kettle knows when everyone needs a proper break.',
     repairAttempt: 1
@@ -875,11 +876,12 @@ test('AI writer repairs an incomplete post ending once before accepting it', asy
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('AI writer holds a post that remains incomplete after one bounded repair', async () => {
+test('AI writer holds a post that remains incomplete after two bounded repairs', async () => {
   const repo = repository();
   const outputs = [
     { response: 'A perfectly ordinary observation that never reaches its final point', usage: { neurons: 7 } },
-    { response: 'The repair also stops halfway through the thought', usage: { neurons: 9 } }
+    { response: 'The repair also stops halfway through the thought', usage: { neurons: 9 } },
+    { response: 'The final repair still stops halfway through the thought', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -890,9 +892,9 @@ test('AI writer holds a post that remains incomplete after one bounded repair', 
   });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'post-incomplete-or-unpunctuated');
-  assert.equal(result.repairAttempts, 1);
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
-  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  assert.equal(result.repairAttempts, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 3);
 });
 
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
