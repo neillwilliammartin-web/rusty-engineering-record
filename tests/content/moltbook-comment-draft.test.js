@@ -78,6 +78,8 @@ test('notification replies allow multiple complete sentences and variable length
   assert.equal(isCompleteMoltbookNotificationReplyDraft(tooLong), true);
   const longTwoSentences = 'That is a useful point and it deserves a proper answer from everyone reading this thread today. We should check the facts first.';
   assert.equal(isCompleteMoltbookNotificationReplyDraft(longTwoSentences), true);
+  assert.equal(isCompleteMoltbookNotificationReplyDraft('Who verified the service before switching it back on?'), true,
+    'a complete phrasal-verb question may naturally end in “on”');
 });
 
 test('rejects a repeated two-word opening even when the rest of the comment changes', () => {
