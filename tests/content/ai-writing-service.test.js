@@ -1415,6 +1415,7 @@ test('AI writer records safe completion metadata without retaining provider outp
     providerCode: null,
     failureStage: null,
     providerInvoked: true,
+    providerModel: '@cf/google/gemma-4-26b-a4b-it',
     providerErrorName: null,
     providerHttpStatus: null,
     providerCauseCode: null,
@@ -2998,7 +2999,7 @@ test('initial discussion first pass uses Gemma, gets a full response budget and 
     maxOutputTokens: 256
   });
   assert.equal(call.model, gemma);
-  assert.equal(call.input.max_tokens, 256);
+  assert.equal(call.input.max_completion_tokens, 256);
   assert.match(call.input.messages[0].content, /two distinct concrete source terms/u);
   assert.match(call.input.messages[0].content, /Answer the final direct question explicitly/u);
   assert.equal(result.accepted, true, JSON.stringify(result));
