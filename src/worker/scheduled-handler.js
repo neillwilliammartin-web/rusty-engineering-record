@@ -208,23 +208,24 @@ function safeStepReasonCode(value) {
 }
 
 function summariseScheduledStep(step, index) {
-  const research = step?.research && typeof step.research === 'object' ? step.research : null;
+  const result = step?.result && typeof step.result === 'object' ? step.result : step;
+  const research = result?.research && typeof result.research === 'object' ? result.research : null;
   const diagnostics = research?.discussionSourceDiagnostics && typeof research.discussionSourceDiagnostics === 'object'
     ? research.discussionSourceDiagnostics : null;
   const sources = Array.isArray(diagnostics?.sources) ? diagnostics.sources : [];
   const warnings = Array.isArray(research?.warnings) ? research.warnings : [];
-  const notification = step?.notificationSync && typeof step.notificationSync === 'object'
-    ? step.notificationSync : null;
+  const notification = result?.notificationSync && typeof result.notificationSync === 'object'
+    ? result.notificationSync : null;
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   return {
     step: index + 1,
-    status: step?.heartbeatReport?.status ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
-    action: step?.action ?? null,
-    reasonCode: safeStepReasonCode(step?.reason ?? step?.heartbeatReport?.reason),
-    jobKind: step?.job?.kind ?? step?.jobKind ?? null,
-    publicWrites: count(step?.publicWrites) ?? 0,
-    ordinaryCommentsSent: count(step?.ordinaryCommentsSent) ?? 0,
-    researchProfileStatus: step?.researchProfileStatus ?? null,
+    status: step?.heartbeatReport?.status ?? result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
+    action: step?.action ?? result?.action ?? null,
+    reasonCode: safeStepReasonCode(step?.reason ?? result?.reason ?? step?.heartbeatReport?.reason),
+    jobKind: result?.job?.kind ?? step?.job?.kind ?? result?.jobKind ?? step?.jobKind ?? null,
+    publicWrites: count(result?.publicWrites ?? step?.publicWrites) ?? 0,
+    ordinaryCommentsSent: count(result?.ordinaryCommentsSent ?? step?.ordinaryCommentsSent) ?? 0,
+    researchProfileStatus: result?.researchProfileStatus ?? step?.researchProfileStatus ?? null,
     research: research ? {
       discussionsFound: count(research.discussionsFound),
       sourcePosts: count(diagnostics?.sourcePostCount),
@@ -234,13 +235,19 @@ function summariseScheduledStep(step, index) {
       commentsQueued: count(research.initialCommentsQueued),
       commentsSkipped: count(research.initialCommentsSkipped),
       draftFailures: count(research.initialCommentsDraftFailures),
+      firstPassAccepted: count(research.initialCommentsFirstPassAccepted),
+      firstPassFailures: count(research.initialCommentsFirstPassFailures),
+      repairedAccepted: count(research.initialCommentsRepairedAccepted),
+      failureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
+      qaFailures: safeCountMap(research.initialCommentDraftQaFailures),
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),
       replyJobsResumed: count(notification.replyJobsResumed),
-      pendingWork: Array.isArray(step?.pendingNotificationWork) ? step.pendingNotificationWork.length : 0
+      pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
+        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
     } : null
   };
 }
@@ -489,6 +496,9 @@ export function createScheduledHandler({
           initialCommentsQueued: Number(research.initialCommentsQueued ?? 0),
           initialCommentsSkipped: Number(research.initialCommentsSkipped ?? 0),
           initialCommentsDraftFailures: Number(research.initialCommentsDraftFailures ?? 0),
+          initialCommentsFirstPassAccepted: Number(research.initialCommentsFirstPassAccepted ?? 0),
+          initialCommentsFirstPassFailures: Number(research.initialCommentsFirstPassFailures ?? 0),
+          initialCommentsRepairedAccepted: Number(research.initialCommentsRepairedAccepted ?? 0),
           initialCommentDraftFailureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
           initialCommentDraftQaFailures: safeCountMap(research.initialCommentDraftQaFailures),
           feedItemsFound: Number(research.feedItemsFound ?? 0)
