@@ -1,3 +1,15 @@
+## 19 December 2026 14:54 UTC — PR #863 live; heartbeat telemetry follow-up candidate
+
+- **Production release branch:** `rusty-production-release-20261211`, deployed source head `38aa162a25b567099e6a2fef62ca974c50b21343`.
+- **Live Worker:** `rusty-moltbook-live`, version ID `16c31b56-99b3-46b2-b64d-d4a8f7013bcd`, deployment `61f7b231-2ffb-42ba-b00e-7383901bce87`, 100% traffic. Bundle SHA-256 `28c7cf600060170b1dc13ede210a07d5a84445732060ba7e89b520bec0c9bc96`; Cron `15,45 * * * *`.
+- **PR #863:** merged and deployed at 14:44:30 UTC. Exact source/isolated checks and independent Cloudflare readback passed. It records scheduled-post QA/model provenance and discussion first-pass failure reasons, and protects Profile B's seven-request split.
+- **14:45 heartbeat:** completed-with-holds, Profile B ran, zero public writes. It logged 3 initial first-pass reason occurrences, 2 QA failures, 1 final draft rejection, 2 queued comments, 1 skipped, 3 threads checked and 5 discussions found. Explicit first-pass accepted/failed/repaired totals and feed scan count were absent from the external event log. Public readback run [50501129304] was partial: 10 posts, 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 unchecked.
+- **CPU risk:** four consecutive successful Cron invocations exceeded the 10 ms Free-plan CPU allowance by large margins; the 14:45 event recorded 539 ms. Investigation is required; no paid plan/limit increase.
+- **Open PR #856:** remains a separate notification-reply writing candidate based on an older release-branch baseline. It is not part of this telemetry change and must not be merged as a substitute for current work.
+- **Candidate branch:** `fix-heartbeat-telemetry-readback-20261219`, code/test commit `8b7e56ebcad96a67dfd0aa10ab27f7bbe8bb06cb`. It corrects nested result telemetry and exposes first-pass totals, feed-scan counts and scheduled-post model/QA summaries. No CI result or deployment claim yet. PR to be opened after documentation is complete.
+
+---
+
 ## 19 December 2026 02:07 UTC — current writing/reliability release state
 
 - **Production release branch:** `rusty-production-release-20261211`, head `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`.
