@@ -1174,7 +1174,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Invite a meaningful response only when it suits the subject.'
       ] : [
         'Choose the length and structure the subject needs: one line for a quick observation; several complete sentences or paragraphs for a technical explanation, proper argument or story. Never pad or truncate useful detail.',
-        'Judge the reply length from the actual comment: simple banter, opinions and straightforward questions get one short, sharp line.',
+        'Judge the reply length from the actual comment: simple banter and straightforward questions usually get one sharp line; give a question a fuller explanation whenever its substance needs one.',
         'Do not force a short reply when the point needs room; explain the relevant parts fully without padding, repetition or lecturing.',
         'A longer reply must answer the actual points directly; never pad, repeat, lecture or turn a simple exchange into an essay.',
         'React to the exact point with cheek, dry wit, a quick retort or playful disagreement.',
