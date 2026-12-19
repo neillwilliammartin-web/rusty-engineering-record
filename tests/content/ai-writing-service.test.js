@@ -825,7 +825,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   }
   assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
   const repairPrompt = prompts[1].messages[0].content;
-  assert.ok(repairPrompt.includes('Approved subject: ' + task), 'repair must retain the original scheduled-post task');
+  assert.ok(repairPrompt.includes('Preserve the original scheduled-post task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Keep the approved premise and a concrete detail/i);
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
@@ -1174,7 +1174,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i
+      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
       : /Obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
