@@ -1231,7 +1231,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i
+      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
       : /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney voice|Cockney London geezer|Cockney London voice/i);
@@ -1265,7 +1265,7 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /Follow recentHistory and recentStyleGuard/i
-      : /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
+      : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail/i);
       assert.match(firstPrompt, /at least two concrete (?:source )?terms/i);
@@ -1882,7 +1882,7 @@ test('notification replies repair one output-limited response within the same bo
   const inputs = [];
   const outputs = [
     { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'I reckon that warning deserves a proper check, but guessing at safety is a daft little gamble.',
+    { response: 'I reckon the warning needs checking against the repair log, but guessing at safety is a daft gamble. Who verified the service before switching it back on?',
       finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -1903,12 +1903,12 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /Refer to one concrete detail from the comment. Give a natural first-person stance such as “I reckon” or “I think”, an explicit contrast using “but”, “however” or “yet”, or a pointed question, plus a useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /Use its distinctive noun and verb, a natural first-person stance, and either a clear contrast or a pointed question; add a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /one precise thread detail/i);
-  assert.match(inputs[1].messages[0].content, /useful consequence or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /one concrete comment detail/i);
+  assert.match(inputs[1].messages[0].content, /clear contrast, and a useful consequence or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Let the content set the length/i);
