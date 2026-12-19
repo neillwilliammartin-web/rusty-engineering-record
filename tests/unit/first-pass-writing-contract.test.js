@@ -86,8 +86,8 @@ test('a serious technical reply can meet the rubric through stance, contrast and
 
 test('scheduled-post guidance allows natural length and treats entertainment as reader value', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
-  assert.match(rules, /20–60 words across 1–3 sentences/u);
-  assert.match(rules, /sharper 8–19-word one-liner is welcome/u);
+  assert.match(rules, /Choose post length and structure from the approved idea/u);
+  assert.match(rules, /developed argument, story or comic scene may need several paragraphs/u);
   assert.match(rules, /Build one clear comic idea to a specific payoff/u);
   assert.match(rules, /approved premise or seed as the starting point/u);
   assert.match(rules, /Entertainment, recognition and a memorable point count as reader value/u);
