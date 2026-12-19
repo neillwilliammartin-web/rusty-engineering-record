@@ -87,16 +87,31 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   // active lease. Cache a bounded readback so each continuation step does not
   // re-read and re-parse the same event history from D1.
   const heartbeatEventCache = new Map();
+  function compareHeartbeatEvents(a, b) {
+    return Date.parse(a.at) - Date.parse(b.at) || String(a.id).localeCompare(String(b.id));
+  }
   function rememberHeartbeatEvent(event) {
     const cached = heartbeatEventCache.get(event.heartbeatId);
-    if (!cached) return;
-    const index = cached.events.findIndex(item => item.id === event.id);
-    if (index >= 0) cached.events[index] = clone(event);
-    else cached.events.push(clone(event));
-    cached.events.sort((a, b) =>
-      Date.parse(a.at) - Date.parse(b.at) || String(a.id).localeCompare(String(b.id))
-    );
-    if (cached.events.length > cached.limit) cached.events = cached.events.slice(0, cached.limit);
+    if (!cached || cached.ids.has(event.id)) return;
+    const value = clone(event);
+    const last = cached.events[cached.events.length - 1];
+    if (!last || compareHeartbeatEvents(last, value) <= 0) {
+      cached.events.push(value);
+    } else {
+      let low = 0;
+      let high = cached.events.length;
+      while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (compareHeartbeatEvents(cached.events[middle], value) <= 0) low = middle + 1;
+        else high = middle;
+      }
+      cached.events.splice(low, 0, value);
+    }
+    cached.ids.add(value.id);
+    while (cached.events.length > cached.limit) {
+      const removed = cached.events.shift();
+      cached.ids.delete(removed.id);
+    }
   }
   function cacheHeartbeatEvents(events) {
     for (const event of events) rememberHeartbeatEvent(event);
@@ -1475,7 +1490,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          ORDER BY created_at ASC,record_id ASC LIMIT ?`, parent, bounded
       );
       const events = result.map(parse).map(clone);
-      heartbeatEventCache.set(parent, { limit: bounded, events });
+      heartbeatEventCache.set(parent, {
+        limit: bounded,
+        events,
+        ids: new Set(events.map(event => event.id))
+      });
       trimHeartbeatEventCache();
       return events.map(clone);
     },
