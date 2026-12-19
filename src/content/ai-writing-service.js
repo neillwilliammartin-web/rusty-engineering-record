@@ -1225,7 +1225,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
               repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 75)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
+        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 100)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
         feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : (repairAttempt > 0 ? 2 : 3)) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt === 0),
