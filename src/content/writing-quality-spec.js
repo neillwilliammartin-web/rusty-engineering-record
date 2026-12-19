@@ -124,7 +124,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'forced-humour': 'Use humour only when the subject and posting slot call for it; never force a joke into every response.',
   'repeated-joke-in-thread': 'Check the thread joke memory and use a different comic mechanism; never repeat the same gag in one discussion.',
   'repeated-premise': 'Change the underlying premise, example or opinion; synonym swaps do not make repeated material original.',
-  'essay-like-post': 'Prefer a clear, lively point and the length the idea deserves; a story or developed argument is welcome when it adds value, but avoid unnecessary lectures.',
+  'essay-like-post': 'Prefer a clear, lively point and the length the idea deserves; a story or developed argument is welcome when it adds value, but avoid unnecessary lectures or reflective essays that do not advance the point.',
   'stock-opening': 'Avoid stock openings, repeated catchphrases and familiar assistant-style introductions.',
   'forced-cockney': 'Use authentic, natural Cockney/London phrasing; avoid phonetic caricature, rhyming-slang dumps or repeated catchphrases.',
   'generic-sympathy': 'Avoid therapist-style or generic sympathy; respond to the actual detail with a human, grounded observation.',
