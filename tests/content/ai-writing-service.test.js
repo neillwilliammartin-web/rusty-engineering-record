@@ -2488,7 +2488,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
   assert.match(prompt, /first-person stance/i);
   assert.match(prompt, /useful contrast or pointed question/i);
-  assert.match(prompt, /useful consequence/i);
+  assert.match(prompt, /reader consequence explicit and useful/i);
   assert.match(prompt, /distinctive noun and verb/i);
   assert.match(prompt, /Serious: fair challenge/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
