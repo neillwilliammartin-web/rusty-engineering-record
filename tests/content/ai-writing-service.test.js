@@ -1868,7 +1868,7 @@ test('comment QA permits at most one bounded repair attempt', async () => {
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 3, 'writer, independent critic and one repair call');
+  assert.equal(calls, 2, 'one first draft and one bounded repair');
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
 });
