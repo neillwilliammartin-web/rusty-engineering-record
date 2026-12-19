@@ -502,7 +502,12 @@ export function buildHeartbeatReport({
     initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted', { missingAsNull: true }),
     initialCommentDraftFailureReasons: sumResearchProfileMap('initialCommentDraftFailureReasons'),
     initialCommentDraftQaFailures: sumResearchProfileMap('initialCommentDraftQaFailures'),
-    scheduledPostDraftAttempts: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt'),
+    scheduledPostDraftRuns: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt'),
+    scheduledPostDraftAttempts: normalizedEvents.reduce((total, event) => {
+      if (event.type !== 'scheduled-post-draft-attempt') return total;
+      const attempts = Number(event.details?.draftAttempts ?? 1);
+      return total + (Number.isSafeInteger(attempts) && attempts > 0 ? Math.min(attempts, 4) : 1);
+    }, 0),
     scheduledPostDraftsAccepted: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && event.details?.accepted === true),
     scheduledPostDraftsRejected: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && event.details?.accepted === false),
     scheduledPostQaFailureReasons: sumScheduledPostMap('qaReasons'),
