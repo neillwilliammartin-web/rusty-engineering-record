@@ -136,7 +136,7 @@ function candidateIsFresh(candidate, history) {
   return true;
 }
 
-export function validatePostDraft(draft, { minimumCharacters = 2, maximumCharacters = 40_000 } = {}) {
+export function validatePostDraft(draft, { minimumCharacters = 2, maximumCharacters = 500 } = {}) {
   const errors = [];
   if (!draft || typeof draft !== 'object') return { valid: false, errors: ['draft must be an object'] };
   if (typeof draft.cardId !== 'string' || !draft.cardId) errors.push('card ID is missing');
@@ -218,7 +218,7 @@ export function scoreCreativeRepetition(candidate, history = []) {
 }
 
 export function createAiPostDraft(card, baseDraft, generatedText, {
-  history = [], createdAt, maximumCharacters = 40_000, inspirationIds = [], researchIds = [],
+  history = [], createdAt, maximumCharacters = 500, inspirationIds = [], researchIds = [],
   responseDiagnostics = null
 } = {}) {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
@@ -304,7 +304,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
 
 
 
-export function selectPostDraft(card, { history = [], createdAt = null, maximumCharacters = 40_000, postSlotKey = null } = {}) {
+export function selectPostDraft(card, { history = [], createdAt = null, maximumCharacters = 500, postSlotKey = null } = {}) {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
   if (!Array.isArray(history)) throw new TypeError('draft history must be an array');
   const timestamp = createdAt === null ? null : requiredText(createdAt, 'createdAt');
