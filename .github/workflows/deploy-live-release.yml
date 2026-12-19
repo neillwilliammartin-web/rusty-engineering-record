@@ -18,6 +18,7 @@ on:
       - "wrangler*.jsonc"
       - "package.json"
       - "package-lock.json"
+      - "RELEASE-MARKER.txt"
 permissions:
   contents: read
   actions: read
