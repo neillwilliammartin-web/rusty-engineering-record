@@ -1207,7 +1207,7 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /obey recentHistory and recentStyleGuard/i
-      : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
+      : /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
@@ -1843,8 +1843,8 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb from the comment/i);
-  assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb/i);
+  assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Use one exact thread detail, a first-person stance, clear contrast and a useful consequence or pointed question; add a new consequence or counterpoint when it helps/i);
