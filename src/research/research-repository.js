@@ -24,6 +24,34 @@ export function createJsonResearchRepository({ filePath, clock = () => new Date(
     return copy(result);
   });
   return Object.freeze({
+    async listDueJoinedConversations({ now = new Date(), limit = 100, maxFollowUps = 3 } = {}) {
+      const nowMs = new Date(now).getTime();
+      const boundedLimit = Math.max(0, Math.min(200, Math.floor(Number(limit) || 0)));
+      const boundedFollowUps = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
+      if (boundedLimit === 0) return [];
+      const records = await this.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
+      return records
+        .filter((record) => {
+          const status = String(record?.status ?? 'active').toLowerCase();
+          const followUps = Number.isInteger(record?.followUpCount) ? record.followUpCount : 0;
+          const nextCheckAt = record?.nextCheckAt ? Date.parse(record.nextCheckAt) : NaN;
+          const due = !Number.isFinite(nextCheckAt) || nextCheckAt <= nowMs;
+          return status !== 'closed' && status !== 'muted' && (followUps >= boundedFollowUps || due);
+        })
+        .sort((left, right) => {
+          const leftMaxed = Number(left.followUpCount ?? 0) >= boundedFollowUps ? 0 : 1;
+          const rightMaxed = Number(right.followUpCount ?? 0) >= boundedFollowUps ? 0 : 1;
+          if (leftMaxed !== rightMaxed) return leftMaxed - rightMaxed;
+          const leftDue = Date.parse(left.nextCheckAt ?? left.lastCheckedAt ?? left.joinedAt ?? left.createdAt ?? '') || 0;
+          const rightDue = Date.parse(right.nextCheckAt ?? right.lastCheckedAt ?? right.joinedAt ?? right.createdAt ?? '') || 0;
+          if (leftDue !== rightDue) return leftDue - rightDue;
+          const leftChecked = Date.parse(left.lastCheckedAt ?? left.joinedAt ?? left.createdAt ?? '') || 0;
+          const rightChecked = Date.parse(right.lastCheckedAt ?? right.joinedAt ?? right.createdAt ?? '') || 0;
+          if (leftChecked !== rightChecked) return leftChecked - rightChecked;
+          return String(left.threadId ?? left.subjectId ?? left.id ?? '').localeCompare(String(right.threadId ?? right.subjectId ?? right.id ?? ''));
+        })
+        .slice(0, boundedLimit);
+    },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       return update(state => { const i = state.records.findIndex(x => x.id === record.id); const saved = { ...record, updatedAt: clock() }; if (i < 0) state.records.push(saved); else state.records[i] = { ...state.records[i], ...saved }; return saved; });

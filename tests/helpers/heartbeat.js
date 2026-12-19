@@ -62,6 +62,7 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
     lastRun: null,
     lastPublicWriteAt: null,
     lastPostAttemptAt: null,
+    lastPostJobHeartbeatId: null,
     postCountByUtcDate: {},
     holds: []
   };

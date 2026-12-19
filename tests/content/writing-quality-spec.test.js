@@ -572,3 +572,31 @@ test('reusable writing examples require lane-specific public listing evidence an
   assert.equal(replies.every(item => item.threadListed === true && item.profileListed === false), true);
 });
 
+
+
+test('serious thread-specific edge can pass without a stock first-person opener or forced joke', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'The issue is ownership rather than another dashboard; name who checks the handover and the record stops drifting.',
+    {
+      kind: 'comment',
+      premise: 'A handover process needs clear ownership rather than another dashboard.'
+    }
+  );
+  assert.equal(review.passed, true, JSON.stringify(review));
+  assert.ok(review.scores.personality >= 1);
+  assert.ok(review.scores.readerValue >= 1);
+  assert.ok(review.scores.witAndEdge >= 1);
+  assert.ok(review.total >= EDITORIAL_SCORE_RULES.minimumTotal);
+  assert.doesNotMatch('The issue is ownership rather than another dashboard; name who checks the handover and the record stops drifting.', /\b(?:I reckon|mate)\b/iu);
+});
+
+test('natural dry comic phrasing is recognised without relying on the old stock phrase list', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'At this rate the office kettle will need a purchase order before it boils.',
+    {
+      kind: 'post',
+      premise: 'The office kettle needs a purchase order before anyone can make tea.'
+    }
+  );
+  assert.equal(review.scores.witAndEdge, 2, JSON.stringify(review));
+});

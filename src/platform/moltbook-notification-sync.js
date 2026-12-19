@@ -421,6 +421,14 @@ function sanitizeDraftDiagnostics(value) {
 }
 
 
+function recordNotificationDraftFailure(summary, reason) {
+  const candidate = typeof reason === 'string' ? reason.trim().toLowerCase() : '';
+  const code = /^[a-z0-9][a-z0-9-]{0,79}$/u.test(candidate) ? candidate : 'unknown';
+  summary.draftFailures = (summary.draftFailures ?? 0) + 1;
+  summary.draftFailureReasons ??= {};
+  summary.draftFailureReasons[code] = (summary.draftFailureReasons[code] ?? 0) + 1;
+}
+
 function captureNotificationDraftFailureDiagnostics(error) {
   const existing = error?.responseDiagnostics ?? error?.draftDiagnostics;
   if (existing && typeof existing === 'object') return existing;
@@ -922,6 +930,9 @@ export function createMoltbookNotificationSynchronizer({
         homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
         commentsRecoveredFromHomeActivity: 0,
         draftAttempts: 0,
+        draftFailures: 0,
+        draftAccepted: 0,
+        draftFailureReasons: {},
         expiredNotifications,
         expiredReplyJobs,
         deletedCommentNotificationsSkipped: 0,
@@ -1759,6 +1770,7 @@ export function createMoltbookNotificationSynchronizer({
             });
           } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
+            recordNotificationDraftFailure(summary, error?.code ?? error?.name ?? 'unknown');
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
@@ -1777,6 +1789,7 @@ export function createMoltbookNotificationSynchronizer({
           if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteNotificationReply(replyText)) {
             const draftFailureReason = typeof draft?.reason === 'string' ? draft.reason :
               !isAiWritingProof(aiWriting) ? 'ai-writing-proof-missing' : 'reply-format-check-failed';
+            recordNotificationDraftFailure(summary, draftFailureReason);
             const formatFailure = [
               'comment-incomplete-or-unpunctuated',
               'comment-too-long',
@@ -1866,6 +1879,7 @@ export function createMoltbookNotificationSynchronizer({
             await repository.linkNotificationReplyJob(notificationId, jobId);
           }
           summary.replyJobsCreated += 1;
+          summary.draftAccepted += 1;
           summary.replyJobIds.push(jobId);
         }
         if (summary.postScanBlocked) break;

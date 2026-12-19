@@ -5,7 +5,7 @@ on:
     - cron: '0,30 * * * *'
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, rusty-production-release-20261211]
     paths:
       - ".github/workflows/rusty-cron-watchdog.yml"
       - "scripts/rusty-cron-watchdog.mjs"

@@ -83,6 +83,52 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const community = createD1CommunityActionBudgetRepository(db);
   const now = () => iso(clock(), 'clock()');
+  // Heartbeat events are append-only while this repository instance owns the
+  // active lease. Cache a bounded readback so each continuation step does not
+  // re-read and re-parse the same event history from D1.
+  const heartbeatEventCache = new Map();
+  function compareHeartbeatEvents(a, b) {
+    return Date.parse(a.at) - Date.parse(b.at) || String(a.id).localeCompare(String(b.id));
+  }
+  function rememberHeartbeatEvent(event) {
+    const cached = heartbeatEventCache.get(event.heartbeatId);
+    if (!cached || cached.ids.has(event.id)) return;
+    const value = clone(event);
+    const last = cached.events[cached.events.length - 1];
+    if (!last || compareHeartbeatEvents(last, value) <= 0) {
+      // listHeartbeatEvents reads the oldest bounded window (ASC + LIMIT).
+      // Once full, a newer append is durable in D1 but must not evict an
+      // earlier cached row or the cache would disagree with a fresh read.
+      if (cached.events.length >= cached.limit) return;
+      cached.events.push(value);
+    } else {
+      let low = 0;
+      let high = cached.events.length;
+      while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (compareHeartbeatEvents(cached.events[middle], value) <= 0) low = middle + 1;
+        else high = middle;
+      }
+      cached.events.splice(low, 0, value);
+      if (cached.events.length > cached.limit) {
+        const removed = cached.events.pop();
+        cached.ids.delete(removed.id);
+      }
+    }
+    cached.ids.add(value.id);
+  }
+  function cacheHeartbeatEvents(events) {
+    for (const event of events) rememberHeartbeatEvent(event);
+  }
+  function touchHeartbeatEventCache(parent, cached) {
+    heartbeatEventCache.delete(parent);
+    heartbeatEventCache.set(parent, cached);
+  }
+  function trimHeartbeatEventCache() {
+    while (heartbeatEventCache.size > 4) {
+      heartbeatEventCache.delete(heartbeatEventCache.keys().next().value);
+    }
+  }
 
   async function get(type, id) {
     return parse(await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?', type, id));
@@ -1400,11 +1446,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           ...chunk.map((event) => event.id)));
       }
       const savedById = new Map(savedRows.map((row) => [row.record_id, parse(row)]));
-      return values.map((event) => {
+      const confirmed = values.map((event) => {
         const saved = savedById.get(event.id);
         if (!saved || !same(saved, event)) throw new Error('heartbeat event batch save not confirmed');
         return { saved: true, event: clone(saved) };
       });
+      cacheHeartbeatEvents(confirmed.map(item => item.event));
+      return confirmed;
     },
     async recordHeartbeatEvent(event) {
       if (!event || typeof event !== 'object') throw new TypeError('heartbeat event is required');
@@ -1420,21 +1468,39 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         RETURNING payload_json`, id, heartbeatId, at, at, JSON.stringify(value)));
       if (inserted) {
         if (!same(inserted, value)) throw new Error('heartbeat event save not confirmed');
+        rememberHeartbeatEvent(inserted);
         return { saved: true, duplicate: false, event: clone(inserted) };
+      }
+      const cached = heartbeatEventCache.get(heartbeatId)?.events.find(item => item.id === id);
+      if (cached && same(cached, value)) {
+        return { saved: true, duplicate: true, event: clone(cached) };
       }
       const existing = await get('heartbeat_event', id);
       if (!existing || !same(existing, value)) throw new Error('heartbeat event ID conflict');
+      rememberHeartbeatEvent(existing);
       return { saved: true, duplicate: true, event: clone(existing) };
     },
     async listHeartbeatEvents(heartbeatId, limit = 500) {
       const parent = text(heartbeatId, 'heartbeatId');
       const bounded = positive(limit, 'limit', 2000);
+      const cached = heartbeatEventCache.get(parent);
+      if (cached && cached.limit >= bounded) {
+        touchHeartbeatEventCache(parent, cached);
+        return cached.events.slice(0, bounded).map(clone);
+      }
       const result = await all(
         `SELECT payload_json FROM rusty_runtime_records
          WHERE record_type='heartbeat_event' AND parent_id=?
          ORDER BY created_at ASC,record_id ASC LIMIT ?`, parent, bounded
       );
-      return result.map(parse).map(clone);
+      const events = result.map(parse).map(clone);
+      heartbeatEventCache.set(parent, {
+        limit: bounded,
+        events,
+        ids: new Set(events.map(event => event.id))
+      });
+      trimHeartbeatEventCache();
+      return events.map(clone);
     },
     async getHeartbeatReport(heartbeatId) {
       return clone(await get('heartbeat_report', text(heartbeatId, 'heartbeatId')));

@@ -8,7 +8,8 @@ export function createD1() {
     'migrations/0002_community_action_budgets.sql',
     'migrations/0003_persistent_heartbeat_runtime.sql',
     'migrations/0004_ai_usage_source.sql',
-    'migrations/0005_post_slot_day_index.sql'
+    'migrations/0005_post_slot_day_index.sql',
+    'migrations/0006_error_event_classifications.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     prepare(sql) {

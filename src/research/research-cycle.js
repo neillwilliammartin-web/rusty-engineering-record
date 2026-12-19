@@ -1,6 +1,6 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
-import { conversationDraftDecision, conversationFollowUpLimitReached } from './conversation-policy.js';
+import { conversationDraftDecision, conversationFollowUpLimitReached, MAX_CONVERSATION_FOLLOW_UPS } from './conversation-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
@@ -46,7 +46,7 @@ async function loadCreativeHistory(repository) {
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
-const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v4-scorer-aligned-initial-comment-2026-12-17';
+const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v5-edge-aligned-first-pass-2026-12-19';
 
 const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
   'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
@@ -108,6 +108,24 @@ function captureDiscussionDraftDiagnostics(result) {
   };
 }
 
+function recordInitialDiscussionEditorialScores(summary, diagnostics) {
+  const review = diagnostics?.firstAttemptEditorialReview ?? diagnostics?.editorialReview;
+  if (!review || !Number.isFinite(review.total) || !review.scores) return;
+  const aggregate = summary.initialCommentDraftEditorialScores;
+  if (!aggregate) return;
+  aggregate.attempts += 1;
+  aggregate.totalScoreSum = Number((aggregate.totalScoreSum + review.total).toFixed(2));
+  for (const category of Object.keys(aggregate.categoryScoreSums)) {
+    const score = review.scores[category];
+    if (Number.isFinite(score)) {
+      aggregate.categoryScoreSums[category] = Number((aggregate.categoryScoreSums[category] + score).toFixed(2));
+    }
+    if (Array.isArray(review.failedCategories) && review.failedCategories.includes(category)) {
+      aggregate.failedCategories[category] += 1;
+    }
+  }
+}
+
 function recordInitialDiscussionFirstPassFailure(summary, reason, qaReasons = []) {
   summary.initialCommentsFirstPassFailures += 1;
   const failureCode = typeof reason === 'string' && /^[a-z0-9-]{1,80}$/u.test(reason) ? reason : 'unknown';
@@ -140,10 +158,10 @@ export const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s recognisable cheeky, plain-spoken British voice; avoid technical-helpdesk tone and forced slang.',
   'editorial-reader-value-below-minimum': 'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question; do not merely react to the thread.',
-  'editorial-wit-and-edge-below-minimum': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
+  'editorial-wit-and-edge-below-minimum': 'On a serious thread, make one fair challenge or useful contrast explicit; on a light thread, add a thread-specific dry comic turn or everyday comparison. Do not force a joke, question, first-person opener or Cockney marker; keep it tied to the source.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
-  'editorial-personality-needs-improvement': 'Make it sound like Rusty: cheeky, plain-spoken British phrasing, not a technical-helpdesk reply; avoid forced slang or catchphrases.',
+  'editorial-personality-needs-improvement': 'Make the point of view sound recognisably like Rusty: plain-spoken, cheeky British phrasing; avoid default openers like I reckon or mate, forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication clear in everyday English with one reason, consequence, distinction or genuine question; do not merely react to the thread.',
   'editorial-wit-and-edge-needs-improvement': 'Add one thread-specific cheeky observation, everyday comparison or dry punchline; do not repeat technical detail.',
   'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 8/10 without padding or changing the thread’s facts.',
@@ -584,7 +602,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {},
+    initialCommentDraftEditorialScores: {
+      attempts: 0,
+      totalScoreSum: 0,
+      categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
+      failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
+    }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let rustyResearchContext = [];
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
@@ -602,7 +626,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     return writingFeedbackRules;
   };
   try {
-    const savedResearch = await repository.listResearchRecords({ kind: 'rss-item', limit: 500 });
+    const savedResearch = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 });
     const cutoff = Date.parse(observedAt) - 30 * 86_400_000;
     rustyResearchContext = savedResearch
       .filter(item => item.lane === 'rusty_self' && Number.isFinite(Date.parse(item.publishedAt ?? item.createdAt ?? '')))
@@ -632,7 +656,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // planner without ever posting from a summary or stale snapshot.
   if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
-      const conversations = (await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }))
+      const conversations = (typeof repository.listDueJoinedConversations === 'function'
+        ? await repository.listDueJoinedConversations({ now: observedAt, limit: 100, maxFollowUps: MAX_CONVERSATION_FOLLOW_UPS })
+        : await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }))
         .sort((a, b) => {
           const dueA = Date.parse(a?.nextCheckAt ?? a?.lastCheckedAt ?? a?.joinedAt ?? a?.createdAt ?? '') || 0;
           const dueB = Date.parse(b?.nextCheckAt ?? b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0;
@@ -1199,6 +1225,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
             if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
             const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
+        recordInitialDiscussionEditorialScores(summary, draftDiagnostics);
             const qaReasonSource = Array.isArray(drafted?.firstAttemptDiagnostics?.reasons)
               ? drafted.firstAttemptDiagnostics.reasons : draftDiagnostics.reasons;
             const qaReasons = Array.isArray(qaReasonSource)
@@ -1292,6 +1319,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             authorId, authorName, relevanceScore: item.relevanceScore
           };
           const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
+        recordInitialDiscussionEditorialScores(summary, draftDiagnostics);
           const baseJob = createThreadParticipationJob({
             discussion, ownAgentId: settings.ownAgentId ?? null,
             commentDraft: commentText, draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
