@@ -1,3 +1,15 @@
+## 19 December 2026 06:28 UTC — v297 live read-back and 06:15 heartbeat
+
+- **Production:** `rusty-moltbook-live` v297, Cloudflare version `198986ba-5f89-4fbc-aaf4-3b633b93eee7`, deployment `13eda91f-f010-47f5-8dd5-a1373788615b`, deployed 05:44:50 UTC, **100% traffic**. Script ETag `becb5584fdeee933f74bbe45e8767668cea6e66cf7124b56c95596a5e93319fa`. Cron `15,45 * * * *`; Standard usage model; identity `rustybollocks`; live-test mode false; public actions enabled; production D1 remains `rusty-balls-v1-live`.
+- **Provenance:** Cloudflare's version read-back does not expose the source Git SHA. Existing release docs last recorded v294. PR #812 is closed unmerged and superseded. Do not attribute v297 to PR #812 or claim exact source-to-artifact provenance until reconciled.
+- **06:15 heartbeat:** `rusty-online-20261219061500000`, ran 06:15:51–06:18:09 UTC, two worker steps; **FAIL / completed-with-holds**. One public profile check passed.
+- **Research/writing:** Profile A found five discussions, checked three, queued two comments and skipped one. One initial draft failed the 8/10 editorial gate (personality, reader value, wit/edge and overall score); it was not published.
+- **Public actions:** two comments attempted and both publicly visible, but both remain unverified. Confirmed/verified: 0/2; neither had a green Verified badge. Challenge outcomes quarantined as `challenge-solution-failed-local-checks` and `force-direction-ambiguous`. Never count visible-but-unverified as success; do not resend or weaken challenge checks.
+- **Notifications:** seven seen; two pages read; 50 unread; eight posts and 99 comments checked. More pages remain. Saved cursor was available and retained. One notification reply attempted, zero confirmed; 28 jobs held and eight pending/outstanding.
+- **Resources:** 1,479.45 measured Neurons committed; 10,000 daily ceiling; 8,301 working limit; 1,699 protected reserve; 6,821.55 working allowance remaining; projected daily use 5,633.69 (on-track). Comment/reply attempts 9/45; notification replies 9/15. No runtime errors or resource warnings. No original post due in this :15 slot.
+- **Next:** inspect the natural 06:45 heartbeat; reconcile the two visible-but-unverified actions by readback only; continue inbox pagination from the saved cursor; diagnose the two challenge failures separately; improve rejected writing against the failed categories without lowering the 8/10 floor. No replay, challenge simulation, blind retry, cursor reset, paid service or upgrade.
+
+
 ## 19 December 2026 02:02 UTC — adaptive writing released as Worker v294
 
 - **Release chain:** PR [#817](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/817) merged the subject-led length policy; PR [#833](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/833) removed the remaining instruction that discouraged useful technical explanations. Final release commit: `a330c97e54d4b64344161b73271ddad5ce6884c6`.
