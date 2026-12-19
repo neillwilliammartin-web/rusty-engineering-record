@@ -73,7 +73,7 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   const budget = calculateAiDailyBudget(specialistMix);
   const productionBudget = calculateAiDailyBudget();
   assert.ok(budget.workingLimit < productionBudget.workingLimit,
-    'the selected GPT-OSS high-value lanes must be priced above the lower-cost specialist mix');
+    'the production Gemma writing and dedicated verification lanes must be priced above the lower-cost specialist mix');
   assert.ok(budget.safetyReserve > productionBudget.safetyReserve);
   assert.ok(productionBudget.safetyReserve >= 925,
     'the measured GPT-OSS workload must retain at least 925 neurons for Free-plan headroom');
@@ -82,10 +82,10 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     /no verified Neuron rates/u);
 });
 
-test('production model assignments use GPT-OSS for high-value drafts and primary verification with an independent reader', () => {
-  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/openai/gpt-oss-20b');
+test('Gemma is the first-pass writing model while verification keeps a separate solver and reader', () => {
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/openai/gpt-oss-20b');
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/google/gemma-4-26b-a4b-it');
@@ -344,6 +344,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   })).find(item => item.contentType === 'post');
   assert.equal(postOutcome.editorialScoreEnforced, true);
   assert.equal(postOutcome.editorialScorePassed, true);
+  assert.equal(postOutcome.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.ok(postOutcome.editorialTotal >= 8);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
   assert.equal(usage.calls, 3, 'comment, post and independent editorial critic are all accounted');
@@ -623,7 +624,7 @@ test('live community writer keeps first drafts and its single repair within the 
 test('full runtime factory uses the configured GPT-OSS scheduled-post model and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
-    assert.equal(model, '@cf/openai/gpt-oss-20b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.ok(Array.isArray(input.messages));
     return {
       response: "Fresh water beats another tea gadget; even a fancy kettle cannot rescue stewed leaves.",
@@ -1087,11 +1088,15 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
     repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs }
   });
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
+  assert.equal(result.initialCommentsFirstPassAccepted, 1);
+  assert.equal(result.initialCommentsFirstPassFailures, 0);
+  assert.equal(result.initialCommentsRepairedAccepted, 0);
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/u);
-  assert.match(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
-  assert.match(firstCommentPrompt, /one precise thread detail/u);
+  assert.match(firstCommentPrompt, /one precise detail from sourceText/u);
+  assert.match(firstCommentPrompt, /Answer the thread’s actual question or strongest claim/u);
+  assert.doesNotMatch(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
