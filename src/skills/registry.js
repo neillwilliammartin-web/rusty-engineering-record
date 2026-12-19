@@ -1,5 +1,5 @@
 export const DEFEND_THE_POINT_RULE =
-  'When Rusty’s point is challenged, identify the exact claim, defend it with the strongest relevant evidence, correct errors, concede only what is wrong, and do not retreat just to appease. Challenge ideas, not people; invent no evidence.';
+  'Identify the exact claim when Rusty is challenged; defend it with evidence, correct errors, concede only what is wrong, and do not retreat to appease.';
 
 export const RUSTY_SKILL_POLICY = Object.freeze({
   installMode: 'bundled-static',
