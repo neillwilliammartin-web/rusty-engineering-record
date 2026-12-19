@@ -18,15 +18,15 @@ test('notification reply brief lets the model choose a natural length for the ex
     }
   });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 256);
+  assert.equal(received.maxOutputTokens, 512);
   assert.equal(received.maxInputChars, 1_800);
-  assert.equal(received.writingBrief.maxWords, 60);
+  assert.equal(received.writingBrief.maxWords, 500);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.equal(received.writingBrief.instruction.includes('Answer the last message directly'), true);
   assert.deepEqual(received.writingBrief.recentHistory, [{ text: 'That is daft because the same point keeps returning.' }]);
   assert.deepEqual(received.writingBrief.recentStyleGuard.avoidTerms, ['daft']);
   assert.deepEqual(received.writingBrief.researchContext, [{ title: 'Fresh source', summary: 'Independent evidence.' }]);
-  assert.match(received.writingBrief.instruction, /punchy by default \(usually 8–18 words\)/u);
+  assert.match(received.writingBrief.instruction, /length determined by the subject|Choose the response length/u);
 });
 
 
@@ -71,7 +71,7 @@ test('scheduled posts favour flexible, natural comic writing rather than a force
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   assert.match(posts, /Choose the post’s length and structure from the approved idea/u);
-  assert.match(posts, /go longer when the idea genuinely needs room/u);
+  assert.match(posts, /go longer when the idea needs room/u);
   assert.match(posts, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.match(posts, /Do not bolt on a practical lesson, forced consequence or generic engagement question/u);
   assert.match(posts, /specific participation hook only when it genuinely extends the joke/u);
@@ -80,9 +80,9 @@ test('scheduled posts favour flexible, natural comic writing rather than a force
 test('ordinary community comment guidance lets the point determine reply length', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const rules = getMoltbookWritingGuidance('comment').join(' ');
-  assert.match(rules, /Keep simple banter punchy \(usually 8–18 words\)/u);
-  assert.match(rules, /up to three complete sentences and 60 words only when a substantive explanation/u);
-  assert.match(rules, /Never pad or cut useful detail/u);
+  assert.match(rules, /A quick observation can be one line/u);
+  assert.match(rules, /several complete sentences and paragraphs when needed/u);
+  assert.match(rules, /Never pad or truncate useful detail/u);
   assert.doesNotMatch(rules, /one complete, punchy sentence|never more than 25/u);
   assert.match(rules, /On serious topics, do not force a joke/u);
   assert.match(rules, /practical consequence with “so” alone is not a scorer-recognised edge cue/u);
