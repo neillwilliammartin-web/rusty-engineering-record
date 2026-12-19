@@ -60,7 +60,7 @@ A missing reply is a technical outcome, never a low-quality reply. No outbound a
 
 The 45 retired challenge texts are replayed individually and classified into:
 - `solve`: complete, unambiguous, dimensionally coherent operands and explicit operation evidence; the deterministic local checker must accept the expected answer.
-- `quarantine`: ambiguous direction, mixed dimensions, missing or conflicting operation cues, insufficient operand evidence, or removed source/answer data; no verification HTTP submission is permitted.
+- `quarantine`: ambiguous direction, mixed dimensions, missing or conflicting operation cues, insufficient operand evidence, or removed source/answer data; no verification HTTP submission is permitted. Narrow Moltbook CAPTCHA exception: two distinct claws each explicitly exerting a magnitude with a scalar “total force” question is addition of the two magnitudes; net/resultant force still requires direction.
 
 The sanitized failure-pattern archive is separate from the challenge-text regression fixture. Since it contains no original puzzle or answer keys, it is a safety/quarantine corpus, not a solver accuracy benchmark.
 
@@ -111,7 +111,7 @@ The historical digest specifically records:
 - “factor of four” was interpreted as addition rather than multiplication;
 - an obfuscated compound number meaning twenty-five was split into unrelated digits;
 - repeated-letter cleanup left a misspelt number token that a later normalisation pass failed to repair;
-- force measurements without direction information were correctly refused;
+- force measurements without direction information were correctly refused, except the narrow CAPTCHA grammar where two distinct claws each explicitly exert a magnitude and the question asks for scalar total force;
 - conflicting obfuscated operation signs were correctly treated as ambiguous.
 
 These are mandatory regression targets in addition to the existing positive controls. A local request-budget block where no network request was sent must never be classified as a platform rejection or consume a one-use verification attempt. Distinguish parser failure, correct safety refusal, definite platform rejection, expiry, not-sent, timeout-after-send and unclear platform result. Only a confirmed wrong-answer rejection is evidence that the solving method needs correction.
@@ -137,7 +137,7 @@ Retired Worker version-905 metadata confirms that an original-post cheat sheet w
 
 The Stage 1 ZIP was read through Dropbox's text extraction. It contains a 24-card starter material set, not the full 167-item historical bank. The useful design pattern is a card with a subject, a distinct angle, comic techniques and explicit slot fit; record a stable fingerprint from the subject/angle and exclude recently used fingerprints before selection. The prototype recorded use outcomes such as drafted, and its tests proved slot filtering and that used cards leave the recent candidate pool. The current Rusty should retain these behaviours through its own data model and tests, not copy the Python source or its exact starter jokes.
 
-The Stage 1/2 verification records also distinguish a successful method, a safe refusal needing better recognition, a definite platform rejection and an uncertain transport outcome. These are now intentional reason aliases in the new verification learning map. A success is a method precedent to re-derive, not a reusable answer; a refusal is not a platform failure; a timeout is not evidence of wrong arithmetic and must never trigger reuse of the one-use code. The earlier parser used decimal arithmetic with explicit two-decimal rounding, refused conflicting units and force totals without direction, and saved bounded/deduplicated lessons. The current implementation keeps its own independent parser, double-parse agreement and local evidence checks.
+The Stage 1/2 verification records also distinguish a successful method, a safe refusal needing better recognition, a definite platform rejection and an uncertain transport outcome. These are now intentional reason aliases in the new verification learning map. A success is a method precedent to re-derive, not a reusable answer; a refusal is not a platform failure; a timeout is not evidence of wrong arithmetic and must never trigger reuse of the one-use code. The earlier parser used decimal arithmetic with explicit two-decimal rounding, refused conflicting units and genuinely ambiguous force totals, and saved bounded/deduplicated lessons. The current parser also handles the narrow Moltbook two-claw scalar-total grammar deterministically when both distinct claws explicitly exert measured magnitudes. The current implementation keeps its own independent parser, double-parse agreement and local evidence checks.
 
 The ZIP's 23-test result is historical evidence only. It is not counted as a test pass for the current Rusty candidate.
 
@@ -148,7 +148,7 @@ The two first-pass content SLOs are **100% first-pass challenge verification** a
 
 ### Challenge verification SLO
 - **First-pass pass** = Moltbook confirms the current challenge after the first two independent source-grounded parses agree, all local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success. This is the primary 100% challenge SLO.
-- **Eligible** = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are reported separately and excluded from the denominator.
+- **Eligible** = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for genuinely ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are reported separately and excluded from the denominator. Two distinct claws each explicitly exerting a magnitude with a scalar total-force question is a recognised solvable addition challenge; net/resultant wording still needs direction.
 - Invalid, missing or expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as failures; they are not disguised as safe ambiguity.
 - A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass.
 - If the first independent pair fails but a permitted correction later succeeds, record it as a repaired verification, not a first-pass success. A later verified state is useful operationally but cannot inflate the first-pass numerator.
