@@ -932,17 +932,44 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const expiryReason = text(reason, 'expiryReason');
       const existing = await get('notification', id);
       if (!existing) return null;
-      if (existing.acknowledgedAt || existing.expiredAt) return clone(existing);
+      if (existing.acknowledgedAt || existing.expiredAt || existing.retiredAt) return clone(existing);
       const updated = { ...existing, state: 'expired', expiredAt: timestamp, expiryReason };
       await replace('notification', id, updated, { state: 'expired', updatedAt: timestamp });
       const saved = await get('notification', id);
       if (!saved?.expiredAt || saved.state !== 'expired') throw new Error('notification-expiry-save-not-confirmed');
       return clone(saved);
     },
+    async retireNotification(notificationId, at, reason = 'no-reply-needed') {
+      const id = text(notificationId, 'notificationId');
+      const timestamp = iso(at ?? now(), 'retiredAt');
+      const retirementReason = text(reason, 'retirementReason');
+      const existing = await get('notification', id);
+      if (!existing) return null;
+      if (existing.retiredAt) return clone(existing);
+      if (existing.acknowledgedAt || existing.replyJobId || existing.expiredAt) {
+        throw new Error('notification-is-already-linked-to-reply-or-terminal-state');
+      }
+      const updated = {
+        ...existing,
+        state: 'retired',
+        retiredAt: timestamp,
+        retirementReason
+      };
+      await replace('notification', id, updated, { state: 'retired', updatedAt: timestamp });
+      const saved = await get('notification', id);
+      if (!saved?.retiredAt || saved.state !== 'retired' ||
+          saved.retirementReason !== retirementReason) {
+        throw new Error('notification-retirement-save-not-confirmed');
+      }
+      return clone(saved);
+    },
     async acknowledgeNotification(notificationId,replyJobId,at) {
       const id=text(notificationId,'notificationId'), reply=text(replyJobId,'replyJobId'), timestamp=iso(at,'now');
       const notification=await get('notification',id);
       if (!notification) throw new Error('notification not found');
+      if (notification.retiredAt || notification.expiredAt) {
+        throw new Error('terminal-notification-cannot-be-acknowledged-by-reply');
+      }
       if (notification.acknowledgedAt) {
         if (notification.replyJobId===reply) return clone(notification);
         throw new Error('notification already acknowledged by a different reply');
