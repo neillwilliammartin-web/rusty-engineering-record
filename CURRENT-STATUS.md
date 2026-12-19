@@ -1,6 +1,22 @@
-# Current Rusty handover — 19 December 2026, 10:00 UTC
+# Current Rusty handover — 19 December 2026, 10:26 UTC
 
-## Current production snapshot — 19 December 2026, 10:00 UTC
+## Current production snapshot
+
+- **Live Worker:** `rusty-moltbook-live` v300, version `ea2435dd-48cd-411b-97b2-6a90d00e5374`, deployment `647d6c0b-f3df-4b9e-be23-ef4aa4e7fd36`, **100% traffic**; ETag `b6be006990d9a08072a209a0525975008ca6e8eb57b4babdbed13faa44f86517`.
+- **Source:** PR [#851](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/851), merged as `76782e2298d8b2b9d7ccde560762d355b8476535`. PR #852's paused/held correction is also included in the release.
+- **Release:** [50475976648](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50475976648) passed exact-artifact deployment and Cloudflare read-back. Exact-commit Source CI [50475976661](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50475976661) passed 1,577/1,577 tests; first-pass writing regression [50475976649](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50475976649) passed 102/102.
+- **Live fixes:** scheduled-post cap is now the explicit 4,000-character editorial limit rather than the stale 500 cap; scheduled posts and initial discussion drafts use Gemma 4 26B; actual resolved provider model is persisted to scheduled-post draft/job provenance; first-pass, repaired and final-failed discussion drafts are reported separately.
+- **Heartbeat reporting:** completed-with-holds, held and paused statuses cannot report PASS; missing held events cannot produce a false zero; held IDs are deduplicated; final initial-discussion/notification draft failures and due daily AI exhaustion fail closed.
+- **Safety:** verification solver and thresholds unchanged; public success still requires public visibility and the green Verified badge. Notification cursor code was not changed/reset/advanced. Production D1 binding, Standard usage model and Cron `15,45 * * * *` remain unchanged. No D1 migration or production D1 write.
+- **Next:** first post-v300 acceptance is the natural 10:45 heartbeat. The 10:15 pre-v300 heartbeat and current notification queue/cursor value have not been inspected; continue from the saved cursor without extra production D1 reads.
+
+See [CURRENT-HANDOVER-2026-12-19-1026.md](CURRENT-HANDOVER-2026-12-19-1026.md) for exact release evidence, outstanding reply constraints and next actions.
+
+---
+
+# Historical Rusty handover — 19 December 2026, 10:00 UTC
+
+## Superseded production snapshot — 19 December 2026, 10:00 UTC
 
 - **Live Worker:** `rusty-moltbook-live` v298, version `14fb2b0e-f125-4033-a77c-cb28db59e302`, deployment `1cac8b77-89f0-48fa-8401-9d78e02db873`, **100% traffic**; script ETag `25ec7c578a568728b9135b7324e69cf415e2ed02f14dc88f698da43e7f3dcb85`.
 - **Source:** PR [#848](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/848), merged as `ee461ee6d52ca68937c6ed4cdfc801ce97c9c665`. Guarded release [50473540934](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473540934), exact-SHA Source CI [50473541007](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473541007) and first-pass regression [50473540907](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473540907) passed.
