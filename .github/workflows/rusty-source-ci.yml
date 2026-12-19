@@ -190,6 +190,12 @@ jobs:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
+          release_permissions = release_workflow.get("permissions", {})
+          for scope in ["contents", "actions", "pull-requests"]:
+              if release_permissions.get(scope) != "read":
+                  raise SystemExit(f"Production release must keep {scope} permission read-only.")
+          if any(value not in ["read", "none"] for value in release_permissions.values()):
+              raise SystemExit("Production release must not grant write permissions to its GitHub token.")
           if set(release_workflow["on"].keys()) != {"push"}:
               raise SystemExit("Production release must start only from the owner-approved release-branch merge.")
           if "workflow_run" in release_workflow["on"] or "workflow_dispatch" in release_workflow["on"]:
@@ -203,6 +209,8 @@ jobs:
                   raise SystemExit(f"Production release trigger is missing required path rule '{required_path}'.")
           if any(item.startswith(".github/workflows/") for item in release_paths):
               raise SystemExit("Workflow-only changes must not trigger a live Worker deployment.")
+          if release_job.get("environment") != "production":
+              raise SystemExit("Production release must retain the protected production environment.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
           for required_gate in ["github.event_name == 'push'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
