@@ -1976,10 +1976,10 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice/i);
-  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
-  assert.match(prompt, /a useful reader consequence/i);
-  assert.match(prompt, /include one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
-  assert.match(prompt, /a first-person stance and a useful reader consequence/i);
+  assert.match(prompt, /Include one precise thread detail and at least two concrete terms from sourceText; answer the direct question/i);
+  assert.match(prompt, /Make one useful point without sounding like a checklist/i);
+  assert.match(prompt, /Include one precise thread detail and at least two concrete terms from sourceText; answer the direct question/i);
+  assert.match(prompt, /State a clear first-person view plus a natural contrast or pointed question/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
@@ -2052,7 +2052,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
-  assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
+  assert.match(systemPrompt, /Include one precise thread detail and at least two concrete terms from sourceText; answer the direct question/i);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
@@ -2497,7 +2497,7 @@ test('initial discussion first draft uses GPT-OSS and the independent critic wit
   const repo = repository();
   const calls = [];
   const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
-  const response = 'I reckon that battery test proves speed, but the phone still needs an all-day run.';
+  const response = 'I reckon twelve minutes proves a sprint, but the phone will not last all day without a longer run.';
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) {
       calls.push({ model, input });
@@ -2526,8 +2526,8 @@ test('initial discussion first draft uses GPT-OSS and the independent critic wit
     '@cf/zai-org/glm-4.7-flash'
   ]);
   assert.match(calls[0].input.messages[0].content, /at least two concrete terms from sourceText/u);
-  assert.match(calls[0].input.messages[0].content, /first-person stance/u);
-  assert.match(calls[0].input.messages[0].content, /contrast or a pointed question/u);
+  assert.match(calls[0].input.messages[0].content, /first-person view/u);
+  assert.match(calls[0].input.messages[0].content, /natural contrast or a pointed question/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
   assert.equal(result.editorialReview.passed, true);
