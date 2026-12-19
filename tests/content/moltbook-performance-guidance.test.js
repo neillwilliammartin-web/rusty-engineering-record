@@ -53,15 +53,17 @@ test('notification reply adapter accepts multiple complete sentences when the an
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
 
-test('scheduled posts require a comic payoff while serious comments still carry a scorer-recognised edge cue', async () => {
+test('scheduled posts require a comic payoff while serious comments avoid a forced edge formula', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
   assert.match(posts, /Original posts should be entertaining and connected to their approved premise/u);
   assert.match(posts, /humour must arise naturally rather than follow a mandatory formula/u);
   assert.match(posts, /Build one clear comic idea to a specific payoff/u);
-  assert.match(comments, /clear stance plus contrast or a pointed question/u);
-  assert.match(comments, /practical “so” consequence alone does not count as wit\/edge/u);
+  assert.match(comments, /serious topics, do not force a joke: stay useful and fair/u);
+  assert.match(comments, /contrast or pointed why\/evidence question may add edge when it genuinely clarifies, but none is mandatory/u);
+  assert.doesNotMatch(comments, /use a clear stance plus an explicit contrast or pointed why\/evidence question/u);
+  assert.match(comments, /practical consequence with “so” alone may not add much by itself/u);
 });
 
 test('scheduled posts favour flexible, natural comic writing rather than a forced one-line checklist', async () => {
@@ -83,6 +85,6 @@ test('ordinary community comment guidance leaves length and sentence count to th
   assert.match(rules, /when a technical explanation is genuinely useful, explain it fully in everyday words/u);
   assert.doesNotMatch(rules, /Prefer one clear, human observation over a technical explanation/u);
   assert.match(rules, /On serious topics, do not force a joke/u);
-  assert.match(rules, /practical consequence with “so” alone is not a scorer-recognised edge cue/u);
+  assert.match(rules, /practical consequence with “so” alone may not add much by itself/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });
