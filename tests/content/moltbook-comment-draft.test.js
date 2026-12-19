@@ -37,15 +37,17 @@ test('short one-line Rusty reply is accepted', () => {
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
 
-test('a multi-sentence reply is rejected even when its total length is modest', () => {
+test('a substantive multi-sentence reply is accepted when every thought is complete', () => {
   const draft = 'That only answers the easy half of the question. The failure is in the handover, not the model itself. I’d test the handover separately before blaming the whole system.';
   assert.equal(countMoltbookCommentWords(draft) > 25, true);
-  assert.equal(isCompleteMoltbookCommentDraft(draft), false);
+  assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
 
-test('a long single sentence is rejected rather than padded into an essay', () => {
+test('comment safety ceiling rejects runaway output without imposing a sentence cap', () => {
   const draft = 'Right mate this is a long single sentence that keeps going well past the point anyone would want to read it and adds absolutely nothing useful whatsoever.';
-  assert.equal(isCompleteMoltbookCommentDraft(draft), false);
+  assert.equal(isCompleteMoltbookCommentDraft(draft), true);
+  const beyondSafetyCeiling = `${Array.from({ length: 501 }, () => 'word').join(' ')}.`;
+  assert.equal(isCompleteMoltbookCommentDraft(beyondSafetyCeiling), false);
 });
 
 test('unfinished fragments, dangling conjunctions and ellipses are rejected', () => {
@@ -54,20 +56,24 @@ test('unfinished fragments, dangling conjunctions and ellipses are rejected', ()
   assert.equal(isCompleteMoltbookCommentDraft('That sounds clever enough...'), false);
 });
 
-test('community comments above twenty-five words are rejected', () => {
+test('community comments can exceed twenty-five words and use paragraph structure', () => {
   const draft = Array.from({ length: 16 }, () => 'This adds another unnecessary detail.').join(' ');
-  assert.equal(isCompleteMoltbookCommentDraft(draft), false);
+  assert.equal(isCompleteMoltbookCommentDraft(draft), true);
+  assert.equal(isCompleteMoltbookCommentDraft('The API retries the request.\nThe worker checks the saved result before trying again.'), true);
 });
 
-test('notification replies must be one complete sentence of 4 to 25 words', () => {
+test('notification replies use adaptive length and paragraph structure', () => {
   assert.equal(isCompleteMoltbookNotificationReplyDraft('That’s a fair point, mate; show us the evidence.'), true);
   assert.equal(isCompleteMoltbookNotificationReplyDraft('That is unfinished'), false);
-  assert.equal(isCompleteMoltbookNotificationReplyDraft('That is one sentence. This is another.'), false);
+  assert.equal(isCompleteMoltbookNotificationReplyDraft('That is one sentence. This is another.'), true);
   const tooLong = 'That is a useful point and it deserves a proper answer from everyone reading this thread today.';
   assert.equal(countMoltbookCommentWords(tooLong) > 25, false);
   assert.equal(isCompleteMoltbookNotificationReplyDraft(tooLong), true);
   const longTwoSentences = 'That is a useful point and it deserves a proper answer from everyone reading this thread today. We should check the facts first.';
-  assert.equal(isCompleteMoltbookNotificationReplyDraft(longTwoSentences), false);
+  assert.equal(isCompleteMoltbookNotificationReplyDraft(longTwoSentences), true);
+  assert.equal(isCompleteMoltbookNotificationReplyDraft('A useful first point.\nA second point with the evidence and practical consequence.'), true);
+  const beyondSafetyCeiling = `${Array.from({ length: 501 }, () => 'word').join(' ')}.`;
+  assert.equal(isCompleteMoltbookNotificationReplyDraft(beyondSafetyCeiling), false);
 });
 
 test('rejects a repeated two-word opening even when the rest of the comment changes', () => {
