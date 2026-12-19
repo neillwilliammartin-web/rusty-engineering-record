@@ -2075,7 +2075,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /One 8–18-word sentence, max 25, with punctuation/i);
+  assert.match(prompt, /Choose the length and sentence count the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -2134,7 +2134,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail/u);
   assert.match(systemPrompt, /Anchor the comment in at least two concrete terms from sourceText/u);
-  assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
+  assert.match(systemPrompt, /Choose the length and sentence count the thread needs/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it; never force a gag/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
@@ -2279,7 +2279,7 @@ for (const historical of [
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
-      assert.match(repairPrompt, /make the useful point explicit/iu);
+      assert.match(repairPrompt, /make one useful point/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       assert.match(repairPrompt, /Use only this thread’s sourceText/u);
       assert.match(repairPrompt, /No invented facts/u);
@@ -2587,7 +2587,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/i);
+      assert.match(promptText, /Choose the length and sentence count/i);
       assert.match(promptText, /terminal punctuation/i);
       assert.match(promptText, /source-specific comic turn/i);
     }
