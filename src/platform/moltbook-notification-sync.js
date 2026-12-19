@@ -1593,7 +1593,9 @@ export function createMoltbookNotificationSynchronizer({
           }
           rejectedDraftRetry = attemptMarker.job;
           let draft;
+          let notificationWritingBrief = null;
           try {
+            notificationWritingBrief = await getNotificationWritingContext();
             draft = await draftReply({
               notification: structuredClone(notification),
               currentPostId,
@@ -1602,7 +1604,7 @@ export function createMoltbookNotificationSynchronizer({
               checkedAt: iso(clock.now()) ?? draftCheckedAt,
               retryAttempt: draftRetryAttempt,
               previousDraftFeedback,
-              writingBrief: await getNotificationWritingContext()
+              writingBrief: notificationWritingBrief
             });
           } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
@@ -1678,7 +1680,12 @@ export function createMoltbookNotificationSynchronizer({
               aiWriting,
               commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
               creativeContext: draft && typeof draft === 'object' && draft.creativeContext
-                ? draft.creativeContext : null,
+                ? draft.creativeContext : notificationWritingBrief ? {
+                  researchIds: (notificationWritingBrief.researchContext ?? []).map(item => item.id).filter(Boolean),
+                  inspirationIds: (notificationWritingBrief.creativeIngredients ?? []).map(item => item.id).filter(Boolean),
+                  ideaCardIds: (notificationWritingBrief.ideaPromptPool ?? []).map(item => item.id).filter(Boolean),
+                  vocabularyCategories: (notificationWritingBrief.cockneyVocabulary ?? []).map(item => item.category).filter(Boolean)
+                } : null,
               postId: currentPostId,
               parentCommentId: id,
               notificationId,
