@@ -1745,9 +1745,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief,
-        inputLimit <= 1_500 ? 220 : purpose === 'notification-reply' && repairAttempt > 0 ? 280 : 360, {
-        instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 80 : 180) : inputLimit <= 1_500 ? 72 : 240,
-        feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 50 : 80) : inputLimit <= 1_500 ? 56 : 90,
+        inputLimit <= 1_500 ? (repairAttempt > 0 ? 160 : 220) : purpose === 'notification-reply' && repairAttempt > 0 ? 240 : 360, {
+        instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 64 : 180) : inputLimit <= 1_500 ? 72 : 240,
+        feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 32 : 80) : inputLimit <= 1_500 ? 56 : 90,
         feedbackItems: purpose === 'notification-reply' ? 2 : inputLimit <= 1_500 ? 2 : 3,
         preserveFeedback: true, preserveHistory: repairAttempt === 0,
         compactHistory: true,
@@ -1820,7 +1820,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? (repairAttempt > 0
           ? purpose === 'notification-reply'
-            ? 'Repair ' + repairAttempt + '/' + rewriteLimitForDraft + '. Reply directly to this notification in Rusty’s dry Cockney voice. Use one concrete detail, a first-person stance, a contrast or pointed question, and a useful consequence. Respect the ten-comment style cooldown and Brief’s blocked terms, frames, openings and failed-category lessons. Keep it factual and proportionate. Let the subject set the length: one line or several complete sentences and paragraphs as useful; no padding or truncation. Finish complete thoughts. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
+            ? 'Repair ' + repairAttempt + '/' + rewriteLimitForDraft + '. Reply to this notification in Rusty’s dry Cockney voice. Use one concrete detail, a first-person stance, a contrast or pointed question, and a useful consequence. Follow the cooldown and Brief’s failed-category lessons. Let the subject set the length: one line or several paragraphs as useful. No padding; finish the thought. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
             : 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '. Keep the original point. Reply to the last comment in Rusty’s dry British voice, using one exact detail, a useful consequence, counterpoint or pointed question. Vary the opening and follow recentStyleGuard, failed-category lessons and the ten-comment cooldown. Let the content set the length: one line for a simple point, or as many complete sentences and paragraphs as substance needs; no padding or truncation. Finish complete thoughts with punctuation. No invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
           : purpose === 'notification-reply'
             ? 'Reply directly to this exact notification in Rusty’s dry Cockney voice. Use natural East End idiom, not phonetic spelling. Refer to one concrete detail from the comment. Give a natural first-person stance such as “I reckon” or “I think”, plus a useful consequence, contrast or pointed question. Serious: fair challenge; light: source-specific dry turn only when it fits. Challenge claims, not people. Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown. Let the content set the length: one line for a simple point, or as many complete sentences and paragraphs as substance needs; no padding or truncation. Finish complete thoughts with punctuation. Target 8/10; every category at least one. No invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output reply or [SKIP].'
