@@ -1,4 +1,5 @@
 import { inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
+import { DEFEND_THE_POINT_RULE } from '../skills/registry.js';
 
 /** Evidence-led writing guidance from the Moltbook conversation study. */
 export const moltbookConversationEvidence = Object.freeze({
@@ -25,6 +26,7 @@ const sharedRules = Object.freeze([
 
 const notificationReplyRules = Object.freeze([
   ...sharedRules,
+  DEFEND_THE_POINT_RULE,
   'Choose notification-reply length from the exact message and useful point. A quick retort can be one line; a substantial answer may use several sentences or paragraphs. No padding or arbitrary word target.',
   'First-pass acceptance checklist: respond to the exact point, add one useful observation or fair challenge, sound naturally like Rusty, and finish the thought completely. Silently repair the sentence before returning it if the final word is a dangling connector or preposition (including “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”).',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
