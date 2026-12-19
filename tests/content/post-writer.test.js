@@ -20,7 +20,7 @@ test('builds a finished, self-contained Rusty post from an approved idea card', 
 
 test('accepts long-form post bodies beyond the old 500-character local cap but respects Moltbook limits', () => {
   const draft = buildPostDraft(ideaCards[0]);
-  const longText = Array.from({ length: 60 }, () => 'A useful detail belongs in a developed post.').join(' ');
+  const longText = Array.from({ length: 12 }, () => Array.from({ length: 5 }, () => 'A useful detail belongs in a developed post.').join(' ')).join('\n\n');
   const longHash = createHash('sha256').update(longText).digest('hex');
   const accepted = validatePostDraft({ ...draft, text: longText, contentHash: longHash });
   assert.equal(accepted.errors.includes('post is too long'), false);
