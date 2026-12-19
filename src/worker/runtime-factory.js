@@ -160,12 +160,12 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
 const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 10, maxInputChars: 4_299, maxOutputTokens: 512 },
-  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 512 },
   { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 18, maxInputChars: 1_800, maxOutputTokens: 512 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 512 },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 2, maxInputChars: 3_280, maxOutputTokens: 512 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 512 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: 512 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 512 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: 512 },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
