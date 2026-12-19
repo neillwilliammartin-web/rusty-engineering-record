@@ -1,7 +1,7 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
-export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/zai-org/glm-4.7-flash';
-export const FALLBACK_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+export const FALLBACK_CHALLENGE_SOLVER_MODEL = '@cf/zai-org/glm-4.7-flash';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
