@@ -1512,7 +1512,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactScheduledPostPrompt && briefLimit <= 2_000
           ? {
               kind: 'post',
-              instruction: safeSourceContext(compactBriefSource.instruction, 60) + ' Subject: ' + safeContext(subject, 70) + ' Source: ' + safeContext(sourceText, 90),
+              instruction: safeSourceContext(compactBriefSource.instruction, 60),
+              subject: safeSourceContext(compactBriefSource.subject, 70),
+              sourceText: safeSourceContext(compactBriefSource.sourceText, 90),
               rules: [],
               writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 3, 40)
             }
