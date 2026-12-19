@@ -1914,6 +1914,13 @@ test('external subrequest budget refuses work before Cloudflare hard failure', a
 
 
 test('optional research cannot consume Profile B discovery request reserve', async () => {
+  assert.equal(
+    WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery + WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads,
+    7,
+    'Profile B retains seven dedicated discussion-research requests across feed discovery and fresh-thread reads'
+  );
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
+    'optional research has its own smaller pool and cannot borrow the dedicated seven');
   const sent = [];
   const pools = createResearchSubrequestBudgetPools(async url => {
     sent.push(url);
