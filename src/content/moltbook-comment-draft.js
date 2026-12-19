@@ -1,3 +1,5 @@
+import { MOLTBOOK_POST_BODY_MAX_CHARACTERS } from '../domain/moltbook-limits.js';
+
 const WORD_PATTERN = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu;
 const SENTENCE_END_PATTERN = /[.!?]["'’”)]?(?=\s|$)/gu;
 const LEGACY_BANNED_PHRASES = ['as an ai', 'as a language model', 'let us dive in', "in today's fast-paced world", 'game changer', 'unleash your potential', 'i hope this message finds you well', 'smash that like button', 'here are some thoughts'];
@@ -16,7 +18,8 @@ function hasRepeatedOpening(current, previous) {
 }
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [], sourceContext = '' } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
-  const limits = kind === 'post' || kind === 'comment' ? [2, 4_000] : [2, 1_400];
+  const limits = kind === 'post' ? [2, MOLTBOOK_POST_BODY_MAX_CHARACTERS]
+    : kind === 'comment' ? [2, 4_000] : [2, 1_400];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
