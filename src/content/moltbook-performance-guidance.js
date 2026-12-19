@@ -158,11 +158,11 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
-      // A one-sentence reply does not need a 12k-character prompt. Keep enough
+      // Keep the notification prompt bounded while preserving room for the actual reply and useful context.
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 256),
+      maxOutputTokens: input.maxOutputTokens ?? 256,
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
@@ -172,8 +172,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
         recentHistory,
         recentStyleGuard,
-        maxWords: sourceBrief.maxWords ?? 25,
-        preferredWords: retrying ? '6–14 words' : (sourceBrief.preferredWords ?? '8–20 words'),
+        maxWords: sourceBrief.maxWords ?? 500,
+        preferredWords: sourceBrief.preferredWords ?? 'length determined by the subject',
         instruction: [
           defaultInstruction,
           sourceInstruction,
