@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 
-test('notification reply writing brief enforces one complete sentence of no more than 25 words', async () => {
+test('notification reply writing brief leaves length and paragraph structure to the subject', async () => {
   let received;
   const adapter = createMoltbookCommentDraftAdapter(async input => {
     received = input;
@@ -18,15 +18,17 @@ test('notification reply writing brief enforces one complete sentence of no more
     }
   });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 256);
+  assert.equal(received.maxOutputTokens, 512);
   assert.equal(received.maxInputChars, 1_800);
-  assert.equal(received.writingBrief.maxWords, 25);
-  assert.equal(received.writingBrief.preferredWords, '8–20 words');
+  assert.equal(received.writingBrief.maxWords, 500);
+  assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
+  assert.equal(received.writingBrief.maxSentences, null);
   assert.equal(received.writingBrief.instruction.includes('Answer the last message directly'), true);
   assert.deepEqual(received.writingBrief.recentHistory, [{ text: 'That is daft because the same point keeps returning.' }]);
   assert.deepEqual(received.writingBrief.recentStyleGuard.avoidTerms, ['daft']);
   assert.deepEqual(received.writingBrief.researchContext, [{ title: 'Fresh source', summary: 'Independent evidence.' }]);
-  assert.match(received.writingBrief.instruction, /one complete 4–25-word sentence/u);
+  assert.match(received.writingBrief.instruction, /substantive reply may need several sentences or paragraphs/u);
+  assert.doesNotMatch(received.writingBrief.instruction, /4–25 words|8–20 words|one complete sentence/u);
 });
 
 
@@ -38,21 +40,20 @@ test('notification reply adapter uses a shorter repair brief on its one retry', 
   });
   const result = await adapter({ retryAttempt: 1, notification: { content: 'Any thoughts?' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 56);
+  assert.equal(received.maxOutputTokens, 512);
   assert.equal(received.retryAttempt, 1);
-  assert.equal(received.writingBrief.preferredWords, '6–14 words');
+  assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.match(received.writingBrief.instruction, /format-repair attempt/u);
 });
 
-test('notification reply adapter rejects multi-sentence output even when the general comment writer accepts it', async () => {
+test('notification reply adapter accepts multi-sentence output when it is complete', async () => {
   const adapter = createMoltbookCommentDraftAdapter(async () => ({
     accepted: true,
     text: 'That is one useful point. Here is another separate point.',
     aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'format-check', usageVerified: true }
   }));
   const result = await adapter({ notification: { content: 'Any thoughts?' } });
-  assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'reply-format-check-failed');
+  assert.equal(result.accepted, true);
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
 
@@ -65,13 +66,12 @@ test('scheduled posts require a natural premise-specific comic payoff while seri
   assert.match(comments, /humour is optional on serious topics/u);
 });
 
-test('ordinary community comment guidance preserves the current one-sentence 8–18-word target and 25-word ceiling', async () => {
+test('ordinary community comment guidance lets the subject determine response length', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const rules = getMoltbookWritingGuidance('comment').join(' ');
-  assert.match(rules, /one complete, punchy sentence/u);
-  assert.match(rules, /8–18 words/u);
-  assert.match(rules, /never more than 25/u);
-  assert.doesNotMatch(rules, /26–70 words/u);
+  assert.match(rules, /quick observation can be one line/u);
+  assert.match(rules, /technical explanation, proper argument or story can use several sentences or paragraphs/u);
+  assert.doesNotMatch(rules, /8–18 words|25 words|one complete, punchy sentence/u);
   assert.match(rules, /When humour fits, use a distinctive observation/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });
