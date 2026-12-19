@@ -187,14 +187,32 @@ test('duplicate evidence for one scheduled slot is reported as unclear', () => {
   assert.equal(report.errors[0].code, WATCHDOG_ERRORS.DUPLICATE_EVIDENCE.code);
 });
 
-test('scheduled timestamps outside the two-minute tolerance do not count', () => {
+test('events outside the two-minute tolerance on both timestamps do not count', () => {
   const slots = getExpectedSlots(NOW, { count: 1 });
-  const [event] = makeEvents(slots);
-  event.scheduledDatetime = new Date(slots[0] + 121_000).toISOString();
-
-  const report = classifyScheduledEvents([event], slots);
+  const events = makeEvents(slots).map(event => ({
+    ...event,
+    scheduledDatetime: new Date(Date.parse(event.scheduledDatetime) + 3 * 60_000).toISOString(),
+    datetime: new Date(Date.parse(event.datetime) + 3 * 60_000).toISOString()
+  }));
+  const report = classifyScheduledEvents(events, slots);
+  assert.equal(report.ok, false);
+  assert.equal(report.checks[0].status, 'missing');
   assert.equal(report.errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
 });
+
+test('an actual timestamp inside the slot window reconciles a disagreeing scheduled timestamp', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const events = makeEvents(slots).map(event => ({
+    ...event,
+    scheduledDatetime: new Date(Date.parse(event.scheduledDatetime) + 3 * 60_000).toISOString()
+  }));
+  const report = classifyScheduledEvents(events, slots);
+  assert.equal(report.checks[0].status, 'success');
+  assert.equal(report.checks[0].matchedBy, 'datetime');
+  assert.equal(report.checks[0].timestampDisagreement, true);
+  assert.equal(report.warnings.some(warning => warning.code === WATCHDOG_ERRORS.SCHEDULE_TIMESTAMP_MISMATCH.code), true);
+});
+
 
 test('a GraphQL error is reported as a watchdog query problem, not a missing Rusty wake', async () => {
   const report = await runWatchdog({
