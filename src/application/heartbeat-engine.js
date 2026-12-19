@@ -2136,11 +2136,30 @@ export async function runHeartbeat(input, ports) {
       ? await ports.storage.reserveUsage(bucket, 1, job.id, now)
       : reserveUsage(ports.ledger, bucket, 1, job.id, now);
     if (!reserved.ok) {
-      const decision = typeof ports.storage.getBudgetSnapshot === 'function'
-        ? await ports.storage.getBudgetSnapshot(bucket, now)
-        : getBudgetDecision(ports.ledger, bucket, now);
+      // Read the durable action-ledger snapshots together when the repository
+      // supports it. This distinguishes the notification-only daily cap from
+      // the shared comment/reply cap without consulting Cloudflare account usage.
+      const parentBucket = ['ordinaryComments', 'notificationReplies'].includes(bucket)
+        ? 'commentReplyAttempts' : null;
+      const budgetSnapshots = typeof ports.storage.getBudgetSnapshots === 'function'
+        ? await ports.storage.getBudgetSnapshots(now) : null;
+      const decision = budgetSnapshots?.[bucket] ??
+        (typeof ports.storage.getBudgetSnapshot === 'function'
+          ? await ports.storage.getBudgetSnapshot(bucket, now)
+          : getBudgetDecision(ports.ledger, bucket, now));
+      const parentDecision = parentBucket
+        ? budgetSnapshots?.[parentBucket] ??
+          (typeof ports.storage.getBudgetSnapshot === 'function'
+            ? await ports.storage.getBudgetSnapshot(parentBucket, now)
+            : getBudgetDecision(ports.ledger, parentBucket, now))
+        : null;
+      const limitingBuckets = [
+        ...(decision?.status === 'exhausted' ? [bucket] : []),
+        ...(parentBucket && parentDecision?.status === 'exhausted' ? [parentBucket] : [])
+      ];
       const temporarilyHeld = decision.status === 'temporarily-held';
-      const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted';
+      const exhausted = decision.status === 'exhausted' || parentDecision?.status === 'exhausted' ||
+        reserved.reason === 'exhausted';
       const nextAttemptAt = temporarilyHeld ? decision.retryAt
         : exhausted ? nextMidnight(now) : null;
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
@@ -2150,11 +2169,25 @@ export async function runHeartbeat(input, ports) {
         reason: `resource-${reserved.reason}`,
         nextAttemptAt
       });
+      const resourceBudgetDiagnostics = {
+        scope: 'rusty-internal-daily-action-budget',
+        resourceClass: 'application-policy',
+        actionKind: job.kind,
+        reservationBucket: bucket,
+        parentBucket,
+        reservationReason: reserved.reason ?? 'unknown',
+        limitingBuckets,
+        attributionStatus: limitingBuckets.length ? 'identified' : 'unconfirmed',
+        actionBudget: decision,
+        sharedBudget: parentDecision,
+        resetAt: nextAttemptAt
+      };
       await replaceAndSave(input, ports, job, updated);
       return finish(input, ports, now, nextState, {
         job: updated,
         reason: updated.reason,
-        nextAttemptAt
+        nextAttemptAt,
+        resourceBudgetDiagnostics
       });
     }
     reservation = reserved.reservation;
