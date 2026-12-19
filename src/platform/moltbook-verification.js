@@ -1526,15 +1526,18 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const betweenUnits = source.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
   const exertionCount = (source.match(/exert(?:s|ed|ing)?/gu) ?? []).length;
   const explicitPlus = hasExplicitScalarPlusCue(raw);
+  const hasAndSymbol = /\band\s*[+-]/iu.test(raw);
+  const explicitStandalonePlus = explicitPlus && !hasAndSymbol;
   const attachedAndOperator = /\band\s*([+-])/iu.exec(raw);
   const andHasAttachedOperator = Boolean(attachedAndOperator &&
     !normalizeEvidence(raw.slice(attachedAndOperator.index + attachedAndOperator[0].length))
       .startsWith('theotherclaw'));
   // A bare conjunction is only the Moltbook scalar-addition grammar when it
   // explicitly says "and the other claw" and both claws exert the forces.
-  // OCR punctuation attached to "and" (and+/and-) is ambiguous, not a cue.
+  // A symbol attached to "and" is OCR punctuation only before "the other claw";
+  // attached symbols before a numeric operand remain ambiguous operator cues.
   const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') && !andHasAttachedOperator;
-  if (!explicitPlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
+  if (!explicitStandalonePlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
   const otherClawIndex = otherTokenIndex >= 0
