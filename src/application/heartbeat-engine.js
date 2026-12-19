@@ -2097,6 +2097,7 @@ export async function runHeartbeat(input, ports) {
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
 
+  let sharedCommentReplyBudget = null;
   if (bucket) {
     const sharedBudget = await getSharedCommentReplyBudget(ports.storage, now);
     if (!sharedBudget.ok) {
@@ -2104,6 +2105,7 @@ export async function runHeartbeat(input, ports) {
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
+    sharedCommentReplyBudget = sharedBudget;
     if (sharedBudget.committed >= sharedBudget.limit) {
       const deferred = transitionJob(job, 'deferred', {
         reason: 'shared-comment-reply-daily-limit',
@@ -2136,33 +2138,20 @@ export async function runHeartbeat(input, ports) {
       ? await ports.storage.reserveUsage(bucket, 1, job.id, now)
       : reserveUsage(ports.ledger, bucket, 1, job.id, now);
     if (!reserved.ok) {
-      // Read the durable action-ledger snapshots together when the repository
-      // supports it. This distinguishes the notification-only daily cap from
-      // the shared comment/reply cap without consulting Cloudflare account usage.
-      const parentBucket = ['ordinaryComments', 'notificationReplies'].includes(bucket)
-        ? 'commentReplyAttempts' : null;
-      const budgetSnapshots = typeof ports.storage.getBudgetSnapshots === 'function'
-        ? await ports.storage.getBudgetSnapshots(now) : null;
-      const decision = budgetSnapshots?.[bucket] ??
-        (typeof ports.storage.getBudgetSnapshot === 'function'
-          ? await ports.storage.getBudgetSnapshot(bucket, now)
-          : getBudgetDecision(ports.ledger, bucket, now));
-      const parentDecision = parentBucket
-        ? budgetSnapshots?.[parentBucket] ??
-          (typeof ports.storage.getBudgetSnapshot === 'function'
-            ? await ports.storage.getBudgetSnapshot(parentBucket, now)
-            : getBudgetDecision(ports.ledger, parentBucket, now))
-        : null;
+      // The combined 45/day pre-check already read the shared ledger and
+      // joined-discussion reservations. Reuse that evidence here rather than
+      // spending another production D1 read for diagnostics.
+      const decision = typeof ports.storage.getBudgetSnapshot === 'function'
+        ? await ports.storage.getBudgetSnapshot(bucket, now)
+        : getBudgetDecision(ports.ledger, bucket, now);
+      const parentBucket = 'commentReplyAttempts';
       const limitingBuckets = [
         ...(decision?.status === 'exhausted' ? [bucket] : []),
-        ...(parentBucket && parentDecision?.status === 'exhausted' ? [parentBucket] : [])
+        ...(sharedCommentReplyBudget?.remaining === 0 ? [parentBucket] : [])
       ];
-      const temporaryHold = decision.status === 'temporarily-held' ? decision
-        : parentDecision?.status === 'temporarily-held' ? parentDecision : null;
-      const temporarilyHeld = Boolean(temporaryHold);
-      const exhausted = decision.status === 'exhausted' || parentDecision?.status === 'exhausted' ||
-        reserved.reason === 'exhausted';
-      const nextAttemptAt = temporarilyHeld ? temporaryHold.retryAt
+      const temporarilyHeld = decision.status === 'temporarily-held';
+      const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted';
+      const nextAttemptAt = temporarilyHeld ? decision.retryAt
         : exhausted ? nextMidnight(now) : null;
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
       const base = job.state === 'deferred' && nextState === 'deferred'
@@ -2181,7 +2170,16 @@ export async function runHeartbeat(input, ports) {
         limitingBuckets,
         attributionStatus: limitingBuckets.length ? 'identified' : 'unconfirmed',
         actionBudget: decision,
-        sharedBudget: parentDecision,
+        sharedBudget: sharedCommentReplyBudget ? {
+          status: sharedCommentReplyBudget.remaining === 0 ? 'exhausted' : 'available',
+          committed: sharedCommentReplyBudget.committed,
+          sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
+          joinedDiscussionCommitted: sharedCommentReplyBudget.joinedCommitted ?? null,
+          dailyLimit: sharedCommentReplyBudget.limit,
+          workingLimit: sharedCommentReplyBudget.limit,
+          remaining: sharedCommentReplyBudget.remaining,
+          dayUtc: now.slice(0, 10)
+        } : null,
         resetAt: nextAttemptAt
       };
       await replaceAndSave(input, ports, job, updated);
