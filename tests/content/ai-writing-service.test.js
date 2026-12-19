@@ -2419,7 +2419,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /make the useful point explicit/iu);
+    assert.match(repairPrompt, /make one useful point; make its value explicit/iu);
     assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
     assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
     assert.match(repairPrompt, /Apply .*failed-category lessons/u);
