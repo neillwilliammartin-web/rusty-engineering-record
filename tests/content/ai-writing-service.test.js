@@ -825,11 +825,11 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   }
   assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
   const repairPrompt = prompts[1].messages[0].content;
-  assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
+  assert.ok(repairPrompt.includes('Approved subject: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /choose the length and structure that suit the approved premise/i);
-  assert.match(repairPrompt, /specific comic payoff/i);
+  assert.match(repairPrompt, /Keep the approved premise and a concrete detail/i);
+  assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
+  assert.match(repairPrompt, /comic payoff specific to the premise/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
   assert.match(repairPrompt, /Target 8\/10/i);
   assert.match(repairPrompt, /Target 8\/10/i);
