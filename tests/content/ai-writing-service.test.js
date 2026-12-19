@@ -1847,7 +1847,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question, with a clear first-person stance and contrast/i);
+  assert.match(inputs[1].messages[0].content, /Use one exact thread detail, a first-person stance, clear contrast and a useful consequence or pointed question; add a new consequence or counterpoint when it helps/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs; finish with terminal punctuation/u);
