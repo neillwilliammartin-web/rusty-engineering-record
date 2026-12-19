@@ -132,7 +132,7 @@ test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning 
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
-  assert.equal(captured.input.max_tokens, 400);
+  assert.equal(captured.input.max_tokens, 256);
   assert.equal(captured.input.reasoning_effort, 'low');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
 });
@@ -143,7 +143,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 400);
+    assert.equal(input.max_completion_tokens, 256);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -475,7 +475,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 400,
+    outputTokenLimit: 256,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -978,7 +978,7 @@ test('comment drafts use an adaptive response brief and the shared full output a
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_completion_tokens, 400);
+  assert.equal(request.max_completion_tokens, 256);
   assert.match(request.messages[0].content, /Choose response length and structure from the exact comment/i);
   assert.match(request.messages[0].content, /technical explanation, proper argument or story/i);
   assert.doesNotMatch(request.messages[0].content, /8–18 words|25 words|one complete, punchy sentence/i);
@@ -1033,7 +1033,7 @@ test('notification replies can use multiple sentences when the subject needs a p
     maxInputChars: 1_800
   });
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].max_completion_tokens, 400);
+  assert.equal(requests[0].max_completion_tokens, 256);
   assert.match(requests[0].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs/i);
   assert.doesNotMatch(requests[0].messages[0].content, /8–18|4–25|25 words|one complete sentence/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
@@ -1183,7 +1183,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /direct reply.*Rusty’s dry Cockney London voice/i
+      ? /direct notification reply.*Rusty’s dry Cockney London voice/i
       : /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
@@ -1750,7 +1750,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_completion_tokens, 400);
+  assert.equal(inputs[1].max_completion_tokens, 256);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
