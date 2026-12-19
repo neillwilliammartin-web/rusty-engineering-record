@@ -126,10 +126,10 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
 const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
-// Gemma 4 26B is Rusty's default writing brain and first-pass model for
-// scheduled posts and initial discussions. GLM remains the routine-reply and
-// independent editorial-critic lane; GPT-OSS remains a dedicated verification
-// solver. Every model is budgeted against its own measured reservation below.
+// Gemma 4 26B is Rusty's default writing brain and first Challenge Check solver.
+// GLM provides the independent second parse and bounded alternate-provider fallback.
+// GPT-OSS is not selected for live writing or Challenge Check work; historical usage
+// remains accounted by the durable ledger.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
@@ -141,12 +141,12 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
-  verificationReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationSolver: '@cf/openai/gpt-oss-20b',
-  verificationFallbackReader: '@cf/google/gemma-4-26b-a4b-it',
-  verificationFallbackSolver: '@cf/zai-org/glm-4.7-flash',
+  verificationReader: '@cf/zai-org/glm-4.7-flash',
+  verificationSolver: '@cf/google/gemma-4-26b-a4b-it',
+  verificationFallbackReader: '@cf/zai-org/glm-4.7-flash',
+  verificationFallbackSolver: '@cf/google/gemma-4-26b-a4b-it',
   // Compatibility alias follows the preferred primary solver.
-  verification: '@cf/openai/gpt-oss-20b',
+  verification: '@cf/google/gemma-4-26b-a4b-it',
   researchRecommendations: '@cf/zai-org/glm-4.7-flash',
   researchScouts: '@cf/zai-org/glm-4.7-flash',
   researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
