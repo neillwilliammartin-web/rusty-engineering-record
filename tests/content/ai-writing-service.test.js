@@ -475,7 +475,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 128,
+    outputTokenLimit: 256,
     reason: 'exhausted',
     providerInvoked: false
   });
