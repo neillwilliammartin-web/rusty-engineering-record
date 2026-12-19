@@ -165,7 +165,7 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
 test('editorial rubric keeps the category floor and uses 7 as the acceptance minimum', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
   assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 7);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
   const strong = scoreMoltbookEditorialDraft(
