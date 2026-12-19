@@ -57,8 +57,7 @@ const TASK_PROFILES = Object.freeze({
       'community-safety', 'originality-learning'
     ]),
     rules: Object.freeze([
-      "Answer the notification's exact point.",
-      'Keep comebacks sharp, proportionate and safe.'
+      'Reply directly; keep comebacks sharp and fair.'
     ])
   }),
   recommendation: Object.freeze({
