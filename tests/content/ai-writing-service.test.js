@@ -214,7 +214,7 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
-test('initial discussion first pass is source-grounded and independently critic-reviewed under the 8/10 gate', async () => {
+test('initial discussion first pass uses the writer, independent critic and one-repair ceiling', async () => {
   const repo = repository();
   const prompts = [];
   const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
