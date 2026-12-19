@@ -1174,7 +1174,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i
+      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
       : /Obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
@@ -1842,7 +1842,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
-  assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
+  assert.match(inputs[0].messages[0].content, /direct notification reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i);
