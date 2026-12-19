@@ -3862,3 +3862,31 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   assert.equal(h.platform.writes.some(action => action.id === notification.id), true);
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
 });
+
+test('parent comment-reply temporary hold is attributed from the existing shared snapshot', async () => {
+  const { setTemporaryBudgetHold } = await import('../../src/domain/resource-ledger.js');
+  const now = '2026-12-19T20:15:00.000Z';
+  const retryAt = '2026-12-19T20:30:00.000Z';
+  const h = createHarness({ now });
+  setTemporaryBudgetHold(h.ledger, 'commentReplyAttempts', retryAt, 'parent-storage-contention');
+
+  const notification = job('notification-under-parent-temporary-hold', 'notification-reply', 3, now);
+  const result = await engine.runHeartbeat({
+    runId: 'parent-comment-budget-temporary-hold',
+    logicalHeartbeatId: 'parent-comment-budget-temporary-hold-hb',
+    leaseMs: 60_000,
+    jobs: [notification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'resource-temporarily-held');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.status, 'temporarily-held');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
+  assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(h.platform.writes.length, 0);
+});
