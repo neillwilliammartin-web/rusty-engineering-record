@@ -152,7 +152,13 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const recentHistory = Array.isArray(sourceBrief.recentHistory) ? sourceBrief.recentHistory
       : Array.isArray(input.recentHistory) ? input.recentHistory : [];
     const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
-    const sourceInstruction = typeof sourceBrief.instruction === 'string' ? sourceBrief.instruction.trim() : '';
+    const sourceInstruction = typeof sourceBrief.instruction === 'string'
+      ? sourceBrief.instruction.trim()
+        .replace(/write (?:one|a single) complete sentence/giu, 'write a complete response')
+        .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
+        .replace(/(?:no more than|maximum of)\\s*\\d+\\s*words/giu, '')
+        .replace(/\\b(?:8[–-]18|4[–-]25)\\s*words?\\b/giu, '')
+      : '';
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
@@ -162,7 +168,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: input.maxOutputTokens ?? 512,
+      maxOutputTokens: Math.max(512, input.maxOutputTokens ?? 512),
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
@@ -172,8 +178,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
         recentHistory,
         recentStyleGuard,
-        maxWords: sourceBrief.maxWords ?? 500,
-        preferredWords: sourceBrief.preferredWords ?? 'length determined by the subject',
+        maxWords: 500,
+        preferredWords: 'length determined by the subject',
         instruction: [
           defaultInstruction,
           sourceInstruction,
