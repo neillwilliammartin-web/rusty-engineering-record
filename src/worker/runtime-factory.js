@@ -48,7 +48,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
   'editorial-wit-and-edge-below-minimum': 'Use the approved joke mechanism where humour fits: a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement; otherwise use a clear grounded challenge.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
-  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 8/10, without padding or breaking the one-sentence limit.',
+  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 8/10; choose the length and structure the subject needs without padding or truncation.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
