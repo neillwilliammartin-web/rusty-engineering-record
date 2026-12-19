@@ -158,6 +158,9 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       .replace(/(?:no more than|maximum of)\s*\d+\s*words/giu, '')
       .replace(/\b\d+\s*[–-]\s*\d+\s*words?\b/giu, '');
     const sourceInstruction = removeLegacyLengthRules(sourceBrief.instruction);
+    const sourceFeedbackRules = Array.isArray(sourceBrief.writingFeedbackRules)
+      ? sourceBrief.writingFeedbackRules.map(removeLegacyLengthRules).filter(Boolean).slice(0, 4)
+      : [];
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
@@ -175,6 +178,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         voice: sourceBrief.voice ?? moltbookWritingPlaybook.voice,
         evidence: sourceBrief.evidence ?? moltbookWritingPlaybook.evidence,
         rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules.map(removeLegacyLengthRules).filter(Boolean) : [])],
+        writingFeedbackRules: sourceFeedbackRules,
+        maxSentences: null,
         recentHistory,
         recentStyleGuard,
         maxWords: 500,
