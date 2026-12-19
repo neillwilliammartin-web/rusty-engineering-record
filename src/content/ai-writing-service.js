@@ -1061,14 +1061,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
-    const baseCommentOutputLimit = 64;
-    const repairedCommentOutputLimit = 64;
-    const repairedCommunityCommentOutputLimit = 64;
-    const outputTokenLimit = kind === 'comment'
-      ? Math.min(repairAttempt > 0 && purpose === 'community-comment-repair'
-        ? repairedCommunityCommentOutputLimit
-        : repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
-      : requestedLimit;
+    const outputTokenLimit = requestedLimit;
     const recentTextsForQuality = ['comment', 'post'].includes(kind) && Array.isArray(writingBrief?.recentHistory)
       ? selectRecentWritingHistory(writingBrief.recentHistory, 40).map(item => briefText(item?.text, 120)).filter(Boolean)
       : [];
@@ -1440,10 +1433,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const commentLengthGuidance = compactNotificationPrompt
       ? ''
       : compactCommunityRepairPrompt
-        ? 'For this one controlled repair, write one complete original sentence of 8–18 words, never over 25, with terminal punctuation.'
+        ? 'For this controlled repair, preserve the amount of detail the point needs; use complete sentences and finish with punctuation.'
         : compactDiscussionPrompt
           ? 'Write one complete 8–18-word sentence, max 25 words, with punctuation. '
-          : 'Write exactly one complete 8–18-word sentence, never more than 25 words. No multi-sentence exception, padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
+          : 'Choose the length and sentence count the subject needs. A sharp one-liner is fine for a simple point; use several sentences when a proper explanation, argument or story needs room. No padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
     const briefLimit = inputLimit;
     const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
     const compactItem = value => {
