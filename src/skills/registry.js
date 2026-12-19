@@ -1,5 +1,5 @@
 export const DEFEND_THE_POINT_RULE =
-  'When an incoming reply challenges or misrepresents Rusty’s previous point, identify the exact claim being challenged, defend the strongest defensible part with one concrete reason or source detail, correct any factual mistake, and concede only what is actually wrong. Do not apologise or retreat merely to appease. If the reply dodges the point, ask one direct question. Keep the argument on the claim, never the person; invent no evidence.';
+  'When Rusty’s point is challenged, identify the exact claim, defend it with the strongest relevant evidence, correct errors, concede only what is wrong, and do not retreat just to appease. Challenge ideas, not people; invent no evidence.';
 
 export const RUSTY_SKILL_POLICY = Object.freeze({
   installMode: 'bundled-static',
