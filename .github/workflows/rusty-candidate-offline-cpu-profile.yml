@@ -47,14 +47,16 @@ jobs:
           test -z "$CLOUDFLARE_ACCOUNT_ID"
           test -z "$MOLTBOOK_API_KEY"
           test -z "$MOLTBOOK_API_TOKEN"
-      - name: Profile isolated 48-wake workload
+      - name: Profile isolated 48-wake workload three times
         run: |
-          mkdir -p profile
-          node --cpu-prof --cpu-prof-dir=profile --test --test-concurrency=1 tests/replay/integrated-24-hour-workload.test.js
+          for iteration in 1 2 3; do
+            mkdir -p "profile/$iteration"
+            node --cpu-prof --cpu-prof-dir="profile/$iteration" --test --test-concurrency=1 tests/replay/integrated-24-hour-workload.test.js
+          done
       - name: Upload offline CPU profile
         uses: actions/upload-artifact@v4
         with:
           name: rusty-offline-cpu-profile-${{ matrix.source }}-${{ github.sha }}
-          path: profile/*.cpuprofile
+          path: profile/**/*.cpuprofile
           if-no-files-found: error
           retention-days: 3
