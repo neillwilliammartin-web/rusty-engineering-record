@@ -397,10 +397,14 @@ export function buildHeartbeatReport({
     !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
-  const sumResearchProfileDetail = key => researchProfileEvents.reduce((total, event) => {
-    const value = Number(event.details?.[key] ?? event.details?.summary?.[key] ?? 0);
-    return total + (Number.isFinite(value) && value > 0 ? value : 0);
-  }, 0);
+  const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
+    const values = researchProfileEvents.map(event => {
+      const raw = event.details?.[key] ?? event.details?.summary?.[key];
+      return raw === undefined || raw === null || !Number.isFinite(Number(raw)) ? null : Number(raw);
+    });
+    if (missingAsNull && values.some(value => value === null)) return null;
+    return values.reduce((total, value) => total + (value !== null && value > 0 ? value : 0), 0);
+  };
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
@@ -446,9 +450,9 @@ export function buildHeartbeatReport({
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
     notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected/iu.test(event.description ?? '')),
     initialCommentsDraftFailures: sumResearchProfileDetail('initialCommentsDraftFailures'),
-    initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted'),
-    initialCommentsFirstPassFailures: sumResearchProfileDetail('initialCommentsFirstPassFailures'),
-    initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted'),
+    initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }),
+    initialCommentsFirstPassFailures: sumResearchProfileDetail('initialCommentsFirstPassFailures', { missingAsNull: true }),
+    initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted', { missingAsNull: true }),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
     notificationWarnings: Math.max(
@@ -465,7 +469,10 @@ export function buildHeartbeatReport({
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
-  const firstPassAttempts = counts.initialCommentsFirstPassAccepted + counts.initialCommentsFirstPassFailures;
+  const firstPassMetricsAvailable = counts.initialCommentsFirstPassAccepted !== null &&
+    counts.initialCommentsFirstPassFailures !== null;
+  const firstPassAttempts = firstPassMetricsAvailable
+    ? counts.initialCommentsFirstPassAccepted + counts.initialCommentsFirstPassFailures : null;
   counts.initialCommentsFirstPassAcceptancePercent = firstPassAttempts > 0
     ? Math.round((counts.initialCommentsFirstPassAccepted / firstPassAttempts) * 1000) / 10 : null;
   const descriptions = normalizedEvents
@@ -570,9 +577,9 @@ export function buildHeartbeatReport({
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
           initialCommentsDraftFailures: event.details?.initialCommentsDraftFailures ?? summary.initialCommentsDraftFailures ?? 0,
-          initialCommentsFirstPassAccepted: event.details?.initialCommentsFirstPassAccepted ?? summary.initialCommentsFirstPassAccepted ?? 0,
-          initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? 0,
-          initialCommentsRepairedAccepted: event.details?.initialCommentsRepairedAccepted ?? summary.initialCommentsRepairedAccepted ?? 0,
+          initialCommentsFirstPassAccepted: event.details?.initialCommentsFirstPassAccepted ?? summary.initialCommentsFirstPassAccepted ?? null,
+          initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? null,
+          initialCommentsRepairedAccepted: event.details?.initialCommentsRepairedAccepted ?? summary.initialCommentsRepairedAccepted ?? null,
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
           followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
           followPlanning: (event.details?.followPlanning ?? summary.followPlanning) &&
@@ -710,7 +717,8 @@ export function formatHeartbeatReport(report) {
   lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No additional notes.']));
   lines.push('', 'RECORDED COUNTS');
   for (const [label, value] of Object.entries(report.counts ?? {})) {
-    lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${value}`);
+    const displayValue = value === null || value === undefined ? 'not available' : value;
+    lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${displayValue}`);
   }
   lines.push('', 'DAILY ALLOWANCE');
   const allowanceEntries = Object.entries(report.resourceUsage ?? {}).filter(([name]) => name !== 'aiUsage');
