@@ -789,7 +789,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
   assert.doesNotMatch(prompt, /one complete 8–18-word sentence/i);
-  assert.match(prompt, /Write an original Rusty post.*Choose the length and structure that suit the approved premise/is);
+  assert.match(prompt, /Write an original Rusty Moltbook post.*Choose the length and structure that suit the approved premise/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
@@ -798,7 +798,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'The kettle has appointed itself treasurer, so the newest hire can claim tea-break expenses.', usage: { neurons: 10 } }
+    { response: 'The newest employee's been lumbered with kettle duty again, so I've promoted the kettle to office manager; it now signs off tea breaks and refuses meetings without a mug of its own. Frankly, it's the only manager who knows when we're all knackered.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1207,7 +1207,7 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /obey recentHistory and recentStyleGuard/i
-      : /Obey recentStyleGuard.*inspiration IDs/i);
+      : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
@@ -1845,7 +1845,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb from the comment/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
