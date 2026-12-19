@@ -20,8 +20,8 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
 });
 
 export const POST_FORMAT_RULES = Object.freeze({
-  minimumWords: 8,
-  preferredMinimumWords: 20,
+  minimumWords: 2,
+  preferredMinimumWords: null,
   maximumWords: 6_000,
   minimumSentences: 1,
   maximumSentences: 50
@@ -315,11 +315,10 @@ export function scoreMoltbookEditorialDraft(text, {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: hasComicTurn || (hasClearStance && (hasContrast || seedOverlap >= 0.12))
-      ? 2 : hasClearStance && hasCompleteSentences && wordCount >= 8 ? 1.5
-        : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+      ? 2 : hasClearStance && hasCompleteSentences ? 1.5
+        : (hasCompleteSentences && (kind === 'post' || (shortReply ? wordCount >= 4 : clean.length >= 80))) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: kind === 'post'
-      ? (hasComicTurn && concrete >= 3 ? 2 : hasCompleteSentences &&
-        ((wordCount >= POST_FORMAT_RULES.preferredMinimumWords && concrete >= 2) || wordCount >= POST_FORMAT_RULES.minimumWords) ? 1 : 0)
+      ? (hasComicTurn && concrete >= 3 ? 2 : hasCompleteSentences && concrete >= 2 ? 1 : 0)
       : READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
