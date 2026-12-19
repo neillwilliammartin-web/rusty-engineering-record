@@ -1174,7 +1174,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
+      ? /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i
       : /Obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
@@ -1782,8 +1782,8 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 400);
-  assert.equal(inputs[1].max_completion_tokens, 400);
+  assert.equal(inputs[0].max_completion_tokens, 256);
+  assert.equal(inputs[1].max_completion_tokens, 256);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
@@ -1845,7 +1845,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a new consequence, counterpoint or pointed question, with a clear first-person stance and contrast/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -2114,8 +2114,8 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 400);
-  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 400);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 256);
+  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 256);
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
