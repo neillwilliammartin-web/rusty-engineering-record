@@ -846,7 +846,7 @@ export function createMoltbookNotificationSynchronizer({
         try {
           const [history, research] = await Promise.all([
             researchRepository.listResearchRecords({ kind: 'creative-use', limit: 40 }),
-            researchRepository.listResearchRecords({ limit: 28 })
+            researchRepository.listResearchRecords({ kind: 'rss-item', limit: 12 })
           ]);
           const context = buildInspirationContext({
             now: checkedAt,
