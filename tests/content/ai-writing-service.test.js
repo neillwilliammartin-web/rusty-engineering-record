@@ -1041,6 +1041,36 @@ test('notification replies can use multiple sentences when the subject needs a p
 });
 
 
+test('notification replies load the selected defence skill within the reserved prompt budget', async () => {
+  const repo = repository();
+  const requests = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      requests.push(input);
+      return { response: "That’s not what I said, mate; I said the figures show a delay, not that every driver is careless. If you’ve got a better measure, put it on the table and I’ll have a look.", usage: { neurons: 12 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: false
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'Someone challenges Rusty’s earlier point',
+    context: 'Rusty said the figures show a delay; the reply says he blamed every driver.',
+    sourceText: 'You said every driver is careless, which is not what the figures show.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    writingBrief: { skills: ['rusty-voice', 'conversation-defence', 'conversation-continuity'] }
+  });
+  assert.equal(requests.length, 1);
+  const prompt = requests[0].messages[0].content;
+  assert.match(prompt, /identify the exact claim being challenged/i);
+  assert.match(prompt, /concede only what is actually wrong/i);
+  assert.match(prompt, /conversation-defence/);
+  assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
+    'skill guidance must stay inside the existing free-tier prompt reservation');
+  assert.equal(result.accepted, true, JSON.stringify(result));
+});
+
 test('notification repair gives explicit first-person and contrast cues after a low-edge draft', async () => {
   const repo = repository();
   const prompts = [];
