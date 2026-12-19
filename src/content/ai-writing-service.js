@@ -1792,6 +1792,27 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactScheduledPostPrompt: true
       });
     }
+    if (compactNotificationPrompt && inputLimit <= 1_280) {
+      const guard = compactBrief.recentStyleGuard;
+      compactBrief = {
+        kind: 'comment',
+        instruction: briefText(compactBrief.instruction, 140),
+        rules: briefStrings(compactBrief.rules, 3, 48),
+        writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, 2, 70),
+        ...(guard ? { recentStyleGuard: {
+          window: guard.window,
+          avoidTerms: briefStrings(guard.avoidTerms, 2, 12),
+          avoidFrames: briefStrings(guard.avoidFrames, 3, 18),
+          avoidOpenings: briefStrings(guard.avoidOpenings, 1, 18),
+          avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 1, 24)
+        } } : {}),
+        recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(compactBrief.recentHistory, 1).map(item => ({
+          text: briefText(item?.text, 36),
+          category: briefText(item?.category ?? item?.topicKey, 12),
+          jokeMechanism: briefText(item?.jokeMechanism, 12)
+        }))
+      };
+    }
     const standardSystemPrompt = kind === 'recommendation'
       ? stageOnly
         ? `Perform one bounded private research-council stage. Stage role: ${purpose}. ${purpose === 'research-scout'
