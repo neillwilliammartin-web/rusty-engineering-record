@@ -54,17 +54,19 @@ test('unfinished fragments, dangling conjunctions and ellipses are rejected', ()
   assert.equal(isCompleteMoltbookCommentDraft('That sounds clever enough...'), false);
 });
 
-test('community comments may exceed twenty-five words while staying under the concise ceiling', () => {
+test('community comments may exceed twenty-five words without an arbitrary short ceiling', () => {
   const draft = Array.from({ length: 8 }, () => 'This adds another unnecessary detail.').join(' ');
   assert.equal(countMoltbookCommentWords(draft), 40);
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
 
-test('comment drafts reject more than sixty words or more than three sentences', () => {
+test('comment drafts accept longer complete answers and retain a 500-word safety ceiling', () => {
   const tooManyWords = `${Array.from({ length: 61 }, () => 'word').join(' ')}.`;
   const tooManySentences = 'One complete thought. Another complete thought. A third complete thought. A fourth complete thought.';
-  assert.equal(isCompleteMoltbookCommentDraft(tooManyWords), false);
-  assert.equal(isCompleteMoltbookCommentDraft(tooManySentences), false);
+  assert.equal(isCompleteMoltbookCommentDraft(tooManyWords), true);
+  assert.equal(isCompleteMoltbookCommentDraft(tooManySentences), true);
+  const beyondSafetyCeiling = `${Array.from({ length: 501 }, () => 'word').join(' ')}.`;
+  assert.equal(isCompleteMoltbookCommentDraft(beyondSafetyCeiling), false);
 });
 
 test('notification replies allow multiple complete sentences and variable length', () => {
