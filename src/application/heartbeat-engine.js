@@ -1755,8 +1755,9 @@ export async function runHeartbeat(input, ports) {
           /^[a-z0-9._-]{1,60}$/iu.test(generated.aiWriting.provider)
           ? generated.aiWriting.provider : null;
         await ports.storage.recordHeartbeatEvent({
-          id: input.runId + ':scheduled-post-draft:' + job.id + ':' +
-            Math.max(1, Number(job.payload?.postDraftAttemptCount ?? 0) + 1),
+          id: input.runId + ':scheduled-post-draft:' + job.id + ':q' +
+            Math.max(1, Number(job.payload?.postDraftAttemptCount ?? 0) + 1) + ':t' +
+            Math.max(0, Number(job.payload?.postDraftTechnicalRetryCount ?? 0)),
           heartbeatId: input.logicalHeartbeatId,
           at: now,
           type: 'scheduled-post-draft-attempt',
