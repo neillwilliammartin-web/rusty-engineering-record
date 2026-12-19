@@ -6,7 +6,7 @@ import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.j
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
-export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
+export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 512;
 const COMMENT_REWRITE_LIMIT = 1;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
 export const DEFAULT_AI_RUN_TIMEOUT_MS = 45_000;
@@ -1061,9 +1061,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : Math.min(512, maxOutputTokens);
-    const baseCommentOutputLimit = 128;
-    const repairedCommentOutputLimit = 128;
-    const repairedCommunityCommentOutputLimit = 128;
+    const baseCommentOutputLimit = 512;
+    const repairedCommentOutputLimit = 512;
+    const repairedCommunityCommentOutputLimit = 512;
     const compactDiscussionOutputLimit = 64;
     const outputTokenLimit = kind === 'comment'
       ? Math.min(compactDiscussionPrompt ? compactDiscussionOutputLimit
