@@ -405,6 +405,20 @@ export function buildHeartbeatReport({
     if (missingAsNull && values.some(value => value === null)) return null;
     return values.reduce((total, value) => total + (value !== null && value > 0 ? value : 0), 0);
   };
+  const sumResearchProfileMap = (key) => {
+    const totals = {};
+    for (const event of researchProfileEvents) {
+      const raw = event.details?.[key] ?? event.details?.summary?.[key];
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      for (const [label, value] of Object.entries(raw)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,79}$/iu.test(label)) continue;
+        const count = Number(value);
+        if (!Number.isFinite(count) || count <= 0) continue;
+        totals[label] = (totals[label] ?? 0) + count;
+      }
+    }
+    return totals;
+  };
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
@@ -453,6 +467,8 @@ export function buildHeartbeatReport({
     initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }),
     initialCommentsFirstPassFailures: sumResearchProfileDetail('initialCommentsFirstPassFailures', { missingAsNull: true }),
     initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted', { missingAsNull: true }),
+    initialCommentDraftFailureReasons: sumResearchProfileMap('initialCommentDraftFailureReasons'),
+    initialCommentDraftQaFailures: sumResearchProfileMap('initialCommentDraftQaFailures'),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
     notificationWarnings: Math.max(
@@ -487,6 +503,12 @@ export function buildHeartbeatReport({
   if (counts.initialCommentsFirstPassFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsFirstPassFailures} of ${firstPassAttempts} initial discussion draft(s) needed a repair or failed on the first pass; ${counts.initialCommentsRepairedAccepted} were accepted after repair.`);
   }
+  const failureReasonSummary = Object.entries(counts.initialCommentDraftFailureReasons)
+    .map(([reason, count]) => `${reason} ${count}`).join(', ');
+  if (failureReasonSummary) cleanProblems.push(`Initial discussion draft failure reasons: ${failureReasonSummary}.`);
+  const qaFailureSummary = Object.entries(counts.initialCommentDraftQaFailures)
+    .map(([reason, count]) => `${reason} ${count}`).join(', ');
+  if (qaFailureSummary) cleanProblems.push(`Initial discussion QA checks failed: ${qaFailureSummary}.`);
   if (counts.heldItems > 0) {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
@@ -580,6 +602,8 @@ export function buildHeartbeatReport({
           initialCommentsFirstPassAccepted: event.details?.initialCommentsFirstPassAccepted ?? summary.initialCommentsFirstPassAccepted ?? null,
           initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? null,
           initialCommentsRepairedAccepted: event.details?.initialCommentsRepairedAccepted ?? summary.initialCommentsRepairedAccepted ?? null,
+          initialCommentDraftFailureReasons: event.details?.initialCommentDraftFailureReasons ?? summary.initialCommentDraftFailureReasons ?? {},
+          initialCommentDraftQaFailures: event.details?.initialCommentDraftQaFailures ?? summary.initialCommentDraftQaFailures ?? {},
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
           followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
           followPlanning: (event.details?.followPlanning ?? summary.followPlanning) &&
