@@ -1097,7 +1097,7 @@ test('notification repair gives explicit first-person and contrast cues after a 
       calls += 1;
       return {
         response: calls === 1
-          ? 'The pointer store should be updated after the database transaction to avoid stale state.'
+          ? 'Thanks for sharing.'
           : 'I reckon a stale pointer is still a liability; who checks the effect before trusting the cache?',
         usage: { neurons: 12 }
       };
@@ -1896,7 +1896,7 @@ test('notification replies repair one output-limited response within the same bo
     sourceText: 'The notification comment asks whether the warning after the repair means the service is safe to use.',
     maxInputChars: 1_280, compactPrompt: true
   });
-  assert.equal(result.accepted, true);
+  assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
