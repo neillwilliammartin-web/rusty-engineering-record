@@ -209,9 +209,9 @@ jobs:
                   raise SystemExit(f"Production release trigger is missing required path rule '{required_path}'.")
           if any(item.startswith(".github/workflows/") for item in release_paths):
               raise SystemExit("Workflow-only changes must not trigger a live Worker deployment.")
+          release_job = release_workflow["jobs"]["validate-and-deploy"]
           if release_job.get("environment") != "production":
               raise SystemExit("Production release must retain the protected production environment.")
-          release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
           for required_gate in ["github.event_name == 'push'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
               if required_gate not in release_condition:
