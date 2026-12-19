@@ -39,7 +39,7 @@ test('legacy writing lessons are injected, including thread grounding, natural v
   for (const phrase of [
     'actual parent discussion',
     'worthwhile observation',
-    '8–18 words',
+    'Choose the length and structure the subject deserves',
     'never force a joke',
     'stock openings',
     'authentic, natural Cockney/London phrasing',
