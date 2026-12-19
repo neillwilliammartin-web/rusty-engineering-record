@@ -162,9 +162,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
-      // A one-sentence reply does not need a 12k-character prompt. Keep enough
-      // room for the parent comment, recent context and a small research cue
-      // without exhausting the dedicated free-tier notification budget.
+      // Keep the parent comment and relevant context while leaving bounded output
+      // room for a substantive reply inside the dedicated free-tier budget.
       maxInputChars: input.maxInputChars ?? 1_800,
       maxOutputTokens: input.maxOutputTokens ?? 256,
       writingBrief: Object.freeze({
