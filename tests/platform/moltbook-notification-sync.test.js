@@ -305,7 +305,7 @@ test('failed retry-marker persistence keeps the previous post cursor so the fail
   assert.deepEqual(visited, ['post-one', 'post-one']);
 });
 
-test('explicit reaction notifications are recorded and retired without creating public replies', async () => {
+test('unconfirmed reaction and follower event types remain held without public replies', async () => {
   const repository = makeRepository();
   let commentReads = 0;
   let draftCalls = 0;
@@ -315,64 +315,40 @@ test('explicit reaction notifications are recorded and retired without creating 
     clock: { now: () => '2026-12-19T16:15:00.000Z' },
     readClient: {
       async getNotifications() {
-        return { notifications: [{
-          id: 'reaction-event-1',
-          type: 'upvote',
-          post_id: 'rusty-post-1',
-          comment_id: 'other-comment-1',
-          created_at: '2026-12-19T16:14:00.000Z'
-        }] };
+        return { notifications: [
+          {
+            id: 'unconfirmed-upvote-event',
+            type: 'upvote',
+            post_id: 'rusty-post-1',
+            created_at: '2026-12-19T16:14:00.000Z'
+          },
+          {
+            id: 'unconfirmed-follower-event',
+            type: 'new_follower',
+            created_at: '2026-12-19T16:14:30.000Z'
+          }
+        ] };
       },
       async getPostComments() {
         commentReads += 1;
-        throw new Error('A reaction must not be mistaken for a comment needing a reply');
+        throw new Error('Unconfirmed event types must not trigger comment scans');
       }
     },
     async draftReply() {
       draftCalls += 1;
-      throw new Error('A reaction must never create a reply draft');
+      throw new Error('Unconfirmed event types must not trigger reply drafts');
     }
   });
 
   const result = await sync.sync();
-  const saved = await repository.getNotification('moltbook-inbox-notification:reaction-event-1');
-  assert.equal(result.noReplyNotificationsSeen, 1);
-  assert.equal(result.noReplyNotificationsRetired, 1);
-  assert.deepEqual(result.notificationsRetiredByCategory, { reaction: 1 });
+  assert.equal(result.unclassifiedNotificationsHeld, 2);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(result.noReplyNotificationsRetired, 0);
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(commentReads, 0);
   assert.equal(draftCalls, 0);
-  assert.equal(saved.state, 'retired');
-  assert.equal(saved.retirementReason, 'no-reply-needed-reaction');
-  assert.equal((await repository.listPendingNotifications()).length, 0);
-});
-
-test('re-reading a retired reaction is idempotent and does not create another retirement', async () => {
-  const repository = makeRepository();
-  const sync = createMoltbookNotificationSynchronizer({
-    repository,
-    agentName: 'Rusty',
-    clock: { now: () => '2026-12-19T16:15:00.000Z' },
-    readClient: {
-      async getNotifications() {
-        return { notifications: [{
-          id: 'reaction-event-repeat',
-          type: 'reaction',
-          post_id: 'rusty-post-repeat',
-          created_at: '2026-12-19T16:14:00.000Z'
-        }] };
-      },
-      async getPostComments() { throw new Error('No comment scan is needed for a reaction'); }
-    },
-    async draftReply() { throw new Error('No reply is needed for a reaction'); }
-  });
-
-  const first = await sync.sync();
-  const second = await sync.sync();
-  assert.equal(first.noReplyNotificationsRetired, 1);
-  assert.equal(second.noReplyNotificationsRetired, 0);
-  assert.equal(second.notificationRetirementFailures, 0);
-  assert.equal(repository.notifications.size, 1);
+  assert.equal(await repository.getNotification('moltbook-inbox-notification:unconfirmed-upvote-event'), null);
+  assert.equal(await repository.getNotification('moltbook-inbox-notification:unconfirmed-follower-event'), null);
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
