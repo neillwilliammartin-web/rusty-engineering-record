@@ -70,7 +70,9 @@ test('query uses the dedicated exact scheduled-invocation dataset and narrow fil
   assert.match(query, /scriptName: "rusty-moltbook-live"/u);
   assert.match(query, /cron: "15,45 \* \* \* \*"/u);
   assert.match(query, /environmentName: "production"/u);
-  assert.match(query, /scheduledDatetime_geq/u);
+  assert.match(query, /datetime_geq/u);
+  assert.match(query, /datetime_leq/u);
+  assert.doesNotMatch(query, /scheduledDatetime_geq|scheduledDatetime_leq/u);
   assert.doesNotMatch(query, /telemetry\/query|workersInvocationsAdaptive/u);
 });
 
