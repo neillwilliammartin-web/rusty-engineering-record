@@ -361,6 +361,35 @@ test('summary makes repeated CPU overruns an urgent alert', () => {
   assert.match(summary, /Consecutive over-limit wakes: 2/u);
 });
 
+test('summary distinguishes a recovered analytics row from a missed wake', () => {
+  const slot = '2026-12-17T22:45:00.000Z';
+  const summary = formatSummary({
+    ok: true,
+    status: 'passed-with-warnings',
+    checkedAt: new Date(NOW).toISOString(),
+    message: 'The delayed read recovered a scheduled wake.',
+    checks: [],
+    warnings: [{
+      ...WATCHDOG_ERRORS.ANALYTICS_LAG_RECOVERED,
+      slot
+    }],
+    errors: [],
+    recheck: {
+      attempted: true,
+      status: 'recovered',
+      delayMs: 10_000,
+      initialMissingSlots: [slot],
+      recoveredSlots: [slot],
+      stillMissingSlots: []
+    }
+  });
+
+  assert.match(summary, /Delayed analytics confirmation/u);
+  assert.match(summary, /delayed analytics evidence, not a missed wake/u);
+  assert.match(summary, /Wait before confirmation read: 10000 ms/u);
+  assert.match(summary, /Recovered slot: 2026-12-17T22:45:00.000Z/u);
+});
+
 test('summary explains that a successful Cron wake does not prove internal heartbeat completion', () => {
   const summary = formatSummary({
     ok: false,
