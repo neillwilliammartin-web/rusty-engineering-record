@@ -427,6 +427,20 @@ export function formatSummary(report) {
     ''
   ].filter(Boolean);
 
+  if (report.recheck?.attempted) {
+    lines.push('## Delayed analytics confirmation');
+    lines.push(report.recheck.status === 'recovered'
+      ? 'The first Cloudflare read omitted one or more wakes; the delayed read found them. This was delayed analytics evidence, not a missed wake.'
+      : report.recheck.status === 'still-missing'
+        ? 'One or more wake records were still absent from the second read. This is missing analytics evidence, not proof that Rusty failed to wake.'
+        : 'The second Cloudflare read was unavailable, so the watchdog cannot confirm whether the missing row has appeared.');
+    lines.push(`- Wait before confirmation read: ${report.recheck.delayMs} ms.`);
+    for (const slot of report.recheck.recoveredSlots ?? []) lines.push(`- Recovered slot: ${slot}`);
+    for (const slot of report.recheck.stillMissingSlots ?? []) lines.push(`- Still absent after recheck: ${slot}`);
+    if (report.recheck.detail) lines.push(`- Confirmation read detail: ${report.recheck.detail}`);
+    lines.push('');
+  }
+
   if (report.checks?.length) {
     lines.push('| Expected UTC slot | Result | Event time | Invocation | CPU time | Free CPU allowance |');
     lines.push('|---|---|---|---|---:|---:|');
