@@ -674,7 +674,7 @@ test('notification reply text without AI-writing proof is held and never queued'
 });
 
 
-test('an overlong queued notification draft is held and replaced with one short Rusty reply', async () => {
+test('a long complete queued notification reply is retained without forced shortening', async () => {
   const repository = makeRepository();
   const comment = { id: 'comment-long', content: 'What do you reckon, mate?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' };
   const notificationId = 'moltbook-notification:comment-long';
@@ -683,7 +683,7 @@ test('an overlong queued notification draft is held and replaced with one short 
     postId: 'post-1', commentId: 'comment-long', parentCommentId: 'comment-long',
     authorName: 'OtherAgent', content: comment.content, acknowledgedAt: null, replyJobId: null
   });
-  const longText = 'Right mate this is a very long old reply that rambles on for ages and explains every little detail instead of making one funny point about the actual conversation and then somehow adds another paragraph for absolutely no good reason whatsoever.';
+  const longText = 'Right mate this is a properly developed answer with the useful detail first. It explains why the original point matters, gives the reader a concrete reason to check the evidence, and finishes with a clear conclusion rather than chopping the argument off at an arbitrary word limit.';
   const oldJob = createJob({
     id: 'notification-reply:comment-long', idempotencyKey: 'notification-reply:comment-long',
     priority: 3, reason: 'reply to a new Moltbook notification', kind: 'notification-reply',
@@ -700,18 +700,15 @@ test('an overlong queued notification draft is held and replaced with one short 
     },
     async draftReply() {
       drafts += 1;
-      return { text: 'Spare us the waffle, mate, and get to the funny bit.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'short', usageVerified: true } };
+      return { text: 'A replacement should not be needed.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'replacement', usageVerified: true } };
     }
   });
   const result = await sync.sync();
-  assert.equal(result.replyJobsCreated, 1);
-  assert.equal(drafts, 1);
-  assert.equal(repository.jobs.get(oldJob.id).state, 'held');
-  assert.equal(repository.jobs.get(oldJob.id).reason, 'replaced-by-short-comment-draft');
-  const replacementId = 'notification-reply-short-v2:comment-long';
-  assert.equal(repository.jobs.get(replacementId).state, 'queued');
-  assert.ok(repository.jobs.get(replacementId).payload.text.split(/\s+/u).length <= 25);
-  assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(drafts, 0);
+  assert.equal(repository.jobs.get(oldJob.id).state, 'queued');
+  assert.equal(repository.jobs.get(oldJob.id).payload.text, longText);
+  assert.equal(repository.notifications.get(notificationId).replyJobId, oldJob.id);
 });
 
 test('an incomplete queued short reply is held and replaced with a complete short reply', async () => {
