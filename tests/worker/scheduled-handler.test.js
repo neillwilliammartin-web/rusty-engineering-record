@@ -595,3 +595,51 @@ test('a completed-with-holds heartbeat is marked finished without being called a
   assert.equal(batch.finished, true);
   assert.equal(batch.status, 'completed-with-holds');
 });
+
+
+test('scheduled heartbeat telemetry preserves internal budget usage without calling it a Cloudflare quota', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          action: 'continue-logical-heartbeat',
+          status: 'deferred',
+          reason: 'resource-exhausted',
+          job: { kind: 'notification-reply' },
+          heartbeatReport: { status: 'completed-with-holds' },
+          logicalHeartbeatId: 'rusty-budget-diagnostics',
+          publicWrites: 0,
+          resourceLimit: {
+            classification: 'rusty-internal',
+            scope: 'public-action-ledger',
+            bucket: 'notificationReplies',
+            reservationReason: 'exhausted',
+            bucketUsage: {
+              bucket: 'notificationReplies', dayUtc: '2026-12-19',
+              used: 15, pending: 0, uncertain: 0, committed: 15,
+              dailyLimit: 15, workingLimit: 15, remaining: 0,
+              status: 'exhausted', reason: 'working-limit-reached'
+            },
+            sharedCommentReplyBudget: { committed: 20, limit: 45, remaining: 25 },
+            resetAt: '2026-12-20T00:00:00.000Z',
+            cloudflareQuotaStatus: 'not-assessed-by-this-internal-budget-gate'
+          }
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    sleep: async () => {}
+  });
+
+  await handler(tick(), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.stepSummaries[0].resourceLimit.classification, 'rusty-internal');
+  assert.equal(batch.stepSummaries[0].resourceLimit.bucket, 'notificationReplies');
+  assert.equal(batch.stepSummaries[0].resourceLimit.bucketUsage.remaining, 0);
+  assert.equal(batch.stepSummaries[0].resourceLimit.sharedCommentReplyBudget.remaining, 25);
+  assert.equal(batch.stepSummaries[0].resourceLimit.cloudflareQuotaStatus,
+    'not-assessed-by-this-internal-budget-gate');
+});
