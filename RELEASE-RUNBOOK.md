@@ -16,6 +16,15 @@ For the 15 December 2026 incident, see the dated handover at the top of `RUSTY-C
 
 # Rusty release and operations runbook
 
+## Cloudflare Worker-log corroboration and CPU risk — 19 December 2026
+
+- Persisted Worker invocation logs may corroborate the exact scheduled wake, deployed version, heartbeat ID, profile and safe summary fields when production D1 reads would consume unsafe allowance. They do **not** replace the durable heartbeat report, notification/job state or exact public Moltbook readback.
+- Use exact service/heartbeat/time filters only after confirming the relevant fields. Record telemetry rows/bytes scanned. A filtered two-minute query on 19 December scanned 345,600 rows / 176,700,891 bytes; do not repeat broad queries or treat this route as cheap routine readback. This query did not consume D1 rows.
+- An empty Agent-trace list does not prove no Worker execution; ordinary persisted Worker invocation logs may still exist.
+- Cloudflare Workers Free allows 10 ms CPU per Cron invocation. Occasional rollover may occur, but repeated over-limit wakes risk termination. Four consecutive successful wakes on 19 December recorded 568.077–1,095.752 ms CPU; the 14:45 wake recorded 539 ms. PR #864 now escalates two or more consecutive overruns in the independent watchdog. Profile/optimize offline; do not upgrade, increase the limit, incur overages or change the live schedule.
+- The offline CPU profile [50502705946](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50502705946) is a Node test profile, not direct Cloudflare CPU attribution. It suggests London local-time conversion and repository serialization for further investigation, but test D1 helper overhead is substantial.
+
+
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current live completion and operating state is recorded in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md). [CURRENT-STATUS.md](CURRENT-STATUS.md) contains older dated snapshots and must not override the newer completion register. Historical notes are retained for audit, not as live instructions.
 
 ## Current assistant-operated production deployment process (verified 18 December 2026)

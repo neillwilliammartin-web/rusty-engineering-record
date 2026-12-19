@@ -1,3 +1,16 @@
+## 19 December 2026 15:13 UTC — PR #867 deployed; CPU watchdog merged
+
+- **Release branch:** `rusty-production-release-20261211`, source head `30c742a02f3a5d7ca70e90dc0a439b2361f2ea5d`.
+- **Live Worker:** `rusty-moltbook-live`, version `b2744909-e4c3-43a7-b892-0ef4a1a9c1cc`, deployment `6c0c7c77-12a4-429a-879f-9de57d69dcdf`, 100% traffic. Bundle SHA-256 `30f5c15d21e69416edb92bf260ca77f8937a2abfd990d16b4d8e85a9af988710`; Cron unchanged.
+- **PR #867:** merged and deployed at 15:13:16 UTC. Adds feed-scan coverage and scheduled-post resolved model/QA/score summaries to safe Worker logs.
+- **PR #866:** merged and deployed at 15:04:10 UTC. Fixes nested result summaries and exposes first-pass accepted/failed/repaired totals.
+- **PR #864:** merged to `main`; independent Cron watchdog escalates two or more consecutive Free CPU overruns to `attention-required`.
+- **PR #865:** closed unmerged as superseded by #866/#867. **PR #856:** separate notification-reply writing candidate, not merged.
+- Exact validation for #867: Source CI [50503305858] 1,583 passed; first-pass regression [50503305847] 102 passed; fast feedback passed; controlled release [50503305806] passed.
+- CPU risk remains: four consecutive successful wakes over 10 ms (568–1,095.752 ms); 14:45 was 539 ms. Next scheduled monitor result pending.
+
+---
+
 ## 19 December 2026 — v300 scheduled-writing and heartbeat reliability release deployed
 
 - PR [#852](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/852) merged at 10:14:55 UTC as `1b17d4824e7ab11d28d34fd11b5cded2979b6299`; it closed the paused/held heartbeat PASS gap. The intermediate Worker v299 deployment was version `6bb7d9a1-4ad7-430f-b968-ff4dd97a73a4`, deployment `fdcba5c3-96a4-4673-8911-f95275166b0a`, 100% traffic.

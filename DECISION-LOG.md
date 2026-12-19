@@ -1,3 +1,27 @@
+## 2026-12-19 — Persistent Free CPU overruns require independent escalation
+
+**Recorded:** 2026-12-19T15:13:23Z  
+**Scope:** independent GitHub Cron watchdog; no production Worker configuration change.
+
+- One successful CPU rollover remains a warning. Two or more consecutive scheduled invocations above the Free 10 ms CPU allowance are now `attention-required` and make the independent watchdog exit non-zero.
+- The monitor must report the exact affected scheduled slots and consecutive overrun count. It must not claim a successful invocation failed merely because CPU exceeded the limit.
+- This is monitoring only. Do not increase CPU limits, upgrade plans, incur overages or change the live Cron schedule. Investigate and optimize the Worker offline.
+
+---
+
+## 2026-12-19 — Worker observability logs are corroboration, not a replacement for heartbeat records
+
+**Recorded:** 2026-12-19T14:54:17.567Z  
+**Scope:** live readback and reporting; no production state mutation.
+
+- Persisted Cloudflare Worker invocation logs may confirm the exact scheduled wake, deployed version, heartbeat ID, profile and safe summary fields when production D1 readback would consume unsafe allowance.
+- Worker logs do not replace the durable D1 heartbeat report, notification cursor/job state or exact public Moltbook visibility and green Verified badge evidence. Missing fields remain NOT AVAILABLE.
+- A filtered two-minute telemetry query scanned 345,600 rows / 176,700,891 bytes. This did not consume D1 rows, but is too expensive for routine repeated queries. Record scan cost and avoid broad/repeated telemetry reads until a cheaper indexed path is proven.
+- An empty Cloudflare Agent-trace list does not prove no Worker execution; ordinary persisted Worker invocation logs may still exist.
+- Keep the £0 / Free-plan rule. Do not upgrade CPU, incur overages, change the Cron schedule, read production D1 for this heartbeat, or resend uncertain public actions.
+
+---
+
 ## Decision 049 — Assistant-operated owner-gated automatic production release
 
 **Recorded:** 2026-12-13T20:44:25Z. **Proven source:** `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
