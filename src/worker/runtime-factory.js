@@ -151,7 +151,7 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   researchScouts: '@cf/zai-org/glm-4.7-flash',
   researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
   researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
-  // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
+  // GLM independently critiques Gemma high-value drafts; capped at 15 calls/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
