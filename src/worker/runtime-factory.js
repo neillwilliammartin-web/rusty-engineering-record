@@ -4,6 +4,7 @@ import { saveResearchRecordWithTransientRetry } from '../persistence/research-re
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { ideaCards } from '../content/idea-cards.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
+import { selectRustySkills } from '../skills/registry.js';
 import { createD1HeartbeatRuntime } from '../persistence/d1-heartbeat-runtime.js';
 import { createMoltbookReadClient } from '../platform/moltbook-read-client.js';
 import { createMoltbookHeartbeatPlatform } from '../platform/moltbook-heartbeat-platform.js';
@@ -630,7 +631,9 @@ export function createRustyWorkerRuntime(env, {
       maxIdeaPromptPool: limits.maxIdeaPromptPool ?? 1,
       vocabularySeed: input.notification?.commentId ?? input.sourceId ?? input.subject ?? lane
     });
+    const skillSelection = selectRustySkills({ lane, purpose: input.purpose ?? lane });
     return {
+      skillIds: skillSelection.ids,
       timestamp: creative.timestamp,
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       inspiration: creative.inspiration.slice(0, limits.maxInspiration ?? 4).map(item => ({ id: item.id, kind: item.kind, guidance: String(item.guidance ?? '').slice(0, 85), tags: (item.tags ?? []).slice(0, 1) })),
@@ -958,6 +961,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       }),
       writingBrief: {
         ...input.writingBrief,
+        skills: sharedCreativeContext.skillIds ?? [],
         // Reserve explicit creative evidence for the routes that need it.
         // Ordinary comments keep their smaller, measured prompt budget.
         inspiration: writingInspiration,
@@ -1066,6 +1070,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       compactPrompt: true,
       writingBrief: {
         ...input.writingBrief,
+        skills: creativeContext.skillIds ?? [],
         // Keep the selected evidence in the compact system brief. The user
         // context is intentionally short and must not be relied on to carry it.
         inspiration: creativeContext.inspiration,
