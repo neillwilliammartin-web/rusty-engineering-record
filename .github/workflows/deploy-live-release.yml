@@ -11,6 +11,8 @@ on:
     paths:
       - "src/**"
       - "scripts/**"
+      # This account-wide reserve checker changes the release gate, not the Worker bundle.
+      - "!scripts/verify-rusty-d1-free-reserve.mjs"
       - "migrations/**"
       - "staging/**"
       - "wrangler*.jsonc"
