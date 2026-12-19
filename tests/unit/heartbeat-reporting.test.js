@@ -819,6 +819,9 @@ test('heartbeat report exposes scheduled-post QA categories and actual model inv
   assert.deepEqual(report.counts.scheduledPostModels, {
     '@cf/google/gemma-4-26b-a4b-it': 1
   });
+  assert.deepEqual(report.counts.scheduledPostRequestedModels, {
+    '@cf/google/gemma-4-26b-a4b-it': 1
+  });
   assert.match(report.plainEnglish, /scheduled post QA failure reasons: personality 1, reader-value 1, wit-edge 1/u);
   assert.doesNotMatch(report.plainEnglish, /configured default.*actual model/iu);
 });
@@ -841,7 +844,8 @@ test('heartbeat report exposes scheduled-post QA categories and actual model inv
           qaReasons: ['personality', 'reader-value', 'wit-edge'],
           editorialFailedCategories: ['personality', 'readerValue', 'witAndEdge'],
           providerInvoked: true, provider: 'cloudflare-workers-ai',
-          providerModel: null, modelAttribution: 'not-confirmed'
+          providerModel: null, requestedModel: '@cf/google/gemma-4-26b-a4b-it',
+          modelAttribution: 'invocation-target-only'
         }
       }),
       createHeartbeatEvent({
