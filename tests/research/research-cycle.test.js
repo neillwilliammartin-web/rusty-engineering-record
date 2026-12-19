@@ -4,7 +4,17 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
-import { runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
+import { COMMENT_DRAFT_QA_GUIDANCE, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
+
+test('research-cycle comment QA leaves response length and paragraph structure to the subject', () => {
+  const guidance = Object.values(COMMENT_DRAFT_QA_GUIDANCE).join(' ');
+  assert.match(guidance, /complete, worthwhile thought/u);
+  assert.match(guidance, /500-word safety ceiling/u);
+  assert.match(guidance, /paragraph breaks where they improve readability/u);
+  assert.match(guidance, /number of complete sentences and paragraphs the subject needs/u);
+  assert.match(guidance, /proportionate to the subject/u);
+  assert.doesNotMatch(guidance, /25 words|at least four complete words|single clean paragraph|exactly one complete sentence/u);
+});
 
 async function temporaryRepository(t, name = 'research.json') {
   const dir = await mkdtemp(join(tmpdir(), 'rusty-research-'));
