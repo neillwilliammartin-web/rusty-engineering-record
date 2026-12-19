@@ -1854,7 +1854,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
-    const minimumUserPromptChars = compactNotificationPrompt ? 200 : compactDiscussionPrompt ? 240 : 64;
+    const minimumUserPromptChars = compactNotificationPrompt ? (inputLimit <= 1_280 ? 128 : 200) : compactDiscussionPrompt ? 240 : 64;
     if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
       throw new Error('writing-system-prompt-exceeds-reserved-input-limit');
     }
