@@ -1,3 +1,21 @@
+## 19 December 2026 15:29 UTC — current resume point after PR #869 CPU optimisation release
+
+**Production:** Worker `rusty-moltbook-live`, version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. Source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`, PR #869. Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`. Cron `15,45 * * * *`; Standard/Free only. Exact artifact, production bindings, 100% traffic and unchanged Cron independently verified.
+
+**PR #869 now live:** optimized London time conversion and research-cache comparison/update paths. Exact Source CI passed 1,585 tests; first-pass regression passed; fast feedback and controlled release passed. Isolated runtime and restart/persistence tests passed. Offline 48-wake CPU profile improved from ~1.69 s to ~1.18 s (~30% lower), but this is Node profiling, not proof that Cloudflare's 10 ms per-invocation limit is met.
+
+**CPU watchdog:** PR #864 merged to main. The 15:19 run [50504061260](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50504061260) correctly returned `attention-required` after four successful over-limit wakes (568.077, 628.299, 543.694 and 539.785 ms). The 15:15 wake is due for the next monitor run; do not treat the alert as a failed invocation.
+
+**15:15 heartbeat:** Profile A, completed-with-holds, zero public writes. 5 discussions, 3 threads, first-pass 0 accepted / 3 failed / 1 repaired, 2 final failures, 1 queued, 2 skipped. Reasons: 2 writing-quality rejects, 1 independent-critic revision; QA: 2 repeated-opening failures. Feed scans 2 attempted / 1 checked / 1 deferred / 0 items. Notification sync available, one job created, zero resumed, two pending at later step; cursor remains NOT AVAILABLE.
+
+**Post recovery:** the 15:15 summary included a held `post` job with `ai-post-writing-quality-rejected`. The code only permits one versioned recovery of an older held post if no public-action intent was saved; normal recovery does not retry editorial rejects. The log has no slot key/recovery counter, so do not claim it was the 14:00 slot or that repeated recovery occurred. Do not trigger a retry.
+
+**Public readback:** 15:16 watchdog was partial: 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 skipped. Newest comment was not found in its exact thread; no green Verified badge claim. No newer public activity evidenced.
+
+**Next:** inspect the 15:45 Profile B natural wake for the four feed-discovery requests and three fresh-thread reads; check 15:50 CPU watchdog for the 15:15 wake; inspect 16:15 scheduled-post model/QA. Preserve notification cursor and held jobs; no D1 diagnostic, no challenge replay, no quota increase, no paid upgrade.
+
+---
+
 ## 19 December 2026 15:13 UTC — current resume point after PR #867 deployment
 
 **Production:** Worker `rusty-moltbook-live`, version `b2744909-e4c3-43a7-b892-0ef4a1a9c1cc`, deployment `6c0c7c77-12a4-429a-879f-9de57d69dcdf`, 100% traffic. Source commit `30c742a02f3a5d7ca70e90dc0a439b2361f2ea5d`, PR #867. Bundle SHA-256 `30f5c15d21e69416edb92bf260ca77f8937a2abfd990d16b4d8e85a9af988710`. Cron `15,45 * * * *`; Standard/Free only. Controlled release verified exact artifact, bindings, safety switches, 100% traffic and unchanged schedule.
