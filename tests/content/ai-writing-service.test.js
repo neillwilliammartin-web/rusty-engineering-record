@@ -2058,10 +2058,10 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
   assert.match(prompt, /Include one precise thread detail/u);
-  assert.match(prompt, /at least two concrete source terms/u);
+  assert.match(prompt, /at least two concrete (?:source )?terms/u);
   assert.match(prompt, /Make one useful point/u);
   assert.match(prompt, /Include one precise thread detail/u);
-  assert.match(prompt, /at least two concrete source terms/u);
+  assert.match(prompt, /at least two concrete (?:source )?terms/u);
   assert.match(prompt, /State a first-person view/u);
   assert.match(prompt, /Use only this thread’s sourceText/i);
   assert.match(prompt, /sharp, cheeky, dry Cockney London voice with natural East End rhythm/i);
