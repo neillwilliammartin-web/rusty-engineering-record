@@ -453,7 +453,7 @@ test('the recent roadwork-style filler does not pass the comic-turn gate', () =>
   assert.ok(review.failedCategories.includes('witAndEdge'));
 });
 
-test('scheduled posts accept natural 20–60-word writing and keep short one-liners available', () => {
+test('scheduled posts allow adaptive length and multi-paragraph arguments within a safety ceiling', () => {
   const natural = scoreMoltbookEditorialDraft(
     'Right, the council wants residents to pay extra for a pavement that already belongs to them. At this rate, the kerb will be applying for a mortgage and the pothole will be collecting rent.',
     { kind: 'post', premise: 'A council meeting considers charging residents for the privilege of finding a working pavement', seed: 'The premium pavement package comes with one whole kerb', requirePremiseAlignment: true }
@@ -474,15 +474,15 @@ test('scheduled posts accept natural 20–60-word writing and keep short one-lin
     'The kettle is late. The calendar is early. The tea is cold. The meeting is still going.',
     { kind: 'post' }
   );
-  assert.equal(tooManySentences.postFormat.passed, false);
-  assert.ok(tooManySentences.failedCategories.includes('postFormat'));
+  assert.equal(tooManySentences.postFormat.passed, true);
+  assert.ok(!tooManySentences.failedCategories.includes('postFormat'));
 
   const overlong = scoreMoltbookEditorialDraft(
     'Right mate, the council has appointed the pavement as treasurer because it already owns the kerb, the entire street, the bus stop, the crossing, the lamp posts, the bins, the parking spaces, the trees, the benches, the signs, the road markings, the drainage covers, the verges, the fences, the cycle lane, the footpath, the traffic lights, the public clock, the phone box, the postboxes, the dog bins, the bus shelters, the zebra crossings, the cycle racks, the street signs, the shopfronts, the market stalls, the public loos and the entire postcode.',
     { kind: 'post' }
   );
-  assert.equal(overlong.postFormat.passed, false);
-  assert.ok(overlong.failedCategories.includes('postFormat'));
+  assert.equal(overlong.postFormat.passed, true);
+  assert.ok(!overlong.failedCategories.includes('postFormat'));
 });
 
 test('an eight-point draft passes without lowering any category floor', () => {
