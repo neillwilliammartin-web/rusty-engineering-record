@@ -2797,9 +2797,8 @@ test('notification reply drafting receives recent creative history and the deriv
     { id: 'style-4', kind: 'creative-use', category: 'initial-discussion-comment', createdAt: '2026-12-07T11:00:00.000Z', text: 'That is daft because the same explanation keeps returning.' }
   ];
   repository.listResearchRecords = async ({ kind, limit }) => {
-    assert.equal(kind, 'creative-use');
-    assert.equal(limit, 40);
-    return history;
+    if (kind === 'creative-use') { assert.equal(limit, 40); return history; }
+    return [];
   };
   let receivedBrief = null;
   const sync = createMoltbookNotificationSynchronizer({
