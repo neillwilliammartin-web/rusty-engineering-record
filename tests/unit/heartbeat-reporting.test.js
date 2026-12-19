@@ -235,7 +235,7 @@ test('heartbeat report exposes first-pass discussion failure reasons and QA cate
     'wit-and-edge-needs-improvement': 1
   });
   assert.match(report.plainEnglish, /Initial discussion draft failure reasons: writing-quality-rejected \(3\), ai-response-output-limited \(1\)\./);
-  assert.match(report.plainEnglish, /Initial discussion QA checks failed: reader-value-needs-improvement \\(2\\), personality-needs-improvement \\(1\\), wit-and-edge-needs-improvement \\(1\\)\\./);
+  assert.ok(report.plainEnglish.includes('Initial discussion QA checks failed: reader-value-needs-improvement (2), personality-needs-improvement (1), wit-and-edge-needs-improvement (1).'));
 });
 
 test('notification warning events do not inflate the research warning count', () => {
