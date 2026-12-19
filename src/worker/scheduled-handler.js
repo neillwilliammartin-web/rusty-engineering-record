@@ -205,7 +205,7 @@ function safeBudgetSnapshot(value) {
       result[key] = Number(value[key]);
     }
   }
-  if (typeof value.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(value.dayUtc)) {
+  if (typeof value.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value.dayUtc)) {
     result.dayUtc = value.dayUtc;
   }
   return Object.keys(result).length ? result : null;
