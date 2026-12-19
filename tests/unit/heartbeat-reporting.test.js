@@ -962,7 +962,7 @@ test('Workers AI daily allowance is reported as a resource warning without faili
     heartbeatId: 'hb-ai-lane-limit',
     startedAt: '2026-12-17T22:15:00.000Z',
     updatedAt: '2026-12-17T22:16:00.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [event]
   });
   assert.equal(report.counts.errors, 0);
@@ -1004,7 +1004,7 @@ test('green public Verified badge is required and counted as the successful outc
     startedAt: '2026-12-18T15:45:00.000Z',
     updatedAt: '2026-12-18T15:47:00.000Z',
     finishedAt: '2026-12-18T15:47:00.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [
       createHeartbeatEvent({
         id: 'verified-comment', heartbeatId: 'hb-green-verified-badge',
