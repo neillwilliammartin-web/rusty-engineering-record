@@ -1436,9 +1436,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const commentLengthGuidance = compactNotificationPrompt
       ? ''
       : compactCommunityRepairPrompt
-        ? 'For this controlled repair, use one complete 8–18-word sentence, max 25 words, with terminal punctuation.'
+        ? 'For this controlled repair, let the point set the length; use complete sentences and finish complete thoughts with punctuation.'
         : compactDiscussionPrompt
-          ? 'One complete 8–18-word sentence, max 25, with terminal punctuation. '
+          ? 'Let the point set the length; use complete sentences and do not truncate useful detail. '
           : 'Choose the length and sentence count the subject needs. A sharp one-liner is fine for a simple point; use several sentences when a proper explanation, argument or story needs room. No padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
     const briefLimit = inputLimit;
     const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
