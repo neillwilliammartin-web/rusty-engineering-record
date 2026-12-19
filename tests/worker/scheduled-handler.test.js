@@ -475,7 +475,15 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
           publicWrites: 0,
           logicalHeartbeatId: 'research-diagnostics-heartbeat',
           heartbeatStatus: 'in-progress',
-          heartbeatReport: { status: 'in-progress' },
+          heartbeatReport: {
+            status: 'in-progress',
+            counts: {
+              scheduledPostModels: ['@cf/google/gemma-4-26b-a4b-it'],
+              scheduledPostQaFailures: { personality: 1 },
+              scheduledPostFailedCategories: { personality: 1 },
+              scheduledPostEditorialScores: { personality: 1.5, readerValue: 2 }
+            }
+          },
           result: {
             researchProfileAttempted: 'a',
             researchProfileStatus: 'completed',
@@ -496,6 +504,10 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
             initialCommentDraftQaFailures: {
               'editorial-reader-value-below-minimum': 2
             },
+            feedScans: [
+              { feedId: 'feed-one', lane: 'owner_factory', itemCount: 2, status: 'checked' },
+              { feedId: 'feed-two', lane: 'owner_stocks_shares', itemCount: 0, status: 'unavailable' }
+            ],
             feedItemsFound: 4,
               rejectedDraftText: 'must never be logged'
             }
@@ -520,6 +532,12 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.equal(event.initialCommentsFirstPassAccepted, 0);
   assert.equal(event.initialCommentsFirstPassFailures, 2);
   assert.equal(event.initialCommentsRepairedAccepted, 2);
+  assert.deepEqual(event.feedScans, {
+    attempted: 2,
+    checked: 1,
+    unavailable: 1,
+    deferred: 0
+  });
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
     'ai-request-failed': 1
@@ -536,5 +554,17 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.deepEqual(batch.stepSummaries[0].research.failureReasons, {
     'writing-quality-rejected': 2,
     'ai-request-failed': 1
+  });
+  assert.deepEqual(batch.stepSummaries[0].research.feedScans, {
+    attempted: 2,
+    checked: 1,
+    unavailable: 1,
+    deferred: 0
+  });
+  assert.deepEqual(batch.stepSummaries[0].scheduledPost, {
+    models: ['@cf/google/gemma-4-26b-a4b-it'],
+    qaFailures: { personality: 1 },
+    failedCategories: { personality: 1 },
+    editorialScores: { personality: 1.5, readerValue: 2 }
   });
 });
