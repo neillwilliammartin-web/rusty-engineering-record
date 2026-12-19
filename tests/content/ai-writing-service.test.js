@@ -1324,7 +1324,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Follow recentHistory and recentStyleGuard, respect the ten-comment cooldown and vary opening and sentence shape/i);
+  assert.match(prompt, /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
@@ -2068,7 +2068,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
-  assert.match(prompt, /Follow recentHistory and recentStyleGuard, respect the ten-comment cooldown and vary opening and sentence shape/i);
+  assert.match(prompt, /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
