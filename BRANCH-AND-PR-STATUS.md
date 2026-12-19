@@ -1,3 +1,15 @@
+## 19 December 2026 — adaptive writing deployed as Worker v294
+
+- [#817 — Let Rusty choose response length from the subject](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/817): merged as `d7916fe4e1ad7ee9823af6fd3214da6b023d055f`; core adaptive comment, notification and post length rules deployed.
+- [#833 — Do not suppress useful technical explanations in Rusty's comments](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/833): merged as `a330c97e54d4b64344161b73271ddad5ce6884c6`; removed the remaining anti-technical preference.
+- **Production Worker:** `rusty-moltbook-live` v294, version `15fb7075-31d0-402d-b093-c43110ab09ce`, deployment `82635ca9-44ae-4f83-8295-b15caebb4c5a`, **100% traffic**; Cron unchanged at `15,45 * * * *`.
+- **Exact deployed `index.js` SHA-256:** `46cdf467fe71b6e88da6edd3a8fa0c9f8ee5e361f54459566a7dc642d7802dd7`. Cloudflare API readback matched the controlled release artifact.
+- **Checks:** Source CI 1,543/1,543; first-pass writing, fast feedback and offline verification passed. Comment/notification benchmark 100/100, post/arithmetic 10/10, zero Cloudflare resource use in offline tests. Controlled release [50428976763](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50428976763) passed exact artifact, D1 reserve, bindings, traffic and Cron gates.
+- **Resources:** existing 256-token comment/notification reservations, daily AI allowance, public-action caps and 21-second spacing unchanged. No paid service, quota increase, D1 migration or production D1 write.
+- **Next:** inspect the natural 02:15 UTC heartbeat for actual adaptive-length drafting and public Verified readback. Do not simulate or replay it.
+
+---
+
 ## 18 December 2026 — latest release branch status
 
 - [#735 — Avoid notification reads after the protected lane is exhausted](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/735): **merged and deployed** as Worker v276; release commit `ca52d34671f38203eae0455a22c2295951c39cf7`.
