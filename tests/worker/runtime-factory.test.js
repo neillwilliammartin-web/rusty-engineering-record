@@ -73,10 +73,10 @@ test('daily AI budget prices each specialist lane using its own assigned model',
   const budget = calculateAiDailyBudget(specialistMix);
   const productionBudget = calculateAiDailyBudget();
   assert.ok(budget.workingLimit < productionBudget.workingLimit,
-    'the selected GPT-OSS high-value lanes must be priced above the lower-cost specialist mix');
+    'the GLM-heavy specialist mix must be priced using its own model rates');
   assert.ok(budget.safetyReserve > productionBudget.safetyReserve);
   assert.ok(productionBudget.safetyReserve >= 925,
-    'the measured GPT-OSS workload must retain at least 925 neurons for Free-plan headroom');
+    'the Gemma-first production workload must retain at least 925 neurons for Free-plan headroom');
   assert.equal(productionBudget.workingLimit + productionBudget.safetyReserve, 10_000);
   assert.throws(() => calculateAiDailyBudget({ ...specialistMix, verificationReader: 'unpriced-model' }),
     /no verified Neuron rates/u);
