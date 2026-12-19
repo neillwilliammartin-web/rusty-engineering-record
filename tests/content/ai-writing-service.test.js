@@ -2057,7 +2057,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Make one useful point without sounding like a checklist/u);
   assert.match(prompt, /Include one precise thread detail/u);
   assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
-  assert.match(prompt, /State a clear first-person view/u);
+  assert.match(prompt, /State a first-person view/u);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End rhythm/i);
@@ -2129,7 +2129,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
+  assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail/u);
   assert.match(systemPrompt, /at least two concrete terms from sourceText/u);
   assert.match(systemPrompt, /Choose the length and sentence count the thread needs/i);
@@ -2586,7 +2586,7 @@ test('compact notification and follow-up prompts preserve source context inside 
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
       assert.match(promptText, /Let the point set the length/i);
-      assert.match(promptText, /terminal punctuation/i);
+      assert.match(promptText, /Finish complete thoughts with punctuation/i);
       assert.match(promptText, /source-specific comic turn/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
