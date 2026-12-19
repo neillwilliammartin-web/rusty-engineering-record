@@ -1,3 +1,15 @@
+## 19 December 2026 16:35 UTC — v311 release complete; no open candidates
+
+- **Production branch:** `rusty-production-release-20261211`, head `f2f70f750872a7cfb8d0496b861844230af824d9`.
+- **Merged candidate:** [PR #878](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/878), merged and deployed.
+- **Live Worker:** `rusty-moltbook-live` v311, version `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, deployment `898316f6-1fdf-4678-9019-14e301a6288d`, 100% traffic. Bundle SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`; Cron `15,45 * * * *`.
+- **Release gates:** Source CI 1,597/1,597; first-pass writing regression and offline verification passed; controlled release run [50511703392](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50511703392) passed all 20 steps.
+- **Closed as superseded / archived:** #877 (draft candidate), #856 (notification rule ported to #878), #846 (second registry not adopted), #837 (adaptive writing already in production), #705 (docs already in production), #504 (reports archived in #878), #324 (CI concurrency proposal not required).
+- **Open PR count: 0.** No unmerged release candidate remains. Closed branch refs remain in GitHub history; they are not active PRs.
+- **Remaining work is live acceptance, not unfinished code:** the 16:15 full heartbeat report is NOT AVAILABLE; the first natural post-v311 slot is 16:45. Challenge Check first-pass SLO, comment activity and CPU watchdog still need natural live evidence.
+
+---
+
 ## 19 December 2026 16:01 UTC — consolidated candidate and live evidence
 
 - **Live Worker:** PR #869 remains deployed at 100% traffic: Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, source `acc6ce2da5b4387ca4370ed5fd84547e7a682834`; Cron remains `15,45 * * * *`. No deployment was made during this investigation.
