@@ -1239,7 +1239,7 @@ for (const scenario of [
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /direct reply.*Rusty’s dry Cockney London voice/i
-      : /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice: sharp, funny/i);
+      : /Write as Rusty in a recognisable Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
@@ -1325,7 +1325,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
-  assert.match(prompt, /Avoid because\/which-means explanations/i);
+  assert.match(prompt, /Avoid generic as-if, complaint, on-strike and explanation-led jokes/i);
   assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
@@ -1947,9 +1947,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Rusty uses a dry, cheeky Cockney London voice/iu);
+  assert.match(prompts[1], /Rusty: dry, cheeky Cockney with natural East End rhythm/iu);
   assert.match(prompts[1], /thread-specific dry turn only when apt/iu);
-  assert.match(prompts[1], /natural East End idiom/u);
+  assert.match(prompts[1], /natural East End rhythm/u);
   assert.match(prompts[1], /thread-specific dry turn only when apt/iu);
 });
 
@@ -2273,12 +2273,12 @@ for (const historical of [
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
+        assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
-      assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
+      assert.match(repairPrompt, /Use only this thread’s sourceText/u);
+      assert.match(repairPrompt, /No invented facts/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -2354,10 +2354,10 @@ for (const historical of [
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
-        assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
+        assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
-      assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
+      assert.match(repairPrompt, /Use only this thread’s sourceText/u);
+      assert.match(repairPrompt, /No invented facts/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -2417,11 +2417,11 @@ for (const historical of [
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /make the useful point explicit/iu);
     assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
-    assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
+    assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
     assert.match(repairPrompt, /Apply .*failed-category lessons/u);
     assert.match(repairPrompt, /recentStyleGuard/u);
     assert.match(repairPrompt, /recentHistory.*ten-comment cooldown/u);
-    assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
+    assert.match(repairPrompt, /Use only this thread’s sourceText/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
     }
