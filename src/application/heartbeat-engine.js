@@ -1266,8 +1266,11 @@ export async function runHeartbeat(input, ports) {
       return;
     }
     const snapshot = hold.snapshot;
-    if (!snapshot || !['exhausted', 'temporarily-held'].includes(snapshot.status)) return;
-    const exhausted = snapshot.status === 'exhausted';
+    const holdStatus = hold.status ?? snapshot?.status;
+    if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
+    const limitingBuckets = Array.isArray(hold.limitingBuckets)
+      ? hold.limitingBuckets
+      : holdStatus === 'exhausted' ? ['notificationReplies'] : [];
     input.notificationReplyBudgetHold = true;
     input.notificationReplyBudgetHoldUntil = resetAt;
     input.notificationReplyBudgetSnapshot = snapshot;
@@ -1277,11 +1280,11 @@ export async function runHeartbeat(input, ports) {
       actionKind: 'notification-reply',
       reservationBucket: 'notificationReplies',
       parentBucket: 'commentReplyAttempts',
-      reservationReason: exhausted ? 'exhausted' : 'temporarily-held',
-      limitingBuckets: exhausted ? ['notificationReplies'] : [],
-      attributionStatus: exhausted ? 'identified' : 'unconfirmed',
+      reservationReason: hold.reason ?? holdStatus,
+      limitingBuckets,
+      attributionStatus: limitingBuckets.length > 0 ? 'identified' : 'unconfirmed',
       actionBudget: snapshot,
-      sharedBudget: null,
+      sharedBudget: hold.sharedBudget ?? null,
       resetAt
     };
   };
@@ -2214,7 +2217,7 @@ export async function runHeartbeat(input, ports) {
       const parentTemporarilyHeld = sharedCommentReplyBudget?.parentStatus === 'temporarily-held';
       const parentExhausted = sharedCommentReplyBudget?.parentStatus === 'exhausted';
       const limitingBuckets = [
-        ...(decision?.status === 'exhausted' ? [bucket] : []),
+        ...(['exhausted', 'temporarily-held'].includes(decision?.status) ? [bucket] : []),
         ...(sharedCommentReplyBudget?.remaining === 0 || parentTemporarilyHeld || parentExhausted
           ? [parentBucket] : [])
       ];
@@ -2223,12 +2226,30 @@ export async function runHeartbeat(input, ports) {
       const nextAttemptAt = temporarilyHeld
         ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
         : exhausted ? nextMidnight(now) : null;
-      if (bucket === 'notificationReplies' &&
-          ['exhausted', 'temporarily-held'].includes(decision?.status) && nextAttemptAt) {
+      if (bucket === 'notificationReplies' && (temporarilyHeld || exhausted) && nextAttemptAt) {
         input.heartbeatState.notificationReplyDailyLimitHold = {
+          status: temporarilyHeld ? 'temporarily-held' : 'exhausted',
           resetAt: nextAttemptAt,
-          reason: decision.status,
+          reason: temporarilyHeld
+            ? (parentTemporarilyHeld ? sharedCommentReplyBudget?.parentReason ?? 'temporarily-held'
+              : decision.reason ?? 'temporarily-held')
+            : decision.reason ?? 'exhausted',
+          limitingBuckets,
           snapshot: decision,
+          sharedBudget: sharedCommentReplyBudget ? {
+            status: parentTemporarilyHeld ? 'temporarily-held'
+              : parentExhausted || sharedCommentReplyBudget.remaining === 0 ? 'exhausted' : 'available',
+            parentStatus: sharedCommentReplyBudget.parentStatus ?? null,
+            parentReason: sharedCommentReplyBudget.parentReason ?? null,
+            parentRetryAt: sharedCommentReplyBudget.parentRetryAt ?? null,
+            committed: sharedCommentReplyBudget.committed,
+            sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
+            joinedDiscussionCommitted: sharedCommentReplyBudget.joinedCommitted ?? null,
+            dailyLimit: sharedCommentReplyBudget.limit,
+            workingLimit: sharedCommentReplyBudget.limit,
+            remaining: sharedCommentReplyBudget.remaining,
+            dayUtc: now.slice(0, 10)
+          } : null,
           recordedAt: now
         };
       }
