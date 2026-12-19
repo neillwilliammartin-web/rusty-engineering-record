@@ -2209,7 +2209,7 @@ for (const historical of [
     assert.equal(result.repairAttempts, historical.expectedRepairs);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /7\/10/u);
+      assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
