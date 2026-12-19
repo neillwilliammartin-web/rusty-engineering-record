@@ -1189,7 +1189,7 @@ for (const scenario of [
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /Use only current thread sourceText/i);
-      assert.match(firstPrompt, /at least one exact concrete word from sourceText/i);
+      assert.match(firstPrompt, /two distinct concrete terms from the current sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
