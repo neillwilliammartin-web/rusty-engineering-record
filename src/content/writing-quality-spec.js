@@ -85,7 +85,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'too-few-words': 'Write a complete, worthwhile thought; do not return a fragment.',
   'missing-complete-sentence': 'Finish at least one complete sentence; choose the number of sentences the point needs.',
   'too-many-words': 'Stay within the task word limit without padding.',
-  'line-break': 'Return one clean paragraph with no line breaks.',
+  'line-break': 'Use paragraph breaks where they improve readability; keep every paragraph relevant.',
   'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not trail off.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
