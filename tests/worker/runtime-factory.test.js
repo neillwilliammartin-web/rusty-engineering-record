@@ -1165,16 +1165,17 @@ test('notification reply writing uses the shared current research and Rusty crea
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
-  const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
+  const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\\n');
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true,
+    'selected research must be carried into accepted reply metadata: ' + JSON.stringify(job.payload.creativeContext));
+  assert.ok(job.payload.creativeContext.inspirationIds.length > 0, JSON.stringify(job.payload.creativeContext));
+  assert.ok(job.payload.creativeContext.ideaCardIds.length > 0, JSON.stringify(job.payload.creativeContext));
+  assert.ok(job.payload.creativeContext.vocabularyCategories.length > 0, JSON.stringify(job.payload.creativeContext));
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockney London voice|Cockney London geezer/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
   assert.match(prompt, /distinctive noun and verb/);
-  const job = await runtime.repository.getJob(result.replyJobIds[0]);
-  assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
-  assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
-  assert.ok(job.payload.creativeContext.ideaCardIds.length > 0);
-  assert.ok(job.payload.creativeContext.vocabularyCategories.length > 0);
   assert.match(prompt, /comedian-technique|comedy-technique/);
   assert.match(prompt, /cockneyVocabulary/i);
 });
