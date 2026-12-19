@@ -170,7 +170,7 @@ test('per-request output token limits are honoured in both reservation and model
     context: 'A short point.', maxOutputTokens: 120
   });
   assert.equal(result.accepted, true);
-  assert.equal(modelInput.max_completion_tokens, 120);
+  assert.equal(modelInput.max_completion_tokens, 64, 'comments are capped at 64 output tokens even when a caller requests more');
   const defaultEstimate = estimateWritingReservation({
     maxInputChars: modelInput.messages.reduce((sum, message) => sum + message.content.length, 0),
     maxOutputTokens: 400
@@ -1255,7 +1255,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /two concrete terms from sourceText/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
-      assert.match(firstPrompt, /useful consequence for the reader/i);
+      assert.match(firstPrompt, /Make one useful point without sounding like a checklist/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
