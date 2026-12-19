@@ -1256,11 +1256,17 @@ export async function runHeartbeat(input, ports) {
          input.notificationSyncSummary?.available === false &&
          input.notificationSyncSummary?.durableBacklogAvailable !== true)));
   const preflightAgedNotificationBudget = async () => {
+    const currentNowMs = Date.parse(now);
     const resetAt = input.notificationReplyBudgetHoldUntil ?? null;
     if (input.notificationReplyBudgetHold === true && resetAt &&
-        Date.parse(resetAt) > nowMs) return;
-    if (input.notificationReplyBudgetSnapshot &&
-        input.notificationReplyBudgetSnapshot.status !== 'unknown') return;
+        Date.parse(resetAt) > currentNowMs) return;
+    if (input.notificationReplyBudgetHold === true && resetAt &&
+        Date.parse(resetAt) <= currentNowMs) {
+      input.notificationReplyBudgetHold = false;
+      input.notificationReplyBudgetHoldUntil = null;
+      input.notificationReplyBudgetSnapshot = null;
+    }
+    if (input.notificationReplyBudgetSnapshot) return;
     const waitingForThread = input.jobs.some(candidate =>
       candidate.kind === 'thread-participation' && !isReadbackRecoveryJob(candidate) &&
       isRunnableNow(candidate)
@@ -1270,7 +1276,7 @@ export async function runHeartbeat(input, ports) {
       if (candidate.kind !== 'notification-reply' || isReadbackRecoveryJob(candidate) ||
           !isRunnableNow(candidate)) return false;
       const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
-      return Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS;
+      return Number.isFinite(createdAt) && currentNowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS;
     });
     if (!agedNotificationWaiting) return;
     const snapshot = typeof ports.storage.getBudgetSnapshot === 'function'
@@ -1279,7 +1285,7 @@ export async function runHeartbeat(input, ports) {
     input.notificationReplyBudgetSnapshot = snapshot;
     if (!['exhausted', 'temporarily-held'].includes(snapshot?.status)) return;
     const exhausted = snapshot.status === 'exhausted';
-    const retryAt = exhausted ? nextMidnight(nowMs) : snapshot.retryAt ?? nextMidnight(nowMs);
+    const retryAt = exhausted ? nextMidnight(currentNowMs) : snapshot.retryAt ?? nextMidnight(currentNowMs);
     input.notificationReplyBudgetHold = true;
     input.notificationReplyBudgetHoldUntil = retryAt;
     input.resourceBudgetDiagnostics = {
@@ -2216,9 +2222,7 @@ export async function runHeartbeat(input, ports) {
       // The combined 45/day pre-check already read the shared ledger and
       // joined-discussion reservations. Reuse that evidence here rather than
       // spending another production D1 read for diagnostics.
-      const decision = bucket === 'notificationReplies' &&
-        input.notificationReplyBudgetSnapshot?.status &&
-        input.notificationReplyBudgetSnapshot.status !== 'unknown'
+      const decision = bucket === 'notificationReplies' && input.notificationReplyBudgetSnapshot
         ? input.notificationReplyBudgetSnapshot
         : typeof ports.storage.getBudgetSnapshot === 'function'
           ? await ports.storage.getBudgetSnapshot(bucket, now)
