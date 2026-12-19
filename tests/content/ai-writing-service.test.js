@@ -2176,7 +2176,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
-  assert.match(repairSystem, /Ignore prior drafts, RSS, research, examples and inspiration/i);
+  assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
   assert.match(repairSystem, /Return \[SKIP\] only if no worthwhile reply fits/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
@@ -2278,7 +2278,7 @@ for (const historical of [
       assert.match(repairPrompt, /make the useful point explicit/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Avoid generic explanations, stock catchphrases and invented facts/u);
+      assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -2357,7 +2357,7 @@ for (const historical of [
         assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
       }
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
-      assert.match(repairPrompt, /Avoid generic explanations, stock catchphrases and invented facts/u);
+      assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, historical.expectedRepairs + 1);
@@ -2418,7 +2418,7 @@ for (const historical of [
     assert.match(repairPrompt, /make the useful point explicit/iu);
     assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
     assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
-    assert.match(repairPrompt, /Apply the failed-category lessons; obey recentStyleGuard and recentHistory and the ten-comment cooldown/u);
+    assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only\. Obey recentHistory and the ten-comment cooldown/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
