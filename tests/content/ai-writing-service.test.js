@@ -252,7 +252,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.match(prompts[0].messages[0].content, /Include one precise thread detail/u);
   assert.match(prompts[0].messages[0].content, /at least two concrete (?:source )?terms/u);
   assert.match(prompts[0].messages[0].content, /State a first-person view/u);
-  assert.match(prompts[0].messages[0].content, /Choose the length and sentence count the point needs/u);
+  assert.match(prompts[0].messages[0].content, /Let the content set the length: one line for a simple point, or as many complete sentences and paragraphs as substance needs/u);
   assert.doesNotMatch(prompts[0].messages[0].content, /8–18-word|never over 25 words|single sentence only|maximum of 25 words/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
