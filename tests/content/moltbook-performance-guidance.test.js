@@ -18,7 +18,7 @@ test('notification reply writing brief lets the subject determine length and str
     }
   });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 512);
+  assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.writingBrief.maxWords, 500);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
@@ -38,7 +38,7 @@ test('notification reply adapter uses a shorter repair brief on its one retry', 
   });
   const result = await adapter({ retryAttempt: 1, notification: { content: 'Any thoughts?' } });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 512);
+  assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.retryAttempt, 1);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.match(received.writingBrief.instruction, /format-repair attempt/u);
