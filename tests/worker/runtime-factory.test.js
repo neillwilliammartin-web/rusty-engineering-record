@@ -298,7 +298,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     const prompt = input.messages.map(message => String(message.content ?? '')).join('\\n');
-    const isPost = /Write one original Moltbook post as Rusty/i.test(prompt);
+    const isPost = /Write one original Rusty post|Write one original Moltbook post as Rusty/i.test(prompt);
     return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "The inbox appointed itself judge, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
   } } }), { enforceEditorialScore: true, fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
@@ -613,8 +613,8 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 400);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 400);
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 256);
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 256);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
