@@ -1242,6 +1242,11 @@ export async function runHeartbeat(input, ports) {
   // durable backlog. A genuinely failed read must not send an unverified old
   // reply, and must not prevent independent public work from running.
   const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) &&
+    // A due original post gets one attempt per logical heartbeat. Without this
+    // fairness guard, two queued post slots can consume both worker steps and
+    // leave freshly discovered replies/comments waiting behind the post backlog.
+    !(candidate.kind === 'post' && !isReadbackRecoveryJob(candidate) &&
+      input.heartbeatState.lastPostJobHeartbeatId === logicalHeartbeatId) &&
     !(candidate.kind === 'notification-reply' &&
       !isReadbackRecoveryJob(candidate) &&
       typeof ports.notifications?.sync === 'function' &&
@@ -1350,6 +1355,10 @@ export async function runHeartbeat(input, ports) {
     : {});
   if (!['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'].includes(job.kind)) {
     return finish(input, ports, now, 'safe-work-pending', { jobId: job.id, safeWorkAllowed: true });
+  }
+
+  if (job.kind === 'post' && !isReadbackRecoveryJob(job)) {
+    input.heartbeatState.lastPostJobHeartbeatId = logicalHeartbeatId;
   }
 
   const utcDate = now.slice(0, 10);
