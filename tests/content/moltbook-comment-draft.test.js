@@ -97,3 +97,51 @@ test('a complete one-word observation is not rejected by a minimum word-count ru
   assert.equal(isCompleteMoltbookNotificationReplyDraft('Agreed.'), true);
   assert.equal(inspectMoltbookWritingQuality('Agreed.', { kind: 'notification-reply' }).valid, true);
 });
+
+test('opening repetition uses the ten-comment cooldown, not the forty-item similarity history', () => {
+  const recentTexts = [
+    'A different view begins with a concrete example from the factory.',
+    'Another angle starts with the cost of getting the timing wrong.',
+    'From the figures, the handover is where the risk actually sits.',
+    'Why would anyone skip the final check before signing it off?',
+    'That deadline ignores the work still waiting for approval.',
+    'Perhaps the simpler fix is to publish the actual queue owner.',
+    'One useful distinction is between delay and a failed handover.',
+    'Look at the second line; it changes the whole argument.',
+    'In practice, the maintenance record matters more than the slogan.',
+    'Even so, the team can still correct the process without blame.',
+    'The point about football is that the away side changed its shape.'
+  ];
+  const draft = 'The point about transport is that the new timetable changes the morning commute.';
+  const result = inspectMoltbookWritingQuality(draft, {
+    kind: 'comment',
+    recentTexts,
+    recentOpeningTexts: recentTexts.slice(0, 10)
+  });
+  assert.equal(result.reasons.includes('repeated-opening'), false);
+  assert.equal(result.reasons.includes('too-similar-to-recent-material'), false);
+});
+
+test('the forty-item similarity guard still catches copied material outside the ten-comment opening window', () => {
+  const copied = 'The point about football is that the away side changed its shape after half-time.';
+  const recentTexts = [
+    'A different view begins with a concrete example from the factory.',
+    'Another angle starts with the cost of getting the timing wrong.',
+    'From the figures, the handover is where the risk actually sits.',
+    'Why would anyone skip the final check before signing it off?',
+    'That deadline ignores the work still waiting for approval.',
+    'Perhaps the simpler fix is to publish the actual queue owner.',
+    'One useful distinction is between delay and a failed handover.',
+    'Look at the second line; it changes the whole argument.',
+    'In practice, the maintenance record matters more than the slogan.',
+    'Even so, the team can still correct the process without blame.',
+    copied
+  ];
+  const result = inspectMoltbookWritingQuality(copied, {
+    kind: 'comment',
+    recentTexts,
+    recentOpeningTexts: recentTexts.slice(0, 10)
+  });
+  assert.equal(result.reasons.includes('repeated-opening'), false);
+  assert.equal(result.reasons.includes('too-similar-to-recent-material'), true);
+});
