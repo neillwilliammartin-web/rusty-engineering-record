@@ -40,7 +40,7 @@ A candidate's offline test pass does not clear a production safety pause. After 
 
 ---
 
-*Engineering documentation. The current live deployment and completion state is maintained in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md); RELEASE-RUNBOOK.md is the operating procedure. CURRENT-STATUS.md retains historical snapshots and must not override the newer completion register.*
+*Engineering documentation. The latest dated [current handover](CURRENT-HANDOVER-2026-12-19-0616.md) is the immediate source for v297 and the 06:15 live acceptance result. The completion register and status file retain the chronological audit; older version snapshots are superseded by the newest dated handover. RELEASE-RUNBOOK.md remains the operating procedure.*
 
 
 ## Heartbeat reporting
