@@ -170,16 +170,73 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
     {
       profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
       agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
-      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, initialCommentDraftFailureReasons: null, initialCommentDraftQaFailures: null, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
     },
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
       agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
-      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, initialCommentDraftFailureReasons: null, initialCommentDraftQaFailures: null, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
     }
   ]);
 });
 
+
+test('heartbeat report exposes first-pass discussion failure reasons and QA categories', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-a-draft-diagnostics', heartbeatId: 'hb-comment-diagnostics',
+      at: '2026-12-19T13:15:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: {
+        profile: 'a', status: 'completed', completed: true,
+        initialCommentsFirstPassAccepted: 0,
+        initialCommentsFirstPassFailures: 2,
+        initialCommentsRepairedAccepted: 1,
+        initialCommentDraftFailureReasons: { 'writing-quality-rejected': 2 },
+        initialCommentDraftQaFailures: { 'reader-value-needs-improvement': 2, 'wit-and-edge-needs-improvement': 1 }
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-b-draft-diagnostics', heartbeatId: 'hb-comment-diagnostics',
+      at: '2026-12-19T13:16:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile B completed.',
+      details: {
+        profile: 'b', status: 'completed', completed: true,
+        summary: {
+          initialCommentsFirstPassAccepted: 0,
+          initialCommentsFirstPassFailures: 1,
+          initialCommentsRepairedAccepted: 1,
+          initialCommentDraftFailureReasons: { 'writing-quality-rejected': 1, 'ai-response-output-limited': 1 },
+          initialCommentDraftQaFailures: { 'personality-needs-improvement': 1 }
+        }
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-comment-diagnostics',
+    startedAt: '2026-12-19T13:15:00.000Z',
+    updatedAt: '2026-12-19T13:17:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.initialCommentsFirstPassAccepted, 0);
+  assert.equal(report.counts.initialCommentsFirstPassFailures, 3);
+  assert.equal(report.counts.initialCommentsRepairedAccepted, 2);
+  assert.deepEqual(report.proof.initialCommentDraftDiagnostics, {
+    failureReasons: { 'writing-quality-rejected': 3, 'ai-response-output-limited': 1 },
+    qaFailures: {
+      'reader-value-needs-improvement': 2,
+      'wit-and-edge-needs-improvement': 1,
+      'personality-needs-improvement': 1
+    }
+  });
+  assert.deepEqual(report.proof.researchProfiles[0].initialCommentDraftQaFailures, {
+    'reader-value-needs-improvement': 2,
+    'wit-and-edge-needs-improvement': 1
+  });
+  assert.match(report.plainEnglish, /Initial discussion draft failure reasons: writing-quality-rejected \(3\), ai-response-output-limited \(1\)\./);
+  assert.match(report.plainEnglish, /Initial discussion QA checks failed: reader-value-needs-improvement \(2\), wit-and-edge-needs-improvement \(1\), personality-needs-improvement \(1\)\./);
+});
 
 test('notification warning events do not inflate the research warning count', () => {
   const events = [
