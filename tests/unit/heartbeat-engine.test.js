@@ -3685,3 +3685,53 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   assert.equal(h.platform.writes.some(action => action.id === notification.id), true);
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
 });
+
+
+test('an exhausted notification action budget reports Rusty internal usage separately from Cloudflare quotas', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  const originalSnapshot = h.ports.storage.getBudgetSnapshot.bind(h.ports.storage);
+  h.ports.storage.getBudgetSnapshot = async (bucket, at) => {
+    if (bucket === 'notificationReplies') return {
+      bucket, dayUtc: now.slice(0, 10), used: 15, pending: 0, uncertain: 0,
+      committed: 15, dailyLimit: 15, workingLimit: 15, remaining: 0,
+      status: 'exhausted', reason: 'working-limit-reached'
+    };
+    return originalSnapshot(bucket, at);
+  };
+  h.ports.storage.reserveUsage = async () => ({ ok: false, reason: 'exhausted' });
+  const reply = job('notification-budget-exhausted', 'notification-reply', 2, now);
+  const result = await engine.runHeartbeat({
+    runId: 'notification-budget-diagnostics',
+    leaseMs: 60_000,
+    jobs: [reply],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.reason, 'resource-exhausted');
+  assert.deepEqual(result.resourceLimit, {
+    classification: 'rusty-internal',
+    scope: 'public-action-ledger',
+    bucket: 'notificationReplies',
+    reservationReason: 'exhausted',
+    bucketUsage: {
+      bucket: 'notificationReplies',
+      dayUtc: '2026-12-19',
+      used: 15,
+      pending: 0,
+      uncertain: 0,
+      committed: 15,
+      dailyLimit: 15,
+      workingLimit: 15,
+      remaining: 0,
+      status: 'exhausted',
+      reason: 'working-limit-reached'
+    },
+    sharedCommentReplyBudget: { committed: 0, limit: 45, remaining: 45 },
+    resetAt: '2026-12-20T00:00:00.000Z',
+    cloudflareQuotaStatus: 'not-assessed-by-this-internal-budget-gate'
+  });
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('submit'), false);
+});
