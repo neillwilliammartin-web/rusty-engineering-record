@@ -1122,7 +1122,8 @@ for (const scenario of [
     }));
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
-      repository: repo, clock, enforceEditorialScore: true
+      modelsByPurpose: { 'writing-critic': null },
+    repository: repo, clock, enforceEditorialScore: true
     });
     const result = await writer.draft({
       kind: 'comment',
@@ -1312,6 +1313,7 @@ test('initial discussion comments must be grounded in the exact source even when
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
+    modelsByPurpose: { 'writing-critic': null },
     repository: repo, clock, enforceEditorialScore: true
   });
   const result = await writer.draft({
@@ -1855,6 +1857,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
         usage: { neurons: 12 }
       };
     } },
+    modelsByPurpose: { 'writing-critic': null },
     repository: repo, clock, enforceEditorialScore: true
   });
   const result = await writer.draft({
@@ -1928,8 +1931,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "Check the original source before taking sides; otherwise the rumour gets a bloody head start, yet evidence can catch up.", usage: { neurons: 12 } };
+      return { response: "I reckon check the trusted source before believing the claim; otherwise the rumour gets a bloody head start.", usage: { neurons: 12 } };
     } },
+    modelsByPurpose: { 'writing-critic': null },
     repository: repo, clock, enforceEditorialScore: true
   });
   const lessons = [
@@ -2167,7 +2171,8 @@ for (const historical of [
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
-      repository: repo, clock, enforceEditorialScore: true
+      modelsByPurpose: { 'writing-critic': null },
+    repository: repo, clock, enforceEditorialScore: true
     });
     const result = await writer.draft({
       kind: 'comment',
@@ -2247,7 +2252,8 @@ for (const historical of [
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
-      repository: repo, clock, enforceEditorialScore: true
+      modelsByPurpose: { 'writing-critic': null },
+    repository: repo, clock, enforceEditorialScore: true
     });
     const result = await writer.draft({
       kind: 'comment',
@@ -2311,7 +2317,8 @@ for (const historical of [
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
-      repository: repo, clock, enforceEditorialScore: true
+      modelsByPurpose: { 'writing-critic': null },
+    repository: repo, clock, enforceEditorialScore: true
     });
     const result = await writer.draft({
       kind: 'comment',
