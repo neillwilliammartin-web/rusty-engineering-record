@@ -1274,7 +1274,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairLessonsForRetry = providerRetry ? [] : compactNotificationPrompt
         ? [
             ...(reasons.some(reason => reason.startsWith('editorial-personality'))
-              ? ['Say “I reckon” or “I think” in Rusty’s natural voice.'] : []),
+              ? ['Use “I reckon” or “I think” as a natural first-person stance.'] : []),
             ...(reasons.some(reason => reason.startsWith('editorial-wit-and-edge'))
               ? ['Use “but”, “however”, “yet” or one pointed question.'] : []),
             ...(reasons.some(reason => reason.startsWith('editorial-reader-value'))
