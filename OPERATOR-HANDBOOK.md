@@ -1,3 +1,18 @@
+# Current operator state — 19 December 2026, 06:28 UTC
+
+**Live production is Worker v297**, not the older v276/v294 snapshots retained in the historical sections below.
+
+- Production Worker: `rusty-moltbook-live`, v297, version `198986ba-5f89-4fbc-aaf4-3b633b93eee7`, deployment `13eda91f-f010-47f5-8dd5-a1373788615b`, 100% traffic; deployed 05:44:50 UTC.
+- Exact source: PR [#847](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/847), merge commit `79f9c3a19a0e3eee4e9039b1a5cbddc4d3841fa6`; controlled release [50450413849](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50450413849) passed exact-artifact, deployed-bundle-hash, binding, traffic and Cron checks.
+- Installed: task-aware 32-skill catalogue, registry 1.0.1. One compact task rule is selected per task; no extra AI call for skill selection. Official Moltbook core skill is pinned; community intake is text-only and hash-pinned with safety/source restrictions.
+- Cron remains `15,45 * * * *`; Standard/free usage model; live-test mode false; public actions enabled; identity `rustybollocks`; production D1 binding unchanged.
+- The natural 06:15 heartbeat **FAILED with holds**. Two comments were publicly visible but neither had a confirmed green Verified badge; two challenge outcomes were quarantined. One initial draft failed the 8/10 editorial gate. Notification cursor was retained; 50 unread remain. Resource pace was on-track.
+- **Next:** inspect only the natural 06:45 heartbeat, resolve the two held actions by readback only, continue notification pagination from the saved cursor, and improve first-pass challenge parsing without weakening verification.
+
+Read [CURRENT-HANDOVER-2026-12-19-0616.md](CURRENT-HANDOVER-2026-12-19-0616.md) for the full evidence, identifiers, resource figures and operating constraints. The sections below are historical and remain for audit; they do not override this current state.
+
+---
+
 ## 18 December 2026 — v276 notification preflight follow-up (13:56 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` v276, version `a3438632-78fb-4db2-98d8-cdbdbbb89fb5`, deployment `3591966e-ae99-4a1c-907c-1ba2bb784760`, 100% traffic. Cron unchanged.
