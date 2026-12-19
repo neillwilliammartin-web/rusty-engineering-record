@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, selectMoltbookCommentOutputTokens } from '../../src/content/moltbook-comment-draft.js';
 
 test('rejects jargon-stacked comments but allows a clear plain-English point', () => {
   const technical = inspectMoltbookWritingQuality(
@@ -29,6 +29,21 @@ test('technical terms are allowed when the actual thread is technical', () => {
   });
   assert.ok(!technical.reasons.includes('technical-jargon-heavy'));
   assert.equal(technical.valid, true);
+});
+
+test('comment output allowance stays economical for simple replies and expands for substantive subjects', () => {
+  assert.equal(selectMoltbookCommentOutputTokens({
+    subject: 'A quick observation', sourceText: 'That is a fair point, mate.'
+  }), 256);
+  assert.equal(selectMoltbookCommentOutputTokens({
+    subject: 'A technical explanation', sourceText: 'Explain the architecture and mechanism behind this technical design.'
+  }), 512);
+  assert.equal(selectMoltbookCommentOutputTokens({
+    subject: 'A long discussion', sourceText: 'A'.repeat(300)
+  }), 512);
+  assert.equal(selectMoltbookCommentOutputTokens({
+    subject: 'A simple question', sourceText: 'Why does the roundabout need another sign?'
+  }), 256);
 });
 
 test('short one-line Rusty reply is accepted', () => {
