@@ -24,7 +24,7 @@
 - Notification cursor/backlog and held-job state remain NOT AVAILABLE from the independent logs. No D1 read was made to recover them; preserve all cursors and uncertain jobs.
 
 ### Next candidate
-- Branch `fix-heartbeat-feed-scan-model-log-20261219` adds feed-scan coverage and scheduled-post resolved model/QA/editorial-score summaries to safe Worker logs. It is not yet PR-validated, merged or deployed. No runtime prompt, model, QA threshold, public action, quota, D1/KV, secret, cursor or Cron change.
+- PR [#867](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/867) is open on branch `fix-heartbeat-feed-scan-model-log-20261219`; it adds feed-scan coverage and scheduled-post resolved model/QA/editorial-score summaries to safe Worker logs. Exact-head checks are pending; it is not merged or deployed. No runtime prompt, model, QA threshold, public action, quota, D1/KV, secret, cursor or Cron change. PR #865 was closed unmerged as superseded.
 
 ---
 
