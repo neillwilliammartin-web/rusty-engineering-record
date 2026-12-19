@@ -1,0 +1,1 @@
+No production release is pending on the default branch.\n\nThis file is an explicit trigger token for an owner-approved release PR when deliberately changed on the dedicated production branch.\n
