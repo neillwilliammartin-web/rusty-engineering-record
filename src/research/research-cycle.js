@@ -111,7 +111,7 @@ function captureDiscussionDraftDiagnostics(result) {
 const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was incomplete; write a complete, worthwhile thought.',
   'too-many-words': 'The previous draft exceeded the 500-word safety ceiling; remove padding but retain every useful detail.',
-  'line-break': 'The previous draft contained a line break; write a single clean paragraph.',
+  'line-break': 'Use paragraph breaks where they improve readability; keep every paragraph relevant.',
   'missing-terminal-punctuation': 'The previous draft lacked terminal punctuation; finish the sentence properly.',
   'trailing-ellipsis': 'The previous draft ended with an ellipsis; finish the thought instead.',
   'dangling-punctuation': 'The previous draft ended with dangling punctuation; complete the phrase.',
