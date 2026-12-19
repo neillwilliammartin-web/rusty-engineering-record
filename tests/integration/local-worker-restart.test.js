@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const phaseOneConfig = resolve(root, 'wrangler.local-test.phase-one.jsonc');
+const phaseTwoConfig = resolve(root, 'wrangler.local-test.phase-two.jsonc');
+const token = 'local-worker-restart-test-only';
+
+async function unusedPort() {
+  const server = createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const port = server.address().port;
+  await new Promise((resolveClose, reject) => server.close(error => error ? reject(error) : resolveClose()));
+  return port;
+}
+
+function cleanEnvironment() {
+  const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' };
+  delete env.CLOUDFLARE_API_TOKEN;
+  delete env.CF_API_TOKEN;
+  delete env.CLOUDFLARE_API_KEY;
+  delete env.CLOUDFLARE_EMAIL;
+  return env;
+}
+
+function applyLocalMigrations(persistDir) {
+  const result = spawnSync('npx', [
+    'wrangler', 'd1', 'migrations', 'apply', 'rusty-local-worker-test',
+    '--local', '--config', phaseOneConfig, '--persist-to', persistDir
+  ], { cwd: root, env: cleanEnvironment(), encoding: 'utf8', timeout: 120_000 });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error('Local-only Wrangler D1 migrations failed. ' + (result.stderr || result.stdout || 'No command output.'));
+  }
+}
+
+function startWorker(config, persistDir, port) {
+  const child = spawn('npx', [
+    'wrangler', 'dev', '--local', '--config', config,
+    '--persist-to', persistDir, '--ip', '127.0.0.1', '--port', String(port)
+  ], { cwd: root, env: cleanEnvironment(), detached: true, stdio: 'ignore' });
+  child.on('error', () => {});
+  return child;
+}
+
+async function stopWorker(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = once(child, 'exit');
+  try { process.kill(-child.pid, 'SIGTERM'); }
+  catch { child.kill('SIGTERM'); }
+  const stopped = await Promise.race([
+    exited.then(() => true),
+    new Promise(resolveStop => setTimeout(() => resolveStop(false), 5_000))
+  ]);
+  if (!stopped && child.exitCode === null && child.signalCode === null) {
+    try { process.kill(-child.pid, 'SIGKILL'); }
+    catch { child.kill('SIGKILL'); }
+    await exited;
+  }
+}
+
+async function waitForHealth(port, child) {
+  const url = 'http://127.0.0.1:' + port + '/health';
+  const deadline = Date.now() + 30_000;
+  let lastError = 'Worker did not become ready';
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error('Local Wrangler Worker exited before becoming ready.');
+    }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(1_000) });
+      if (response.ok) return response;
+      lastError = 'Health endpoint returned HTTP ' + response.status;
+    } catch (error) {
+      lastError = String(error?.message ?? error);
+    }
+    await new Promise(resolveWait => setTimeout(resolveWait, 250));
+  }
+  throw new Error('Local Wrangler Worker did not become ready: ' + lastError);
+}
+
+test('local Wrangler Worker persists isolated D1 proof across a full process restart', { timeout: 150_000 }, async () => {
+  const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-worker-restart-'));
+  const persistDir = resolve(temp, 'wrangler-state');
+  const port = await unusedPort();
+  const runId = 'local_restart_' + process.pid + '_' + Date.now();
+  let phaseOne;
+  let phaseTwo;
+  try {
+    applyLocalMigrations(persistDir);
+
+    phaseOne = startWorker(phaseOneConfig, persistDir, port);
+    await waitForHealth(port, phaseOne);
+    const firstHealth = await (await fetch('http://127.0.0.1:' + port + '/health')).json();
+    assert.equal(firstHealth.ok, true);
+    assert.equal(firstHealth.deploymentMarker, 'phase-one');
+
+    const writeResponse = await fetch('http://127.0.0.1:' + port + '/d1-replay?run_id=' + runId, {
+      method: 'POST',
+      headers: { 'x-rusty-isolated-test-token': token },
+      signal: AbortSignal.timeout(30_000)
+    });
+    const writeProof = await writeResponse.json();
+    assert.equal(writeResponse.status, 200, JSON.stringify(writeProof));
+    assert.equal(writeProof.ok, true, JSON.stringify(writeProof));
+    assert.equal(writeProof.mode, 'isolated-real-cloudflare-d1');
+    assert.equal(writeProof.publicWritesEnabled, false);
+    assert.equal(writeProof.externalFetchAttempts, 0);
+
+    await stopWorker(phaseOne);
+    phaseOne = null;
+
+    phaseTwo = startWorker(phaseTwoConfig, persistDir, port);
+    await waitForHealth(port, phaseTwo);
+    const secondHealth = await (await fetch('http://127.0.0.1:' + port + '/health')).json();
+    assert.equal(secondHealth.ok, true);
+    assert.equal(secondHealth.deploymentMarker, 'phase-two');
+    assert.notEqual(secondHealth.isolateInstanceId, firstHealth.isolateInstanceId);
+
+    const restartResponse = await fetch('http://127.0.0.1:' + port + '/restart-check?run_id=' + runId, {
+      headers: { 'x-rusty-isolated-test-token': token },
+      signal: AbortSignal.timeout(10_000)
+    });
+    const restartProof = await restartResponse.json();
+    assert.equal(restartResponse.status, 200, JSON.stringify(restartProof));
+    assert.equal(restartProof.ok, true, JSON.stringify(restartProof));
+    assert.equal(restartProof.markerStatus, 'completed');
+    assert.equal(restartProof.markerChecksPassed, true);
+    assert.equal(restartProof.markerFromPhaseOne, true);
+    assert.equal(restartProof.runningPhaseTwo, true);
+    assert.equal(restartProof.instanceChanged, true);
+    assert.equal(restartProof.publicWritesEnabled, false);
+    assert.equal(restartProof.outboundNetwork, 'blocked');
+  } finally {
+    await stopWorker(phaseOne);
+    await stopWorker(phaseTwo);
+    await rm(temp, { recursive: true, force: true });
+  }
+});
