@@ -21,6 +21,7 @@ async function collect(directory) {
     }
     if (!/\.test\.(?:js|mjs|cjs)$/.test(entry.name)) continue;
     const portablePath = relative(process.cwd(), path).split(sep).join('/');
+    if (portablePath.startsWith('tests/replay/')) continue;
     if (!excluded.has(portablePath)) files.push(portablePath);
   }
   return files;

@@ -330,10 +330,12 @@ function summariseScheduledStep(step, index) {
       qaFailures: scheduledPostQaFailures,
       failedCategories: scheduledPostFailedCategories,
       editorialScores: scheduledPostEditorialScores,
-      editorialTotal: Number.isFinite(resultEditorialReview?.total) ? Number(resultEditorialReview.total.toFixed(2)) : null,
-      editorialPassed: typeof resultEditorialReview?.passed === 'boolean' ? resultEditorialReview.passed : null,
-      editorialFailedCategories: resultFailedCategories,
-      validationErrors: resultPostQaFailures
+      ...(resultEditorialReview ? {
+        editorialTotal: Number.isFinite(resultEditorialReview.total) ? Number(resultEditorialReview.total.toFixed(2)) : null,
+        editorialPassed: typeof resultEditorialReview.passed === 'boolean' ? resultEditorialReview.passed : null,
+        editorialFailedCategories: resultFailedCategories
+      } : {}),
+      ...(Object.keys(resultPostQaFailures).length > 0 ? { validationErrors: resultPostQaFailures } : {})
     } : null
   };
 }

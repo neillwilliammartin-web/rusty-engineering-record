@@ -362,5 +362,5 @@ test('summary labels pending telemetry without calling it a missed wake', () => 
     }]
   });
   assert.match(summary, /TELEMETRY STILL ARRIVING/u);
-  assert.match(summary, /pending, not a confirmed missed wake/u);
+  assert.match(summary, /pending telemetry, not a confirmed missed wake/u);
 });
