@@ -191,6 +191,29 @@ function safeCountMap(value) {
     .map(([key, count]) => [key, Math.max(0, Math.floor(Number(count) || 0))]));
 }
 
+function safeOptionalCount(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function summariseFeedScans(value) {
+  if (!Array.isArray(value)) return null;
+  const scans = value.slice(0, 12);
+  return {
+    attempted: value.length,
+    checked: scans.filter(scan => scan?.status === 'checked').length,
+    unavailable: scans.filter(scan => scan?.status === 'unavailable').length,
+    deferred: scans.filter(scan => scan?.status === 'deferred').length
+  };
+}
+
+function safeScoreMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key, score]) => /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/u.test(key) && Number.isFinite(score))
+    .slice(0, 8)
+    .map(([key, score]) => [key, Number(score)]));
+}
+
 function isTerminalStep(result) {
   if (result?.ran !== true) return true;
   const reportStatus = result?.heartbeatReport?.status;
@@ -208,23 +231,39 @@ function safeStepReasonCode(value) {
 }
 
 function summariseScheduledStep(step, index) {
-  const research = step?.research && typeof step.research === 'object' ? step.research : null;
+  const payload = step?.result && typeof step.result === 'object' && !Array.isArray(step.result)
+    ? step.result : step;
+  const report = step?.heartbeatReport ?? payload?.heartbeatReport;
+  const reportCounts = report?.counts && typeof report.counts === 'object' && !Array.isArray(report.counts)
+    ? report.counts : {};
+  const research = payload?.research && typeof payload.research === 'object' ? payload.research : null;
   const diagnostics = research?.discussionSourceDiagnostics && typeof research.discussionSourceDiagnostics === 'object'
     ? research.discussionSourceDiagnostics : null;
   const sources = Array.isArray(diagnostics?.sources) ? diagnostics.sources : [];
   const warnings = Array.isArray(research?.warnings) ? research.warnings : [];
-  const notification = step?.notificationSync && typeof step.notificationSync === 'object'
-    ? step.notificationSync : null;
-  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const notification = payload?.notificationSync && typeof payload.notificationSync === 'object'
+    ? payload.notificationSync : null;
+  const count = safeOptionalCount;
+  const scheduledPostModels = Array.isArray(reportCounts.scheduledPostModels)
+    ? [...new Set(reportCounts.scheduledPostModels.filter(model =>
+      typeof model === 'string' && /^@cf\/[a-z0-9._/-]{1,120}$/iu.test(model)))].slice(0, 3)
+    : [];
+  const scheduledPostQaFailures = safeCountMap(reportCounts.scheduledPostQaFailures);
+  const scheduledPostFailedCategories = safeCountMap(reportCounts.scheduledPostFailedCategories);
+  const scheduledPostEditorialScores = safeScoreMap(reportCounts.scheduledPostEditorialScores);
+  const hasScheduledPostDiagnostics = scheduledPostModels.length > 0 ||
+    Object.keys(scheduledPostQaFailures).length > 0 ||
+    Object.keys(scheduledPostFailedCategories).length > 0 ||
+    Object.keys(scheduledPostEditorialScores).length > 0;
   return {
     step: index + 1,
-    status: step?.heartbeatReport?.status ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
-    action: step?.action ?? null,
-    reasonCode: safeStepReasonCode(step?.reason ?? step?.heartbeatReport?.reason),
-    jobKind: step?.job?.kind ?? step?.jobKind ?? null,
-    publicWrites: count(step?.publicWrites) ?? 0,
-    ordinaryCommentsSent: count(step?.ordinaryCommentsSent) ?? 0,
-    researchProfileStatus: step?.researchProfileStatus ?? null,
+    status: report?.status ?? payload?.heartbeatStatus ?? payload?.status ?? 'unknown',
+    action: payload?.action ?? null,
+    reasonCode: safeStepReasonCode(payload?.reason ?? report?.reason),
+    jobKind: payload?.job?.kind ?? payload?.jobKind ?? null,
+    publicWrites: count(payload?.publicWrites) ?? 0,
+    ordinaryCommentsSent: count(payload?.ordinaryCommentsSent) ?? 0,
+    researchProfileStatus: payload?.researchProfileStatus ?? null,
     research: research ? {
       discussionsFound: count(research.discussionsFound),
       sourcePosts: count(diagnostics?.sourcePostCount),
@@ -234,13 +273,25 @@ function summariseScheduledStep(step, index) {
       commentsQueued: count(research.initialCommentsQueued),
       commentsSkipped: count(research.initialCommentsSkipped),
       draftFailures: count(research.initialCommentsDraftFailures),
+      firstPassAccepted: count(research.initialCommentsFirstPassAccepted),
+      firstPassFailures: count(research.initialCommentsFirstPassFailures),
+      repairedAccepted: count(research.initialCommentsRepairedAccepted),
+      firstPassFailureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
+      firstPassQaFailures: safeCountMap(research.initialCommentDraftQaFailures),
+      feedScans: summariseFeedScans(research.feedScans),
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),
       replyJobsResumed: count(notification.replyJobsResumed),
-      pendingWork: Array.isArray(step?.pendingNotificationWork) ? step.pendingNotificationWork.length : 0
+      pendingWork: Array.isArray(payload?.pendingNotificationWork) ? payload.pendingNotificationWork.length : 0
+    } : null,
+    scheduledPost: hasScheduledPostDiagnostics ? {
+      models: scheduledPostModels,
+      qaFailures: scheduledPostQaFailures,
+      failedCategories: scheduledPostFailedCategories,
+      editorialScores: scheduledPostEditorialScores
     } : null
   };
 }
