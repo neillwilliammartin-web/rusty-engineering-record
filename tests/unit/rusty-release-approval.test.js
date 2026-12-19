@@ -83,3 +83,9 @@ test('rejects malformed GitHub response data', () => {
 test('rejects an invalid merge SHA before inspecting pull requests', () => {
   assert.throws(() => verify([validPullRequest()], { releaseSha: 'not-a-sha' }), /full 40-character SHA/);
 });
+
+test('rejects partial commit-to-PR association data without a merger identity', () => {
+  const partial = validPullRequest();
+  delete partial.merged_by;
+  assert.throws(() => verify([partial]), /unique merge commit of a PR/);
+});
