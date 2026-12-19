@@ -2558,7 +2558,7 @@ test('independent critic can request one bounded repair from the specialist mode
   const outputs = [
     { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
     { response: '{"verdict":"revise","categories":["specificity","readerValue"]}', usage: { neurons: 4 } },
-    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 12 } }
+    { response: "The kettle has put the work calendar on probation after it booked another meeting over the tea break. It now refuses to boil until the calendar leaves a proper gap; frankly, that's the first manager here who's understood that a break is part of the job.", usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
