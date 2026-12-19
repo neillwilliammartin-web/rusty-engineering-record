@@ -1634,6 +1634,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               inspiration: inspirationItems.filter(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind))
                 .slice(0, 1).map(item => ({ kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 64) })),
+              cockneyVocabulary: [],
               ...(brief.recentStyleGuard ? {
                 recentStyleGuard: {
                   window: brief.recentStyleGuard.window,
