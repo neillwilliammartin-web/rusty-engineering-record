@@ -1906,11 +1906,11 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /Use its distinctive noun and verb, a natural first-person stance, and either a clear contrast or a pointed question; add a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
   assert.match(inputs[1].messages[0].content, /one concrete comment detail/i);
   assert.match(inputs[1].messages[0].content, /clear contrast, and a useful consequence or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
   assert.match(inputs[1].messages[0].content, /Let the content set the length/i);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
