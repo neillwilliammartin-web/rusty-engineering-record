@@ -30,6 +30,8 @@ export async function getSharedCommentReplyBudget(storage, now) {
     return {
       ok: true,
       committed,
+      sharedCommitted,
+      joinedCommitted,
       limit: COMMENT_POLICY.PER_DAY,
       remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed)
     };
