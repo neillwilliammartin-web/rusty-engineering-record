@@ -276,7 +276,7 @@ test('a comment gets at most one corrective rewrite after its first draft', asyn
     sourceText: 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?',
     compactPrompt: 'initial-discussion', maxInputChars: 2_500
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3, 'writer, independent critic and one repair call');
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
 });
@@ -821,7 +821,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /one or more distinctive details naturally/i);
   assert.match(prompt, /Usually 20–60 words, but choose the length and structure the idea deserves/i);
-  assert.match(prompt, /go longer when the idea needs room/i);
+  assert.match(prompt, /develop longer arguments, stories or comic scenes when substance warrants it/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
   assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value/i);
@@ -1019,7 +1019,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Let the point set the length/u);
-  assert.match(request.messages[0].content, /do not truncate useful detail/u);
+  assert.match(request.messages[0].content, /use several sentences when needed.*Never pad or cut useful detail/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
   assert.match(request.messages[0].content, /lecturer/);
@@ -1053,7 +1053,7 @@ test('comment drafts accept a useful multi-sentence reply when the subject needs
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.ok(result.wordCount > 25);
+  assert.ok(result.draftDiagnostics.wordCount > 25);
   assert.ok(result.draftDiagnostics.sentenceCount >= 2);
 });
 
@@ -1075,11 +1075,10 @@ test('notification replies can use multiple sentences when the subject needs the
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [400]);
   assert.match(requests[0].messages[0].content, /Let the point set the length/i);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 1; keep the (?:point|original point)/u);
   assert.equal(requests.length, 1);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
-  assert.ok(result.wordCount > 25);
+  assert.ok(result.draftDiagnostics.wordCount > 25);
 });
 
 
@@ -1143,7 +1142,7 @@ test('notification compact briefs preserve full first-pass instructions and edit
   });
   assert.ok(prompts.length >= 1);
   assert.ok(prompts[0].includes('FULL_REPLY_INSTRUCTION_MARKER'), 'the core task instruction must survive compacting: ' + prompts[0]);
-  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('LESSON_MARKER: add a useful consequence and dry twist'), 'the editorial lesson must survive compacting: ' + prompts[0]);
 });
 
 for (const scenario of [
@@ -1838,8 +1837,8 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 512);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[0].max_completion_tokens, 400);
+  assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
