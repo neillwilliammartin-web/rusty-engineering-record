@@ -1494,7 +1494,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise, add one vivid detail, then land a genuinely surprising comic turn or sharp opinion. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
+        instruction: 'Write one original Rusty post. Choose its length and structure from the approved idea: one sharp line for a simple observation, or several complete sentences and paragraphs for a developed argument, story or comic scene when the substance warrants it. Keep the approved idea’s central premise and vivid details, then land a genuinely surprising comic turn or sharp opinion. Do not pad or truncate useful detail or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
