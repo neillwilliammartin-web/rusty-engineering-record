@@ -1262,7 +1262,7 @@ for (const scenario of [
       ? /ten-comment recentStyleGuard for style patterns only/i
       : /recentStyleGuard.*failed-category lessons/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /Include one precise thread detail and two exact source terms/i);
+      assert.match(firstPrompt, /Anchor the reply in a precise detail and at least two concrete source terms/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /Make one useful point, not a checklist/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
