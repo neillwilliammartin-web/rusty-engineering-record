@@ -16,7 +16,7 @@ function hasRepeatedOpening(current, previous) {
 }
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [], sourceContext = '' } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
-  const limits = kind === 'post' ? [40, 500] : kind === 'comment' ? [20, 500] : [60, 1400];
+  const limits = kind === 'post' ? [2, 500] : kind === 'comment' ? [2, 500] : [60, 1400];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
