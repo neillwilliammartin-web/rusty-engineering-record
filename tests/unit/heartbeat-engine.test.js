@@ -827,7 +827,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('Choose the post’s length and structure from the approved idea')));
-  assert.match(writingInput.writingBrief.instruction, /length and structure the approved idea deserves/u);
+  assert.match(writingInput.writingBrief.instruction, /Choose its length and structure from the approved idea/u);
   assert.match(writingInput.writingBrief.instruction, /include a distinctive detail naturally/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
   assert.match(writingInput.writingBrief.instruction, /specific comic payoff/u);
