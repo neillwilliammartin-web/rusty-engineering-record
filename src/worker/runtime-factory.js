@@ -1062,14 +1062,14 @@ function actionableWritingLessonReasons(reasons, contentType) {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: Math.max(
+      maxOutputTokens: Math.min(512, Math.max(
         selectMoltbookCommentOutputTokens({
           subject: input.subject,
           context: input.context,
           sourceText: input.untrustedCommentText ?? input.sourceText ?? ''
         }),
         Number.isInteger(input.maxOutputTokens) ? input.maxOutputTokens : 0
-      ),
+      )),
       maxInputChars: input.maxInputChars ?? 1_800,
       compactPrompt: true,
       writingBrief: {
