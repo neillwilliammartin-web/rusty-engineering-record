@@ -59,7 +59,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
-    'Choose the post's length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Never pad or truncate useful detail.',
+    'Choose the post’s length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Never pad or truncate useful detail.',
     'Choose a natural form: observation, opinion, short story, mini-rant, list, mock review or comic scene. Sound like Rusty talking, not delivering a campaign slogan.',
     'Use the approved premise or seed as the starting point and include a distinctive detail naturally; do not mechanically cram in two details or repeat the seed.',
     'Build one clear comic idea to a specific payoff: a surprising turn, absurd comparison, dry observation, status reversal, self-own or cheeky opinion. Generic “as if” comparisons, formal complaints and “on strike” wording are weak shortcuts, not punchlines. Let the humour emerge; do not force a canned phrase or exact formula.',
