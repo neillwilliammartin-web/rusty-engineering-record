@@ -1654,7 +1654,7 @@ export async function runHeartbeat(input, ports) {
         return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
       }
       draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
-        history: draftHistory, createdAt: now, maximumCharacters: 40_000,
+        history: draftHistory, createdAt: now, maximumCharacters: 500,
         inspirationIds: inspirationContext.inspiration.map(item => item.id),
         researchIds: inspirationContext.research.map(item => item.id),
         responseDiagnostics: generated.responseDiagnostics ?? null
