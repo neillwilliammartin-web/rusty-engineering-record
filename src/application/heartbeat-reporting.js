@@ -433,6 +433,11 @@ export function buildHeartbeatReport({
       const value = Number(event.details?.initialCommentsFirstPassFailures ?? event.details?.summary?.initialCommentsFirstPassFailures ?? 0);
       return total + (Number.isFinite(value) && value > 0 ? value : 0);
     }, 0),
+    initialCommentsAcceptedFirstPass: normalizedEvents.reduce((total, event) => {
+      if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
+      const value = Number(event.details?.initialCommentsAcceptedFirstPass ?? event.details?.summary?.initialCommentsAcceptedFirstPass ?? 0);
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0),
     initialCommentsAcceptedAfterRepair: normalizedEvents.reduce((total, event) => {
       if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
       const value = Number(event.details?.initialCommentsAcceptedAfterRepair ?? event.details?.summary?.initialCommentsAcceptedAfterRepair ?? 0);
@@ -462,6 +467,10 @@ export function buildHeartbeatReport({
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
+  counts.initialCommentsFirstPassAttempts = counts.initialCommentsAcceptedFirstPass + counts.initialCommentsFirstPassFailures;
+  counts.initialCommentsFirstPassAcceptanceRate = counts.initialCommentsFirstPassAttempts > 0
+    ? Math.round(counts.initialCommentsAcceptedFirstPass / counts.initialCommentsFirstPassAttempts * 100)
+    : null;
   const descriptions = normalizedEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.description);
@@ -565,6 +574,7 @@ export function buildHeartbeatReport({
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
           initialCommentsDraftAttempts: event.details?.initialCommentsDraftAttempts ?? summary.initialCommentsDraftAttempts ?? 0,
           initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? 0,
+          initialCommentsAcceptedFirstPass: event.details?.initialCommentsAcceptedFirstPass ?? summary.initialCommentsAcceptedFirstPass ?? 0,
           initialCommentsAcceptedAfterRepair: event.details?.initialCommentsAcceptedAfterRepair ?? summary.initialCommentsAcceptedAfterRepair ?? 0,
           initialCommentsDraftFailures: event.details?.initialCommentsDraftFailures ?? summary.initialCommentsDraftFailures ?? 0,
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
