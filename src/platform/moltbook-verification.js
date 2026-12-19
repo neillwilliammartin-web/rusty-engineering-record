@@ -2458,7 +2458,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the exact source operation cue; never invent a paraphrase.',
   'operation-evidence-not-recognised': 'Use a source-supported operation; “push together” scales only matching source/count nouns.',
   'operation-symbol-or-cue-not-grounded': 'Quote the source cue or symbol; “total” alone is not an operation.',
-  'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two claws each exerting magnitudes with scalar total-force wording; add them. Net/resultant needs direction.',
+  'force-direction-ambiguous': 'Force vectors need a stated direction; exception: two claws each exerting magnitudes in a scalar-total question add together; net/resultant still needs direction.',
   'story-question-operation-conflict': 'A disputed two-actor force story conflicts with a trailing product question; do not infer the operator from the question word alone. Hold without submission.',
   'force-velocity-direction-unknown': 'Force × velocity needs direction relative to motion; otherwise hold.',
   'force-velocity-direction-opposed': 'Opposing force and motion: never guess the power sign; hold without a stated convention.',
@@ -2547,7 +2547,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the source operation cue.',
   'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two claws each explicitly exerting force for a scalar total; add magnitudes.',
+  'force-direction-ambiguous': 'Force direction explicit; exception: two claws each exerting measured magnitudes for scalar total; add. Net/resultant needs direction.',
   'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
@@ -2566,7 +2566,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'operation-evidence-not-recognised': 'No clear operation cue; hold.',
     'force-source-count-not-grounded': 'Same named force source only.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two claws each explicitly exerting force for a scalar total; add magnitudes.',
+    'force-direction-ambiguous': 'Force direction explicit; exception: two claws each exerting measured magnitudes for scalar total; add. Net/resultant needs direction.',
     'same-operand-evidence-not-distinct': 'Use distinct values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
     'solver-output-not-object': 'JSON only.',
@@ -2580,7 +2580,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'challenge-expired': 'Expired challenge: do not submit or reuse its code; obtain and solve a fresh challenge.',
     'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenge: quarantine it and obtain a fresh challenge.',
     'challenge-solution-failed-local-checks': 'A previous challenge failed its local evidence checks: re-read the current source, correct the exact mismatch and hold if it remains ambiguous.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two claws each exerting magnitudes with scalar total-force wording; add them. Net/resultant needs direction.',
+    'force-direction-ambiguous': 'Force direction explicit; exception: two claws each exerting measured magnitudes for scalar total; add. Net/resultant needs direction.',
     'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer; keep ambiguity quarantined and improve recognition without weakening the evidence rule.',
     'verification-transport-uncertain': 'Uncertain transport is not a maths rejection; never resubmit a one-use code and reconcile the original action first.',
     'platform-rejected-reasoning': 'Definite platform rejection: re-read the current challenge and re-check number phrases, operands, units, operation and direction; never reuse the one-use code.',
@@ -2610,7 +2610,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
-        'Rule: Force direction explicit; otherwise hold. Exception: two claws each explicitly exerting force for a scalar total; add magnitudes.',
+        'Rule: Force direction explicit; exception: two claws each exerting measured magnitudes for scalar total; add. Net/resultant needs direction.',
         'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
