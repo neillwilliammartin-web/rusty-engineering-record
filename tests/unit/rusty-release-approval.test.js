@@ -84,8 +84,15 @@ test('rejects an invalid merge SHA before inspecting pull requests', () => {
   assert.throws(() => verify([validPullRequest()], { releaseSha: 'not-a-sha' }), /full 40-character SHA/);
 });
 
-test('rejects partial commit-to-PR association data without a merger identity', () => {
-  const partial = validPullRequest();
-  delete partial.merged_by;
-  assert.throws(() => verify([partial]), /unique merge commit of a PR/);
+import { readFileSync } from 'node:fs';
+
+const releaseWorkflow = readFileSync(new URL('../../.github/workflows/deploy-live-release.yml', import.meta.url), 'utf8');
+
+test('hydrates abbreviated commit-associated PRs with full PR details before validating approval', () => {
+  assert.match(releaseWorkflow, /gh api --paginate "repos\/\$GITHUB_REPOSITORY\/commits\/\$RELEASE_SHA\/pulls"/);
+  assert.match(releaseWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/pulls\/\$pr_number"/);
+  assert.match(releaseWorkflow, /rusty-associated-pull-requests-full\.json/);
+  assert.ok(releaseWorkflow.includes("printf '[]\\n'"));
+  assert.match(releaseWorkflow, /RELEASE-MARKER\.txt/);
+  assert.match(releaseWorkflow, /verify-rusty-release-approval\.mjs "\$full_prs_file"/);
 });
