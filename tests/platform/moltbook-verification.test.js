@@ -415,6 +415,41 @@ test('preflights a noisy total-force challenge with no direction before any mode
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
+test('accepts a noisy dominant/submissive claw pair as an explicit scalar total-force challenge', async () => {
+  const challengeText = String.raw`A] lOoO bSsTtEeR^'s dO mIn AnT cLlA wW [eXxErTtSs tW/eNnTtY] sIiX nEeWwToOoNoNs ~ aNd {tHe} sU bMmIiSsIiVvEe cLlAaWw - eXxErTtSs fOoU rTtEeEn, / wHaT iS tHe tO tAaL fOrC e?`;
+  const interpretation = {
+    operandA: 26, operandB: 14, operator: '+', confidence: 1,
+    aE: 'twenty six newtons', bE: 'fourteen newtons',
+    opE: 'and the submissive claw exerts', qE: 'what is the total force?'
+  };
+  let solverCalls = 0;
+  let submissions = 0;
+  let submittedAnswer = null;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-dominant-submissive-claw-scalar-total',
+    clock: () => Date.parse('2026-12-19T04:47:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true, content_type: 'comment', content_id: 'dominant-submissive-claw-total' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_dominant_submissive_claw_total',
+    challenge_text: challengeText,
+    expires_at: '2026-12-19T04:52:00.000Z'
+  } } }, { actionId: 'dominant-submissive-claw-scalar-total', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(solverCalls, 2, 'two independent interpretations must still agree');
+  assert.equal(submissions, 1);
+  assert.equal(submittedAnswer, '40.00');
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+});
+
 test('accepts the Moltbook scalar-total grammar when both distinct claws explicitly exert magnitudes', async () => {
   const challengeText = 'A lobster claw eXxErTtSs twenty six newtons and the other claw eXxErTtSs fourteen newtons; what is the tO tAaL fOrC e?';
   const interpretation = {
