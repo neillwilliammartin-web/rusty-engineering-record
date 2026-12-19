@@ -1021,7 +1021,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Choose the length and sentence count the subject needs/u);
-  assert.match(request.messages[0].content, /several complete sentences and paragraphs when needed/u);
+  assert.match(request.messages[0].content, /several complete sentences or paragraphs/u);
   assert.match(request.messages[0].content, /Choose the natural length and sentence count the point needs/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
