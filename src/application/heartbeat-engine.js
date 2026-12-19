@@ -159,6 +159,7 @@ async function persistPostDraftLearning(ports, { job, now, errors, attemptCount,
     rejection: reason ?? 'post-draft-quality-rejected',
     attemptCount,
     firstPass: attemptCount === 1,
+    providerModel: typeof responseDiagnostics?.providerModel === 'string' ? responseDiagnostics.providerModel : null,
     diagnosticReasons,
     ...(editorialReview && typeof editorialReview === 'object' ? {
       editorialReview: {
@@ -1804,11 +1805,20 @@ export async function runHeartbeat(input, ports) {
           const nextAttemptAt = now;
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
-            payload: { ...job.payload, postDraftAttemptCount: repairsUsed + 1, postDraftQaFeedback: { errors: qualityErrors } }
+            payload: {
+              ...job.payload,
+              postDraftAttemptCount: repairsUsed + 1,
+              postDraftQaFeedback: { errors: qualityErrors },
+              postDraftModel: generated?.model ?? generated?.aiWriting?.model ?? responseDiagnostics?.providerModel ?? null,
+              postDraftModelSource: (generated?.model ?? generated?.aiWriting?.model ?? responseDiagnostics?.providerModel)
+                ? 'workers-ai-resolved-model' : null
+            }
           });
           await replaceAndSave(input, ports, job, deferred);
           return finish(input, ports, now, 'deferred', {
-            job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors: qualityErrors
+            job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors: qualityErrors,
+            editorialReview: generated?.editorialReview ?? generated?.draftDiagnostics?.editorialReview ?? null,
+            responseDiagnostics
           });
         }
         const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
@@ -1820,11 +1830,23 @@ export async function runHeartbeat(input, ports) {
           : qualityErrors.length
             ? recreateJob(job, {
                 state: 'held', reason: `ai-post-${reason}`,
-                payload: { ...job.payload, postDraftAttemptCount: repairsUsed, postDraftQaFeedback: { errors: qualityErrors } }
+                payload: {
+                  ...job.payload,
+                  postDraftAttemptCount: repairsUsed,
+                  postDraftQaFeedback: { errors: qualityErrors },
+                  postDraftModel: generated?.model ?? generated?.aiWriting?.model ?? responseDiagnostics?.providerModel ?? null,
+                  postDraftModelSource: (generated?.model ?? generated?.aiWriting?.model ?? responseDiagnostics?.providerModel)
+                    ? 'workers-ai-resolved-model' : null
+                }
               })
             : transitionJob(base, 'held', { reason: `ai-post-${reason}` });
         await replaceAndSave(input, ports, job, updated);
-        return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
+        return finish(input, ports, now, updated.state, {
+          job: updated, reason: updated.reason, nextAttemptAt,
+          validationErrors: qualityErrors,
+          editorialReview: generated?.editorialReview ?? generated?.draftDiagnostics?.editorialReview ?? null,
+          responseDiagnostics
+        });
       }
       draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
         history: draftHistory, createdAt: now, maximumCharacters: MOLTBOOK_POST_BODY_MAX_CHARACTERS,
@@ -1859,7 +1881,9 @@ export async function runHeartbeat(input, ports) {
           });
           await replaceAndSave(input, ports, job, deferred);
           return finish(input, ports, now, 'deferred', {
-            job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors
+            job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors,
+            editorialReview: draft.editorialReview ?? null,
+            responseDiagnostics: draft.responseDiagnostics ?? null
           });
         }
         const held = validationErrors.length
@@ -1869,12 +1893,19 @@ export async function runHeartbeat(input, ports) {
               payload: {
                 ...job.payload,
                 postDraftAttemptCount: repairsUsed,
-                postDraftQaFeedback: { errors: validationErrors }
+                postDraftQaFeedback: { errors: validationErrors },
+                postDraftModel: draft.aiModel ?? draft.responseDiagnostics?.providerModel ?? null,
+                postDraftModelSource: (draft.aiModel ?? draft.responseDiagnostics?.providerModel)
+                  ? 'workers-ai-resolved-model' : null
               }
             })
           : transitionJob(job, 'held', { reason: draft.reason });
         await replaceAndSave(input, ports, job, held);
-        return finish(input, ports, now, 'held', { job: held, reason: held.reason, validationErrors: draft.errors ?? [] });
+        return finish(input, ports, now, 'held', {
+          job: held, reason: held.reason, validationErrors: draft.errors ?? [],
+          editorialReview: draft.editorialReview ?? null,
+          responseDiagnostics: draft.responseDiagnostics ?? null
+        });
       }
     }
     const savedDraft = await ports.ideaRepository.savePostDraft(draft);
