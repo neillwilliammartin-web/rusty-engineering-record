@@ -1073,7 +1073,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const baseCommentOutputLimit = 256;
     const repairedCommentOutputLimit = 256;
     const repairedCommunityCommentOutputLimit = 256;
-    const compactDiscussionOutputLimit = 64;
+    const compactDiscussionOutputLimit = 256;
     const outputTokenLimit = kind === 'comment'
       ? Math.min(compactDiscussionPrompt ? compactDiscussionOutputLimit
         : repairAttempt > 0 && purpose === 'community-comment-repair'
