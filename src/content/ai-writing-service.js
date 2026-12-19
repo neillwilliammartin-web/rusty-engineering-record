@@ -1493,7 +1493,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? 'Choose the length and sentence count the point needs; do not truncate useful detail. '
           : 'Choose the length and sentence count the subject needs. A sharp one-liner is fine for a simple point; use several complete sentences and paragraphs when a proper explanation, argument or story needs room. No padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
     const briefLimit = inputLimit;
-    const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
+    const compactBriefSource = sanitizeWritingBriefValue(compactNotificationPrompt ? rawBrief : writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
     const compactItem = value => {
       if (typeof value === 'string') return value.slice(0, 140);
       if (!value || typeof value !== 'object') return value;
