@@ -24,6 +24,9 @@ test('accepts long-form post bodies beyond the old 500-character local cap but r
   const longHash = createHash('sha256').update(longText).digest('hex');
   const accepted = validatePostDraft({ ...draft, text: longText, contentHash: longHash });
   assert.equal(accepted.errors.includes('post is too long'), false);
+  const shortText = 'Fair point, mate.';
+  const shortHash = createHash('sha256').update(shortText).digest('hex');
+  assert.equal(validatePostDraft({ ...draft, text: shortText, contentHash: shortHash }).valid, true);
 
   const tooLong = 'A'.repeat(40_001) + '.';
   const tooLongHash = createHash('sha256').update(tooLong).digest('hex');
