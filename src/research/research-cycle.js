@@ -91,6 +91,7 @@ function captureDiscussionDraftDiagnostics(result) {
     if (typeof source.pipelineErrorName === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(source.pipelineErrorName)) safe.pipelineErrorName = source.pipelineErrorName;
     if (typeof source.pipelineErrorCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(source.pipelineErrorCode)) safe.pipelineErrorCode = source.pipelineErrorCode;
     if (typeof source.providerCode === 'string' && /^[a-z0-9-]{2,64}$/iu.test(source.providerCode)) safe.providerCode = source.providerCode;
+    if (typeof source.providerModel === 'string' && /^@cf\/[a-z0-9./-]{1,110}$/iu.test(source.providerModel)) safe.providerModel = source.providerModel;
     return Object.keys(safe).length ? safe : null;
   };
   const responseDiagnostics = captureSafeDiagnostics(result.responseDiagnostics);
@@ -572,7 +573,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsDraftAttempts: 0, initialCommentsFirstPassFailures: 0, initialCommentsAcceptedAfterRepair: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let rustyResearchContext = [];
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
@@ -1151,9 +1152,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Rusty: detail, stance, consequence. Light: fresh dry comic turn or fair challenge. Serious: stance plus scorer-recognised contrast or pointed why/evidence question; “so” consequence alone is not wit/edge. Stance after detail, not “I reckon/I think/I do not buy” first. Vary; don’t reuse recent jokes.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Read the entire thread and answer its final direct question. Use one precise detail, a clear stance after it, a useful consequence and a source-grounded contrast or pointed why/evidence question. Target 8/10 across all five editorial categories; each must score at least one. Light topics get a genuine thread-specific dry turn; serious topics get a grounded challenge, never forced humour. Vary openings; do not reuse recent jokes or catchphrases.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
+          summary.initialCommentsDraftAttempts += 1;
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
@@ -1183,6 +1185,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               }
             };
           }
+          const intentionalNoWorthySkip = drafted?.reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
+          const firstPassFailed = !intentionalNoWorthySkip && (
+            drafted?.accepted !== true || Number(drafted?.repairAttempts ?? 0) > 0 ||
+            typeof drafted?.firstAttemptFailure === 'string' || drafted?.firstAttemptEditorialReview?.passed === false
+          );
+          if (firstPassFailed) summary.initialCommentsFirstPassFailures += 1;
+          if (drafted?.accepted === true && firstPassFailed) summary.initialCommentsAcceptedAfterRepair += 1;
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
             if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
@@ -1237,7 +1246,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // An intentional no-worthy-contribution skip is a valid editorial
             // decision, not a failed draft. Keep real quality/format/provider
             // failures visible in the heartbeat report.
-            const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
             if (!intentionalNoWorthySkip) {
               summary.initialCommentsDraftFailures += 1;
               const failureCode = typeof reason === 'string' && /^[a-z0-9-]{1,80}$/u.test(reason) ? reason : 'unknown';
