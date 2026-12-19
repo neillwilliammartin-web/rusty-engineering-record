@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ensureDailyPostJobs } from '../../src/application/post-scheduling.js';
 import { createJob } from '../../src/domain/jobs.js';
-import { createDailyPostSlots } from '../../src/domain/post-slots.js';
+import { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } from '../../src/domain/post-slots.js';
 
 function createRepository({ existingSlots = [], existingJobs = [], existingIntents = [], existingOutcomes = [] } = {}) {
   const slots = new Map(existingSlots.map(slot => [slot.key, structuredClone(slot)]));
@@ -20,9 +20,23 @@ function createRepository({ existingSlots = [], existingJobs = [], existingInten
     },
     async getJob(id) { return jobs.has(id) ? structuredClone(jobs.get(id)) : null; },
     async getPublicActionIntent(id) { return intents.has(id) ? structuredClone(intents.get(id)) : null; },
+    async listRecoverableHeldJobs(limit = 50) {
+      return [...jobs.values()].filter(job =>
+        job.state === 'held' && job.reason === 'ai-post-writing-quality-rejected'
+      ).slice(0, limit).map(job => structuredClone(job));
+    },
     async getPublicOutcome(id) { return outcomes.has(id) ? structuredClone(outcomes.get(id)) : null; },
     async saveJob(job) { jobs.set(job.id, structuredClone(job)); return structuredClone(job); },
-    async updateJob(job) { if (!jobs.has(job.id)) return false; jobs.set(job.id, structuredClone(job)); return true; },
+    async updateJob(job) {
+      if (!jobs.has(job.id)) return false;
+      jobs.set(job.id, structuredClone(job));
+      if (job.payload?.postSlotKey && slots.has(job.payload.postSlotKey)) {
+        slots.set(job.payload.postSlotKey, {
+          ...slots.get(job.payload.postSlotKey), state: job.state
+        });
+      }
+      return true;
+    },
     async updatePostSlot(slot) { if (!slots.has(slot.key)) return false; slots.set(slot.key, structuredClone(slot)); return true; }
   };
 }
@@ -99,6 +113,74 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
   assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
   assert.equal(repository.slots.get(slot.key).state, 'held');
   assert.equal(repository.jobs.size, 5);
+});
+
+test('a quality-rejected missed post is recovered once after a new writing version with no public intent', async () => {
+  const localDate = '2026-12-18';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'mischief-humour');
+  const jobId = 'scheduled-post:' + slot.key;
+  const oldJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'held', reason: 'ai-post-writing-quality-rejected', kind: 'post',
+    sourceId: slot.key,
+    payload: {
+      postSlotName: slot.name, postSlotKey: slot.key,
+      postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v2-2026-12-17',
+      postDraftAttemptCount: 2, postDraftQaFeedback: { errors: ['editorial-wit-and-edge-below-minimum'] },
+      postSlotRecoveryAttemptCount: 1, postSlotRecoveryPending: false
+    },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-18T00:15:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'held' }],
+    existingJobs: [oldJob]
+  });
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-19T00:15:00.000Z',
+    liveStartedAt: '2026-12-18T00:00:00.000Z'
+  });
+  const recovered = repository.jobs.get(jobId);
+  assert.equal(recovered.state, 'queued');
+  assert.equal(recovered.reason, 'post-draft-recovery-version-updated');
+  assert.equal(recovered.idempotencyKey, oldJob.idempotencyKey);
+  assert.equal(recovered.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
+  assert.equal(recovered.payload.postDraftAttemptCount, 0);
+  assert.equal(recovered.payload.postSlotRecoveryPending, true);
+  assert.equal(recovered.payload.postSlotRecoveryAttemptCount, 0);
+  assert.equal(repository.slots.get(slot.key).state, 'queued');
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-19T00:30:00.000Z',
+    liveStartedAt: '2026-12-18T00:00:00.000Z'
+  });
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.size, 6);
+});
+
+test('a quality-rejected post with any saved public intent is never reopened by a writing-version change', async () => {
+  const localDate = '2026-12-18';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'mischief-humour');
+  const jobId = 'scheduled-post:' + slot.key;
+  const oldJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'held', reason: 'ai-post-writing-quality-rejected', kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key,
+      postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v2-2026-12-17' },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-18T00:15:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'held' }],
+    existingJobs: [oldJob],
+    existingIntents: [{ id: jobId, idempotencyKey: oldJob.idempotencyKey,
+      kind: 'post', sourceId: slot.key, payload: { text: 'already submitted' },
+      createdAt: oldJob.createdAt }]
+  });
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-19T00:15:00.000Z',
+    liveStartedAt: '2026-12-18T00:00:00.000Z'
+  });
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.slots.get(slot.key).state, 'held');
 });
 
 test('a visible but unverified post remains held and cannot be mistaken for a completed slot', async () => {
