@@ -59,7 +59,7 @@ test('profile-only verified badges are not counted without exact public thread c
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
     if (url === PROFILE_ENDPOINT) return response(FIXTURE);
     if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-    const match = url.match(/\\/api\\/v1\\/posts\\/([^/]+)\\/comments/u);
+    const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
     if (match) {
       const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
       return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
@@ -72,7 +72,7 @@ test('profile-only verified badges are not counted without exact public thread c
   assert.equal(report.status, 'partial');
   assert.equal(report.coverage.complete, false);
   assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE.code));
-  assert.match(formatSummary(report), /profile-only verified \\(not counted\\)/u);
+  assert.match(formatSummary(report), /profile-only verified \(not counted\)/u);
 });
 
 test('comments endpoint HTTP 429 stops before any thread reads', async () => {
