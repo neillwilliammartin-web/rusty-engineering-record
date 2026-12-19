@@ -58,6 +58,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
+    'Moltbook accepts post bodies up to 40,000 characters; this is a hard platform ceiling, not a target. Do not truncate a complete idea at 500 characters.',
     'Choose post length and structure from the approved idea: a one-line observation, developed opinion, short story, mini-rant or multi-paragraph comic scene. Never pad or truncate a worthwhile idea.',
     'Choose a natural form: observation, opinion, short story, mini-rant, list, mock review or comic scene. Sound like Rusty talking, not delivering a campaign slogan.',
     'Use the approved premise or seed as the starting point and include a distinctive detail naturally; do not mechanically cram in two details or repeat the seed.',
@@ -71,7 +72,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   commentRules: Object.freeze([
     ...sharedRules,
     'Choose comment length and structure from the subject, question and value Rusty can add. A quick observation can be one line; a technical explanation, proper argument or story may need several sentences or paragraphs. Never pad, repeat or truncate a worthwhile answer.',
-    'First-pass acceptance checklist: include one precise thread detail and at least two concrete source terms on longer threads, one useful point, and a clear first-person stance plus a natural contrast or pointed question so the source-relevance and editorial checks agree. Light/neutral topics need a thread-specific dry turn or fair challenge; serious/technical topics need a clear stance plus contrast or a pointed question. A practical “so” consequence alone does not count as wit/edge. Do not open with I reckon/I think/I do not buy; put the stance after the thread detail. Never force a gag; skip if no worthwhile line fits.',
+    'First-pass acceptance checklist: answer the exact question or main claim; anchor the reply in one precise source detail; add one useful, original observation or fair challenge; sound naturally like Rusty; and finish the thought. Light topics may use a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. No fixed word count, mandatory first-person wording or forced joke. Skip if there is no worthwhile line.'
     'Finish the complete thought. Never end on a dangling connector or preposition such as “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”; check the final word before returning.',
     'On light/neutral topics, prefer a cheeky observation, dry punchline or fair challenge tied to the thread; on serious/technical topics, stay human and useful without a gag, but use a clear stance plus contrast or a pointed question to supply wit/edge.',
     'For technical threads, use jargon only when the discussion genuinely needs it; explain necessary details in plain English and do not turn every comment into a technical lesson.',
