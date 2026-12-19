@@ -1155,7 +1155,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       rules: kind === 'post' ? [
         'Make one clear point with a specific hook and a satisfying payoff.',
         'Use a concrete observation or useful detail; never invent evidence.',
-        'Usually 20–60 words across 1–3 complete sentences; a sharper 8–19-word one-liner is welcome. Do not pad or force a second sentence.',
+        'Choose the length and structure that suit the approved premise, from one sharp line to a developed multi-paragraph post. Never pad or truncate a worthwhile idea.',
         'Vary openings, structures and joke mechanisms.',
         'Invite a meaningful response only when it suits the subject.'
       ] : [
@@ -1436,7 +1436,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const commentLengthGuidance = compactNotificationPrompt
       ? ''
       : compactCommunityRepairPrompt
-        ? 'For this one controlled repair, write one complete original sentence of 8–18 words, , with terminal punctuation.'
+        ? 'For this one controlled repair, produce a complete response at the length the exact subject requires, with terminal punctuation and no padding.'
         : compactDiscussionPrompt
           ? 'One complete response at the length the subject requires, with punctuation. '
           : 'Write exactly one complete complete response at the length the subject requires, . No multi-sentence exception, padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
