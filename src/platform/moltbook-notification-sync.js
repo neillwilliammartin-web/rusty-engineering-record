@@ -472,6 +472,7 @@ async function saveRejectedDraftMarker({
 export function createMoltbookNotificationSynchronizer({
   readClient,
   repository,
+  researchRepository = repository,
   agentName,
   agentId = null,
   draftReply,
@@ -841,11 +842,11 @@ export function createMoltbookNotificationSynchronizer({
       const getNotificationWritingContext = async () => {
         if (notificationWritingContext) return notificationWritingContext;
         notificationWritingContext = { recentHistory: [], recentStyleGuard: { window: 10, avoidTerms: [], avoidFrames: [], avoidOpenings: [] } };
-        if (typeof repository.listResearchRecords !== 'function') return notificationWritingContext;
+        if (typeof researchRepository?.listResearchRecords !== 'function') return notificationWritingContext;
         try {
           const [history, research] = await Promise.all([
-            repository.listResearchRecords({ kind: 'creative-use', limit: 40 }),
-            repository.listResearchRecords({ limit: 28 })
+            researchRepository.listResearchRecords({ kind: 'creative-use', limit: 40 }),
+            researchRepository.listResearchRecords({ limit: 28 })
           ]);
           const context = buildInspirationContext({
             now: checkedAt,
