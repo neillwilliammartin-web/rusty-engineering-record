@@ -86,7 +86,7 @@ export function inspectMoltbookNotificationReplyDraft(value) {
   if (wordCount < 4) reasons.push('too-few-words');
   if (wordCount > 500) reasons.push('too-many-words');
   // A comment may use several complete sentences when its subject needs explanation.
-  // Notification replies follow the same one-sentence, 25-word ceiling as comments.
+  // Notification replies use the same complete-thought checks and 500-word safety ceiling as community comments.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
