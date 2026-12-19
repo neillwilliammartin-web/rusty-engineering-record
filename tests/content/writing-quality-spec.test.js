@@ -501,6 +501,10 @@ test('a seven-point draft now passes without lowering category minimums', () => 
   assert.equal(review.passed, true);
   assert.equal(review.tier, 'silver');
   assert.ok(Object.values(review.scores).every(score => score >= 1));
+
+  const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
+  assert.ok(weak.total < 7);
+  assert.equal(weak.passed, false);
 });
 test('writing example review accepts half-point scores but rejects quarter-point, incomplete and mis-tiered cards', () => {
   const gold = {
