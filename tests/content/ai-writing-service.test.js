@@ -1899,7 +1899,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
@@ -2058,7 +2058,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Include one precise thread detail/u);
   assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompt, /State a first-person view/u);
-  assert.match(prompt, /Use only current thread sourceText/i);
+  assert.match(prompt, /Use only this thread’s sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End rhythm/i);
   assert.match(prompt, /natural contrast/u);
@@ -2073,7 +2073,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /Choose the length and sentence count the thread needs/i);
+  assert.match(prompt, /Choose the natural length and sentence count the point needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -2132,7 +2132,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail/u);
   assert.match(systemPrompt, /at least two concrete terms from sourceText/u);
-  assert.match(systemPrompt, /Choose the length and sentence count the thread needs/i);
+  assert.match(systemPrompt, /Choose the natural length and sentence count the point needs/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it; never force a gag/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
