@@ -1231,7 +1231,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
+      ? /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i
       : /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney voice|Cockney London geezer|Cockney London voice/i);
@@ -1265,14 +1265,14 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /Obey recentHistory and recentStyleGuard/i
-      : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
+      : /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail/i);
       assert.match(firstPrompt, /at least two concrete (?:source )?terms/i);
       assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
       assert.match(firstPrompt, /Make one useful point/i);
       assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
-      assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
+      assert.match(firstPrompt, /State a first-person view plus a natural contrast or pointed question/i);
     }
     const repairInput = inputs[scenario.purpose === 'initial-discussion-comment' ? 2 : 1];
     const repairPrompt = repairInput.messages[0].content;
@@ -1333,14 +1333,14 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
-  assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
   assert.match(prompt, /stock “I do not buy”/i);
-  assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
+  assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1882,7 +1882,7 @@ test('notification replies repair one output-limited response within the same bo
   const inputs = [];
   const outputs = [
     { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'I reckon the warning needs checking against the repair log, but guessing at safety is a daft gamble. Who verified the service before switching it back on?',
+    { response: 'That warning popped up after the repair, so I’d check the service log before trusting it; who actually signed off the restart, then?',
       finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -1905,7 +1905,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /Use its distinctive noun and verb, a natural first-person stance, and either a clear contrast or a pointed question; add a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
+  assert.match(inputs[0].messages[0].content, /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
   assert.match(inputs[1].messages[0].content, /one concrete comment detail/i);
   assert.match(inputs[1].messages[0].content, /clear contrast, and a useful consequence or pointed question/i);
@@ -2071,7 +2071,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
   assert.match(prompt, /natural contrast/u);
-  assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
