@@ -453,7 +453,7 @@ test('the recent roadwork-style filler does not pass the comic-turn gate', () =>
   assert.ok(review.failedCategories.includes('witAndEdge'));
 });
 
-test('scheduled posts accept natural 20–60-word writing and keep short one-liners available', () => {
+test('scheduled posts accept typical short writing and longer content when warranted', () => {
   const natural = scoreMoltbookEditorialDraft(
     'Right, the council wants residents to pay extra for a pavement that already belongs to them. At this rate, the kerb will be applying for a mortgage and the pothole will be collecting rent.',
     { kind: 'post', premise: 'A council meeting considers charging residents for the privilege of finding a working pavement', seed: 'The premium pavement package comes with one whole kerb', requirePremiseAlignment: true }
