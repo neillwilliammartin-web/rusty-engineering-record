@@ -1235,6 +1235,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
               ...(draftDiagnostics.failure ? { lastDraftFailureReason: draftDiagnostics.failure } : {}),
               ...(draftDiagnostics.responseDiagnostics ? { lastDraftResponseDiagnostics: draftDiagnostics.responseDiagnostics } : {}),
+              ...(draftDiagnostics.firstAttemptResponseDiagnostics ? { lastDraftFirstAttemptResponseDiagnostics: draftDiagnostics.firstAttemptResponseDiagnostics } : {}),
               ...(draftDiagnostics.repairDiagnostics ? { lastDraftRepairDiagnostics: draftDiagnostics.repairDiagnostics } : {}),
               nextAttemptAt: retryNextWake
                 ? new Date(nowMs + 30 * 60_000).toISOString()
@@ -1296,7 +1297,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             newCommentsSinceJoin: 0,
             creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
             creativeResearchIds: creativeContext.research.map(item => item.id),
-            commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
+            commentDraftEditorialReview: sanitiseWritingExampleReview(drafted),
+            commentDraftProviderModel: draftDiagnostics.responseDiagnostics?.providerModel ?? drafted.aiWriting?.model ?? null,
+            commentDraftFirstAttemptProviderModel: draftDiagnostics.firstAttemptResponseDiagnostics?.providerModel ?? null
           } });
           await repository.saveJob(job);
           const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
@@ -1310,6 +1313,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             ...(draftDiagnostics.editorialReview ? { lastDraftEditorialReview: draftDiagnostics.editorialReview } : {}),
             ...(draftDiagnostics.firstAttemptEditorialReview ? { firstDraftEditorialReview: draftDiagnostics.firstAttemptEditorialReview } : {}),
             ...(draftDiagnostics.reasons ? { lastDraftDiagnosticReasons: draftDiagnostics.reasons } : {}),
+            ...(draftDiagnostics.responseDiagnostics ? { lastDraftResponseDiagnostics: draftDiagnostics.responseDiagnostics } : {}),
+            ...(draftDiagnostics.firstAttemptResponseDiagnostics ? { lastDraftFirstAttemptResponseDiagnostics: draftDiagnostics.firstAttemptResponseDiagnostics } : {}),
             draftQaAttemptCount: 0,
             draftQaFeedback: null,
             nextAttemptAt: null, skipUntil: null
