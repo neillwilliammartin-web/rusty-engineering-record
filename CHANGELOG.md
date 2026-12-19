@@ -1,3 +1,15 @@
+## RUSTY-20261219-1504-002 — first-pass heartbeat readback deployed; follow-up telemetry candidate
+
+- **Release:** PR [#866](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/866) merged as `a9d6b8694813f3b454fc01bd973c418505601e53`; controlled release [50502414143](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50502414143) deployed Worker version `a98f2c47-6d85-47a5-b6da-cefd488f6bf0` at 15:04:10 UTC. Deployment ID `91ef2f00-476b-43aa-8ced-6eacc688bdbe`; bundle SHA-256 `5f58b8d336b07b4c8513f2401b5698cda865bb0ff3f663735c0bc1289a78b99d`.
+- **Validation:** Source CI [50502414074] passed 1,583 tests; first-pass writing [50502414102] passed 102; controlled release passed exact artifact, Free D1 reserve, production bindings, 100% traffic and unchanged Cron. Offline proof results are not live SLOs.
+- **Change:** scheduled-step logs now unwrap nested heartbeat results and expose explicit first-pass accepted/failed/repaired counts plus original failure/QA reason maps. No prompt, model routing, QA threshold, public action, notification cursor, quota, D1/KV, secret or Cron changes.
+- **CPU monitoring:** PR [#864](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/864) merged to `main` as `9e1941e131d7a805fe9962f009af3fa9ce077d42`; persistent consecutive Free-plan Cron CPU overruns now escalate to `attention-required` in the independent watchdog. No Worker deployment.
+- **Current risk:** four consecutive successful Cron wakes exceeded the 10 ms Free CPU limit (568.077–1,095.752 ms); 14:45 recorded 539 ms. Await the next monitor run; optimize offline, no paid upgrade/overage.
+- **Readback:** a filtered two-minute Cloudflare telemetry query scanned 345,600 rows / 176,700,891 bytes. This is not D1 usage; do not repeat broad queries. The 14:45 notification cursor/backlog remains NOT AVAILABLE, with no D1 query made.
+- **Follow-up candidate:** branch `fix-heartbeat-feed-scan-model-log-20261219` adds safe feed-scan coverage and scheduled-post model/QA/editorial-score summaries. It is not yet PR-validated or deployed.
+
+---
+
 ## RUSTY-20261218-1502-001 — notification request-budget preflight fix deployed
 
 - PR [#740](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/740) corrected the 14:45 live notification read failure. The adapter forwards the shared five-request notification budget snapshot, and MoltbookReadError preserves notSent plus safe lane metadata. Unsent inbox/comment GETs are safe deferrals, not outages; cursors remain unchanged and saved D1 work continues.
