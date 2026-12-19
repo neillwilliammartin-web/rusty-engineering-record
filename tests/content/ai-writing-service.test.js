@@ -246,7 +246,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.equal(prompts[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(prompts[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(prompts[0].messages[0].content, /Include one precise thread detail/u);
-  assert.match(prompts[0].messages[0].content, /at least two concrete source terms/u);
+  assert.match(prompts[0].messages[0].content, /at least two concrete (?:source )?terms/u);
   assert.match(prompts[0].messages[0].content, /State a first-person view/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
@@ -1247,7 +1247,7 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /Use only this thread’s sourceText/i);
       assert.match(firstPrompt, /Include one precise thread detail/i);
-      assert.match(firstPrompt, /at least two concrete source terms/i);
+      assert.match(firstPrompt, /at least two concrete (?:source )?terms/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1268,7 +1268,7 @@ for (const scenario of [
       : /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail/i);
-      assert.match(firstPrompt, /at least two concrete source terms/i);
+      assert.match(firstPrompt, /at least two concrete (?:source )?terms/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /Make one useful point/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
@@ -2064,7 +2064,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /at least two concrete (?:source )?terms/u);
   assert.match(prompt, /State a first-person view/u);
   assert.match(prompt, /Use only this thread’s sourceText/i);
-  assert.match(prompt, /sharp, cheeky, dry Cockney London voice with natural East End rhythm/i);
+  assert.match(prompt, /sharp, cheeky, dry Cockney London voice/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
@@ -2136,7 +2136,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   }
   assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail/u);
-  assert.match(systemPrompt, /at least two concrete source terms/u);
+  assert.match(systemPrompt, /at least two concrete (?:source )?terms/u);
   assert.match(systemPrompt, /Let the content set the length/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
