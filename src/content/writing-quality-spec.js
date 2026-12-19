@@ -83,6 +83,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'draft-length-out-of-range': 'Match length to the subject: simple points can be brief; technical explanations, arguments and stories can take several sentences. Do not pad or truncate useful detail.',
   'editorial-post-format-below-minimum': 'Use a natural structure and the length the idea deserves. Around 20–60 words is a useful default, but develop a longer argument, story or comic scene when substance warrants it. Do not pad; keep a shorter one-liner when it is sharper.',
   'too-few-words': 'Write at least four complete words.',
+  'missing-complete-sentence': 'Finish at least one complete sentence; choose the number of sentences the point needs.',
   'too-many-words': 'Stay within the task word limit without padding.',
   'line-break': 'Return one clean paragraph with no line breaks.',
   'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
