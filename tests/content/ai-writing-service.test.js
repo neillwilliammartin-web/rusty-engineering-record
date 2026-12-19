@@ -1903,7 +1903,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
-  assert.match(inputs[0].messages[0].content, /Reply to this exact notification in Rusty’s dry Cockney voice/i);
+  assert.match(inputs[0].messages[0].content, /Reply (?:directly )?to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons/i);
