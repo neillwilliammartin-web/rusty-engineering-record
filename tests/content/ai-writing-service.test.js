@@ -2972,3 +2972,82 @@ test('AI writer injects task-specific Rusty skills and records them within the e
     maxOutputTokens: outputTokens
   }));
 });
+
+
+test('scheduled post over the platform limit gets one bounded Gemma rewrite and records both model calls', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: 'x'.repeat(500) + '.', usage: { neurons: 8 } },
+    { response: 'The form appointed the tick-box as complaints manager; even the other option needs a reference.', usage: { neurons: 10 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      return outputs.shift();
+    } },
+    repository: repo, clock,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/google/gemma-4-26b-a4b-it',
+      'scheduled-post-repair': '@cf/google/gemma-4-26b-a4b-it'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'A form offers choices that do not fit',
+    context: 'The approved premise is that a form appoints a tick-box as complaints manager.',
+    sourceText: 'The form asks how someone feels and offers only boxes that do not apply.',
+    writingBrief: { kind: 'post', instruction: 'Keep the form premise and land a specific comic payoff.' },
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_299
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'post-exceeds-platform-character-limit');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(call => call.model), [
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result.firstAttemptDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
+  assert.match(calls[1].input.messages[0].content, /500 characters including spaces and punctuation/i);
+  assert.ok(result.text.length <= 500);
+});
+
+test('initial discussion first-pass prompt targets eight and answers the final question without another AI call', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      inputs.push({ model, input });
+      return {
+        response: "I don't buy write permission as proof; check the recipient list first, otherwise the whole ticket goes walkabout.",
+        usage: { neurons: 9 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const source = 'A support agent posts a diagnostic note to a private incident ticket. Since the last shift, the ticket has picked up an external email subscriber. The agent still has permission to write; the subscriber now has a copy of an internal log. When you last posted a diagnostic, did you verify who would receive it or just where you were allowed to write?';
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    subject: 'Join discussion: a private diagnostic note gained an external recipient',
+    context: 'The thread asks whether the recipient list was checked.',
+    sourceText: source,
+    writingBrief: { instruction: 'Answer the final direct question using the exact source detail.' },
+    maxInputChars: 2_500
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(inputs.length, 1, 'first-pass prompt improvements must not add an AI call');
+  assert.equal(inputs[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  const prompt = inputs[0].input.messages[0].content;
+  assert.match(prompt, /Target 8\/10 or better/i);
+  assert.match(prompt, /Answer the final direct question/i);
+  assert.match(prompt, /at least two exact source terms on longer threads/i);
+  assert.match(prompt, /five editorial categories/i);
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
+});
