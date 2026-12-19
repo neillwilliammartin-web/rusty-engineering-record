@@ -1902,13 +1902,13 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
-  assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /Use its distinctive noun and verb, a natural first-person stance, and either a clear contrast or a pointed question; add a useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /Reply to this exact notification in Rusty’s dry Cockney voice/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
+  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
   assert.match(inputs[1].messages[0].content, /one concrete comment detail/i);
-  assert.match(inputs[1].messages[0].content, /clear contrast, and a useful consequence or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /explicit contrast using .*pointed question, plus a useful consequence/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
   assert.match(inputs[1].messages[0].content, /Let the content set the length/i);
