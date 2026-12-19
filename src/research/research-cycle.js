@@ -656,17 +656,26 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // planner without ever posting from a summary or stale snapshot.
   if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
-      const conversations = (typeof repository.listDueJoinedConversations === 'function'
-        ? await repository.listDueJoinedConversations({ now: observedAt, limit: 100, maxFollowUps: MAX_CONVERSATION_FOLLOW_UPS })
-        : await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }))
-        .sort((a, b) => {
+      const hasDueConversationQuery = typeof repository.listDueJoinedConversations === 'function';
+      let conversations;
+      if (hasDueConversationQuery) {
+        // The D1 repository returns a bounded, already ordered due set. Do not
+        // re-sort it in the Worker; the legacy JSON adapter keeps the original
+        // bounded fallback for offline/persistent-file environments.
+        conversations = await repository.listDueJoinedConversations({
+          now: observedAt, limit: 100, maxFollowUps: MAX_CONVERSATION_FOLLOW_UPS
+        });
+      } else {
+        conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
+        conversations.sort((a, b) => {
           const dueA = Date.parse(a?.nextCheckAt ?? a?.lastCheckedAt ?? a?.joinedAt ?? a?.createdAt ?? '') || 0;
           const dueB = Date.parse(b?.nextCheckAt ?? b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0;
           return dueA - dueB ||
             (Date.parse(a?.lastCheckedAt ?? a?.joinedAt ?? a?.createdAt ?? '') || 0) -
-            (Date.parse(b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0) ||
+              (Date.parse(b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0) ||
             String(a?.threadId ?? a?.subjectId ?? '').localeCompare(String(b?.threadId ?? b?.subjectId ?? ''));
         });
+      }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
       const researchBudget = typeof sources.getBudgetSnapshot === 'function'
@@ -1006,10 +1015,24 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           );
         }
       }
-      const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
-      const conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
-      const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
-      const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
+      let joinedThreadIds;
+      let conversations;
+      let mutedThreadIds;
+      let candidates;
+      if (typeof repository.listDiscussionDiscoveryContext === 'function') {
+        const context = await repository.listDiscussionDiscoveryContext({ limit: 2000 });
+        joinedThreadIds = context.joinedDiscussionIds;
+        conversations = context.conversations;
+        mutedThreadIds = context.mutedDiscussionIds;
+        candidates = context.candidates;
+      } else {
+        const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
+        conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
+        const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
+        candidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
+        joinedThreadIds = joined.map(item => item.subjectId);
+        mutedThreadIds = muted.map(item => item.subjectId);
+      }
       const nowMs = Date.parse(observedAt);
       const terminalSkipReasons = new Set([
         'no-worthy-contribution', 'comment-self-check-failed',
@@ -1046,8 +1069,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
       const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
       const blockedThreadIds = [...new Set([
-        ...joined.map(item => item.subjectId), ...conversations.map(item => item.threadId ?? item.subjectId),
-        ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
+        ...joinedThreadIds, ...conversations.map(item => item.threadId ?? item.subjectId),
+        ...mutedThreadIds, ...temporarilySkipped, ...openThreadKeys
       ].filter(Boolean))];
       const forumHistoryByThread = new Map();
       const addForumHistory = (threadId, submolt, usedAt) => {
@@ -1072,7 +1095,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         .slice(0, 15).map(item => item.forum);
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
-        mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
+        mutedThreadIds, ownAgentId: settings.ownAgentId ?? null,
         recentCommunityHistory,
         // Inspect a wider ranked shortlist so rejected drafts do not end the only chance to comment.
         // The selector balances that shortlist across communities and authors.
