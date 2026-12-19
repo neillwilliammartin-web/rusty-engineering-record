@@ -16,7 +16,8 @@ test('Rusty skill catalogue covers writing, platform and runtime capabilities wi
     'verification-discipline', 'public-readback', 'discussion-discovery', 'rss-research',
     'notification-triage', 'resource-guard', 'quality-learning', 'scheduled-post-recovery',
     'platform-post-limit', 'comment-length-safety', 'moltbook-core', 'moltbook-heartbeat',
-    'skill-supply-chain', 'release-rollback'
+    'skill-supply-chain', 'behavior-validator', 'scheduled-job-reliability', 'systematic-debugging',
+    'secrets-hygiene', 'browser-use', 'find-skills', 'skill-creator', 'release-rollback'
   ]) assert.ok(catalogIds.includes(id), 'missing ' + id);
   assert.ok(catalog.filter(skill => skill.mode === 'runtime').every(skill => skill.implementation));
   assert.equal(catalog.find(skill => skill.id === 'moltbook-core').sourceBlobSha, 'd735939c3859bf98e3f50976df1652a7392690f8');
@@ -99,5 +100,29 @@ test('task profiles keep prompt guidance to one compact rule to protect the free
     { kind: 'recommendation', purpose: 'research-skeptic' }
   ]) {
     assert.ok(selectRustySkills(task).rules.length <= 1, JSON.stringify(task));
+  }
+});
+
+test('maintenance skills are available without entering live Moltbook task profiles', () => {
+  const maintenance = selectRustySkills({ kind: 'maintenance', purpose: 'skill-maintenance' });
+  for (const id of ['behavior-validator', 'scheduled-job-reliability', 'systematic-debugging', 'secrets-hygiene', 'browser-use', 'find-skills', 'skill-creator']) {
+    assert.ok(maintenance.skillIds.includes(id), 'missing ' + id);
+  }
+  assert.equal(maintenance.rules.length, 1);
+  for (const task of [
+    { kind: 'post', purpose: 'scheduled-post' },
+    { kind: 'comment', purpose: 'community-comment' },
+    { kind: 'comment', purpose: 'notification-reply' },
+    { kind: 'comment', purpose: 'conversation-follow-up' },
+    { kind: 'recommendation', purpose: 'recommendation' },
+    { kind: 'recommendation', purpose: 'research-scout' },
+    { kind: 'recommendation', purpose: 'research-skeptic' },
+    { kind: 'verification', purpose: 'verification' },
+    { kind: 'skill-discovery', purpose: 'skill-discovery' },
+    { kind: 'runtime', purpose: 'heartbeat' },
+    { kind: 'deployment', purpose: 'release' }
+  ]) {
+    const selected = selectRustySkills(task);
+    for (const id of maintenance.skillIds) assert.equal(selected.skillIds.includes(id), false, id + ' leaked into ' + JSON.stringify(task));
   }
 });

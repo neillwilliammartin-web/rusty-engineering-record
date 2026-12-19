@@ -1,6 +1,7 @@
 name: Rusty controlled production release
-# Production release is automatic only for a push to the dedicated release branch by the authorised owner.
-# Manual dispatch remains available and requires the exact DEPLOY-<SHA> confirmation.
+# A release PR merged by the authorised repository owner is the single approval action.
+# Only code-affecting pushes to the dedicated release branch can start this workflow.
+# The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
 # Production release requires exact-source CI, first-pass writing regression and the account-wide Free reserve gate.
 
@@ -10,24 +11,13 @@ on:
       - rusty-production-release-20261211
     paths:
       - "src/**"
-      - "scripts/**"
-      - "migrations/**"
       - "staging/**"
+      - "scripts/**"
+      - "!scripts/verify-rusty-d1-free-reserve.mjs"
+      - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
       - "package.json"
       - "package-lock.json"
-      - "RELEASE-MARKER.txt"
-      - "recovery-artifacts/v98/**"
-  workflow_dispatch:
-    inputs:
-      release_sha:
-        description: "Exact 40-character commit SHA at the head of rusty-production-release-20261211"
-        required: true
-        type: string
-      confirmation:
-        description: "Type DEPLOY- followed by the exact release SHA"
-        required: true
-        type: string
 permissions:
   contents: read
   actions: read
@@ -40,35 +30,46 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Workflow-only maintenance does not trigger a production deployment.
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
     steps:
-      - name: Check out the exact requested release commit
+      - name: Check out the exact merged release commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Authorize the release event and verify the exact current release-branch head
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Authorize the owner-merged PR and verify the exact current release-branch head
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
-          CONFIRMATION: ${{ inputs.confirmation }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
           RELEASE_BRANCH: rusty-production-release-20261211
+          AUTHORISED_OWNER: neillwilliammartin-web
         run: |
           set -euo pipefail
-          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
-          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Production release was not triggered by the authorised repository owner."; exit 1; }
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character merge commit SHA is required."; exit 1; }
+          [[ "$GITHUB_ACTOR" == "$AUTHORISED_OWNER" ]] || { echo "::error::The release push was not made by the authorised repository owner."; exit 1; }
           [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Production release must originate from the dedicated release branch."; exit 1; }
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
-          elif [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            echo "Authorised owner push to the dedicated release branch is the release instruction."
-          else
-            echo "::error::Unsupported production release event."; exit 1
-          fi
+          [[ "$GITHUB_EVENT_NAME" == "push" ]] || { echo "::error::Only an approved PR merge push can start production release."; exit 1; }
+
+          associated_prs_file="$RUNNER_TEMP/rusty-associated-pull-requests.json"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" > "$associated_prs_file"
+          approval="$(node scripts/verify-rusty-release-approval.mjs "$associated_prs_file" "$RELEASE_SHA" "$RELEASE_BRANCH" "$AUTHORISED_OWNER" "$GITHUB_REPOSITORY")"
+          pr_number="$(jq -r '.pullRequestNumber' <<< "$approval")"
+          pr_head="$(jq -r '.pullRequestHeadSha' <<< "$approval")"
+          echo "Authorised PR #$pr_number was merged by $AUTHORISED_OWNER."
+          echo "Approved PR head: $pr_head"
+          echo "Exact merge commit: $RELEASE_SHA"
+
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
           [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
@@ -77,21 +78,14 @@ jobs:
             echo "Current:   $branch_sha"
             exit 1
           }
-          echo "Release trigger authorised and exact candidate still matches the current release-branch head: $RELEASE_SHA"
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
+          echo "Owner-approved PR merge and exact current release-branch head verified."
       - name: Install locked dependencies
         run: npm ci
 
       - name: Verify recovered v98 source and owner-authorized exact candidate
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
@@ -132,7 +126,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           source_run_id=""
@@ -192,7 +186,7 @@ jobs:
         id: candidate_bundle
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           bundle_dir="artifacts/rusty-production-candidate"
@@ -218,7 +212,7 @@ jobs:
       - name: Verify exact-SHA offline proof embedded in the source-CI candidate artifact
         shell: bash
         env:
-          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           proof="artifacts/rusty-production-candidate/offline-validation-proof.json"
@@ -326,7 +320,7 @@ jobs:
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
         env:
-          CANDIDATE_COMMIT: ${{ inputs.release_sha || github.sha }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           [[ "$CANDIDATE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
@@ -337,7 +331,7 @@ jobs:
       - name: Recheck current release head immediately before deployment
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ github.sha }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail

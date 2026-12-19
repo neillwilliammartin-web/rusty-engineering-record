@@ -74,12 +74,10 @@ jobs:
         run: echo "No package-lock.json on this documentation baseline; workflow and provenance policy checks still run."
 
 
-      - name: Set up Node.js
-        if: hashFiles('package-lock.json') != ''
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
 
       - name: Install locked dependencies
         if: hashFiles('package-lock.json') != ''
@@ -95,7 +93,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
-              ".github/workflows/deploy-live-release.yml": {"push", "workflow_dispatch"},
+              ".github/workflows/deploy-live-release.yml": {"push"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -192,24 +190,45 @@ jobs:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
-          if set(release_workflow["on"].keys()) != {"push", "workflow_dispatch"}:
-              raise SystemExit("Production release must support only owner push to the release branch and explicit manual dispatch.")
+          release_permissions = release_workflow.get("permissions", {})
+          for scope in ["contents", "actions", "pull-requests"]:
+              if release_permissions.get(scope) != "read":
+                  raise SystemExit(f"Production release must keep {scope} permission read-only.")
+          if any(value not in ["read", "none"] for value in release_permissions.values()):
+              raise SystemExit("Production release must not grant write permissions to its GitHub token.")
+          if set(release_workflow["on"].keys()) != {"push"}:
+              raise SystemExit("Production release must start only from the owner-approved release-branch merge.")
+          if "workflow_run" in release_workflow["on"] or "workflow_dispatch" in release_workflow["on"]:
+              raise SystemExit("Production release must not have an unattended or manually dispatched alternate trigger.")
           release_push = release_workflow["on"]["push"]
           if release_push.get("branches") != ["rusty-production-release-20261211"]:
-              raise SystemExit("Automatic production release must be restricted to the dedicated release branch.")
-          if "workflow_run" in release_workflow["on"]:
-              raise SystemExit("Production promotion must not use a completion-event trigger.")
+              raise SystemExit("Production release push trigger must be limited to the dedicated release branch.")
+          release_paths = release_push.get("paths", [])
+          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-d1-free-reserve.mjs", "!scripts/verify-rusty-release-approval.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
+              if required_path not in release_paths:
+                  raise SystemExit(f"Production release trigger is missing required path rule '{required_path}'.")
+          if any(item.startswith(".github/workflows/") for item in release_paths):
+              raise SystemExit("Workflow-only changes must not trigger a live Worker deployment.")
+          if release_job.get("environment") != "production":
+              raise SystemExit("Production release must retain the protected production environment.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
-          for required_gate in ["github.event_name == 'push'", "github.event_name == 'workflow_dispatch'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
+          for required_gate in ["github.event_name == 'push'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
               if required_gate not in release_condition:
-                  raise SystemExit("Production release is missing its owner-only event authorisation gate.")
-          if "Authorize the release event and verify the exact current release-branch head" not in [step.get("name", "") for step in release_job["steps"]]:
-              raise SystemExit("Production promotion must authorise the owner dispatch and recheck the exact current branch head.")
-          dispatch_inputs = release_workflow["on"]["workflow_dispatch"]["inputs"]
-          for name in ["release_sha", "confirmation"]:
-              if dispatch_inputs.get(name, {}).get("required") != "true" or dispatch_inputs.get(name, {}).get("type") != "string":
-                  raise SystemExit(f"Manual production dispatch must require string input '{name}'.")
+                  raise SystemExit("Production release is missing its owner-only merge-push authorisation gate.")
+          release_steps = release_job["steps"]
+          if "Authorize the owner-merged PR and verify the exact current release-branch head" not in [step.get("name", "") for step in release_steps]:
+              raise SystemExit("Production promotion must verify the owner-merged PR and exact current branch head.")
+          authorisation_step = next(step for step in release_steps if step.get("name", "") == "Authorize the owner-merged PR and verify the exact current release-branch head")
+          authorisation_script = authorisation_step.get("run", "")
+          if "node scripts/verify-rusty-release-approval.mjs" not in authorisation_script:
+              raise SystemExit("Production merge authorisation must use the tested approval validator.")
+          approval_validator = Path("scripts/verify-rusty-release-approval.mjs")
+          approval_tests = Path("tests/unit/rusty-release-approval.test.js")
+          if not approval_validator.is_file() or not approval_tests.is_file():
+              raise SystemExit("Production release approval validator and its fixture tests must both exist.")
+          if "verifyRustyReleaseApproval" not in approval_tests.read_text(encoding="utf-8"):
+              raise SystemExit("Production release approval fixture tests must exercise the validator.")
           release_steps = release_job["steps"]
           release_step_names = [step.get("name", "") for step in release_steps]
           isolated_step = "Require successful isolated runtime validation for this exact candidate"
@@ -243,6 +262,9 @@ jobs:
               raise SystemExit("Recovered v98 source build has no exact live-bundle match.")
           PY
 
+      - name: Run release approval validator fixture tests
+        run: node --test tests/unit/rusty-release-approval.test.js
+
       - name: Ensure source and release workflow definitions match the default branch
         shell: bash
         run: |
@@ -254,7 +276,7 @@ jobs:
             for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
               git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
               if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
-                echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
+                echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
                 diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
                 exit 1
               fi

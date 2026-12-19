@@ -139,6 +139,24 @@ test('local Wrangler Worker persists isolated D1 proof across a full process res
     assert.equal(restartProof.instanceChanged, true);
     assert.equal(restartProof.publicWritesEnabled, false);
     assert.equal(restartProof.outboundNetwork, 'blocked');
+
+    const concurrencyResponse = await fetch('http://127.0.0.1:' + port +
+      '/lease-concurrency-check?run_id=' + runId, {
+        method: 'POST',
+        headers: { 'x-rusty-isolated-test-token': token },
+        signal: AbortSignal.timeout(15_000)
+      });
+    const concurrencyProof = await concurrencyResponse.json();
+    assert.equal(concurrencyResponse.status, 200, JSON.stringify(concurrencyProof));
+    assert.equal(concurrencyProof.ok, true, JSON.stringify(concurrencyProof));
+    assert.equal(concurrencyProof.mode, 'isolated-concurrent-heartbeat-lease-proof');
+    assert.equal(concurrencyProof.simultaneousAttempts, 2);
+    assert.equal(concurrencyProof.acquiredLeases, 1);
+    assert.equal(concurrencyProof.blockedLeases, 1);
+    assert.equal(concurrencyProof.blockedReason, 'heartbeat-already-running');
+    assert.equal(concurrencyProof.winningLeaseReleased, true);
+    assert.equal(concurrencyProof.publicWritesEnabled, false);
+    assert.equal(concurrencyProof.externalFetchAttempts, 0);
   } finally {
     await stopWorker(phaseOne);
     await stopWorker(phaseTwo);
