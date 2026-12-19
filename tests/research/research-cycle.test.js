@@ -495,18 +495,20 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.sourceText, /comparing saved context with the latest state/);
   assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
-  assert.match(writerInput.writingBrief.instruction, /don’t reuse recent jokes/u);
+  assert.ok(writerInput.writingBrief.recentHistory.length >= 10, 'recent public writing history must reach the writer separately from the prompt');
 
   assert.match(writerInput.writingBrief.instruction, /thread-specific dry turn/u);
-  assert.match(writerInput.writingBrief.instruction, /No fixed word target, forced joke or invented facts/u);
-  assert.match(writerInput.writingBrief.instruction, /contrast or an evidence question only when it adds clarity/u);
+  assert.match(writerInput.writingBrief.instruction, /clear, varied stance/u);
+  assert.match(writerInput.writingBrief.instruction, /reader value explicit with a reason/u);
+  assert.match(writerInput.writingBrief.instruction, /visible, natural edge/u);
+  assert.match(writerInput.writingBrief.instruction, /not a stock “I reckon” or “I think” opening/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /“so” consequence alone is not wit\/edge/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Cockney expressions are optional and occasional')));
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('For technical threads, use jargon only when')));
 
 
 
-  assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
+  assert.doesNotMatch(writerInput.writingBrief.instruction, /force slang|stock catchphrase/i);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That check is daft')), 'the ten newest verified public comments must reach the writer');
   assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('That plan is rubbish')));
