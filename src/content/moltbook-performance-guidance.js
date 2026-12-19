@@ -156,7 +156,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       .replace(/write (?:one|a single) complete sentence/giu, 'write a complete response')
       .replace(/(?:keep|use|write|return|answer in)\s+(?:to\s+)?(?:exactly\s+)?one sentence|exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
       .replace(/(?:no more than|maximum of)\s*\d+\s*words/giu, '')
-      .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '');
+      .replace(/\b\d+\s*[–-]\s*\d+\s*words?\b/giu, '');
     const sourceInstruction = removeLegacyLengthRules(sourceBrief.instruction);
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
