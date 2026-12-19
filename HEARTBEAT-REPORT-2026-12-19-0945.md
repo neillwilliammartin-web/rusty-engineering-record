@@ -18,12 +18,14 @@ The saved report said completed-with-holds but incorrectly recorded zero held it
 - Original posts published: **0**. The 09:00 participation post remained held under its existing idempotency key.
 - Initial discussion drafts: **3 attempted; 2 accepted after one repair; 1 rejected after repair.**
 - First-pass acceptance: **0/3 (0%)**. The two repaired drafts finished at 9/10; the rejected draft finished at 8/10 but still failed the quality checks.
+- Separate conversation-follow-up draft: **1/1 first-pass** at 7/10; this is not part of the initial-discussion denominator.
+- Notification-reply draft: one repair, final 7/10. Its submission challenge passed, but public readback did not confirm visibility.
 - Notification replies confirmed: **0**. One reply submission was attempted, but public readback did not confirm it.
 - Inbox: 4 notifications seen, 50 unread, one page read, more pages/posts remaining; 83 comments checked. No notification was acknowledged or counted as replied.
 
 ## 3. 🛡️ Verification and challenge learning
 
-The notification reply's submission record said the challenge had passed, but the public readback was **not visible** and public verification status remained unknown. No green Verified badge was evidenced. It is therefore **NOT VERIFIED**, not a success.
+The notification reply's submission record said the challenge had passed, but the public readback was **not visible** and public verification status remained unknown. No green Verified badge was evidenced. It is therefore **NOT VERIFIED**, not a success. The pre-v298 writing-outcome records also have no provider-model attribution, so the exact model used by these 09:45 drafts cannot be asserted retrospectively.
 
 The reply job is deferred for a readback-only check due at 10:17:22 UTC. The recovery path is GET-only and must not resubmit the public reply. External public-page confirmation was unavailable during this inspection, so the green badge remains unconfirmed.
 
