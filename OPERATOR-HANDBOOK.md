@@ -1,3 +1,14 @@
+## 19 December 2026 15:31 UTC — current writing-quality investigation
+
+- The current live Worker is PR #869 version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, 100% traffic; Cron `15,45 * * * *`.
+- The 15:15 Profile A heartbeat had 0/3 first-pass accepted/failed, one repair success, two final failures; two QA failures were `repeated-opening`.
+- The opening style guard is designed for the newest ten comments, but the quality checker was also applying opening repetition to 40 recent texts. This mismatch is the current candidate root cause. The overall similarity check should remain 40 items.
+- Candidate branch `fix-comment-opening-cooldown-10-20261219` separates the ten-comment opening cooldown from the 40-item similarity guard. It is not deployed until exact-head tests and release gates pass.
+- Never weaken the 0.72 similarity threshold, skip duplicate checks, or force a comment through QA. Public success still requires exact visibility and green Verified badge.
+- PR #869's offline CPU improvement is not proof the live 10 ms Free CPU allowance is met; continue using the independent watchdog.
+
+---
+
 ## 19 December 2026 15:04 UTC — current operating standard after PR #866
 
 This section supersedes the older 02:07 UTC v295 snapshot and 14:54 UTC interim note below.
