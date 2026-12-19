@@ -1526,7 +1526,7 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const betweenUnits = source.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
   const exertionCount = (source.match(/exert(?:s|ed|ing)?/gu) ?? []).length;
   const explicitPlus = hasExplicitScalarPlusCue(raw);
-  const attachedAndOperator = /\\band\\s*([+-])/iu.exec(raw);
+  const attachedAndOperator = /\band\s*([+-])/iu.exec(raw);
   const andHasAttachedOperator = Boolean(attachedAndOperator &&
     !normalizeEvidence(raw.slice(attachedAndOperator.index + attachedAndOperator[0].length))
       .startsWith('theotherclaw'));
