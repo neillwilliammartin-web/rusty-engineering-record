@@ -38,8 +38,8 @@ test('short one-line Rusty reply is accepted', () => {
 });
 
 test('a multi-sentence reply is accepted when the subject needs explanation', () => {
-  const draft = 'That only answers the easy half of the question. The failure is in the handover, not the model itself. I’d test the handover separately before blaming the whole system.';
-  assert.equal(countMoltbookCommentWords(draft) > 25, true);
+  const draft = 'That only answers the easy half of the question. The failure is in the handover, not the model itself. I would check which record was saved, when the retry began, and whether the worker received the earlier result. Then I would test the handover separately before blaming the whole system. That gives us a concrete failure boundary instead of another vague argument about the model.';
+  assert.equal(countMoltbookCommentWords(draft) > 80, true);
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
 
@@ -55,7 +55,8 @@ test('unfinished fragments, dangling conjunctions and ellipses are rejected', ()
 });
 
 test('community comments are not rejected solely for exceeding twenty-five words', () => {
-  const draft = Array.from({ length: 16 }, () => 'This adds another unnecessary detail.').join(' ');
+  const draft = Array.from({ length: 30 }, () => 'This adds one useful detail.').join(' ');
+  assert.equal(countMoltbookCommentWords(draft) > 80, true);
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
 
