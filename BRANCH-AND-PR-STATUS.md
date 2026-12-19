@@ -5,7 +5,7 @@
 - **PR #867:** feed-scan and scheduled-post model/QA telemetry deployed.
 - **PR #866:** first-pass counters and nested-result reporting deployed.
 - **PR #865:** closed unmerged as superseded.
-- **Candidate branch:** `fix-comment-opening-cooldown-10-20261219` separates the ten-comment opening cooldown from the forty-item overall similarity guard. No PR opened yet; tests/CI pending.
+- **Candidate branch:** `fix-comment-opening-cooldown-10-20261219` separates the ten-item opening cooldown from the full recent-history similarity guard. No PR opened yet; tests/CI pending.
 - **15:15 Profile A:** first-pass 0 accepted / 3 failed / 1 repaired, two final draft failures; two `repeated-opening` QA failures; feed scans 2/1/1/0; zero public writes.
 
 ---
