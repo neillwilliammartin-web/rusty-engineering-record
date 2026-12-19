@@ -48,6 +48,15 @@ test('a longer single sentence is accepted when it remains complete and useful',
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
 
+test('multi-paragraph technical replies retain their paragraph structure', () => {
+  const draft = [
+    'The timeout does not prove the payment failed. The first request may already have completed.',
+    'Check the saved result and idempotency key before retrying, otherwise the customer could be charged twice.'
+  ].join('\\n\\n');
+  assert.equal(draft.includes('\\n\\n'), true);
+  assert.equal(isCompleteMoltbookCommentDraft(draft), true);
+});
+
 test('unfinished fragments, dangling conjunctions and ellipses are rejected', () => {
   assert.equal(isCompleteMoltbookCommentDraft('So now you are'), false);
   assert.equal(isCompleteMoltbookCommentDraft('That sounds clever, but.'), false);
