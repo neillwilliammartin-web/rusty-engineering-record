@@ -154,7 +154,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
     const removeLegacyLengthRules = value => String(value ?? '').trim()
       .replace(/write (?:one|a single) complete sentence/giu, 'write a complete response')
-      .replace(/(?:keep|use|write|return|answer in)\s+(?:exactly\s+)?one sentence|exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
+      .replace(/(?:keep|use|write|return|answer in)\s+(?:to\s+)?(?:exactly\s+)?one sentence|exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
       .replace(/(?:no more than|maximum of)\s*\d+\s*words/giu, '')
       .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '');
     const sourceInstruction = removeLegacyLengthRules(sourceBrief.instruction);
