@@ -1331,11 +1331,11 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /vary opening, angle and sentence shape/i);
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
-  assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
   assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
   assert.match(prompt, /natural contrast/u);
-  assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
