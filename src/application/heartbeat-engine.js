@@ -794,6 +794,8 @@ async function finish(input, ports, now, status, details = {}) {
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...(Array.isArray(input.readbackRecoveries) && input.readbackRecoveries.length
       ? { readbackRecoveries: input.readbackRecoveries } : {}),
+    ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics
+      ? { resourceBudgetDiagnostics: input.resourceBudgetDiagnostics } : {}),
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
@@ -1249,13 +1251,56 @@ export async function runHeartbeat(input, ports) {
       input.heartbeatState.lastPostJobHeartbeatId === logicalHeartbeatId) &&
     !(candidate.kind === 'notification-reply' &&
       !isReadbackRecoveryJob(candidate) &&
-      typeof ports.notifications?.sync === 'function' &&
-      input.notificationSyncSummary?.available === false &&
-      input.notificationSyncSummary?.durableBacklogAvailable !== true);
+      (input.notificationReplyBudgetHold === true ||
+        (typeof ports.notifications?.sync === 'function' &&
+         input.notificationSyncSummary?.available === false &&
+         input.notificationSyncSummary?.durableBacklogAvailable !== true)));
+  const preflightAgedNotificationBudget = async () => {
+    const resetAt = input.notificationReplyBudgetHoldUntil ?? null;
+    if (input.notificationReplyBudgetHold === true && resetAt &&
+        Date.parse(resetAt) > nowMs) return;
+    if (input.notificationReplyBudgetSnapshot &&
+        input.notificationReplyBudgetSnapshot.status !== 'unknown') return;
+    const waitingForThread = input.jobs.some(candidate =>
+      candidate.kind === 'thread-participation' && !isReadbackRecoveryJob(candidate) &&
+      isRunnableNow(candidate)
+    );
+    if (!waitingForThread) return;
+    const agedNotificationWaiting = input.jobs.some(candidate => {
+      if (candidate.kind !== 'notification-reply' || isReadbackRecoveryJob(candidate) ||
+          !isRunnableNow(candidate)) return false;
+      const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
+      return Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS;
+    });
+    if (!agedNotificationWaiting) return;
+    const snapshot = typeof ports.storage.getBudgetSnapshot === 'function'
+      ? await ports.storage.getBudgetSnapshot('notificationReplies', now)
+      : getBudgetDecision(ports.ledger, 'notificationReplies', now);
+    input.notificationReplyBudgetSnapshot = snapshot;
+    if (!['exhausted', 'temporarily-held'].includes(snapshot?.status)) return;
+    const exhausted = snapshot.status === 'exhausted';
+    const retryAt = exhausted ? nextMidnight(nowMs) : snapshot.retryAt ?? nextMidnight(nowMs);
+    input.notificationReplyBudgetHold = true;
+    input.notificationReplyBudgetHoldUntil = retryAt;
+    input.resourceBudgetDiagnostics = {
+      scope: 'rusty-internal-daily-action-budget',
+      resourceClass: 'application-policy',
+      actionKind: 'notification-reply',
+      reservationBucket: 'notificationReplies',
+      parentBucket: 'commentReplyAttempts',
+      reservationReason: exhausted ? 'exhausted' : 'temporarily-held',
+      limitingBuckets: exhausted ? ['notificationReplies'] : [],
+      attributionStatus: exhausted ? 'identified' : 'unconfirmed',
+      actionBudget: snapshot,
+      sharedBudget: null,
+      resetAt: retryAt
+    };
+  };
   const selectRunnableJob = () => {
     // Keep the shared public-work order: original posts, ordinary comments,
-    // notification replies, then joined-thread participation. A continuous
-    // stream of newly discovered threads must not starve an older inbox reply.
+    // notification replies, then joined-thread participation. If the notification
+    // daily cap is spent, bypass that held lane so it cannot consume every step
+    // while joined discussions wait.
     const runnable = input.jobs.filter(isRunnableNow);
     // Thread-participation readback recovery is handled in its own reserved
     // lane above and must never fall back into a public submission path.
@@ -1305,6 +1350,7 @@ export async function runHeartbeat(input, ports) {
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   await refreshReadbackRecoveryIds();
   await runReservedThreadReadbackLane();
+  await preflightAgedNotificationBudget();
   let job = selectRunnableJob();
   if (!job) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
@@ -1321,12 +1367,14 @@ export async function runHeartbeat(input, ports) {
     now = refreshClock();
     await refreshReadbackRecoveryIds();
     await runReservedThreadReadbackLane();
+    await preflightAgedNotificationBudget();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
+    await preflightAgedNotificationBudget();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
@@ -2168,9 +2216,13 @@ export async function runHeartbeat(input, ports) {
       // The combined 45/day pre-check already read the shared ledger and
       // joined-discussion reservations. Reuse that evidence here rather than
       // spending another production D1 read for diagnostics.
-      const decision = typeof ports.storage.getBudgetSnapshot === 'function'
-        ? await ports.storage.getBudgetSnapshot(bucket, now)
-        : getBudgetDecision(ports.ledger, bucket, now);
+      const decision = bucket === 'notificationReplies' &&
+        input.notificationReplyBudgetSnapshot?.status &&
+        input.notificationReplyBudgetSnapshot.status !== 'unknown'
+        ? input.notificationReplyBudgetSnapshot
+        : typeof ports.storage.getBudgetSnapshot === 'function'
+          ? await ports.storage.getBudgetSnapshot(bucket, now)
+          : getBudgetDecision(ports.ledger, bucket, now);
       const parentBucket = 'commentReplyAttempts';
       const limitingBuckets = [
         ...(decision?.status === 'exhausted' ? [bucket] : []),
