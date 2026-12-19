@@ -528,7 +528,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt && !compactScheduledPostPrompt && !compactNotificationPrompt) delete compact.research;
   if (JSON.stringify(compact).length > maxChars &&
-      (compactNotificationPrompt || !(compactDiscussionPrompt || keepPostComedyTechnique))) delete compact.inspiration;
+      (compactNotificationPrompt ? maxChars < 500 : !(compactDiscussionPrompt || keepPostComedyTechnique))) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && (compactNotificationPrompt || !compactDiscussionPrompt)) delete compact.cockneyVocabulary;
   if (compactHistory && Array.isArray(compact.recentHistory) && compact.recentHistory.length) {
     const historyLimit = compactNotificationPrompt ? 2 : compactDiscussionPrompt
@@ -1500,7 +1500,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
-        ? briefLimit <= 2_000
+        ? briefLimit <= 1_500
           ? {
               purpose: 'notification-reply',
               instruction: briefText(brief.instruction, 360),
@@ -1622,6 +1622,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               instruction: briefText(brief.instruction, 260),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
+              inspiration: inspirationItems.filter(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind))
+                .slice(0, 1).map(item => ({ kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 64) })),
               ...(brief.recentStyleGuard ? {
                 recentStyleGuard: {
                   window: brief.recentStyleGuard.window,
@@ -1745,7 +1747,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // ten-comment cooldown and learned lessons can silently exceed the lane.
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief,
-        inputLimit <= 1_500 ? (repairAttempt > 0 ? 160 : 220) : purpose === 'notification-reply' && repairAttempt > 0 ? 240 : 360, {
+        inputLimit <= 1_500 ? (repairAttempt > 0 ? 160 : 220) : purpose === 'notification-reply' ? (repairAttempt > 0 ? 240 : 520) : 360, {
         instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 64 : 180) : inputLimit <= 1_500 ? 72 : 240,
         feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 32 : 80) : inputLimit <= 1_500 ? 56 : 90,
         feedbackItems: purpose === 'notification-reply' ? 2 : inputLimit <= 1_500 ? 2 : 3,
