@@ -16,7 +16,7 @@ function hasRepeatedOpening(current, previous) {
 }
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [], sourceContext = '' } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
-  const limits = kind === 'post' ? [40, 40_000] : kind === 'comment' ? [20, 4_000] : [60, 1_400];
+  const limits = kind === 'post' ? [2, 40_000] : kind === 'comment' ? [2, 4_000] : [2, 1_400];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
@@ -54,7 +54,7 @@ export function inspectMoltbookCommentDraft(value) {
   const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase() ?? null;
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
-  if (wordCount < 4) reasons.push('too-few-words');
+  if (wordCount < 2) reasons.push('too-few-words');
   if (wordCount > 500) reasons.push('too-many-words');
   // No sentence or paragraph ceiling: completeness and a 500-word safety ceiling replace arbitrary brevity rules.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
@@ -82,7 +82,7 @@ export function inspectMoltbookNotificationReplyDraft(value) {
   const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase() ?? null;
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
-  if (wordCount < 4) reasons.push('too-few-words');
+  if (wordCount < 2) reasons.push('too-few-words');
   if (wordCount > 500) reasons.push('too-many-words');
   // A comment may use several complete sentences when its subject needs explanation.
   // Notification replies use the same complete-thought checks and 500-word safety ceiling as community comments.
