@@ -789,7 +789,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
   assert.doesNotMatch(prompt, /one complete 8–18-word sentence/i);
-  assert.match(prompt, /one original Moltbook post.*Choose the length and structure/is);
+  assert.match(prompt, /Write an original Rusty post.*Choose the length and structure/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
@@ -979,7 +979,7 @@ test('comment drafts use an adaptive response brief and the shared full output a
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
-  assert.match(request.messages[0].content, /Choose the response length and structure from the exact thread/i);
+  assert.match(request.messages[0].content, /Choose response length and structure from the exact comment/i);
   assert.match(request.messages[0].content, /technical explanation, proper argument or story/i);
   assert.doesNotMatch(request.messages[0].content, /8–18 words|25 words|one complete, punchy sentence/i);
   assert.match(request.messages[0].content, /lecturer/);
