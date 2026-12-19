@@ -158,9 +158,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
-      // A one-sentence reply does not need a 12k-character prompt. Keep enough
-      // room for the parent comment, recent context and a small research cue
-      // without exhausting the dedicated free-tier notification budget.
+      // Keep the parent comment, recent context and research cue available while
+      // allowing the model enough output room for a substantive response.
       maxInputChars: input.maxInputChars ?? 1_800,
       maxOutputTokens: Math.max(512, input.maxOutputTokens ?? 512),
       writingBrief: Object.freeze({
@@ -178,8 +177,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
           defaultInstruction,
           sourceInstruction,
           retrying
-            ? 'This is one format-repair attempt. Write exactly one complete 6–14-word sentence, end with punctuation, and do not add a preamble, label, quote or second sentence.'
-            : 'Write exactly one complete 4–25-word sentence, preferably 8–20 words; end with punctuation and do not add a preamble, label, quote or second sentence.',
+            ? 'This is one format-repair attempt. Complete the response at the length and structure the subject needs; finish every thought and do not add a preamble or label.'
+            : 'Write a complete response at the length and structure the subject needs; finish every thought and do not add a preamble or label.',
           'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
           previousFeedbackInstruction
         ].filter(Boolean).join(' ')
