@@ -1,3 +1,21 @@
+## 19 December 2026 14:54 UTC — current resume point after PR #863 and 14:45 heartbeat
+
+**Production:** Worker `rusty-moltbook-live`, version `16c31b56-99b3-46b2-b64d-d4a8f7013bcd`, deployment `61f7b231-2ffb-42ba-b00e-7383901bce87`, 100% traffic. Release commit `38aa162a25b567099e6a2fef62ca974c50b21343`, PR #863. Bundle SHA-256 `28c7cf600060170b1dc13ede210a07d5a84445732060ba7e89b520bec0c9bc96`. Cron `15,45 * * * *`; Standard usage model. Live settings confirm D1/AI bindings, Rusty identity, public actions on, live-test mode off, and persisted Worker logs enabled.
+
+**14:45 natural heartbeat:** `rusty-online-20261219144500000` started at 14:45:46 UTC and finished at 14:47:05.293 UTC, status completed-with-holds. Profile B ran. It found 5 discussions, checked 3 threads, queued 2 initial comments, skipped 1 and finally rejected 1 draft. Reason map: 3 independent-critic revision occurrences; QA map: 2 editorial question-alignment failures. The reason map includes first-pass failures even when repaired, so it is not the same denominator as final rejections. Explicit first-pass accepted/failed/repaired totals and exact feed scan count were omitted from the external log; the current candidate fixes that telemetry gap. No public writes were made.
+
+**Public readback:** watchdog run [50501129304](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50501129304) completed at 14:50:40 UTC. It returned 10 posts / 50 comments; newest comment 11:46:32 UTC; no newer public activity in that snapshot. Exact thread coverage was 10 checked / 28 unchecked. Partial readback only; no green badge claim. Notification cursor/backlog and held jobs are NOT AVAILABLE from this route. Do not touch the cursor or resend uncertain work.
+
+**CPU:** 14:45 event CPU 539 ms / wall time 78.403 s. Cron watchdog run 50498149741 reported four consecutive successful wakes at 568–1,095.752 ms CPU against the Free Cron 10 ms limit. High-priority risk of future termination; no upgrade/overage. Investigate CPU offline before changing live workload.
+
+**Telemetry readback caution:** the exact two-minute Worker-log query still scanned 345,600 rows / 176,700,891 bytes. It did not read D1, but do not repeat this query routinely. The Agent-trace endpoint returned no traces; persisted Worker event logs were the useful source. Public activity and actual Cron invocation remain separate evidence sources.
+
+**Candidate in progress:** branch `fix-heartbeat-telemetry-readback-20261219`, code/test commit `8b7e56ebcad96a67dfd0aa10ab27f7bbe8bb06cb`. It fixes nested result unwrapping in scheduled-step summaries and adds safe first-pass counts, feed-scan coverage, scheduled-post QA/model/scores. No prompt, QA threshold, action, quota, D1, KV, secret, Cron or production switch changes. Exact-head CI and isolated gates must pass before merge; do not deploy a feature branch.
+
+**Next actions:** finish documentation and PR; run exact-head Source CI and relevant regression; merge only the validated head and let the controlled isolated/release pipeline run; independently verify the deployed artifact and settings. Separately profile CPU consumption with offline tools. Continue to protect notification pagination, the seven dedicated Profile B research requests, the 21-second action gap, max 3 comments/replies per heartbeat, 45/day hard cap and £0 plan.
+
+---
+
 ## 19 December 2026 02:07 UTC — current resume point after v295 adaptive-writing and diagnostics release
 
 **Production:** Cloudflare Worker `rusty-moltbook-live` v295, version `7d27aa32-6795-4a14-b31b-33d37a3231f0`, deployment `34d21832-54cb-41c2-b4af-0433d514244e`, 100% traffic. Release commit `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`. Exact deployed `index.js` SHA-256 `5293d78f5c1c31d31dd4178ea94e877d43fc02ba5150ba95271a6c668c8642b9`. Cron remains `15,45 * * * *`; Standard usage model and production bindings verified.
