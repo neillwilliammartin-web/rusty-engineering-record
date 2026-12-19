@@ -1,6 +1,6 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
-import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
+import { isCompleteMoltbookNotificationReplyDraft as isCompleteNotificationReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
@@ -1461,10 +1461,10 @@ export function createMoltbookNotificationSynchronizer({
                 ? { ...existingJob, policyUpgradeRecovery: true }
                 : existingJob;
             } else {
-              const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteShortReply(existingJob.payload?.text);
+              const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteNotificationReply(existingJob.payload?.text);
               const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
               if (replaceQueuedDraft) {
-                const held = transitionJob(existingJob, 'held', { reason: wordCount(existingJob.payload?.text) > 25 ? 'replaced-by-short-comment-draft' : 'replaced-by-incomplete-short-comment-draft' });
+                const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-notification-reply-draft' });
                 await repository.updateJob(held);
                 jobId = shortV2JobId;
               } else if (retryHeldDraft) {
@@ -1484,7 +1484,7 @@ export function createMoltbookNotificationSynchronizer({
               const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteShortReply(oldShort.payload?.text);
               const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
               if (oldShortIsReplaceable) {
-                await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
+                await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-notification-reply-draft' }));
               } else if (!oldShortWasHeldForReplacement) {
                 if (typeof repository.linkNotificationReplyJob === 'function') await repository.linkNotificationReplyJob(notificationId, oldShort.id);
                 summary.alreadyHandled += 1;
@@ -1517,7 +1517,7 @@ export function createMoltbookNotificationSynchronizer({
               } else {
                 if (['queued', 'deferred'].includes(replacement.state) && !isCompleteShortReply(replacement.payload?.text)) {
                   await repository.updateJob(transitionJob(replacement, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
-                  summary.pendingWork.push(`A complete short reply to ${author} on post ${currentPostId} is still waiting.`);
+                  summary.pendingWork.push(`A complete reply to ${author} on post ${currentPostId} is still waiting.`);
                   continue;
                 }
                 if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
