@@ -572,7 +572,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let rustyResearchContext = [];
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
@@ -1151,7 +1151,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Rusty: detail, stance, consequence. Light: fresh dry comic turn or fair challenge. Serious: stance plus scorer-recognised contrast or pointed why/evidence question; “so” consequence alone is not wit/edge. Stance after detail, not “I reckon/I think/I do not buy” first. Vary; don’t reuse recent jokes.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Rusty: answer the thread’s actual question or strongest claim. Anchor the reply in one precise detail from sourceText, then add one useful observation, reasoned stance or fair challenge. Light topics may take a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. Use natural British/Cockney voice without stock markers. Choose the length the subject needs; finish the thought. No fixed word target, forced joke or invented facts.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
@@ -1240,6 +1240,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
             if (!intentionalNoWorthySkip) {
               summary.initialCommentsDraftFailures += 1;
+              summary.initialCommentsFirstPassFailures += 1;
               const failureCode = typeof reason === 'string' && /^[a-z0-9-]{1,80}$/u.test(reason) ? reason : 'unknown';
               summary.initialCommentDraftFailureReasons[failureCode] =
                 (summary.initialCommentDraftFailureReasons[failureCode] ?? 0) + 1;
@@ -1251,6 +1252,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             if (aiBudgetUnavailable) break;
             continue;
           }
+          const repairAttempts = Number.isInteger(drafted.repairAttempts) && drafted.repairAttempts > 0
+            ? drafted.repairAttempts : 0;
           const commentText = drafted.text.trim();
           if (commentText) {
             recentDraftHistory.unshift({
@@ -1267,6 +1270,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
             commentSimilarity(postBody, commentText) >= 0.82;
           if (duplicate || commentText === '[SKIP]') {
+            summary.initialCommentsFirstPassFailures += 1;
             await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'comment-self-check-failed', skipUntil: null });
             summary.initialCommentsSkipped += 1;
             continue;
@@ -1305,6 +1309,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             nextAttemptAt: null, skipUntil: null
           });
           summary.initialCommentsQueued += 1;
+          if (repairAttempts > 0) {
+            summary.initialCommentsFirstPassFailures += 1;
+            summary.initialCommentsRepairedAccepted += 1;
+          } else {
+            summary.initialCommentsFirstPassAccepted += 1;
+          }
         } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push(`initial-discussion-comment:${item.id}:${error.message}`);
