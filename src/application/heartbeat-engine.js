@@ -168,6 +168,7 @@ async function persistPostDraftLearning(ports, { job, now, errors, attemptCount,
     } : {}),
     ...(responseDiagnostics && typeof responseDiagnostics === 'object' ? {
       responseDiagnostics: {
+        providerModel: typeof responseDiagnostics.providerModel === 'string' ? responseDiagnostics.providerModel : null,
         failureClass: responseDiagnostics.failureClass ?? null,
         completionState: responseDiagnostics.completionState ?? null,
         finishReason: responseDiagnostics.finishReason ?? null,
@@ -1762,6 +1763,7 @@ export async function runHeartbeat(input, ports) {
             createdAt: now, status: 'technical-failure', reason,
             failureClass: responseDiagnostics.failureClass,
             responseDiagnostics: {
+              providerModel: typeof responseDiagnostics.providerModel === 'string' ? responseDiagnostics.providerModel : null,
               failureClass: responseDiagnostics.failureClass ?? null,
               providerCode: responseDiagnostics.providerCode ?? null,
               failureStage: responseDiagnostics.failureStage ?? null,
@@ -1890,6 +1892,7 @@ export async function runHeartbeat(input, ports) {
       ideaTheme: postSlotName,
       ideaRepetitionScore: selected.repetitionScore,
       postDraftId: savedDraft.draftId,
+      postDraftProviderModel: savedDraft.responseDiagnostics?.providerModel ?? null,
       postDraftEditorialReview: draft.editorialReview && typeof draft.editorialReview === 'object' ? {
         passed: draft.editorialReview.passed === true,
         tier: ['gold', 'silver'].includes(draft.editorialReview.tier) ? draft.editorialReview.tier : null,
