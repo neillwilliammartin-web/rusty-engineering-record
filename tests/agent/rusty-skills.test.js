@@ -35,8 +35,7 @@ test('notification replies load direct-reply and proportionate-comeback skills',
   assert.ok(selected.skillIds.includes('notification-replies'));
   assert.ok(selected.skillIds.includes('self-defence'));
   assert.deepEqual(selected.rules, [
-    "Answer the notification's exact point.",
-    'Keep comebacks sharp, proportionate and safe.'
+    'Reply directly; keep comebacks sharp and fair.'
   ]);
 });
 
@@ -73,4 +72,5 @@ test('skill selection results are immutable', () => {
   assert.equal(Object.isFrozen(selected), true);
   assert.equal(Object.isFrozen(selected.skillIds), true);
   assert.equal(Object.isFrozen(selected.rules), true);
+  assert.ok(selected.rules.every(rule => rule.length <= 48));
 });
