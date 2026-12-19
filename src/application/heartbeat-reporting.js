@@ -423,6 +423,21 @@ export function buildHeartbeatReport({
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
     notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected/iu.test(event.description ?? '')),
+    initialCommentsDraftAttempts: normalizedEvents.reduce((total, event) => {
+      if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
+      const value = Number(event.details?.initialCommentsDraftAttempts ?? event.details?.summary?.initialCommentsDraftAttempts ?? 0);
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0),
+    initialCommentsFirstPassFailures: normalizedEvents.reduce((total, event) => {
+      if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
+      const value = Number(event.details?.initialCommentsFirstPassFailures ?? event.details?.summary?.initialCommentsFirstPassFailures ?? 0);
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0),
+    initialCommentsAcceptedAfterRepair: normalizedEvents.reduce((total, event) => {
+      if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
+      const value = Number(event.details?.initialCommentsAcceptedAfterRepair ?? event.details?.summary?.initialCommentsAcceptedAfterRepair ?? 0);
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0),
     initialCommentsDraftFailures: normalizedEvents.reduce((total, event) => {
       if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
       const value = Number(event.details?.initialCommentsDraftFailures ?? event.details?.summary?.initialCommentsDraftFailures ?? 0);
@@ -440,7 +455,10 @@ export function buildHeartbeatReport({
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
-    heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
+    heldItems: Math.max(
+      countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
+      ['completed-with-holds', 'paused', 'held'].includes(status) ? 1 : 0
+    ),
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
@@ -453,6 +471,12 @@ export function buildHeartbeatReport({
   if (counts.initialCommentsDraftFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsDraftFailures} initial discussion comment draft(s) were rejected and not published.`);
   }
+  if (counts.initialCommentsFirstPassFailures > 0) {
+    cleanProblems.push(`${counts.initialCommentsFirstPassFailures} initial discussion draft(s) missed first-pass acceptance; ${counts.initialCommentsAcceptedAfterRepair} were accepted after repair.`);
+  }
+  if (counts.heldItems > 0) {
+    cleanProblems.push(`${counts.heldItems} item(s) remained on hold. Held work cannot receive a PASS.`);
+  }
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
   const resourceLock = status === 'allowance-exhausted' ? {
     resource: cleanLine(resourceLockInput?.resource) ?? 'Cloudflare Free daily resource allowance',
@@ -464,10 +488,11 @@ export function buildHeartbeatReport({
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
-  // Draft rejection is a safe no-write decision, not a failed public action.
-  // Keep both rejection counters visible in the report, but fail only on runtime,
-  // resource, verification, or public-readback failures.
-  const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
+  // A final heartbeat is PASS only when it completed cleanly. Any held, paused,
+  // deferred-with-hold, or rejected due item remains visible as FAIL; safe no-write
+  // behaviour is still the correct action, but it is not completed work.
+  const failedOutcome = status !== 'completed' || counts.heldItems > 0 ||
+    counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
     counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
@@ -538,6 +563,9 @@ export function buildHeartbeatReport({
           initialThreadsChecked: event.details?.initialThreadsChecked ?? summary.initialThreadsChecked ?? 0,
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
+          initialCommentsDraftAttempts: event.details?.initialCommentsDraftAttempts ?? summary.initialCommentsDraftAttempts ?? 0,
+          initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? 0,
+          initialCommentsAcceptedAfterRepair: event.details?.initialCommentsAcceptedAfterRepair ?? summary.initialCommentsAcceptedAfterRepair ?? 0,
           initialCommentsDraftFailures: event.details?.initialCommentsDraftFailures ?? summary.initialCommentsDraftFailures ?? 0,
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
           followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
