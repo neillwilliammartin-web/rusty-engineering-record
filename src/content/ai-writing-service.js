@@ -1128,7 +1128,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => briefText(item, 180)).filter(Boolean),
       successfulExamples: inputLimit <= 2_000 ? [] : compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
-      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_000 ? 1 : 4).map(item => ({
+      recentHistory: inputLimit <= 2_000 ? [] : selectRecentWritingHistory(writingBrief?.recentHistory, 4).map(item => ({
         text: briefText(item?.text, inputLimit <= 2_000 ? 36 : 110),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
@@ -1194,7 +1194,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(safeRawBrief.writingFeedbackRules)
       ? safeRawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(safeRawBrief.writingFeedbackRules)
-        ? safeRawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 75)).filter(Boolean)
+        ? safeRawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 160)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
@@ -1211,7 +1211,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Compact discussion prompts always preserve source room first. Keep
       // optional brief material bounded on both the first draft and its repairs.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 520 : 760)
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 520 : 680)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 450
           : compactNotificationPrompt
@@ -1222,13 +1222,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
-            compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
+            compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 200) :
               repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 160)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
-        feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : (repairAttempt > 0 ? 2 : 3)) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        feedbackItems: compactNotificationPrompt ? 2 : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
-        preserveHistory: compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt === 0),
+        preserveHistory: compactScheduledPostPrompt,
         compactHistory: compactNotificationPrompt,
         compactNotificationRepair: compactNotificationPrompt && purpose === 'notification-reply' && repairAttempt > 0,
         compactNotificationPrompt,
