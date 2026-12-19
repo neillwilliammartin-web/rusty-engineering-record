@@ -2150,6 +2150,8 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
   assert.equal(firstDraftEvent.details.providerInvoked, null,
     'the configured model must not be reported as invoked when invocation evidence is absent');
   assert.equal(firstDraftEvent.details.providerModel, null);
+  assert.equal(firstDraftEvent.details.draftAttempts, 2,
+    'an internally repaired draft records both attempts');
 
   const resumed = createJob({
     ...original,
