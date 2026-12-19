@@ -144,7 +144,7 @@ function technicalLanguageTokens(value) {
   return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
 }
 
-const COMIC_TURN_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|performance review|terms and conditions)\b/iu;
+const COMIC_TURN_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|performance review|terms and conditions|what could possibly go wrong|so much for|the joke is|well that went|at this rate|next they(?:'|’)ll|might as well|the official line|the brochure says|the only thing missing|the grand plan|one step away from|as if that weren(?:'|’)t enough|a masterpiece of)\b/iu;
 const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|what could possibly go wrong|so much for|the joke is|well that went)\b/iu;
 
 function tokenSet(value) {
@@ -290,8 +290,8 @@ export function scoreMoltbookEditorialDraft(text, {
   const shortReply = wordCount <= 25;
   // Score the comic mechanism and the grounded stance, not stock adjectives.
   // This prevents "daft", "rubbish" and "cheeky" becoming a shortcut to a high score.
-  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except)\b/iu.test(clean);
-  const hasClearStance = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except)\b/iu.test(clean);
+  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except|rather than|not quite|the point is|the issue is|the catch is|the snag is|the distinction is|a better test is|that misses|does not follow|doesn't follow|what matters is|the trade-off is|the gap is)\b/iu.test(clean);
+  const hasClearStance = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|a better test is|that misses|does not follow|doesn't follow|what matters is|the real problem is|the trade-off is|the gap is)\b/iu.test(clean);
   const lowStakesNoun = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|pub quiz|lift|parking meter|pothole|bus|train|sat-nav|phone|app|website|notification|inbox|cursor|post|comment|toaster|washing machine|dog|cat|pigeon|houseplant|fern|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form|hedge|shrub|self-checkout|checkout|till|carrier bag|bagging area|shopping bag|barcode scanner|scanner|bag|battery|device|test|runtime|malloc|arraylist|buffer|memory)';
   const lowStakesSubject = new RegExp('\\b' + lowStakesNoun + '\\b', 'iu').test(clean);
   const mockAuthority = new RegExp(
