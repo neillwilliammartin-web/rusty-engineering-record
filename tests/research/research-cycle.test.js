@@ -466,7 +466,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const writing = { async draftComment(input) {
     writerCalls += 1;
     writerInput = input;
-    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    return { accepted: true, selfChecked: true, repairAttempts: 1, firstAttemptFailure: 'writing-quality-rejected', firstAttemptEditorialReview: { passed: false, total: 6, failedCategories: ['witAndEdge'] }, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const recentPublicComments = ["That plan is rubbish because it means the retry loses the cursor.","That approach is daft because the inbox state is stale.","That design is rubbish; it means a second post could appear.","That idea is daft because the cursor never moved.","Relying on tool traces is rubbish because a subprocess can bypass the agent's log.","Treating a refusal as a valid answer is daft because it hides the failure.","That shortcut is rubbish; the audit trail becomes incomplete.","That change is daft because it creates another retry loop.","That result is rubbish because the evidence does not match.","That check is daft because the saved state is not read back."].map((publicText, index) => ({
     actionId: 'recent-public-comment-' + index,
@@ -482,6 +482,9 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     } });
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
+  assert.equal(result.initialCommentsDraftAttempts, 1);
+  assert.equal(result.initialCommentsFirstPassFailures, 1);
+  assert.equal(result.initialCommentsAcceptedAfterRepair, 1);
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 2_500);
@@ -496,11 +499,10 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
   assert.match(writerInput.writingBrief.instruction, /don’t reuse recent jokes/u);
-
-  assert.match(writerInput.writingBrief.instruction, /fresh dry comic turn/u);
-  assert.match(writerInput.writingBrief.instruction, /Stance after detail, not “I reckon\/I think\/I do not buy” first/u);
-  assert.match(writerInput.writingBrief.instruction, /scorer-recognised contrast or pointed why\/evidence question/u);
-  assert.match(writerInput.writingBrief.instruction, /“so” consequence alone is not wit\/edge/u);
+  assert.match(writerInput.writingBrief.instruction, /answer its final direct question/u);
+  assert.match(writerInput.writingBrief.instruction, /Target 8\/10 across all five editorial categories/u);
+  assert.match(writerInput.writingBrief.instruction, /genuine thread-specific dry turn/u);
+  assert.match(writerInput.writingBrief.instruction, /grounded challenge, never forced humour/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Cockney expressions are optional and occasional')));
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('For technical threads, use jargon only when')));
 
