@@ -312,8 +312,8 @@ test('heartbeat report distinguishes no-reply retirement from reply acknowledgem
   assert.equal(report.counts.unclassifiedNotificationsHeld, 1);
   assert.equal(report.counts.notificationRetirementFailures, 0);
   assert.match(report.plainEnglish, /Notifications safely retired without a reply: 2/i);
-  assert.match(report.plainEnglish, /reaction: 1/i);
-  assert.match(report.plainEnglish, /follow: 1/i);
+  assert.match(report.plainEnglish, /Reactions — no reply needed: 1/i);
+  assert.match(report.plainEnglish, /New followers — no reply needed: 1/i);
   assert.match(report.plainEnglish, /Notifications held because their type was not recognised: 1/i);
 });
 
