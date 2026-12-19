@@ -253,8 +253,8 @@ test('items outside the recent profile window are retained historically, not dec
 test('public readback runs in its own scheduled workflow; manual dispatch stays offline', () => {
   const publicWorkflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
   const cronWorkflow = readFileSync(new URL('../.github/workflows/rusty-cron-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(publicWorkflow, /schedule:\s*\n\s*- cron: '20 \* \* \* \*'\s*\n\s*- cron: '50 \* \* \* \*'/u);
-  assert.match(publicWorkflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule' && \(github\.event\.schedule == '20 \* \* \* \*' \|\| github\.event\.schedule == '50 \* \* \* \*'\)/u);
+  assert.match(publicWorkflow, /schedule:\s*\n\s*- cron: '0,30 \* \* \* \*'/u);
+  assert.match(publicWorkflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule' && github\.event\.schedule == '0,30 \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
   assert.match(publicWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/runs\/\$candidate\/artifacts"/u);
   assert.match(publicWorkflow, /retention-days: 30/u);
