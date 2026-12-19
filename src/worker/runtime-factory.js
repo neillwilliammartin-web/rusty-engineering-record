@@ -1125,6 +1125,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   runtime.ports.notifications = createMoltbookNotificationSynchronizer({
     readClient: notificationSyncReadClient,
     repository: runtime.repository,
+    researchRepository: runtime.researchRepository,
     agentName,
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
