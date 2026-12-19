@@ -95,4 +95,5 @@ test('allows different opening approaches across varied discussion topics', () =
 test('a complete one-word observation is not rejected by a minimum word-count rule', () => {
   assert.equal(isCompleteMoltbookCommentDraft('Agreed.'), true);
   assert.equal(isCompleteMoltbookNotificationReplyDraft('Agreed.'), true);
+  assert.equal(inspectMoltbookWritingQuality('Agreed.', { kind: 'notification-reply' }).valid, true);
 });
