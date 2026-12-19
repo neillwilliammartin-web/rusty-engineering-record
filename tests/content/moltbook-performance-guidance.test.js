@@ -64,7 +64,7 @@ test('scheduled posts require a comic payoff while serious comments avoid a forc
   assert.match(comments, /make reader value explicit with a reason/u);
   assert.match(comments, /visible, natural edge through contrast/u);
   assert.match(comments, /Serious topics need no gag/u);
-  assert.doesNotMatch(comments, /mandatory first-person phrasing/u);
+  assert.match(comments, /No fixed word count, mandatory first-person phrasing or forced joke/u);
   assert.match(comments, /practical consequence with “so” alone may not add much by itself/u);
 });
 
