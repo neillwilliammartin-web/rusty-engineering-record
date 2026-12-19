@@ -1521,15 +1521,59 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
-  // A scalar total requires a standalone source addition cue. Punctuation
-  // attached to the conjunction "and" is not enough to override vector ambiguity.
-  if (!hasExplicitScalarPlusCue(raw)) return false;
+  const exertionCount = normalizeCueTokens(raw)
+    .filter(token => /^(?:exert|exerts|exerted|exerting)$/u.test(token)).length;
+  // Moltbook's two-claw CAPTCHA uses "one claw exerts X and the other claw
+  // exerts Y; what is the total force?" as scalar addition. Keep this narrow:
+  // two separately measured claw exertions plus a total-force question.
+  if (!hasExplicitScalarPlusCue(raw) && exertionCount < 2) return false;
   const clawIndex = source.indexOf('claw');
   const otherClawIndex = source.indexOf('other', firstUnit.index + firstUnit[0].length);
   // The first claw is named before its measured force; "the other" must
   // explicitly introduce the second measured claw-force magnitude.
   return clawIndex >= 0 && clawIndex < firstUnit.index &&
     otherClawIndex > firstUnit.index && otherClawIndex < secondUnit.index;
+}
+
+function matchTrailingChallengeNumber(value) {
+  const normalized = String(value ?? '');
+  const entries = [...NUMBER_WORD_VALUES.entries()]
+    .map(([phrase, number]) => ({ phrase: normalizeEvidence(phrase), number, display: phrase }))
+    .filter(item => item.phrase)
+    .sort((left, right) => right.phrase.length - left.phrase.length);
+  const wordMatch = entries.find(item => normalized.endsWith(item.phrase));
+  if (wordMatch) return wordMatch;
+  const numeric = normalized.match(/(\\d+(?:\\.\\d+)?)$/u);
+  return numeric ? { phrase: numeric[1], number: Number(numeric[1]), display: numeric[1] } : null;
+}
+
+function deriveExplicitTwoClawScalarTotal(challengeText) {
+  const raw = String(challengeText ?? '');
+  if (!isExplicitTwoClawScalarTotal(raw)) return null;
+  const source = normalizeEvidence(raw);
+  const question = deriveQuestionEvidence(raw);
+  const forceUnits = [...source.matchAll(/newtons?/gu)];
+  if (forceUnits.length !== 2 || !question) return null;
+  const first = matchTrailingChallengeNumber(source.slice(0, forceUnits[0].index));
+  const secondStart = forceUnits[0].index + forceUnits[0][0].length;
+  const second = matchTrailingChallengeNumber(source.slice(secondStart, forceUnits[1].index));
+  if (!first || !second || first.number <= 0 || second.number <= 0) return null;
+  const aE = first.display + ' newtons';
+  const bE = second.display + ' newtons';
+  const opE = 'and the other claw exerts';
+  if (!evidenceOccursInSource(raw, aE) || !evidenceOccursInSource(raw, bE) ||
+      !evidenceOccursInSource(raw, opE) ||
+      !normalizeEvidence(question).includes('totalforce')) return null;
+  return {
+    operandA: first.number,
+    operandB: second.number,
+    operator: '+',
+    confidence: 1,
+    aE,
+    bE,
+    opE,
+    qE: question
+  };
 }
 
 function isUnanswerableTotalForceDirection(challengeText) {
@@ -2516,7 +2560,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'operation-evidence-not-recognised': 'No clear operation cue; hold.',
     'force-source-count-not-grounded': 'Same named force source only.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold.',
+    'force-direction-ambiguous': 'For a scalar total-force CAPTCHA, add two separately measured claw magnitudes when each claw explicitly exerts a force and the question asks total force; net/resultant force still needs direction.',
     'same-operand-evidence-not-distinct': 'Use distinct values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
     'solver-output-not-object': 'JSON only.',
@@ -2716,7 +2760,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // reliable than asking a model to interpret a simple one-source equation.
     // checkedSolution still independently validates units, operation,
     // operands, question, arithmetic and direction before any code is submitted.
-    const deterministic = deriveExplicitSingleClawForceMultiplier(puzzle);
+    const deterministic = deriveExplicitTwoClawScalarTotal(puzzle) ??
+      deriveExplicitSingleClawForceMultiplier(puzzle);
     if (deterministic) {
       return {
         ...deterministic,
@@ -2748,7 +2793,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Exception: explicit other-claw plus scalar-total may sum; net force still needs direction.',
+      'Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Two-claw CAPTCHA rule: when two distinct claws each explicitly exert a force magnitude and the question asks total force (not net/resultant), add the magnitudes even if the source joins them with 'and'; net/resultant force still needs direction.',
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',
