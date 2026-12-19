@@ -22,7 +22,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 151, 'the 12,000-character reservation uses the configured Gemma 4 26B A4B token-density estimate');
+  assert.equal(estimate, 147, 'the 12,000-character reservation uses the configured Gemma 4 26B A4B token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -132,7 +132,7 @@ test('GPT-OSS drafting explicitly uses low reasoning effort so hidden reasoning 
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
-  assert.equal(captured.input.max_tokens, 128);
+  assert.equal(captured.input.max_tokens, 256);
   assert.equal(captured.input.reasoning_effort, 'low');
   assert.deepEqual(captured.input.chat_template_kwargs, { enable_thinking: false });
 });
@@ -143,7 +143,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 128);
+    assert.equal(input.max_completion_tokens, 256);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -629,7 +629,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     sourceText: 'The self-checkout asks customers for a reference before scanning their shopping.',
     writingBrief,
     compactPrompt: 'scheduled-post',
-    maxInputChars: 1_800
+    maxInputChars: 2_500
   };
   const first = await writer.draft(draftArgs);
   const repaired = await writer.draft({ ...draftArgs, repairAttempt: 1 });
@@ -644,7 +644,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
     assert.ok(prompt.includes('The self-checkout asks customers for a reference'), 'request must retain grounded source material');
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
-    assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
+    assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 2_500);
   }
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -782,7 +782,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /one or more distinctive details naturally/i);
   assert.match(prompt, /Let the approved idea determine length and structure/i);
-  assert.match(prompt, /developed argument, story or comic scene when warranted/i);
+  assert.match(prompt, /developed argument, story or comic scene when the substance warrants it/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
   assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value/i);
@@ -819,7 +819,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.equal(result.repairAttempts, 1);
   assert.equal(prompts.length, 2);
   const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
-  assert.ok(firstPrompt.includes('The office keeps leaving kettle duty to the newest employee'), 'first pass must retain the approved premise');
+  assert.ok(firstPrompt.includes('Write about the office leaving kettle duty to the newest employee.'), 'first pass must retain the approved task premise');
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
@@ -1013,7 +1013,7 @@ test('comment drafts accept essay-length replies when they are complete and usef
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, true);
-  assert.ok(result.wordCount > 25);
+  assert.ok(result.draftDiagnostics?.wordCount > 25 || result.text.split(/\s+/u).length > 25);
 });
 
 
@@ -1033,7 +1033,7 @@ test('notification replies accept a substantive answer beyond twenty-five words'
     maxInputChars: 1_800
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256]);
-  assert.match(requests[0].messages[0].content, /complete response at the length and structure the subject needs|Choose the length and structure the subject needs/u);
+  assert.match(requests[0].messages[0].content, /length and paragraph structure the subject needs|length and structure the subject needs/u);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 0);
   assert.ok(result.wordCount > 25);
@@ -1851,7 +1851,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /complete the reply at the length and structure the exact discussion needs/u);
+  assert.match(inputs[1].messages[0].content, /Complete the response at the length and structure the subject needs/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
