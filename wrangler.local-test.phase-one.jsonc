@@ -19,6 +19,7 @@
     "RUSTY_PUBLIC_ACTIONS_ENABLED": "false",
     "RUSTY_ISOLATED_NO_NETWORK": "true",
     "RUSTY_ISOLATED_TEST_TOKEN": "local-worker-restart-test-only",
+    "RUSTY_LOCAL_TEST_MODE": "true",
     "RUSTY_ISOLATED_DEPLOYMENT_MARKER": "phase-one"
   }
 }
