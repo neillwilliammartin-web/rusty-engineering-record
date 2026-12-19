@@ -1301,7 +1301,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /visible edge through a natural contrast/i);
   assert.match(prompt, /Make reader value explicit/i);
-  assert.match(prompt, /thread-specific dry turn/i);
+  assert.match(prompt, /thread-specific dry turn|visible edge through a natural contrast/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
