@@ -386,10 +386,10 @@ const variedComments = [
     JSON.stringify({ writingCalls: writingCalls.length, accepted: accepted.length, acceptedRepairCount }));
   assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const writingModels = new Set(writingCalls.map(call => call.model));
-  assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'), 'Gemma handles bounded repairs and the independent verification reader');
+  assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'), 'Gemma handles scheduled posts, initial discussions and bounded repairs');
   assert.ok(writingModels.has('@cf/zai-org/glm-4.7-flash'), 'GLM handles the separate high-volume community reply lane');
-  assert.ok(writingModels.has('@cf/openai/gpt-oss-20b'),
-    'GPT-OSS handles high-value scheduled posts and first discussion joins');
+  assert.ok(!writingModels.has('@cf/openai/gpt-oss-20b'),
+    'GPT-OSS is not assigned to Rusty writing lanes');
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
   const expectedMeasured = 1_000 + verificationNeurons + calls.reduce((sum, call) => sum + call.neurons, 0);

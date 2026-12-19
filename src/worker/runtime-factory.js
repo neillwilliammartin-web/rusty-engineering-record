@@ -124,20 +124,19 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 
 // Budget reservations follow Rusty's selected live inference model.
 // Legacy GPT-OSS reservations remain counted as actual daily usage by the durable ledger.
-const AI_BUDGET_MODEL = '@cf/openai/gpt-oss-20b';
+const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
-// GPT-OSS is Rusty's preferred high-value drafting and primary verification
-// model. Gemma remains the independent verification reader; GLM remains the
-// separate routine-reply and editorial-critic lane. Every model is budgeted
+// Gemma is Rusty's default drafting brain. GLM remains the separate routine-reply
+// and editorial-critic lane; the verification solver remains an isolated specialist. Every model is budgeted
 // against its own measured reservation below.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
-  scheduledPosts: '@cf/openai/gpt-oss-20b',
+  scheduledPosts: '@cf/google/gemma-4-26b-a4b-it',
   scheduledPostRepairs: '@cf/google/gemma-4-26b-a4b-it',
   communityComments: '@cf/zai-org/glm-4.7-flash',
   communityCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   conversationFollowUps: '@cf/zai-org/glm-4.7-flash',
   conversationFollowUpRepairs: '@cf/google/gemma-4-26b-a4b-it',
-  initialDiscussionComments: '@cf/openai/gpt-oss-20b',
+  initialDiscussionComments: '@cf/google/gemma-4-26b-a4b-it',
   initialDiscussionCommentRepairs: '@cf/google/gemma-4-26b-a4b-it',
   notificationReplies: '@cf/zai-org/glm-4.7-flash',
   notificationReplyRepairs: '@cf/google/gemma-4-26b-a4b-it',
@@ -151,7 +150,7 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   researchScouts: '@cf/zai-org/glm-4.7-flash',
   researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
   researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
-  // GLM independently critiques GPT-OSS high-value drafts; capped at 15 calls/day.
+  // GLM independently critiques high-value first drafts; capped at 15 calls/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
@@ -164,8 +163,8 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 36, maxInputChars: 1_800, maxOutputTokens: 128 },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 128 },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 4, maxInputChars: 3_280, maxOutputTokens: 128 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 128 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 128 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 256 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 128 },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 128 },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
