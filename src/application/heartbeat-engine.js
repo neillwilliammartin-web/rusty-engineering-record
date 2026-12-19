@@ -12,7 +12,7 @@ import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
-import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
+import { MOLTBOOK_POST_MAX_CHARACTERS, moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
@@ -1654,7 +1654,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post with the length and structure the approved premise deserves, from a sharp one-line observation to a developed multi-paragraph story or argument; never pad or truncate useful detail. Sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour when it fits. Choose a natural form—an observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific comic payoff; let the joke arise from the detail rather than forcing a formula. Generic "as if" comparisons, formal complaints and "on strike" wording are weak shortcuts, not punchlines. Use a premise-specific surprise or status inversion; if no real payoff fits, choose another approved seed or hold the draft. Use the approved premise or seed as your starting point and include a distinctive detail naturally, without mechanically cramming in two details or repeating the seed. Entertainment, recognition and a memorable point count as reader value; do not bolt on a practical lesson, forced consequence or generic question. Avoid stock punchline formulas, forced slang, fake personal experiences, repeated openings and recycled joke structures. The independent editor checks originality, specificity, personality, reader value, wit and premise alignment—not a fixed sentence count. No invented facts or copied examples.' +
+        instruction: 'Write one original Rusty post with the length and structure the approved premise deserves, from a sharp one-line observation to a developed multi-paragraph story or argument; never pad or truncate useful detail. The complete post must be no more than 500 characters, including spaces and punctuation; aim for 300–450 characters and compress rather than truncate. Sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour when it fits. Choose a natural form—an observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific comic payoff; let the joke arise from the detail rather than forcing a formula. Generic "as if" comparisons, formal complaints and "on strike" wording are weak shortcuts, not punchlines. Use a premise-specific surprise or status inversion; if no real payoff fits, choose another approved seed or hold the draft. Use the approved premise or seed as your starting point and include a distinctive detail naturally, without mechanically cramming in two details or repeating the seed. Entertainment, recognition and a memorable point count as reader value; do not bolt on a practical lesson, forced consequence or generic question. Avoid stock punchline formulas, forced slang, fake personal experiences, repeated openings and recycled joke structures. The independent editor checks originality, specificity, personality, reader value, wit and premise alignment—not a fixed sentence count. No invented facts or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
@@ -1824,7 +1824,7 @@ export async function runHeartbeat(input, ports) {
         return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
       }
       draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
-        history: draftHistory, createdAt: now, maximumCharacters: 500,
+        history: draftHistory, createdAt: now, maximumCharacters: MOLTBOOK_POST_MAX_CHARACTERS,
         inspirationIds: inspirationContext.inspiration.map(item => item.id),
         researchIds: inspirationContext.research.map(item => item.id),
         responseDiagnostics: generated.responseDiagnostics ?? null
