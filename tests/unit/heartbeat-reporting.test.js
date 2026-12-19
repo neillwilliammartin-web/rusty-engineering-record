@@ -760,6 +760,69 @@ test('heartbeat report preserves first-pass discussion failure reasons and QA ca
   assert.doesNotMatch(report.plainEnglish, /\[object Object\]/u);
 });
 
+test('heartbeat report exposes scheduled-post QA categories and actual model invocation evidence', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-scheduled-post-diagnostics',
+    startedAt: '2026-12-19T14:00:00.000Z',
+    updatedAt: '2026-12-19T14:02:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'scheduled-post-rejected',
+        heartbeatId: 'hb-scheduled-post-diagnostics',
+        at: '2026-12-19T14:01:00.000Z',
+        type: 'scheduled-post-draft-attempt',
+        description: 'The scheduled post draft was rejected by editorial checks.',
+        details: {
+          accepted: false,
+          reason: 'writing-quality-rejected',
+          qaReasons: ['personality', 'reader-value', 'wit-edge'],
+          editorialFailedCategories: ['personality', 'readerValue', 'witAndEdge'],
+          providerInvoked: true,
+          provider: 'cloudflare-workers-ai',
+          providerModel: null,
+          modelAttribution: 'not-confirmed'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'scheduled-post-accepted',
+        heartbeatId: 'hb-scheduled-post-diagnostics',
+        at: '2026-12-19T14:02:00.000Z',
+        type: 'scheduled-post-draft-attempt',
+        description: 'The writing service returned a scheduled post draft.',
+        details: {
+          accepted: true,
+          providerInvoked: true,
+          provider: 'cloudflare-workers-ai',
+          providerModel: '@cf/google/gemma-4-26b-a4b-it',
+          modelAttribution: 'provider-response'
+        }
+      })
+    ]
+  });
+
+  assert.equal(report.counts.scheduledPostDraftAttempts, 2);
+  assert.equal(report.counts.scheduledPostDraftsAccepted, 1);
+  assert.equal(report.counts.scheduledPostDraftsRejected, 1);
+  assert.deepEqual(report.counts.scheduledPostQaFailureReasons, {
+    personality: 1,
+    'reader-value': 1,
+    'wit-edge': 1
+  });
+  assert.deepEqual(report.counts.scheduledPostEditorialFailedCategories, {
+    personality: 1,
+    readerValue: 1,
+    witAndEdge: 1
+  });
+  assert.equal(report.counts.scheduledPostProviderInvoked, 2);
+  assert.equal(report.counts.scheduledPostProviderNotInvoked, 0);
+  assert.deepEqual(report.counts.scheduledPostModels, {
+    '@cf/google/gemma-4-26b-a4b-it': 1
+  });
+  assert.match(report.plainEnglish, /scheduled post QA failure reasons: personality 1, reader-value 1, wit-edge 1/u);
+  assert.doesNotMatch(report.plainEnglish, /configured default.*actual model/iu);
+});
+
 test('completed-with-holds reports FAIL even if the held-job event was omitted', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-missing-hold-event', startedAt: '2026-12-15T15:15:00.000Z',
