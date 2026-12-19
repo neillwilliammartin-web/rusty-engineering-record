@@ -74,12 +74,10 @@ jobs:
         run: echo "No package-lock.json on this documentation baseline; workflow and provenance policy checks still run."
 
 
-      - name: Set up Node.js
-        if: hashFiles('package-lock.json') != ''
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
 
       - name: Install locked dependencies
         if: hashFiles('package-lock.json') != ''
@@ -255,6 +253,9 @@ jobs:
           if provenance.get("validation", {}).get("exactLiveBundleMatch") is not True:
               raise SystemExit("Recovered v98 source build has no exact live-bundle match.")
           PY
+
+      - name: Run release approval validator fixture tests
+        run: node --test tests/unit/rusty-release-approval.test.js
 
       - name: Ensure source and release workflow definitions match the default branch
         shell: bash
