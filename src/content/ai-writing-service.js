@@ -11,6 +11,7 @@ function removeLegacyLengthRules(value) {
     .replace(/one complete,?\s*(?:punchy\s+)?sentence,?\s*(?:ideally\s+)?\d+\s*[–-]\s*\d+\s+words?(?:\s+and never more than\s+\d+)?/giu, 'a complete response')
     .replace(/(?:one|exactly one)\s+\d+\s*[–-]\s*\d+[- ]word sentence/giu, 'a complete response')
     .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'use a complete response')
+    .replace(/one-sentence (?:format|rule|limit)/giu, 'natural response structure')
     .replace(/(?:up to|no more than|maximum of)\s*\d+\s*(?:complete\s+)?sentences?/giu, '')
     .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\.?)\s*\d+\s*words/giu, '')
     .replace(/\b\d+\s*[–-]\s*\d+\s*[- ]words?\b/giu, '')
@@ -1144,7 +1145,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ...rawBrief,
       instruction: removeLegacyLengthRules(rawBrief.instruction),
       rules: Array.isArray(rawBrief.rules) ? rawBrief.rules.map(removeLegacyLengthRules).filter(Boolean) : rawBrief.rules,
-      writingFeedbackRules: Array.isArray(rawBrief.writingFeedbackRules) ? rawBrief.writingFeedbackRules.map(removeLegacyLengthRules).filter(Boolean) : rawBrief.writingFeedbackRules
+      writingFeedbackRules: Array.isArray(rawBrief.writingFeedbackRules) ? rawBrief.writingFeedbackRules.map(removeLegacyLengthRules).filter(Boolean) : rawBrief.writingFeedbackRules,
+      repairInstruction: removeLegacyLengthRules(rawBrief.repairInstruction)
     };
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
       ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
