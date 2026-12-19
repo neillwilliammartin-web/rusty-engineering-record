@@ -99,7 +99,7 @@ test('initial discussion guidance aligns source relevance with the first-pass ed
   assert.match(rules, /answer the exact question or main claim/u);
   assert.match(rules, /anchor the reply in one precise source detail/u);
   assert.match(rules, /one useful, original observation or fair challenge/u);
-  assert.doesNotMatch(rules, /two concrete source terms|mandatory first-person wording|forced joke/u);
+  assert.match(rules, /No fixed word count, mandatory first-person wording or forced joke/u);
 });
 
 
