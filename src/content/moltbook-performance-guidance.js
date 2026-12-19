@@ -155,8 +155,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       .replace(/(?:no more than|maximum of|never over|never more than|max(?:imum)?\.?)\s*\d+\s*words/giu, '')
       .replace(/\b\d+\s*[–-]\s*\d+\s*[- ]words?\b/giu, '')
       .replace(/no second sentence|no multi-sentence exception|no preamble or extra sentence/giu, 'no preamble')
-      .replace(/,\s*,/gu, ',').replace(/,\s*\./gu, '.').replace(/\bof\s*\./gu, '.')
-      .replace(/\s{2,}/gu, ' ').trim();
+      .replace(/,\s*,/gu, ',').replace(/[,;:]\s*\./gu, '.').replace(/\bof\s*\./gu, '.')
+      .replace(/\s+\./gu, '.').replace(/\s{2,}/gu, ' ').trim();
     const sourceInstruction = removeLegacyLengthRules(sourceBrief.instruction);
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
