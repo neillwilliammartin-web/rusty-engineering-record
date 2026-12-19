@@ -482,9 +482,12 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
             research: {
               discussionsFound: 18,
             initialThreadsChecked: 3,
-            initialCommentsQueued: 0,
-            initialCommentsSkipped: 0,
-            initialCommentsDraftFailures: 3,
+            initialCommentsQueued: 2,
+            initialCommentsSkipped: 1,
+            initialCommentsDraftFailures: 1,
+            initialCommentsFirstPassAccepted: 0,
+            initialCommentsFirstPassFailures: 2,
+            initialCommentsRepairedAccepted: 2,
             initialCommentDraftFailureReasons: {
               'writing-quality-rejected': 2,
               'ai-request-failed': 1,
@@ -511,8 +514,12 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.equal(event.heartbeatId, 'research-diagnostics-heartbeat');
   assert.equal(event.discussionsFound, 18);
   assert.equal(event.initialThreadsChecked, 3);
-  assert.equal(event.initialCommentsQueued, 0);
-  assert.equal(event.initialCommentsDraftFailures, 3);
+  assert.equal(event.initialCommentsQueued, 2);
+  assert.equal(event.initialCommentsSkipped, 1);
+  assert.equal(event.initialCommentsDraftFailures, 1);
+  assert.equal(event.initialCommentsFirstPassAccepted, 0);
+  assert.equal(event.initialCommentsFirstPassFailures, 2);
+  assert.equal(event.initialCommentsRepairedAccepted, 2);
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
     'ai-request-failed': 1
@@ -521,4 +528,13 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     'editorial-reader-value-below-minimum': 2
   });
   assert.equal(Object.hasOwn(event, 'rejectedDraftText'), false);
+  const batch = events.find(item => item.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.stepSummaries[0].research.firstPassAccepted, 0);
+  assert.equal(batch.stepSummaries[0].research.firstPassFailures, 2);
+  assert.equal(batch.stepSummaries[0].research.repairedAccepted, 2);
+  assert.deepEqual(batch.stepSummaries[0].research.failureReasons, {
+    'writing-quality-rejected': 2,
+    'ai-request-failed': 1
+  });
 });
