@@ -2418,7 +2418,7 @@ for (const historical of [
     assert.match(repairPrompt, /make the useful point explicit/iu);
     assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
     assert.match(repairPrompt, /Rusty uses a dry, cheeky Cockney London voice/u);
-    assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only\. Obey recentHistory and the ten-comment cooldown/u);
+    assert.match(repairPrompt, /Apply the failed-category lessons; obey recentStyleGuard and recentHistory and the ten-comment cooldown/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
