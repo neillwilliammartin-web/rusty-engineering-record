@@ -1221,7 +1221,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Compact discussion prompts always preserve source room first. Keep
       // optional brief material bounded on both the first draft and its repairs.
       const briefBudget = compactNotificationPrompt
-        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 260 : 320)
+        ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 260 : 520)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
           ? 260
           : compactNotificationPrompt
