@@ -571,6 +571,7 @@ test('the AI writer does not spend a second scheduled-post repair after one earl
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, undefined);
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1);
 });
 
