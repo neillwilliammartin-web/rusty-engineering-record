@@ -237,3 +237,27 @@ test('persisted creative-use records retain enough ingredients to block repeated
   assert.equal(second.status, 'held');
   assert.equal(second.reason, 'ai-post-repeats-recent-creative-pattern');
 });
+
+
+test('accepts a complete editorial post beyond the obsolete 500-character cap and enforces the 4,000-character format limit', () => {
+  const draft = buildPostDraft(ideaCards[0]);
+  const longText = ('A complete point about the approved idea, with a specific detail and a proper ending. ').repeat(9).trim();
+  const contentHash = createHash('sha256').update(longText).digest('hex');
+  const candidate = { ...draft, text: longText, contentHash };
+  assert.ok(longText.length > 500 && longText.length <= 4_000);
+  assert.equal(validatePostDraft(candidate).valid, true);
+  const tooLong = 'A'.repeat(4_001) + '.';
+  const tooLongDraft = { ...draft, text: tooLong, contentHash: createHash('sha256').update(tooLong).digest('hex') };
+  assert.ok(validatePostDraft(tooLongDraft).errors.includes('post is too long'));
+});
+
+test('AI post draft preserves the exact provider model in its response diagnostics', () => {
+  const card = ideaCards[0];
+  const base = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-model-proof' });
+  const draft = createAiPostDraft(card, base, makePremiseAlignedPost(card), {
+    createdAt: '2026-12-08T03:00:00.000Z',
+    responseDiagnostics: { providerModel: '@cf/google/gemma-4-26b-a4b-it' }
+  });
+  assert.equal(draft.status, 'ready');
+  assert.equal(draft.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
+});
