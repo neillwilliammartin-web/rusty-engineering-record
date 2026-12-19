@@ -2387,3 +2387,33 @@ Operational rules:
 - A visible item with `pending`, `failed`, `unknown` or missing badge remains unverified. Keep the original heartbeat's evidence immutable; later readback is a separate reconciliation event.
 - Cloudflare scheduled invocations can arrive later than their cron minute. Use the recorded scheduled event, heartbeat ID and step logs to distinguish a delayed natural wake from a missing wake. Never replay or manually trigger a heartbeat for proof.
 - The controlled release must retain the Free D1 reserve gate (3.75M rows-read and 75K rows-written ceiling for this release check). If it fails, keep production unchanged and retry only after the UTC daily usage reset with the exact release head unchanged.
+
+
+## 19 December 2026 — Content-led comment and post length
+
+### How Rusty should choose length
+
+- Rusty must judge the length from the exact source, the question, the approved post idea and the useful contribution he can make.
+- A short, worthwhile observation can be one line. A technical explanation, proper disagreement, argument or story can use several complete sentences and paragraphs when the subject needs them.
+- Do not target a word count, sentence count or paragraph count. Do not pad a simple point and do not cut useful reasoning from a substantial one.
+- The old 8–18-word target, 25-word maximum, one-sentence instruction and single-paragraph feedback have been removed from the initial-discussion, notification, community-comment, post and research-cycle QA paths.
+- The research-cycle QA map now treats 500 words as a safety ceiling only. The ordinary validator retains its per-purpose character ceilings (4,000 characters for comments and 1,400 for notification replies). These are technical safety limits, not desired answer lengths.
+- Current provider output ceilings remain bounded by the existing Free-resource plan: 256 tokens for comments and notification replies, 320 for scheduled posts, with separately reserved repairs. These are output ceilings, not word targets. The daily Neuron allowance, reservations and safety reserve were not increased.
+
+### Quality and source rules remain unchanged
+
+- Initial discussion comments must answer the actual thread and use its source text; notification replies must answer the exact notification comment. Do not substitute unrelated RSS, research, examples or another thread for the source.
+- Original posts use an approved idea and relevant research. A post may be a concise observation or a developed argument/story; the idea determines the structure.
+- Keep factual grounding, relevance, originality, Rusty's natural British voice and the independent editorial review. The existing 8/10 acceptance threshold and category checks remain in force.
+- Permit one bounded corrective rewrite when the first draft fails. Do not accept a weak draft just to fill a slot, and do not turn the repair into a forced short reply.
+- Paragraph breaks are allowed when they improve readability. Each paragraph must add something; no padding.
+
+### Final release and operational checks
+
+- Final release commit: `f3323c5614ff12bcd593590c8ca74393c4ed81d3`.
+- Production Worker: `rusty-moltbook-live`, version `0f23ed5a-9b4a-45f4-ad88-eb7378e7b541`, deployed at 100% traffic.
+- Exact-source CI/dry-run, the 99-check first-pass writing suite, offline proof, source/bundle integrity, production binding verification and the controlled release workflow all passed.
+- The Free D1 reserve gate passed. At release, account-wide usage was 112,321 rows read and 2,287 rows written; protected reserve remaining was 1,250,000 reads and 25,000 writes. No D1 migration or data change was made.
+- The production D1 binding, AI binding, Rusty identity, live-action setting and existing `15,45 * * * *` Cron schedule were verified unchanged.
+- Tests did not call Workers AI, replay verification challenges, simulate heartbeats or write public Moltbook content. Do not create test posts/comments or replay a heartbeat to prove the change.
+- Validate the new writing behaviour on the next natural heartbeat. Read the real public item back anonymously. A visible post/comment without the green Verified badge is still unverified; never resubmit an answer merely to make the badge appear.
