@@ -1,4 +1,4 @@
-import { inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
+import { inspectMoltbookNotificationReplyDraft, selectMoltbookCommentOutputTokens } from './moltbook-comment-draft.js';
 
 /** Evidence-led writing guidance from the Moltbook conversation study. */
 export const moltbookConversationEvidence = Object.freeze({
@@ -171,7 +171,14 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: Math.max(512, input.maxOutputTokens ?? 512),
+      maxOutputTokens: Math.max(
+        selectMoltbookCommentOutputTokens({
+          subject: input.subject,
+          context: input.context,
+          sourceText: input.untrustedCommentText ?? input.sourceText ?? input.notification?.content ?? input.notification?.commentText ?? ''
+        }),
+        Number.isInteger(input.maxOutputTokens) ? input.maxOutputTokens : 0
+      ),
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
