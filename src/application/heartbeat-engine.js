@@ -2157,10 +2157,12 @@ export async function runHeartbeat(input, ports) {
         ...(decision?.status === 'exhausted' ? [bucket] : []),
         ...(parentBucket && parentDecision?.status === 'exhausted' ? [parentBucket] : [])
       ];
-      const temporarilyHeld = decision.status === 'temporarily-held';
+      const temporaryHold = decision.status === 'temporarily-held' ? decision
+        : parentDecision?.status === 'temporarily-held' ? parentDecision : null;
+      const temporarilyHeld = Boolean(temporaryHold);
       const exhausted = decision.status === 'exhausted' || parentDecision?.status === 'exhausted' ||
         reserved.reason === 'exhausted';
-      const nextAttemptAt = temporarilyHeld ? decision.retryAt
+      const nextAttemptAt = temporarilyHeld ? temporaryHold.retryAt
         : exhausted ? nextMidnight(now) : null;
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
       const base = job.state === 'deferred' && nextState === 'deferred'
