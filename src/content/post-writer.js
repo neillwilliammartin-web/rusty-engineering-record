@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { EDITORIAL_SCORE_RULES, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
+import { MOLTBOOK_POST_MAX_CHARACTERS } from './moltbook-performance-guidance.js';
 
 const OPENINGS = Object.freeze([
   () => 'Right, can we have a word about this idea?',
@@ -136,7 +137,7 @@ function candidateIsFresh(candidate, history) {
   return true;
 }
 
-export function validatePostDraft(draft, { minimumCharacters = 40, maximumCharacters = 500 } = {}) {
+export function validatePostDraft(draft, { minimumCharacters = 40, maximumCharacters = MOLTBOOK_POST_MAX_CHARACTERS } = {}) {
   const errors = [];
   if (!draft || typeof draft !== 'object') return { valid: false, errors: ['draft must be an object'] };
   if (typeof draft.cardId !== 'string' || !draft.cardId) errors.push('card ID is missing');
