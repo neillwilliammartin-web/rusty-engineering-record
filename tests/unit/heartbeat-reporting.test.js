@@ -850,7 +850,7 @@ test('rejected drafts and holds fail the heartbeat while preserving first-pass c
     finishedAt: '2026-12-16T02:18:00.000Z',
     status: 'completed-with-holds',
     events: [
-      { id: 'research-a', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:16:00.000Z', type: 'research-profile-completed', description: 'Profile A research completed.', details: { profile: 'a', summary: { discussionsFound: 5, initialThreadsChecked: 3, initialCommentsQueued: 0, initialCommentsSkipped: 3, initialCommentsDraftAttempts: 3, initialCommentsFirstPassFailures: 3, initialCommentsAcceptedAfterRepair: 0, initialCommentsDraftFailures: 3 } } },
+      { id: 'research-a', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:16:00.000Z', type: 'research-profile-completed', description: 'Profile A research completed.', details: { profile: 'a', summary: { discussionsFound: 5, initialThreadsChecked: 3, initialCommentsQueued: 0, initialCommentsSkipped: 3, initialCommentsDraftAttempts: 3, initialCommentsFirstPassFailures: 3, initialCommentsAcceptedFirstPass: 0, initialCommentsAcceptedAfterRepair: 0, initialCommentsDraftFailures: 3 } } },
       { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
     ]
   });
@@ -858,6 +858,9 @@ test('rejected drafts and holds fail the heartbeat while preserving first-pass c
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.counts.initialCommentsDraftAttempts, 3);
   assert.equal(report.counts.initialCommentsFirstPassFailures, 3);
+  assert.equal(report.counts.initialCommentsAcceptedFirstPass, 0);
+  assert.equal(report.counts.initialCommentsFirstPassAttempts, 3);
+  assert.equal(report.counts.initialCommentsFirstPassAcceptanceRate, 0);
   assert.equal(report.counts.initialCommentsAcceptedAfterRepair, 0);
   assert.equal(report.counts.initialCommentsDraftFailures, 3);
   assert.equal(report.counts.notificationDraftFailures, 1);
@@ -1130,4 +1133,30 @@ test('an explicit held work item fails even when the heartbeat status says compl
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.heldItems, 1);
+});
+
+
+test('heartbeat reports the initial-discussion first-pass acceptance rate separately from repairs', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-first-pass-rate',
+    startedAt: '2026-12-19T11:15:00.000Z',
+    updatedAt: '2026-12-19T11:16:00.000Z',
+    finishedAt: '2026-12-19T11:16:00.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: 'research-first-pass', heartbeatId: 'hb-first-pass-rate',
+      at: '2026-12-19T11:15:45.000Z', type: 'research-profile-completed',
+      description: 'Profile A completed discussion drafting.',
+      details: { profile: 'a', summary: {
+        initialCommentsDraftAttempts: 2,
+        initialCommentsFirstPassFailures: 0,
+        initialCommentsAcceptedFirstPass: 2,
+        initialCommentsAcceptedAfterRepair: 0
+      } }
+    })]
+  });
+  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.counts.initialCommentsFirstPassAttempts, 2);
+  assert.equal(report.counts.initialCommentsFirstPassAcceptanceRate, 100);
+  assert.equal(report.counts.initialCommentsAcceptedFirstPass, 2);
 });
