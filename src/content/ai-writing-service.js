@@ -1070,7 +1070,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       kind: 'comment',
       instruction: typeof writingBrief?.instruction === 'string'
         ? briefText(writingBrief.instruction, 48)
-        : 'Repair the comment defect in one original complete response, never over 25 words.',
+        : 'Repair the comment defect while preserving all useful detail; choose a natural length and sentence count, with no padding.',
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 2)
         .map(item => briefText(item, 80)).filter(Boolean),
       draftToRepair: briefText(writingBrief?.draftToRepair, 80)
@@ -1150,7 +1150,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       rules: kind === 'post' ? [
         'Make one clear point with a specific hook and a satisfying payoff.',
         'Use a concrete observation or useful detail; never invent evidence.',
-        'Usually 20–60 words across 1–3 complete sentences; a sharper 8–19-word one-liner is welcome. Do not pad or force a second sentence.',
+        'Usually 20–60 words across 1–3 complete sentences, but go longer when the idea genuinely needs it; a sharper one-liner is welcome when it lands better. Do not pad.',
         'Vary openings, structures and joke mechanisms.',
         'Invite a meaningful response only when it suits the subject.'
       ] : [
@@ -1298,7 +1298,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
          ? (typeof brief.instruction === 'string' ? briefText(brief.instruction, 520) : 'Reply to the exact current notification thread.') +
            ' The previous provider call returned no text. Retry once from scratch using the same source and constraints; do not invent facts.'
          : outputLimitedDiscussion
-        ? 'The previous output was cut off. Start fresh from the current discussion sourceText; discard incomplete or unsupported wording. Use one exact thread detail and a useful consequence. Ignore prior drafts, RSS, research, examples and inspiration; do not borrow topics from previous comments, RSS, research, examples or inspiration. If the source does not support a worthwhile reply, return [SKIP]. Rusty speaks in a recognisable Cockney London voice. Do not invent facts; use a natural dry aside only when it grows from the thread. On light topics, use a thread-specific dry turn or fair cheeky challenge only when the source supports it. Repair attempt ' + (repairAttempt + 1) + ' of ' + rewriteLimitForDraft + ': write one complete complete response, never more than 25 words; no preamble; include an exact thread detail, clear stance and useful reader consequence.'
+        ? 'The previous output was cut off. Start fresh from the current discussion sourceText; discard incomplete or unsupported wording. Use one exact thread detail and a useful consequence. Ignore prior drafts, RSS, research, examples and inspiration; do not borrow topics from previous comments, RSS, research, examples or inspiration. If the source does not support a worthwhile reply, return [SKIP]. Rusty speaks in a recognisable Cockney London voice. Do not invent facts; use a natural dry aside only when it grows from the thread. On light topics, use a thread-specific dry turn or fair cheeky challenge only when the source supports it. Repair attempt ' + (repairAttempt + 1) + ' of ' + rewriteLimitForDraft + ': choose the length the thread needs; include an exact detail, clear stance and useful consequence. Explain substantive points fully without padding.'
         : failureReason === 'ai-response-output-limited'
           ? 'Complete the selected response; preserve its original point.'
           : compactDiscussionPrompt
@@ -1379,7 +1379,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const targetedRepairInstruction = failedEditorialCategories.length
         ? 'Fix failed categories: ' + failedEditorialCategories.join(', ') + '. ' +
           buildWritingLessonInstruction(reasons) +
-          ' Meet the 8/10 minimum, preserve the approved premise and use a natural 1–3 sentence shape; usually 20–60 words, shorter only when the one-liner lands better.'
+          ' Meet the 8/10 minimum, preserve the approved premise and choose the natural structure and length; usually 20–60 words, but use more room when the idea needs it and never pad.'
         : instruction;
       const repairBrief = compactScheduledPostPrompt
         ? {
