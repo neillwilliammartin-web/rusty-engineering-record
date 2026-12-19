@@ -1255,39 +1255,22 @@ export async function runHeartbeat(input, ports) {
         (typeof ports.notifications?.sync === 'function' &&
          input.notificationSyncSummary?.available === false &&
          input.notificationSyncSummary?.durableBacklogAvailable !== true)));
-  const preflightAgedNotificationBudget = async () => {
+  const applyPersistedNotificationReplyBudgetHold = () => {
+    const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
+    if (!hold) return;
     const currentNowMs = Date.parse(now);
-    const resetAt = input.notificationReplyBudgetHoldUntil ?? null;
-    if (input.notificationReplyBudgetHold === true && resetAt &&
-        Date.parse(resetAt) > currentNowMs) return;
-    if (input.notificationReplyBudgetHold === true && resetAt &&
-        Date.parse(resetAt) <= currentNowMs) {
-      input.notificationReplyBudgetHold = false;
-      input.notificationReplyBudgetHoldUntil = null;
-      input.notificationReplyBudgetSnapshot = null;
+    const resetAt = typeof hold.resetAt === 'string' ? hold.resetAt : null;
+    const resetMs = Date.parse(resetAt ?? '');
+    if (!Number.isFinite(resetMs) || resetMs <= currentNowMs) {
+      delete input.heartbeatState.notificationReplyDailyLimitHold;
+      return;
     }
-    if (input.notificationReplyBudgetSnapshot) return;
-    const waitingForThread = input.jobs.some(candidate =>
-      candidate.kind === 'thread-participation' && !isReadbackRecoveryJob(candidate) &&
-      isRunnableNow(candidate)
-    );
-    if (!waitingForThread) return;
-    const agedNotificationWaiting = input.jobs.some(candidate => {
-      if (candidate.kind !== 'notification-reply' || isReadbackRecoveryJob(candidate) ||
-          !isRunnableNow(candidate)) return false;
-      const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
-      return Number.isFinite(createdAt) && currentNowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS;
-    });
-    if (!agedNotificationWaiting) return;
-    const snapshot = typeof ports.storage.getBudgetSnapshot === 'function'
-      ? await ports.storage.getBudgetSnapshot('notificationReplies', now)
-      : getBudgetDecision(ports.ledger, 'notificationReplies', now);
-    input.notificationReplyBudgetSnapshot = snapshot;
-    if (!['exhausted', 'temporarily-held'].includes(snapshot?.status)) return;
+    const snapshot = hold.snapshot;
+    if (!snapshot || !['exhausted', 'temporarily-held'].includes(snapshot.status)) return;
     const exhausted = snapshot.status === 'exhausted';
-    const retryAt = exhausted ? nextMidnight(currentNowMs) : snapshot.retryAt ?? nextMidnight(currentNowMs);
     input.notificationReplyBudgetHold = true;
-    input.notificationReplyBudgetHoldUntil = retryAt;
+    input.notificationReplyBudgetHoldUntil = resetAt;
+    input.notificationReplyBudgetSnapshot = snapshot;
     input.resourceBudgetDiagnostics = {
       scope: 'rusty-internal-daily-action-budget',
       resourceClass: 'application-policy',
@@ -1299,7 +1282,7 @@ export async function runHeartbeat(input, ports) {
       attributionStatus: exhausted ? 'identified' : 'unconfirmed',
       actionBudget: snapshot,
       sharedBudget: null,
-      resetAt: retryAt
+      resetAt
     };
   };
   const selectRunnableJob = () => {
@@ -1356,7 +1339,7 @@ export async function runHeartbeat(input, ports) {
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   await refreshReadbackRecoveryIds();
   await runReservedThreadReadbackLane();
-  await preflightAgedNotificationBudget();
+  applyPersistedNotificationReplyBudgetHold();
   let job = selectRunnableJob();
   if (!job) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
@@ -2236,6 +2219,15 @@ export async function runHeartbeat(input, ports) {
       const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted';
       const nextAttemptAt = temporarilyHeld ? decision.retryAt
         : exhausted ? nextMidnight(now) : null;
+      if (bucket === 'notificationReplies' &&
+          ['exhausted', 'temporarily-held'].includes(decision?.status) && nextAttemptAt) {
+        input.heartbeatState.notificationReplyDailyLimitHold = {
+          resetAt: nextAttemptAt,
+          reason: decision.status,
+          snapshot: decision,
+          recordedAt: now
+        };
+      }
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
       const base = job.state === 'deferred' && nextState === 'deferred'
         ? transitionJob(job, 'queued') : job;
