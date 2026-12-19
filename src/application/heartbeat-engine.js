@@ -1800,7 +1800,7 @@ export async function runHeartbeat(input, ports) {
             responseDiagnostics, editorialReview: generated?.editorialReview
           });
         }
-        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < EDITORIAL_SCORE_RULES.rewriteLimit) {
+        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < SCHEDULED_POST_REPAIR_LIMIT) {
           const nextAttemptAt = now;
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
