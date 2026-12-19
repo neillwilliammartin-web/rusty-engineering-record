@@ -3533,3 +3533,88 @@ test('an unreadable saved public intent is held safely instead of risking a dupl
   assert.equal(h.platform.writes.length, 0);
   assert.ok(reads >= 1, 'the durable intent check must be attempted');
 });
+
+
+test('a failed scheduled-post first pass defers its one repair so a notification reply can run in the same wake', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-11T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['notification-reply-after-post-hold'] });
+  const slot = createDailyPostSlots('2026-12-11')[0];
+  const post = createJob({
+    id: 'post-yield-to-notification',
+    idempotencyKey: 'moltbook:post-yield-to-notification',
+    priority: 1,
+    reason: 'scheduled original post',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const notification = job('notification-reply-after-post-hold', 'notification-reply', 1, now);
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits: createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  }) });
+  const records = [];
+  let postDraftCalls = 0;
+  const writing = {
+    async draftPost() {
+      postDraftCalls += 1;
+      return {
+        accepted: false,
+        reason: 'writing-quality-rejected',
+        repairAttempts: 0,
+        draftDiagnostics: { reasons: ['post ending is incomplete or unpunctuated'] },
+        responseDiagnostics: {
+          failureClass: 'content-candidate',
+          responseShape: 'text',
+          completionState: 'complete',
+          textCharacters: 110
+        }
+      };
+    }
+  };
+  await Promise.all([post, notification].map(item => h.ports.storage.saveJob(item)));
+  const ports = {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  };
+  const first = await engine.runHeartbeat({
+    runId: 'post-yield-first',
+    leaseMs: 60_000,
+    jobs: [post, notification],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+
+  assert.equal(first.status, 'deferred');
+  assert.equal(first.job.id, post.id);
+  assert.equal(first.job.nextAttemptAt, '2026-12-11T09:15:00.000Z');
+  assert.equal(postDraftCalls, 1);
+
+  const second = await engine.runHeartbeat({
+    runId: 'post-yield-second',
+    leaseMs: 60_000,
+    jobs: [first.job, notification],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, ports);
+
+  assert.equal(second.job.id, notification.id);
+  assert.equal(postDraftCalls, 1, 'the post repair must wait for the next official wake');
+  assert.equal(h.platform.writes.some(action => action.id === notification.id), true);
+  assert.equal(h.platform.writes.some(action => action.id === post.id), false);
+});
