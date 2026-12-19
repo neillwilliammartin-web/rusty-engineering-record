@@ -11,7 +11,9 @@ test('notification reply writing brief leaves length and paragraph structure to 
   const result = await adapter({
     notification: { content: 'A comment.' },
     writingBrief: {
-      instruction: 'Answer the last message directly and add a useful counterpoint.',
+      instruction: 'Write exactly one complete 8–18-word sentence, never more than 25 words. Answer the last message directly and add a useful counterpoint.',
+      rules: ['Use one sentence only; no more than 25 words.'],
+      writingFeedbackRules: ['Use a single sentence only; maximum of 25 words.'],
       recentHistory: [{ text: 'That is daft because the same point keeps returning.' }],
       recentStyleGuard: { avoidTerms: ['daft'], avoidFrames: ['because-led explanation'], avoidOpenings: ['That-opening'] },
       researchContext: [{ title: 'Fresh source', summary: 'Independent evidence.' }]
@@ -24,6 +26,9 @@ test('notification reply writing brief leaves length and paragraph structure to 
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
   assert.equal(received.writingBrief.maxSentences, null);
   assert.equal(received.writingBrief.instruction.includes('Answer the last message directly'), true);
+  assert.doesNotMatch(received.writingBrief.instruction, /8–18-word sentence|never more than 25 words|single sentence only|maximum of 25 words/u);
+  assert.doesNotMatch(received.writingBrief.rules.join(' '), /one sentence only|25 words/u);
+  assert.doesNotMatch(received.writingBrief.writingFeedbackRules.join(' '), /single sentence only|25 words/u);
   assert.deepEqual(received.writingBrief.recentHistory, [{ text: 'That is daft because the same point keeps returning.' }]);
   assert.deepEqual(received.writingBrief.recentStyleGuard.avoidTerms, ['daft']);
   assert.deepEqual(received.writingBrief.researchContext, [{ title: 'Fresh source', summary: 'Independent evidence.' }]);
