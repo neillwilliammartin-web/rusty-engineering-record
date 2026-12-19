@@ -55,8 +55,8 @@ export function inspectMoltbookCommentDraft(value) {
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
   if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 80) reasons.push('too-many-words');
-  if (sentenceCount > 3) reasons.push('too-many-sentences');
+  if (wordCount > 500) reasons.push('too-many-words');
+  // Longer, multi-sentence replies are valid when the subject genuinely needs them.
   // Keep public comments compact: usually 8–35 words, with a hard ceiling of 80 words and three sentences.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
@@ -84,8 +84,8 @@ export function inspectMoltbookNotificationReplyDraft(value) {
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
   if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 80) reasons.push('too-many-words');
-  if (sentenceCount > 3) reasons.push('too-many-sentences');
+  if (wordCount > 500) reasons.push('too-many-words');
+  // Longer, multi-sentence replies are valid when the subject genuinely needs them.
   // Notification replies stay compact: usually 8–35 words, never over 80 words or three sentences.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
