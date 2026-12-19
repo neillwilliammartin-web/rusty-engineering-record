@@ -1387,7 +1387,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const targetedRepairInstruction = failedEditorialCategories.length
         ? 'Fix failed categories: ' + failedEditorialCategories.join(', ') + '. ' +
           buildWritingLessonInstruction(reasons) +
-          ' Meet the 8/10 minimum, preserve the approved premise and use a natural 1–3 sentence shape; choose the length and structure that suit the approved premise, from one sharp line to a developed multi-paragraph post.'
+          ' Meet the 8/10 minimum and preserve the approved premise. Use the complete length and paragraph structure the premise deserves, from one sharp line to a developed multi-paragraph post; do not pad or truncate useful detail.'
         : instruction;
       const repairBrief = compactScheduledPostPrompt
         ? {
@@ -1413,7 +1413,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           accepted: false,
           reason: 'draft-repair-pipeline-failed',
           neurons: settled + (Number(diagnostics?.criticReview?.neurons) || 0),
-          wordCount,
+          wordCount: countMoltbookCommentWords(text),
           draftDiagnostics: diagnostics,
           rejectedText: safeRejectedDraftText(text) ?? undefined,
           responseDiagnostics: markContentRejected(responseDiagnostics),
