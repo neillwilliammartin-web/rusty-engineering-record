@@ -484,7 +484,9 @@ function fitCompactWritingBrief(value, maxChars, {
     // Current-thread source text must outrank other discussions and RSS context.
     // Retain the style-avoidance metadata below, but never feed unrelated topics
     // or historical comment text into an initial discussion reply.
-    inspiration: compactDiscussionPrompt ? [] : Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
+    inspiration: compactDiscussionPrompt
+      ? (Array.isArray(source.inspiration) ? source.inspiration.filter(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind)).slice(0, 1).map(item => ({ kind: briefText(item?.kind, 18), guidance: briefText(item?.guidance, 24) })) : [])
+      : Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
       kind: briefText(item?.kind, 18),
       guidance: briefText(item?.guidance, 24)
     })) : [],
@@ -567,7 +569,7 @@ function fitCompactWritingBrief(value, maxChars, {
     // The compact comment and notification lanes preserve up to three learned
     // rules and a short style guard; optional garnish yields before thread,
     // safety or editorial instructions.
-    compact.instruction = briefText(source.instruction, 36);
+    compact.instruction = briefText(source.instruction, 120);
     compact.voice = [];
     compact.rules = [];
     compact.inspiration = [];
@@ -575,7 +577,7 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.cockneyVocabulary = [];
     compact.ideaPromptPool = [];
     compact.recentHistory = [];
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 40);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 72);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
@@ -1491,6 +1493,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? compactBriefSource.inspiration : Array.isArray(compactBriefSource.creativeIngredients) ? compactBriefSource.creativeIngredients : [];
     const researchItems = Array.isArray(compactBriefSource.research) && compactBriefSource.research.length
       ? compactBriefSource.research : Array.isArray(compactBriefSource.researchContext) ? compactBriefSource.researchContext : [];
+    const notificationStopWords = new Set(['about', 'after', 'again', 'also', 'because', 'before', 'being', 'could', 'does', 'from', 'have', 'into', 'just', 'more', 'must', 'only', 'over', 'that', 'their', 'there', 'these', 'this', 'those', 'through', 'under', 'upon', 'very', 'what', 'when', 'where', 'which', 'while', 'with', 'without', 'would', 'your', 'research', 'fresh', 'comment', 'reply', 'notification']);
+    const notificationReferenceTerms = new Set(
+      (subject + ' ' + context + ' ' + sourceText).toLowerCase().match(/[a-z0-9]{4,}/g) || []
+    );
+    const relevantNotificationResearch = researchItems.filter(item => {
+      const terms = ((item?.title || '') + ' ' + (item?.summary || '')).toLowerCase().match(/[a-z0-9]{4,}/g) || [];
+      return terms.some(term => !notificationStopWords.has(term) && notificationReferenceTerms.has(term));
+    });
     let compactBrief = compactCommunityRepairPrompt
       ? {
           instruction: typeof brief.instruction === 'string'
