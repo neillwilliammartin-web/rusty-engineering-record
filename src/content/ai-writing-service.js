@@ -1171,7 +1171,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Skip if there is no worthwhile line to add.'
       ],
       instruction: purpose === 'notification-reply'
-        ? 'Write exactly a complete response of the length the subject requires. End with punctuation; no preamble or extra sentence.'
+        ? 'Write a complete response of the length and structure the subject requires. End cleanly; no preamble or filler.'
         : ''
     };
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
