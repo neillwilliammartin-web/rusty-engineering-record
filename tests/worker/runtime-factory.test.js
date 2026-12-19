@@ -287,9 +287,9 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 256);
-  assert.equal(received.writingBrief.maxWords, 25);
-  assert.equal(received.writingBrief.preferredWords, '8–20 words');
+  assert.equal(received.maxOutputTokens, 400);
+  assert.equal(received.writingBrief.maxWords, undefined);
+  assert.equal(received.writingBrief.preferredWords, undefined);
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
 });
 
@@ -332,8 +332,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /20–60 words across 1–3 sentences/u);
-  assert.match(postPrompt, /shorter 8–19-word one-liner is welcome/u);
+  assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
+  assert.match(postPrompt, /multi-paragraph comic scene/u);
   assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
@@ -613,8 +613,8 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 128);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 128);
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 400);
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 400);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -852,7 +852,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, strengthen the natural comic payoff and tie it to the approved premise/);
-  assert.match(aiCalls[0].input.messages[0].content, /20–60 words across 1–3 sentences/u);
+  assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
