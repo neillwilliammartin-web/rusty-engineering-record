@@ -1521,8 +1521,7 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   if (forceUnits.length !== 2) return false;
   const firstUnit = forceUnits[0];
   const secondUnit = forceUnits[1];
-  const exertionCount = normalizeCueTokens(raw)
-    .filter(token => /^(?:exert|exerts|exerted|exerting)$/u.test(token)).length;
+  const exertionCount = (source.match(/exert(?:s|ed|ing)?/gu) ?? []).length;
   // Moltbook's two-claw CAPTCHA uses "one claw exerts X and the other claw
   // exerts Y; what is the total force?" as scalar addition. Keep this narrow:
   // two separately measured claw exertions plus a total-force question.
