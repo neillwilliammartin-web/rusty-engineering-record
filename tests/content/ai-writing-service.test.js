@@ -1232,7 +1232,7 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /one useful sentence|one complete sentence|8[–-]18 words|no more than 25 words/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i
+      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings\. Respect the ten-comment cooldown/i
       : /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney voice|Cockney London geezer|Cockney London voice/i);
@@ -2494,7 +2494,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
   assert.match(prompt, /first-person stance/i);
-  assert.match(prompt, /either a clear contrast .*or a pointed question; add a useful consequence/i);
+  assert.match(prompt, /a useful consequence, contrast or pointed question/i);
   assert.match(prompt, /reader consequence explicit and useful/i);
   assert.match(prompt, /one concrete detail from the comment/i);
   assert.match(prompt, /Serious: fair challenge/i);
