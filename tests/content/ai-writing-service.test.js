@@ -2075,8 +2075,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current sourceText; ignore other drafts, topics, RSS, research and examples/i);
   assert.match(systemPrompt, /two distinct concrete terms from the current sourceText.*one precise thread detail.*first-person stance.*one useful consequence/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
-  assert.match(systemPrompt, /Target 7\/10; every category at least one/i);
-  assert.match(systemPrompt, /Target 7\\/10 with every category at least one/i);
+  assert.match(systemPrompt, /Target 7\/10 with every category at least one/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
