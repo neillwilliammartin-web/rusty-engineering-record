@@ -2069,7 +2069,7 @@ test('readback-only recovery promotes a scheduled post example only after later 
   assert.equal(result.writingQualityExampleSaved, true);
 });
 
-test('scheduled post quality allows two bounded repair attempts across the AI writer and heartbeat retry', async () => {
+test('scheduled post quality allows one bounded repair across the AI writer and heartbeat retry', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -2136,9 +2136,9 @@ test('scheduled post quality allows two bounded repair attempts across the AI wr
   const first = await runPost(original, rejectedAfterInternalRepair);
   assert.equal(first.calls.length, 1);
   assert.equal(first.calls[0].repairAttempt, 0);
-  assert.equal(first.result.status, 'deferred', 'the final bounded repair is scheduled after the first repair');
-  assert.equal(first.result.job.reason, 'ai-post-writing-quality-repair-retry');
-  assert.equal(first.result.job.payload.postDraftAttemptCount, 2);
+  assert.equal(first.result.status, 'held', 'editorial failure remains held after its single repair');
+  assert.equal(first.result.job.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(first.result.job.payload.postDraftAttemptCount, 1);
   assert.equal(first.h.platform.writes.length, 0);
   const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
   assert.equal(firstLearning.attemptCount, 2);
@@ -2149,7 +2149,7 @@ test('scheduled post quality allows two bounded repair attempts across the AI wr
     state: 'deferred',
     reason: 'ai-post-writing-quality-repair-retry',
     nextAttemptAt: now,
-    payload: { ...original.payload, postDraftAttemptCount: 2, postDraftQaFeedback: { errors } }
+    payload: { ...original.payload, postDraftAttemptCount: 1, postDraftQaFeedback: { errors } }
   });
   const rejectedWithoutInternalRepair = {
     ...rejectedAfterInternalRepair,
@@ -2157,10 +2157,10 @@ test('scheduled post quality allows two bounded repair attempts across the AI wr
   };
   const second = await runPost(resumed, rejectedWithoutInternalRepair);
   assert.equal(second.calls.length, 1);
-  assert.equal(second.calls[0].repairAttempt, 2, 'the resumed draft is the second and final bounded repair');
+  assert.equal(second.calls[0].repairAttempt, 1, 'the resumed draft cannot exceed the shared one-repair allowance');
   assert.equal(second.result.status, 'held');
-  assert.equal(second.result.job.payload.postDraftAttemptCount, 2);
-  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 3);
+  assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
   assert.equal(second.h.platform.writes.length, 0);
 
   const technicalFailureAfterRepair = {
@@ -3094,9 +3094,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   const now = '2026-12-16T09:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const recoverableReasons = [
-    'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
-    'ai-post-draft-failed-validation',
     'ai-post-ai-response-output-limited'
   ];
 
@@ -3114,7 +3112,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       payload: {
         postSlotName: slot.name,
         postSlotKey: slot.key,
-        postDraftAttemptCount: reason === 'ai-post-writing-quality-rejected' ? 2 : 0,
+        postDraftAttemptCount: 0,
         postDraftTechnicalRetryCount: reason === 'ai-post-ai-response-output-limited' ? 1 : 0,
         postSlotRecoveryAttemptCount: 0
       },
@@ -3167,16 +3165,13 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     assert.equal(draftCalls, 1, reason);
     assert.equal(result.job.id, held.id, reason);
     assert.equal(result.job.idempotencyKey, held.idempotencyKey, reason);
-    const rewriteBudgetExhausted = reason === 'ai-post-writing-quality-rejected';
-    assert.equal(result.job.state, rewriteBudgetExhausted ? 'held' : 'deferred',
-      'a fresh recovery draft may run, but an exhausted editorial rewrite budget must not restart');
-    assert.equal(result.job.reason, rewriteBudgetExhausted
-      ? 'ai-post-writing-quality-rejected' : 'ai-post-writing-quality-repair-retry', reason);
+    assert.equal(result.job.state, 'held', 'a failed recovery draft is held instead of starting another editorial rewrite');
+    assert.equal(result.job.reason, 'ai-post-writing-quality-rejected', reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1, reason);
     assert.equal(result.job.payload.postSlotRecoveryPending, false, reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptedAt, now, reason);
-    assert.equal(result.job.payload.postDraftAttemptCount, 2, reason);
-    assert.equal(result.job.nextAttemptAt, rewriteBudgetExhausted ? null : now, reason);
+    assert.equal(result.job.payload.postDraftAttemptCount, 1, reason);
+    assert.equal(result.job.nextAttemptAt, null, reason);
     assert.ok(h.storage.jobs.some(item =>
       item.id === held.id && item.idempotencyKey === held.idempotencyKey &&
       item.state === result.job.state && item.reason === result.job.reason), reason);
@@ -3478,7 +3473,7 @@ test('previous-day held quality and provider failures recover once within the da
   const over24Hours = makeHeld('over-24-hour-quality-post', previousSlots[0], 'ai-post-writing-quality-rejected', {
     postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0
   }, '2026-12-15T00:00:00.000Z');
-  const h = createHarness({ now, visibleIds: [quality.id] });
+  const h = createHarness({ now, visibleIds: [provider.id] });
   h.storage.listHeldJobs = async () => [quality, provider, over24Hours];
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
@@ -3511,8 +3506,9 @@ test('previous-day held quality and provider failures recover once within the da
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
-  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the selected previous-day recovery completes after public readback');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'queued' && job.reason === 'scheduled-post-provider-recovery-ready'), true, 'the second eligible recovery remains queued for a later bounded step');
+  assert.equal(quality.state, 'held', 'an editorially rejected slot remains held and is not eligible for next-day regeneration');
+  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), false, 'the rejected editorial slot creates no public intent');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the technical failure remains eligible for one bounded recovery');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
 

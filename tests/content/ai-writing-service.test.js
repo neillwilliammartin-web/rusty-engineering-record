@@ -528,9 +528,14 @@ test('the live editorial policy applies to original posts and allows one bounded
     { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
     { response: 'The kettle has appointed itself treasurer, so tea bags now need expense approval before the next brew.', usage: { neurons: 11 } }
   ];
+  const calls = [];
   const writer = createAccountedAiWritingService({
-    ai: { async run() { return outputs.shift(); } },
-    repository: repo, clock, enforceEditorialScore: true
+    ai: { async run(model) { calls.push(model); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
   });
   const result = await writer.draft({ kind: 'post', subject: 'The kettle has more authority than the work calendar', context: 'The kettle knows when everyone needs a proper break.' });
   assert.equal(result.accepted, true);
@@ -539,14 +544,17 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
   assert.match(result.text, /kettle has appointed itself treasurer/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.deepEqual(calls, [
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ], 'the independent critic must not spend critique units after local QA has rejected the first draft');
 });
 
 
-test('the AI writer allows the second bounded post repair after one earlier attempt', async () => {
+test('the AI writer does not spend a second scheduled-post repair after one earlier attempt', async () => {
   const repo = repository();
   const outputs = [
-    { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.', usage: { neurons: 11 } }
+    { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -554,15 +562,16 @@ test('the AI writer allows the second bounded post repair after one earlier atte
   });
   const result = await writer.draft({
     kind: 'post',
+    purpose: 'scheduled-post',
     subject: 'The kettle has more authority than the work calendar',
     context: 'The kettle knows when everyone needs a proper break.',
     repairAttempt: 1
   });
-  assert.equal(result.accepted, true);
-  assert.equal(result.repairAttempts, 2);
-  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'writing-quality-rejected');
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, undefined);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1);
 });
 
 test('original posts reject material that reuses a recent published premise and punchline', async () => {
@@ -879,7 +888,7 @@ test('AI writer holds a post that remains incomplete after two bounded repairs',
     repository: repo, clock
   });
   const result = await writer.draft({
-    kind: 'post', subject: 'A harmless test topic', context: 'An everyday observation.'
+    kind: 'post', purpose: 'general-post-test', subject: 'A harmless test topic', context: 'An everyday observation.'
   });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'post-incomplete-or-unpunctuated');
@@ -1214,7 +1223,8 @@ for (const scenario of [
       assert.match(firstPrompt, /one useful observation or fair challenge/i);
       assert.match(firstPrompt, /one useful observation or fair challenge/i);
       assert.match(firstPrompt, /Light topics may take a thread-specific dry turn or fair cheeky challenge when natural/i);
-      assert.match(firstPrompt, /Use contrast or an evidence question only when it clarifies/i);
+      assert.match(firstPrompt, /natural, recognisable stance and one useful distinction or consequence/i);
+      assert.match(firstPrompt, /fair contrast, evidence challenge or pointed question/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1272,17 +1282,22 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
   assert.doesNotMatch(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /one useful observation or fair challenge/i);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /stock “I do not buy” openings/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1491,7 +1506,7 @@ test('scheduled-post output-limit gets one bounded retry on its assigned repair 
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
   assert.equal(inputs[0].reasoning_effort, 'low');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
@@ -2001,20 +2016,23 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
   assert.match(prompt, /one useful observation or fair challenge/i);
   assert.match(prompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
-  assert.match(prompt, /No forced first-person phrasing or jokes/i);
+  assert.match(prompt, /Avoid stock first-person catchphrases or forced jokes/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /one useful observation or fair challenge/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /one useful observation or fair challenge/i);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
-  assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
+  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
@@ -2025,7 +2043,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.doesNotMatch(prompt, /clear stance, one useful consequence and a dry, pointed edge/i);
   assert.doesNotMatch(prompt, /at least two concrete source terms/i);
   assert.doesNotMatch(prompt, /mandatory first-person stance/i);
-  assert.match(prompt, /No forced first-person phrasing or jokes/i);
+  assert.match(prompt, /Avoid stock first-person catchphrases or forced jokes/i);
   assert.equal(brief.recentStyleGuard.window, 10);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
@@ -2707,12 +2725,11 @@ test('a repair reservation failure preserves the first draft and records a safe 
   assert.equal(modelCalls, 1, 'the repair model is not called without a successful reservation');
 });
 
-test('independent critic reviews a weak first discussion draft before local rejection and guides its repair', async () => {
+test('independent critic is skipped when the first discussion draft fails local QA', async () => {
   const repo = repository();
   const calls = [];
   const outputs = [
     { response: 'That is a useful point, and I think it is worth considering carefully.', usage: { neurons: 12 } },
-    { response: '{"verdict":"revise","categories":["specificity","personality","readerValue","witAndEdge"]}', usage: { neurons: 4 } },
     { response: 'If agents lose context after a failed handoff, test the retry boundary before the queue gets a performance review.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -2740,18 +2757,13 @@ test('independent critic reviews a weak first discussion draft before local reje
     }
   });
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
-  assert.equal(result.criticReview.status, 'completed');
-  assert.equal(result.criticReview.verdict, 'revise');
+  assert.equal(result.criticReview, undefined, 'a locally rejected first draft must not consume critique units');
   assert.equal(result.repairAttempts, 1);
   assert.deepEqual(calls.map(call => call.model), [
     '@cf/google/gemma-4-26b-a4b-it',
-    '@cf/zai-org/glm-4.7-flash',
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
-  const criticPayload = JSON.parse(calls[1].input.messages[1].content);
-  assert.equal(criticPayload.localReview.passed, false,
-    'the critic receives the failed deterministic score rather than being skipped');
-  assert.match(calls[2].input.messages[0].content, /personality|witAndEdge|readerValue/u, 'the repair system prompt must carry the critic feedback');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
 test('full notification writing brief cannot consume the 1,800-character source reservation', async () => {
