@@ -3908,5 +3908,27 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'temporarily-held');
+  assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'available');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.sharedBudget.parentReason, 'parent-storage-contention');
+
+  // A later wake must recognise the persisted parent hold even though the
+  // notification-specific child bucket itself remains available.
+  h.clock.set('2026-12-19T20:20:00.000Z');
+  const laterNotification = job('notification-during-persisted-parent-hold', 'notification-reply', 3,
+    h.clock.now(), h.clock.now());
+  const later = await engine.runHeartbeat({
+    runId: 'parent-comment-budget-temporary-hold-next-wake',
+    logicalHeartbeatId: 'parent-comment-budget-temporary-hold-next-wake-hb',
+    leaseMs: 60_000,
+    jobs: [laterNotification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.notEqual(later.job?.kind, 'notification-reply');
+  assert.equal(laterNotification.state, 'queued');
+  assert.equal(later.resourceBudgetDiagnostics.limitingBuckets[0], 'commentReplyAttempts');
+  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(later.resourceBudgetDiagnostics.resetAt, retryAt);
   assert.equal(h.platform.writes.length, 0);
 });
