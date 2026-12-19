@@ -36,7 +36,7 @@ test('D1 returns only the bounded, due joined-conversation set using the existin
 
   const expected = records.slice(0, 2000)
     .filter(record => !['closed', 'muted'].includes(record.status))
-    .filter(record => record.followUpCount >= 3 ||
+    .filter(record => (Number.isInteger(record.followUpCount) && record.followUpCount >= 3) ||
       !record.nextCheckAt || !Number.isFinite(Date.parse(record.nextCheckAt)) ||
       Date.parse(record.nextCheckAt) <= nowMs)
     .sort((a, b) => {
