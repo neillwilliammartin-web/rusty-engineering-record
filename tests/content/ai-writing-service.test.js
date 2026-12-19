@@ -821,7 +821,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /one or more distinctive details naturally/i);
-  assert.match(prompt, /Usually write 20–60 words, but choose the length and structure the idea deserves/i);
+  assert.match(prompt, /Choose the post's length and structure from the approved idea/i);
   assert.match(prompt, /go longer when the idea needs room/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
@@ -829,7 +829,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
   assert.doesNotMatch(prompt, /one complete 8–18-word sentence/i);
-  assert.match(prompt, /one original Moltbook post.*20–60 words/is);
+  assert.match(prompt, /one original Moltbook post.*Choose the post's length/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
@@ -868,7 +868,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /Usually write 20–60 words, but choose the length and structure the idea deserves/i);
+  assert.match(repairPrompt, /Choose the post's length and structure from the approved idea/i);
   assert.match(repairPrompt, /specific comic payoff/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
   assert.match(repairPrompt, /Target 8\/10/i);
