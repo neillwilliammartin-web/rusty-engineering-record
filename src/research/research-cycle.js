@@ -108,6 +108,18 @@ function captureDiscussionDraftDiagnostics(result) {
   };
 }
 
+function recordInitialDiscussionFirstPassFailure(summary, reason, qaReasons = []) {
+  summary.initialCommentsFirstPassFailures += 1;
+  const failureCode = typeof reason === 'string' && /^[a-z0-9-]{1,80}$/u.test(reason) ? reason : 'unknown';
+  summary.initialCommentDraftFailureReasons[failureCode] =
+    (summary.initialCommentDraftFailureReasons[failureCode] ?? 0) + 1;
+  for (const qaReason of Array.isArray(qaReasons) ? qaReasons : []) {
+    if (typeof qaReason !== 'string' || !/^[a-z0-9-]{1,80}$/u.test(qaReason)) continue;
+    summary.initialCommentDraftQaFailures[qaReason] =
+      (summary.initialCommentDraftQaFailures[qaReason] ?? 0) + 1;
+  }
+}
+
 // Response length and paragraph structure follow the source; 500 words is a safety ceiling, never a target.
 export const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was incomplete; write a complete, worthwhile thought.',
@@ -875,8 +887,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 summary.conversationRepliesSkipped += 1;
               } else {
                 if (isAiBudgetUnavailable(drafted?.reason)) aiBudgetUnavailable = true;
-                const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
-                  ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
+                const rejectedDiagnostics = captureDiscussionDraftDiagnostics(drafted);
+                const qaReasons = Array.isArray(rejectedDiagnostics.reasons)
+                  ? [...new Set(rejectedDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
                   : [];
                 const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(drafted?.reason) && qaReasons.length > 0;
                 const priorQaAttempts = Number(conversation.draftQaAttemptCount ?? 0);
@@ -1240,14 +1253,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
             if (!intentionalNoWorthySkip) {
               summary.initialCommentsDraftFailures += 1;
-              summary.initialCommentsFirstPassFailures += 1;
-              const failureCode = typeof reason === 'string' && /^[a-z0-9-]{1,80}$/u.test(reason) ? reason : 'unknown';
-              summary.initialCommentDraftFailureReasons[failureCode] =
-                (summary.initialCommentDraftFailureReasons[failureCode] ?? 0) + 1;
-              for (const qaReason of qaReasons) {
-                summary.initialCommentDraftQaFailures[qaReason] =
-                  (summary.initialCommentDraftQaFailures[qaReason] ?? 0) + 1;
-              }
+              recordInitialDiscussionFirstPassFailure(summary, rejectedDiagnostics.failure ?? reason, qaReasons);
             }
             if (aiBudgetUnavailable) break;
             continue;
@@ -1269,8 +1275,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const duplicate = commentText.length < 8 || commentText.length > 2000 ||
             comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
             commentSimilarity(postBody, commentText) >= 0.82;
-          if (duplicate || commentText === '[SKIP]') {
-            summary.initialCommentsFirstPassFailures += 1;
+          if (commentText === '[SKIP]') {
+            await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'no-worthy-contribution', skipUntil: null });
+            summary.initialCommentsSkipped += 1;
+            continue;
+          }
+          if (duplicate) {
+            recordInitialDiscussionFirstPassFailure(summary, 'comment-self-check-failed', ['comment-self-check-failed']);
             await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'comment-self-check-failed', skipUntil: null });
             summary.initialCommentsSkipped += 1;
             continue;
@@ -1310,8 +1321,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           });
           summary.initialCommentsQueued += 1;
           if (repairAttempts > 0) {
-            summary.initialCommentsFirstPassFailures += 1;
             summary.initialCommentsRepairedAccepted += 1;
+            recordInitialDiscussionFirstPassFailure(
+              summary,
+              draftDiagnostics.failure ?? 'unknown',
+              draftDiagnostics.reasons ?? []
+            );
           } else {
             summary.initialCommentsFirstPassAccepted += 1;
           }
