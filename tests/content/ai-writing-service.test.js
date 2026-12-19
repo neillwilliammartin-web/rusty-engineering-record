@@ -143,7 +143,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
-    assert.equal(input.max_completion_tokens, 128);
+    assert.equal(input.max_completion_tokens, 64);
     assert.equal(input.reasoning_effort, undefined, 'Gemma thinking is controlled by chat_template_kwargs');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
@@ -1005,7 +1005,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_completion_tokens, 128);
+  assert.equal(request.max_completion_tokens, 64);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -1061,13 +1061,13 @@ test('notification replies have the same strict short-comment limit', async () =
     compactPrompt: true,
     maxInputChars: 1_280
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [128, 128, 128]);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens), [64, 64]);
   assert.match(requests[0].messages[0].content, /One (?:complete )?8–18-word sentence(?:, max 25|\s*\(max 25\))/u);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 2; keep the (?:point|original point)/u);
+  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 1; keep the (?:point|original point)/u);
   assert.match(requests[1].messages[0].content, /One complete 8–18-word sentence, max 25, terminal punctuation/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
   assert.ok(result.wordCount > 25);
 });
 
@@ -1249,7 +1249,7 @@ for (const scenario of [
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Repair attempt 1 of 2/i);
+    assert.match(repairPrompt, /Repair attempt 1 of 1/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
     assert.match(repairPrompt, /8\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
@@ -1362,7 +1362,6 @@ test('initial discussion comments must be grounded in the exact source even when
   const unrelated = "Blimey mate, that kettle's gone daft; who put the teapot in charge of the timetable?";
   const outputs = [
     { response: unrelated, usage: { neurons: 12 } },
-    { response: unrelated, usage: { neurons: 12 } },
     { response: unrelated, usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -1382,7 +1381,7 @@ test('initial discussion comments must be grounded in the exact source even when
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.ok(result.draftDiagnostics.reasons.includes('editorial-premise-alignment-below-minimum'));
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
@@ -1780,12 +1779,12 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_completion_tokens, 128);
+  assert.equal(inputs[1].max_completion_tokens, 64);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
@@ -1817,9 +1816,9 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 128);
-  assert.equal(inputs[1].max_completion_tokens, 128);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
+  assert.equal(inputs[0].max_completion_tokens, 64);
+  assert.equal(inputs[1].max_completion_tokens, 64);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -1838,7 +1837,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('comment QA permits at most two bounded repair attempts', async () => {
+test('comment QA permits at most one bounded repair attempt', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
@@ -1846,9 +1845,9 @@ test('comment QA permits at most two bounded repair attempts', async () => {
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
 });
 
 
@@ -1875,16 +1874,16 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 128);
-  assert.equal(inputs[1].max_completion_tokens, 128);
+  assert.equal(inputs[0].max_completion_tokens, 64);
+  assert.equal(inputs[1].max_completion_tokens, 64);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point and do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
