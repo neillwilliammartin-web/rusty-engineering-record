@@ -506,6 +506,11 @@ export function createD1HeartbeatRuntime({
               draftLimitReached: notificationSync.draftLimitReached === true,
               replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
               alreadyHandled: notificationSync.alreadyHandled ?? 0,
+              noReplyNotificationsSeen: notificationSync.noReplyNotificationsSeen ?? 0,
+              noReplyNotificationsRetired: notificationSync.noReplyNotificationsRetired ?? 0,
+              notificationsRetiredByCategory: notificationSync.notificationsRetiredByCategory ?? {},
+              notificationRetirementFailures: notificationSync.notificationRetirementFailures ?? 0,
+              unclassifiedNotificationsHeld: notificationSync.unclassifiedNotificationsHeld ?? 0,
               pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
               warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
             }
@@ -521,6 +526,25 @@ export function createD1HeartbeatRuntime({
             type: 'notification-seen',
             description: 'Rusty saved a new notification from a comment on one of his posts.',
             details: { notificationId, wakeSlot: wakeSlot ?? null, workerRunId: runId }
+          });
+        }
+        for (const retired of notificationSync.retiredNotificationDetails ?? []) {
+          const id = `${eventId}:retired:${retired.id}`;
+          if (existingEvents.some(event => event.id === id)) continue;
+          notificationEvents.push({
+            id,
+            heartbeatId: logicalHeartbeatId,
+            at: notificationSync.checkedAt ?? finishedAt,
+            type: 'notification-retired',
+            description: retired.reason ?? 'Rusty read and retired a notification because no reply was needed.',
+            details: {
+              notificationId: retired.id,
+              category: retired.category ?? 'no-reply-needed',
+              eventType: retired.eventType ?? null,
+              reason: retired.reason ?? 'No reply was needed.',
+              wakeSlot: wakeSlot ?? null,
+              workerRunId: runId
+            }
           });
         }
         for (const [index, warning] of (notificationSync.warnings ?? []).entries()) {
