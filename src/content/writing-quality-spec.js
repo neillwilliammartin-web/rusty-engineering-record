@@ -80,7 +80,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
-  'draft-length-out-of-range': 'Match length to the subject: simple points can be brief; technical explanations, arguments and stories can take several sentences. Do not pad or truncate useful detail.',
+  'draft-length-out-of-range': 'Choose the length and structure the subject deserves: simple points can be brief; technical explanations, arguments and stories can take several sentences or paragraphs. Do not pad or truncate useful detail.',
   'editorial-post-format-below-minimum': 'Choose the post’s length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Never pad or truncate useful detail.',
   'too-few-words': 'Write a complete, worthwhile thought; do not return a fragment.',
   'missing-complete-sentence': 'Finish at least one complete sentence; choose the number of sentences the point needs.',
