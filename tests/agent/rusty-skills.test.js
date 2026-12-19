@@ -34,7 +34,7 @@ test('notification replies load direct-reply and proportionate-comeback skills',
   assert.ok(selected.skillIds.includes('notification-replies'));
   assert.ok(selected.skillIds.includes('self-defence'));
   assert.deepEqual(selected.rules, [
-    'Reply directly; keep comebacks sharp and fair.'
+    'Reply directly; keep comebacks fair and safe.'
   ]);
 });
 
