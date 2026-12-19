@@ -1306,7 +1306,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const providerRetry = failureReason === 'ai-provider-error';
-      const repairLessonsForRetry = providerRetry ? [] : compactNotificationPrompt
+      const repairLessonsForRetry = providerRetry || failureReason === 'ai-response-output-limited' ? [] : compactNotificationPrompt
         ? [
             ...(reasons.some(reason => reason.startsWith('editorial-personality'))
               ? ['Use “I reckon” or “I think” as a natural first-person stance.'] : []),
