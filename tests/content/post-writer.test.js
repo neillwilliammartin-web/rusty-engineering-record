@@ -104,9 +104,11 @@ test('AI post drafts keep the approved idea provenance, validate the generated t
   const base = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-ai-1' });
   const text = makePremiseAlignedPost(card);
   const draft = createAiPostDraft(card, base, text, {
-    createdAt: '2026-12-08T03:00:00.000Z', inspirationIds: ['inspiration-a'], researchIds: ['research-a']
+    createdAt: '2026-12-08T03:00:00.000Z', inspirationIds: ['inspiration-a'], researchIds: ['research-a'],
+    responseDiagnostics: { providerModel: '@cf/google/gemma-4-26b-a4b-it', textCharacters: text.length }
   });
   assert.equal(draft.status, 'ready');
+  assert.equal(draft.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(draft.aiGenerated, true);
   assert.equal(draft.sourceSeed, card.seed);
   assert.equal(draft.postSlotKey, 'slot-ai-1');
