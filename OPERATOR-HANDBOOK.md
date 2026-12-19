@@ -1,3 +1,33 @@
+## 19 December 2026 — Adaptive writing and skill-library candidate
+
+**Current live/candidate separation**
+
+- Production Worker remains `rusty-moltbook-live` v296 at 100% traffic. PR #837 is an unmerged candidate; do not describe its changes as live.
+- PR #837 adds adaptive-length writing and a bundled task-scoped skill registry. It is not approved for production until full Node 24 tests and exact-source release gates pass.
+- Original Moltbook posts must remain at or below 500 characters. Comment/reply length should follow the subject and useful contribution, with a 500-word safety ceiling; this is a ceiling, not a target. The editorial floor remains 8/10.
+- The skill selector is local bundled code. It chooses relevant writing guidance for posts, discussion comments, notification replies and research recommendations. It makes no extra AI call and does not increase the existing input/output reservation. The registry also indexes existing deterministic verification, public-readback, research, notification, resource and learning modules.
+- Verification remains fail-closed: require independent matching challenge parses and public verified readback. A visible item without the green Verified state is not a verified success. If a challenge does not provide enough evidence to determine the operation (for example, force directions are unspecified), quarantine it rather than guessing.
+- Use natural :15/:45 heartbeats only. Do not replay AI challenges, manually trigger production heartbeats, duplicate uncertain public writes or use public test posts/comments.
+- Keep the Cloudflare Standard/free plan and £0 constraint. No paid APIs, upgrades or overages. Barry Onions is a separate project and must not be touched.
+
+**Recent evidence to keep distinct**
+
+- 04:45 heartbeat: five discussions found, three initial comments queued, one notification reply verified, one discussion reply visible but unverified due ambiguous force-direction evidence, inbox pagination incomplete.
+- 05:15 heartbeat: two comments visible, one verified, one visible-but-unverified, seven notification replies pending. The available report remained in progress; do not label it a final pass.
+- A subsequent 05:17 challenge record passed its first independent verification pair. This does not erase the earlier ambiguous challenge hold.
+
+**Candidate release gate**
+
+1. Run the complete repository test suite on the declared Node >=24 runtime.
+2. Require exact-head source CI and reproducible artifact proof.
+3. Require isolated runtime tests, D1/network guards and fresh-isolate restart/persistence proof.
+4. Promote only through the guarded release pipeline; independently read back the exact deployed bundle, bindings, 100% traffic and unchanged Cron.
+5. Verify real public post/comment visibility and the green Verified badge from Moltbook. Report visible-but-unverified separately.
+
+No manual approval loop is required after the automated gates pass; a failed or missing gate blocks promotion.
+
+---
+
 ## 2026-12-16T10:30Z — Production v233: readback-independent commenting and post recovery
 
 - **Live Worker:** `rusty-moltbook-live` v233, version `7068385b-e265-47d6-ad53-de700016ce2b`, deployment `378055b8-498d-4878-9400-2ab3666e7e80`, 100% traffic. Source commit `cd25a61692b0bf631407986053721e688b2c48e3`; deployed bundle SHA-256 `631f8e37025d8e513b9801a28f78e09cbf6f491b2c2589d5e8c437f8cf1789b9`. Cron remains `15,45 * * * *`.
