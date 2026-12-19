@@ -604,7 +604,8 @@ export function createD1HeartbeatRuntime({
         : null;
       const scheduledPostFailedCategories = Array.isArray(scheduledPostReview?.failedCategories)
         ? Object.fromEntries([...new Set(scheduledPostReview.failedCategories
-          .filter(value => typeof value === 'string' && /^[a-zA-Z][a-zA-Z0-9-]{0,39}$/u.test(value)))].map(value => [value, 1]))
+          .filter(value => typeof value === 'string' && /^[a-zA-Z][a-zA-Z0-9-]{0,39}$/u.test(value))
+          .map(value => value.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())))].map(value => [value, 1]))
         : {};
       const stepEvent = {
         id: `${runId}:worker-finished`,
