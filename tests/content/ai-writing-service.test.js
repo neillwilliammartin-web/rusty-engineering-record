@@ -789,7 +789,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
   assert.doesNotMatch(prompt, /one complete 8–18-word sentence/i);
-  assert.match(prompt, /one original Moltbook post.*Choose the length and structure that suit the approved premise/is);
+  assert.match(prompt, /Write an original Rusty post.*Choose the length and structure that suit the approved premise/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
@@ -1174,7 +1174,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard; avoid blocked terms/i
+      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i
       : /Obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
@@ -1210,7 +1210,7 @@ for (const scenario of [
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /Serious or technical topics: use a fair challenge, not a forced gag/i);
+      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
       assert.match(firstPrompt, /useful consequence for the reader/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
@@ -2503,7 +2503,7 @@ test('compact notification and follow-up prompts preserve source context inside 
       assert.match(promptText, /Choose length from the subject: one line or several sentences\/paragraphs/i);
       assert.doesNotMatch(promptText, /8–18|4–25|25 words|one complete sentence/i);
       assert.match(promptText, /terminal punctuation/i);
-      assert.match(promptText, /source-specific comic turn/i);
+      assert.match(promptText, /source-specific comic turn or dry turn/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
