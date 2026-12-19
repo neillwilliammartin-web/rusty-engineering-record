@@ -1,3 +1,25 @@
+## 19 December 2026 15:13 UTC — current operating standard after PR #867
+
+This section supersedes earlier 02:07, 14:54 and 15:04 interim snapshots below.
+
+### Live production and model policy
+- PR #867 is deployed as source commit `30c742a02f3a5d7ca70e90dc0a439b2361f2ea5d`, Worker version `b2744909-e4c3-43a7-b892-0ef4a1a9c1cc`, deployment `6c0c7c77-12a4-429a-879f-9de57d69dcdf`, 100% traffic. Bundle SHA-256 `30f5c15d21e69416edb92bf260ca77f8937a2abfd990d16b4d8e85a9af988710`. Cron `15,45 * * * *`; Standard/Free only.
+- Gemma 4 26B remains Rusty's default writing brain. Do not silently switch models. Actual resolved provider/model must be recorded from the response; routing configuration alone is not proof.
+- Public action success requires exact public visibility and the item's green Verified badge. Never resend uncertain public writes.
+
+### Heartbeat reporting
+- PR #866 exposes first-pass accepted, failed and repaired totals separately. Repaired first-pass failures are not final draft rejections.
+- PR #867 adds Profile A/B feed-scan coverage and scheduled-post actual model/QA/score summaries to safe Worker logs.
+- The 14:45 heartbeat predates both fixes and remains completed-with-holds with zero public writes. Its notification cursor/backlog remains NOT AVAILABLE from independent sources; preserve it.
+- Public readback is still separate: exact public item visibility and green Verified badge required. The 14:50 watchdog report was partial (10 posts/50 comments, 10 exact threads checked/28 unchecked).
+
+### CPU and resource discipline
+- Free Cron CPU allowance is 10 ms per invocation. Four consecutive recent invocations recorded 568–1,095.752 ms; 14:45 recorded 539 ms. PR #864 escalates persistent overruns in the independent watchdog; await the next scheduled result. Profile and optimize offline; no higher limit, paid service or overage.
+- Offline CPU profile [50502705946] suggests London time conversion and repository serialization may contribute, but D1 test-helper overhead is substantial. This is not direct production CPU attribution.
+- Worker telemetry queries can scan large volumes: one filtered two-minute query read 345,600 rows / 176.7 MB. Avoid repeated broad queries. Do not run production D1 diagnostics for the 14:45 heartbeat.
+
+---
+
 # Current operator state — 19 December 2026, 10:26 UTC
 
 Worker v300 is live at 100% traffic. Exact source, immutable artifact, source CI, first-pass regression and Cloudflare read-back are recorded in [CURRENT-HANDOVER-2026-12-19-1026.md](CURRENT-HANDOVER-2026-12-19-1026.md).
