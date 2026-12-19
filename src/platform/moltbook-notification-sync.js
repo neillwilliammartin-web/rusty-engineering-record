@@ -343,7 +343,7 @@ function sanitizeDraftDiagnostics(value) {
     failureClass: 80, completionState: 60, finishReason: 80, incompleteReason: 80,
     responseShape: 60, providerCode: 80, failureStage: 80, providerErrorName: 60,
     providerCauseCode: 80, providerMessageClass: 80, providerMessageFingerprint: 40,
-    providerModel: 120
+    providerModel: 120, pipelineErrorName: 60, pipelineErrorCode: 80
   };
   for (const [field, limit] of Object.entries(providerStringFields)) {
     if (typeof value[field] === 'string' && value[field].trim()) provider[field] = value[field].trim().slice(0, limit);
@@ -380,6 +380,29 @@ function sanitizeDraftDiagnostics(value) {
       }
     } : {}),
     ...(Object.keys(provider).length ? { provider } : {})
+  };
+}
+
+
+function captureNotificationDraftFailureDiagnostics(error) {
+  const existing = error?.responseDiagnostics ?? error?.draftDiagnostics;
+  if (existing && typeof existing === 'object') return existing;
+  const pipelineErrorName = typeof error?.name === 'string' &&
+    /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(error.name) ? error.name : 'Error';
+  const pipelineErrorCode = typeof error?.code === 'string' &&
+    /^[A-Z0-9_]{2,48}$/iu.test(error.code) ? error.code.toUpperCase() : null;
+  const knownStages = new Set([
+    'creative-context', 'writing-pipeline', 'pre-inference-reservation',
+    'workers-ai-inference', 'workers-ai-response', 'usage-settlement',
+    'writing-history', 'notification-draft'
+  ]);
+  const failureStage = knownStages.has(error?.stage) ? error.stage : 'notification-draft';
+  return {
+    failureClass: 'pipeline-error',
+    failureStage,
+    pipelineErrorName,
+    ...(pipelineErrorCode ? { pipelineErrorCode } : {}),
+    ...(typeof error?.providerInvoked === 'boolean' ? { providerInvoked: error.providerInvoked } : {})
   };
 }
 
@@ -1601,7 +1624,7 @@ export function createMoltbookNotificationSynchronizer({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
-              failureDiagnostics: error?.responseDiagnostics ?? error?.draftDiagnostics ?? null,
+              failureDiagnostics: captureNotificationDraftFailureDiagnostics(error),
               attemptAlreadyReserved: true
             });
             summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
