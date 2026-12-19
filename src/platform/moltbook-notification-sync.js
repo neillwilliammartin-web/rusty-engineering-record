@@ -82,7 +82,7 @@ function normalizedNotificationType(item) {
     item.activityType, item.action
   ].find(candidate => typeof candidate === 'string' && candidate.trim());
   return typeof value === 'string'
-    ? value.trim().toLowerCase().replace(/[\\s-]+/gu, '_')
+    ? value.trim().toLowerCase().replace(/[\s-]+/gu, '_')
     : null;
 }
 
