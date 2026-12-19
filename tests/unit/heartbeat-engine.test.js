@@ -1215,6 +1215,41 @@ test('notification daily action exhaustion is identified as Rusty internal budge
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('shared 45-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 45; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-ordinary-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+
+  const notification = job('notification-at-shared-daily-cap', 'notification-reply', 3, now);
+  const result = await engine.runHeartbeat({
+    runId: 'shared-daily-cap-diagnostics',
+    logicalHeartbeatId: 'shared-daily-cap-heartbeat',
+    leaseMs: 60_000,
+    jobs: [notification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.equal(result.resourceBudgetDiagnostics.parentBucket, 'commentReplyAttempts');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget, null);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 45);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 45);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
+  assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
   const now = '2026-12-07T13:00:00.000Z';
   const notification = createJob({
