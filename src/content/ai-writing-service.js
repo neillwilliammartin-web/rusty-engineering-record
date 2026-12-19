@@ -564,21 +564,21 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.cockneyVocabulary = [];
     compact.ideaPromptPool = [];
     compact.recentHistory = [];
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, compactNotificationRepair ? 1 : 2, 120);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, compactNotificationRepair ? 1 : 2, compactNotificationRepair ? 80 : 120);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, compactNotificationRepair ? 1 : 2, 14),
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, compactNotificationRepair ? 1 : 2, 12),
         avoidFrames: briefStrings([
           ...(Array.isArray(compact.recentStyleGuard.avoidFrames)
-            ? compact.recentStyleGuard.avoidFrames.filter(value => /because-led|which-means/iu.test(value)) : []),
+            ? compact.recentStyleGuard.avoidFrames.filter(value => /because-led|which-means|means-led/iu.test(value)) : []),
           ...(Array.isArray(compact.recentStyleGuard.avoidFrames)
-            ? compact.recentStyleGuard.avoidFrames.filter(value => !/which-means/iu.test(value)) : [])
-        ], 2, 36),
+            ? compact.recentStyleGuard.avoidFrames.filter(value => !/because-led|which-means|means-led/iu.test(value)) : [])
+        ], 3, 28),
         avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 18),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 1 : 2, 36),
-        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, compactNotificationRepair ? 1 : 2, 20),
-        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, compactNotificationRepair ? 1 : 2, 20)
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 1 : 2, 24),
+        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, compactNotificationRepair ? 0 : 2, 14),
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, compactNotificationRepair ? 0 : 2, 14)
       };
     }
   }
@@ -588,7 +588,7 @@ function fitCompactWritingBrief(value, maxChars, {
       avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
       avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
       avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
-      avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 1 : 2, 36),
+      avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 1 : 2, 24),
       avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 18),
       avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 18)
     };
@@ -1667,16 +1667,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (recentCommentStyleGuard?.window && (compactDiscussionPrompt || compactNotificationPrompt)) {
       // Bound persisted ten-comment signals so notification replies fit their
       // reserved Neuron input lane without dropping the rolling cooldown.
-      const suppliedStyleGuard = compactBrief.recentStyleGuard && typeof compactBrief.recentStyleGuard === 'object'
-        ? compactBrief.recentStyleGuard : {};
+      const suppliedStyleGuard = writingBrief?.recentStyleGuard && typeof writingBrief.recentStyleGuard === 'object'
+        ? writingBrief.recentStyleGuard
+        : compactBrief.recentStyleGuard && typeof compactBrief.recentStyleGuard === 'object' ? compactBrief.recentStyleGuard : {};
       const mergeGuardValues = key => [...new Set([
         ...(Array.isArray(suppliedStyleGuard[key]) ? suppliedStyleGuard[key] : []),
         ...(Array.isArray(recentCommentStyleGuard[key]) ? recentCommentStyleGuard[key] : [])
       ].map(value => String(value ?? '').trim()).filter(Boolean))];
       const mergedAvoidFrames = mergeGuardValues('avoidFrames');
       const prioritizedAvoidFrames = [
-        ...mergedAvoidFrames.filter(value => /because-led|which-means/iu.test(value)),
-        ...mergedAvoidFrames.filter(value => !/because-led|which-means/iu.test(value))
+        ...mergedAvoidFrames.filter(value => /because-led|which-means|means-led/iu.test(value)),
+        ...mergedAvoidFrames.filter(value => !/because-led|which-means|means-led/iu.test(value))
       ];
       const boundedStyleGuard = {
         window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || Number(suppliedStyleGuard.window) || 0)),
