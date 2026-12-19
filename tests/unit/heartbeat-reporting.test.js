@@ -1139,3 +1139,19 @@ test('nested held jobs are counted and force a heartbeat FAIL even when the step
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.outcome, 'FAIL');
 });
+
+
+test('paused final heartbeat cannot receive PASS when held event details are missing', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-paused-without-hold-event',
+    startedAt: '2026-12-19T10:00:00.000Z',
+    updatedAt: '2026-12-19T10:01:00.000Z',
+    finishedAt: '2026-12-19T10:01:00.000Z',
+    status: 'paused',
+    events: []
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.heldItems, 1);
+  assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
+  assert.ok(report.problems.some(problem => /Held work remains unfinished/u.test(problem)));
+});
