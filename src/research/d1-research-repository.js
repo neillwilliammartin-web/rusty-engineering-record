@@ -64,6 +64,76 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     }
   };
   return Object.freeze({
+    // Keep the existing 2,000-row candidate universe, but filter and order due
+    // conversations inside D1. The previous Worker path parsed and sorted all
+    // 2,000 JSON payloads even though Profile B can inspect only one thread.
+    // This uses only the deployed 0001 schema; no projection columns/migration.
+    async listDueJoinedConversations({ now = new Date(), limit = 100, maxFollowUps = 3 } = {}) {
+      const nowIso = new Date(now).toISOString();
+      const boundedLimit = Math.max(0, Math.min(200, Math.floor(Number(limit) || 0)));
+      const boundedFollowUps = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
+      if (boundedLimit === 0) return [];
+      const rows = await all(
+        `WITH recent_joined AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         due_joined AS (
+           SELECT
+             id,
+             payload_json,
+             CAST(COALESCE(json_extract(payload_json, '$.followUpCount'), 0) AS INTEGER) AS follow_up_count,
+             CASE
+               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
+               ELSE COALESCE(
+                 julianday(json_extract(payload_json, '$.lastCheckedAt')),
+                 julianday(json_extract(payload_json, '$.joinedAt')),
+                 julianday(json_extract(payload_json, '$.createdAt')),
+                 0
+               )
+             END AS due_sort,
+             CASE
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               ELSE COALESCE(
+                 julianday(json_extract(payload_json, '$.joinedAt')),
+                 julianday(json_extract(payload_json, '$.createdAt')),
+                 0
+               )
+             END AS last_activity_sort,
+             COALESCE(
+               json_extract(payload_json, '$.threadId'),
+               json_extract(payload_json, '$.subjectId'),
+               ''
+             ) AS thread_key
+           FROM recent_joined
+           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
+         )
+         SELECT payload_json
+         FROM due_joined
+         WHERE follow_up_count >= ?
+            OR (
+              follow_up_count < ?
+              AND (
+                json_extract(payload_json, '$.nextCheckAt') IS NULL
+                OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+                OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+              )
+            )
+         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
+         LIMIT ?`,
+        2000,
+        boundedFollowUps,
+        boundedFollowUps,
+        nowIso,
+        boundedLimit
+      );
+      return rows.map(decode).filter(Boolean);
+    },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       const updatedAt = clock();
