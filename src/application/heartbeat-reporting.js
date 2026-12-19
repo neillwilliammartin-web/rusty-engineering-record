@@ -414,7 +414,7 @@ export function buildHeartbeatReport({
       .filter(([, count]) => count > 0)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 12);
-    return Object.fromEntries(entries);
+    return entries.length ? Object.fromEntries(entries) : null;
   };
   const sumResearchProfileDiagnosticCounts = (key) => {
     const totals = {};
