@@ -638,7 +638,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
   assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
@@ -1852,7 +1852,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
   assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2797,7 +2797,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
   assert.ok(userData.sourceText.length > 40, 'the exact notification comment must survive compaction');
 });
 
-test('compact initial-discussion repair reaches inference with exact source inside the 2,500-character budget', async () => {
+test('compact initial-discussion draft passes at 7/10 without unnecessary repair', async () => {
   const repo = repository();
   const calls = [];
   const outputs = [
