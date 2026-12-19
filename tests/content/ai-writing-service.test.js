@@ -244,7 +244,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.equal(prompts.length, 2, 'one writer call and one independent critic call');
   assert.equal(prompts[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(prompts[1].model, '@cf/zai-org/glm-4.7-flash');
-  assert.match(prompts[0].messages[0].content, /Use at least two concrete source terms from sourceText/u);
+  assert.match(prompts[0].messages[0].content, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompts[0].messages[0].content, /clear first-person view/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
@@ -1244,7 +1244,7 @@ for (const scenario of [
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /Use only current thread sourceText/i);
-      assert.match(firstPrompt, /Use at least two concrete source terms from sourceText/i);
+      assert.match(firstPrompt, /Anchor the comment in at least two concrete terms from sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1264,7 +1264,7 @@ for (const scenario of [
       ? /obey recentHistory and recentStyleGuard/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /Use at least two concrete source terms from sourceText/i);
+      assert.match(firstPrompt, /Anchor the comment in at least two concrete terms from sourceText/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /Make one useful point without sounding like a checklist/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
@@ -2053,9 +2053,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice/i);
-  assert.match(prompt, /Use at least two concrete source terms from sourceText/u);
+  assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompt, /Make one useful point without sounding like a checklist/u);
-  assert.match(prompt, /Use at least two concrete source terms from sourceText/u);
+  assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompt, /State a clear first-person view/u);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
@@ -2129,7 +2129,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
-  assert.match(systemPrompt, /Use at least two concrete source terms from sourceText/u);
+  assert.match(systemPrompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
