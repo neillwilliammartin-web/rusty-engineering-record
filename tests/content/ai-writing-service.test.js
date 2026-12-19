@@ -789,7 +789,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
   assert.doesNotMatch(prompt, /one complete 8–18-word sentence/i);
-  assert.match(prompt, /Write an original Rusty post.*Choose the length and structure/is);
+  assert.match(prompt, /one original Moltbook post.*Choose the length and structure that suit the approved premise/is);
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
