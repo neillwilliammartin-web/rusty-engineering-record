@@ -1142,7 +1142,7 @@ test('notification compact briefs preserve full first-pass instructions and edit
     writingBrief: { instruction, writingFeedbackRules: [lesson] }
   });
   assert.ok(prompts.length >= 1);
-  assert.ok(prompts[0].includes('answer the exact comment with one useful consequence'), 'the core task instruction must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('distinctive noun and verb, plus a useful consequence or pointed question'), 'the core task instruction must survive compacting: ' + prompts[0]);
   assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
 });
 
@@ -1265,9 +1265,9 @@ for (const scenario of [
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail\. Anchor the comment in at least two concrete terms from sourceText/i);
-      assert.match(firstPrompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
+      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
       assert.match(firstPrompt, /Make one useful point, not a checklist/i);
-      assert.match(firstPrompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
+      assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
     const repairInput = inputs[scenario.purpose === 'initial-discussion-comment' ? 2 : 1];
@@ -1326,15 +1326,15 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /Avoid generic as-if, complaint, on-strike and explanation-led jokes/i);
-  assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /stock “I do not buy”/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
 });
@@ -1901,7 +1901,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[1].max_completion_tokens, 64);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
+  assert.match(inputs[0].messages[0].content, /useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
@@ -2063,13 +2063,13 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
-  assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
-  assert.match(prompt, /Serious topics: source-specific stance plus contrast, fair evidence challenge or pointed question/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
+  assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /One complete 8–18-word sentence, max 25 words, with punctuation/i);
@@ -2176,7 +2176,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;
   assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
-  assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
+  assert.match(repairSystem, /never other topics, RSS, research, examples or prior comments/i);
   assert.match(repairSystem, /Return \[SKIP\] only if no worthwhile reply fits/i);
   assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
   assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
