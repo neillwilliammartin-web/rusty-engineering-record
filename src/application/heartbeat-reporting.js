@@ -440,9 +440,11 @@ export function buildHeartbeatReport({
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
-    heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held' ||
-      event.details?.held === true || event.details?.status === 'held' || event.details?.state === 'held' ||
-      event.details?.jobState === 'held' || event.details?.job?.state === 'held'),
+    heldItems: Math.max(
+      countEvents(normalizedEvents, event => event.type === 'public-action-held' || event.type === 'work-item-held'),
+      countEvents(normalizedEvents, event => event.details?.held === true || event.details?.status === 'held' ||
+        event.details?.state === 'held' || event.details?.jobState === 'held' || event.details?.job?.state === 'held')
+    ),
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
