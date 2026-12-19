@@ -475,7 +475,15 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
           publicWrites: 0,
           logicalHeartbeatId: 'research-diagnostics-heartbeat',
           heartbeatStatus: 'in-progress',
-          heartbeatReport: { status: 'in-progress' },
+          heartbeatReport: {
+            status: 'in-progress',
+            counts: {
+              scheduledPostModels: ['@cf/google/gemma-4-26b-a4b-it'],
+              scheduledPostQaFailures: { personality: 1 },
+              scheduledPostFailedCategories: { personality: 1 },
+              scheduledPostEditorialScores: { personality: 1.5, readerValue: 2 }
+            }
+          },
           result: {
             researchProfileAttempted: 'a',
             researchProfileStatus: 'completed',
@@ -484,7 +492,10 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
             initialThreadsChecked: 3,
             initialCommentsQueued: 0,
             initialCommentsSkipped: 0,
-            initialCommentsDraftFailures: 3,
+            initialCommentsDraftFailures: 1,
+            initialCommentsFirstPassAccepted: 1,
+            initialCommentsFirstPassFailures: 2,
+            initialCommentsRepairedAccepted: 1,
             initialCommentDraftFailureReasons: {
               'writing-quality-rejected': 2,
               'ai-request-failed': 1,
@@ -493,6 +504,10 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
             initialCommentDraftQaFailures: {
               'editorial-reader-value-below-minimum': 2
             },
+            feedScans: [
+              { feedId: 'feed-one', status: 'checked', itemCount: 2 },
+              { feedId: 'feed-two', status: 'unavailable', itemCount: 0 }
+            ],
             feedItemsFound: 4,
               rejectedDraftText: 'must never be logged'
             }
@@ -512,7 +527,16 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.equal(event.discussionsFound, 18);
   assert.equal(event.initialThreadsChecked, 3);
   assert.equal(event.initialCommentsQueued, 0);
-  assert.equal(event.initialCommentsDraftFailures, 3);
+  assert.equal(event.initialCommentsDraftFailures, 1);
+  assert.equal(event.initialCommentsFirstPassAccepted, 1);
+  assert.equal(event.initialCommentsFirstPassFailures, 2);
+  assert.equal(event.initialCommentsRepairedAccepted, 1);
+  assert.deepEqual(event.feedScans, {
+    attempted: 2,
+    checked: 1,
+    unavailable: 1,
+    deferred: 0
+  });
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
     'ai-request-failed': 1
@@ -521,4 +545,22 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     'editorial-reader-value-below-minimum': 2
   });
   assert.equal(Object.hasOwn(event, 'rejectedDraftText'), false);
+
+  const batch = events.find(item => item.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch, JSON.stringify(events));
+  assert.equal(batch.stepSummaries[0].research.firstPassAccepted, 1);
+  assert.equal(batch.stepSummaries[0].research.firstPassFailures, 2);
+  assert.equal(batch.stepSummaries[0].research.repairedAccepted, 1);
+  assert.deepEqual(batch.stepSummaries[0].research.feedScans, {
+    attempted: 2,
+    checked: 1,
+    unavailable: 1,
+    deferred: 0
+  });
+  assert.deepEqual(batch.stepSummaries[0].scheduledPost, {
+    models: ['@cf/google/gemma-4-26b-a4b-it'],
+    qaFailures: { personality: 1 },
+    failedCategories: { personality: 1 },
+    editorialScores: { personality: 1.5, readerValue: 2 }
+  });
 });
