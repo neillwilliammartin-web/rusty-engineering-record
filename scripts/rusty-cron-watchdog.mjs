@@ -110,11 +110,12 @@ export function buildScheduledInvocationsQuery(accountTag, from, to) {
 
 function sameSlot(event, expectedSlotMs) {
   const scheduledMs = Date.parse(event?.scheduledDatetime ?? '');
-  if (Number.isFinite(scheduledMs) &&
-      Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS) return true;
+  if (Number.isFinite(scheduledMs)) {
+    return Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
+  }
   // Some analytics rows omit scheduledDatetime while retaining the actual
-  // invocation time. Use that timestamp only as a bounded fallback; never
-  // turn an unrelated late invocation into evidence for this slot.
+  // invocation time. Use that timestamp only when the scheduled field is
+  // absent or invalid, and keep the fallback tightly bounded.
   const actualMs = Date.parse(event?.datetime ?? '');
   return Number.isFinite(actualMs) &&
     Math.abs(actualMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
