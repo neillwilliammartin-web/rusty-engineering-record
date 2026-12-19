@@ -442,6 +442,16 @@ export function buildHeartbeatReport({
     }
     return totals;
   };
+  const sumScheduledPostRequestedModels = () => {
+    const totals = {};
+    for (const event of normalizedEvents) {
+      if (event.type !== 'scheduled-post-draft-attempt') continue;
+      const model = event.details?.requestedModel;
+      if (typeof model !== 'string' || !/^@cf\/[a-z0-9._/-]{1,100}$/iu.test(model)) continue;
+      totals[model] = (totals[model] ?? 0) + 1;
+    }
+    return totals;
+  };
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
@@ -501,6 +511,7 @@ export function buildHeartbeatReport({
     scheduledPostProviderNotInvoked: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && event.details?.providerInvoked === false),
     scheduledPostProviderInvocationUnknown: countEvents(normalizedEvents, event => event.type === 'scheduled-post-draft-attempt' && typeof event.details?.providerInvoked !== 'boolean'),
     scheduledPostModels: sumScheduledPostModels(),
+    scheduledPostRequestedModels: sumScheduledPostRequestedModels(),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
     notificationWarnings: Math.max(
