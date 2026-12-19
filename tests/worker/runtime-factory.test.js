@@ -1093,7 +1093,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsRepairedAccepted, 0);
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/u);
+  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/u);
   assert.match(firstCommentPrompt, /one precise detail/u);
   assert.match(firstCommentPrompt, /Answer its actual question or strongest claim/u);
   assert.doesNotMatch(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
