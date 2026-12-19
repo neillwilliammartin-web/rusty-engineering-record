@@ -152,11 +152,11 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : Array.isArray(input.recentHistory) ? input.recentHistory : [];
     const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
     const sanitiseAdaptiveLengthText = value => String(value ?? '')
-      .replace(/\\b(?:write|use|return)\\s+(?:exactly\\s+)?one\\s+(?:complete\\s+)?sentence(?:\\s+of\\s+\\d+[–-]\\d+\\s+words?)?/giu, 'write a complete response')
-      .replace(/\\b(?:8[–-]18|8[–-]20|6[–-]14|4[–-]25)\\s*[- ]?words?\\b/giu, '')
-      .replace(/\\b(?:never|no more than|maximum(?: of)?|max)\\s+\\d+\\s+words?\\b/giu, '')
-      .replace(/\\b(?:one-sentence|single-sentence)\\s+(?:only|format|reply|response)\\b/giu, 'complete response')
-      .replace(/\\s{2,}/gu, ' ')
+      .replace(/\b(?:write|use|return)\s+(?:exactly\s+)?one\s+(?:complete\s+)?sentence(?:\s+of\s+\d+[–-]\d+\s+words?)?/giu, 'write a complete response')
+      .replace(/\b(?:8[–-]18|8[–-]20|6[–-]14|4[–-]25)\s*[- ]?words?\b/giu, '')
+      .replace(/\b(?:never|no more than|maximum(?: of)?|max)\s+\d+\s+words?\b/giu, '')
+      .replace(/\b(?:one-sentence|single-sentence)\s+(?:only|format|reply|response)\b/giu, 'complete response')
+      .replace(/\s{2,}/gu, ' ')
       .trim();
     const sourceInstruction = typeof sourceBrief.instruction === 'string'
       ? sanitiseAdaptiveLengthText(sourceBrief.instruction) : '';
