@@ -1207,7 +1207,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /obey recentHistory and recentStyleGuard/i
+      ? /Respect recentHistory and recentStyleGuard/i
       : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
@@ -2016,7 +2016,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
   assert.match(prompt, /Use contrast or an evidence question only when it clarifies/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 8\/10 with every category at least one/i);
+  assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -2076,7 +2076,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/i);
   assert.match(systemPrompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
-  assert.match(systemPrompt, /Target 8\/10 with every category at least one/i);
+  assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /Light topics may take a thread-specific dry turn or fair cheeky challenge when natural/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
@@ -2588,7 +2588,7 @@ test('independent critic can request one bounded repair from the specialist mode
   assert.equal(result.criticReview.verdict, 'revise');
   assert.deepEqual(result.criticReview.categories, ['specificity', 'readerValue']);
   assert.deepEqual(calls.map(call => call.model), [
-    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/openai/gpt-oss-20b',
     '@cf/zai-org/glm-4.7-flash',
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
