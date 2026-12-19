@@ -16,6 +16,14 @@ For the 15 December 2026 incident, see the dated handover at the top of `RUSTY-C
 
 # Rusty release and operations runbook
 
+## Cloudflare Worker-log corroboration and CPU risk — 19 December 2026
+
+- When production D1 reads are too costly, persisted Cloudflare Worker logs may corroborate the exact scheduled invocation, deployed version, heartbeat ID, profile and safe summary fields. They do **not** replace the saved heartbeat report, notification/job state or public Moltbook readback.
+- Use exact service/heartbeat/time filters only after confirming the relevant fields. Record telemetry query rows/bytes scanned. A two-minute exact-filter query on 19 December scanned 345,600 rows / 176,700,891 bytes; do not repeat broad queries or treat this route as cheap routine readback. The query did not consume D1 rows.
+- The Agent-trace list can be empty while ordinary Worker invocation logs exist; absence of Agent traces is not proof that the Worker did not run.
+- Cloudflare Workers Free allows 10 ms CPU per Cron invocation. Isolate rollovers may permit occasional overruns, but repeated over-limit wakes risk termination. On 19 December four consecutive successful wakes recorded 568.077–1,095.752 ms CPU and the 14:45 wake recorded 539 ms. Profile/optimize offline; do not upgrade, increase the limit, incur overages or change the live schedule.
+
+
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current live completion and operating state is recorded in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md). [CURRENT-STATUS.md](CURRENT-STATUS.md) contains older dated snapshots and must not override the newer completion register. Historical notes are retained for audit, not as live instructions.
 
 ## Normal assistant-operated deployment process (proven 2026-12-13)
