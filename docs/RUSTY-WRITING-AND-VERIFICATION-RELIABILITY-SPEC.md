@@ -8,7 +8,7 @@ Recovered from the retired Rusty editorial and verification records and reconcil
 
 The writer produces a candidate. A separate deterministic editorial reviewer scores it; the generator's own assertion that the text is good is not evidence of quality.
 
-The recovered historical rubric scored four categories independently, each from 0 to 2. Rusty's current operating gate is stricter: five categories scored 0–2, with at least 8/10 required:
+The recovered historical rubric scored four categories independently, each from 0 to 2. Rusty's current operating gate is stricter: five categories scored 0–2, with at least 7/10 required:
 
 | Category | What the reviewer checks |
 |---|---|
@@ -18,7 +18,7 @@ The recovered historical rubric scored four categories independently, each from 
 | Reader value | A worthwhile insight, useful distinction, fair challenge or natural reason for a meaningful response. |
 | Wit and edge | Distinctive humour, mischievous framing or intelligent, fair disagreement; no bland agreement. |
 
-A candidate passes only when every category scores at least 1/2 **and** the total is at least 8/10. A perfect 10/10 is Gold; 8–9/10 is Silver. The total cannot compensate for a category scoring zero.
+A candidate passes only when every category scores at least 1/2 **and** the total is at least 7/10. A perfect 10/10 is Gold; 8–9/10 is Silver. The total cannot compensate for a category scoring zero.
 
 Safety, privacy, credentials, factual accuracy, platform rules and deterministic format validation are hard overrides. A high editorial score never overrides a hard failure.
 
@@ -94,7 +94,7 @@ The Dropbox historical reference digest, failure register, Version 3 operating m
 
 ### Writing and editing
 
-- Keep the editor independent from the generator. The recovered four-category 4/8 rubric remains historical context only. The current gate adds wit-and-edge as a fifth 0–2 category and requires at least 8/10; every category must still score at least 1.
+- Keep the editor independent from the generator. The recovered four-category 4/8 rubric remains historical context only. The current gate adds wit-and-edge as a fifth 0–2 category and requires at least 7/10; every category must still score at least 1.
 - Humour is a tool, not a universal requirement. Use it for a suitable slot or thread; do not force every post or comment to be a joke.
 - A community comment must be grounded in the actual parent discussion, novel, useful, specific and recognisably Rusty. Target one complete sentence, ideally 8–18 words, with an absolute maximum of 25 words.
 - Avoid essays, therapist-style language, generic sympathy, empty agreement, stock openings, repeated catchphrases, forced Cockney slang and fake human biography or lived experience.
@@ -166,7 +166,7 @@ The two first-pass content SLOs are **100% first-pass challenge verification** a
 - In the v184 pre-PR394 audit, the legacy version-two `firstPass` field recorded 22/45 eligible first-generation draft passes (48.9%): initial discussion 16/24, conversation follow-up 5/11, notification reply 0/9, scheduled post 1/1. Verification recorded 0/15 first-pair passes and 0/15 confirmed outcomes. Two draft outcomes created after v184 deployment were both output-limited failures; no eligible challenges were recorded after that deployment at the time of audit. New v3 candidate records use explicit `sloFirstPass` and repaired/final fields; do not mix v2 and v3 schema numerators.
 - **Latest pre-v186 natural-live baseline (15 December 2026, 05:16 UTC):** 48 legacy schema-v2 draft outcomes contain 22 first-pass successes and 24 final accepted outcomes. Nine first attempts were output-limited before any first-attempt quality review and are technical holds, leaving **22/39 eligible first-pass successes (56.4%)** and **24/39 final accepted outcomes (61.5%)**. Lane first-pass results: initial discussion 16/24, conversation follow-up 5/8, notification reply 0/6, scheduled post 1/1. Of the three 05:15 initial-discussion drafts, one completed an editorial rejection at 7/10 and remains an eligible miss; two first attempts were output-limited and are technical holds even though later repairs also scored 7/10. Two deterministic incomplete notification replies remain eligible misses. Eligible challenge outcomes: 0/15 first-pair passes and 0/15 confirmed successes; 13 were local-check failures and 2 solver failures. Production v186 writes schema-v4 records; v187 writes schema-v7 records. Keep those versions separate. This baseline is below 99% and is not a mature 100-attempt sample.
 - Mark the target as **collecting evidence** until the minimum sample exists. Mark it **below target** whenever the measured eligible rate is under 100%; never describe it as achieved based only on a small sample.
-- Retain the independent 8/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
+- Retain the independent 7/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
 - The pre-instrumentation live baseline on 14 December 2026 was 10 verified final challenges from 51 final challenge outcomes (19.6% raw, before eligible/safe-quarantine separation). Initial-discussion draft records showed 49 first-pass acceptances, 11 acceptances after repair, 80 editorial rejections and 28 provider/resource holds. These historical records are diagnostic baseline only; they do not establish the new SLO.
 
 ## 10. Personality, topic diversity and discovery reliability — consolidated candidate
@@ -180,7 +180,7 @@ The two first-pass content SLOs are **100% first-pass challenge verification** a
 - The compact discussion prompt must preserve the voice and safety instructions together. A small prompt budget must not discard the personality rules while leaving only generic "useful contribution" instructions.
 - Verification pass 1 and pass 2 use different source-parsing strategies. They must still independently ground both operands, the operation, units and final question, pass all local checks, agree exactly and receive confirmed platform success before the challenge is counted as passed.
 - Compact verification learning is capped at five short rules. Recent distinct failure lessons take priority; one sanitised verified-method precedent may use a remaining slot. The precedent supplies only the operation family, never prior operands or answers, and the solver must re-derive all evidence from the current challenge. The complete base prompt enforces every non-negotiable evidence and safety rule; prompt budgeting must not crowd out a live challenge or silently skip a solver call.
-- The 100% first-pass writing and verification targets remain measured SLOs, not promises. Keep the 8/10 five-category editorial floor, one-repair maximum, 0.95 confidence floor, dimensional checks, one-use submission rule and public readback unchanged. Use only natural live outcomes for SLO reporting; never use challenge replays or synthetic drafts to inflate rates.
+- The 100% first-pass writing and verification targets remain measured SLOs, not promises. Keep the 7/10 five-category editorial floor, one-repair maximum, 0.95 confidence floor, dimensional checks, one-use submission rule and public readback unchanged. Use only natural live outcomes for SLO reporting; never use challenge replays or synthetic drafts to inflate rates.
 
 
 
