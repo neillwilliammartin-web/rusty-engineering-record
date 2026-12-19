@@ -19,7 +19,7 @@ This section supersedes the older 02:07 UTC v295 snapshot below. Use Cloudflare 
 - Do not run further production D1 diagnostics for this heartbeat. The last targeted diagnostic previously cost 12,844 D1 rows read.
 
 ### Current candidate
-- Branch `fix-heartbeat-telemetry-readback-20261219` improves safe Worker-log summaries for first-pass counts, feed scans and scheduled-post QA/model provenance. It is candidate-only until exact-head CI, isolated persistence and controlled release all pass.
+- PR #865 on branch `fix-heartbeat-telemetry-readback-20261219` improves safe Worker-log summaries for first-pass counts, feed scans and scheduled-post QA/model provenance. It is candidate-only until exact-head CI, isolated persistence and controlled release all pass.
 
 ---
 
