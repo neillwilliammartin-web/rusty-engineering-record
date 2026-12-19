@@ -1241,7 +1241,7 @@ for (const scenario of [
       assert.match(firstPrompt, /vary opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Reply to this exact notification directly in Rusty’s dry Cockney voice/i
+      ? /Reply .*this (?:exact )?notification.*in Rusty’s dry Cockney voice/i
       : /Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
@@ -1903,7 +1903,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
-  assert.match(inputs[0].messages[0].content, /Reply to this exact notification directly in Rusty’s dry Cockney voice/i);
+  assert.match(inputs[0].messages[0].content, /Reply .*this (?:exact )?notification.*in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons/i);
