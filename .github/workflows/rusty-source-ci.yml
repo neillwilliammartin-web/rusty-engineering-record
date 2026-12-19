@@ -200,7 +200,7 @@ jobs:
           if release_push.get("branches") != ["rusty-production-release-20261211"]:
               raise SystemExit("Production release push trigger must be limited to the dedicated release branch.")
           release_paths = release_push.get("paths", [])
-          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-d1-free-reserve.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
+          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-d1-free-reserve.mjs", "!scripts/verify-rusty-release-approval.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
               if required_path not in release_paths:
                   raise SystemExit(f"Production release trigger is missing required path rule '{required_path}'.")
           if any(item.startswith(".github/workflows/") for item in release_paths):
@@ -215,9 +215,14 @@ jobs:
               raise SystemExit("Production promotion must verify the owner-merged PR and exact current branch head.")
           authorisation_step = next(step for step in release_steps if step.get("name", "") == "Authorize the owner-merged PR and verify the exact current release-branch head")
           authorisation_script = authorisation_step.get("run", "")
-          for required_check in ["commits/$RELEASE_SHA/pulls", ".merge_commit_sha == $sha", ".merged_by.login == $owner", ".base.ref == $branch", "git rev-parse FETCH_HEAD"]:
-              if required_check not in authorisation_script:
-                  raise SystemExit(f"Production merge authorisation is missing check '{required_check}'.")
+          if "node scripts/verify-rusty-release-approval.mjs" not in authorisation_script:
+              raise SystemExit("Production merge authorisation must use the tested approval validator.")
+          approval_validator = Path("scripts/verify-rusty-release-approval.mjs")
+          approval_tests = Path("tests/unit/rusty-release-approval.test.js")
+          if not approval_validator.is_file() or not approval_tests.is_file():
+              raise SystemExit("Production release approval validator and its fixture tests must both exist.")
+          if "verifyRustyReleaseApproval" not in approval_tests.read_text(encoding="utf-8"):
+              raise SystemExit("Production release approval fixture tests must exercise the validator.")
           release_steps = release_job["steps"]
           release_step_names = [step.get("name", "") for step in release_steps]
           isolated_step = "Require successful isolated runtime validation for this exact candidate"
