@@ -18,7 +18,7 @@ test('notification reply brief lets the model choose a natural length for the ex
     }
   });
   assert.equal(result.accepted, true);
-  assert.equal(received.maxOutputTokens, 512);
+  assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.maxInputChars, 1_800);
   assert.equal(received.writingBrief.maxWords, 500);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
