@@ -405,6 +405,38 @@ export function buildHeartbeatReport({
     if (missingAsNull && values.some(value => value === null)) return null;
     return values.reduce((total, value) => total + (value !== null && value > 0 ? value : 0), 0);
   };
+  const normalizeDiagnosticCounts = (value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const entries = Object.entries(value)
+      .filter(([key, count]) => /^[a-z0-9-]{1,80}$/u.test(key) &&
+        Number.isFinite(Number(count)) && Number(count) > 0)
+      .map(([key, count]) => [key, Math.floor(Number(count))])
+      .filter(([, count]) => count > 0)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12);
+    return Object.fromEntries(entries);
+  };
+  const sumResearchProfileDiagnosticCounts = (key) => {
+    const totals = {};
+    let available = false;
+    for (const event of researchProfileEvents) {
+      const value = event.details?.[key] ?? event.details?.summary?.[key];
+      const normalized = normalizeDiagnosticCounts(value);
+      if (!normalized) continue;
+      available = true;
+      for (const [name, count] of Object.entries(normalized)) {
+        totals[name] = (totals[name] ?? 0) + count;
+      }
+    }
+    if (!available) return null;
+    return Object.fromEntries(Object.entries(totals)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12));
+  };
+  const initialCommentDraftFailureReasons =
+    sumResearchProfileDiagnosticCounts('initialCommentDraftFailureReasons');
+  const initialCommentDraftQaFailures =
+    sumResearchProfileDiagnosticCounts('initialCommentDraftQaFailures');
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
@@ -487,6 +519,16 @@ export function buildHeartbeatReport({
   if (counts.initialCommentsFirstPassFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsFirstPassFailures} of ${firstPassAttempts} initial discussion draft(s) needed a repair or failed on the first pass; ${counts.initialCommentsRepairedAccepted} were accepted after repair.`);
   }
+  if (counts.initialCommentsFirstPassFailures > 0) {
+    const reasonText = initialCommentDraftFailureReasons
+      ? Object.entries(initialCommentDraftFailureReasons).map(([reason, count]) => `${reason} (${count})`).join(', ')
+      : 'not recorded';
+    const qaText = initialCommentDraftQaFailures
+      ? Object.entries(initialCommentDraftQaFailures).map(([category, count]) => `${category} (${count})`).join(', ')
+      : 'not recorded';
+    cleanProblems.push(`Initial discussion draft failure reasons: ${reasonText}.`);
+    cleanProblems.push(`Initial discussion QA checks failed: ${qaText}.`);
+  }
   if (counts.heldItems > 0) {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
@@ -530,6 +572,10 @@ export function buildHeartbeatReport({
         retryAttempts: Number.isSafeInteger(event.details?.retryAttempts) && event.details.retryAttempts >= 0
           ? event.details.retryAttempts : null
       })),
+    initialCommentDraftDiagnostics: {
+      failureReasons: initialCommentDraftFailureReasons,
+      qaFailures: initialCommentDraftQaFailures
+    },
     notificationInbox: normalizedEvents
       .filter((event) => event.type === 'notification-inbox-checked')
       .map((event) => ({
@@ -580,6 +626,12 @@ export function buildHeartbeatReport({
           initialCommentsFirstPassAccepted: event.details?.initialCommentsFirstPassAccepted ?? summary.initialCommentsFirstPassAccepted ?? null,
           initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? null,
           initialCommentsRepairedAccepted: event.details?.initialCommentsRepairedAccepted ?? summary.initialCommentsRepairedAccepted ?? null,
+          initialCommentDraftFailureReasons: normalizeDiagnosticCounts(
+            event.details?.initialCommentDraftFailureReasons ?? summary.initialCommentDraftFailureReasons
+          ),
+          initialCommentDraftQaFailures: normalizeDiagnosticCounts(
+            event.details?.initialCommentDraftQaFailures ?? summary.initialCommentDraftQaFailures
+          ),
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
           followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
           followPlanning: (event.details?.followPlanning ?? summary.followPlanning) &&
