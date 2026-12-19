@@ -13,7 +13,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
   'not-one-sentence': 'Use as many complete sentences and paragraphs as the subject needs; finish the full thought.',
-  'sentence-count-out-of-range': 'Use the number of complete sentences the subject needs; do not pad or truncate useful detail.',
+  'sentence-count-out-of-range': 'Use as many complete sentences and paragraphs as the subject needs; do not pad or truncate useful detail.',
   'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.',
   'editorial-originality-below-minimum': 'Use a genuinely new angle; avoid familiar phrasing and repeated joke mechanisms.',
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
