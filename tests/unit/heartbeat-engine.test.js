@@ -364,6 +364,40 @@ test('a second due post cannot occupy the second step of the same logical heartb
   assert.equal(second.job.id, 'comment-fairness-second');
 });
 
+test('a waiting notification reply gets the second step instead of a second due post', async () => {
+  const now = '2026-12-07T09:00:00.000Z';
+  const logicalHeartbeatId = 'logical-notification-fairness-heartbeat';
+  const h = createHarness({ now, visibleIds: ['post-notification-first', 'notification-second-step'] });
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+  const first = await engine.runHeartbeat({
+    runId: 'notification-fairness-first-step',
+    logicalHeartbeatId,
+    leaseMs: 60_000,
+    jobs: [
+      job('post-notification-first', 'post', 1, now, now),
+      job('post-notification-second', 'post', 1, now, now)
+    ],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+  assert.equal(first.job.kind, 'post');
+
+  const reply = job('notification-second-step', 'notification-reply', 3, now, now);
+  const second = await engine.runHeartbeat({
+    runId: 'notification-fairness-second-step',
+    logicalHeartbeatId,
+    leaseMs: 60_000,
+    jobs: [
+      job('post-notification-second', 'post', 1, now, now),
+      reply
+    ],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 1
+  }, h.ports);
+  assert.equal(second.job.kind, 'notification-reply');
+  assert.equal(second.job.id, reply.id);
+});
+
 test('a due community comment is processed first and discovery still runs afterwards', async () => {
   const now = '2026-12-07T09:02:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-before-notification'] });
