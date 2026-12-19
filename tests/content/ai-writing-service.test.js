@@ -821,7 +821,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /Preserve the approved premise/i);
   assert.match(prompt, /one or more distinctive details naturally/i);
   assert.match(prompt, /20–60 words across 1–3 sentences/i);
-  assert.match(prompt, /shorter 8–19-word one-liner is welcome/i);
+  assert.match(prompt, /go longer when the idea needs room/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
   assert.match(prompt, /Entertainment, recognition and a memorable point count as reader value/i);
@@ -2281,7 +2281,7 @@ for (const historical of [
       }
       assert.match(repairPrompt, /make one useful point/iu);
       assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
-      assert.match(repairPrompt, /Use only this thread’s sourceText/u);
+      assert.match(repairPrompt, /use only this thread’s sourceText/iu);
       assert.match(repairPrompt, /No invented facts/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
@@ -2360,7 +2360,7 @@ for (const historical of [
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
-      assert.match(repairPrompt, /Use only this thread’s sourceText/u);
+      assert.match(repairPrompt, /use only this thread’s sourceText/iu);
       assert.match(repairPrompt, /No invented facts/u);
     }
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, historical.expectedRepairs + 1);
@@ -2425,7 +2425,7 @@ for (const historical of [
     assert.match(repairPrompt, /Apply .*failed-category lessons/u);
     assert.match(repairPrompt, /recentStyleGuard/u);
     assert.match(repairPrompt, /recentHistory.*ten-comment cooldown/u);
-    assert.match(repairPrompt, /Use only this thread’s sourceText/u);
+    assert.match(repairPrompt, /use only this thread’s sourceText/iu);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
     }
