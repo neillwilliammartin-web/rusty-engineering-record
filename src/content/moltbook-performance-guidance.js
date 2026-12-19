@@ -170,7 +170,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // Keep the source and relevant context available while allowing the model
       // enough output room for a genuinely useful answer.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: input.maxOutputTokens ?? 400,
+      maxOutputTokens: input.maxOutputTokens ?? 256,
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
