@@ -485,6 +485,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(result.initialCommentsDraftAttempts, 1);
   assert.equal(result.initialCommentsFirstPassFailures, 1);
   assert.equal(result.initialCommentsAcceptedAfterRepair, 1);
+  assert.equal(result.initialCommentsAcceptedFirstPass, 0);
   const savedCandidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(savedCandidate.lastDraftResponseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(savedCandidate.lastDraftFirstAttemptResponseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
@@ -594,6 +595,9 @@ test('default initial-discussion drafting capacity is three while preserving the
     repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }
   });
   assert.equal(result.initialCommentsQueued, 3);
+  assert.equal(result.initialCommentsDraftAttempts, 3);
+  assert.equal(result.initialCommentsAcceptedFirstPass, 3);
+  assert.equal(result.initialCommentsFirstPassFailures, 0);
   assert.equal(writerCalls, 3);
   assert.equal(queued.length, 3);
   assert.ok(writerBriefs[1].recentHistory.some(item => item.text === draftTexts[0]));
