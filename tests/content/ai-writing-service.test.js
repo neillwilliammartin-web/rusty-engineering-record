@@ -2506,6 +2506,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
+      assert.match(promptText, /Defend Rusty’s point with evidence; correct errors, concede only what is wrong/i);
       assert.match(promptText, /Choose length from the subject: one line or several sentences\/paragraphs/i);
       assert.doesNotMatch(promptText, /8–18|4–25|25 words|one complete sentence/i);
       assert.match(promptText, /terminal punctuation/i);
