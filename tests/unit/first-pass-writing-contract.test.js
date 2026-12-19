@@ -108,3 +108,16 @@ test('initial discussion guidance leaves response length to the subject', () => 
   assert.match(rules, /several sentences or paragraphs/u);
   assert.doesNotMatch(rules, /8–18 words|25 words/u);
 });
+
+
+test('scheduled posts and initial discussion drafts use Gemma while the full daily AI plan remains within the free allowance', async () => {
+  const { AI_MODEL_ASSIGNMENTS, calculateAiDailyBudget } = await import('../../src/worker/runtime-factory.js');
+  const gemma = '@cf/google/gemma-4-26b-a4b-it';
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, gemma);
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, gemma);
+  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, gemma);
+  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, gemma);
+  const budget = calculateAiDailyBudget();
+  assert.ok(budget.workingLimit <= 10_000);
+  assert.ok(budget.safetyReserve > 0);
+});
