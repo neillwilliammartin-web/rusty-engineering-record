@@ -1802,7 +1802,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < SCHEDULED_POST_REPAIR_LIMIT) {
-          const nextAttemptAt = now;
+          const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
             payload: {
@@ -1868,7 +1868,7 @@ export async function runHeartbeat(input, ports) {
           });
         }
         if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
-          const nextAttemptAt = now;
+          const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred',
             reason: 'ai-post-draft-repair-retry',
