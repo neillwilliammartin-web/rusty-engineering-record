@@ -1163,7 +1163,7 @@ test('notification reply keeps shared creative context in its job record and kee
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
-  assert.match(prompt, /cockney London voice|Cockney London geezer/i);
+  assert.match(prompt, /dry Cockney voice|natural East End idiom/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
   assert.match(prompt, /distinctive noun and verb/);
   assert.match(prompt, /a useful consequence, contrast or pointed question/);
