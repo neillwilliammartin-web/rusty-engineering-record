@@ -94,8 +94,8 @@ export function buildScheduledInvocationsQuery(accountTag, from, to) {
             scriptName: ${graphQLString(RUSTY_WORKER_NAME)}
             cron: ${graphQLString(RUSTY_CRON)}
             environmentName: ${graphQLString(RUSTY_ENVIRONMENT)}
-            scheduledDatetime_geq: ${graphQLString(from)}
-            scheduledDatetime_leq: ${graphQLString(to)}
+            datetime_geq: ${graphQLString(from)}
+            datetime_leq: ${graphQLString(to)}
           }
         ) {
           cpuTimeUs
