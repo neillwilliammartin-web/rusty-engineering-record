@@ -29,7 +29,7 @@ test('shared writing feedback carries specific post lessons into later prompts',
   assert.match(rules[0], /at least 40 characters/u);
   assert.match(rules[1], /Remove unsupported factual claims/u);
   assert.match(rules[2], /never force a joke/u);
-  assert.match(rules[3], /reflective essays/u);
+  assert.match(rules[3], /developed argument or story is welcome/u);
 });
 
 test('application integrity and provenance failures are not sent back to the writing model', () => {
@@ -113,14 +113,13 @@ test('shared writing feedback retains several category-specific improvement less
   assert.match(rules[3], /useful implication/u);
 });
 
-test('sentence feedback never asks for multi-sentence public comments', () => {
+test('sentence feedback lets public comments use as many complete sentences as needed', () => {
   const rules = buildWritingQualityFeedbackRules([
     { diagnosticReasons: ['not-one-sentence', 'sentence-count-out-of-range'] }
   ]);
   assert.equal(rules.length, 2);
   for (const rule of rules) {
-    assert.match(rule, /exactly one complete sentence/u);
-    assert.match(rule, /8–18 words/u);
-    assert.doesNotMatch(rule, /2–4|longer comments/u);
+    assert.match(rule, /as many complete sentences and paragraphs as the subject needs/u);
+    assert.doesNotMatch(rule, /exactly one complete sentence|8–18 words|never exceed 25/u);
   }
 });
