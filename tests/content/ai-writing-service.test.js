@@ -1184,8 +1184,9 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     compactPrompt: 'initial-discussion',
     maxInputChars: 4_000,
     writingBrief: {
-      instruction: 'Add one useful point.',
+      instruction: 'Write exactly one complete 8–18-word sentence, never more than 25 words. Add one useful point.',
       writingFeedbackRules: [
+        'Use one complete sentence only; maximum of 25 words.',
         'LESSON_ORIGINALITY: use a fresh angle.',
         'LESSON_SPECIFICITY: cite one concrete detail.',
         'LESSON_READER_VALUE: explain the practical consequence.'
@@ -1198,6 +1199,8 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     }
   });
   assert.equal(result.accepted, true);
+  assert.match(prompt, /Choose the length and sentence count the point needs/u);
+  assert.doesNotMatch(prompt, /8–18-word sentence|never more than 25 words|one complete sentence only|maximum of 25 words/u);
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
