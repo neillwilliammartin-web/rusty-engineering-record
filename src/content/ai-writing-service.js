@@ -1196,20 +1196,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const briefBudget = compactNotificationPrompt
         ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 520 : 760)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
-          ? 450
+          ? 550
           : compactNotificationPrompt
             ? 'Fix: ' + reasons.join(', ') + '. Use “I reckon” or “I think” for a clear first-person stance. Add “but”, “however”, “yet”, “instead” or one pointed question; a practical consequence alone is not edge. A complete response at the length the subject requires, with terminal punctuation.'
           : compactDiscussionPrompt
             ? Math.min(300, Math.max(250, Math.floor((inputLimit - 1_600) * 0.16)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
-        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
+        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 70 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
               repairAttempt > 0 ? 260 : 72,
-        repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 75)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
-        feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : (repairAttempt > 0 ? 2 : 3)) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 80 : 180,
+        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 75)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 42 : 220) : 60,
+        feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : (repairAttempt > 0 ? 2 : 3)) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 3 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt === 0),
         compactHistory: compactNotificationPrompt,
