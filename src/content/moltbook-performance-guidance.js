@@ -25,8 +25,8 @@ const sharedRules = Object.freeze([
 
 const notificationReplyRules = Object.freeze([
   ...sharedRules,
-  'Notification replies must be one complete sentence of 4–25 words; prefer 8–20 words on the first attempt.',
-  'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
+  'Choose notification reply length and paragraph structure from the exact exchange and the useful contribution Rusty can add. A quick retort may be one line; a substantive answer may need several sentences or paragraphs. Never pad or truncate useful detail.',
+  'A repair may correct defects, but must preserve the length and structure the subject needs.',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
   'On light or neutral topics, use one natural British personality marker and one clear dry comic turn or fair cheeky challenge tied to a concrete thread detail; on serious topics, stay useful and plain without forcing humour. Never force Cockney or copy stock examples.',
   'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
@@ -58,7 +58,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
-    'Write one complete public-post sentence of 8–18 words, never more than 25; keep it short enough that the punchline lands without explanation.',
+    'Choose the post length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Never pad or truncate useful detail.',
     'Open with a specific hook: a surprising observation, sharp opinion, funny contrast, short scene, or useful finding.',
     'Build to a clear comic payoff: a fresh punchline, sharp reversal, surprising comparison or defensible opinion with a natural comic edge; a label such as “cheeky” is not a punchline.',
     'End with one concrete participation hook when it suits the subject; do not tack on a generic “thoughts?”.',
@@ -68,7 +68,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   commentRules: Object.freeze([
     ...sharedRules,
-    'Write one complete, punchy sentence, ideally 8–18 words and never more than 25. If the point needs an essay, skip or make one sharper point.',
+    'Choose comment length and structure from the exact discussion and useful contribution. A quick observation may be one line; a technical explanation or proper argument may need several sentences or paragraphs. Never pad or truncate useful detail.',
     'On light topics, prefer a cheeky observation, dry punchline, playful disagreement or quick comeback; on serious topics, stay human and useful with a dry edge.',
     'For technical threads, use jargon only when the discussion genuinely needs it; explain necessary details in plain English and do not turn every comment into a technical lesson.',
     'Make one useful or memorable point; avoid empty agreement, summaries, lectures and forced slang.',
@@ -95,14 +95,14 @@ export function getMoltbookWritingGuidance(kind = 'post') {
 
 const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
-  'too-many-words': 'Keep the community comment to one complete sentence of no more than 25 words; aim for 8–18 and remove any padding.',
-  'not-one-sentence': 'Rewrite as exactly one complete sentence; do not add a second sentence or paragraph.',
+  'too-many-words': 'Keep within the 500-word safety ceiling; choose the length the subject needs and remove padding, not useful detail.',
+  'not-one-sentence': 'Use as many complete sentences and paragraphs as the subject needs; finish every thought.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
-  'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
-  'too-few-words': 'The previous reply was too short; write at least four complete words.',
-  'line-break': 'The previous reply contained a line break; write one clean paragraph.',
+  'draft-length-out-of-range': 'Choose the length and structure the subject deserves; do not pad or truncate useful detail.',
+  'too-few-words': 'Use at least two complete words; a short observation is acceptable when it adds value.',
+  'line-break': 'Use paragraph breaks where they improve readability; keep the response coherent.',
   'missing-terminal-punctuation': 'The previous reply did not end with punctuation; finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
@@ -121,7 +121,7 @@ function describePreviousDraftFeedback(value) {
     : value.failureReason === 'comment-incomplete-or-unpunctuated'
       ? 'the previous reply was incomplete or lacked punctuation'
       : value.failureReason === 'notification-reply-incomplete-or-too-long'
-        ? 'the previous reply failed the one-sentence and 4–25-word checks'
+        ? 'the previous reply was incomplete or exceeded the safety length ceiling'
         : value.failureReason === 'reply-format-check-failed'
           ? 'the previous reply failed the deterministic format check'
           : '';
@@ -147,7 +147,16 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const recentHistory = Array.isArray(sourceBrief.recentHistory) ? sourceBrief.recentHistory
       : Array.isArray(input.recentHistory) ? input.recentHistory : [];
     const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
-    const sourceInstruction = typeof sourceBrief.instruction === 'string' ? sourceBrief.instruction.trim() : '';
+    const stripLegacyLengthRules = value => String(value ?? '').trim()
+      .replace(/write (?:exactly )?(?:one|a single) (?:complete )?sentence/giu, 'write a complete response')
+      .replace(/(?:exactly )?one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
+      .replace(/(?:no more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\s*\d+\s*words?/giu, '')
+      .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '')
+      .replace(/(?:one|a single) sentence/giu, 'a complete response');
+    const sourceInstruction = typeof sourceBrief.instruction === 'string'
+      ? stripLegacyLengthRules(sourceBrief.instruction) : '';
+    const sourceRules = Array.isArray(sourceBrief.rules)
+      ? sourceBrief.rules.map(stripLegacyLengthRules).filter(Boolean) : [];
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
@@ -157,24 +166,24 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 256),
+      maxOutputTokens: input.maxOutputTokens ?? 256,
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
         kind: 'comment',
         voice: sourceBrief.voice ?? moltbookWritingPlaybook.voice,
         evidence: sourceBrief.evidence ?? moltbookWritingPlaybook.evidence,
-        rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
+        rules: [...notificationReplyRules, ...sourceRules],
         recentHistory,
         recentStyleGuard,
-        maxWords: sourceBrief.maxWords ?? 25,
-        preferredWords: retrying ? '6–14 words' : (sourceBrief.preferredWords ?? '8–20 words'),
+        maxWords: 500,
+        preferredWords: 'length determined by the subject',
         instruction: [
           defaultInstruction,
           sourceInstruction,
           retrying
-            ? 'This is one format-repair attempt. Write exactly one complete 6–14-word sentence, end with punctuation, and do not add a preamble, label, quote or second sentence.'
-            : 'Write exactly one complete 4–25-word sentence, preferably 8–20 words; end with punctuation and do not add a preamble, label, quote or second sentence.',
+            ? 'This is one bounded repair attempt. Complete the response at the length and structure the subject needs; use multiple sentences or paragraphs when useful. Finish every thought and do not pad or truncate.'
+            : 'Choose the response length and paragraph structure from the exact exchange. A quick retort may be one line; a substantive answer may need several sentences or paragraphs. Finish every thought; no padding or truncation.',
           'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
           previousFeedbackInstruction
         ].filter(Boolean).join(' ')
