@@ -53,7 +53,7 @@ test('D1 returns only the bounded, due joined-conversation set using the existin
   assert.deepEqual(actual.map(record => record.id), expected.map(record => record.id));
   assert.equal(actual.length, 100);
   assert.ok(actual.every(record => !['closed', 'muted'].includes(record.status)));
-  assert.ok(actual.every(record => record.followUpCount >= 3 ||
+  assert.ok(actual.every(record => (Number.isInteger(record.followUpCount) && record.followUpCount >= 3) ||
     !record.nextCheckAt || !Number.isFinite(Date.parse(record.nextCheckAt)) ||
     Date.parse(record.nextCheckAt) <= nowMs));
   assert.ok(actual.every(record => Number(record.id.slice('joined-'.length)) < 2000),
