@@ -82,6 +82,7 @@
                ) AS item
                FROM discussion_candidate_window
                WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
+                  OR json_extract(payload_json, '$.terminalSkip') = 1
                ORDER BY created_at DESC, id DESC
              )
            ), '[]') AS candidates`,
