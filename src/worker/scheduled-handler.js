@@ -191,6 +191,53 @@ function safeCountMap(value) {
     .map(([key, count]) => [key, Math.max(0, Math.floor(Number(count) || 0))]));
 }
 
+function safeBudgetSnapshot(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const allowedStatuses = new Set(['available', 'warning', 'exhausted', 'temporarily-held', 'unknown']);
+  const result = {};
+  if (allowedStatuses.has(value.status)) result.status = value.status;
+  const reason = safeStepReasonCode(value.reason);
+  if (reason) result.reason = reason;
+  for (const key of ['used', 'pending', 'uncertain', 'committed', 'dailyLimit', 'workingLimit', 'remaining']) {
+    if (value[key] === null && ['dailyLimit', 'workingLimit', 'remaining'].includes(key)) {
+      result[key] = null;
+    } else if (Number.isFinite(value[key]) && value[key] >= 0) {
+      result[key] = Number(value[key]);
+    }
+  }
+  if (typeof value.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(value.dayUtc)) {
+    result.dayUtc = value.dayUtc;
+  }
+  return Object.keys(result).length ? result : null;
+}
+
+function safeResourceBudgetDiagnostics(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      value.scope !== 'rusty-internal-daily-action-budget') return null;
+  const allowedBuckets = new Set(['ordinaryComments', 'notificationReplies', 'commentReplyAttempts']);
+  const allowedKinds = new Set(['ordinary-comment', 'notification-reply']);
+  const limitingBuckets = Array.isArray(value.limitingBuckets)
+    ? [...new Set(value.limitingBuckets.filter(bucket => allowedBuckets.has(bucket)))].slice(0, 2)
+    : [];
+  const result = {
+    scope: value.scope,
+    resourceClass: 'application-policy',
+    actionKind: allowedKinds.has(value.actionKind) ? value.actionKind : 'unknown',
+    reservationBucket: allowedBuckets.has(value.reservationBucket) ? value.reservationBucket : 'unknown',
+    parentBucket: allowedBuckets.has(value.parentBucket) ? value.parentBucket : null,
+    reservationReason: safeStepReasonCode(value.reservationReason) ?? 'unknown',
+    limitingBuckets,
+    attributionStatus: value.attributionStatus === 'identified' && limitingBuckets.length
+      ? 'identified' : 'unconfirmed',
+    actionBudget: safeBudgetSnapshot(value.actionBudget),
+    sharedBudget: safeBudgetSnapshot(value.sharedBudget)
+  };
+  if (typeof value.resetAt === 'string' && Number.isFinite(Date.parse(value.resetAt))) {
+    result.resetAt = new Date(Date.parse(value.resetAt)).toISOString();
+  }
+  return result;
+}
+
 function summariseFeedScans(value) {
   if (!Array.isArray(value)) return null;
   return {
@@ -252,6 +299,9 @@ function summariseScheduledStep(step, index) {
   const warnings = Array.isArray(research?.warnings) ? research.warnings : [];
   const notification = result?.notificationSync && typeof result.notificationSync === 'object'
     ? result.notificationSync : null;
+  const internalActionBudget = safeResourceBudgetDiagnostics(
+    result?.resourceBudgetDiagnostics ?? step?.resourceBudgetDiagnostics
+  );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const report = step?.heartbeatReport ?? result?.heartbeatReport;
   const reportCounts = report?.counts && typeof report.counts === 'object' && !Array.isArray(report.counts)
@@ -314,6 +364,7 @@ function summariseScheduledStep(step, index) {
       feedScans: summariseFeedScans(research.feedScans),
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
+    ...(internalActionBudget ? { internalActionBudget } : {}),
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),
