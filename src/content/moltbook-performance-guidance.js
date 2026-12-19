@@ -25,7 +25,7 @@ const sharedRules = Object.freeze([
 
 const notificationReplyRules = Object.freeze([
   ...sharedRules,
-  'Notification replies may be one sharp sentence or several complete sentences; choose the length and detail the actual exchange needs.',
+  'Notification replies should be punchy by default (usually 8–18 words); allow up to three complete sentences and 60 words only when the exchange genuinely needs more room.',
   'First-pass acceptance checklist: respond to the exact point, add one useful observation or fair challenge, sound naturally like Rusty, and finish the thought completely. Silently repair the sentence before returning it if the final word is a dangling connector or preposition (including “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”).',
   'A format repair must fix the identified defect without shortening or flattening a substantive reply.',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
@@ -71,7 +71,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   commentRules: Object.freeze([
     ...sharedRules,
-    'Choose the length and sentence count the point needs: a sharp one-liner for simple banter, several complete sentences for a substantive explanation, argument or story. Never pad, but do not truncate useful detail.',
+    'Keep simple banter punchy (usually 8–18 words); use up to three complete sentences and 60 words only when a substantive explanation, argument or story genuinely needs it. Never pad or cut useful detail.',
     'First-pass acceptance checklist: include one exact thread detail, one useful point and a natural Rusty stance plus a scorer-recognised edge cue. For initial discussion comments, use at least two concrete source terms, a clear first-person view and a natural contrast or pointed question so the independent relevance and editorial checks agree. Light/neutral topics need a thread-specific dry turn or fair challenge; serious/technical topics need a clear stance plus contrast or a pointed question. A practical “so” consequence alone does not count as wit/edge. Do not open with I reckon/I think/I do not buy; put the stance after the thread detail. Never force a gag; skip if no worthwhile line fits.',
     'Finish the complete thought. Never end on a dangling connector or preposition such as “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”; check the final word before returning.',
     'On light/neutral topics, prefer a cheeky observation, dry punchline or fair challenge tied to the thread; on serious/technical topics, stay human and useful without a gag, but use a clear stance plus contrast or a pointed question to supply wit/edge.',
@@ -100,7 +100,7 @@ export function getMoltbookWritingGuidance(kind = 'post') {
 
 const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
-  'too-many-words': 'Stay within the hard 500-word platform safety ceiling, but choose the natural length and sentence count the point needs; remove padding, not useful explanation.',
+  'too-many-words': 'Keep replies under 60 words and three complete sentences. Simple banter should usually be 8–18 words; use extra room only for a useful explanation, not padding.',
   'not-one-sentence': 'Use complete sentences and a natural paragraph shape; keep all useful detail while correcting the identified defect.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
