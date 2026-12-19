@@ -214,6 +214,61 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
+test('initial discussion first pass is explicitly aligned to the two-source-term and stance checks', async () => {
+  const repo = repository();
+  const prompts = [];
+  const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
+  const response = 'I reckon that battery test proves speed, but the phone still needs an all-day run.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input);
+      return { response, usage: { neurons: 12 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment',
+    subject: 'A phone battery test lasted twelve minutes',
+    context: 'The author asks whether a short battery test proves all-day performance.',
+    sourceText, compactPrompt: 'initial-discussion', maxInputChars: 2_500
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0].messages[0].content, /two concrete terms from sourceText/u);
+  assert.match(prompts[0].messages[0].content, /clear first-person view/u);
+  assert.equal(result.editorialReview.passed, true);
+  assert.equal(result.editorialReview.premiseAlignment.passed, true);
+  assert.equal(result.editorialReview.questionAlignment.passed, true);
+});
+
+test('a comment gets at most one corrective rewrite after its first draft', async () => {
+  const repo = repository();
+  let calls = 0;
+  const outputs = [
+    'The battery test ran for twelve minutes, and that is a useful result.',
+    'The battery test ran for twelve minutes, and that is a useful result.',
+    'I reckon that battery test proves speed, but the phone still needs an all-day run.'
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      calls += 1;
+      return { response: outputs.shift(), usage: { neurons: 10 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment',
+    subject: 'A phone battery test lasted twelve minutes',
+    context: 'The author asks whether a short battery test proves all-day performance.',
+    sourceText: 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?',
+    compactPrompt: 'initial-discussion', maxInputChars: 2_500
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
+});
+
 test('missing usage settles the full reservation conservatively', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A proper draft, mate.' }; } }, repository: repo, clock });
