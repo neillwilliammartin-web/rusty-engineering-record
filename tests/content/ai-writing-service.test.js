@@ -979,7 +979,7 @@ test('comment drafts use an adaptive response brief and the shared full output a
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
-  assert.match(request.messages[0].content, /Choose response length and structure from the actual comment/i);
+  assert.match(request.messages[0].content, /Choose the response length and structure from the exact thread/i);
   assert.match(request.messages[0].content, /technical explanation, proper argument or story/i);
   assert.doesNotMatch(request.messages[0].content, /8–18 words|25 words|one complete, punchy sentence/i);
   assert.match(request.messages[0].content, /lecturer/);
@@ -1034,7 +1034,7 @@ test('notification replies can use multiple sentences when the subject needs a p
   });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].max_completion_tokens, 400);
-  assert.match(requests[0].messages[0].content, /complete response at the length the subject requires/i);
+  assert.match(requests[0].messages[0].content, /Choose the response length and structure from the exact thread/i);
   assert.doesNotMatch(requests[0].messages[0].content, /8–18|4–25|25 words|one complete sentence/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.text, essay);
