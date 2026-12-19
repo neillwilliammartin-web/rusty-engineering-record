@@ -4,6 +4,7 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
 import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
+import { createAiWritingProof } from '../../src/content/ai-writing-proof.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
@@ -1248,6 +1249,84 @@ test('shared 45-per-day exhaustion is identified as Rusty internal policy with i
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
+});
+
+test('an exhausted notification-only daily cap cannot starve queued joined discussions', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 15; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+
+  const notification = createJob({
+    id: 'aged-notification-at-cap', idempotencyKey: 'aged-notification-at-cap',
+    priority: 3, reason: 'reply to an older notification', kind: 'notification-reply',
+    sourceId: 'post-notification', createdAt: '2026-12-19T19:00:00.000Z',
+    scheduledAt: '2026-12-19T19:00:00.000Z',
+    payload: { text: 'A complete reply to the older notification.' }
+  });
+  const thread = createJob({
+    id: 'queued-joined-discussion', idempotencyKey: 'queued-joined-discussion',
+    priority: 2, reason: 'join a relevant discussion', kind: 'thread-participation',
+    sourceId: 'thread-1', createdAt: '2026-12-19T19:00:00.000Z',
+    scheduledAt: '2026-12-19T19:00:00.000Z',
+    payload: {
+      threadId: 'thread-1',
+      commentText: 'A specific reply that adds a useful point to this discussion.',
+      aiWriting: createAiWritingProof({
+        model: '@cf/google/gemma-4-26b-it', neurons: 12,
+        reservationId: 'thread-ai-reservation', usageVerified: true
+      }),
+      threadTitle: 'A useful discussion',
+      threadAuthorId: 'author-1',
+      threadAuthorName: 'Author One',
+      threadUrl: 'https://www.moltbook.com/post/thread-1',
+      joinedAt: now,
+      submolt: 'general',
+      budgetClass: 'ordinary-comment',
+      relevanceScore: 5
+    }
+  });
+
+  h.storage.getCommunityActionReservation = async () => null;
+  h.storage.reserveCommunityAction = async ({ idempotencyKey, actionType }) => ({
+    ok: true, reservation: { idempotencyKey, actionType, status: 'reserved' }
+  });
+  h.storage.settleCommunityAction = async () => true;
+  h.storage.markCommunityActionUncertain = async () => true;
+  h.storage.releaseCommunityAction = async () => true;
+  const communityWrites = [];
+  h.ports.communityActions = {
+    async submit(intent) {
+      communityWrites.push(intent);
+      return { accepted: true, status: 201, actionId: intent.id, remoteId: 'remote-thread-1', submittedAt: now };
+    },
+    async readback() {
+      return { available: true, visible: true, verified: true, remoteId: 'remote-thread-1' };
+    }
+  };
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+
+  const jobs = [notification, thread];
+  const result = await engine.runHeartbeat({
+    runId: 'notification-cap-does-not-starve-discussion',
+    logicalHeartbeatId: 'notification-cap-fairness-heartbeat',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(communityWrites.length, 1);
+  assert.equal(communityWrites[0].kind, 'thread-participation');
+  assert.equal(notification.state, 'queued', 'the capped notification stays queued for the next UTC day');
+  assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.committed, 15);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
