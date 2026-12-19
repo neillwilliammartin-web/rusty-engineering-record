@@ -116,6 +116,28 @@ test('a late-arriving invocation is matched by scheduled time, not mistaken for 
   assert.equal(report.checks[0].actualDatetime, event.datetime);
 });
 
+test('actual invocation time is a bounded fallback when scheduled time is absent', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const event = makeEvents(slots)[0];
+  delete event.scheduledDatetime;
+  const report = classifyScheduledEvents([event], slots);
+  assert.equal(report.ok, true);
+  assert.equal(report.checks[0].status, 'success');
+});
+
+test('consecutive successful wakes above the Free CPU allowance require urgent attention', () => {
+  const slots = getExpectedSlots(NOW, { count: 4 });
+  const events = makeEvents(slots).map(event => ({ ...event, cpuTimeUs: 437_664 }));
+  const report = classifyScheduledEvents(events, slots);
+  assert.equal(report.ok, false);
+  assert.equal(report.status, 'attention-required');
+  assert.equal(report.checks.every(check => check.status === 'success'), true);
+  assert.equal(report.consecutiveCpuOverruns, 4);
+  assert.equal(report.alerts.length, 1);
+  assert.equal(report.alerts[0].code, WATCHDOG_ERRORS.CPU_PERSISTENT_OVERRUN.code);
+  assert.equal(report.alerts[0].affectedSlots.length, 4);
+});
+
 test('a missing scheduled event gets its own plain-English error code', () => {
   const slots = getExpectedSlots(NOW, { count: 2 });
   const report = classifyScheduledEvents([makeEvents(slots)[1]], slots);
