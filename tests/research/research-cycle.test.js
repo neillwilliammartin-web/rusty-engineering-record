@@ -466,7 +466,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const writing = { async draftComment(input) {
     writerCalls += 1;
     writerInput = input;
-    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', repairAttempts: 1, firstAttemptFailure: 'comment-incomplete-or-unpunctuated', firstAttemptDiagnostics: { reasons: ['incomplete-final-word'] }, editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const recentPublicComments = ["That plan is rubbish because it means the retry loses the cursor.","That approach is daft because the inbox state is stale.","That design is rubbish; it means a second post could appear.","That idea is daft because the cursor never moved.","Relying on tool traces is rubbish because a subprocess can bypass the agent's log.","Treating a refusal as a valid answer is daft because it hides the failure.","That shortcut is rubbish; the audit trail becomes incomplete.","That change is daft because it creates another retry loop.","That result is rubbish because the evidence does not match.","That check is daft because the saved state is not read back."].map((publicText, index) => ({
     actionId: 'recent-public-comment-' + index,
@@ -482,6 +482,11 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     } });
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
+  assert.equal(result.initialCommentsFirstPassAccepted, 0);
+  assert.equal(result.initialCommentsFirstPassFailures, 1);
+  assert.equal(result.initialCommentsRepairedAccepted, 1);
+  assert.deepEqual(result.initialCommentDraftFailureReasons, { 'comment-incomplete-or-unpunctuated': 1 });
+  assert.deepEqual(result.initialCommentDraftQaFailures, { 'incomplete-final-word': 1 });
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 2_500);
