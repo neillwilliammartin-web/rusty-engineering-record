@@ -591,7 +591,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair keeps the current discussion context');
 });
 
-test('live community writer keeps first drafts and its single repair within the 64-token comment cap', async () => {
+test('live community writer keeps first drafts and its single repair within the 256-token comment allowance', async () => {
   const aiCalls = [];
   let attempt = 0;
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
@@ -613,8 +613,8 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 400);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 400);
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 256);
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 256);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -1324,7 +1324,7 @@ test('notification output-limit repair stays within the same concise token cap a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [64, 64], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256, 256], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
@@ -1459,7 +1459,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8_301);
+  assert.equal(total.committed, 7_634);
   assert.equal(total.remaining, 0);
 });
 
