@@ -2143,6 +2143,13 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
   const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
   assert.equal(firstLearning.attemptCount, 2);
   assert.equal(firstLearning.firstPass, false);
+  const firstDraftEvent = first.h.storage.heartbeatEvents.find(event =>
+    event.type === 'scheduled-post-draft-attempt');
+  assert.equal(firstDraftEvent.details.accepted, false);
+  assert.deepEqual(firstDraftEvent.details.qaReasons, errors);
+  assert.equal(firstDraftEvent.details.providerInvoked, null,
+    'the configured model must not be reported as invoked when invocation evidence is absent');
+  assert.equal(firstDraftEvent.details.providerModel, null);
 
   const resumed = createJob({
     ...original,
