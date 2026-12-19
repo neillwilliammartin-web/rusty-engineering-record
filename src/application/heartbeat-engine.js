@@ -2111,8 +2111,35 @@ export async function runHeartbeat(input, ports) {
         reason: 'shared-comment-reply-daily-limit',
         nextAttemptAt: nextMidnight(now)
       });
+      const resourceBudgetDiagnostics = {
+        scope: 'rusty-internal-daily-action-budget',
+        resourceClass: 'application-policy',
+        actionKind: job.kind,
+        reservationBucket: bucket,
+        parentBucket: 'commentReplyAttempts',
+        reservationReason: 'shared-comment-reply-daily-limit',
+        limitingBuckets: ['commentReplyAttempts'],
+        attributionStatus: 'identified',
+        actionBudget: null,
+        sharedBudget: {
+          status: 'exhausted',
+          committed: sharedBudget.committed,
+          sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
+          joinedDiscussionCommitted: sharedBudget.joinedCommitted ?? null,
+          dailyLimit: sharedBudget.limit,
+          workingLimit: sharedBudget.limit,
+          remaining: sharedBudget.remaining,
+          dayUtc: now.slice(0, 10)
+        },
+        resetAt: deferred.nextAttemptAt
+      };
       await replaceAndSave(input, ports, job, deferred);
-      return finish(input, ports, now, 'deferred', { job: deferred, reason: deferred.reason, nextAttemptAt: deferred.nextAttemptAt });
+      return finish(input, ports, now, 'deferred', {
+        job: deferred,
+        reason: deferred.reason,
+        nextAttemptAt: deferred.nextAttemptAt,
+        resourceBudgetDiagnostics
+      });
     }
   }
 
