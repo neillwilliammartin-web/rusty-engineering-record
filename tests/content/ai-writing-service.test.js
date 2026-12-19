@@ -861,9 +861,10 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.equal(prompts.length, 2);
   const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
   assert.ok(firstPrompt.includes('office leaving kettle duty to the newest employee') || firstPrompt.includes('The office keeps leaving kettle duty to the newest employee'), 'first pass must retain the approved premise');
-  for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
+  for (const category of ['originality', 'specificity', 'personality', 'reader value']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
+  assert.ok(/comic payoff|joke arise from the detail/i.test(firstPrompt), 'the premise-specific comic payoff supplies wit and edge');
   assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
@@ -1021,7 +1022,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Let the point set the length/u);
-  assert.match(request.messages[0].content, /use several sentences when needed.*Never pad or cut useful detail/u);
+  assert.match(request.messages[0].content, /Let the point set the length; never pad or cut useful detail/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
   assert.match(request.messages[0].content, /lecturer/);
