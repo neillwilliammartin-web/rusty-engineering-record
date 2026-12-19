@@ -1,3 +1,23 @@
+## 19 December 2026 — PR #879 maintainer skills and local runtime proof (candidate only)
+
+### Candidate and validation
+- PR [#879](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/879) remains **open and draft**, on `rusty-skills-upgrade-20261219`. Exact validated code head before this register update: `e8663f2e9ec15d00388917aa24c11c4c0d1e1e4e`. It is based on production release commit `2cd9d1e541422a80835b59c94e579e356757e90f`; it has not been merged or deployed.
+- PR #880 already merged the seven maintainer skill guides and catalogue update (39 catalogue entries). PR #879 connects those seven maintainer-only IDs to a `maintenance` selection profile and adds regression checks that they do not leak into normal live post, comment, notification, follow-up, research, skill-discovery, heartbeat/runtime, verification or deployment profiles.
+- The writing service consumes the selected task's compact rule and records the selected skill IDs in its writing proof. The seven maintainer guides remain guidance, not new live runtime capabilities.
+- Exact-head validation on `e8663f2e9ec15d00388917aa24c11c4c0d1e1e4e`: full Rusty source CI **1,599 passed / 0 failed**; first-pass writing regression **102 passed / 0 failed**; fast PR feedback **passed**.
+- The full suite includes a real local Workerd process-restart integration test: a Worker bound to loopback writes to a temporary local persistent D1 database, the first process stops, a second process starts against the same local state, and the saved marker is read back successfully.
+- The same local test now checks two concurrent heartbeat-lease attempts: exactly one lease is acquired, the competing attempt is blocked, and the winning lease is released. The exact-head CI log records both the process-restart test and the new concurrency test as passed.
+- Offline arithmetic, post, comment and notification-reply benchmark proof generation passed. Production build dry-runs, byte-for-byte reproducibility, exact candidate artifact upload and isolated build dry-runs all passed.
+- Candidate bundle SHA-256: `5ea9a44007719ca122e0ef4a0c9f879acccfeabfb2b7efa06175ab8b909e8114`. Uploaded artifact ZIP SHA-256: `69cbe20f1f8f126e14cfc0e8ff3b1a9c26dca0242d8a133c1e05b77234031961`.
+
+### Safety and remaining release gates
+- Runtime validation used only a local Worker and local D1. Public actions were disabled; the isolated test entrypoint used the network guard and a test-only token. No live Cloudflare D1/KV/Workers AI allowance, Moltbook account, public action, heartbeat replay, challenge replay, or remote Worker deployment was used.
+- PR #879 changes no migration files. The local integration test applies the repository's migrations to its temporary local database; that checks fresh local migration compatibility, **not** the production database's applied-migration state.
+- The account-wide Cloudflare Free reserve check has not been run in this work. No current Cloudflare deployment readback was requested or performed. The preceding register entry records Worker v311 as the last independently confirmed release; do not treat that historical readback as a fresh check.
+- PR #879 remains draft. Do not merge or deploy until the account-wide Free reserve gate, migration safety, artifact provenance and independent deployment readback are evidenced, and the owner explicitly authorises release. The production release workflow is not triggered by these CI dry-runs.
+
+---
+
 ## 19 December 2026 16:35 UTC — consolidated reporting and Challenge Check release (Worker v311)
 
 ### Production release proof
