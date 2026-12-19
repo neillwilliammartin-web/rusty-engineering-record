@@ -1196,14 +1196,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const briefBudget = compactNotificationPrompt
         ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 520 : 760)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
-          ? (repairAttempt > 0 ? 500 : 450)
+          ? (repairAttempt > 0 ? 600 : 450)
           : compactNotificationPrompt
             ? 'Fix: ' + reasons.join(', ') + '. Use “I reckon” or “I think” for a clear first-person stance. Add “but”, “however”, “yet”, “instead” or one pointed question; a practical consequence alone is not edge. A complete response at the length the subject requires, with terminal punctuation.'
           : compactDiscussionPrompt
             ? Math.min(300, Math.max(250, Math.floor((inputLimit - 1_600) * 0.16)))
             : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
-        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 60 : 400) :
+        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? (repairAttempt > 0 ? 120 : 60) : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
               repairAttempt > 0 ? 260 : 72,
@@ -1519,7 +1519,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactScheduledPostPrompt && repairAttempt > 0
           ? {
               kind: 'post',
-              instruction: safeSourceContext(compactBriefSource.instruction, 60) + ' Subject: ' + safeContext(subject, 70) + ' Source: ' + safeContext(sourceText, 90),
+              instruction: safeSourceContext(compactBriefSource.instruction, 120),
+              subject: safeSourceContext(compactBriefSource.subject, 70),
+              sourceText: safeSourceContext(compactBriefSource.sourceText, 90),
               repairInstruction: safeSourceContext(compactBriefSource.repairInstruction, 70),
               rules: [],
               writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 3, 40)
