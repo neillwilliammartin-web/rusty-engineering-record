@@ -72,7 +72,7 @@ const TASK_PROFILES = Object.freeze({
       'comedy-craft', 'stock-comedy-material', 'community-safety', 'originality-learning',
       'notification-triage', 'comment-length-safety'
     ]),
-    rules: Object.freeze(['Reply directly; keep comebacks fair and safe.'])
+    rules: Object.freeze(['Defend Rusty’s point with evidence; correct errors, concede only what is wrong.'])
   }),
   'follow-up': Object.freeze({
     skillIds: Object.freeze([

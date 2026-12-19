@@ -4,6 +4,7 @@ import {
   buildHeartbeatReport,
   createHeartbeatEvent,
   formatHeartbeatReport,
+  readLatestHeartbeatReport,
   saveHeartbeatProgress
 } from '../../src/application/heartbeat-reporting.js';
 
@@ -1312,4 +1313,42 @@ test('a visible post is not reported as verified until the green public badge is
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
   assert.equal(report.counts.postsConfirmed, 0);
+});
+
+
+test('latest heartbeat report reads one saved report without scanning its event history', async () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-latest',
+    startedAt: '2026-12-19T16:15:00.000Z',
+    updatedAt: '2026-12-19T16:16:00.000Z',
+    status: 'completed-with-holds',
+    events: []
+  });
+  let listCalls = 0;
+  let eventReads = 0;
+  const result = await readLatestHeartbeatReport({
+    async listHeartbeatReports(limit) {
+      listCalls += 1;
+      assert.equal(limit, 1);
+      return [report];
+    },
+    async listHeartbeatEvents() {
+      eventReads += 1;
+      throw new Error('latest report lookup must not scan event history');
+    }
+  });
+  assert.equal(result.report.heartbeatId, 'hb-latest');
+  assert.equal(result.text, formatHeartbeatReport(report));
+  assert.equal(listCalls, 1);
+  assert.equal(eventReads, 0);
+});
+
+test('latest heartbeat report returns null when no saved report exists', async () => {
+  const result = await readLatestHeartbeatReport({
+    async listHeartbeatReports(limit) {
+      assert.equal(limit, 1);
+      return [];
+    }
+  });
+  assert.equal(result, null);
 });

@@ -38,7 +38,7 @@ test('notification replies load direct-reply, proportionate-comeback, triage and
   for (const id of ['notification-replies', 'self-defence', 'debate-craft', 'stock-comedy-material', 'notification-triage', 'comment-length-safety', 'conversation-continuity']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Reply directly; keep comebacks fair and safe.']);
+  assert.deepEqual(selected.rules, ['Defend Rusty’s point with evidence; correct errors, concede only what is wrong.']);
 });
 
 test('follow-up replies carry conversation context without repetition', () => {
