@@ -596,8 +596,9 @@ test('scheduled telemetry labels internal notification caps separately from Clou
               dailyLimit: 15, workingLimit: 15, remaining: 0, dayUtc: '2026-12-19'
             },
             sharedBudget: {
-              status: 'available', used: 15, pending: 0, uncertain: 0, committed: 15,
-              dailyLimit: 45, workingLimit: 45, remaining: 30, dayUtc: '2026-12-19'
+              status: 'available', committed: 15, sharedLedgerCommitted: 15,
+              joinedDiscussionCommitted: 0, dailyLimit: 45, workingLimit: 45,
+              remaining: 30, dayUtc: '2026-12-19'
             },
             resetAt: '2026-12-20T00:00:00.000Z'
           }
@@ -617,6 +618,9 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].internalActionBudget.scope, 'rusty-internal-daily-action-budget');
   assert.equal(batch.stepSummaries[0].internalActionBudget.actionBudget.used, 15);
   assert.equal(batch.stepSummaries[0].internalActionBudget.actionBudget.remaining, 0);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.committed, 15);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 30);
   assert.equal(batch.stepSummaries[0].internalActionBudget.resetAt, '2026-12-20T00:00:00.000Z');
 });
