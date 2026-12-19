@@ -112,9 +112,17 @@ test('maintenance skills are available without entering live Moltbook task profi
   for (const task of [
     { kind: 'post', purpose: 'scheduled-post' },
     { kind: 'comment', purpose: 'community-comment' },
-    { kind: 'verification', purpose: 'verification' }
+    { kind: 'comment', purpose: 'notification-reply' },
+    { kind: 'comment', purpose: 'conversation-follow-up' },
+    { kind: 'recommendation', purpose: 'recommendation' },
+    { kind: 'recommendation', purpose: 'research-scout' },
+    { kind: 'recommendation', purpose: 'research-skeptic' },
+    { kind: 'verification', purpose: 'verification' },
+    { kind: 'skill-discovery', purpose: 'skill-discovery' },
+    { kind: 'runtime', purpose: 'heartbeat' },
+    { kind: 'deployment', purpose: 'release' }
   ]) {
     const selected = selectRustySkills(task);
-    for (const id of maintenance.skillIds) assert.equal(selected.skillIds.includes(id), false, id + ' leaked into live task');
+    for (const id of maintenance.skillIds) assert.equal(selected.skillIds.includes(id), false, id + ' leaked into ' + JSON.stringify(task));
   }
 });
