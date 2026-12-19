@@ -1,3 +1,26 @@
+## 19 December 2026 15:29 UTC — current operating standard after PR #869
+
+This section supersedes earlier interim snapshots below.
+
+### Live production
+- PR #869 deployed as source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`, Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`. Cron `15,45 * * * *`; Standard/Free only.
+- Gemma 4 26B remains Rusty's default writing brain. Do not silently switch models. Actual resolved provider/model must be recorded from the response.
+- Public action success requires exact public visibility and the item's green Verified badge. Never resend uncertain public writes.
+
+### Heartbeat quality and readback
+- PR #866 exposes first-pass accepted, failed and repaired totals; PR #867 exposes feed-scan coverage and scheduled-post actual model/QA/score summaries.
+- The 15:15 Profile A heartbeat completed-with-holds: 0/3 first-pass accepted/failed with one repair pass; 2 final rejects. Feed scans 2 attempted / 1 checked / 1 deferred. No public writes.
+- A `post` job was rejected with `ai-post-writing-quality-rejected`; source allows only a single versioned recovery for an older held post with no public-action intent. The exact slot is unknown; do not trigger another recovery.
+- 15:16 public readback was partial; newest comment 11:46:32 UTC was not found in its exact thread. No green Verified badge claim. Notification cursor/backlog remains NOT AVAILABLE.
+
+### CPU and resource discipline
+- Free Cron CPU allowance is 10 ms per invocation. Four consecutive recent successful wakes recorded 568–1,095.752 ms; the independent watchdog now escalates them. 15:15 is pending next monitor window.
+- PR #869 improves the offline 48-wake Node CPU profile by ~30%, but this is not direct production CPU evidence. Continue to use natural watchdog measurements.
+- One filtered two-minute Cloudflare telemetry query scanned 345,600 rows / 176.7 MB; avoid repeated broad queries. Do not run production D1 diagnostics for the 14:45 heartbeat.
+- No paid upgrade, overage, quota increase, D1 read/write or test use of live production resources.
+
+---
+
 ## 19 December 2026 15:13 UTC — current operating standard after PR #867
 
 This section supersedes earlier 02:07, 14:54 and 15:04 interim snapshots below.
