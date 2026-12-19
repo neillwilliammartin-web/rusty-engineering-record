@@ -10,7 +10,7 @@
 - **Notifications:** cursor, backlog and held-job counts for this heartbeat remain NOT AVAILABLE. Do not infer cursor advancement, acknowledge work or resend uncertain replies. No D1 query was run to obtain them.
 - **CPU risk:** four consecutive successful Cron wakes recorded 568.077–1,095.752 ms CPU against the Free 10 ms limit; the 14:45 event recorded 539 ms. PR #864 now makes the independent watchdog escalate persistent overruns. The next scheduled monitor result is still pending. This is a serious termination risk, not proof that those invocations failed. No upgrade or overage.
 - **Readback cost:** a filtered two-minute Cloudflare telemetry query scanned 345,600 rows / 176,700,891 bytes. This was not D1 usage; do not repeat broad telemetry queries routinely.
-- **Next candidate:** branch `fix-heartbeat-feed-scan-model-log-20261219` adds feed-scan coverage and scheduled-post resolved model/QA/score summaries to safe Worker logs. It is not deployed. No prompt, model, QA threshold, action, quota, D1/KV, secret, cursor or Cron change.
+- **PR #867:** [Expose feed-scan and scheduled-post telemetry in heartbeat logs](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/867) is open on branch `fix-heartbeat-feed-scan-model-log-20261219`. It adds feed-scan coverage and scheduled-post resolved model/QA/score summaries to safe Worker logs. It is not deployed; exact-head checks are pending. No prompt, model, QA threshold, action, quota, D1/KV, secret, cursor or Cron change. PR #865 was closed as superseded by PR #866 and this follow-up.
 
 ---
 
