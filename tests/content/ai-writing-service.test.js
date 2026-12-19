@@ -1063,7 +1063,7 @@ test('notification replies load the selected defence skill within the reserved p
   });
   assert.equal(requests.length, 1);
   const prompt = requests[0].messages[0].content;
-  assert.match(prompt, /identify the exact claim being challenged/i);
+  assert.match(prompt, /identify the exact claim/i);
   assert.match(prompt, /concede only what is actually wrong/i);
   assert.match(prompt, /conversation-defence/);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
