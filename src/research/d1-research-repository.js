@@ -85,25 +85,28 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            SELECT
              id,
              payload_json,
-             CAST(COALESCE(json_extract(payload_json, '$.followUpCount'), 0) AS INTEGER) AS follow_up_count,
+             CASE
+               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
+                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
+                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+               ELSE 0
+             END AS follow_up_count,
              CASE
                WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
                  THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
-               ELSE COALESCE(
-                 julianday(json_extract(payload_json, '$.lastCheckedAt')),
-                 julianday(json_extract(payload_json, '$.joinedAt')),
-                 julianday(json_extract(payload_json, '$.createdAt')),
-                 0
-               )
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
              END AS due_sort,
              CASE
                WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
                  THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
-               ELSE COALESCE(
-                 julianday(json_extract(payload_json, '$.joinedAt')),
-                 julianday(json_extract(payload_json, '$.createdAt')),
-                 0
-               )
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
              END AS last_activity_sort,
              COALESCE(
                json_extract(payload_json, '$.threadId'),
