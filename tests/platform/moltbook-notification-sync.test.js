@@ -2903,6 +2903,46 @@ test('provider rejection diagnostics are retained without storing raw provider m
 });
 
 
+
+test('thrown notification draft errors retain safe stage and code diagnostics without raw messages', async () => {
+  const repository = makeRepository();
+  const now = '2026-12-16T02:30:00.000Z';
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-pipeline-diagnostics', comment_id: 'comment-pipeline-diagnostics' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-pipeline-diagnostics',
+          content: 'What is your take on this, mate?',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-16T02:29:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      throw Object.assign(new Error('do not persist this raw pipeline message'), {
+        code: 'WORKER_PIPELINE_FAILURE',
+        stage: 'creative-context',
+        providerInvoked: false
+      });
+    }
+  });
+
+  const result = await sync.sync();
+  const job = repository.jobs.get('notification-reply:comment-pipeline-diagnostics');
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(job.state, 'held');
+  assert.equal(job.payload.draftFailureReason, 'WORKER_PIPELINE_FAILURE');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.failureStage, 'creative-context');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorName, 'Error');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorCode, 'WORKER_PIPELINE_FAILURE');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.providerInvoked, false);
+  assert.equal(Object.hasOwn(job.payload.draftFailureDiagnostics.provider, 'rawMessage'), false);
+});
+
 test('failed inbox-page cursor persistence retains the post-scan cursor for safe continuation', async () => {
   const repository = makeRepository();
   await repository.setNotificationPageCursor('saved-page-before');
