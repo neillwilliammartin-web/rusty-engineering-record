@@ -266,6 +266,57 @@ test('heartbeat report exposes unread inbox backlog, durable continuation and re
 });
 
 
+test('heartbeat report distinguishes no-reply retirement from reply acknowledgement and unknown holds', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'inbox-retirement-summary',
+      heartbeatId: 'hb-notification-retirement',
+      at: '2026-12-19T16:15:00.000Z',
+      type: 'notification-inbox-checked',
+      description: 'Rusty checked the notification inbox.',
+      details: {
+        unreadCount: 3,
+        noReplyNotificationsSeen: 2,
+        noReplyNotificationsRetired: 2,
+        notificationsRetiredByCategory: { reaction: 1, follow: 1 },
+        notificationRetirementFailures: 0,
+        unclassifiedNotificationsHeld: 1
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'retired-reaction',
+      heartbeatId: 'hb-notification-retirement',
+      at: '2026-12-19T16:15:01.000Z',
+      type: 'notification-retired',
+      description: 'A reaction was read and recorded; no reply was needed.',
+      details: { category: 'reaction', notificationId: 'reaction-1' }
+    }),
+    createHeartbeatEvent({
+      id: 'retired-follow',
+      heartbeatId: 'hb-notification-retirement',
+      at: '2026-12-19T16:15:02.000Z',
+      type: 'notification-retired',
+      description: 'A new follower was read and recorded; no reply was needed.',
+      details: { category: 'follow', notificationId: 'follow-1' }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-notification-retirement',
+    startedAt: '2026-12-19T16:15:00.000Z',
+    updatedAt: '2026-12-19T16:16:00.000Z',
+    status: 'completed',
+    events
+  });
+  assert.equal(report.counts.notificationsRetired, 2);
+  assert.deepEqual(report.counts.notificationsRetiredByCategory, { reaction: 1, follow: 1 });
+  assert.equal(report.counts.unclassifiedNotificationsHeld, 1);
+  assert.equal(report.counts.notificationRetirementFailures, 0);
+  assert.match(report.plainEnglish, /Notifications safely retired without a reply: 2/i);
+  assert.match(report.plainEnglish, /reaction: 1/i);
+  assert.match(report.plainEnglish, /follow: 1/i);
+  assert.match(report.plainEnglish, /Notifications held because their type was not recognised: 1/i);
+});
+
 test('logical heartbeat report separates each scheduled wake and its profile activity', () => {
   const events = [
     createHeartbeatEvent({
