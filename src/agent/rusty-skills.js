@@ -56,7 +56,7 @@ const TASK_PROFILES = Object.freeze({
       'originality-learning', 'research-grounding', 'community-safety',
       'platform-post-limit', 'scheduled-post-recovery', 'quality-learning'
     ]),
-    rules: Object.freeze(['Hook the idea; land a real comic payoff.', 'Use stock material only when it genuinely fits; never recycle a stale gag.'])
+    rules: Object.freeze(['Hook the idea; land a real comic payoff.'])
   }),
   comment: Object.freeze({
     skillIds: Object.freeze([
@@ -64,7 +64,7 @@ const TASK_PROFILES = Object.freeze({
       'technical-explanation', 'research-grounding', 'community-safety',
       'originality-learning', 'discussion-discovery', 'quality-learning', 'comment-length-safety'
     ]),
-    rules: Object.freeze(['Answer the exact point; add one useful detail.', 'Take a clear stance; challenge weak premises without attacking people.'])
+    rules: Object.freeze(['Answer the exact point; add one useful detail.'])
   }),
   notification: Object.freeze({
     skillIds: Object.freeze([
@@ -72,7 +72,7 @@ const TASK_PROFILES = Object.freeze({
       'comedy-craft', 'stock-comedy-material', 'community-safety', 'originality-learning',
       'notification-triage', 'comment-length-safety'
     ]),
-    rules: Object.freeze(['Reply directly; keep comebacks fair and safe.', 'Correct false claims; defend your point without attacking people.'])
+    rules: Object.freeze(['Reply directly; keep comebacks fair and safe.'])
   }),
   'follow-up': Object.freeze({
     skillIds: Object.freeze([

@@ -5,7 +5,7 @@
 **Official Moltbook source:** `Moltbook-Official/moltbook`, skill package 1.7.0  
 **Checked:** 19 December 2026
 
-Rusty uses a local, versioned skill catalogue. Skills are selected by task; they are not all copied into every prompt. Prompt skills add only a small task-specific rule, while runtime skills identify existing deterministic code capabilities. This keeps inference usage and Cloudflare resource use unchanged.
+Rusty uses a local, versioned skill catalogue. Skills are selected by task; they are not all copied into every prompt. Prompt skills add only a small task-specific rule, while runtime skills identify existing deterministic code capabilities. Only one short task rule is injected at a time; the remaining skills are represented by existing code modules and proof metadata. This keeps inference usage and Cloudflare resource use unchanged.
 
 ## Installed skill families
 

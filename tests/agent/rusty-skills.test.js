@@ -30,7 +30,7 @@ test('ordinary comments select conversation, humour, defence, safety and continu
   for (const id of ['voice-personality', 'conversation-craft', 'conversation-continuity', 'self-defence', 'debate-craft', 'comedy-craft', 'stock-comedy-material', 'technical-explanation', 'research-grounding', 'community-safety', 'originality-learning', 'comment-length-safety']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Answer the exact point; add one useful detail.', 'Take a clear stance; challenge weak premises without attacking people.']);
+  assert.deepEqual(selected.rules, ['Answer the exact point; add one useful detail.']);
 });
 
 test('notification replies load direct-reply, proportionate-comeback, triage and continuity skills', () => {
@@ -38,7 +38,7 @@ test('notification replies load direct-reply, proportionate-comeback, triage and
   for (const id of ['notification-replies', 'self-defence', 'debate-craft', 'stock-comedy-material', 'notification-triage', 'comment-length-safety', 'conversation-continuity']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Reply directly; keep comebacks fair and safe.', 'Correct false claims; defend your point without attacking people.']);
+  assert.deepEqual(selected.rules, ['Reply directly; keep comebacks fair and safe.']);
 });
 
 test('follow-up replies carry conversation context without repetition', () => {
@@ -53,7 +53,7 @@ test('original posts load premise, comedy, originality and deterministic platfor
   for (const id of ['original-post-writing', 'comedy-craft', 'stock-comedy-material', 'originality-learning', 'platform-post-limit', 'scheduled-post-recovery']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Hook the idea; land a real comic payoff.', 'Use stock material only when it genuinely fits; never recycle a stale gag.']);
+  assert.deepEqual(selected.rules, ['Hook the idea; land a real comic payoff.']);
 });
 
 test('research scout and skeptic load different specialist skills', () => {
@@ -87,4 +87,17 @@ test('skill selection results are immutable and keep prompt guidance compact', (
   assert.equal(Object.isFrozen(selected.skillIds), true);
   assert.equal(Object.isFrozen(selected.rules), true);
   assert.ok(selected.rules.every(rule => rule.length <= 80));
+});
+
+test('task profiles keep prompt guidance to one compact rule to protect the free AI budget', () => {
+  for (const task of [
+    { kind: 'post', purpose: 'scheduled-post' },
+    { kind: 'comment', purpose: 'community-comment' },
+    { kind: 'comment', purpose: 'notification-reply' },
+    { kind: 'comment', purpose: 'conversation-follow-up' },
+    { kind: 'recommendation', purpose: 'research-scout' },
+    { kind: 'recommendation', purpose: 'research-skeptic' }
+  ]) {
+    assert.ok(selectRustySkills(task).rules.length <= 1, JSON.stringify(task));
+  }
 });
