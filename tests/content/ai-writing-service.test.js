@@ -1443,7 +1443,8 @@ test('AI writer records safe completion metadata without retaining provider outp
     textReturned: true,
     textCharacters: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.'.length,
     inputTokens: null,
-    outputTokens: 14
+    outputTokens: 14,
+    providerModel: '@cf/google/gemma-4-26b-a4b-it'
   });
   assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
 });
