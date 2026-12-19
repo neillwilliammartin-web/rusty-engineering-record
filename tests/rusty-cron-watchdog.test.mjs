@@ -92,6 +92,60 @@ test('all expected live scheduled invocations pass with their real scheduled-tim
   assert.equal(report.remainingQueryBudget, 947200008);
 });
 
+test('rechecks a missing analytics row once and recovers a delayed Cloudflare wake', async () => {
+  const slots = getExpectedSlots(NOW);
+  const events = makeEvents(slots);
+  const firstReadEvents = events.filter((_event, index) => index !== 1);
+  let calls = 0;
+  const waits = [];
+  const report = await runWatchdog({
+    env: ENV,
+    now: new Date(NOW),
+    sleepImpl: async milliseconds => { waits.push(milliseconds); },
+    fetchImpl: async () => {
+      calls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => graphqlPayload(calls === 1 ? firstReadEvents : events)
+      };
+    }
+  });
+
+  assert.equal(calls, 2, 'a missing slot gets exactly one confirmation read');
+  assert.deepEqual(waits, [10_000]);
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'passed-with-warnings');
+  assert.equal(report.recheck.status, 'recovered');
+  assert.deepEqual(report.recheck.recoveredSlots, [new Date(slots[1]).toISOString()]);
+  assert.ok(report.checks.every(check => check.status === 'success'));
+  assert.ok(report.warnings.some(warning => warning.code === WATCHDOG_ERRORS.ANALYTICS_LAG_RECOVERED.code));
+  assert.equal(report.errors.some(error => error.code === WATCHDOG_ERRORS.MISSING_WAKE.code), false);
+});
+
+test('a wake absent from both analytics reads stays unconfirmed rather than being called a proven missed wake', async () => {
+  let calls = 0;
+  const report = await runWatchdog({
+    env: ENV,
+    now: new Date(NOW),
+    sleepImpl: async () => {},
+    fetchImpl: async () => {
+      calls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => graphqlPayload([])
+      };
+    }
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(report.ok, false);
+  assert.equal(report.recheck.status, 'still-missing');
+  assert.match(report.message, /not proof that Rusty failed to wake/i);
+  assert.equal(report.errors.every(error => error.code === WATCHDOG_ERRORS.MISSING_WAKE.code), true);
+});
+
 test('a single successful wake above the Free CPU allowance remains a rollover warning', () => {
   const slots = getExpectedSlots(NOW, { count: 2 });
   const events = makeEvents(slots).map((event, index) => ({ ...event, cpuTimeUs: index === 0 ? 437_664 : 8_000 }));
