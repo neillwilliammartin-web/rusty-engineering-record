@@ -66,6 +66,7 @@ test('expected slots follow the live UTC :15 and :45 schedule with a 15-minute g
 test('query uses the dedicated exact scheduled-invocation dataset and narrow filters', () => {
   const query = buildScheduledInvocationsQuery(ACCOUNT_ID, '2026-12-17T21:43:00Z', '2026-12-17T23:30:00Z').query;
   assert.match(query, /workersInvocationsScheduled/u);
+  assert.match(query, /limit: 100/u);
   assert.match(query, /scriptName: "rusty-moltbook-live"/u);
   assert.match(query, /cron: "15,45 \* \* \* \*"/u);
   assert.match(query, /environmentName: "production"/u);
@@ -264,6 +265,26 @@ test('summary makes CPU rollover visible without turning a successful wake into 
   assert.match(summary, /437\.664 ms/u);
   assert.match(summary, /Free-plan Cron allowance: 10 ms/u);
   assert.match(summary, /RST-WDG-005/u);
+});
+
+test('summary makes repeated CPU overruns an urgent alert', () => {
+  const summary = formatSummary({
+    ok: false,
+    status: 'attention-required',
+    checkedAt: new Date(NOW).toISOString(),
+    message: 'Repeated CPU overrun.',
+    checks: [],
+    warnings: [],
+    alerts: [{
+      ...WATCHDOG_ERRORS.CPU_PERSISTENT_OVERRUN,
+      consecutiveCpuOverruns: 2,
+      affectedSlots: ['2026-12-17T22:45:00.000Z', '2026-12-17T23:15:00.000Z']
+    }],
+    errors: []
+  });
+  assert.match(summary, /ATTENTION REQUIRED — REPEATED CPU OVERRUN/u);
+  assert.match(summary, /RST-WDG-006/u);
+  assert.match(summary, /Consecutive over-limit wakes: 2/u);
 });
 
 test('summary explains that a successful Cron wake does not prove internal heartbeat completion', () => {
