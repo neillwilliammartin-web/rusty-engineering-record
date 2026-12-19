@@ -93,7 +93,7 @@ test('allows different opening approaches across varied discussion topics', () =
 
 
 test('paragraph breaks are allowed and the 500-word ceiling remains enforced', () => {
-  const paragraphs = 'A useful first paragraph with a concrete point.\\n\\nA second paragraph adds the reason and practical consequence.';
+  const paragraphs = 'A useful first paragraph with a concrete point.\n\nA second paragraph adds the reason and practical consequence.';
   assert.equal(isCompleteMoltbookCommentDraft(paragraphs), true);
   const overSafetyCeiling = Array.from({ length: 501 }, () => 'word').join(' ') + '.';
   assert.equal(isCompleteMoltbookCommentDraft(overSafetyCeiling), false);
