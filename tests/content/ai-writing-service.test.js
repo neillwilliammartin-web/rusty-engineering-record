@@ -2015,7 +2015,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /natural contrast, fair challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 7\/10; every category at least one/i);
+  assert.match(prompt, /Target 7\/10 with every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
