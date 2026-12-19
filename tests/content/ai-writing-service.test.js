@@ -1034,7 +1034,7 @@ test('notification replies can use multiple sentences when the subject needs a p
   });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].max_completion_tokens, 400);
-  assert.match(requests[0].messages[0].content, /Choose the response length and structure from the exact thread/i);
+  assert.match(requests[0].messages[0].content, /complete response at the length the subject requires/i);
   assert.doesNotMatch(requests[0].messages[0].content, /8–18|4–25|25 words|one complete sentence/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.text, essay);
@@ -2015,7 +2015,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /complete response at the length the subject requires/i);
+  assert.match(prompt, /Choose the response length and structure from the exact thread/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
