@@ -34,7 +34,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
   'draft-length-out-of-range': 'Choose a complete response length proportionate to the subject; remove padding, not useful reasoning.',
   'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
-  'line-break': 'Write a single clean paragraph without line breaks.',
+  'line-break': 'Use paragraph breaks when they improve readability; keep each paragraph complete and relevant.',
   'sentence-count-out-of-range': 'Use as many complete sentences as the subject needs.',
   'too-many-words': 'Remove padding, not useful reasoning; there is no fixed word target.',
   'missing-terminal-punctuation': 'Finish with terminal punctuation.',
