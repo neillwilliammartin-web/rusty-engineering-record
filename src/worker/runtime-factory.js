@@ -158,21 +158,21 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
 // Price first drafts and repairs separately. Several repair attempts share the
 // same durable bucket as their first draft, but may use a different specialist.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
-  { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 10, maxInputChars: 4_299, maxOutputTokens: 512 },
-  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 512 },
-  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 36, maxInputChars: 1_800, maxOutputTokens: 512 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 512 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 4, maxInputChars: 3_280, maxOutputTokens: 512 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 512 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 512 },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 512 },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 512 },
+  { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 256 },
+  { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 10, maxInputChars: 4_299, maxOutputTokens: 256 },
+  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 36, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 4, maxInputChars: 3_280, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 20, maxInputChars: 2_500, maxOutputTokens: 256 },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 256 },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 30, maxInputChars: 1_800, maxOutputTokens: 256 },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
-  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 256 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 256 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 256 },
+  { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 256 },
   // One daily Rusty self-improvement debate (scout, independent skeptic, synthesis)
   // plus one owner-project recommendation; all four calls share a protected lane.
   { bucket: 'aiResearchRecommendations', modelLane: 'researchScouts', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
@@ -876,12 +876,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
   };
 
   const purposeInputLimits = Object.freeze({
-    'scheduled-post': 512_299,
-    'community-comment': 512_500,
+    'scheduled-post': 256_299,
+    'community-comment': 256_500,
     'community-comment-repair': 1_800,
-    'conversation-follow-up': 512_280,
-    'initial-discussion-comment': 512_500,
-    'notification-reply': 512_800,
+    'conversation-follow-up': 256_280,
+    'initial-discussion-comment': 256_500,
+    'notification-reply': 256_800,
     'research-recommendation': 2_048,
     'research-scout': 2_048,
     'research-skeptic': 2_048,
@@ -981,7 +981,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
           ...(input.writingBrief?.rules ?? []).slice(0, purpose.startsWith('research-') ? 8 : 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
+      maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 256 : lane === 'community-comment' ? 256 : 256),
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'community-comment-repair' ? 'community-repair' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
     });
