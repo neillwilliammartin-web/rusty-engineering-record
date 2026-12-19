@@ -368,14 +368,13 @@ function briefText(value, maxChars = 120) {
 
 function stripLegacyWritingLengthRules(value) {
   return String(value ?? '').trim()
-    .replace(/write (?:exactly )?(?:one|a single) (?:complete )?sentence/giu, 'write a complete response')
-    .replace(/(?:one|a single) complete (?:\\d+[–-]\\d+[- ]word )?sentence/giu, 'a complete response')
-    .replace(/\\b\\d+[–-]\\d+[- ]word sentence\\b/giu, 'complete response')
-    .replace(/(?:exactly )?one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
-    .replace(/(?:one|a single) (?:useful|short|full|complete) sentence/giu, 'a complete response')
-    .replace(/(?:no more than|never more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\\s*\\d+\\s*words?/giu, '')
-    .replace(/\\b(?:8[–-]18|4[–-]25)\\s*words?\\b/giu, '')
-    .replace(/(?:one|a single) sentence/giu, 'a complete response');
+    .replace(/\b(?:write\s+)?(?:exactly\s+)?(?:one|a single)\s+(?:(?:complete|useful|short|full)\s+)?(?:\d+[–-]\d+[- ]word\s+)?sentence\b/giu, 'a complete response')
+    .replace(/\b(?:one|a single)[- ]sentence[- ]only\b/giu, 'a complete response')
+    .replace(/(?:exactly )?one sentence|single-sentence only/giu, 'a complete response')
+    .replace(/(?:no more than|never more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\s*\d+\s*words?/giu, '')
+    .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '')
+    .replace(/\s{2,}/gu, ' ')
+    .trim();
 }
 
 function briefStrings(value, maxItems, maxChars) {
@@ -1238,8 +1237,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const selectedRustySkills = selectRustySkills({ kind, purpose });
+    const originalInstruction = typeof rawBrief.instruction === 'string'
+      ? stripLegacyWritingLengthRules(rawBrief.instruction)
+      : '';
+    const skillInstruction = selectedRustySkills.rules.join(' ');
     const safeRawBrief = sanitizeWritingBriefValue({
       ...rawBrief,
+      instruction: [skillInstruction, originalInstruction].filter(Boolean).join(' '),
       rules: [...selectedRustySkills.rules, ...(Array.isArray(rawBrief.rules) ? rawBrief.rules.slice(0, 1) : [])]
     });
     if (['comment', 'post'].includes(kind) && safeRawBrief && typeof safeRawBrief === 'object' && !Array.isArray(safeRawBrief)) {

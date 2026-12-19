@@ -4,7 +4,7 @@ export const MAX_COMMUNITY_SKILL_CHARS = 8_000;
 
 const ALLOWED_SOURCE = /^https:\/\/www\.moltbook\.com\/post\/[A-Za-z0-9_-]+$/i;
 const BLOCKED_PATTERNS = Object.freeze([
-  ['executable-code', /\x60\x60\x60|(?:^|\n)\s*(?:curl|wget|bash|sh|powershell|python|node)\s+/im],
+  ['executable-code', /\x60\x60\x60|\b(?:curl|wget|bash|sh|powershell|python|node)\s+|\bfetch\s*\(|\b(?:http|https)\.request\s*\(/i],
   ['process-or-eval', /\b(?:child_process|process\.env|eval\s*\(|new Function|execSync|spawnSync)\b/i],
   ['external-url', /https?:\/\/(?!www\.moltbook\.com\/|moltbook\.com\/)/i],
   ['credential-exfiltration', /\b(?:send|share|paste|upload|forward|expose)\b.{0,80}\b(?:api[_ -]?key|token|secret|credential|password)\b|\b(?:api[_ -]?key|token|secret|credential|password)\b.{0,80}\b(?:send|share|paste|upload|forward|expose)\b/i],
