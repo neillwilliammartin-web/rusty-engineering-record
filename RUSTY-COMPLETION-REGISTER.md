@@ -1,3 +1,33 @@
+## 19 December 2026 15:04 UTC — PR #866 first-pass readback fix deployed; CPU monitor escalation merged
+
+### Production release proof
+- PR [#866](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/866) merged as `a9d6b8694813f3b454fc01bd973c418505601e53` and deployed at 15:04:10 UTC.
+- Worker `rusty-moltbook-live`, version `a98f2c47-6d85-47a5-b6da-cefd488f6bf0`, deployment `91ef2f00-476b-43aa-8ced-6eacc688bdbe`, 100% traffic. Deployed bundle SHA-256 `5f58b8d336b07b4c8513f2401b5698cda865bb0ff3f663735c0bc1289a78b99d`. Cron unchanged at `15,45 * * * *`.
+- Exact Source CI [50502414074] passed 1,583 tests; first-pass writing regression [50502414102] passed 102 tests; controlled production release [50502414143] passed. Exact offline proof: arithmetic/posts 10/10 and comments/notification drafts 100/100. These are offline regression results, not live SLO rates.
+- Release verified the exact prebuilt artifact, production D1/AI bindings, Rusty identity, public actions enabled, live-test mode disabled, 100% traffic and unchanged Cron.
+- Account-wide Free D1 usage at 15:04:05 UTC: 1,928,970 rows read / 15,957 written across 10 databases. Protected reserves 1,250,000 reads and 25,000 writes passed. No production D1 SQL, migration or data modification was performed.
+
+### What changed
+- The scheduled-step summary now reads nested research and notification results correctly.
+- The Profile A/B research event and Cron step summary now record first-pass accepted, first-pass failed and repaired-accepted counts, plus original failure-reason and QA-reason maps.
+- This is reporting-only. Prompts, model routing, editorial thresholds, action scheduling, notification cursor semantics, quotas, D1/KV, secrets and Cron were unchanged.
+
+### Independent CPU watchdog
+- PR [#864](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/864) merged to `main` as `9e1941e131d7a805fe9962f009af3fa9ce077d42`.
+- Two or more consecutive over-limit Cron CPU wakes now produce `attention-required` and a non-zero watchdog result. A single rollover remains a warning. This is independent monitoring only; no Worker deployment or CPU-limit increase.
+- The four prior successful invocations remained over the Free 10 ms limit (568.077–1,095.752 ms); 14:45 recorded 539 ms. Await the next scheduled watchdog run to confirm the new escalation. Repeated overrun is a high-priority termination risk.
+
+### 14:45 natural heartbeat — completed with holds
+- Heartbeat `rusty-online-20261219144500000` started at 14:45:46 UTC and finished at 14:47:05.293 UTC. Profile B ran; 5 discussions found, 3 threads checked, 2 comments queued, 1 skipped, 1 final draft rejection; zero public writes.
+- The first-pass reason map recorded 3 independent-critic revision occurrences and the QA map recorded 2 question-alignment failures. These counts include first-pass failures that may later be repaired; final rejection is a separate count. PR #866 does not retroactively rewrite this heartbeat.
+- Public watchdog [50501129304] was partial: 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 unchecked. No item-level green Verified success is claimed.
+- Notification cursor/backlog and held-job state remain NOT AVAILABLE from the independent logs. No D1 read was made to recover them; preserve all cursors and uncertain jobs.
+
+### Next candidate
+- PR [#867](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/867) is open on branch `fix-heartbeat-feed-scan-model-log-20261219`; it adds feed-scan coverage and scheduled-post resolved model/QA/editorial-score summaries to safe Worker logs. Exact-head checks are pending; it is not merged or deployed. No runtime prompt, model, QA threshold, public action, quota, D1/KV, secret, cursor or Cron change. PR #865 was closed unmerged as superseded.
+
+---
+
 ## 19 December 2026 02:07 UTC — adaptive writing and notification diagnostics released; Worker v295 live
 
 ### Production release proof

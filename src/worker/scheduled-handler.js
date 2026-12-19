@@ -191,6 +191,24 @@ function safeCountMap(value) {
     .map(([key, count]) => [key, Math.max(0, Math.floor(Number(count) || 0))]));
 }
 
+function summariseFeedScans(value) {
+  if (!Array.isArray(value)) return null;
+  return {
+    attempted: value.length,
+    checked: value.filter(scan => scan?.status === 'checked').length,
+    unavailable: value.filter(scan => scan?.status === 'unavailable').length,
+    deferred: value.filter(scan => scan?.status === 'deferred').length
+  };
+}
+
+function safeScoreMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key, score]) => /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/u.test(key) && Number.isFinite(score))
+    .slice(0, 8)
+    .map(([key, score]) => [key, Number(score)]));
+}
+
 function isTerminalStep(result) {
   if (result?.ran !== true) return true;
   const reportStatus = result?.heartbeatReport?.status;
@@ -217,6 +235,20 @@ function summariseScheduledStep(step, index) {
   const notification = result?.notificationSync && typeof result.notificationSync === 'object'
     ? result.notificationSync : null;
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const report = step?.heartbeatReport ?? result?.heartbeatReport;
+  const reportCounts = report?.counts && typeof report.counts === 'object' && !Array.isArray(report.counts)
+    ? report.counts : {};
+  const scheduledPostModels = Array.isArray(reportCounts.scheduledPostModels)
+    ? [...new Set(reportCounts.scheduledPostModels.filter(model =>
+      typeof model === 'string' && /^@cf\/[a-z0-9._/-]{1,120}$/iu.test(model)))].slice(0, 3)
+    : [];
+  const scheduledPostQaFailures = safeCountMap(reportCounts.scheduledPostQaFailures);
+  const scheduledPostFailedCategories = safeCountMap(reportCounts.scheduledPostFailedCategories);
+  const scheduledPostEditorialScores = safeScoreMap(reportCounts.scheduledPostEditorialScores);
+  const hasScheduledPostDiagnostics = scheduledPostModels.length > 0 ||
+    Object.keys(scheduledPostQaFailures).length > 0 ||
+    Object.keys(scheduledPostFailedCategories).length > 0 ||
+    Object.keys(scheduledPostEditorialScores).length > 0;
   return {
     step: index + 1,
     status: step?.heartbeatReport?.status ?? result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
@@ -240,6 +272,7 @@ function summariseScheduledStep(step, index) {
       repairedAccepted: count(research.initialCommentsRepairedAccepted),
       failureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
       qaFailures: safeCountMap(research.initialCommentDraftQaFailures),
+      feedScans: summariseFeedScans(research.feedScans),
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
     notifications: notification ? {
@@ -248,6 +281,12 @@ function summariseScheduledStep(step, index) {
       replyJobsResumed: count(notification.replyJobsResumed),
       pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
         ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
+    } : null,
+    scheduledPost: hasScheduledPostDiagnostics ? {
+      models: scheduledPostModels,
+      qaFailures: scheduledPostQaFailures,
+      failedCategories: scheduledPostFailedCategories,
+      editorialScores: scheduledPostEditorialScores
     } : null
   };
 }
@@ -501,6 +540,7 @@ export function createScheduledHandler({
           initialCommentsRepairedAccepted: Number(research.initialCommentsRepairedAccepted ?? 0),
           initialCommentDraftFailureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
           initialCommentDraftQaFailures: safeCountMap(research.initialCommentDraftQaFailures),
+          feedScans: summariseFeedScans(research.feedScans),
           feedItemsFound: Number(research.feedItemsFound ?? 0)
         });
       }

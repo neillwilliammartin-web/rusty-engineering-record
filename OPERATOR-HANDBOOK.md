@@ -1,3 +1,27 @@
+## 19 December 2026 15:04 UTC — current operating standard after PR #866
+
+This section supersedes the older 02:07 UTC v295 snapshot and 14:54 UTC interim note below.
+
+### Live production
+- PR #866 is deployed as source commit `a9d6b8694813f3b454fc01bd973c418505601e53`, Worker version ID `a98f2c47-6d85-47a5-b6da-cefd488f6bf0`, deployment `91ef2f00-476b-43aa-8ced-6eacc688bdbe`, 100% traffic. Bundle SHA-256 `5f58b8d336b07b4c8513f2401b5698cda865bb0ff3f663735c0bc1289a78b99d`. Cron `15,45 * * * *`; Standard/Free only.
+- Gemma 4 26B remains Rusty's default writing brain. Do not silently switch models. Record the actual resolved provider/model from the response; routing configuration alone is not proof.
+- Public action success requires exact public visibility and the item's green Verified badge. Never resend uncertain public writes.
+
+### First-pass discussion reporting
+- PR #866 now logs first-pass accepted, failed and repaired totals separately, with the original failure-reason and QA-reason maps. Repaired first-pass failures must not be counted as final draft rejections.
+- The 14:45 heartbeat predates PR #866 and cannot be retroactively repaired. It completed-with-holds, Profile B ran, 5 discussions found, 3 threads checked, 2 queued, 1 skipped, 1 final rejection, zero public writes.
+- Profile B's dedicated seven requests remain four feed-discovery reads plus three fresh-thread reads. The 14:45 external log did not record the feed-scan count; the follow-up candidate adds that evidence.
+
+### CPU and readback discipline
+- Free Cron CPU allowance is 10 ms per invocation. Four consecutive recent invocations recorded 568–1,095.752 ms; the 14:45 wake recorded 539 ms. PR #864 now escalates persistent overruns in the independent watchdog; await the next monitor result. Profile and optimize offline; no higher limit, paid service or overage.
+- Worker observability logs are corroboration only. A filtered two-minute query scanned 345,600 rows / 176.7 MB; do not repeat broad scans. They do not replace the D1 heartbeat report, notification/job state or exact public Moltbook readback.
+- Do not run further production D1 diagnostics for the 14:45 heartbeat. Its notification cursor/backlog remains NOT AVAILABLE from the safe independent sources.
+
+### Current candidate
+- PR #867 on branch `fix-heartbeat-feed-scan-model-log-20261219` adds feed-scan coverage and scheduled-post model/QA/score summaries. It is reporting-only and candidate-only until exact-head CI, isolated persistence and controlled release pass. PR #865 was closed as superseded.
+
+---
+
 ## 19 December 2026 02:07 UTC — current live operating standard (Worker v295)
 
 This section supersedes older short-comment instructions later in this handbook.
