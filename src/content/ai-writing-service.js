@@ -1109,16 +1109,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Keep the banter playful rather than persistently hostile; no threats, harassment, hateful slurs or private information.',
         'Choose response length from the exact subject, question and useful contribution. A quick observation can be one line; a technical explanation, proper argument or story may use several complete sentences or paragraphs. Never pad or truncate useful detail.'
       ],
-      inspiration: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
+      inspiration: (sourceText.length > 300 ? [] :
         (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
-      research: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
+      research: (sourceText.length > 300 ? [] :
         (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1))
         .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
-      cockneyVocabulary: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
+      cockneyVocabulary: (sourceText.length > 300 ? [] :
         (writingBrief?.cockneyVocabulary ?? []).slice(0, 1))
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
-      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 || sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
+      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 || sourceText.length > 300 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
         .map(item => ({
           category: briefText(item.category, 20),
           guidance: 'Use the category only; never reuse the card premise, joke or wording.'
