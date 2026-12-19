@@ -1353,6 +1353,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             failureStage,
             pipelineErrorName,
             pipelineErrorCode,
+            pipelineErrorDetail: String(error?.message ?? '').slice(0, 160),
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
