@@ -184,6 +184,56 @@ async function persistPostDraftLearning(ports, { job, now, errors, attemptCount,
   });
 }
 
+async function recordScheduledPostDraftAttempt(ports, { input, now, job, generated, accepted, reason, qaReasons = [], editorialCategories = [] }) {
+  if (typeof ports.storage.recordHeartbeatEvent !== 'function' || !input.logicalHeartbeatId) return false;
+  const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
+    ? generated.responseDiagnostics : null;
+  const resolvedModel = generated?.model ?? generated?.aiWriting?.model ?? null;
+  const model = typeof resolvedModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(resolvedModel)
+    ? resolvedModel : null;
+  const requestedModel = typeof responseDiagnostics?.providerModel === 'string' &&
+    /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(responseDiagnostics.providerModel)
+    ? responseDiagnostics.providerModel : null;
+  const provider = typeof generated?.aiWriting?.provider === 'string' &&
+    /^[a-z0-9._-]{1,60}$/iu.test(generated.aiWriting.provider)
+    ? generated.aiWriting.provider : null;
+  const safeQaReasons = [...new Set(qaReasons.filter(value =>
+    typeof value === 'string' && Object.hasOwn(POST_DRAFT_QA_GUIDANCE, value)))].slice(0, 8);
+  const safeEditorialCategories = [...new Set(editorialCategories.filter(value =>
+    typeof value === 'string' && /^[a-z][a-zA-Z]{0,39}$/u.test(value)))].slice(0, 6);
+  await ports.storage.recordHeartbeatEvent({
+    id: input.runId + ':scheduled-post-draft:' + job.id + ':q' +
+      Math.max(1, Number(job.payload?.postDraftAttemptCount ?? 0) + 1) + ':t' +
+      Math.max(0, Number(job.payload?.postDraftTechnicalRetryCount ?? 0)),
+    heartbeatId: input.logicalHeartbeatId,
+    at: now,
+    type: 'scheduled-post-draft-attempt',
+    description: accepted
+      ? 'Rusty received a scheduled-post draft that passed local editorial checks.'
+      : 'Rusty received a scheduled-post draft that did not pass local editorial checks.',
+    details: {
+      workerRunId: input.runId,
+      wakeSlot: input.wakeSlot ?? null,
+      jobId: job.id,
+      accepted: accepted === true,
+      reason: typeof reason === 'string' ? reason.slice(0, 80) : null,
+      qaReasons: safeQaReasons,
+      editorialFailedCategories: safeEditorialCategories,
+      providerInvoked: typeof responseDiagnostics?.providerInvoked === 'boolean'
+        ? responseDiagnostics.providerInvoked : model !== null ? true : null,
+      provider,
+      providerModel: model,
+      requestedModel,
+      modelAttribution: model ? 'provider-response' : requestedModel ? 'invocation-target-only' : 'not-confirmed',
+      failureClass: typeof responseDiagnostics?.failureClass === 'string'
+        ? responseDiagnostics.failureClass.slice(0, 60) : null,
+      failureStage: typeof responseDiagnostics?.failureStage === 'string'
+        ? responseDiagnostics.failureStage.slice(0, 60) : null
+    }
+  });
+  return true;
+}
+
 function timestamp(value) {
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) throw new TypeError('valid timestamp required');
@@ -1733,58 +1783,12 @@ export async function runHeartbeat(input, ports) {
           }
         };
       }
-      // Record what the writing service actually returned. A configured default
-      // is not proof that a provider answered; absent invocation/model evidence
-      // remains explicitly unknown in the heartbeat.
-      if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
-        const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
-          ? generated.responseDiagnostics : null;
-        const qaReasons = Array.isArray(generated?.draftDiagnostics?.reasons)
-          ? [...new Set(generated.draftDiagnostics.reasons.filter(value =>
-              typeof value === 'string' && Object.hasOwn(POST_DRAFT_QA_GUIDANCE, value)))].slice(0, 8)
-          : [];
-        const editorialCategories = Array.isArray(generated?.editorialReview?.failedCategories)
-          ? [...new Set(generated.editorialReview.failedCategories.filter(value =>
-              typeof value === 'string' && /^[a-z][a-zA-Z]{0,39}$/u.test(value)))].slice(0, 6)
-          : [];
-        const resolvedModel = generated?.model ?? generated?.aiWriting?.model ?? null;
-        const model = typeof resolvedModel === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(resolvedModel)
-          ? resolvedModel : null;
-        const requestedModel = typeof responseDiagnostics?.providerModel === 'string' &&
-          /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(responseDiagnostics.providerModel)
-          ? responseDiagnostics.providerModel : null;
-        const provider = typeof generated?.aiWriting?.provider === 'string' &&
-          /^[a-z0-9._-]{1,60}$/iu.test(generated.aiWriting.provider)
-          ? generated.aiWriting.provider : null;
-        await ports.storage.recordHeartbeatEvent({
-          id: input.runId + ':scheduled-post-draft:' + job.id + ':q' +
-            Math.max(1, Number(job.payload?.postDraftAttemptCount ?? 0) + 1) + ':t' +
-            Math.max(0, Number(job.payload?.postDraftTechnicalRetryCount ?? 0)),
-          heartbeatId: input.logicalHeartbeatId,
-          at: now,
-          type: 'scheduled-post-draft-attempt',
-          description: generated?.accepted === true
-            ? 'Rusty received a scheduled-post draft from the writing service.'
-            : 'Rusty received a rejected or incomplete scheduled-post draft from the writing service.',
-          details: {
-            workerRunId: input.runId,
-            wakeSlot: input.wakeSlot ?? null,
-            jobId: job.id,
-            accepted: generated?.accepted === true,
-            reason: typeof generated?.reason === 'string' ? generated.reason.slice(0, 80) : null,
-            qaReasons,
-            editorialFailedCategories: editorialCategories,
-            providerInvoked: typeof responseDiagnostics?.providerInvoked === 'boolean'
-              ? responseDiagnostics.providerInvoked : model !== null ? true : null,
-            provider,
-            providerModel: model,
-            requestedModel,
-            modelAttribution: model ? 'provider-response' : requestedModel ? 'invocation-target-only' : 'not-confirmed',
-            failureClass: typeof responseDiagnostics?.failureClass === 'string'
-              ? responseDiagnostics.failureClass.slice(0, 60) : null,
-            failureStage: typeof responseDiagnostics?.failureStage === 'string'
-              ? responseDiagnostics.failureStage.slice(0, 60) : null
-          }
+      if (generated?.accepted !== true) {
+        await recordScheduledPostDraftAttempt(ports, {
+          input, now, job, generated, accepted: false,
+          reason: generated?.reason ?? 'ai-post-draft-not-accepted',
+          qaReasons: generated?.draftDiagnostics?.reasons ?? [],
+          editorialCategories: generated?.editorialReview?.failedCategories ?? []
         });
       }
       if (generated?.accepted !== true) {
@@ -1886,6 +1890,16 @@ export async function runHeartbeat(input, ports) {
         inspirationIds: inspirationContext.inspiration.map(item => item.id),
         researchIds: inspirationContext.research.map(item => item.id),
         responseDiagnostics: generated.responseDiagnostics ?? null
+      });
+      const finalValidationErrors = draft.status === 'held' && Array.isArray(draft.errors)
+        ? [...new Set(draft.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
+        : [];
+      await recordScheduledPostDraftAttempt(ports, {
+        input, now, job, generated,
+        accepted: draft.status !== 'held',
+        reason: draft.status === 'held' ? draft.reason : null,
+        qaReasons: finalValidationErrors,
+        editorialCategories: draft.editorialReview?.failedCategories ?? []
       });
       if (draft.status === 'held') {
         const validationErrors = Array.isArray(draft.errors)
