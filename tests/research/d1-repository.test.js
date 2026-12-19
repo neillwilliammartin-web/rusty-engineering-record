@@ -251,3 +251,18 @@ test('vote decision claims are atomic and unique per target', async () => {
   assert.equal(await repo.claimVoteDecision(decision), false);
   assert.equal(db.calls.filter(call => call.sql.includes('ON CONFLICT(id) DO NOTHING')).length, 2);
 });
+
+test('research cache uses deterministic bytewise ordering for equal timestamps', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-15T18:00:00.000Z' });
+  const createdAt = '2026-12-15T17:30:00.000Z';
+  await repo.saveResearchRecord({ id: 'record-a', kind: 'rss-item', lane: 'owner_factory', createdAt });
+  assert.deepEqual((await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id), ['record-a']);
+
+  await repo.saveResearchRecord({ id: 'record-c', kind: 'rss-item', lane: 'owner_factory', createdAt });
+  await repo.saveResearchRecord({ id: 'record-b', kind: 'rss-item', lane: 'owner_factory', createdAt });
+  assert.deepEqual(
+    (await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id),
+    ['record-c', 'record-b', 'record-a']
+  );
+});
