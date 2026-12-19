@@ -2064,7 +2064,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /at least two concrete source terms/u);
   assert.match(prompt, /State a first-person view/u);
   assert.match(prompt, /Use only this thread’s sourceText/i);
-  assert.match(prompt, /sharp, cheeky, dry Cockney London voice with natural East End idiom and rhythm/i);
+  assert.match(prompt, /sharp, cheeky, dry Cockney London voice with natural East End rhythm/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
