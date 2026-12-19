@@ -2097,8 +2097,10 @@ export async function runHeartbeat(input, ports) {
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
 
+  let sharedCommentReplyBudget = null;
   if (bucket) {
     const sharedBudget = await getSharedCommentReplyBudget(ports.storage, now);
+    sharedCommentReplyBudget = sharedBudget;
     if (!sharedBudget.ok) {
       const held = transitionJob(job, 'held', { reason: 'shared-comment-reply-budget-unavailable' });
       await replaceAndSave(input, ports, job, held);
@@ -2151,10 +2153,40 @@ export async function runHeartbeat(input, ports) {
         nextAttemptAt
       });
       await replaceAndSave(input, ports, job, updated);
+      const finite = value => Number.isFinite(value) ? value : null;
+      const resourceLimit = {
+        classification: 'rusty-internal',
+        scope: 'public-action-ledger',
+        bucket,
+        reservationReason: reserved.reason,
+        bucketUsage: {
+          bucket: decision.bucket ?? bucket,
+          dayUtc: decision.dayUtc ?? now.slice(0, 10),
+          used: finite(decision.used),
+          pending: finite(decision.pending),
+          uncertain: finite(decision.uncertain),
+          committed: finite(decision.committed),
+          dailyLimit: finite(decision.dailyLimit),
+          workingLimit: finite(decision.workingLimit),
+          remaining: finite(decision.remaining),
+          status: decision.status ?? 'unknown',
+          reason: decision.reason ?? null
+        },
+        sharedCommentReplyBudget: sharedCommentReplyBudget?.ok === true
+          ? {
+            committed: finite(sharedCommentReplyBudget.committed),
+            limit: finite(sharedCommentReplyBudget.limit),
+            remaining: finite(sharedCommentReplyBudget.remaining)
+          }
+          : { status: 'unavailable', reason: sharedCommentReplyBudget?.reason ?? 'not-read' },
+        resetAt: nextMidnight(now),
+        cloudflareQuotaStatus: 'not-assessed-by-this-internal-budget-gate'
+      };
       return finish(input, ports, now, nextState, {
         job: updated,
         reason: updated.reason,
-        nextAttemptAt
+        nextAttemptAt,
+        resourceLimit
       });
     }
     reservation = reserved.reservation;
