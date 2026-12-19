@@ -1270,9 +1270,9 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail/i);
       assert.match(firstPrompt, /at least two concrete (?:source )?terms/i);
-      assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+      assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
       assert.match(firstPrompt, /Make one useful point/i);
-      assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+      assert.match(firstPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
       assert.match(firstPrompt, /State a first-person view plus a natural contrast or pointed question/i);
     }
     const repairInput = inputs[scenario.purpose === 'initial-discussion-comment' ? 2 : 1];
@@ -1331,15 +1331,15 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /vary opening, angle and sentence shape/i);
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
   assert.match(prompt, /natural contrast/u);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /stock endings/i);
   assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
 });
@@ -1953,9 +1953,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Use Rusty: dry, cheeky Cockney with natural East End rhythm/iu);
-  assert.match(prompts[1], /thread-specific dry turn only when it fits/iu);
+  assert.match(prompts[1], /thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/iu);
   assert.match(prompts[1], /natural East End rhythm/u);
-  assert.match(prompts[1], /thread-specific dry turn only when it fits/iu);
+  assert.match(prompts[1], /thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/iu);
 });
 
 
@@ -2070,13 +2070,13 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Obey recentHistory and recentStyleGuard for style patterns only; respect the ten-comment cooldown and vary opening, angle and sentence shape/i);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /natural contrast/u);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
-  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
+  assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Let the content set the length/i);
@@ -2140,7 +2140,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /at least two concrete (?:source )?terms/u);
   assert.match(systemPrompt, /Let the content set the length/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
+  assert.match(systemPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
@@ -2284,7 +2284,7 @@ for (const historical of [
         assert.match(repairPrompt, /Use Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
       assert.match(repairPrompt, /Make one useful point and show its value/iu);
-      assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
+      assert.match(repairPrompt, /thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/iu);
       assert.match(repairPrompt, /use only this thread, never unrelated topics, RSS, research, examples or prior comments/iu);
       assert.match(repairPrompt, /No invented facts/u);
     }
@@ -2360,7 +2360,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make one useful point and show its value/iu);
-      assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
+      assert.match(repairPrompt, /thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /Use Rusty: dry, cheeky Cockney with natural East End rhythm/u);
       }
@@ -2424,7 +2424,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /Make one useful point and show its value/iu);
-    assert.match(repairPrompt, /thread-specific dry turn only when it fits/iu);
+    assert.match(repairPrompt, /thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/iu);
     assert.match(repairPrompt, /Use Rusty: dry, cheeky Cockney with natural East End rhythm/u);
     assert.match(repairPrompt, /Apply .*failed-category lessons/u);
     assert.match(repairPrompt, /recentStyleGuard/u);
