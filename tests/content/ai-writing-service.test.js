@@ -1229,6 +1229,7 @@ for (const scenario of [
     }
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10/iu);
+    assert.doesNotMatch(firstPrompt, /one useful sentence|one complete sentence|8[–-]18 words|no more than 25 words/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i
