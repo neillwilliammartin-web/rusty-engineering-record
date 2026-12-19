@@ -7,7 +7,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
   'draft-length-out-of-range': 'Stay within the character and word limits for the current writing task.',
   'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
-  'line-break': 'Write a single clean paragraph without line breaks.',
+  'line-break': 'Use paragraph breaks when they improve readability; keep each paragraph complete and relevant.',
   'too-many-words': 'Stay within the word limit for the current writing task; avoid padding.',
   'missing-terminal-punctuation': 'Finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
