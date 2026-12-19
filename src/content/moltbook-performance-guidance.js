@@ -152,13 +152,12 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const recentHistory = Array.isArray(sourceBrief.recentHistory) ? sourceBrief.recentHistory
       : Array.isArray(input.recentHistory) ? input.recentHistory : [];
     const recentStyleGuard = sourceBrief.recentStyleGuard ?? input.recentStyleGuard ?? null;
-    const sourceInstruction = typeof sourceBrief.instruction === 'string'
-      ? sourceBrief.instruction.trim()
-        .replace(/write (?:one|a single) complete sentence/giu, 'write a complete response')
-        .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
-        .replace(/(?:no more than|maximum of)\s*\d+\s*words/giu, '')
-        .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '')
-      : '';
+    const removeLegacyLengthRules = value => String(value ?? '').trim()
+      .replace(/write (?:one|a single) complete sentence/giu, 'write a complete response')
+      .replace(/exactly one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
+      .replace(/(?:no more than|maximum of)\s*\d+\s*words/giu, '')
+      .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '');
+    const sourceInstruction = removeLegacyLengthRules(sourceBrief.instruction);
     const defaultInstruction = retrying
       ? 'Repair the reply while preserving its point. Answer the last message directly; add one concrete reason, useful counterpoint or sharp question. No empty agreement. Keep Rusty dry, British and proportionately cheeky; humour is optional on serious topics.'
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
@@ -175,7 +174,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         kind: 'comment',
         voice: sourceBrief.voice ?? moltbookWritingPlaybook.voice,
         evidence: sourceBrief.evidence ?? moltbookWritingPlaybook.evidence,
-        rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
+        rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules.map(removeLegacyLengthRules).filter(Boolean) : [])],
         recentHistory,
         recentStyleGuard,
         maxWords: 500,
