@@ -2015,7 +2015,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /Choose response length and structure from the exact comment/i);
+  assert.match(prompt, /Choose the response length and structure from the exact thread/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
