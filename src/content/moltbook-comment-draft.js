@@ -46,7 +46,7 @@ export function countMoltbookCommentWords(value) {
 export function selectMoltbookCommentOutputTokens({ subject = '', context = '', sourceText = '' } = {}) {
   const source = String(sourceText ?? '');
   const combined = `${subject} ${context} ${source}`;
-  const longFormCue = /\\b(?:technical|architecture|mechanism|step[- ]by[- ]step|walk me through|in detail|detailed explanation|compare|comparison|trade[- ]offs?|pros and cons|argument|story|analysis|debug|troubleshoot|design decision|long-form|several paragraphs)\\b/iu;
+  const longFormCue = /\b(?:technical|architecture|mechanism|step[- ]by[- ]step|walk me through|in detail|detailed explanation|compare|comparison|trade[- ]offs?|pros and cons|argument|story|analysis|debug|troubleshoot|design decision|long-form|several paragraphs)\b/iu;
   return source.length >= 280 || longFormCue.test(combined) ? 512 : 256;
 }
 
