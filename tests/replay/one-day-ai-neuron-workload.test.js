@@ -371,7 +371,7 @@ const variedComments = [
 
   assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify({
-    rejected: accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }]),
+    rejected: accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics, pipeline: result.responseDiagnostics }]),
     recentWriterInputs: calls.filter(call => !call.isCritic).slice(-10).map(call => call.input?.messages?.find(message => message?.role === 'user')?.content?.slice(0, 1200))
   }));
   const criticCalls = calls.filter(call => call.isCritic);
