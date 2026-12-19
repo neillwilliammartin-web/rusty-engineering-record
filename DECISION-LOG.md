@@ -1,3 +1,16 @@
+## 2026-12-19 — Worker observability logs are corroboration, not a replacement for heartbeat records
+
+**Recorded:** 2026-12-19T14:54:17.567Z  
+**Scope:** live readback and reporting; no production state mutation.
+
+- Persisted Cloudflare Worker invocation logs may confirm the exact scheduled wake, deployed version, heartbeat ID, profile and safe summary fields when production D1 readback would consume unsafe allowance.
+- Worker logs do not replace the durable D1 heartbeat report, notification cursor/job state or exact public Moltbook visibility and green Verified badge evidence. Missing fields remain NOT AVAILABLE.
+- A filtered two-minute telemetry query scanned 345,600 rows / 176,700,891 bytes. This did not consume D1 rows, but is too expensive for routine repeated queries. Record scan cost and avoid broad/repeated telemetry reads until a cheaper indexed path is proven.
+- An empty Cloudflare Agent-trace list does not prove no Worker execution; ordinary persisted Worker invocation logs may still exist.
+- Keep the £0 / Free-plan rule. Do not upgrade CPU, incur overages, change the Cron schedule, read production D1 for this heartbeat, or resend uncertain public actions.
+
+---
+
 ## 2026-12-15 — Whole-Worker OFFLINE is D1-only; AI exhaustion is lane-level
 
 **Recorded:** 2026-12-15T18:08:44.119Z  
