@@ -803,7 +803,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   const writing = { async draftPost(input) {
     writingInput = input;
     expectedText = makePremiseAlignedPost(input);
-    return { accepted: true, text: expectedText };
+    return { accepted: true, text: expectedText, responseDiagnostics: { providerModel: '@cf/google/gemma-4-26b-a4b-it', textCharacters: expectedText.length } };
   } };
   const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
     { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: {
@@ -824,10 +824,14 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(savedDraft.status, 'ready');
   assert.equal(savedDraft.aiGenerated, true);
   assert.equal(savedDraft.text, expectedText);
+  assert.equal(savedDraft.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
+  const savedJob = h.storage.jobs.find(item => item.id === post.id);
+  assert.equal(savedJob.payload.postDraftProviderModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('Choose post length and structure from the approved idea')));
   assert.match(writingInput.writingBrief.instruction, /length and structure the approved premise deserves/u);
+  assert.match(writingInput.writingBrief.instruction, /no more than 500 characters/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /20–60|8–19-word|one sentence/u);
   assert.match(writingInput.writingBrief.instruction, /include a distinctive detail naturally/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
