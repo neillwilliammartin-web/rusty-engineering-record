@@ -248,7 +248,7 @@ function summariseResourceLimit(value) {
   const count = item => Number.isSafeInteger(item) && item >= 0 ? item : null;
   const snapshot = item => item && typeof item === 'object' ? {
     bucket: safeStepReasonCode(item.bucket),
-    dayUtc: typeof item.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(item.dayUtc) ? item.dayUtc : null,
+    dayUtc: typeof item.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(item.dayUtc) ? item.dayUtc : null,
     used: count(item.used),
     pending: count(item.pending),
     uncertain: count(item.uncertain),
