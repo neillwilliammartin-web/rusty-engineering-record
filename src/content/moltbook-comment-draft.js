@@ -80,7 +80,7 @@ export function inspectMoltbookNotificationReplyDraft(value) {
   const sentenceCount = [...text.matchAll(SENTENCE_END_PATTERN)].length;
   const finalClause = text.replace(/[.!?]["'’”)]?$/u, '').trim();
   const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase() ?? null;
-  const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
+  const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
   if (wordCount < 2) reasons.push('too-few-words');
   if (wordCount > 500) reasons.push('too-many-words');
