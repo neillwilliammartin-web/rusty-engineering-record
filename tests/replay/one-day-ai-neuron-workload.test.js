@@ -512,7 +512,7 @@ test('community work cannot consume the protected notification reserve and each 
     const subject = String(promptPayload.subject ?? '');
     const isPost = /^Post slot \d+$/u.test(subject) || /Retry the missed original post slot/i.test(systemText);
     const serializedInput = JSON.stringify(input ?? {});
-    const isNotification = promptPayload.purpose === 'notification-reply' ||
+    const isNotification = promptPayload.purpose === 'notification-reply' || /direct notification reply/i.test(systemText) ||
       /"purpose"\s*:\s*"notification-reply"/iu.test(serializedInput) ||
       /^Notification \d+$/u.test(subject) || /direct notification/i.test(subject) ||
       /notification/i.test(serializedInput) ||

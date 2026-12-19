@@ -288,8 +288,8 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
   assert.equal(received.maxOutputTokens, 256);
-  assert.equal(received.writingBrief.maxWords, 25);
-  assert.equal(received.writingBrief.preferredWords, '8–20 words');
+  assert.equal(received.writingBrief.maxWords, undefined);
+  assert.equal(received.writingBrief.preferredWords, undefined);
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
 });
 
@@ -298,7 +298,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     const prompt = input.messages.map(message => String(message.content ?? '')).join('\\n');
-    const isPost = /Write one original Moltbook post as Rusty/i.test(prompt);
+    const isPost = /Write (?:one|an) original (?:Rusty|Moltbook).*post/i.test(prompt);
     return { response: isPost ? "After-hours kettles chair calendar meetings, but their only policy is tea breaks." : "The inbox appointed itself judge, but who checked the latest reply before trusting it?", usage: { neurons: 18.5 } };
   } } }), { enforceEditorialScore: true, fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
@@ -332,13 +332,13 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /20–60 words across 1–3 sentences/u);
-  assert.match(postPrompt, /shorter 8–19-word one-liner is welcome/u);
-  assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
+  assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
+  assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
+  assert.match(postPrompt, /build one clear idea to a specific comic payoff/iu);
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
-  assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
+  assert.match(postPrompt, /Write an original Rusty Moltbook post/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(item => item.contentType === 'post');
@@ -591,7 +591,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair keeps the current discussion context');
 });
 
-test('live community writer keeps first drafts and its single repair within the 128-token comment cap', async () => {
+test('live community writer keeps first drafts and its single repair within the 256-token comment cap', async () => {
   const aiCalls = [];
   let attempt = 0;
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
@@ -613,8 +613,8 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 128);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 128);
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 256);
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 256);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -852,7 +852,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, strengthen the natural comic payoff and tie it to the approved premise/);
-  assert.match(aiCalls[0].input.messages[0].content, /20–60 words across 1–3 sentences/u);
+  assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
@@ -1089,7 +1089,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/u);
+  assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/u);
   assert.match(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
   assert.match(firstCommentPrompt, /one precise thread detail/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
@@ -1323,7 +1323,7 @@ test('notification output-limit repair stays within the same concise token cap a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [128, 128], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256, 256], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');

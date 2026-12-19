@@ -1,6 +1,6 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
-import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
+import { isCompleteMoltbookNotificationReplyDraft as isCompleteNotificationReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
@@ -1461,10 +1461,10 @@ export function createMoltbookNotificationSynchronizer({
                 ? { ...existingJob, policyUpgradeRecovery: true }
                 : existingJob;
             } else {
-              const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteShortReply(existingJob.payload?.text);
+              const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteNotificationReply(existingJob.payload?.text);
               const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
               if (replaceQueuedDraft) {
-                const held = transitionJob(existingJob, 'held', { reason: wordCount(existingJob.payload?.text) > 25 ? 'replaced-by-short-comment-draft' : 'replaced-by-incomplete-short-comment-draft' });
+                const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' });
                 await repository.updateJob(held);
                 jobId = shortV2JobId;
               } else if (retryHeldDraft) {
@@ -1481,7 +1481,7 @@ export function createMoltbookNotificationSynchronizer({
           if (!rejectedDraftRetry && jobId === shortV2JobId && typeof repository.getJob === 'function') {
             const oldShort = await repository.getJob(shortV1JobId);
             if (oldShort) {
-              const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteShortReply(oldShort.payload?.text);
+              const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteNotificationReply(oldShort.payload?.text);
               const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
               if (oldShortIsReplaceable) {
                 await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
@@ -1515,9 +1515,9 @@ export function createMoltbookNotificationSynchronizer({
                 jobId = replacement.id;
                 rejectedDraftRetry = replacement;
               } else {
-                if (['queued', 'deferred'].includes(replacement.state) && !isCompleteShortReply(replacement.payload?.text)) {
+                if (['queued', 'deferred'].includes(replacement.state) && !isCompleteNotificationReply(replacement.payload?.text)) {
                   await repository.updateJob(transitionJob(replacement, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
-                  summary.pendingWork.push(`A complete short reply to ${author} on post ${currentPostId} is still waiting.`);
+                  summary.pendingWork.push(`A complete reply to ${author} on post ${currentPostId} is still waiting.`);
                   continue;
                 }
                 if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
@@ -1612,7 +1612,7 @@ export function createMoltbookNotificationSynchronizer({
           }
           const replyText = typeof draft === 'string' ? draft : draft?.text;
           const aiWriting = draft && typeof draft === 'object' ? draft.aiWriting : null;
-          if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteShortReply(replyText)) {
+          if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteNotificationReply(replyText)) {
             const draftFailureReason = typeof draft?.reason === 'string' ? draft.reason :
               !isAiWritingProof(aiWriting) ? 'ai-writing-proof-missing' : 'reply-format-check-failed';
             const formatFailure = [

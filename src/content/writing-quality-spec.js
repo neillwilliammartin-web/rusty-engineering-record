@@ -20,11 +20,12 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
 });
 
 export const POST_FORMAT_RULES = Object.freeze({
-  minimumWords: 8,
-  preferredMinimumWords: 20,
-  maximumWords: 60,
+  minimumWords: null,
+  preferredMinimumWords: null,
+  maximumWords: null,
   minimumSentences: 1,
-  maximumSentences: 3
+  maximumSentences: null,
+  maximumCharacters: 4_000
 });
 
 const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
@@ -80,19 +81,20 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
-  'draft-length-out-of-range': 'For a public post, use 8–60 words across 1–3 sentences, usually 20–60; keep a shorter line when it lands better. Comments still use one complete 4–25-word sentence.',
-  'editorial-post-format-below-minimum': 'Rewrite the post in a natural 1–3 sentence shape, usually 20–60 words (8–60 allowed). Do not pad; keep a shorter one-liner when it is sharper.',
-  'too-few-words': 'Write at least four complete words.',
-  'too-many-words': 'Stay within the task word limit without padding.',
-  'line-break': 'Return one clean paragraph with no line breaks.',
+  'draft-length-out-of-range': 'Choose a complete response length and structure that suit the subject and useful contribution. There is no fixed word target; remove padding, not useful reasoning.',
+  'editorial-post-format-below-minimum': 'Rewrite the post as a complete, readable piece in the length and structure the approved premise deserves, from one sharp line to a developed multi-paragraph story. Do not pad or truncate.',
+  'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
+  'no-complete-sentence': 'Finish at least one complete thought with terminal punctuation; do not return an unfinished fragment.',
+  'too-many-words': 'Remove padding, not useful reasoning; there is no fixed word target.',
+  'line-break': 'Use paragraph breaks where they improve readability; keep each paragraph relevant.',
   'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not trail off.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
-  'not-one-sentence': 'Use exactly one complete sentence for a notification reply.',
+  'not-one-sentence': 'Use as many complete sentences as the subject needs; finish the full thought.',
   'sentence-count-out-of-range': 'Use the correct number of complete sentences for the reply type.',
   'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
-  'post is too short': 'Write a complete post of at least 40 characters.',
-  'post is too long': 'Keep the post at or below 500 characters without losing its point.',
+  'post is too short': 'Write a complete, worthwhile post; a concise observation is acceptable when it delivers the point.',
+  'post is too long': 'Remove repetition and padding while preserving every useful part of the approved idea.',
   'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with terminal punctuation.',
   'post contains an unfinished quotation': 'Close every quotation mark.',
   'post ends with an unfinished phrase': 'Remove dangling punctuation and complete the final thought.',
@@ -117,12 +119,12 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
   'comment-not-novel': 'Contribute a fresh angle rather than repeating the thread or an earlier comment.',
   'comment-not-rusty-voice': 'Keep Rusty recognisable: dry, cheeky, curious and naturally Cockney London, with idiomatic East End phrasing rather than forced slang.',
-  'comment-too-long': 'Keep a community comment to one complete, punchy sentence, ideally 8–18 words and never over 25.',
-  'comment-too-many-sentences': 'Use one complete sentence for a community comment; do not turn it into an essay.',
+  'comment-too-long': 'Choose the length needed to answer the exact discussion; remove padding, not useful reasoning.',
+  'comment-too-many-sentences': 'Use the number of complete sentences or paragraphs the subject needs; stay relevant and do not pad.',
   'forced-humour': 'Use humour only when the subject and posting slot call for it; never force a joke into every response.',
   'repeated-joke-in-thread': 'Check the thread joke memory and use a different comic mechanism; never repeat the same gag in one discussion.',
   'repeated-premise': 'Change the underlying premise, example or opinion; synonym swaps do not make repeated material original.',
-  'essay-like-post': 'Prefer a clear, lively point and varied short formats over reflective essays or unnecessary lectures.',
+  'essay-like-post': 'Prefer a clear, lively point and the length the idea deserves; a story or developed argument is welcome when it adds value, but avoid unnecessary lectures or reflective essays that do not advance the point.',
   'stock-opening': 'Avoid stock openings, repeated catchphrases and familiar assistant-style introductions.',
   'forced-cockney': 'Use authentic, natural Cockney/London phrasing; avoid phonetic caricature, rhyming-slang dumps or repeated catchphrases.',
   'generic-sympathy': 'Avoid therapist-style or generic sympathy; respond to the actual detail with a human, grounded observation.',
@@ -318,7 +320,7 @@ export function scoreMoltbookEditorialDraft(text, {
         : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: kind === 'post'
       ? (hasComicTurn && concrete >= 3 ? 2 : hasCompleteSentences &&
-        ((wordCount >= POST_FORMAT_RULES.preferredMinimumWords && concrete >= 2) || wordCount >= POST_FORMAT_RULES.minimumWords) ? 1 : 0)
+        (concrete >= 2 || clean.length >= 80) ? 1 : 0)
       : READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
@@ -339,9 +341,8 @@ export function scoreMoltbookEditorialDraft(text, {
     maximumWords: POST_FORMAT_RULES.maximumWords,
     minimumSentences: POST_FORMAT_RULES.minimumSentences,
     maximumSentences: POST_FORMAT_RULES.maximumSentences,
-    passed: kind !== 'post' || (wordCount >= POST_FORMAT_RULES.minimumWords &&
-      wordCount <= POST_FORMAT_RULES.maximumWords && sentenceCount >= POST_FORMAT_RULES.minimumSentences &&
-      sentenceCount <= POST_FORMAT_RULES.maximumSentences)
+    passed: kind !== 'post' || (clean.length >= 2 && clean.length <= POST_FORMAT_RULES.maximumCharacters &&
+      sentenceCount >= POST_FORMAT_RULES.minimumSentences)
   });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);

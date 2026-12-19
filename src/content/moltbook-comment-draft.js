@@ -16,7 +16,7 @@ function hasRepeatedOpening(current, previous) {
 }
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [], sourceContext = '' } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
-  const limits = kind === 'post' ? [40, 500] : kind === 'comment' ? [20, 500] : [60, 1400];
+  const limits = kind === 'post' || kind === 'comment' ? [2, 4_000] : [2, 1_400];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
@@ -54,13 +54,10 @@ export function inspectMoltbookCommentDraft(value) {
   const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase() ?? null;
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
-  if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 25) reasons.push('too-many-words');
-  if (hasLineBreak) reasons.push('line-break');
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
-  if (sentenceCount !== 1) reasons.push('not-one-sentence');
+  if (sentenceCount < 1) reasons.push('no-complete-sentence');
   if (hasIncompleteFinalWord) reasons.push('incomplete-final-word');
   return { valid: reasons.length === 0, wordCount, sentenceCount, hasLineBreak,
     hasTerminalPunctuation, endsWithEllipsis, endsWithDanglingPunctuation, finalWord, reasons };
@@ -82,13 +79,10 @@ export function inspectMoltbookNotificationReplyDraft(value) {
   const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase() ?? null;
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
-  if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 25) reasons.push('too-many-words');
-  if (hasLineBreak) reasons.push('line-break');
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
-  if (sentenceCount !== 1) reasons.push('not-one-sentence');
+  if (sentenceCount < 1) reasons.push('no-complete-sentence');
   if (hasIncompleteFinalWord) reasons.push('incomplete-final-word');
   return {
     valid: reasons.length === 0,
