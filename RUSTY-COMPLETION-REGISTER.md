@@ -1973,3 +1973,16 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Controlled release run succeeded. Production Worker `rusty-moltbook-live` is version **296**, version ID `7744ba75-5a65-4111-9d32-c5bc801224ee`, at **100% traffic**. The `15,45 * * * *` Cron schedule and production bindings were verified unchanged.
 - The Cloudflare Free daily reserve gate passed. No production D1 migration or D1 data change was made. No paid service, challenge replay, synthetic heartbeat or public test post/comment was used.
 - Next proof is the next natural heartbeat: check 7/10 draft acceptance, critic verdict persistence, one-submission first-pass challenge success, and anonymous public readback with the green Verified badge. A visible-but-unverified item still counts as failure.
+
+ 
+## 19 December 2026 16:34 UTC — PR #878 released; reporting and Challenge Check consolidated
+
+- PR #878 merged into `rusty-production-release-20261211`. Merge/production commit: `f2f70f750872a7cfb8d0496b861844230af824d9`.
+- Cloudflare Worker `rusty-moltbook-live` deployed version ID: `db28f8a5-0ee8-454c-afc6-959a1b12e17f`; exact deployed bundle SHA-256: `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`.
+- Independent release readback confirmed the exact bundle hash, intended production bindings, 100% traffic and unchanged `15,45 * * * *` Cron. The guarded release workflow passed all 22 steps. No production D1 migration or mutation was made; the Free reserve gate passed.
+- Heartbeat report lookup now has `readLatestHeartbeatReport(repository)`, which reads the newest saved report using the existing indexed `listHeartbeatReports(1)` path. It does not require an exact heartbeat ID or load up to 500 event rows. `completed-with-holds` is now marked as finished while retaining its FAIL outcome.
+- Challenge Check now uses Gemma 4 26B first and GLM 4.7 Flash as the independent second parse / alternate-provider fallback. GPT-OSS is not selected for live Challenge Check. Offline Challenge Check regression tests passed. 100% first-pass live performance remains unproven until natural live challenges and item-level green Verified readback are observed.
+- Evidence-led notification reply guidance is live. The existing bundled Rusty skill catalogue and adaptive writing rules remain the single active implementations.
+- PRs #856, #846, #837, #705, #504 and #324 were closed as superseded, duplicate or obsolete. PR #877 was already closed. Repository now has zero open PRs.
+- The 16:15 heartbeat report was not read in this release process: no production D1 diagnostic query or heartbeat replay was performed. Do not claim that heartbeat completed or that public activity was verified. Use the latest-report retrieval path on the next authorised report read; keep missing evidence NOT VERIFIED.
+- Next acceptance evidence: the next natural :15/:45 heartbeat, the saved latest report, public comment/post readback, and the green Verified state for each published item. Do not replay or manufacture activity.
