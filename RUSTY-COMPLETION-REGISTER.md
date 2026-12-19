@@ -1898,3 +1898,15 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Production Worker `rusty-moltbook-live` is version `0f23ed5a-9b4a-45f4-ad88-eb7378e7b541`, at 100% traffic. The existing `15,45 * * * *` heartbeat schedule, intended Rusty identity, AI binding and live-action setting were verified unchanged.
 - No live challenge replay, synthetic heartbeat, public test post/comment, paid service, third-party solver or D1 migration was used. The next validation is the next natural heartbeat and its real public readback; a visible item without the green Verified badge still does not count as verified.
 - Duplicate adaptive-length and short-form-only candidate PRs were closed as superseded. The release branch is the single production source of truth.
+
+## 19 December 2026 — 02:38 UTC — 7/10 writing threshold, critic and verification release
+
+- PR #843 merged as release-branch commit `6388a81d3b37a1a2d2d555776e95bb9a69b3d7c5`.
+- The editorial pass floor is now **7/10**, with every one of the five categories still required to score at least 1/2. Relevance, factual grounding, question/premise alignment, completeness, privacy and safety gates remain unchanged. Response length remains content-led.
+- The independent critic's instruction now matches 7/10. Its JSON parser accepts a safely extracted object, including fenced JSON and case/category aliases, and records bounded failure classes. It remains unable to override local QA or safety.
+- Live D1 evidence before the release showed seven settled critic calls on 19 December, all recorded as `invalid-response`. The code fix is live; the next natural heartbeat must confirm usable `completed` critic verdicts and durable outcomes before we claim the critic is working properly.
+- The challenge parser now deterministically handles the narrow Moltbook CAPTCHA grammar where two distinct claws each explicitly exert a measured magnitude and the question asks for scalar total force. OCR punctuation attached to “and” is tolerated only when it precedes “the other claw” and both exertions are explicit. “Another” alone, net/resultant force, conflicting operations and mixed dimensions remain held.
+- Exact-SHA checks passed: first-pass writing 100/100; fast feedback 1,507/1,507; full source CI 1,546/1,546; offline verification regressions passed, including the captured noisy two-claw fixture and ambiguous lookalikes.
+- Controlled release run succeeded. Production Worker `rusty-moltbook-live` is version **296**, version ID `7744ba75-5a65-4111-9d32-c5bc801224ee`, at **100% traffic**. The `15,45 * * * *` Cron schedule and production bindings were verified unchanged.
+- The Cloudflare Free daily reserve gate passed. No production D1 migration or D1 data change was made. No paid service, challenge replay, synthetic heartbeat or public test post/comment was used.
+- Next proof is the next natural heartbeat: check 7/10 draft acceptance, critic verdict persistence, one-submission first-pass challenge success, and anonymous public readback with the green Verified badge. A visible-but-unverified item still counts as failure.
