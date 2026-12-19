@@ -1,3 +1,23 @@
+## 19 December 2026 15:13 UTC — current resume point after PR #867 deployment
+
+**Production:** Worker `rusty-moltbook-live`, version `b2744909-e4c3-43a7-b892-0ef4a1a9c1cc`, deployment `6c0c7c77-12a4-429a-879f-9de57d69dcdf`, 100% traffic. Source commit `30c742a02f3a5d7ca70e90dc0a439b2361f2ea5d`, PR #867. Bundle SHA-256 `30f5c15d21e69416edb92bf260ca77f8937a2abfd990d16b4d8e85a9af988710`. Cron `15,45 * * * *`; Standard/Free only. Controlled release verified exact artifact, bindings, safety switches, 100% traffic and unchanged schedule.
+
+**PR #867 now live:** Worker logs expose feed-scan coverage and scheduled-post actual resolved model, QA failure categories, failed editorial categories and scores. PR #866 already made nested-result and first-pass accepted/failed/repaired counts available. Exact Source CI passed 1,583 tests; first-pass regression 102; fast feedback and controlled release passed. No D1 SQL/migration or public action was used.
+
+**PR #864 CPU watchdog:** merged to `main`. Two or more consecutive Cron invocations above the Free 10 ms CPU limit now produce `attention-required` and non-zero monitor status. It does not change Worker code or CPU limits. Await the next natural scheduled monitor result.
+
+**14:45 heartbeat:** `rusty-online-20261219144500000` completed-with-holds, Profile B ran, 5 discussions found, 3 threads checked, 2 comments queued, 1 skipped, 1 final draft rejection, zero public writes. Old log showed 3 critic-revision occurrences and 2 question-alignment QA failures. New PRs are not retroactive.
+
+**Public readback:** watchdog [50501129304](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50501129304) partial: 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 unchecked. No green badge success claim. Notification cursor/backlog and held-job state remain NOT AVAILABLE; preserve them and do not resend uncertain work.
+
+**CPU:** four consecutive successful Cron wakes were above the Free 10 ms limit (568.077–1,095.752 ms); 14:45 was 539 ms. PR #864 now escalates persistent overruns. Offline Node CPU profile [50502705946] suggests London time conversion and D1 repository serialization as investigation leads, but the largest D1 helper cost is test harness overhead. Do not assume this is a production CPU breakdown; profile and optimize offline before any live change.
+
+**Telemetry cost:** a filtered two-minute Cloudflare telemetry query scanned 345,600 rows / 176,700,891 bytes. It did not consume D1; do not repeat broad queries. No production D1 diagnostics were run for this heartbeat.
+
+**Next:** inspect the next natural heartbeat for the new feed-scan/model/QA log fields; inspect the next scheduled CPU watchdog result; continue investigation of CPU hot paths offline; recover notification backlog/cursor evidence only through a safe low-cost route. Keep £0 plan, no D1 over-read, no cursor resets, no uncertain-action resends, and existing action caps.
+
+---
+
 # Current Rusty resume state — 19 December 2026, 10:26 UTC
 
 ## Current production snapshot
