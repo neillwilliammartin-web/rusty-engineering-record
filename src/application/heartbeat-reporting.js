@@ -472,8 +472,11 @@ export function buildHeartbeatReport({
   // Draft rejection is a safe no-write decision, not a failed public action.
   // Keep both rejection counters visible in the report, but fail only on runtime,
   // resource, verification, or public-readback failures.
+  const deferredByDailyAiExhaustion = normalizedEvents.some(event =>
+    /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
     status === 'completed-with-holds' || status === 'held' || counts.heldItems > 0 ||
+    counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 || deferredByDailyAiExhaustion ||
     counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
