@@ -1907,7 +1907,8 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /one precise thread detail/i);
+  assert.match(inputs[1].messages[0].content, /useful consequence or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Let the content set the length/i);
