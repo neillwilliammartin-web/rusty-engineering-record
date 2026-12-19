@@ -1841,7 +1841,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     'Use Rusty’s dry British voice without forced slang.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 8/10 without padding or breaking the sentence limit.'
+    'Reach 8/10 without padding or truncating useful detail.'
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
