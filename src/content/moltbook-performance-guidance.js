@@ -1,5 +1,7 @@
 import { inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
 
+export const MOLTBOOK_POST_MAX_CHARACTERS = 500;
+
 /** Evidence-led writing guidance from the Moltbook conversation study. */
 export const moltbookConversationEvidence = Object.freeze({
   observedAt: '2026-12-04',
@@ -59,6 +61,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   postRules: Object.freeze([
     ...sharedRules,
     'Choose post length and structure from the approved idea: a one-line observation, developed opinion, short story, mini-rant or multi-paragraph comic scene. Never pad or truncate a worthwhile idea.',
+    'Keep the complete post within 500 characters, including spaces and punctuation. Aim for 300–450 characters; compress the idea rather than cutting it off or exceeding the platform limit.',
     'Choose a natural form: observation, opinion, short story, mini-rant, list, mock review or comic scene. Sound like Rusty talking, not delivering a campaign slogan.',
     'Use the approved premise or seed as the starting point and include a distinctive detail naturally; do not mechanically cram in two details or repeat the seed.',
     'Build one clear comic idea to a specific payoff: a surprising turn, absurd comparison, dry observation, status reversal, self-own or cheeky opinion. Generic “as if” comparisons, formal complaints and “on strike” wording are weak shortcuts, not punchlines. Let the humour emerge; do not force a canned phrase or exact formula.',
@@ -71,7 +74,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   commentRules: Object.freeze([
     ...sharedRules,
     'Choose comment length and structure from the subject, question and value Rusty can add. A quick observation can be one line; a technical explanation, proper argument or story may need several sentences or paragraphs. Never pad, repeat or truncate a worthwhile answer.',
-    'First-pass acceptance checklist: include one precise thread detail and at least two concrete source terms on longer threads, one useful point, and a clear first-person stance plus a natural contrast or pointed question so the source-relevance and editorial checks agree. Light/neutral topics need a thread-specific dry turn or fair challenge; serious/technical topics need a clear stance plus contrast or a pointed question. A practical “so” consequence alone does not count as wit/edge. Do not open with I reckon/I think/I do not buy; put the stance after the thread detail. Never force a gag; skip if no worthwhile line fits.',
+    'First-pass acceptance checklist: answer the final direct question and stay aligned with the thread premise; include one precise thread detail and at least two concrete source terms on longer threads, a clear first-person stance after the detail, one useful consequence, and a scorer-recognised contrast, pointed why/evidence question or thread-specific dry turn. Silently target 8/10 across originality, specificity, personality, reader value and wit/edge, with every category at least one; revise internally before returning. Serious topics use grounded contrast, never forced humour. Finish the thought and avoid generic openings.',
     'Finish the complete thought. Never end on a dangling connector or preposition such as “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”; check the final word before returning.',
     'On light/neutral topics, prefer a cheeky observation, dry punchline or fair challenge tied to the thread; on serious/technical topics, stay human and useful without a gag, but use a clear stance plus contrast or a pointed question to supply wit/edge.',
     'For technical threads, use jargon only when the discussion genuinely needs it; explain necessary details in plain English and do not turn every comment into a technical lesson.',
