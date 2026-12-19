@@ -48,6 +48,33 @@ test('exact public thread status overrides an unknown agent-list badge', async (
   assert.equal(report.verificationSummary.unknown, 0);
 });
 
+test('profile-only verified badges are not counted without exact public thread confirmation', async () => {
+  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 1 }, (_, index) => ({
+    ...FIXTURE.recentComments[0],
+    id: 'profile-only-' + index,
+    post_id: 'profile-only-post-' + index,
+    created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
+    verification_status: 'verified'
+  }));
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    const match = url.match(/\\/api\\/v1\\/posts\\/([^/]+)\\/comments/u);
+    if (match) {
+      const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
+      return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
+    }
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.verificationSummary.verified, MAX_THREAD_READBACKS_PER_RUN);
+  assert.equal(report.verificationSummary.profileOnlyVerified, 1);
+  assert.equal(report.comments.find(item => item.id === 'profile-only-10').threadReadbackStatus, 'skipped_limit');
+  assert.equal(report.status, 'partial');
+  assert.equal(report.coverage.complete, false);
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE.code));
+  assert.match(formatSummary(report), /profile-only verified \\(not counted\\)/u);
+});
+
 test('comments endpoint HTTP 429 stops before any thread reads', async () => {
   const urls = [];
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
