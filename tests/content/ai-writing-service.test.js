@@ -1227,7 +1227,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i
+      ? /Follow recentStyleGuard and failed-category lessons/i
       : /obey recentHistory and recentStyleGuard for style patterns only/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /dry Cockney voice|Cockney London voice/i);
@@ -1897,11 +1897,11 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply to this exact notification in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /comment’s distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /useful consequence or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Echo one distinctive noun and verb from the comment.*first-person view and a clear contrast or fair challenge/is);
+  assert.match(inputs[0].messages[0].content, /one useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /one exact thread detail and a new consequence, counterpoint or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /one exact thread detail, a first-person stance and a clear contrast or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Let the point set the length/i);
