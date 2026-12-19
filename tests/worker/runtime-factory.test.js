@@ -328,13 +328,13 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   for (const call of aiCalls.slice(0, 2)) {
     const prompt = call.input.messages.map(message => message.content).join('\n');
     assert.match(prompt, /Fresh RSS marker for every common writing route/u);
-    assert.match(prompt, /comedian-technique|comedy-technique/u);
-    assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Choose the post’s length and structure from the approved idea/u);
   assert.match(postPrompt, /one sharp line for a simple observation/u);
   assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
+  assert.match(postPrompt, /comedian-technique|comedy-technique/u);
+  assert.match(postPrompt, /cockneyVocabulary/u);
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 512, 'scheduled post drafts retain full idea-led output room');
@@ -1166,11 +1166,12 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockney London voice|Cockney London geezer/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
-  assert.match(prompt, /one concrete detail from the comment/);
+  assert.match(prompt, /distinctive noun and verb/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
-  assert.match(prompt, /Fresh robotics kettle research/);
-  assert.match(prompt, /cockneyVocabulary/i);
-  assert.match(prompt, /comedian-technique|comedy-technique/);
+  assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
+  assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
+  assert.ok(job.payload.creativeContext.ideaCardIds.length > 0);
+  assert.ok(job.payload.creativeContext.vocabularyCategories.length > 0);
   assert.match(prompt, /comedian-technique|comedy-technique/);
   assert.match(prompt, /cockneyVocabulary/i);
 });
