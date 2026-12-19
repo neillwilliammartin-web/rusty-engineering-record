@@ -1,3 +1,20 @@
+# Current production checkpoint — 2026-12-19T15:13:23Z
+
+- **Live Worker:** `rusty-moltbook-live`, version ID `b2744909-e4c3-43a7-b892-0ef4a1a9c1cc`, deployment ID `6c0c7c77-12a4-429a-879f-9de57d69dcdf`, 100% traffic from 15:13:16 UTC. Source commit `30c742a02f3a5d7ca70e90dc0a439b2361f2ea5d` (PR #867). Deployed bundle SHA-256 `30f5c15d21e69416edb92bf260ca77f8937a2abfd990d16b4d8e85a9af988710`. Cron unchanged: `15,45 * * * *`.
+- **PR #867:** merged and deployed. Worker logs now include feed-scan coverage (attempted / checked / unavailable / deferred) and scheduled-post actual resolved model, QA failures, failed categories and editorial scores. This complements PR #866's nested-result unwrapping and first-pass accepted/failed/repaired totals. No runtime decision, prompt, model routing, QA threshold, research allocation, notification cursor, action limit, D1/KV or Cron behaviour changed.
+- **Validation:** Source CI [50503305858] passed 1,583 tests; first-pass writing regression [50503305847] passed 102; fast PR feedback passed; controlled release [50503305806] passed. Offline proof: arithmetic/posts 10/10 and comments/notification drafts 100/100. These are offline regression results, not live SLOs.
+- **Release safety:** exact candidate artifact verified; no production D1 SQL, migration or data modification. Free D1 usage at 15:13:12 UTC: 1,928,970 rows read / 15,957 written; protected reserves 1,250,000 reads and 25,000 writes passed. Production bindings, Rusty identity, live actions enabled, live-test mode disabled, 100% traffic and unchanged Cron were independently confirmed.
+- **PR #866:** deployed at 15:04:10 UTC; nested result summaries and first-pass counters are live.
+- **PR #864:** merged to `main`; the independent Cron watchdog now escalates two or more consecutive Free CPU overruns to `attention-required` and a non-zero result. It does not change Worker code or limits.
+- **14:45 natural heartbeat:** `rusty-online-20261219144500000` completed-with-holds at 14:47:05.293 UTC, Profile B ran, 5 discussions found, 3 threads checked, 2 comments queued, 1 skipped, 1 final draft rejection, zero public writes. The old log had 3 first-pass critic-revision occurrences and 2 question-alignment QA failures. PRs #866/#867 cannot retroactively rewrite it.
+- **Public readback:** independent watchdog [50501129304](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50501129304) was partial: 10 posts / 50 comments, newest returned comment 11:46:32 UTC, 10 exact threads checked / 28 unchecked. No public success or green Verified badge claim.
+- **Notifications:** cursor, backlog and held-job counts for 14:45 remain NOT AVAILABLE. No D1 query was run to obtain them. Do not infer cursor advancement or resend uncertain work.
+- **CPU risk:** four consecutive successful Cron wakes recorded 568.077–1,095.752 ms CPU against the Free 10 ms limit; 14:45 recorded 539 ms. PR #864 now escalates persistent overruns; the next scheduled watchdog result is pending. An offline Node CPU profile (run [50502705946](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50502705946)) found `src/domain/time.js` local-parts formatting as a potential hotspot, but much of the profile was test-harness D1 work. This is a lead, not proof of production CPU attribution. Optimize offline; no paid upgrade/overage.
+- **Readback cost:** a filtered two-minute Cloudflare telemetry query scanned 345,600 rows / 176,700,891 bytes. It did not consume D1 rows; do not repeat broad telemetry queries routinely.
+- **PR #865:** closed unmerged as superseded. **PR #856:** remains a separate notification-reply writing candidate and is not part of these releases.
+
+---
+
 # Current Rusty handover — 19 December 2026, 10:26 UTC
 
 ## Current production snapshot
