@@ -9,9 +9,10 @@ import { getLondonDate } from '../domain/time.js';
 import { sortWorkByPriority } from './priority.js';
 import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
+import { MOLTBOOK_POST_BODY_MAX_CHARACTERS } from '../domain/moltbook-limits.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { EDITORIAL_SCORE_RULES, POST_FORMAT_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
+import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
@@ -1771,7 +1772,6 @@ export async function runHeartbeat(input, ports) {
               pipelineErrorName: responseDiagnostics.pipelineErrorName ?? null,
               pipelineErrorCode: responseDiagnostics.pipelineErrorCode ?? null,
               providerInvoked: responseDiagnostics.providerInvoked ?? null,
-              providerModel: responseDiagnostics.providerModel ?? null,
               responseShape: responseDiagnostics.responseShape ?? null,
               completionState: responseDiagnostics.completionState ?? null,
               finishReason: responseDiagnostics.finishReason ?? null,
@@ -1825,7 +1825,8 @@ export async function runHeartbeat(input, ports) {
         return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
       }
       draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
-        history: draftHistory, createdAt: now, maximumCharacters: POST_FORMAT_RULES.maximumCharacters,
+        history: draftHistory, createdAt: now, maximumCharacters: MOLTBOOK_POST_BODY_MAX_CHARACTERS,
+        model: generated.model ?? generated.aiWriting?.model ?? generated.responseDiagnostics?.providerModel ?? null,
         inspirationIds: inspirationContext.inspiration.map(item => item.id),
         researchIds: inspirationContext.research.map(item => item.id),
         responseDiagnostics: generated.responseDiagnostics ?? null
@@ -1866,8 +1867,6 @@ export async function runHeartbeat(input, ports) {
               payload: {
                 ...job.payload,
                 postDraftAttemptCount: repairsUsed,
-                postDraftProviderModel: draft.responseDiagnostics?.providerModel ?? null,
-                postDraftModelPurpose: 'scheduled-post',
                 postDraftQaFeedback: { errors: validationErrors }
               }
             })
@@ -1893,8 +1892,8 @@ export async function runHeartbeat(input, ports) {
       ideaTheme: postSlotName,
       ideaRepetitionScore: selected.repetitionScore,
       postDraftId: savedDraft.draftId,
-      postDraftProviderModel: draft.responseDiagnostics?.providerModel ?? null,
-      postDraftModelPurpose: 'scheduled-post',
+      postDraftModel: savedDraft.aiModel ?? null,
+      postDraftModelSource: savedDraft.aiModel ? 'workers-ai-resolved-model' : null,
       postDraftEditorialReview: draft.editorialReview && typeof draft.editorialReview === 'object' ? {
         passed: draft.editorialReview.passed === true,
         tier: ['gold', 'silver'].includes(draft.editorialReview.tier) ? draft.editorialReview.tier : null,

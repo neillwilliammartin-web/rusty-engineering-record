@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { ideaCards } from '../../src/content/idea-cards.js';
 import { buildPostDraft, validatePostDraft, selectPostDraft, createAiPostDraft, scoreCreativeRepetition } from '../../src/content/post-writer.js';
 import { createCreativeUseRecord } from '../../src/content/inspiration-context.js';
+import { POST_FORMAT_RULES } from '../../src/content/writing-quality-spec.js';
+import { inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 test('builds a finished, self-contained Rusty post from an approved idea card', () => {
@@ -96,6 +98,19 @@ test('some post patterns use a specific participation hook rather than a generic
   assert.ok(withQuestion, 'the pattern bank should offer a question-led ending');
   assert.ok(withQuestion.text.length <= 500);
   assert.equal(validatePostDraft(withQuestion).valid, true);
+});
+
+
+test('scheduled-post validation accepts drafts above the obsolete 500-character cap but respects the 4,000-character editorial ceiling', () => {
+  assert.equal(POST_FORMAT_RULES.maximumCharacters, 4_000);
+  const draft = buildPostDraft(ideaCards[0]);
+  const text = 'A'.repeat(501) + '.';
+  const validation = validatePostDraft({ ...draft, text, contentHash: createHash('sha256').update(text).digest('hex') });
+  assert.equal(validation.valid, true, JSON.stringify(validation));
+  assert.equal(inspectMoltbookWritingQuality(text, { kind: 'post' }).reasons.includes('draft-length-out-of-range'), false);
+  const overEditorialLimit = 'A'.repeat(4_001);
+  assert.equal(inspectMoltbookWritingQuality(overEditorialLimit, { kind: 'post' }).reasons.includes('draft-length-out-of-range'), true);
+  assert.equal(inspectMoltbookWritingQuality(overEditorialLimit, { kind: 'comment' }).reasons.includes('draft-length-out-of-range'), true);
 });
 
 
@@ -236,28 +251,4 @@ test('persisted creative-use records retain enough ingredients to block repeated
   const second = createAiPostDraft(card, secondBase, "Right mate, imagine a council scheme where residents pay extra for a usable footpath. The brochure promises a luxury kerbside upgrade. Would you pay for that privilege?", { createdAt: '2026-12-08T12:00:00.000Z', history: [memory] });
   assert.equal(second.status, 'held');
   assert.equal(second.reason, 'ai-post-repeats-recent-creative-pattern');
-});
-
-
-test('accepts a complete editorial post beyond the obsolete 500-character cap and enforces the 4,000-character format limit', () => {
-  const draft = buildPostDraft(ideaCards[0]);
-  const longText = ('A complete point about the approved idea, with a specific detail and a proper ending. ').repeat(9).trim();
-  const contentHash = createHash('sha256').update(longText).digest('hex');
-  const candidate = { ...draft, text: longText, contentHash };
-  assert.ok(longText.length > 500 && longText.length <= 4_000);
-  assert.equal(validatePostDraft(candidate).valid, true);
-  const tooLong = 'A'.repeat(4_001) + '.';
-  const tooLongDraft = { ...draft, text: tooLong, contentHash: createHash('sha256').update(tooLong).digest('hex') };
-  assert.ok(validatePostDraft(tooLongDraft).errors.includes('post is too long'));
-});
-
-test('AI post draft preserves the exact provider model in its response diagnostics', () => {
-  const card = ideaCards[0];
-  const base = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-model-proof' });
-  const draft = createAiPostDraft(card, base, makePremiseAlignedPost(card), {
-    createdAt: '2026-12-08T03:00:00.000Z',
-    responseDiagnostics: { providerModel: '@cf/google/gemma-4-26b-a4b-it' }
-  });
-  assert.equal(draft.status, 'ready');
-  assert.equal(draft.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
 });

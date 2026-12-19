@@ -1,7 +1,7 @@
 const STATUS_TEXT = Object.freeze({
   'in-progress': 'Rusty is still working. This heartbeat is not finished yet.',
   completed: 'Rusty finished this heartbeat.',
-  'completed-with-holds': 'Rusty finished the available work, but held work remains. This heartbeat is a FAIL, not a PASS.',
+  'completed-with-holds': 'Rusty finished the available work, but one or more items are on hold and still need checking.',
   paused: 'This heartbeat step is held for checking; Rusty remains online.',
   held: 'Rusty stopped this heartbeat safely because something needs checking.',
   failed: 'This heartbeat failed. Do not treat it as successful.',
@@ -395,6 +395,12 @@ export function buildHeartbeatReport({
     (!requiresPublicVerification(event) || verificationConfirmed(event));
   const notVerified = (event) => attempted(event) && !definitivelyNotVisible(event) &&
     !verificationConfirmed(event);
+  const researchProfileEvents = normalizedEvents.filter(event =>
+    ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
+  const sumResearchProfileDetail = key => researchProfileEvents.reduce((total, event) => {
+    const value = Number(event.details?.[key] ?? event.details?.summary?.[key] ?? 0);
+    return total + (Number.isFinite(value) && value > 0 ? value : 0);
+  }, 0);
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
@@ -439,11 +445,10 @@ export function buildHeartbeatReport({
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
     notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected/iu.test(event.description ?? '')),
-    initialCommentsDraftFailures: normalizedEvents.reduce((total, event) => {
-      if (!['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) return total;
-      const value = Number(event.details?.initialCommentsDraftFailures ?? event.details?.summary?.initialCommentsDraftFailures ?? 0);
-      return total + (Number.isFinite(value) && value > 0 ? value : 0);
-    }, 0),
+    initialCommentsDraftFailures: sumResearchProfileDetail('initialCommentsDraftFailures'),
+    initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted'),
+    initialCommentsFirstPassFailures: sumResearchProfileDetail('initialCommentsFirstPassFailures'),
+    initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted'),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
     notificationWarnings: Math.max(
@@ -460,6 +465,9 @@ export function buildHeartbeatReport({
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
+  const firstPassAttempts = counts.initialCommentsFirstPassAccepted + counts.initialCommentsFirstPassFailures;
+  counts.initialCommentsFirstPassAcceptancePercent = firstPassAttempts > 0
+    ? Math.round((counts.initialCommentsFirstPassAccepted / firstPassAttempts) * 1000) / 10 : null;
   const descriptions = normalizedEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.description);
@@ -469,7 +477,10 @@ export function buildHeartbeatReport({
   if (counts.initialCommentsDraftFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsDraftFailures} initial discussion comment draft(s) were rejected and not published.`);
   }
-  if (counts.heldItems > 0 || status === 'completed-with-holds' || status === 'held' || status === 'paused') {
+  if (counts.initialCommentsFirstPassFailures > 0) {
+    cleanProblems.push(`${counts.initialCommentsFirstPassFailures} of ${firstPassAttempts} initial discussion draft(s) needed a repair or failed on the first pass; ${counts.initialCommentsRepairedAccepted} were accepted after repair.`);
+  }
+  if (counts.heldItems > 0) {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
@@ -483,14 +494,13 @@ export function buildHeartbeatReport({
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
-  // Rejected due drafts are unfinished work, even though no public write occurred.
-  // Keep draft failures distinct from attempted actions and public verification results.
+  // Draft rejection is a safe no-write decision, not a failed public action.
+  // Held work is different: a held heartbeat or held item must never be reported PASS.
   const deferredByDailyAiExhaustion = normalizedEvents.some(event =>
     /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
     status === 'completed-with-holds' || status === 'held' || status === 'paused' || counts.heldItems > 0 ||
-    counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 || deferredByDailyAiExhaustion ||
-    counts.errors > 0 ||
+    counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 || deferredByDailyAiExhaustion || counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
     counts.verificationChallengeFailures > 0;
@@ -544,8 +554,7 @@ export function buildHeartbeatReport({
         pendingWork: event.details?.pendingWork ?? 0,
         warnings: event.details?.warnings ?? 0
       })),
-    researchProfiles: normalizedEvents
-      .filter((event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type))
+    researchProfiles: researchProfileEvents
       .map((event) => {
         const summary = event.details?.summary && typeof event.details.summary === 'object' &&
           !Array.isArray(event.details.summary) ? event.details.summary : {};
@@ -561,6 +570,9 @@ export function buildHeartbeatReport({
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
           initialCommentsDraftFailures: event.details?.initialCommentsDraftFailures ?? summary.initialCommentsDraftFailures ?? 0,
+          initialCommentsFirstPassAccepted: event.details?.initialCommentsFirstPassAccepted ?? summary.initialCommentsFirstPassAccepted ?? 0,
+          initialCommentsFirstPassFailures: event.details?.initialCommentsFirstPassFailures ?? summary.initialCommentsFirstPassFailures ?? 0,
+          initialCommentsRepairedAccepted: event.details?.initialCommentsRepairedAccepted ?? summary.initialCommentsRepairedAccepted ?? 0,
           followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
           followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
           followPlanning: (event.details?.followPlanning ?? summary.followPlanning) &&

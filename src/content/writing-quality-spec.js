@@ -1,3 +1,5 @@
+import { MOLTBOOK_POST_BODY_MAX_CHARACTERS } from '../domain/moltbook-limits.js';
+
 /**
  * Rusty's recovered editorial standard.
  *
@@ -25,7 +27,7 @@ export const POST_FORMAT_RULES = Object.freeze({
   maximumWords: null,
   minimumSentences: 1,
   maximumSentences: null,
-  maximumCharacters: 4_000
+  maximumCharacters: MOLTBOOK_POST_BODY_MAX_CHARACTERS
 });
 
 const EDITORIAL_CATEGORY_SLUGS = Object.freeze({

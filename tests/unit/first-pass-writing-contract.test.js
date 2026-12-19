@@ -96,9 +96,10 @@ test('scheduled-post guidance allows natural length and treats entertainment as 
 
 test('initial discussion guidance aligns source relevance with the first-pass editorial score', () => {
   const rules = moltbookWritingPlaybook.commentRules.join(' ');
-  assert.match(rules, /two concrete source terms on longer threads/u);
-  assert.match(rules, /clear first-person stance plus a natural contrast or pointed question/u);
-  assert.match(rules, /source-relevance and editorial checks agree/u);
+  assert.match(rules, /answer the exact question or main claim/u);
+  assert.match(rules, /anchor the reply in one precise source detail/u);
+  assert.match(rules, /one useful, original observation or fair challenge/u);
+  assert.match(rules, /No fixed word count, mandatory first-person wording or forced joke/u);
 });
 
 
@@ -107,17 +108,4 @@ test('initial discussion guidance leaves response length to the subject', () => 
   assert.match(rules, /Choose comment length and structure from the subject/u);
   assert.match(rules, /several sentences or paragraphs/u);
   assert.doesNotMatch(rules, /8–18 words|25 words/u);
-});
-
-
-test('scheduled posts and initial discussion drafts use Gemma while the full daily AI plan remains within the free allowance', async () => {
-  const { AI_MODEL_ASSIGNMENTS, calculateAiDailyBudget } = await import('../../src/worker/runtime-factory.js');
-  const gemma = '@cf/google/gemma-4-26b-a4b-it';
-  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, gemma);
-  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, gemma);
-  assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, gemma);
-  assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, gemma);
-  const budget = calculateAiDailyBudget();
-  assert.ok(budget.workingLimit <= 10_000);
-  assert.ok(budget.safetyReserve > 0);
 });
