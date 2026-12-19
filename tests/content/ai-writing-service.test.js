@@ -1021,7 +1021,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Choose the length and structure the subject needs/u);
-  assert.match(request.messages[0].content, /technical explanation, proper argument or story may need several complete sentences or paragraphs/u);
+  assert.match(request.messages[0].content, /several complete sentences or paragraphs for a technical explanation, proper argument or story/u);
   assert.match(request.messages[0].content, /Choose the length and structure the subject needs/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
@@ -1247,7 +1247,7 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /Use only this thread’s sourceText/i);
       assert.match(firstPrompt, /Include one precise thread detail/i);
-      assert.match(firstPrompt, /at least two concrete terms from sourceText/i);
+      assert.match(firstPrompt, /at least two concrete source terms/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1268,7 +1268,7 @@ for (const scenario of [
       : /Follow recentStyleGuard; avoid blocked terms, frames, openings and inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Include one precise thread detail/i);
-      assert.match(firstPrompt, /at least two concrete terms from sourceText/i);
+      assert.match(firstPrompt, /at least two concrete source terms/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /Make one useful point/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
