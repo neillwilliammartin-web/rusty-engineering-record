@@ -1,3 +1,35 @@
+## 19 December 2026 16:35 UTC — consolidated reporting and Challenge Check release (Worker v311)
+
+### Production release proof
+- PR [#878](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/878) merged to `rusty-production-release-20261211` as `f2f70f750872a7cfb8d0496b861844230af824d9`.
+- Controlled release run [50511703392](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50511703392) passed all 20 guarded release steps. Exact merged-commit Source CI [50511703345](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50511703345) passed **1,597/1,597 tests**; first-pass writing regression [50511703395](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50511703395) passed.
+- Exact-SHA offline proof: arithmetic challenges 10/10, original-post cases 10/10, comment drafts 100/100 and notification-reply drafts 100/100. Zero Cloudflare resource use, Workers AI calls, public Moltbook writes, heartbeat replays or challenge replays in validation.
+- Cloudflare independently confirms Worker `rusty-moltbook-live` **v311**, version `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, deployment `898316f6-1fdf-4678-9019-14e301a6288d`, **100% traffic**. Deployed `index.js` SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`; the release workflow verified the exact approved artifact hash.
+- Production D1 and AI bindings, Rusty identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, `RUSTY_LIVE_TEST_MODE=false`, and Cron `15,45 * * * *` independently read back correctly. No D1 migration or data change; migration 0006 remains separately applied and excluded from the Worker bundle.
+- Account-wide Free D1 usage at 16:34:42 UTC: **2,122,277 rows read / 17,370 rows written** across 10 databases. Protected reserves of **1,250,000 reads / 25,000 writes** passed. The release made no production D1 SQL queries, row reads, writes or migrations. No paid service, upgrade or overage.
+
+### What changed
+- Added `readLatestHeartbeatReport(repository)`: it uses the existing `listHeartbeatReports(1)` lookup and formats the latest saved report without scanning up to 500 event rows.
+- A final `completed-with-holds` heartbeat is now correctly marked as **finished execution with a FAIL outcome**, not mistaken for an unfinished heartbeat. The scheduled batch log includes the explicit `finished` flag.
+- Challenge Check now uses **Gemma 4 26B first**, with **GLM 4.7 Flash** as the independent second parse and alternate-provider fallback. The daily budget lanes and compatibility alias match this model order. GPT-OSS is no longer selected for live Challenge Check work.
+- Notification replies now defend Rusty's point with evidence, correct errors and concede only what is wrong.
+- Corrected 16 December heartbeat reports from the retired documentation PR are preserved under `docs/archive/heartbeat-reports/`.
+
+### Reporting truth and remaining live acceptance
+- The Worker has always saved heartbeat reports in D1; the existing repository already had a latest-report list method. The previous chat/Notion delivery routine had stopped retrieving and archiving them. The new helper makes the safe one-row latest-report path explicit.
+- Notion remains a **manual dated archive**, not an automatic sync. A missing Notion page does not prove a D1 report was not saved.
+- The **16:15 heartbeat report remains NOT AVAILABLE** as a complete saved report. Cloudflare telemetry showed a scheduled invocation in that window, but did not establish the full heartbeat result, actions, notifications or Challenge Check outcome. Do not call it a pass or fail.
+- The first natural heartbeat after v311 is the 16:45 slot. Check its saved report, comments, notifications and exact public readback. A public item only counts as success when it is visible on its exact thread and has the green **Verified** badge.
+- The 100% first-time Challenge Check target is not yet proven live. It requires natural live challenges; offline fixture success is not a live pass rate. Keep the CPU watchdog and actual comment activity under observation; this release did not establish a new live CPU or public-activity result.
+
+### Candidate and branch cleanup
+- PR #878 is merged and deployed. PR #877 was closed as the superseded draft.
+- PRs #856, #846, #837, #705, #504 and #324 are closed with reasons. The two historical reports from #504 are archived above; #705's evidence is already in the current completion register and operations manual.
+- **Open PR count: zero.** Closed feature branches remain as historical GitHub refs; no active or unmerged release candidate remains.
+- £0 / Cloudflare Free only. No production test activity, challenge replay, heartbeat replay, public retry, cursor reset or private-message work.
+
+---
+
 ## 19 December 2026 16:01 UTC — current completion checkpoint
 
 - **Live Worker:** PR #869 remains deployed at 100% traffic: Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, source `acc6ce2da5b4387ca4370ed5fd84547e7a682834`; Cron remains `15,45 * * * *`. No deployment was made during this investigation.
