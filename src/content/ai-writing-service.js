@@ -297,6 +297,15 @@ function briefText(value, maxChars = 120) {
   return typeof value === 'string' ? value.trim().slice(0, maxChars) : '';
 }
 
+function stripLegacyWritingLengthRules(value) {
+  return String(value ?? '').trim()
+    .replace(/write (?:exactly )?(?:one|a single) (?:complete )?sentence/giu, 'write a complete response')
+    .replace(/(?:exactly )?one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
+    .replace(/(?:no more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\\s*\\d+\\s*words?/giu, '')
+    .replace(/\\b(?:8[–-]18|4[–-]25)\\s*words?\\b/giu, '')
+    .replace(/(?:one|a single) sentence/giu, 'a complete response');
+}
+
 function briefStrings(value, maxItems, maxChars) {
   if (!Array.isArray(value)) return [];
   return value.filter(item => typeof item === 'string' && item.trim())
@@ -1132,15 +1141,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Write a complete notification reply at the length and structure the exchange needs. Use multiple sentences or paragraphs when useful; finish every thought and do not pad or truncate.'
         : ''
     };
-    const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
-      : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
-        ? rawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)).filter(Boolean)
+    const safeRawBrief = sanitizeWritingBriefValue(rawBrief);
+    if (['comment', 'post'].includes(kind) && safeRawBrief && typeof safeRawBrief === 'object' && !Array.isArray(safeRawBrief)) {
+      if (typeof safeRawBrief.instruction === 'string') safeRawBrief.instruction = stripLegacyWritingLengthRules(safeRawBrief.instruction);
+      if (Array.isArray(safeRawBrief.rules)) safeRawBrief.rules = safeRawBrief.rules.map(stripLegacyWritingLengthRules).filter(Boolean);
+      if (Array.isArray(safeRawBrief.writingFeedbackRules)) safeRawBrief.writingFeedbackRules = safeRawBrief.writingFeedbackRules.map(stripLegacyWritingLengthRules).filter(Boolean);
+    }
+    const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(safeRawBrief.writingFeedbackRules)
+      ? safeRawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
+      : compactNotificationPrompt && Array.isArray(safeRawBrief.writingFeedbackRules)
+        ? safeRawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 80)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
       : [];
-    let brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, {
+    let brief = compactWritingBrief(safeRawBrief, kind, {
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt, inputLimit
     });
     if (compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt) {
