@@ -328,11 +328,11 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   for (const call of aiCalls.slice(0, 2)) {
     const prompt = call.input.messages.map(message => message.content).join('\n');
     assert.match(prompt, /Fresh RSS marker for every common writing route/u);
-    assert.match(prompt, /comedian-technique|comedy-technique/u);
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Choose the post’s length and structure from the approved idea/u);
+  assert.match(postPrompt, /comedian-technique|comedy-technique/u);
   assert.match(postPrompt, /one sharp line for a simple observation/u);
   assert.match(postPrompt, /Build one clear idea to a specific comic payoff/u);
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
@@ -1092,7 +1092,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.match(firstCommentPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/u);
   assert.match(firstCommentPrompt, /Include one precise thread detail/u);
   assert.match(firstCommentPrompt, /at least two concrete source terms from this thread’s sourceText/u);
-  assert.match(firstCommentPrompt, /State a clear first-person view.*natural contrast/u);
+  assert.match(firstCommentPrompt, /State a first-person view plus a natural contrast/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
@@ -1109,7 +1109,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
 });
 
 
-test('notification reply writing uses the shared current research and Rusty creative context', async () => {
+test('notification reply keeps shared creative context in its job record and keeps the prompt focused on the exact comment', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
   const runtime = createTestRuntime(env({
@@ -1163,16 +1163,15 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
-  assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockney London voice|Cockney London geezer/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
-  assert.match(prompt, /distinctive noun and verb, plus a useful consequence/);
+  assert.match(prompt, /distinctive noun and verb/);
+  assert.match(prompt, /a useful consequence, contrast or pointed question/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
   assert.ok(job.payload.creativeContext.ideaCardIds.length > 0);
   assert.ok(job.payload.creativeContext.vocabularyCategories.length > 0);
-  assert.match(prompt, /comedian-technique|comedy-technique/);
   assert.match(prompt, /cockneyVocabulary/i);
 });
 
