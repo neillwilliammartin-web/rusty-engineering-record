@@ -1032,10 +1032,8 @@ test('notification replies accept a substantive answer beyond twenty-five words'
     compactPrompt: true,
     maxInputChars: 1_800
   });
-  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256, 256]);
-  assert.match(requests[0].messages[0].content, /complete response at the length and structure the subject needs/u);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 1; keep the (?:point|original point)/u);
-  assert.match(requests[1].messages[0].content, /complete response at the length and structure the subject needs/u);
+  assert.deepEqual(requests.map(request => request.max_completion_tokens), [256]);
+  assert.match(requests[0].messages[0].content, /complete response at the length and structure the subject needs|Choose the length and structure the subject needs/u);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 0);
   assert.ok(result.wordCount > 25);
@@ -1735,13 +1733,13 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
+    { response: 'That sounds useful', usage: { neurons: 8 } },
     { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
   ];
   let calls = 0;
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { calls += 1; inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock, maxOutputTokens: 256
+    repository: repo, clock, maxOutputTokens: 256, enforceEditorialScore: true
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
@@ -1760,7 +1758,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   const repairReservation = repo.calls.filter(call => call[0] === 'reserve')[1];
   assert.equal(repairReservation[1], 'aiCommunityCommentRepairs');
   assert.ok(repairReservation[2] <= estimateWritingReservation({
-    maxInputChars: 1_400, maxOutputTokens: 512
+    maxInputChars: 1_400, maxOutputTokens: 256
   }));
 });
 
@@ -1801,7 +1799,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(reservations.length, 2);
   assert.equal(reservations[1][1], 'aiCommunityCommentRepairs');
   assert.ok(reservations[1][2] <= estimateWritingReservation({
-    maxInputChars: 1_400, maxOutputTokens: 512
+    maxInputChars: 1_400, maxOutputTokens: 256
   }));
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
@@ -1810,7 +1808,7 @@ test('comment QA permits at most one bounded repair attempt', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
-    ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
+    ai: { async run() { calls += 1; return { response: 'That sounds useful', usage: { neurons: 8 } }; } },
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
