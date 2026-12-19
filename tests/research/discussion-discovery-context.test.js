@@ -39,6 +39,17 @@ test('D1 returns compact discovery history projections without changing the 2,00
     { id: 'candidate-d', kind: 'discussion-candidate', lane: 'moltbook', subjectId: 'candidate-thread-d', status: 'completed', createdAt: '2026-12-19T19:30:00.000Z' }
   ];
   for (const record of candidateRecords) await repository.saveResearchRecord(record);
+  for (let index = 0; index < 2000; index += 1) {
+    await repository.saveResearchRecord({
+      id: 'candidate-completed-' + String(index).padStart(4, '0'),
+      kind: 'discussion-candidate',
+      lane: 'moltbook',
+      subjectId: 'completed-thread-' + index,
+      status: 'completed',
+      createdAt: new Date(now - (12660 + index * 1000)).toISOString()
+    });
+  }
+
   for (let index = 0; index < 5; index += 1) {
     await repository.saveResearchRecord({
       id: 'candidate-older-' + index, kind: 'discussion-candidate', lane: 'moltbook',
