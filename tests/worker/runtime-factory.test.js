@@ -1092,7 +1092,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.match(firstCommentPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/u);
   assert.match(firstCommentPrompt, /Include one precise thread detail/u);
   assert.match(firstCommentPrompt, /at least two concrete source terms from this thread’s sourceText/u);
-  assert.match(firstCommentPrompt, /State a first-person view plus a natural contrast/u);
+  assert.match(firstCommentPrompt, /State a clear first-person view plus a natural contrast/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
