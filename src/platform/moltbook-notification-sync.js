@@ -1464,7 +1464,7 @@ export function createMoltbookNotificationSynchronizer({
               const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteNotificationReply(existingJob.payload?.text);
               const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
               if (replaceQueuedDraft) {
-                const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-notification-reply-draft' });
+                const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' });
                 await repository.updateJob(held);
                 jobId = shortV2JobId;
               } else if (retryHeldDraft) {
@@ -1484,7 +1484,7 @@ export function createMoltbookNotificationSynchronizer({
               const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteShortReply(oldShort.payload?.text);
               const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
               if (oldShortIsReplaceable) {
-                await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-notification-reply-draft' }));
+                await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
               } else if (!oldShortWasHeldForReplacement) {
                 if (typeof repository.linkNotificationReplyJob === 'function') await repository.linkNotificationReplyJob(notificationId, oldShort.id);
                 summary.alreadyHandled += 1;
