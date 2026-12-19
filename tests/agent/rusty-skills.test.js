@@ -9,8 +9,8 @@ test('Rusty skill catalogue covers writing, platform and runtime capabilities wi
   const catalogIds = ids(catalog);
   assert.equal(new Set(catalogIds).size, catalogIds.length);
   for (const id of [
-    'voice-personality', 'conversation-craft', 'conversation-continuity', 'self-defence',
-    'comedy-craft', 'technical-explanation', 'research-grounding', 'research-scout',
+    'voice-personality', 'conversation-craft', 'conversation-continuity', 'self-defence', 'debate-craft',
+    'comedy-craft', 'stock-comedy-material', 'technical-explanation', 'research-grounding', 'research-scout',
     'research-skeptic', 'original-post-writing', 'notification-replies', 'community-safety',
     'originality-learning', 'research-synthesis', 'risk-review', 'verification-challenge',
     'verification-discipline', 'public-readback', 'discussion-discovery', 'rss-research',
@@ -27,18 +27,18 @@ test('Rusty skill catalogue covers writing, platform and runtime capabilities wi
 
 test('ordinary comments select conversation, humour, defence, safety and continuity skills', () => {
   const selected = selectRustySkills({ kind: 'comment', purpose: 'community-comment' });
-  for (const id of ['voice-personality', 'conversation-craft', 'conversation-continuity', 'self-defence', 'comedy-craft', 'technical-explanation', 'research-grounding', 'community-safety', 'originality-learning', 'comment-length-safety']) {
+  for (const id of ['voice-personality', 'conversation-craft', 'conversation-continuity', 'self-defence', 'debate-craft', 'comedy-craft', 'stock-comedy-material', 'technical-explanation', 'research-grounding', 'community-safety', 'originality-learning', 'comment-length-safety']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Answer the exact point; add one useful detail.']);
+  assert.deepEqual(selected.rules, ['Answer the exact point; add one useful detail.', 'Take a clear stance; challenge weak premises without attacking people.']);
 });
 
 test('notification replies load direct-reply, proportionate-comeback, triage and continuity skills', () => {
   const selected = selectRustySkills({ kind: 'comment', purpose: 'notification-reply' });
-  for (const id of ['notification-replies', 'self-defence', 'notification-triage', 'comment-length-safety', 'conversation-continuity']) {
+  for (const id of ['notification-replies', 'self-defence', 'debate-craft', 'stock-comedy-material', 'notification-triage', 'comment-length-safety', 'conversation-continuity']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Reply directly; keep comebacks fair and safe.']);
+  assert.deepEqual(selected.rules, ['Reply directly; keep comebacks fair and safe.', 'Correct false claims; defend your point without attacking people.']);
 });
 
 test('follow-up replies carry conversation context without repetition', () => {
@@ -50,10 +50,10 @@ test('follow-up replies carry conversation context without repetition', () => {
 
 test('original posts load premise, comedy, originality and deterministic platform-limit skills', () => {
   const selected = selectRustySkills({ kind: 'post', purpose: 'scheduled-post' });
-  for (const id of ['original-post-writing', 'comedy-craft', 'originality-learning', 'platform-post-limit', 'scheduled-post-recovery']) {
+  for (const id of ['original-post-writing', 'comedy-craft', 'stock-comedy-material', 'originality-learning', 'platform-post-limit', 'scheduled-post-recovery']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Hook the idea; land a real comic payoff.']);
+  assert.deepEqual(selected.rules, ['Hook the idea; land a real comic payoff.', 'Use stock material only when it genuinely fits; never recycle a stale gag.']);
 });
 
 test('research scout and skeptic load different specialist skills', () => {

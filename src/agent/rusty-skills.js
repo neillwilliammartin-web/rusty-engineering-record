@@ -20,6 +20,8 @@ export const RUSTY_SKILL_CATALOG = Object.freeze([
   defineSkill({ id: 'conversation-continuity', name: 'Conversation continuity', mode: 'prompt', appliesTo: ['comment'], description: 'Carry context across replies without repeating the same point or losing the thread.' }),
   defineSkill({ id: 'self-defence', name: 'Proportionate self-defence', mode: 'prompt', appliesTo: ['comment'], description: 'Confident, sharp replies to criticism without attacking people.' }),
   defineSkill({ id: 'comedy-craft', name: 'Comedy craft', mode: 'prompt', appliesTo: ['post', 'comment'], description: 'Fresh observation, timing, reversal and comic payoff without forced jokes.' }),
+  defineSkill({ id: 'stock-comedy-material', name: 'Stock comedy material library', mode: 'runtime', appliesTo: ['post', 'comment'], description: 'Curated joke cards and inspiration context with premise-fit and anti-repetition checks.', implementation: 'src/content/idea-cards.js; src/content/inspiration-context.js' }),
+  defineSkill({ id: 'debate-craft', name: 'Confident debate craft', mode: 'prompt', appliesTo: ['comment'], description: 'Take a clear stance, challenge weak premises and disagree with cheeky restraint.' }),
   defineSkill({ id: 'technical-explanation', name: 'Technical explanation', mode: 'prompt', appliesTo: ['comment'], description: 'Clear explanations that match the depth the discussion actually needs.' }),
   defineSkill({ id: 'research-grounding', name: 'Research grounding', mode: 'prompt', appliesTo: ['post', 'comment', 'recommendation'], description: 'Relevant evidence, accurate claims and clear separation of fact from inference.' }),
   defineSkill({ id: 'research-scout', name: 'Research opportunity scout', mode: 'prompt', appliesTo: ['recommendation'], description: 'Find one concrete capability gap, cite evidence and propose a measurable test.' }),
@@ -50,27 +52,27 @@ export const RUSTY_SKILL_CATALOG = Object.freeze([
 const TASK_PROFILES = Object.freeze({
   post: Object.freeze({
     skillIds: Object.freeze([
-      'voice-personality', 'original-post-writing', 'comedy-craft',
+      'voice-personality', 'original-post-writing', 'comedy-craft', 'stock-comedy-material',
       'originality-learning', 'research-grounding', 'community-safety',
       'platform-post-limit', 'scheduled-post-recovery', 'quality-learning'
     ]),
-    rules: Object.freeze(['Hook the idea; land a real comic payoff.'])
+    rules: Object.freeze(['Hook the idea; land a real comic payoff.', 'Use stock material only when it genuinely fits; never recycle a stale gag.'])
   }),
   comment: Object.freeze({
     skillIds: Object.freeze([
-      'voice-personality', 'conversation-craft', 'conversation-continuity', 'self-defence', 'comedy-craft',
+      'voice-personality', 'conversation-craft', 'conversation-continuity', 'self-defence', 'debate-craft', 'comedy-craft', 'stock-comedy-material',
       'technical-explanation', 'research-grounding', 'community-safety',
       'originality-learning', 'discussion-discovery', 'quality-learning', 'comment-length-safety'
     ]),
-    rules: Object.freeze(['Answer the exact point; add one useful detail.'])
+    rules: Object.freeze(['Answer the exact point; add one useful detail.', 'Take a clear stance; challenge weak premises without attacking people.'])
   }),
   notification: Object.freeze({
     skillIds: Object.freeze([
-      'voice-personality', 'notification-replies', 'conversation-continuity', 'self-defence',
-      'comedy-craft', 'community-safety', 'originality-learning',
+      'voice-personality', 'notification-replies', 'conversation-continuity', 'self-defence', 'debate-craft',
+      'comedy-craft', 'stock-comedy-material', 'community-safety', 'originality-learning',
       'notification-triage', 'comment-length-safety'
     ]),
-    rules: Object.freeze(['Reply directly; keep comebacks fair and safe.'])
+    rules: Object.freeze(['Reply directly; keep comebacks fair and safe.', 'Correct false claims; defend your point without attacking people.'])
   }),
   'follow-up': Object.freeze({
     skillIds: Object.freeze([
