@@ -862,7 +862,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   }
   assert.ok(/comic payoff|joke arise from the detail/i.test(firstPrompt), 'the premise-specific comic payoff supplies wit and edge');
   assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
-  const repairPrompt = prompts[1].messages[0].content;
+  const repairPrompt = prompts[1].messages.map(message => message.content).join('\n');
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
@@ -1236,7 +1236,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Reply directly to this exact notification in Rusty’s dry Cockney voice/i
+      ? /Reply to this exact notification in Rusty’s dry Cockney voice/i
       : /Write as Rusty in a sharp, cheeky, dry Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
