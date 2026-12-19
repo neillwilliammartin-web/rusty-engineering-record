@@ -1034,7 +1034,7 @@ test('notification replies can use multiple sentences when the subject needs a p
   });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].max_completion_tokens, 400);
-  assert.match(requests[0].messages[0].content, /Choose response length and structure from the exact thread/i);
+  assert.match(requests[0].messages[0].content, /complete response at the length the subject requires/i);
   assert.doesNotMatch(requests[0].messages[0].content, /8–18|4–25|25 words|one complete sentence/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.text, essay);
@@ -2500,7 +2500,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /complete response at the length the subject requires/i);
+      assert.match(promptText, /Choose length from the subject: one line or several sentences\/paragraphs/i);
       assert.doesNotMatch(promptText, /8–18|4–25|25 words|one complete sentence/i);
       assert.match(promptText, /terminal punctuation/i);
       assert.match(promptText, /source-specific comic turn/i);
