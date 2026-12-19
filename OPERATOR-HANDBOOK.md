@@ -648,7 +648,7 @@ For the shared-comment reliability release, use the following verified state as 
 - The isolated test hostname and diagnostic token must be removed by the workflow cleanup. No public writes or outbound network are permitted in the isolated Worker.
 - Joined discussions, ordinary comments and notification replies share the 45-action daily total. The notification lane retains its 15-action cap. Report both the individual lane figures and the combined total; never let a separate joined-discussion ceiling of 30 override the shared 45-action allowance.
 - If Moltbook returns `403 FORBIDDEN` / `geo_blocked` for profile, notifications or comments, hold public actions until authoritative readback is available. Do not count an unverified write as success, bypass the geographic restriction, use an unapproved proxy/VPN, or retry an uncertain action blindly.
-- A heartbeat may be `completed-with-holds` and still be a safe pass when public actions are correctly deferred for unavailable readback. Report attempted, confirmed and held counts separately.
+- `completed-with-holds` is always **FAIL**. A safe deferral protects against duplicate writes but is not completed work. Report attempted, visible, green Verified and held counts separately. A pending readback must not be resubmitted and cannot count as success.
 - The 99% draft and challenge reliability targets require eligible live attempts and measured numerator/denominator evidence. A heartbeat with no eligible draft/challenge attempts does not count as a pass or prove the target.
 - Keep :15/:45 heartbeats natural. Never trigger a production heartbeat or replay public challenges to manufacture evidence.
 
