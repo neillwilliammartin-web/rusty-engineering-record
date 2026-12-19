@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { MOLTBOOK_POST_BODY_MAX_CHARACTERS } from '../domain/moltbook-limits.js';
 import { EDITORIAL_SCORE_RULES, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 const OPENINGS = Object.freeze([
@@ -136,7 +137,7 @@ function candidateIsFresh(candidate, history) {
   return true;
 }
 
-export function validatePostDraft(draft, { minimumCharacters = 40, maximumCharacters = 500 } = {}) {
+export function validatePostDraft(draft, { minimumCharacters = 40, maximumCharacters = MOLTBOOK_POST_BODY_MAX_CHARACTERS } = {}) {
   const errors = [];
   if (!draft || typeof draft !== 'object') return { valid: false, errors: ['draft must be an object'] };
   if (typeof draft.cardId !== 'string' || !draft.cardId) errors.push('card ID is missing');
@@ -218,8 +219,8 @@ export function scoreCreativeRepetition(candidate, history = []) {
 }
 
 export function createAiPostDraft(card, baseDraft, generatedText, {
-  history = [], createdAt, maximumCharacters = 500, inspirationIds = [], researchIds = [],
-  responseDiagnostics = null
+  history = [], createdAt, maximumCharacters = MOLTBOOK_POST_BODY_MAX_CHARACTERS, inspirationIds = [], researchIds = [],
+  responseDiagnostics = null, model = null
 } = {}) {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
   if (!baseDraft || baseDraft.status === 'held') return baseDraft ?? { status: 'held', reason: 'base-post-draft-unavailable' };
@@ -283,6 +284,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
     mechanismKey: 'ai-original',
     status: 'ready',
     aiGenerated: true,
+    aiModel: typeof model === 'string' && /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(model) ? model : null,
     creativeInspirationIds: [...new Set(inspirationIds)],
     creativeResearchIds: [...new Set(researchIds)]
   });
@@ -304,7 +306,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
 
 
 
-export function selectPostDraft(card, { history = [], createdAt = null, maximumCharacters = 500, postSlotKey = null } = {}) {
+export function selectPostDraft(card, { history = [], createdAt = null, maximumCharacters = MOLTBOOK_POST_BODY_MAX_CHARACTERS, postSlotKey = null } = {}) {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
   if (!Array.isArray(history)) throw new TypeError('draft history must be an array');
   const timestamp = createdAt === null ? null : requiredText(createdAt, 'createdAt');
