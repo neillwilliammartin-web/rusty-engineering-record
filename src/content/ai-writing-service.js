@@ -1208,7 +1208,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 220) :
               repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 70 : 180,
-        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 75)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 35 : 220) : 60,
+        feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 75)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 40 : 220) : 60,
         feedbackItems: compactNotificationPrompt ? (inputLimit <= 1_500 ? 2 : (repairAttempt > 0 ? 2 : 3)) : compactScheduledPostPrompt && inputLimit <= 2_000 ? 3 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt || compactNotificationPrompt,
         preserveHistory: compactScheduledPostPrompt || (compactNotificationPrompt && repairAttempt === 0),
@@ -1512,11 +1512,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactScheduledPostPrompt && briefLimit <= 2_000
           ? {
               kind: 'post',
-              instruction: safeSourceContext(compactBriefSource.instruction, 90) + ' Subject: ' + safeContext(subject, 110) + ' Source: ' + safeContext(sourceText, 150),
-              subject: safeSourceContext(compactBriefSource.subject, 110),
-              sourceText: safeSourceContext(compactBriefSource.sourceText, 150),
-              rules: briefStrings(compactBriefSource.rules, 2, 60),
-              writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 3, 50)
+              instruction: safeSourceContext(compactBriefSource.instruction, 60) + ' Subject: ' + safeContext(subject, 70) + ' Source: ' + safeContext(sourceText, 90),
+              rules: [],
+              writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 3, 40)
             }
         : compactScheduledPostPrompt && repairAttempt > 0
           ? {
@@ -1524,7 +1522,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               instruction: safeSourceContext(compactBriefSource.instruction, 60) + ' Subject: ' + safeContext(subject, 70) + ' Source: ' + safeContext(sourceText, 90),
               repairInstruction: safeSourceContext(compactBriefSource.repairInstruction, 70),
               rules: [],
-              writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 3, 35)
+              writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 3, 40)
             }
         : compactScheduledPostPrompt
           ? (() => {
