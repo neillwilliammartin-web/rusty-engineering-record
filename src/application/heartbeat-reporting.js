@@ -478,6 +478,15 @@ export function buildHeartbeatReport({
     notificationsSeen: countEvents(normalizedEvents, (event) => event.type === 'notification-seen'),
     notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
+    notificationsRetired: countEvents(normalizedEvents, (event) => event.type === 'notification-retired'),
+    notificationsRetiredByCategory: normalizedEvents.reduce((totals, event) => {
+      if (event.type !== 'notification-retired') return totals;
+      const category = typeof event.details?.category === 'string' ? event.details.category : 'other';
+      totals[category] = (totals[category] ?? 0) + 1;
+      return totals;
+    }, {}),
+    notificationRetirementFailures: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationRetirementFailures'),
+    unclassifiedNotificationsHeld: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'unclassifiedNotificationsHeld'),
     unreadNotificationsReported: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
     notificationPagesRead: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead'),
     notificationPageContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRemaining'),
@@ -808,7 +817,18 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Latest public comment: ${profileFeed.latestPublicCommentAt ?? 'not confirmed'}${profileFeed.latestPublicCommentId ? ` (ID ${profileFeed.latestPublicCommentId})` : ''}`);
   lines.push(`- Notifications seen: ${report.counts?.notificationsSeen ?? 0}`);
   lines.push(`- Notification replies confirmed: ${report.counts?.notificationsReplied ?? 0}`);
-  lines.push(`- Notifications acknowledged: ${report.counts?.notificationsAcknowledged ?? 0}`);
+  lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 0}`);
+  lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 0}`);
+  const retiredCategories = report.counts?.notificationsRetiredByCategory ?? {};
+  const retirementLabels = {
+    reaction: 'Reactions — no reply needed',
+    follow: 'New followers — no reply needed'
+  };
+  for (const [category, count] of Object.entries(retiredCategories)) {
+    lines.push(`  - ${retirementLabels[category] ?? 'Other no-reply notifications'}: ${count}`);
+  }
+  lines.push(`- Notifications held because their type was not recognised: ${report.counts?.unclassifiedNotificationsHeld ?? 0}`);
+  lines.push(`- Notifications that could not be safely retired: ${report.counts?.notificationRetirementFailures ?? 0}`);
   lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 0}`);
   lines.push(`- Event records: ${report.proof?.eventIds?.length ?? 0}`);
   lines.push(`- Worker runs: ${report.proof?.workerRunIds?.length ?? 0}`);
