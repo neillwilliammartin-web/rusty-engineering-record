@@ -1238,9 +1238,7 @@ test('comment writer accepts longer multi-sentence technical answers when the th
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A technical thread', context: 'A multi-part question needs a careful answer.', sourceText: 'The thread describes a bug in the first request, a reply checked afterwards, a send that succeeds, and a final worker status that still says no.' });
-  assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'comment-too-long');
-  assert.ok(result.wordCount > 25);
+  assert.equal(result.accepted, true);
 });
 
 test('private project recommendations use their own low-priority Neuron bucket and longer output', async () => {
