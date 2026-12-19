@@ -1471,20 +1471,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? briefLimit <= 2_000
           ? {
               purpose: 'notification-reply',
-              instruction: briefText(brief.instruction, 220),
-              // At the 1,800-character notification limit, source text outranks
-              // optional research, vocabulary, inspiration and example payloads.
+              instruction: briefText(brief.instruction, 120),
+              // Keep the exact notification source and the strongest editorial
+              // lesson inside the free-tier input reservation.
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 3).map((item, index) => briefText(item, index === 0 ? 180 : 110)) : [],
-              ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 120) } : {}),
-              inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
-              research: Array.isArray(brief.research) ? brief.research.slice(0, 1) : [],
-              cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
-              ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
+                ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 72)) : [],
+              ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 72) } : {}),
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
-                text: briefText(item?.text, 24),
-                category: briefText(item?.category ?? item?.topicKey, 16),
-                jokeMechanism: briefText(item?.jokeMechanism, 16)
+                text: briefText(item?.text, 36),
+                category: briefText(item?.category ?? item?.topicKey, 12)
               }))
             }
           : {
