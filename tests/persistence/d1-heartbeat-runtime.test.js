@@ -1423,7 +1423,14 @@ test('heartbeat events and plain-English reports survive a runtime restart and c
     at: clock.now(),
     type: 'worker-step-finished',
     description: 'Rusty checked his public profile and saved the result.',
-    details: { workerRunId: 'worker-1' }
+    details: {
+      workerRunId: 'worker-1',
+      scheduledPostQaFailures: { 'editorial-personality-below-minimum': 1 },
+      scheduledPostFailedCategories: { personality: 1 },
+      scheduledPostEditorialScores: { originality: 2, specificity: 2, personality: 0, readerValue: 1, witAndEdge: 1 },
+      scheduledPostModel: '@cf/google/gemma-4-26b-a4b-it',
+      scheduledPostModelSource: 'workers-ai-resolved-model'
+    }
   };
   const saved = await saveHeartbeatProgress(firstRuntime.repository, {
     heartbeatId: 'obs-hb-1',
@@ -1450,6 +1457,13 @@ test('heartbeat events and plain-English reports survive a runtime restart and c
   assert.ok(readback);
   assert.equal(readback.events.length, 1);
   assert.equal(readback.events[0].id, event.id);
+  assert.deepEqual(readback.events[0].details.scheduledPostQaFailures, { 'editorial-personality-below-minimum': 1 });
+  assert.deepEqual(readback.report.counts.scheduledPostQaFailures, { 'editorial-personality-below-minimum': 1 });
+  assert.deepEqual(readback.report.counts.scheduledPostFailedCategories, { personality: 1 });
+  assert.deepEqual(readback.report.counts.scheduledPostModels, ['@cf/google/gemma-4-26b-a4b-it']);
+  assert.deepEqual(readback.report.counts.scheduledPostEditorialScores, {
+    originality: 2, specificity: 2, personality: 0, readerValue: 1, witAndEdge: 1
+  });
   assert.equal(readback.report.heartbeatId, 'obs-hb-1');
   assert.match(readback.text, /worker-1/);
   assert.match(readback.text, /AI neurons: used 100; left 8900/);

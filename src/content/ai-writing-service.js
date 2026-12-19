@@ -1998,7 +1998,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const measured = positiveNeuronUsage(result);
     const settled = measured === null ? callReservationEstimate : measured;
     const text = responseText(result);
-    const responseDiagnostics = summarizeAiResponse(result, text);
+    // Keep the exact model that answered, including when editorial QA later rejects the text.
+    const responseDiagnostics = { ...summarizeAiResponse(result, text), providerModel: resolvedModel };
     if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
       await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
     }

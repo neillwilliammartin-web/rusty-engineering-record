@@ -419,8 +419,34 @@ export function buildHeartbeatReport({
     }
     return totals;
   };
+  const sumWorkerStepMap = (key) => {
+    const totals = {};
+    for (const event of normalizedEvents) {
+      if (event.type !== 'worker-step-finished') continue;
+      const raw = event.details?.[key];
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      for (const [label, value] of Object.entries(raw)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,79}$/iu.test(label)) continue;
+        const count = Number(value);
+        if (!Number.isFinite(count) || count <= 0) continue;
+        totals[label] = (totals[label] ?? 0) + count;
+      }
+    }
+    return totals;
+  };
+  const scheduledPostModels = [...new Set(normalizedEvents
+    .filter(event => event.type === 'worker-step-finished')
+    .map(event => event.details?.scheduledPostModel)
+    .filter(value => typeof value === 'string' && /^@cf\/[a-z0-9._/-]{1,120}$/iu.test(value)))];
+  const scheduledPostEditorialScores = normalizedEvents
+    .filter(event => event.type === 'worker-step-finished' && event.details?.scheduledPostEditorialScores)
+    .map(event => event.details.scheduledPostEditorialScores).at(-1) ?? null;
   const counts = {
     workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
+    scheduledPostQaFailures: sumWorkerStepMap('scheduledPostQaFailures'),
+    scheduledPostFailedCategories: sumWorkerStepMap('scheduledPostFailedCategories'),
+    scheduledPostModels,
+    scheduledPostEditorialScores,
     publicActionsAttempted: countEvents(normalizedEvents, attempted),
     publicActionsVisible: countEvents(normalizedEvents, publicVisible),
     publicActionsConfirmed: countEvents(normalizedEvents, confirmed),

@@ -571,6 +571,7 @@ test('the AI writer does not spend a second scheduled-post repair after one earl
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, undefined);
+  assert.equal(result.responseDiagnostics.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1);
 });
 
@@ -1442,7 +1443,8 @@ test('AI writer records safe completion metadata without retaining provider outp
     textReturned: true,
     textCharacters: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.'.length,
     inputTokens: null,
-    outputTokens: 14
+    outputTokens: 14,
+    providerModel: '@cf/google/gemma-4-26b-a4b-it'
   });
   assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
 });

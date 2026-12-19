@@ -1203,6 +1203,42 @@ test('notification replies require public badge evidence even when submission ve
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
 });
 
+test('heartbeat reports scheduled-post QA categories, editorial scores and the resolved writer model', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-scheduled-post-diagnostics',
+    startedAt: '2026-12-19T14:00:00.000Z',
+    updatedAt: '2026-12-19T14:01:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'scheduled-post-diagnostic-step', heartbeatId: 'hb-scheduled-post-diagnostics',
+      at: '2026-12-19T14:01:00.000Z', type: 'worker-step-finished',
+      description: 'The scheduled post was held after editorial checks.',
+      details: {
+        scheduledPostQaFailures: {
+          'editorial-personality-below-minimum': 1,
+          'editorial-reader-value-below-minimum': 1
+        },
+        scheduledPostFailedCategories: { personality: 1, 'reader-value': 1 },
+        scheduledPostEditorialScores: {
+          originality: 2, specificity: 2, personality: 0, readerValue: 0, witAndEdge: 1
+        },
+        scheduledPostModel: '@cf/google/gemma-4-26b-a4b-it',
+        scheduledPostModelSource: 'workers-ai-resolved-model'
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.deepEqual(report.counts.scheduledPostQaFailures, {
+    'editorial-personality-below-minimum': 1,
+    'editorial-reader-value-below-minimum': 1
+  });
+  assert.deepEqual(report.counts.scheduledPostFailedCategories, { personality: 1, 'reader-value': 1 });
+  assert.deepEqual(report.counts.scheduledPostModels, ['@cf/google/gemma-4-26b-a4b-it']);
+  assert.deepEqual(report.counts.scheduledPostEditorialScores, {
+    originality: 2, specificity: 2, personality: 0, readerValue: 0, witAndEdge: 1
+  });
+});
+
 test('a visible post is not reported as verified until the green public badge is confirmed', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-visible-unverified-post',

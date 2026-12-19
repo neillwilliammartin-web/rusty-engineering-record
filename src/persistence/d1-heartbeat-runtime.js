@@ -585,6 +585,28 @@ export function createD1HeartbeatRuntime({
               : result.status === 'skipped'
                 ? `Rusty did not start this step because ${result.reason ?? 'another step is active'}.`
                 : `Rusty saved this step with the result: ${result.status}.`;
+      const scheduledPostQaErrors = result.job?.kind === 'post'
+        ? (Array.isArray(result.validationErrors) ? result.validationErrors
+          : Array.isArray(result.job.payload?.postDraftQaFeedback?.errors) ? result.job.payload.postDraftQaFeedback.errors : [])
+        : [];
+      const scheduledPostQaFailures = Object.fromEntries([...new Set(scheduledPostQaErrors
+        .filter(value => typeof value === 'string' && /^[a-z0-9-]{1,80}$/u.test(value)))].map(value => [value, 1]));
+      const scheduledPostReview = result.job?.kind === 'post'
+        ? (result.editorialReview ?? result.job.payload?.postDraftEditorialReview ?? null)
+        : null;
+      const scheduledPostModel = result.job?.kind === 'post'
+        ? (result.responseDiagnostics?.providerModel ?? result.job.payload?.postDraftModel ?? null)
+        : null;
+      const scheduledPostScores = scheduledPostReview?.scores && typeof scheduledPostReview.scores === 'object'
+        ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+          .filter(key => Number.isFinite(scheduledPostReview.scores[key]))
+          .map(key => [key, scheduledPostReview.scores[key]]))
+        : null;
+      const scheduledPostFailedCategories = Array.isArray(scheduledPostReview?.failedCategories)
+        ? Object.fromEntries([...new Set(scheduledPostReview.failedCategories
+          .filter(value => typeof value === 'string' && /^[a-zA-Z][a-zA-Z0-9-]{0,39}$/u.test(value))
+          .map(value => value.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())))].map(value => [value, 1]))
+        : {};
       const stepEvent = {
         id: `${runId}:worker-finished`,
         heartbeatId: logicalHeartbeatId,
@@ -593,7 +615,14 @@ export function createD1HeartbeatRuntime({
         description: workerDescription,
         details: {
           workerRunId: runId, wakeSlot: input.wakeSlot ?? null, status: result.status,
-          reason: result.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null
+          reason: result.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null,
+          ...(Object.keys(scheduledPostQaFailures).length ? { scheduledPostQaFailures } : {}),
+          ...(Object.keys(scheduledPostFailedCategories).length ? { scheduledPostFailedCategories } : {}),
+          ...(scheduledPostScores ? { scheduledPostEditorialScores: scheduledPostScores } : {}),
+          ...(typeof scheduledPostModel === 'string' && /^@cf\/[a-z0-9._/-]{1,120}$/iu.test(scheduledPostModel)
+            ? { scheduledPostModel, scheduledPostModelSource: result.responseDiagnostics?.providerModel
+              ? 'workers-ai-resolved-model' : result.job.payload?.postDraftModelSource ?? null }
+            : {})
         }
       };
       await repository.recordHeartbeatEvent(stepEvent);

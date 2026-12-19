@@ -274,9 +274,10 @@ export function createRustyWorkerRuntime(env, {
   // readback without stealing fresh public-action or profile capacity.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
-  // Keep Profile B's seven-source discovery batch in a physically separate
-  // request pool. Optional conversations, follow planning and RSS can use only
-  // the two-request optional pool; they cannot consume discovery capacity.
+  // Keep Profile B's seven-request discussion-research allowance in physically
+  // separate pools: four feed-discovery requests and three fresh-thread reads.
+  // Optional conversations, follow planning and RSS use their own four-request
+  // pool; they cannot consume either dedicated discussion-research pool.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
@@ -317,7 +318,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // Four rotating discovery sources have their own pool.
+    // Four rotating feed-discovery reads have their own protected pool.
     // Earlier conversation/follow/RSS work cannot consume these requests.
     connectionRetries: 0
   });

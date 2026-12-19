@@ -267,8 +267,8 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
 
     async listDiscussions({ limit = 50, now = Date.now() } = {}) {
       // Keep all three high-yield global feeds in every heartbeat, then use
-      // one rotating supplementary source. Four discovery calls leave six
-      // independent requests for three complete thread reads.
+      // one rotating supplementary source. The four feed-discovery calls and
+      // three fresh-thread reads use separate protected request pools.
       const baseFeedResults = await Promise.allSettled([
         readPublicPostsAfterTransientFailure(client, { sort: 'new', limit }),
         readPublicPostsAfterTransientFailure(client, { sort: 'hot', limit }),

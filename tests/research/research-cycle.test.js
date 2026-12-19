@@ -672,6 +672,9 @@ test('AI decides to skip a new discussion and the same candidate is not repeated
   assert.equal(first.initialCommentsSkipped, 1, JSON.stringify(first));
   assert.equal(writerCalls, 1, JSON.stringify({ first, writerCalls }));
   assert.equal(first.initialCommentsDraftFailures, 0, JSON.stringify({ first, writerCalls }));
+  assert.equal(first.initialCommentsFirstPassFailures, 0, 'an intentional [SKIP] is not a first-pass failure');
+  assert.deepEqual(first.initialCommentDraftFailureReasons, {});
+  assert.deepEqual(first.initialCommentDraftQaFailures, {});
   assert.equal(capturedDraftInput.maxOutputTokens, 384,
     'initial discussion drafts use the expanded, separately budgeted output allowance');
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
@@ -683,6 +686,71 @@ test('AI decides to skip a new discussion and the same candidate is not repeated
   assert.equal(second.initialThreadsChecked, 0);
   assert.equal(nextDay.initialThreadsChecked, 0);
   assert.equal(writerCalls, 1, 'a terminal no-worthy-contribution skip must not be redrafted after the cooldown');
+});
+
+test('successful first-pass repair retains the original discussion failure diagnostics', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  const sources = {
+    async listDiscussions() { return [{ id: 'repaired-thread', title: 'A discussion about agent memory',
+      summary: 'A detailed conversation about how agents keep memory and return to useful discussions.',
+      tags: ['AI'], activityScore: 8, createdAt: '2026-12-08T03:30:00Z', commentCount: 1,
+      url: 'https://www.moltbook.com/post/repaired-thread', authorId: 'human', authorName: 'Human' }]; },
+    async getDiscussionThread(id) { return { available: true, post: { id, title: 'A discussion about agent memory', content: 'A detailed conversation about how agents keep memory and return to useful discussions.' }, comments: [] }; }
+  };
+  const writing = { async draftComment() {
+    return {
+      accepted: true,
+      text: 'A useful, specific point about keeping the latest thread detail in a durable note.',
+      repairAttempts: 1,
+      firstAttemptFailure: 'comment-incomplete-or-unpunctuated',
+      firstAttemptDiagnostics: { reasons: ['incomplete-final-word'] },
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+        neurons: 12, reservationId: 'repaired-first-pass-reservation', usageVerified: true }
+    };
+  } };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:00:00Z',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources, writing, ownAgentName: 'Rusty',
+    repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }
+  });
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(result.initialCommentsFirstPassAccepted, 0);
+  assert.equal(result.initialCommentsFirstPassFailures, 1);
+  assert.equal(result.initialCommentsRepairedAccepted, 1);
+  assert.deepEqual(result.initialCommentDraftFailureReasons, { 'comment-incomplete-or-unpunctuated': 1 });
+  assert.deepEqual(result.initialCommentDraftQaFailures, { 'incomplete-final-word': 1 });
+  assert.equal(queued.length, 1);
+});
+
+test('discussion self-check failures are classified while intentional skips are not', async t => {
+  const { repository } = await temporaryRepository(t);
+  const sources = {
+    async listDiscussions() { return [{ id: 'self-check-thread', title: 'A discussion about agent memory',
+      summary: 'A detailed conversation about how agents keep memory and return to useful discussions.',
+      tags: ['AI'], activityScore: 8, createdAt: '2026-12-08T03:30:00Z', commentCount: 1,
+      url: 'https://www.moltbook.com/post/self-check-thread', authorId: 'human', authorName: 'Human' }]; },
+    async getDiscussionThread(id) { return { available: true, post: { id, title: 'A discussion about agent memory', content: 'A detailed conversation about how agents keep memory and return to useful discussions.' }, comments: [] }; }
+  };
+  const writing = { async draftComment() {
+    return {
+      accepted: true, text: 'Nope.',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+        neurons: 12, reservationId: 'self-check-reservation', usageVerified: true }
+    };
+  } };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:00:00Z',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources, writing,
+    repository: { ...repository, async saveJob() { throw new Error('self-check failure must not queue'); } }
+  });
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsDraftFailures, 0);
+  assert.equal(result.initialCommentsFirstPassFailures, 1);
+  assert.deepEqual(result.initialCommentDraftFailureReasons, { 'comment-self-check-failed': 1 });
+  assert.deepEqual(result.initialCommentDraftQaFailures, { 'comment-self-check-failed': 1 });
 });
 
 test('return visits get first call on the shared AI budget before new discussion discovery', async t => {
