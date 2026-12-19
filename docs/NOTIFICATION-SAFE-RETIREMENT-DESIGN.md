@@ -13,7 +13,9 @@ Make the notification backlog represent work Rusty genuinely still needs to do. 
 - A notification reply is acknowledged only after public visibility is confirmed; the separate verification requirement must continue to require the green Verified badge.
 - Old notifications are expired after 72 hours, and source comments confirmed deleted are expired.
 - The synchronizer reports broad counts such as notifications seen, already handled, expired, reply jobs created and pending work. It does not yet provide a complete per-notification category and disposition trail.
-- The current public comment synchronizer does not establish that reactions, likes, or other notification families are available in the API response. Those must not be guessed or silently retired.
+- Existing offline fixtures prove that an explicit `type: 'mention'` notification is supported and that nested replies can identify a Rusty comment as their parent. The code currently processes both through the general public-comment path rather than reporting them as separate categories.
+- Existing tests prove that comments authored by Rusty are deliberately not turned into reply jobs, but they are currently skipped rather than saved with a durable no-action retirement reason.
+- No current fixture or inspected code proves the shape of reaction/like notifications. Do not invent a reaction category or retire such an item until the provider payload is confirmed.
 
 ## Required lifecycle
 
@@ -54,10 +56,10 @@ Never auto-retire:
 ## Category labels for reports
 
 Use plain English:
-- Someone replied to Rusty's post.
-- Someone replied to Rusty's comment.
-- Someone mentioned Rusty (only if the provider supplies reliable mention evidence).
-- Someone reacted to Rusty's content (only if the provider supplies an explicit reaction event).
+- Someone replied to Rusty's post (top-level comment).
+- Someone replied to Rusty's comment (nested comment whose parent is a known Rusty comment).
+- Someone mentioned Rusty (explicit mention event; already represented in an offline fixture as `type: 'mention'`).
+- Someone reacted to Rusty's content (not yet evidenced by a current fixture; add only after confirming the provider's exact event shape).
 - Read only — no reply needed.
 - Duplicate — already handled.
 - Expired — outside the reply window.
@@ -65,7 +67,7 @@ Use plain English:
 - Waiting for a reply.
 - Held — needs checking.
 
-Do not report categories the provider does not actually expose. The current synchronizer's proven scope is comments on Rusty's posts; mentions, reactions and replies to Rusty's comments need API evidence before implementation.
+Do not report categories the provider does not actually expose. The current test evidence supports public mentions and nested replies to Rusty's comments. It does not yet support a reaction/like category. Confirm whether the production provider emits the same shapes before enabling any new category in live processing.
 
 ## Persistence and safety requirements
 
