@@ -2028,11 +2028,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
-  assert.match(prompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
+  assert.match(prompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
   assert.match(prompt, /make the useful point visible and show why it matters/i);
   assert.match(prompt, /what the evidence does and does not establish/i);
   assert.match(prompt, /one useful observation or fair challenge/i);
-  assert.match(prompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
+  assert.match(prompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
   assert.match(prompt, /Avoid stock first-person catchphrases or forced jokes/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
@@ -2113,7 +2113,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/i);
-  assert.match(systemPrompt, /anchored in one precise detail; add one useful observation or fair challenge/i);
+  assert.match(systemPrompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /Light topics may take a thread-specific dry turn or fair cheeky challenge when natural/i);
