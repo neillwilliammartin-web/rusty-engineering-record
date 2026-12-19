@@ -8,6 +8,7 @@ on:
     branches:
       - rusty-production-release-20261211
       - rusty-one-release-candidate-*
+      - rusty-fix-*
 
 permissions:
   # Read-only checks: no AI calls, live heartbeats or challenge replay.
