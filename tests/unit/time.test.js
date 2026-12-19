@@ -35,3 +35,35 @@ test('rejects invalid local dates and times instead of guessing', () => {
   });
   assert.throws(() => time.getLondonDate('not-a-date'), /valid date/i);
 });
+
+test('optimized London slot conversion remains correct across the full calendar year', () => {
+  const reference = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23'
+  });
+  const start = Date.UTC(2026, 0, 1);
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  for (let day = 0; day < 365; day += 1) {
+    const localDate = new Date(start + day * dayMs).toISOString().slice(0, 10);
+    const slot = time.getUtcInstantForLondonSlot(localDate, 9, 0);
+    assert.equal(slot.ok, true, localDate);
+    const parts = Object.fromEntries(
+      reference.formatToParts(new Date(slot.utcIso))
+        .filter(part => part.type !== 'literal')
+        .map(part => [part.type, Number(part.value)])
+    );
+    assert.equal(time.getLondonDate(slot.utcIso), localDate);
+    assert.deepEqual(
+      [parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second],
+      [2026, Number(localDate.slice(5, 7)), Number(localDate.slice(8, 10)), 9, 0, 0],
+      localDate
+    );
+  }
+
+  const leapDay = time.getUtcInstantForLondonSlot('2028-02-29', 9, 0);
+  assert.equal(leapDay.ok, true);
+  assert.equal(time.getLondonDate(leapDay.utcIso), '2028-02-29');
+});
