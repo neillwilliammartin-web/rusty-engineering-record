@@ -24,7 +24,7 @@ export const POST_FORMAT_RULES = Object.freeze({
   preferredMinimumWords: null,
   maximumWords: 6_000,
   minimumSentences: 1,
-  maximumSentences: 50
+  maximumSentences: null
 });
 
 const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
@@ -341,7 +341,7 @@ export function scoreMoltbookEditorialDraft(text, {
     maximumSentences: POST_FORMAT_RULES.maximumSentences,
     passed: kind !== 'post' || (wordCount >= POST_FORMAT_RULES.minimumWords &&
       wordCount <= POST_FORMAT_RULES.maximumWords && sentenceCount >= POST_FORMAT_RULES.minimumSentences &&
-      sentenceCount <= POST_FORMAT_RULES.maximumSentences)
+      (POST_FORMAT_RULES.maximumSentences === null || sentenceCount <= POST_FORMAT_RULES.maximumSentences))
   });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
