@@ -3506,7 +3506,8 @@ test('previous-day held quality and provider failures recover once within the da
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
-  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'held'), true, 'an editorially rejected draft stays held instead of being regenerated');
+  assert.equal(quality.state, 'held', 'an editorially rejected slot remains held and is not eligible for next-day regeneration');
+  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), false, 'the rejected editorial slot creates no public intent');
   assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the technical failure remains eligible for one bounded recovery');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
