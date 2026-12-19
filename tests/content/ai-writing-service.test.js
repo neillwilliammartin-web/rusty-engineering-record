@@ -490,8 +490,8 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   assert.equal(rejectedThenRepaired.repairAttempts, 1);
   assert.equal(rejectedThenRepaired.firstAttemptFailure, 'writing-quality-rejected');
   assert.equal(rejectedThenRepaired.firstAttemptRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
-  assert.equal(calls, 2);
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(calls, 3);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
 });
 
 test('the live editorial policy applies to original posts and allows one bounded rewrite', async () => {
@@ -1252,7 +1252,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /Make one useful point without sounding like a checklist/i);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -1983,11 +1983,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /natural East End idiom and rhythm/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /Make one useful point without sounding like a checklist/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
-  assert.match(prompt, /useful consequence for the reader/i);
+  assert.match(prompt, /Make one useful point without sounding like a checklist/i);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
@@ -2527,7 +2527,7 @@ test('initial discussion first draft uses GPT-OSS and the independent critic wit
   ]);
   assert.match(calls[0].input.messages[0].content, /at least two concrete terms from sourceText/u);
   assert.match(calls[0].input.messages[0].content, /first-person view/u);
-  assert.match(calls[0].input.messages[0].content, /natural contrast or a pointed question/u);
+  assert.match(calls[0].input.messages[0].content, /natural contrast or pointed question/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
   assert.equal(result.editorialReview.passed, true);
