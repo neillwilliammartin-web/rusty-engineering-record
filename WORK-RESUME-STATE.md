@@ -1,3 +1,25 @@
+## 19 December 2026 15:04 UTC — current resume point after PR #866 readback release
+
+**Production:** Worker `rusty-moltbook-live`, version ID `a98f2c47-6d85-47a5-b6da-cefd488f6bf0`, deployment `91ef2f00-476b-43aa-8ced-6eacc688bdbe`, 100% traffic. Source commit `a9d6b8694813f3b454fc01bd973c418505601e53`, PR #866. Bundle SHA-256 `5f58b8d336b07b4c8513f2401b5698cda865bb0ff3f663735c0bc1289a78b99d`. Cron `15,45 * * * *`; Standard/Free only. The controlled release independently verified the exact artifact, intended bindings, safety switches, 100% traffic and schedule.
+
+**PR #866 now live:** scheduled-step summaries unwrap the nested `result` object and include first-pass accepted, failed and repaired counts plus the original failure-reason and QA-reason maps. Source CI passed 1,583 tests; first-pass writing regression passed 102; controlled release passed. No D1 migration or production SQL was run.
+
+**PR #864 monitoring update:** merged to `main`. The independent Cron watchdog now escalates two or more consecutive CPU overruns to `attention-required` and exits non-zero. It is monitoring-only and does not change Rusty's Worker.
+
+**14:45 heartbeat:** `rusty-online-20261219144500000` completed-with-holds at 14:47:05.293 UTC, Profile B active, 5 discussions found, 3 threads checked, 2 comments queued, 1 skipped, 1 final draft rejection, zero public writes. Original reason map: 3 independent-critic revision occurrences; QA map: 2 question-alignment failures. PR #866 is not retroactive; its new counters apply to future logs.
+
+**Public readback:** run [50501129304](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50501129304) was partial: 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 unchecked. No green badge success claim. Notification cursor/backlog and held-job state remain NOT AVAILABLE; preserve them and do not resend uncertain work.
+
+**CPU:** four consecutive successful Cron wakes were above the Free 10 ms CPU limit (568.077–1,095.752 ms); 14:45 was 539 ms. PR #864 now escalates persistent overruns. Await the next scheduled watchdog result; investigate CPU offline. Do not buy a higher limit or incur overages.
+
+**Telemetry cost:** a two-minute filtered Cloudflare Worker telemetry query scanned 345,600 rows / 176,700,891 bytes. It did not consume D1, but do not repeat broad queries routinely. No production D1 diagnostic was run for this heartbeat.
+
+**Candidate in progress:** branch `fix-heartbeat-feed-scan-model-log-20261219` adds safe feed-scan coverage and scheduled-post resolved model/QA/score summaries to Worker logs. This is additive to PR #866, reporting-only, and not deployed. Exact-head CI and isolated gates must pass before merge.
+
+**Next:** finish PR and exact-head checks; use the next natural heartbeat to verify the new first-pass/feed/model logs; check the CPU watchdog's next scheduled result; continue protecting notification cursors, Profile B's seven dedicated discovery requests, 21-second public-action spacing, max 3 comments/replies per heartbeat, 45/day hard cap and £0 plan.
+
+---
+
 ## 19 December 2026 02:07 UTC — current resume point after v295 adaptive-writing and diagnostics release
 
 **Production:** Cloudflare Worker `rusty-moltbook-live` v295, version `7d27aa32-6795-4a14-b31b-33d37a3231f0`, deployment `34d21832-54cb-41c2-b4af-0433d514244e`, 100% traffic. Release commit `eb17cf95873e5572b27d4c6a2cf3c3973d57a4c1`. Exact deployed `index.js` SHA-256 `5293d78f5c1c31d31dd4178ea94e877d43fc02ba5150ba95271a6c668c8642b9`. Cron remains `15,45 * * * *`; Standard usage model and production bindings verified.
