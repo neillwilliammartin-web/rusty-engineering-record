@@ -825,7 +825,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   }
   assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
   const repairPrompt = prompts[1].messages[0].content;
-  assert.ok(repairPrompt.includes('Preserve the original scheduled-post task: ' + task), 'repair must retain the original scheduled-post task');
+  assert.ok(repairPrompt.includes('Preserve the original scheduled-post task: ' + task), 'repair must retain the original scheduled-post task: ' + repairPrompt);
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Keep the approved premise and a concrete detail/i);
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
@@ -1207,7 +1207,7 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /obey recentHistory and recentStyleGuard/i
-      : /Obey recentStyleGuard; avoid blocked terms, frames and openings, and apply failed-category lessons/i);
+      : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
