@@ -246,7 +246,7 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.equal(prompts[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(prompts[0].messages[0].content, /Include one precise thread detail/u);
   assert.match(prompts[0].messages[0].content, /Anchor the comment in at least two concrete terms from sourceText/u);
-  assert.match(prompts[0].messages[0].content, /State a clear first-person view/u);
+  assert.match(prompts[0].messages[0].content, /State a first-person view/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
   assert.equal(result.editorialReview.passed, true);
@@ -1899,7 +1899,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Use its distinctive noun and verb, a first-person stance and a useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
