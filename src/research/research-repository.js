@@ -35,11 +35,13 @@ export function createJsonResearchRepository({ filePath, clock = () => new Date(
           const status = String(record?.status ?? 'active').toLowerCase();
           const followUps = Number.isInteger(record?.followUpCount) ? record.followUpCount : 0;
           const nextCheckAt = record?.nextCheckAt ? Date.parse(record.nextCheckAt) : NaN;
-          return status !== 'closed' && status !== 'muted' &&
-            followUps < boundedFollowUps &&
-            (!Number.isFinite(nextCheckAt) || nextCheckAt <= nowMs);
+          const due = !Number.isFinite(nextCheckAt) || nextCheckAt <= nowMs;
+          return status !== 'closed' && status !== 'muted' && (followUps >= boundedFollowUps || due);
         })
         .sort((left, right) => {
+          const leftMaxed = Number(left.followUpCount ?? 0) >= boundedFollowUps ? 0 : 1;
+          const rightMaxed = Number(right.followUpCount ?? 0) >= boundedFollowUps ? 0 : 1;
+          if (leftMaxed !== rightMaxed) return leftMaxed - rightMaxed;
           const leftDue = Date.parse(left.nextCheckAt ?? left.lastCheckedAt ?? left.joinedAt ?? left.createdAt ?? '') || 0;
           const rightDue = Date.parse(right.nextCheckAt ?? right.lastCheckedAt ?? right.joinedAt ?? right.createdAt ?? '') || 0;
           if (leftDue !== rightDue) return leftDue - rightDue;

@@ -74,14 +74,16 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
          FROM rusty_research_records
          WHERE kind = 'joined-conversation'
            AND conversation_status NOT IN ('closed', 'muted')
-           AND follow_up_count < ?
-           AND (next_check_at IS NULL OR next_check_at <= ?)
-         ORDER BY COALESCE(next_check_at, json_extract(payload_json, '$.lastCheckedAt'), json_extract(payload_json, '$.joinedAt'), created_at) ASC,
+           AND (follow_up_count >= ? OR (follow_up_count < ? AND (next_check_at IS NULL OR next_check_at <= ?)))
+         ORDER BY CASE WHEN follow_up_count >= ? THEN 0 ELSE 1 END ASC,
+                  COALESCE(next_check_at, json_extract(payload_json, '$.lastCheckedAt'), json_extract(payload_json, '$.joinedAt'), created_at) ASC,
                   COALESCE(json_extract(payload_json, '$.lastCheckedAt'), json_extract(payload_json, '$.joinedAt'), created_at) ASC,
                   COALESCE(json_extract(payload_json, '$.threadId'), json_extract(payload_json, '$.subjectId'), id) ASC
          LIMIT ?`,
         boundedFollowUps,
+        boundedFollowUps,
         nowIso,
+        boundedFollowUps,
         boundedLimit,
       );
       return rows.map((row) => {

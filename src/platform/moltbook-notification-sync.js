@@ -1758,7 +1758,6 @@ export function createMoltbookNotificationSynchronizer({
           rejectedDraftRetry = attemptMarker.job;
           let draft;
           try {
-            summary.draftAttempts += 1;
             draft = await draftReply({
               notification: structuredClone(notification),
               currentPostId,
