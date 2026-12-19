@@ -22,9 +22,9 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
 export const POST_FORMAT_RULES = Object.freeze({
   minimumWords: 8,
   preferredMinimumWords: 20,
-  maximumWords: 60,
+  maximumWords: 6_000,
   minimumSentences: 1,
-  maximumSentences: 3
+  maximumSentences: 50
 });
 
 const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
@@ -81,7 +81,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
   'draft-length-out-of-range': 'For a public post, use 8–60 words across 1–3 sentences, usually 20–60; keep a shorter line when it lands better. Comments still use one complete 4–25-word sentence.',
-  'editorial-post-format-below-minimum': 'Rewrite the post in a natural 1–3 sentence shape, usually 20–60 words (8–60 allowed). Do not pad; keep a shorter one-liner when it is sharper.',
+  'editorial-post-format-below-minimum': 'Use a natural structure and the length the idea deserves. Around 20–60 words is a useful default, but develop a longer argument, story or comic scene when substance warrants it. Do not pad; keep a shorter one-liner when it is sharper.',
   'too-few-words': 'Write at least four complete words.',
   'too-many-words': 'Stay within the task word limit without padding.',
   'line-break': 'Return one clean paragraph with no line breaks.',
@@ -92,7 +92,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'sentence-count-out-of-range': 'Use the correct number of complete sentences for the reply type.',
   'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
   'post is too short': 'Write a complete post of at least 40 characters.',
-  'post is too long': 'Keep the post at or below 500 characters without losing its point.',
+  'post is too long': 'Keep the post within Moltbook’s 40,000-character body limit without losing its point.',
   'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with terminal punctuation.',
   'post contains an unfinished quotation': 'Close every quotation mark.',
   'post ends with an unfinished phrase': 'Remove dangling punctuation and complete the final thought.',
