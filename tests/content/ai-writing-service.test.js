@@ -1339,7 +1339,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.match(prompt, /Avoid generic as-if, complaint\/on-strike jokes/i);
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn only when it fits/i);
-  assert.match(prompt, /stock “I do not buy”/i);
+  assert.match(prompt, /stock endings/i);
   assert.match(prompt, /State a first-person view plus a natural contrast or pointed question/i);
 });
 
@@ -1881,8 +1881,8 @@ test('notification replies repair one output-limited response within the same bo
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'That warning popped up after the repair, so I’d check the service log before trusting it; who actually signed off the restart, then?',
+    { response: 'That is a fair', incomplete_details: { reason: 'max_output_tokens' }, finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'I would not call the service safe until the warning is checked against the repair log; who signed off the fix before switching it back on?',
       finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
