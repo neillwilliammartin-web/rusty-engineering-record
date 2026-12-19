@@ -61,7 +61,7 @@ async function command(args) {
 async function startWorker(marker) {
   const port = await freePort();
   const args = [
-    'dev', '--local', '--ip', '127.0.0.1', '--port', String(port),
+    'dev', '--ip', '127.0.0.1', '--port', String(port),
     '--persist-to', stateDir, '--config', config, '--log-level', 'error',
     '--var', 'RUSTY_ISOLATED_TEST_TOKEN:' + token,
     '--var', 'RUSTY_ISOLATED_DEPLOYMENT_MARKER:' + marker

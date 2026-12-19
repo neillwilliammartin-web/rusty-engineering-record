@@ -237,7 +237,8 @@ export default {
         }, { status: 500 });
       }
     }
-    if (request.method !== 'GET' && !(url.pathname === '/d1-replay' && request.method === 'POST')) {
+    if (request.method !== 'GET' && !(url.pathname === '/d1-replay' && request.method === 'POST') &&
+        !(url.pathname === '/lease-concurrency-check' && request.method === 'POST')) {
       return new Response('Method not allowed', { status: 405 });
     }
     if (url.pathname === '/health') {
