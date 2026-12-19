@@ -2519,7 +2519,7 @@ test('independent critic reviews a high-value first draft and records its separa
   const calls = [];
   const outputs = [
     { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
-    { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } }
+    { response: 'Editorial review:\n```json\n{"verdict":"PASS","categories":[]}\n```', usage: { neurons: 4 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
@@ -2547,6 +2547,9 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.equal(calls[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
   assert.match(calls[1].input.messages[0].content, /independent editorial critic/i);
+  const criticBrief = JSON.parse(calls[1].input.messages[1].content);
+  assert.match(criticBrief.instruction, /7\/10/u);
+  assert.doesNotMatch(criticBrief.instruction, /8\/10/u);
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -2588,6 +2591,38 @@ test('independent critic can request one bounded repair from the specialist mode
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
   assert.equal(calls.length, 3, 'repair is not sent through a second critic loop');
+});
+
+test('invalid critic JSON is classified safely and cannot block a locally accepted draft', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: "The kettle has promoted the work calendar because tea breaks are more useful than another bloody meeting.", usage: { neurons: 14 } },
+    { response: 'PASS — the draft is clear and worth posting.', usage: { neurons: 4 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'scheduled-post': '@cf/openai/gpt-oss-20b',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.criticReview.status, 'invalid-response');
+  assert.equal(result.criticReview.failure, 'invalid-json');
+  assert.equal(result.criticReview.usageVerified, true);
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(calls.length, 2);
 });
 
 test('independent critic provider failure does not discard a locally accepted draft', async () => {
