@@ -65,12 +65,10 @@ function isPrivateMessageNotification(item) {
   return !hasPublicCommentTarget && Boolean(item.message_id ?? item.messageId ?? item.conversation_id ?? item.conversationId);
 }
 
-const NO_REPLY_NOTIFICATION_TYPES = new Map([
-  ['upvote', 'reaction'], ['downvote', 'reaction'], ['vote', 'reaction'],
-  ['reaction', 'reaction'], ['react', 'reaction'], ['like', 'reaction'],
-  ['liked', 'reaction'], ['new_follower', 'follow'], ['follower', 'follow'],
-  ['follow', 'follow']
-]);
+// Keep this empty until exact no-reply event names and fields are backed by
+// an observed Moltbook response fixture or an authoritative API contract.
+// Unconfirmed typed events are deliberately held and keep the inbox page open.
+const NO_REPLY_NOTIFICATION_TYPES = new Map();
 const REPLY_NOTIFICATION_TYPES = new Set([
   'mention', 'comment', 'reply', 'comment_reply',
   'reply_to_post', 'reply_to_comment', 'post_comment'
