@@ -2022,6 +2022,10 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
   const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  assert.doesNotMatch(prompt, /clear stance, one useful consequence and a dry, pointed edge/i);
+  assert.doesNotMatch(prompt, /at least two concrete source terms/i);
+  assert.doesNotMatch(prompt, /mandatory first-person stance/i);
+  assert.match(prompt, /No forced first-person phrasing or jokes/i);
   assert.equal(brief.recentStyleGuard.window, 10);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
