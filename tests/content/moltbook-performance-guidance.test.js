@@ -54,19 +54,19 @@ test('notification adapter neutralises legacy one-sentence and word-cap instruct
     notification: { content: 'A detailed technical question.' },
     maxOutputTokens: 128,
     writingBrief: {
-      instruction: 'Write one complete sentence and use no more than 25 words.',
+      instruction: 'Write one complete 8–18-word sentence, never over 25 words; use up to 3 complete sentences.',
       maxWords: 25,
       preferredWords: '8–20 words',
       rules: ['Keep to one sentence and no more than 25 words.'],
-      writingFeedbackRules: ['Use a single sentence only.']
+      writingFeedbackRules: ['Use a single sentence only; maximum of 25 words.']
     }
   });
   assert.equal(received.maxOutputTokens, 512);
   assert.equal(received.writingBrief.maxWords, 500);
   assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
-  assert.doesNotMatch(received.writingBrief.instruction, /one complete sentence|no more than 25 words|8–20 words/u);
+  assert.doesNotMatch(received.writingBrief.instruction, /one complete sentence|8–18-word|never over 25 words|up to 3 complete sentences|25 words|8–20 words/u);
   assert.doesNotMatch(received.writingBrief.rules.join(' '), /one sentence|25 words/u);
-  assert.doesNotMatch(received.writingBrief.writingFeedbackRules.join(' '), /one sentence|single sentence|three sentences|25 words/u);
+  assert.doesNotMatch(received.writingBrief.writingFeedbackRules.join(' '), /one sentence|single sentence|three sentences|25 words|maximum of 25 words/u);
   assert.equal(received.writingBrief.maxSentences, null);
   assert.doesNotMatch(received.writingBrief.writingFeedbackRules.join(' '), /single sentence/u);
   assert.match(received.writingBrief.instruction, /complete response|natural length and sentence count/u);
