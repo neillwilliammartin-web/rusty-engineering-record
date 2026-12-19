@@ -96,9 +96,10 @@ test('scheduled-post guidance allows natural length and treats entertainment as 
 
 test('initial discussion guidance aligns source relevance with the first-pass editorial score', () => {
   const rules = moltbookWritingPlaybook.commentRules.join(' ');
-  assert.match(rules, /two concrete source terms on longer threads/u);
-  assert.match(rules, /clear first-person stance plus a natural contrast or pointed question/u);
-  assert.match(rules, /source-relevance and editorial checks agree/u);
+  assert.match(rules, /answer the exact question or main claim/u);
+  assert.match(rules, /anchor the reply in one precise source detail/u);
+  assert.match(rules, /one useful, original observation or fair challenge/u);
+  assert.doesNotMatch(rules, /two concrete source terms|mandatory first-person wording|forced joke/u);
 });
 
 
