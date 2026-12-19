@@ -1,23 +1,10 @@
 name: Rusty controlled production release
-# Production release is automatic only for a push to the dedicated release branch by the authorised owner.
-# Manual dispatch remains available and requires the exact DEPLOY-<SHA> confirmation.
+# Production release is manual only and requires the exact DEPLOY-<SHA> confirmation.
+# A push or PR merge to the release branch never deploys by itself.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
 # Production release requires exact-source CI, first-pass writing regression and the account-wide Free reserve gate.
 
 on:
-  push:
-    branches:
-      - rusty-production-release-20261211
-    paths:
-      - "src/**"
-      - "scripts/**"
-      - "migrations/**"
-      - "staging/**"
-      - "wrangler*.jsonc"
-      - "package.json"
-      - "package-lock.json"
-      - "RELEASE-MARKER.txt"
-      - "recovery-artifacts/v98/**"
   workflow_dispatch:
     inputs:
       release_sha:
@@ -40,7 +27,7 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Workflow-only maintenance does not trigger a production deployment.
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -64,10 +51,8 @@ jobs:
           [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Production release must originate from the dedicated release branch."; exit 1; }
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
-          elif [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            echo "Authorised owner push to the dedicated release branch is the release instruction."
           else
-            echo "::error::Unsupported production release event."; exit 1
+            echo "::error::Only an explicitly confirmed manual release is permitted."; exit 1
           fi
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
