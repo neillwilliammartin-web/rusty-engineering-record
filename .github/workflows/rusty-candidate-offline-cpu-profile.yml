@@ -32,6 +32,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install locked dependencies
+        run: npm ci
       - name: Confirm no live credentials are available
         run: |
           test -z "$CLOUDFLARE_API_TOKEN"

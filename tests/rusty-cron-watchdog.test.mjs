@@ -348,6 +348,8 @@ test('a late-arriving wake restores the full consecutive CPU overrun sequence', 
 test('summary labels pending telemetry without calling it a missed wake', () => {
   const summary = formatSummary({
     status: 'passed-with-pending-telemetry',
+    errors: [],
+    alerts: [],
     checkedAt: '2026-12-19T19:09:00.000Z',
     message: 'Recent invocation records are still arriving.',
     checks: [{ slot: '2026-12-19T17:45:00.000Z', status: 'pending', ageMinutes: 84 }],

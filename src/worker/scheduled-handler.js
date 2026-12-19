@@ -277,7 +277,10 @@ function summariseScheduledStep(step, index) {
     ? resultEditorialReview.failedCategories.filter(category =>
       ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'].includes(category))
     : [];
-  const scheduledPostEditorialScores = safeScoreMap(reportCounts.scheduledPostEditorialScores ?? resultEditorialReview?.scores);
+  const reportPostEditorialScores = safeScoreMap(reportCounts.scheduledPostEditorialScores);
+  const scheduledPostEditorialScores = Object.keys(reportPostEditorialScores).length > 0
+    ? reportPostEditorialScores
+    : safeScoreMap(resultEditorialReview?.scores);
   const hasScheduledPostDiagnostics = scheduledPostModels.length > 0 ||
     Object.keys(scheduledPostQaFailures).length > 0 ||
     Object.keys(scheduledPostFailedCategories).length > 0 ||

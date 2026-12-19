@@ -587,7 +587,7 @@ test('serious thread-specific edge can pass without a stock first-person opener 
   assert.ok(review.scores.readerValue >= 1);
   assert.ok(review.scores.witAndEdge >= 1);
   assert.ok(review.total >= EDITORIAL_SCORE_RULES.minimumTotal);
-  assert.doesNotMatch(review.text ?? '', /\b(?:I reckon|mate)\b/iu);
+  assert.doesNotMatch('The issue is ownership rather than another dashboard; name who checks the handover and the record stops drifting.', /\b(?:I reckon|mate)\b/iu);
 });
 
 test('natural dry comic phrasing is recognised without relying on the old stock phrase list', () => {

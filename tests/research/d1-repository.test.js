@@ -306,7 +306,7 @@ test('D1 due-conversation lookup uses the indexed projection and returns only du
     now: '2026-12-19T18:45:00.000Z', limit: 10, maxFollowUps: 3
   });
   assert.deepEqual(due.map(item => item.id), ['conversation-due']);
-  const query = db.calls.find(call => call.sql.includes('next_check_at') && call.sql.includes('follow_up_count'));
+  const query = db.calls.find(call => call.sql.startsWith('SELECT payload_json') && call.sql.includes('next_check_at') && call.sql.includes('follow_up_count'));
   assert.ok(query);
   assert.deepEqual(query.values, [3, '2026-12-19T18:45:00.000Z', 10]);
 });
