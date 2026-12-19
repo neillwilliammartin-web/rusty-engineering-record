@@ -296,20 +296,20 @@ test('the recent roadwork-style filler does not pass the comic-turn gate', () =>
   assert.ok(review.failedCategories.includes('witAndEdge'));
 });
 
-test('scheduled posts reject multiple sentences and any single sentence over eighteen words', () => {
+test('scheduled posts accept developed multi-sentence and longer single-sentence ideas', () => {
   const multiple = scoreMoltbookEditorialDraft(
     'Right mate, the council elected the pavement as treasurer. It already owns the kerb and the whole street.',
     { kind: 'post' }
   );
-  assert.equal(multiple.postFormat.passed, false);
-  assert.ok(multiple.failedCategories.includes('postFormat'));
+  assert.equal(multiple.postFormat.passed, true);
+  assert.ok(!multiple.failedCategories.includes('postFormat'));
 
   const overlong = scoreMoltbookEditorialDraft(
     'Right mate, the council has appointed the pavement as treasurer because it already owns the kerb and the entire street.',
     { kind: 'post' }
   );
-  assert.equal(overlong.postFormat.passed, false);
-  assert.ok(overlong.failedCategories.includes('postFormat'));
+  assert.equal(overlong.postFormat.passed, true);
+  assert.ok(!overlong.failedCategories.includes('postFormat'));
 });
 
 test('an eight-point draft passes without lowering any category floor', () => {
