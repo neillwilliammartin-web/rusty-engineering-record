@@ -1126,6 +1126,52 @@ test('saveNotification is idempotent and rejects conflicting content for an exis
 
 
 
+test('no-reply notifications can be durably retired without using reply acknowledgement', async () => {
+  const f = fixture();
+  await f.repository.saveNotification({
+    id: 'reaction-record',
+    receivedAt: '2026-12-19T16:14:00.000Z',
+    source: 'moltbook-inbox-event',
+    eventId: 'reaction-event',
+    eventType: 'upvote',
+    category: 'reaction',
+    postId: 'rusty-post',
+    commentId: 'other-comment'
+  });
+  assert.equal((await f.repository.listPendingNotifications(10)).length, 1);
+
+  const retired = await f.repository.retireNotification(
+    'reaction-record',
+    '2026-12-19T16:15:00.000Z',
+    'no-reply-needed-reaction'
+  );
+  assert.equal(retired.state, 'retired');
+  assert.equal(retired.retiredAt, '2026-12-19T16:15:00.000Z');
+  assert.equal(retired.retirementReason, 'no-reply-needed-reaction');
+  assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
+
+  const repeated = await f.repository.retireNotification(
+    'reaction-record',
+    '2026-12-19T16:16:00.000Z',
+    'no-reply-needed-reaction'
+  );
+  assert.equal(repeated.retiredAt, '2026-12-19T16:15:00.000Z');
+  assert.equal((await f.repository.expireNotification(
+    'reaction-record',
+    '2026-12-19T16:17:00.000Z',
+    'late-expiry'
+  )).state, 'retired');
+
+  const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-19T16:18:00.000Z' });
+  const persisted = await reopened.getNotification('reaction-record');
+  assert.equal(persisted.state, 'retired');
+  assert.equal(persisted.retirementReason, 'no-reply-needed-reaction');
+  await assert.rejects(
+    reopened.acknowledgeNotification('reaction-record', 'missing-reply-job', '2026-12-19T16:19:00.000Z'),
+    /terminal-notification/
+  );
+});
+
 test('notification API page and post cursors persist and can be reset safely', async () => {
   const { repository } = fixture();
   await repository.setNotificationPageCursor('page-2-token');
