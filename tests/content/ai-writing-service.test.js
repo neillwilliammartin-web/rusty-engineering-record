@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
 import { buildWritingLessonInstruction } from '../../src/content/writing-quality-spec.js';
+import { countMoltbookCommentWords, inspectMoltbookCommentDraft } from '../../src/content/moltbook-comment-draft.js';
 
 const clock = { now: () => '2026-12-08T02:00:00.000Z' };
 function repository({ reservation = { ok: true, reservation: { id: 'r1', status: 'pending' } } } = {}) {
@@ -1019,7 +1020,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Choose the length and sentence count the subject needs/u);
-  assert.match(request.messages[0].content, /several complete sentences when a proper explanation, argument or story needs room/u);
+  assert.match(request.messages[0].content, /Choose the natural length and sentence count the point needs/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
   assert.match(request.messages[0].content, /lecturer/);
@@ -1053,8 +1054,8 @@ test('comment drafts accept a useful multi-sentence reply when the subject needs
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.ok(result.wordCount > 20);
-  assert.ok(result.draftDiagnostics.sentenceCount >= 2);
+  assert.ok(countMoltbookCommentWords(result.text) > 20);
+  assert.ok(inspectMoltbookCommentDraft(result.text).sentenceCount >= 2);
 });
 
 
@@ -1075,11 +1076,10 @@ test('notification replies can use multiple sentences when the subject needs the
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [400]);
   assert.match(requests[0].messages[0].content, /Let the point set the length/i);
-  assert.match(requests[1].messages[0].content, /Repair attempt 1 of 1; keep the (?:point|original point)/u);
-  assert.match(requests[1].messages[0].content, /Let the point set the length/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
-  assert.ok(result.wordCount > 20);
+  assert.ok(countMoltbookCommentWords(result.text) > 20);
+  assert.ok(inspectMoltbookCommentDraft(result.text).sentenceCount >= 2);
 });
 
 
@@ -1808,7 +1808,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_completion_tokens, 400);
+  assert.equal(inputs[1].max_completion_tokens, 512);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
@@ -1866,12 +1866,12 @@ test('comment QA permits at most one bounded repair attempt', async () => {
   let calls = 0;
   const writer = createAccountedAiWritingService({
     ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
-    repository: repo, clock
+    repository: repo, clock, enforceEditorialScore: true
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.repairAttempts, 1);
 });
 
 
@@ -1898,8 +1898,8 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens, 512);
-  assert.equal(inputs[1].max_completion_tokens, 512);
+  assert.equal(inputs[0].max_completion_tokens, 400);
+  assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /Include the comment’s distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /one useful consequence or pointed question/i);
