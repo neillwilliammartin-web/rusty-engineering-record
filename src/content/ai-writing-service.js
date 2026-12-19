@@ -1465,9 +1465,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? briefLimit <= 2_000
           ? {
               purpose: 'notification-reply',
-              instruction: briefText(brief.instruction, 110),
+              instruction: briefText(brief.instruction, 220),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 72)) : [],
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 110)) : [],
               ...(brief.recentStyleGuard ? {
                 recentStyleGuard: {
                   window: brief.recentStyleGuard.window,
