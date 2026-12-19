@@ -87,7 +87,8 @@ test('a serious technical reply can meet the rubric through stance, contrast and
 test('scheduled-post guidance allows natural length and treats entertainment as reader value', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
   assert.match(rules, /Choose the post’s length and structure from the approved idea/u);
-  assert.match(rules, /a sharper one-liner is welcome when it lands better/u);
+  assert.match(rules, /one sharp line for a simple observation/u);
+  assert.match(rules, /Go longer when the idea needs room/u);
   assert.match(rules, /Build one clear comic idea to a specific payoff/u);
   assert.match(rules, /approved premise or seed as the starting point/u);
   assert.match(rules, /Entertainment, recognition and a memorable point count as reader value/u);
