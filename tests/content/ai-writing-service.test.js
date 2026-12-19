@@ -1333,7 +1333,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
-  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
+  assert.match(prompt, /Avoid generic as-if, complaint, on-strike and explanation-led jokes/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /stock “I do not buy”/i);
   assert.match(prompt, /contrast, a fair evidence challenge or a pointed question/i);
@@ -2067,7 +2067,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
-  assert.match(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
+  assert.match(prompt, /Avoid generic as-if, complaint, on-strike and explanation-led jokes/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue/i);
   assert.match(prompt, /Challenge claims, not people/i);
