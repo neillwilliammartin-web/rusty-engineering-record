@@ -221,6 +221,10 @@ jobs:
               raise SystemExit("Production promotion must verify the owner-merged PR and exact current branch head.")
           authorisation_step = next(step for step in release_steps if step.get("name", "") == "Authorize the owner-merged PR and verify the exact current release-branch head")
           authorisation_script = authorisation_step.get("run", "")
+          if "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" not in authorisation_script:
+              raise SystemExit("Production merge authorisation must resolve the PR associated with the exact merge commit.")
+          if "repos/$GITHUB_REPOSITORY/pulls/$pr_number" not in authorisation_script:
+              raise SystemExit("Production merge authorisation must fetch full PR details, including the actual merger identity.")
           if "node scripts/verify-rusty-release-approval.mjs" not in authorisation_script:
               raise SystemExit("Production merge authorisation must use the tested approval validator.")
           approval_validator = Path("scripts/verify-rusty-release-approval.mjs")
