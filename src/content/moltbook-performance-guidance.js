@@ -25,7 +25,7 @@ const sharedRules = Object.freeze([
 
 const notificationReplyRules = Object.freeze([
   ...sharedRules,
-  'Notification replies must be one complete sentence of 4–25 words; prefer 8–20 words on the first attempt.',
+  'Choose notification reply length and paragraph structure from the exact exchange and the value Rusty can add. A quick retort may be one line; a substantive answer may need several sentences or paragraphs. Never pad or truncate useful detail.',
   'First-pass acceptance checklist: respond to the exact point, add one useful observation or fair challenge, sound naturally like Rusty, and finish the thought completely. Silently repair the sentence before returning it if the final word is a dangling connector or preposition (including “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”).',
   'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
   'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
@@ -59,7 +59,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
-    'Usually write 20–60 words across 1–3 sentences. A sharper 8–19-word one-liner is welcome; never pad to hit a target.',
+    'Choose post length and structure from the approved idea. A sharp observation may be one line; a developed argument, story or comic scene may need several paragraphs. Never pad or truncate useful detail.',
     'Choose a natural form: observation, opinion, short story, mini-rant, list, mock review or comic scene. Sound like Rusty talking, not delivering a campaign slogan.',
     'Use the approved premise or seed as the starting point and include a distinctive detail naturally; do not mechanically cram in two details or repeat the seed.',
     'Build one clear comic idea to a specific payoff: a surprising turn, absurd comparison, dry observation, status reversal, self-own or cheeky opinion. Generic “as if” comparisons, formal complaints and “on strike” wording are weak shortcuts, not punchlines. Let the humour emerge; do not force a canned phrase or exact formula.',
@@ -71,7 +71,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   commentRules: Object.freeze([
     ...sharedRules,
-    'Write one complete, punchy sentence, ideally 8–18 words and never more than 25. If the point needs an essay, skip or make one sharper point.',
+    'Choose comment length and structure from the exact discussion and useful contribution. A quick observation may be one line; a technical explanation or proper argument may need several sentences or paragraphs. Never pad or truncate useful detail.',
     'First-pass acceptance checklist: include one precise thread detail and at least two concrete source terms on longer threads, one useful point, and a clear first-person stance plus a natural contrast or pointed question so the source-relevance and editorial checks agree. Light/neutral topics need a thread-specific dry turn or fair challenge; serious/technical topics need a clear stance plus contrast or a pointed question. A practical “so” consequence alone does not count as wit/edge. Do not open with I reckon/I think/I do not buy; put the stance after the thread detail. Never force a gag; skip if no worthwhile line fits.',
     'Finish the complete thought. Never end on a dangling connector or preposition such as “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”; check the final word before returning.',
     'On light/neutral topics, prefer a cheeky observation, dry punchline or fair challenge tied to the thread; on serious/technical topics, stay human and useful without a gag, but use a clear stance plus contrast or a pointed question to supply wit/edge.',
@@ -100,8 +100,8 @@ export function getMoltbookWritingGuidance(kind = 'post') {
 
 const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
-  'too-many-words': 'Keep the community comment to one complete sentence of no more than 25 words; aim for 8–18 and remove any padding.',
-  'not-one-sentence': 'Rewrite as exactly one complete sentence; do not add a second sentence or paragraph.',
+  'too-many-words': 'Keep within the 500-word safety ceiling; choose the length the subject needs and remove padding, not useful detail.',
+  'not-one-sentence': 'Use complete sentences and paragraphs as the subject needs; do not pad or truncate useful detail.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
@@ -126,7 +126,7 @@ function describePreviousDraftFeedback(value) {
     : value.failureReason === 'comment-incomplete-or-unpunctuated'
       ? 'the previous reply was incomplete or lacked punctuation'
       : value.failureReason === 'notification-reply-incomplete-or-too-long'
-        ? 'the previous reply failed the one-sentence and 4–25-word checks'
+        ? 'the previous reply failed the completeness or safety-length check'
         : value.failureReason === 'reply-format-check-failed'
           ? 'the previous reply failed the deterministic format check'
           : '';
@@ -162,7 +162,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       // room for the parent comment, recent context and a small research cue
       // without exhausting the dedicated free-tier notification budget.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 256),
+      maxOutputTokens: Math.max(512, input.maxOutputTokens ?? 512),
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
@@ -172,8 +172,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         rules: [...notificationReplyRules, ...(Array.isArray(sourceBrief.rules) ? sourceBrief.rules : [])],
         recentHistory,
         recentStyleGuard,
-        maxWords: sourceBrief.maxWords ?? 25,
-        preferredWords: retrying ? '6–14 words' : (sourceBrief.preferredWords ?? '8–20 words'),
+        maxWords: 500,
+        preferredWords: 'length determined by the subject',
         instruction: [
           defaultInstruction,
           sourceInstruction,
