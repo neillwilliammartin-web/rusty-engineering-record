@@ -13,7 +13,7 @@ test('editorial rubric keeps five independent 0–2 categories and a 7/10 accept
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
   assert.equal(EDITORIAL_SCORE_RULES.maximumTotal, 10);
-  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
+  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
 });
 
 test('every recovered writing lesson category has real prompt guidance', () => {
