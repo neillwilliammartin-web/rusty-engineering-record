@@ -498,8 +498,10 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.writingBrief.instruction, /don’t reuse recent jokes/u);
 
   assert.match(writerInput.writingBrief.instruction, /thread-specific dry turn/u);
-  assert.match(writerInput.writingBrief.instruction, /No fixed word target, forced joke or invented facts/u);
-  assert.match(writerInput.writingBrief.instruction, /contrast or an evidence question only when it adds clarity/u);
+  assert.match(writerInput.writingBrief.instruction, /clear, varied stance/u);
+  assert.match(writerInput.writingBrief.instruction, /reader value explicit with a reason/u);
+  assert.match(writerInput.writingBrief.instruction, /visible, natural edge/u);
+  assert.match(writerInput.writingBrief.instruction, /not a stock “I reckon” or “I think” opening/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /“so” consequence alone is not wit\/edge/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Cockney expressions are optional and occasional')));
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('For technical threads, use jargon only when')));
