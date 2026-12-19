@@ -1145,10 +1145,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const selectedRustySkills = selectRustySkills({ kind, purpose });
-    const safeRawBrief = sanitizeWritingBriefValue({
-      ...rawBrief,
-      rules: [...selectedRustySkills.rules, ...(Array.isArray(rawBrief.rules) ? rawBrief.rules.slice(0, 1) : [])]
-    });
+    const safeRawBrief = sanitizeWritingBriefValue({ ...rawBrief, rules: selectedRustySkills.rules });
     if (['comment', 'post'].includes(kind) && safeRawBrief && typeof safeRawBrief === 'object' && !Array.isArray(safeRawBrief)) {
       if (typeof safeRawBrief.instruction === 'string') safeRawBrief.instruction = stripLegacyWritingLengthRules(safeRawBrief.instruction);
       if (Array.isArray(safeRawBrief.rules)) safeRawBrief.rules = safeRawBrief.rules.map(stripLegacyWritingLengthRules).filter(Boolean);
