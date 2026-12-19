@@ -2028,7 +2028,7 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   assert.equal(calls.length, 10, 'the next heartbeat step must defer before another fetch is attempted');
 });
 
-test('runtime outcome telemetry records both bounded repair attempts instead of clamping to one', async () => {
+test('runtime outcome telemetry records one bounded comment repair attempt', async () => {
   const aiCalls = [];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
@@ -2047,14 +2047,14 @@ test('runtime outcome telemetry records both bounded repair attempts instead of 
     sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
   });
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 2);
-  assert.equal(aiCalls.length, 3, 'one first draft and two bounded repairs are attempted');
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(aiCalls.length, 2, 'one first draft and one bounded repair are attempted');
   const outcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(record => record.purpose === 'community-comment');
   assert.ok(outcome);
-  assert.equal(outcome.repairAttempts, 2);
-  assert.equal(outcome.attemptCount, 3);
+  assert.equal(outcome.repairAttempts, 1);
+  assert.equal(outcome.attemptCount, 2);
   assert.equal(outcome.repairAttempted, true);
 });
 
