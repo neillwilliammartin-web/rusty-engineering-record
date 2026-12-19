@@ -57,7 +57,7 @@ export function inspectMoltbookCommentDraft(value) {
   if (wordCount < 4) reasons.push('too-few-words');
   if (wordCount > 500) reasons.push('too-many-words');
   // Longer, multi-sentence replies are valid when the subject genuinely needs them.
-  // Keep public comments compact: usually 8–35 words, with a hard ceiling of 80 words and three sentences.
+  // Keep the public reply useful and natural; the 500-word ceiling is a safety bound, not a style target.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
