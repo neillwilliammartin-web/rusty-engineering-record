@@ -214,14 +214,16 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
-test('an initial discussion comment passes the source and 7/10 gates on its first draft', async () => {
+test('an initial discussion comment passes the source and 7/10 gates on its first draft with natural stance, reader value and edge', async () => {
   const repo = repository();
   let calls = 0;
+  let capturedInput;
   const writer = createAccountedAiWritingService({
-    ai: { async run() {
+    ai: { async run(_model, input) {
       calls += 1;
+      capturedInput = input;
       return {
-        response: 'I reckon that battery test proves speed, but the phone needs a longer run to last all day.',
+        response: "I wouldn't trust that battery test yet: twelve minutes shows speed, but it doesn't prove the phone lasts all day; the risk is the final stretch.",
         usage: { neurons: 12 }
       };
     } },
@@ -240,6 +242,14 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.equal(result.editorialReview.passed, true);
   assert.equal(result.editorialReview.premiseAlignment.passed, true);
   assert.equal(result.editorialReview.questionAlignment.passed, true);
+  assert.equal(result.editorialReview.scores.personality, 2);
+  assert.equal(result.editorialReview.scores.readerValue, 2);
+  assert.equal(result.editorialReview.scores.witAndEdge, 1);
+  const prompt = capturedInput.messages[0].content;
+  assert.match(prompt, /clear, varied stance/u);
+  assert.match(prompt, /Make reader value explicit/u);
+  assert.match(prompt, /visible edge/u);
+  assert.match(prompt, /avoid stock “I reckon” or “I think” openings/u);
 });
 
 test('missing usage settles the full reservation conservatively', async () => {
