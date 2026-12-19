@@ -1091,7 +1091,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/u);
   assert.match(firstCommentPrompt, /Include one precise thread detail/u);
-  assert.match(firstCommentPrompt, /at least two concrete terms from sourceText/u);
+  assert.match(firstCommentPrompt, /at least two concrete source terms from this thread’s sourceText/u);
   assert.match(firstCommentPrompt, /State a clear first-person view.*natural contrast/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
