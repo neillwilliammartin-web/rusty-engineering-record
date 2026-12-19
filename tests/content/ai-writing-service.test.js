@@ -1739,7 +1739,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   let calls = 0;
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { calls += 1; inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock, maxOutputTokens: 256, enforceEditorialScore: true
+    repository: repo, clock, maxOutputTokens: 256
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
