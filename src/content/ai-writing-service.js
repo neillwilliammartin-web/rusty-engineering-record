@@ -441,7 +441,7 @@ function fitCompactWritingBrief(value, maxChars, {
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
     ...(verifiedExamples.length ? { successfulExamples: verifiedExamples } : {}),
-    ...(source.kind === 'post' ? {
+    ...(source.kind === 'post' && (source.subject || source.context || source.sourceText) ? {
       subject: briefText(source.subject, 70),
       context: briefText(source.context, 60),
       sourceText: briefText(source.sourceText, 90)
@@ -1196,7 +1196,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const briefBudget = compactNotificationPrompt
         ? inputLimit <= 1_500 ? (repairAttempt > 0 ? 220 : 260) : (repairAttempt > 0 ? 520 : 760)
         : Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
-          ? (repairAttempt > 0 ? 550 : 500)
+          ? (repairAttempt > 0 ? 500 : 450)
           : compactNotificationPrompt
             ? 'Fix: ' + reasons.join(', ') + '. Use “I reckon” or “I think” for a clear first-person stance. Add “but”, “however”, “yet”, “instead” or one pointed question; a practical consequence alone is not edge. A complete response at the length the subject requires, with terminal punctuation.'
           : compactDiscussionPrompt
@@ -1522,8 +1522,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? {
               kind: 'post',
               instruction: safeSourceContext(compactBriefSource.instruction, 60) + ' Subject: ' + safeContext(subject, 70) + ' Source: ' + safeContext(sourceText, 90),
-              subject: safeSourceContext(compactBriefSource.subject, 70),
-              sourceText: safeSourceContext(compactBriefSource.sourceText, 90),
               repairInstruction: safeSourceContext(compactBriefSource.repairInstruction, 70),
               rules: [],
               writingFeedbackRules: briefStrings(compactBriefSource.writingFeedbackRules, 3, 35)
@@ -1554,9 +1552,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               if (inputLimit <= 2_000) {
                 return {
                   kind: 'post',
-                  instruction: safeSourceContext(compactBriefSource.instruction, 60),
-                  subject: safeSourceContext(compactBriefSource.subject, 70),
-                  sourceText: safeSourceContext(compactBriefSource.sourceText, 90),
+                  instruction: safeSourceContext(compactBriefSource.instruction, 60) + ' Subject: ' + safeContext(subject, 70) + ' Source: ' + safeContext(sourceText, 90),
                   writingFeedbackRules: postFeedback.slice(0, 3)
                 };
               }
