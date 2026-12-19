@@ -1154,7 +1154,7 @@ for (const scenario of [
     const repo = repository();
     const inputs = [];
     const outputs = [
-      { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
+      { response: 'I reckon the worker should check its saved receipt before retrying; otherwise one slow API response can trigger the same action twice, mate.', usage: { neurons: 12 } },
       { response: "I reckon repeating the API action is risky, but checking the saved result first prevents duplicates.", usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
