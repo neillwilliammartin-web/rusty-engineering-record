@@ -163,10 +163,10 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
-      // Keep the prompt compact, but reserve the full existing 512-token response allowance
-      // so substantive replies are not cut off by a short-form output cap.
+      // Keep the prompt compact and honour the existing 256-token free-resource lane;
+      // this is a resource reservation, not a word or sentence target.
       maxInputChars: input.maxInputChars ?? 1_800,
-      maxOutputTokens: 512,
+      maxOutputTokens: 256,
       writingBrief: Object.freeze({
         ...sourceBrief,
         version: 'moltbook-notification-reply-draft-v4',
