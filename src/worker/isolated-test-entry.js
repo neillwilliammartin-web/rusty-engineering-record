@@ -5,9 +5,8 @@ import { createOperationModeState } from '../application/operation-mode.js';
 
 async function resetIsolatedRuntimeState(env) {
   if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
-  // The remote isolated D1 is reused between CI runs. Clear every runtime
-  // record except the D1-replay proof marker, plus usage reservations, so a
-  // failed earlier diagnostic cannot contaminate the next scheduled proof.
+  // Clear runtime records except the D1-replay proof marker, plus usage
+  // reservations, so an earlier diagnostic cannot contaminate this proof.
   await env.DB.prepare("DELETE FROM rusty_runtime_records WHERE record_type <> ?")
     .bind('isolated_d1_replay').run();
   await env.DB.prepare('DELETE FROM rusty_usage_reservations').run();
@@ -90,7 +89,7 @@ async function runD1Replay(env, diagnosticRunId = null) {
         alreadyRunToday: true,
         runId: diagnosticRunId,
         markerId,
-        mode: 'isolated-real-cloudflare-d1',
+        mode: env.RUSTY_LOCAL_TEST_MODE === 'true' ? 'isolated-local-d1' : 'isolated-real-cloudflare-d1',
         checks: previous.checks,
         publicWritesEnabled: false,
         externalFetchAttempts: 0,
