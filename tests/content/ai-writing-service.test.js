@@ -1184,7 +1184,7 @@ for (const scenario of [
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /direct reply.*Rusty’s dry Cockney London voice/i
-      : /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice: sharp, funny/i);
+      : /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
@@ -1843,7 +1843,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb from the comment/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
@@ -1995,7 +1995,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice/i);
+  assert.match(prompt, /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /include one precise thread detail.*at least one exact concrete word from sourceText.*first-person stance.*useful reader consequence/i);
   assert.match(prompt, /a useful reader consequence/i);
   assert.match(prompt, /include one precise thread detail.*at least one exact concrete word from sourceText.*first-person stance.*useful reader consequence/i);
