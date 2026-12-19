@@ -1,4 +1,5 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
+import { selectRustySkills } from '../agent/rusty-skills.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 import { EDITORIAL_SCORE_RULES, buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
@@ -363,6 +364,18 @@ function safeRejectedDraftText(value) {
 
 function briefText(value, maxChars = 120) {
   return typeof value === 'string' ? value.trim().slice(0, maxChars) : '';
+}
+
+function stripLegacyWritingLengthRules(value) {
+  return String(value ?? '').trim()
+    .replace(/write (?:exactly )?(?:one|a single) (?:complete )?sentence/giu, 'write a complete response')
+    .replace(/(?:one|a single) complete (?:\\d+[–-]\\d+[- ]word )?sentence/giu, 'a complete response')
+    .replace(/\\b\\d+[–-]\\d+[- ]word sentence\\b/giu, 'complete response')
+    .replace(/(?:exactly )?one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
+    .replace(/(?:one|a single) (?:useful|short|full|complete) sentence/giu, 'a complete response')
+    .replace(/(?:no more than|never more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\\s*\\d+\\s*words?/giu, '')
+    .replace(/\\b(?:8[–-]18|4[–-]25)\\s*words?\\b/giu, '')
+    .replace(/(?:one|a single) sentence/giu, 'a complete response');
 }
 
 function briefStrings(value, maxItems, maxChars) {
@@ -1224,15 +1237,25 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Write a complete response of the length and structure the subject requires. End cleanly; no preamble or filler.'
         : ''
     };
-    const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
-      : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
-        ? rawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 75)).filter(Boolean)
+    const selectedRustySkills = selectRustySkills({ kind, purpose });
+    const safeRawBrief = sanitizeWritingBriefValue({
+      ...rawBrief,
+      rules: [...selectedRustySkills.rules, ...(Array.isArray(rawBrief.rules) ? rawBrief.rules.slice(0, 1) : [])]
+    });
+    if (['comment', 'post'].includes(kind) && safeRawBrief && typeof safeRawBrief === 'object' && !Array.isArray(safeRawBrief)) {
+      if (typeof safeRawBrief.instruction === 'string') safeRawBrief.instruction = stripLegacyWritingLengthRules(safeRawBrief.instruction);
+      if (Array.isArray(safeRawBrief.rules)) safeRawBrief.rules = safeRawBrief.rules.map(stripLegacyWritingLengthRules).filter(Boolean);
+      if (Array.isArray(safeRawBrief.writingFeedbackRules)) safeRawBrief.writingFeedbackRules = safeRawBrief.writingFeedbackRules.map(stripLegacyWritingLengthRules).filter(Boolean);
+    }
+    const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(safeRawBrief.writingFeedbackRules)
+      ? safeRawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
+      : compactNotificationPrompt && Array.isArray(safeRawBrief.writingFeedbackRules)
+        ? safeRawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 75)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
       : [];
-    let brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, {
+    let brief = compactWritingBrief(safeRawBrief, kind, {
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt, inputLimit
     });
     if (compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt) {
@@ -1496,7 +1519,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? 'Choose the response length and structure that best answer this exact thread. A concise observation may be one line; a technical explanation, argument or story may use several sentences or paragraphs. No padding, repetition or invented facts. '
           : 'Choose response length and structure from the actual comment, question and useful contribution. A quick observation can be one line; a technical explanation, proper argument or story can take several sentences or paragraphs. Never truncate useful reasoning to fit a word target, and never pad, repeat, lecture or turn a simple exchange into an essay.';
     const briefLimit = inputLimit;
-    const compactBriefSource = compactScheduledPostPrompt ? rawBrief : sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
+    const compactBriefSource = compactScheduledPostPrompt ? safeRawBrief : sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
     const compactItem = value => {
       if (typeof value === 'string') return value.slice(0, 140);
       if (!value || typeof value !== 'object') return value;
@@ -2011,7 +2034,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (text === '[END]' && purpose === 'conversation-follow-up') return {
       accepted: true, text, neurons: settled, usageVerified: measured !== null, model: resolvedModel,
       responseDiagnostics, repairAttempts: repairAttempt,
-      aiWriting: createAiWritingProof({ model: resolvedModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose })
+      aiWriting: createAiWritingProof({ model: resolvedModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose, skillIds: selectedRustySkills.skillIds })
     };
     const wordCount = countMoltbookCommentWords(text);
     if (kind === 'post') {
@@ -2235,7 +2258,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ...(editorialReview ? { editorialReview } : {}),
       ...(criticReview ? { criticReview } : {}),
       responseDiagnostics, repairAttempts: repairAttempt,
-      aiWriting: createAiWritingProof({ model: resolvedModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
+      aiWriting: createAiWritingProof({ model: resolvedModel, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose, skillIds: selectedRustySkills.skillIds }) };
   }
 
   return Object.freeze({ draft, reservationEstimate, reservationEstimateFor, modelForPurpose, modelsByPurpose: immutableModelsByPurpose, model });
