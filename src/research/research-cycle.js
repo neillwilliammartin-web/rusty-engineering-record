@@ -656,17 +656,26 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // planner without ever posting from a summary or stale snapshot.
   if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
-      const conversations = (typeof repository.listDueJoinedConversations === 'function'
-        ? await repository.listDueJoinedConversations({ now: observedAt, limit: 100, maxFollowUps: MAX_CONVERSATION_FOLLOW_UPS })
-        : await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }))
-        .sort((a, b) => {
+      const hasDueConversationQuery = typeof repository.listDueJoinedConversations === 'function';
+      let conversations;
+      if (hasDueConversationQuery) {
+        // The D1 repository returns a bounded, already ordered due set. Do not
+        // re-sort it in the Worker; the legacy JSON adapter keeps the original
+        // bounded fallback for offline/persistent-file environments.
+        conversations = await repository.listDueJoinedConversations({
+          now: observedAt, limit: 100, maxFollowUps: MAX_CONVERSATION_FOLLOW_UPS
+        });
+      } else {
+        conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
+        conversations.sort((a, b) => {
           const dueA = Date.parse(a?.nextCheckAt ?? a?.lastCheckedAt ?? a?.joinedAt ?? a?.createdAt ?? '') || 0;
           const dueB = Date.parse(b?.nextCheckAt ?? b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0;
           return dueA - dueB ||
             (Date.parse(a?.lastCheckedAt ?? a?.joinedAt ?? a?.createdAt ?? '') || 0) -
-            (Date.parse(b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0) ||
+              (Date.parse(b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0) ||
             String(a?.threadId ?? a?.subjectId ?? '').localeCompare(String(b?.threadId ?? b?.subjectId ?? ''));
         });
+      }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
       const researchBudget = typeof sources.getBudgetSnapshot === 'function'
