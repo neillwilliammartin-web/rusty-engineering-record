@@ -20,7 +20,7 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
 });
 
 export const POST_FORMAT_RULES = Object.freeze({
-  minimumWords: 2,
+  minimumWords: null,
   preferredMinimumWords: null,
   maximumWords: null,
   minimumSentences: 1,
@@ -319,7 +319,7 @@ export function scoreMoltbookEditorialDraft(text, {
         : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: kind === 'post'
       ? (hasComicTurn && concrete >= 3 ? 2 : hasCompleteSentences &&
-        ((wordCount >= POST_FORMAT_RULES.preferredMinimumWords && concrete >= 2) || wordCount >= POST_FORMAT_RULES.minimumWords) ? 1 : 0)
+        (concrete >= 2 || clean.length >= 80) ? 1 : 0)
       : READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
