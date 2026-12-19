@@ -1077,7 +1077,7 @@ test('notification replies can use multiple sentences when the subject needs the
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [400]);
-  assert.match(requests[0].messages[0].content, /Let the content set the length/i);
+  assert.match(requests[0].messages[0].content, /Let the subject set the length/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
   assert.ok(result.text.length > 150);
@@ -1904,15 +1904,15 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 400);
   assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply .*this (?:exact )?notification.*in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /Refer to one concrete detail from the comment.*natural first-person stance.*useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
-  assert.match(inputs[1].messages[0].content, /one concrete comment detail/i);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Reply directly to this exact notification/i);
+  assert.match(inputs[1].messages[0].content, /one concrete detail/i);
   assert.match(inputs[1].messages[0].content, /explicit contrast using .*pointed question, plus a useful consequence/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
-  assert.match(inputs[1].messages[0].content, /Let the content set the length/i);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Reply directly to this exact notification/i);
+  assert.match(inputs[1].messages[0].content, /Let the subject set the length/i);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
@@ -2079,7 +2079,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
-  assert.match(prompt, /Let the content set the length/i);
+  assert.match(prompt, /Let the subject set the length/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
@@ -2138,7 +2138,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only this thread’s sourceText; ignore prior drafts, other topics, RSS and examples/i);
   assert.match(systemPrompt, /Include one precise thread detail/u);
   assert.match(systemPrompt, /at least two concrete (?:source )?terms/u);
-  assert.match(systemPrompt, /Let the content set the length/i);
+  assert.match(systemPrompt, /Let the subject set the length/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /Serious\/technical: fair evidence challenge; light: thread-specific dry turn(?: or fair cheeky challenge)? only when it fits/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
@@ -2591,7 +2591,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
       assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /Let the content set the length/i);
+      assert.match(promptText, /Let the subject set the length/i);
       assert.match(promptText, /Finish complete thoughts with punctuation/i);
       assert.match(promptText, /source-specific dry turn/i);
     }
