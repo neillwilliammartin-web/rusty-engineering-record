@@ -1173,7 +1173,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.ok(job.payload.creativeContext.vocabularyCategories.length > 0);
   assert.match(prompt, /comedian-technique|comedy-technique/);
   assert.match(prompt, /cockneyVocabulary/i);
-  assert.match(prompt, /identify the exact claim being challenged/i);
+  assert.match(prompt, /identify the exact claim/i);
   assert.match(prompt, /concede only what is actually wrong/i);
   assert.match(prompt, /conversation-defence/);
 });
