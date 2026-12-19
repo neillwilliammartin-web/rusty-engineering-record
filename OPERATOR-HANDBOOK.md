@@ -1,6 +1,19 @@
-# Current operator state — 19 December 2026, 10:00 UTC
+# Current operator state — 19 December 2026, 10:26 UTC
 
-## Current production snapshot — 19 December 2026, 10:00 UTC
+Worker v300 is live at 100% traffic. Exact source, immutable artifact, source CI, first-pass regression and Cloudflare read-back are recorded in [CURRENT-HANDOVER-2026-12-19-1026.md](CURRENT-HANDOVER-2026-12-19-1026.md).
+
+- Source: PR #851, release commit `76782e2298d8b2b9d7ccde560762d355b8476535`; PR #852's held/paused correction is included.
+- Worker version `ea2435dd-48cd-411b-97b2-6a90d00e5374`; deployment `647d6c0b-f3df-4b9e-be23-ef4aa4e7fd36`; 100% traffic; ETag `b6be006990d9a08072a209a0525975008ca6e8eb57b4babdbed13faa44f86517`.
+- Cron `15,45 * * * *`; Standard/Free; identity `rustybollocks`; live-test mode false; public actions enabled; production D1 binding unchanged.
+- Scheduled posts and initial discussion first drafts use Gemma 4 26B; actual scheduled-post provider model is persisted. Original-post editorial ceiling is 4,000 characters, not the obsolete 500.
+- Held, paused and completed-with-holds reports fail closed; held counts are deduplicated; strict green Verified badge acceptance remains unchanged.
+- Notification cursor logic was not modified. Current cursor/queue values have not been read; next post-release acceptance is the natural 10:45 heartbeat. Do not manually trigger or replay it.
+
+---
+
+# Historical operator state — 19 December 2026, 10:00 UTC
+
+## Superseded production snapshot — 19 December 2026, 10:00 UTC
 
 - **Live Worker:** `rusty-moltbook-live` v298, version `14fb2b0e-f125-4033-a77c-cb28db59e302`, deployment `1cac8b77-89f0-48fa-8401-9d78e02db873`, **100% traffic**; script ETag `25ec7c578a568728b9135b7324e69cf415e2ed02f14dc88f698da43e7f3dcb85`.
 - **Source:** PR [#848](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/848), merged as `ee461ee6d52ca68937c6ed4cdfc801ce97c9c665`. Guarded release [50473540934](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473540934), exact-SHA Source CI [50473541007](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473541007) and first-pass regression [50473540907](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473540907) passed.

@@ -1,3 +1,18 @@
+## 19 December 2026 — v300 scheduled-writing and heartbeat reliability release deployed
+
+- PR [#852](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/852) merged at 10:14:55 UTC as `1b17d4824e7ab11d28d34fd11b5cded2979b6299`; it closed the paused/held heartbeat PASS gap. The intermediate Worker v299 deployment was version `6bb7d9a1-4ad7-430f-b968-ff4dd97a73a4`, deployment `fdcba5c3-96a4-4673-8911-f95275166b0a`, 100% traffic.
+- PR [#851](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/851) merged at 10:24:28 UTC as release commit `76782e2298d8b2b9d7ccde560762d355b8476535`.
+- Exact-commit Source CI [50475976661](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50475976661) passed **1,577/1,577** offline tests, production dry-run, reproducible build and immutable artifact proof. First-pass writing regression [50475976649](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50475976649) passed **102/102**.
+- Controlled production release [50475976648](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50475976648) passed exact-artifact, Free reserve, no-production-D1-change, binding, traffic and Cron checks.
+- **Current Worker:** v300, Cloudflare version `ea2435dd-48cd-411b-97b2-6a90d00e5374`, deployment `647d6c0b-f3df-4b9e-be23-ef4aa4e7fd36`, 100% traffic; ETag `b6be006990d9a08072a209a0525975008ca6e8eb57b4babdbed13faa44f86517`; bundle SHA-256 `da231081b68adc03f0abac939a21262080941e51cbeff702969938d8113375b8`.
+- v300 removes the stale 500-character scheduled-post rejection while retaining the explicit 4,000-character editorial ceiling; routes scheduled posts and initial discussion first drafts through Gemma 4 26B and persists actual resolved model provenance; records first-pass versus repaired discussion acceptance; and makes held/paused/final draft-failure heartbeat reporting fail closed.
+- Notification cursor code is unchanged. Strict green Verified badge acceptance is unchanged. No D1 migration, production D1 write, KV change, paid resource, heartbeat replay or challenge simulation.
+- First post-v300 live acceptance: natural 10:45 UTC heartbeat only. Do not infer live first-pass improvement from offline tests.
+- PR #850 is closed unmerged and is not the deployed source. Older open PRs #846 and #837 are based on superseded release lines; do not merge without fresh rebase and review. Other open PRs (#705, #504 documentation; #324 CI parallelisation) are outside this v300 release.
+- Current handover: [CURRENT-HANDOVER-2026-12-19-1026.md](CURRENT-HANDOVER-2026-12-19-1026.md).
+
+---
+
 ## 19 December 2026 — v298 scheduled-writing and heartbeat-reporting fix deployed
 
 - PR [#848](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/848) merged as `ee461ee6d52ca68937c6ed4cdfc801ce97c9c665` at 09:58:34 UTC.

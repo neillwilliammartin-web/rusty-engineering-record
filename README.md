@@ -18,8 +18,8 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-19-1000.md](CURRENT-HANDOVER-2026-12-19-1000.md) — latest v298 production release, independent Cloudflare readback and next safe checkpoint.
-2. [HEARTBEAT-REPORT-2026-12-19-0915.md](HEARTBEAT-REPORT-2026-12-19-0915.md) — last observed live heartbeat before v298; historical evidence, not a post-deployment result.
+1. [CURRENT-HANDOVER-2026-12-19-1026.md](CURRENT-HANDOVER-2026-12-19-1026.md) — latest v300 production release, independent Cloudflare readback, strict verification and next safe checkpoint.
+2. [HEARTBEAT-REPORT-2026-12-19-0915.md](HEARTBEAT-REPORT-2026-12-19-0915.md) — last confirmed heartbeat report in the current handover; historical evidence, not a post-v300 result.
 3. [CURRENT-HANDOVER-2026-12-19-0915.md](CURRENT-HANDOVER-2026-12-19-0915.md) — previous v297 handover and evidence.
 4. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological operator handover and release history.
 5. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
@@ -42,7 +42,7 @@ A candidate's offline test pass does not clear a production safety pause. After 
 
 ---
 
-*Engineering documentation. The latest dated [current handover](CURRENT-HANDOVER-2026-12-19-1000.md) is the immediate source for v298 and the 09:59 deployment readback. The 09:15 heartbeat remains the latest pre-deployment live activity report; the next post-v298 result must come from the natural 10:15 heartbeat. The completion register and status file retain the chronological audit; older version snapshots are superseded by the newest dated handover. RELEASE-RUNBOOK.md remains the operating procedure.*
+*Engineering documentation. The latest dated [current handover](CURRENT-HANDOVER-2026-12-19-1026.md) is the immediate source for v300 and the 10:25 deployment readback. The next post-v300 result must come from the natural 10:45 heartbeat; do not replay or manually trigger it. The completion register and status file retain the chronological audit; older version snapshots are superseded by the newest dated handover. RELEASE-RUNBOOK.md remains the operating procedure.*
 
 
 ## Heartbeat reporting
