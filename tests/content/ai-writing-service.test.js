@@ -1005,7 +1005,7 @@ test('notification replies accept a substantive multi-sentence answer', async ()
     maxInputChars: 1_800
   });
   assert.deepEqual(requests.map(request => request.max_completion_tokens), [256]);
-  assert.match(requests[0].messages[0].content, /response length and paragraph structure/u);
+  assert.match(requests[0].messages[0].content, /Complete the response at the length and structure the subject needs/u);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 0);
 });
