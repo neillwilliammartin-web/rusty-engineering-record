@@ -820,8 +820,12 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 0}`);
   lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 0}`);
   const retiredCategories = report.counts?.notificationsRetiredByCategory ?? {};
+  const retirementLabels = {
+    reaction: 'Reactions — no reply needed',
+    follow: 'New followers — no reply needed'
+  };
   for (const [category, count] of Object.entries(retiredCategories)) {
-    lines.push(`  - ${category.replace(/[-_]/gu, ' ')}: ${count}`);
+    lines.push(`  - ${retirementLabels[category] ?? 'Other no-reply notifications'}: ${count}`);
   }
   lines.push(`- Notifications held because their type was not recognised: ${report.counts?.unclassifiedNotificationsHeld ?? 0}`);
   lines.push(`- Notifications that could not be safely retired: ${report.counts?.notificationRetirementFailures ?? 0}`);
