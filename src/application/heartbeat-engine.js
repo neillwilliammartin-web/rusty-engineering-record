@@ -216,6 +216,8 @@ async function recordScheduledPostDraftAttempt(ports, { input, now, job, generat
       wakeSlot: input.wakeSlot ?? null,
       jobId: job.id,
       accepted: accepted === true,
+      draftAttempts: Number.isSafeInteger(generated?.repairAttempts) && generated.repairAttempts >= 0
+        ? Math.min(4, generated.repairAttempts + 1) : 1,
       reason: typeof reason === 'string' ? reason.slice(0, 80) : null,
       qaReasons: safeQaReasons,
       editorialFailedCategories: safeEditorialCategories,
