@@ -846,7 +846,7 @@ test('rejected initial discussion drafts are counted and fail the heartbeat', ()
     startedAt: '2026-12-16T02:15:00.000Z',
     updatedAt: '2026-12-16T02:18:00.000Z',
     finishedAt: '2026-12-16T02:18:00.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [
       { id: 'research-a', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:16:00.000Z', type: 'research-profile-completed', description: 'Profile A research completed.', details: { profile: 'a', summary: { discussionsFound: 5, initialThreadsChecked: 3, initialCommentsQueued: 0, initialCommentsSkipped: 3, initialCommentsDraftFailures: 3 } } },
       { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
@@ -953,7 +953,7 @@ test('a due scheduled post deferred by Workers AI allowance exhaustion fails whi
     heartbeatId: 'hb-ai-lane-limit',
     startedAt: '2026-12-17T22:15:00.000Z',
     updatedAt: '2026-12-17T22:16:00.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [event]
   });
   assert.equal(report.counts.errors, 0);
