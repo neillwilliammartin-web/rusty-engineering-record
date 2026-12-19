@@ -214,7 +214,7 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
-test('an initial discussion comment passes the source and 7/10 gates on its first draft', async () => {
+test('an initial discussion comment passes the source checks toward the 8/10 first-pass target', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
@@ -1171,7 +1171,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 7\/10/iu);
+    assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment' ? /Target 8\/10 or better/iu : /Target 7\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
@@ -1218,7 +1218,7 @@ for (const scenario of [
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 1/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
-    assert.match(repairPrompt, /7\/10/iu);
+    assert.match(repairPrompt, scenario.purpose === 'initial-discussion-comment' ? /8\/10 or better/iu : /7\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -2014,7 +2014,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Target 7\/10; every category at least one/i);
+  assert.match(prompt, /Target 8\/10 or better; every category at least one/i);
   assert.match(prompt, /Choose the response length and structure from the exact thread/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -2074,7 +2074,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS, research, examples and inspiration/i);
   assert.match(systemPrompt, /one precise thread detail, at least one exact concrete word from sourceText, a first-person stance and a useful reader consequence/i);
   assert.match(systemPrompt, /Choose the response length and structure from the exact thread/i);
-  assert.match(systemPrompt, /Target 7\/10; every category at least one/i);
+  assert.match(systemPrompt, /Target 8\/10 or better; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
