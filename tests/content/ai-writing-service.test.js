@@ -214,7 +214,7 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
-test('initial discussion first pass uses the writer, independent critic and one-repair ceiling within budget', async () => {
+test('initial discussion first pass uses the writer, independent critic and one-repair ceiling within the short-form budget', async () => {
   const repo = repository();
   const prompts = [];
   const sourceText = 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?';
