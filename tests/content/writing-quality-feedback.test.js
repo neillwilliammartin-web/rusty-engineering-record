@@ -12,7 +12,7 @@ test('shared writing feedback carries editorial lessons into later writing promp
   assert.equal(rules.length, 3);
   assert.match(rules[0], /scorer-recognised edge cue/u);
   assert.match(rules[0], /“so” consequence alone does not count/u);
-  assert.match(rules[1], /8\/10 acceptance floor/u);
+  assert.match(rules[1], /7\/10 acceptance floor/u);
   assert.match(rules[2], /concrete detail/u);
 });
 
