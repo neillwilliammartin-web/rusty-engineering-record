@@ -887,11 +887,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 summary.conversationRepliesSkipped += 1;
               } else {
                 if (isAiBudgetUnavailable(drafted?.reason)) aiBudgetUnavailable = true;
-                const rejectedDiagnostics = captureDiscussionDraftDiagnostics(drafted);
-                const qaReasonSource = Array.isArray(drafted?.firstAttemptDiagnostics?.reasons)
-                  ? drafted.firstAttemptDiagnostics.reasons : rejectedDiagnostics.reasons;
-                const qaReasons = Array.isArray(qaReasonSource)
-                  ? [...new Set(qaReasonSource.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
+                const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
+                  ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
                   : [];
                 const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(drafted?.reason) && qaReasons.length > 0;
                 const priorQaAttempts = Number(conversation.draftQaAttemptCount ?? 0);
@@ -1202,8 +1199,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
             if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
             const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
-            const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
-              ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
+            const qaReasonSource = Array.isArray(drafted?.firstAttemptDiagnostics?.reasons)
+              ? drafted.firstAttemptDiagnostics.reasons : draftDiagnostics.reasons;
+            const qaReasons = Array.isArray(qaReasonSource)
+              ? [...new Set(qaReasonSource.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
               : [];
             const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason);
             const qaAttemptCount = priorQaAttemptCount + (qaFailure ? 1 : 0);
@@ -1255,7 +1254,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const intentionalNoWorthySkip = reason === 'no-worthy-contribution' || drafted?.text === '[SKIP]';
             if (!intentionalNoWorthySkip) {
               summary.initialCommentsDraftFailures += 1;
-              recordInitialDiscussionFirstPassFailure(summary, drafted?.firstAttemptFailure ?? rejectedDiagnostics.failure ?? reason, qaReasons);
+              recordInitialDiscussionFirstPassFailure(summary, drafted?.firstAttemptFailure ?? draftDiagnostics.failure ?? reason, qaReasons);
             }
             if (aiBudgetUnavailable) break;
             continue;
