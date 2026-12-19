@@ -741,7 +741,10 @@ export function formatHeartbeatReport(report) {
   lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No additional notes.']));
   lines.push('', 'RECORDED COUNTS');
   for (const [label, value] of Object.entries(report.counts ?? {})) {
-    const displayValue = value === null || value === undefined ? 'not available' : value;
+    const displayValue = value === null || value === undefined ? 'not available'
+      : value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.entries(value).map(([name, count]) => `${name} ${count}`).join(', ') || 'none recorded'
+        : value;
     lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${displayValue}`);
   }
   lines.push('', 'DAILY ALLOWANCE');
