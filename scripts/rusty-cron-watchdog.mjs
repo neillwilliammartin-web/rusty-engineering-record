@@ -339,9 +339,11 @@ export async function runWatchdog({
       ? 'One or more Rusty scheduled wakes need checking. The cause is not guessed.'
       : classified.alerts.length > 0
         ? 'Rusty completed the recorded wakes, but consecutive CPU overruns need urgent investigation.'
-        : classified.warnings.length > 0
-          ? 'Cloudflare found every expected Rusty scheduled wake, but CPU time exceeded the Free-plan allowance on one or more wakes.'
-          : 'Cloudflare found every expected Rusty scheduled wake in this check.'
+        : classified.warnings.some(warning => warning.code === WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code)
+          ? 'Cloudflare found the expected Rusty wakes, but CPU time exceeded the Free-plan allowance on one or more wakes.'
+          : classified.warnings.length > 0
+            ? 'Cloudflare found the expected Rusty wakes, but scheduled and actual timestamps disagreed on one or more records.'
+            : 'Cloudflare found every expected Rusty scheduled wake in this check.'
   };
 }
 
@@ -349,7 +351,7 @@ export function formatSummary(report) {
   const lines = [
     '# Rusty Cron wake watchdog',
     '',
-    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'passed-with-warnings' ? 'PASS WITH CPU WARNING' : report.status === 'attention-required' ? 'ATTENTION REQUIRED — REPEATED CPU OVERRUN' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
+    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'passed-with-warnings' ? (report.warnings?.some(warning => warning.code === WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code) ? 'PASS WITH CPU WARNING' : 'PASS WITH WARNING') : report.status === 'attention-required' ? 'ATTENTION REQUIRED — REPEATED CPU OVERRUN' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
     report.checkedAt ? `**Checked:** ${report.checkedAt}` : '',
     report.message ?? '',
     ''
@@ -369,6 +371,7 @@ export function formatSummary(report) {
     for (const warning of report.warnings) {
       lines.push(`- **${warning.code}** — ${warning.description}`);
       if (warning.slot) lines.push(`  - Expected slot: ${warning.slot}`);
+      if (warning.detail) lines.push(`  - Evidence: ${warning.detail}`);
       if (warning.cpuTimeMs !== undefined) lines.push(`  - Observed CPU: ${warning.cpuTimeMs} ms; Free-plan Cron allowance: 10 ms.`);
     }
     lines.push('');
