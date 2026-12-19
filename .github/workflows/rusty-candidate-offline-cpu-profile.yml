@@ -10,6 +10,9 @@ on:
     paths:
       - 'src/research/**'
       - 'tests/research/**'
+      - 'tests/replay/integrated-24-hour-workload.test.js'
+      - 'tests/worker/scheduled-handler.test.js'
+      - 'tests/worker/runtime-factory.test.js'
       - 'migrations/**'
       - '.github/workflows/rusty-candidate-offline-cpu-profile.yml'
 
@@ -19,15 +22,18 @@ permissions:
 jobs:
   profile-offline-discovery:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     env:
       CLOUDFLARE_API_TOKEN: ""
       CLOUDFLARE_ACCOUNT_ID: ""
       MOLTBOOK_API_KEY: ""
       MOLTBOOK_API_TOKEN: ""
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
-      - name: Check out candidate source
+      - name: Check out exact candidate source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -40,14 +46,27 @@ jobs:
           test -z "$CLOUDFLARE_ACCOUNT_ID"
           test -z "$MOLTBOOK_API_KEY"
           test -z "$MOLTBOOK_API_TOKEN"
-      - name: Profile one-shot synthetic discovery and fake-D1 queries
+      - name: Profile the same integrated 48-wake workload on base and candidate
+        if: github.event_name == 'pull_request'
         run: |
-          mkdir -p profile
-          node --cpu-prof --cpu-prof-dir=profile --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js
-      - name: Upload local CPU profile
+          set -euo pipefail
+          mkdir -p profile/base profile/candidate
+          git fetch --no-tags origin "$BASE_SHA"
+          git worktree add ../rusty-baseline "$BASE_SHA"
+          ln -s "$GITHUB_WORKSPACE/node_modules" ../rusty-baseline/node_modules
+          workload_tests="tests/replay/integrated-24-hour-workload.test.js tests/worker/scheduled-handler.test.js tests/worker/runtime-factory.test.js"
+          echo "BASE_SHA=$BASE_SHA"
+          (cd ../rusty-baseline && node --cpu-prof --cpu-prof-dir="$GITHUB_WORKSPACE/profile/base" --test --test-concurrency=1 $workload_tests)
+          echo "CANDIDATE_SHA=$GITHUB_SHA"
+          node --cpu-prof --cpu-prof-dir=profile/candidate --test --test-concurrency=1 $workload_tests
+      - name: Profile candidate-only discovery and fake-D1 regressions
+        run: |
+          mkdir -p profile/discovery
+          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js
+      - name: Upload local CPU profiles
         uses: actions/upload-artifact@v4
         with:
-          name: rusty-one-shot-cpu-profile-${{ github.sha }}
-          path: profile/*.cpuprofile
+          name: rusty-comparative-cpu-profiles-${{ github.sha }}
+          path: profile/
           if-no-files-found: error
           retention-days: 3
