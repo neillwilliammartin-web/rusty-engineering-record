@@ -104,6 +104,22 @@ function countEvents(events, predicate) {
   return events.filter(predicate).length;
 }
 
+function countHeldItems(events, status) {
+  const heldKeys = new Set();
+  for (const event of events) {
+    const details = event.details ?? {};
+    const isHeld = event.type === 'public-action-held' || event.type === 'work-item-held' ||
+      details.held === true || details.status === 'held' || details.state === 'held' ||
+      details.jobState === 'held' || details.job?.state === 'held';
+    if (!isHeld) continue;
+    const key = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ?? event.id ??
+      ('anonymous-held-' + heldKeys.size);
+    heldKeys.add(String(key));
+  }
+  const statusImpliesHold = status === 'completed-with-holds' || status === 'held';
+  return Math.max(heldKeys.size, statusImpliesHold ? 1 : 0);
+}
+
 function isNotificationWarningEvent(event) {
   return event.type === 'research-warning' && /^Notification check warning:/iu.test(event.description ?? '');
 }
@@ -440,11 +456,7 @@ export function buildHeartbeatReport({
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
-    heldItems: Math.max(
-      countEvents(normalizedEvents, event => event.type === 'public-action-held' || event.type === 'work-item-held'),
-      countEvents(normalizedEvents, event => event.details?.held === true || event.details?.status === 'held' ||
-        event.details?.state === 'held' || event.details?.jobState === 'held' || event.details?.job?.state === 'held')
-    ),
+    heldItems: countHeldItems(normalizedEvents, status),
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
@@ -471,9 +483,8 @@ export function buildHeartbeatReport({
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
-  // Draft rejection is a safe no-write decision, not a failed public action.
-  // Keep both rejection counters visible in the report, but fail only on runtime,
-  // resource, verification, or public-readback failures.
+  // Rejected due drafts are unfinished work, even though no public write occurred.
+  // Keep draft failures distinct from attempted actions and public verification results.
   const deferredByDailyAiExhaustion = normalizedEvents.some(event =>
     /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
