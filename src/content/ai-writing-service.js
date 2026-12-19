@@ -429,10 +429,10 @@ function fitCompactWritingBrief(value, maxChars, {
   const keepPostComedyTechnique = compactScheduledPostPrompt &&
     Array.isArray(source.inspiration) &&
     source.inspiration.some(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind));
-  const keepNotificationComedyTechnique = compactNotificationPrompt &&
+  const keepNotificationComedyTechnique = compactNotificationPrompt && source.purpose !== 'notification-reply' &&
     source.kind === 'comment' && Array.isArray(source.inspiration) &&
     source.inspiration.some(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind));
-  const keepNotificationVocabulary = compactNotificationPrompt &&
+  const keepNotificationVocabulary = compactNotificationPrompt && source.purpose !== 'notification-reply' &&
     source.kind === 'comment' && Array.isArray(source.cockneyVocabulary) &&
     source.cockneyVocabulary.length > 0;
   const verifiedExamples = compactVerifiedWritingExamples(
@@ -1103,7 +1103,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } : compactNotificationPrompt ? {
       version: 'moltbook-notification-reply-compact-v1',
       kind: 'comment',
-      purpose: 'notification-reply',
+      purpose,
       voice: ['Natural Cockney London geezer voice: cheeky, sharp and warm; use authentic everyday idiom and rhythm without phonetic spelling or slang overload.'],
       instruction: typeof writingBrief?.instruction === 'string' ? briefText(removeLegacyLengthRules(writingBrief.instruction), 480) : 'Answer the actual comment with a complete response of the length and structure the subject requires; no padding.',
       rules: [
@@ -1119,13 +1119,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Keep the banter playful rather than persistently hostile; no threats, harassment, hateful slurs or private information.',
         'Choose response length from the exact subject, question and useful contribution. A quick observation can be one line; a technical explanation, proper argument or story may use several complete sentences or paragraphs. Never pad or truncate useful detail.'
       ],
-      inspiration: (sourceText.length > 300 ? [] :
+      inspiration: (purpose === 'notification-reply' || sourceText.length > 300 ? [] :
         (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
-      research: (sourceText.length > 300 ? [] :
+      research: (purpose === 'notification-reply' || sourceText.length > 300 ? [] :
         (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1))
         .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
-      cockneyVocabulary: (sourceText.length > 300 ? [] :
+      cockneyVocabulary: (purpose === 'notification-reply' || sourceText.length > 300 ? [] :
         (writingBrief?.cockneyVocabulary ?? []).slice(0, 1))
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 || sourceText.length > 300 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
@@ -1242,7 +1242,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 420 : 520 :
-            compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 120) :
+            compactNotificationPrompt ? (inputLimit <= 1_500 ? (repairAttempt > 0 ? 260 : 72) : 180) :
               repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactNotificationPrompt ? (inputLimit <= 1_500 ? 56 : (repairAttempt > 0 ? 60 : 80)) : compactDiscussionPrompt ? 45 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 220) : 60,
@@ -1756,7 +1756,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (compactNotificationPrompt) {
       compactBrief = fitCompactWritingBrief(compactBrief,
         inputLimit <= 1_500 ? (repairAttempt > 0 ? 160 : 220) : purpose === 'notification-reply' && repairAttempt > 0 ? 240 : 520, {
-        instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 64 : 120) : inputLimit <= 1_500 ? 72 : 120,
+        instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 64 : 180) : inputLimit <= 1_500 ? 72 : 180,
         feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 32 : 80) : inputLimit <= 1_500 ? 56 : 80,
         feedbackItems: purpose === 'notification-reply' ? (repairAttempt > 0 ? 2 : 1) : inputLimit <= 1_500 ? 2 : 1,
         preserveFeedback: true, preserveHistory: false,
