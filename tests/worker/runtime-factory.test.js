@@ -591,7 +591,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     'the repair keeps the current discussion context');
 });
 
-test('live community writer keeps first drafts and its single repair within the 128-token comment cap', async () => {
+test('live community writer keeps first drafts and its single repair within the 64-token comment cap', async () => {
   const aiCalls = [];
   let attempt = 0;
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
@@ -613,8 +613,8 @@ test('live community writer keeps first drafts and its single repair within the 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 128);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 128);
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 64);
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 64);
   assert.equal(aiCalls[1].input.temperature, 0.2);
   assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -1090,7 +1090,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/u);
-  assert.match(firstCommentPrompt, /at least one exact concrete word from sourceText/u);
+  assert.match(firstCommentPrompt, /at least two concrete terms from sourceText/u);
   assert.match(firstCommentPrompt, /one precise thread detail/u);
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
@@ -1323,7 +1323,7 @@ test('notification output-limit repair stays within the same concise token cap a
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [128, 128], JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [64, 64], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
@@ -2028,7 +2028,7 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   assert.equal(calls.length, 10, 'the next heartbeat step must defer before another fetch is attempted');
 });
 
-test('runtime outcome telemetry records both bounded repair attempts instead of clamping to one', async () => {
+test('runtime outcome telemetry records the single bounded repair instead of allowing a second retry', async () => {
   const aiCalls = [];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
@@ -2047,14 +2047,14 @@ test('runtime outcome telemetry records both bounded repair attempts instead of 
     sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
   });
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 2);
-  assert.equal(aiCalls.length, 3, 'one first draft and two bounded repairs are attempted');
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(aiCalls.length, 2, 'one first draft and one bounded repair are attempted');
   const outcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(record => record.purpose === 'community-comment');
   assert.ok(outcome);
-  assert.equal(outcome.repairAttempts, 2);
-  assert.equal(outcome.attemptCount, 3);
+  assert.equal(outcome.repairAttempts, 1);
+  assert.equal(outcome.attemptCount, 2);
   assert.equal(outcome.repairAttempted, true);
 });
 
