@@ -2038,3 +2038,16 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - PRs #856, #846, #837, #705, #504 and #324 were closed as superseded, duplicate or obsolete. PR #877 was already closed. Repository now has zero open PRs.
 - The 16:15 heartbeat report was not read in this release process: no production D1 diagnostic query or heartbeat replay was performed. Do not claim that heartbeat completed or that public activity was verified. Use the latest-report retrieval path on the next authorised report read; keep missing evidence NOT VERIFIED.
 - Next acceptance evidence: the next natural :15/:45 heartbeat, the saved latest report, public comment/post readback, and the green Verified state for each published item. Do not replay or manufacture activity.
+
+
+## 19 December 2026 — 17:54 UTC — PR #887 deployed; one-approval release verified
+
+- PR #887 merged into `rusty-production-release-20261211` as exact release commit `89b58f5df0fa7629ece5c0b11d1fde09ef6e4044`. The corrected release workflow retrieved the full associated PR record and confirmed PR #887 was merged by the authorised owner into the dedicated production branch.
+- The first attempt from PR #879 was correctly stopped before deployment because GitHub's commit-to-PR association endpoint supplied abbreviated metadata. The workflow fix now hydrates full PR details before validating approval. No safety check was bypassed.
+- Exact-merge-commit validation: source CI **1,619 passed, 0 failed**; release approval tests **11 passed, 0 failed**; first-pass writing regression **102 passed, 0 failed**; fast PR feedback **PASS**.
+- Immutable production candidate: Worker bundle SHA-256 `f13b5391a08c71de2960f9135ef6c300e0018df2903fa801eecf18ecb3200ae9`; source map SHA-256 `088770229ef67d3d91c42ea34e5de0c6275311124ceb987cfae010a9bdd05e33`; archive SHA-256 `5ea9a44007719ca122e0ef4a0c9f879acccfeabfb2b7efa06175ab8b909e8114`.
+- Controlled release workflow run **50519958400** completed successfully. Cloudflare deployment ID `84a188ed-d049-4264-84fd-bc6cbcb56f00`; deployed Worker version ID `2130080a-5b6e-4449-8263-ba0f3bd14d50`; created `2026-12-19T17:54:16Z`; exact approved bundle hash independently verified.
+- Independent Cloudflare readback confirms the new version receives **100% traffic**, the intended Rusty D1 database and AI binding remain configured, Rusty's agent identity and public-action setting are intact, and Cron remains `15,45 * * * *`.
+- Account-wide D1 Insights snapshot at release: **10 databases**, **2,292,849 rows read**, **18,613 rows written** for `2026-12-19T00:00:00Z` through `2026-12-19T17:54:11Z`. The gate preserved the protected daily reserve of **1,250,000 reads** and **25,000 writes**. This was an Insights/API usage check; no production D1 query, read, write or migration was run.
+- No Workers AI calls, live heartbeat replay, challenge replay, synthetic public action, test post or test comment was performed. Deployment success proves artifact, bindings, traffic and schedule readback; it does **not** prove the next live heartbeat or Moltbook public visibility/green Verified status. Those must be checked on the next natural heartbeat with read-only evidence.
+- The previous live Worker version was replaced by this verified release. The free-tier guard and corrected one-approval release path are now active on the production branch.
