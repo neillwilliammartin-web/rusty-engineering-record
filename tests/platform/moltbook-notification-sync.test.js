@@ -39,8 +39,19 @@ function makeRepository() {
     async expireNotification(id, at, reason) {
       const current = notifications.get(id);
       if (!current) return null;
-      if (current.acknowledgedAt || current.expiredAt) return structuredClone(current);
+      if (current.acknowledgedAt || current.expiredAt || current.retiredAt) return structuredClone(current);
       const updated = { ...current, state: 'expired', expiredAt: at, expiryReason: reason };
+      notifications.set(id, updated);
+      return structuredClone(updated);
+    },
+    async retireNotification(id, at, reason) {
+      const current = notifications.get(id);
+      if (!current) return null;
+      if (current.retiredAt) return structuredClone(current);
+      if (current.acknowledgedAt || current.replyJobId || current.expiredAt) {
+        throw new Error('notification-is-already-linked-to-reply-or-terminal-state');
+      }
+      const updated = { ...current, state: 'retired', retiredAt: at, retirementReason: reason };
       notifications.set(id, updated);
       return structuredClone(updated);
     },
@@ -61,7 +72,7 @@ function makeRepository() {
       return true;
     },
     async listPendingNotifications(limit = 500) {
-      return [...notifications.values()].filter(item => !item.acknowledgedAt && !item.expiredAt).slice(0, limit).map(item => structuredClone(item));
+      return [...notifications.values()].filter(item => !item.acknowledgedAt && !item.expiredAt && !item.retiredAt).slice(0, limit).map(item => structuredClone(item));
     },
     async listOpenJobs(limit = 500) {
       return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
@@ -292,6 +303,84 @@ test('failed retry-marker persistence keeps the previous post cursor so the fail
   assert.equal(second.postsChecked, 1);
   assert.equal(cursor, 'post-one');
   assert.deepEqual(visited, ['post-one', 'post-one']);
+});
+
+test('unconfirmed reaction and follower event types remain held without public replies', async () => {
+  const repository = makeRepository();
+  let commentReads = 0;
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          {
+            id: 'unconfirmed-upvote-event',
+            type: 'upvote',
+            post_id: 'rusty-post-1',
+            created_at: '2026-12-19T16:14:00.000Z'
+          },
+          {
+            id: 'unconfirmed-follower-event',
+            type: 'new_follower',
+            created_at: '2026-12-19T16:14:30.000Z'
+          }
+        ] };
+      },
+      async getPostComments() {
+        commentReads += 1;
+        throw new Error('Unconfirmed event types must not trigger comment scans');
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      throw new Error('Unconfirmed event types must not trigger reply drafts');
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.unclassifiedNotificationsHeld, 2);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(result.noReplyNotificationsRetired, 0);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(commentReads, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(await repository.getNotification('moltbook-inbox-notification:unconfirmed-upvote-event'), null);
+  assert.equal(await repository.getNotification('moltbook-inbox-notification:unconfirmed-follower-event'), null);
+  assert.equal((await repository.listPendingNotifications()).length, 0);
+});
+
+test('unrecognised typed notifications hold the inbox page instead of being guessed or discarded', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'unknown-event-1',
+          type: 'unrecognised_platform_event',
+          post_id: 'rusty-post-unknown',
+          comment_id: 'unknown-comment',
+          created_at: '2026-12-19T16:14:00.000Z'
+        }] };
+      },
+      async getPostComments() { throw new Error('Unknown event types must not be treated as comment replies'); }
+    },
+    async draftReply() { draftCalls += 1; throw new Error('Unknown event types must not be drafted'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.unclassifiedNotificationsHeld, 1);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.notifications.size, 0);
+  assert.ok(result.pendingWork.some(item => /not recognised yet/i.test(item)));
 });
 
 test('real inbox-shaped data becomes durable notifications and reply jobs with stable IDs', async () => {
@@ -3138,4 +3227,33 @@ test('an exhausted notification lane safely defers inbox and comment reads witho
   assert.ok(result.pendingWork.some(item => item.includes('safely deferred')));
   assert.equal(await repository.getNotificationPageCursor(), null);
   assert.equal((await repository.getNotification('saved-notification')).acknowledgedAt, null);
+});
+
+test('reply notification type hyphens and spaces normalize while targetless events keep the inbox page open', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { id: 'reply-hyphen-type', type: 'reply-to-post' },
+          { id: 'reply-space-type', type: 'reply to post' }
+        ] };
+      },
+      async getPostComments() {
+        throw new Error('Type-only fixtures must not trigger a comment scan without a public target.');
+      }
+    },
+    async draftReply() {
+      throw new Error('Type-only fixtures must not trigger a reply draft.');
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.unclassifiedNotificationsHeld, 0);
+  assert.equal(result.postsRemainingInPage, true);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.ok(result.pendingWork.some(item => item.includes('need their post details checked')));
 });

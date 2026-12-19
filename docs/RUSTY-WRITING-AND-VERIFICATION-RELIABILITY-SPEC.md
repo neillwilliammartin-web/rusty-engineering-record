@@ -144,6 +144,12 @@ The ZIP's 23-test result is historical evidence only. It is not counted as a tes
 
 ## 9. Operational reliability targets
 
+### Moltbook Challenge Check model order
+- Use Cloudflare Workers AI Gemma 4 26B (`@cf/google/gemma-4-26b-a4b-it`) for the first independent challenge interpretation, matching Rusty's chosen default AI brain.
+- Use Cloudflare Workers AI GLM 4.7 Flash (`@cf/zai-org/glm-4.7-flash`) for the second independent interpretation. Keep the two distinct source-reading strategies and require exact agreement after local evidence, unit, direction and arithmetic checks.
+- If a provider returns a technical error or incomplete response, the existing separately-accounted alternate-provider fallback may be used within the current challenge only. Never submit more than one answer, never replay a challenge, and never relax evidence or confidence rules to improve the pass rate.
+- This model-order change is a candidate improvement, not proof of a higher live first-pass rate. Measure only natural live challenges after a controlled release.
+
 The two first-pass content SLOs are **100% first-pass challenge verification** and **100% first-pass public-draft quality**. These are separate service-level objectives (SLOs), not claims that current performance already meets the target. The separate ≥99% operational-completion and public-verification targets for every department are defined in `docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md`; they must use their own eligible denominator and must never be blended into these first-pass content rates.
 
 ### Challenge verification SLO

@@ -65,6 +65,43 @@ function isPrivateMessageNotification(item) {
   return !hasPublicCommentTarget && Boolean(item.message_id ?? item.messageId ?? item.conversation_id ?? item.conversationId);
 }
 
+// Keep this empty until exact no-reply event names and fields are backed by
+// an observed Moltbook response fixture or an authoritative API contract.
+// Unconfirmed typed events are deliberately held and keep the inbox page open.
+const NO_REPLY_NOTIFICATION_TYPES = new Map();
+const REPLY_NOTIFICATION_TYPES = new Set([
+  'mention', 'comment', 'reply', 'comment_reply',
+  'reply_to_post', 'reply_to_comment', 'post_comment'
+]);
+
+function normalizedNotificationType(item) {
+  if (!object(item)) return null;
+  const value = [
+    item.type, item.notification_type, item.notificationType,
+    item.kind, item.event_type, item.eventType, item.activity_type,
+    item.activityType, item.action
+  ].find(candidate => typeof candidate === 'string' && candidate.trim());
+  return typeof value === 'string'
+    ? value.trim().toLowerCase().replace(/[\s-]+/gu, '_')
+    : null;
+}
+
+function noReplyNotificationCategory(item) {
+  const type = normalizedNotificationType(item);
+  return type ? NO_REPLY_NOTIFICATION_TYPES.get(type) ?? null : null;
+}
+
+function stableNotificationEventId(item) {
+  const value = item?.id ?? item?.notification_id ?? item?.notificationId ?? null;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function isUnclassifiedTypedNotification(item) {
+  if (!object(item) || isPrivateMessageNotification(item)) return false;
+  const type = normalizedNotificationType(item);
+  return Boolean(type && !NO_REPLY_NOTIFICATION_TYPES.has(type) && !REPLY_NOTIFICATION_TYPES.has(type));
+}
+
 function commentText(comment) {
   return comment?.content ?? comment?.text ?? null;
 }
@@ -538,6 +575,8 @@ export function createMoltbookNotificationSynchronizer({
       let homeReadStatus = typeof readClient.getHome === 'function' ? 'deferred' : 'not-supported';
       let homeActivityPostsExpired = 0;
       const notifications = [];
+      const noReplyNotifications = [];
+      const unclassifiedTypedNotifications = [];
       const seenNotificationKeys = new Set();
       let pageCursor = null;
       if (typeof repository.getNotificationPageCursor === 'function') {
@@ -592,6 +631,11 @@ export function createMoltbookNotificationSynchronizer({
               if (seenNotificationKeys.has(key)) continue;
               seenNotificationKeys.add(key);
               notifications.push(item);
+              if (!isPrivateMessageNotification(item)) {
+                const noReplyCategory = noReplyNotificationCategory(item);
+                if (noReplyCategory) noReplyNotifications.push({ item, category: noReplyCategory });
+                else if (isUnclassifiedTypedNotification(item)) unclassifiedTypedNotifications.push(item);
+              }
             }
             notificationPagesRead = 1;
             notificationPagesRemaining = page.hasMore;
@@ -720,8 +764,73 @@ export function createMoltbookNotificationSynchronizer({
 
       // Never turn private-message notifications into public comment work.
       // Only the post/comment notification route is supported by this synchronizer.
-      const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
-      const privateNotificationsIgnored = notifications.length - publicNotifications.length;
+      const publicInboxNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
+      const publicNotifications = publicInboxNotifications.filter(item =>
+        !noReplyNotificationCategory(item) && !isUnclassifiedTypedNotification(item)
+      );
+      const privateNotificationsIgnored = notifications.length - publicInboxNotifications.length;
+      let notificationRetirementBlocked = unclassifiedTypedNotifications.length > 0;
+      const retiredNotificationIds = [];
+      const retiredNotificationDetails = [];
+      const notificationsRetiredByCategory = {};
+      let notificationRetirementFailures = 0;
+      for (const { item, category } of noReplyNotifications) {
+        const eventId = stableNotificationEventId(item);
+        if (!eventId || typeof repository.getNotification !== 'function' ||
+            typeof repository.retireNotification !== 'function') {
+          notificationRetirementBlocked = true;
+          notificationRetirementFailures += 1;
+          continue;
+        }
+        const recordId = deterministicId('moltbook-inbox-notification', eventId);
+        try {
+          let saved = await repository.getNotification(recordId);
+          if (!saved) {
+            const receivedAt = iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt) ?? checkedAt;
+            saved = await repository.saveNotification({
+              id: recordId,
+              receivedAt,
+              source: 'moltbook-inbox-event',
+              eventId,
+              eventType: normalizedNotificationType(item),
+              category,
+              postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
+              commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
+              authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+              content: null
+            });
+          }
+          if (saved?.retiredAt) continue;
+          if (saved?.acknowledgedAt || saved?.replyJobId || saved?.expiredAt) {
+            notificationRetirementBlocked = true;
+            notificationRetirementFailures += 1;
+            continue;
+          }
+          const retired = await repository.retireNotification(
+            recordId, checkedAt, 'no-reply-needed-' + category
+          );
+          if (!retired?.retiredAt || retired.state !== 'retired') {
+            throw new Error('notification-retirement-readback-not-confirmed');
+          }
+          retiredNotificationIds.push(recordId);
+          retiredNotificationDetails.push({
+            id: recordId,
+            category,
+            eventType: normalizedNotificationType(item),
+            reason: category === 'reaction'
+              ? 'A reaction was read and recorded; no reply was needed.'
+              : 'A new follower was read and recorded; no reply was needed.'
+          });
+          notificationsRetiredByCategory[category] = (notificationsRetiredByCategory[category] ?? 0) + 1;
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          notificationRetirementBlocked = true;
+          notificationRetirementFailures += 1;
+        }
+      }
+      if (unclassifiedTypedNotifications.length > 0) {
+        notificationRetirementBlocked = true;
+      }
       const scanPublicNotifications = publicNotifications.filter(item =>
         !isNotificationReplyExpired(
           iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
@@ -744,13 +853,17 @@ export function createMoltbookNotificationSynchronizer({
         Number(homePriority.has(b)) - Number(homePriority.has(a))
       );
       const notifiedCommentIdsByPost = new Map();
+      const notificationTypesByCommentId = new Map();
       for (const item of scanPublicNotifications) {
         const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
         const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
         if (typeof post !== 'string' || !post.trim() || typeof comment !== 'string' || !comment.trim()) continue;
         const postIdValue = post.trim();
+        const commentIdValue = comment.trim();
         if (!notifiedCommentIdsByPost.has(postIdValue)) notifiedCommentIdsByPost.set(postIdValue, new Set());
-        notifiedCommentIdsByPost.get(postIdValue).add(comment.trim());
+        notifiedCommentIdsByPost.get(postIdValue).add(commentIdValue);
+        const eventType = normalizedNotificationType(item);
+        if (eventType) notificationTypesByCommentId.set(commentIdValue, eventType);
       }
 
       const pendingNotificationsByPost = new Map();
@@ -768,7 +881,14 @@ export function createMoltbookNotificationSynchronizer({
         // A budget deferral is not an inbox outage; saved work remains available.
         available: !notificationInboxReadFailed,
         checkedAt,
-        unreadNotificationCount: publicNotifications.length,
+        unreadNotificationCount: publicInboxNotifications.length,
+        noReplyNotificationsSeen: noReplyNotifications.length,
+        noReplyNotificationsRetired: retiredNotificationIds.length,
+        retiredNotificationIds,
+        retiredNotificationDetails,
+        notificationsRetiredByCategory,
+        notificationRetirementFailures,
+        unclassifiedNotificationsHeld: unclassifiedTypedNotifications.length,
         homeActivityPostsExpired,
         staleCommentPageStatesCleared: 0,
         notificationPagesRead,
@@ -824,6 +944,8 @@ export function createMoltbookNotificationSynchronizer({
         commentPagesRemaining: false,
         publicCommentFallbacks: 0,
         notificationsSeen: 0,
+        notificationDetails: [],
+        notificationCategoryCounts: {},
         replyJobsCreated: 0,
         replyJobsResumed: 0,
         alreadyHandled: 0,
@@ -831,6 +953,10 @@ export function createMoltbookNotificationSynchronizer({
         replyJobIds: [],
         pendingWork: notificationInboxReadFailed
           ? ['The inbox page could not be refreshed; durable saved notifications are still being processed and the inbox cursor is retained.'] : [],
+        ...(unclassifiedTypedNotifications.length ? {
+          unclassifiedNotificationsHeld: unclassifiedTypedNotifications.length
+        } : {}),
+
         warnings: notificationInboxReadFailed
           ? [...expiryWarnings, 'The live notification inbox read failed (' + [
               notificationInboxReadError?.code ?? null,
@@ -1105,7 +1231,7 @@ export function createMoltbookNotificationSynchronizer({
         summary.postScanIncomplete = true;
       }
 
-      if (notifications.length > 0 && postsToCheck.length === 0) {
+      if (publicNotifications.length > 0 && postsToCheck.length === 0) {
         summary.warnings.push('The notification list contained items without a usable post ID.');
         summary.pendingWork.push('Some Moltbook notifications need their post details checked.');
       }
@@ -1370,8 +1496,17 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
 
+        const commentsById = new Map(flattenedComments.map(comment => [commentId(comment), comment]).filter(([id]) => id));
         for (const { comment, id, author, content, receivedAt } of commentsToProcess) {
           const notificationId = deterministicId('moltbook-notification', id);
+          const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
+          const parentComment = typeof parentCommentId === 'string' ? commentsById.get(parentCommentId) : null;
+          const parentAuthor = parentComment ? authorName(parentComment) : null;
+          const eventType = notificationTypesByCommentId.get(id) ?? null;
+          const category = eventType === 'mention' ? 'mention'
+            : !parentCommentId ? 'reply-to-rusty-post'
+              : parentAuthor === agentName ? 'reply-to-rusty-comment'
+                : 'reply-in-rusty-post-thread';
           let notification = existingNotificationsById
             ? existingNotificationsById.get(notificationId) ?? null
             : typeof repository.getNotification === 'function'
@@ -1383,13 +1518,17 @@ export function createMoltbookNotificationSynchronizer({
               source: 'moltbook-post-comment',
               postId: currentPostId,
               commentId: id,
-              parentCommentId: comment?.parent_id ?? comment?.parentId ?? null,
+              parentCommentId,
               authorName: author,
-              content: content.trim()
+              content: content.trim(),
+              category,
+              eventType
             });
           }
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
+          summary.notificationDetails.push({ id: notificationId, category, authorName: author });
+          summary.notificationCategoryCounts[category] = (summary.notificationCategoryCounts[category] ?? 0) + 1;
 
           // A pending notification may also appear in the current inbox page.
           // It was already expired (or safely held) above; do not count or expire it twice.
@@ -1898,11 +2037,20 @@ export function createMoltbookNotificationSynchronizer({
       const pagePendingCommentPagePostIds = [...pendingCommentPagePostIds]
         .filter(id => currentPagePostIdSet.has(id));
       const pageFullyProcessed = pageScanOrder.length <= pagePostsSelected &&
+        !notificationRetirementBlocked &&
         !pendingNotificationReadFailed && !notificationInboxReadFailed &&
         !notificationInboxReadDeferredForBudget && !summary.postScanDeferredForBudget && !pagePostScanBlocked &&
         !pagePostScanIncomplete && pagePendingCommentPagePostIds.length === 0 &&
         !pagePaginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;
+      if (unclassifiedTypedNotifications.length > 0) {
+        summary.pendingWork.push('One or more notification types are not recognised yet; Rusty has left the inbox page open rather than guessing or discarding them.');
+        summary.warnings.push('An unfamiliar notification type was held for classification; no reply or retirement was attempted.');
+      }
+      if (notificationRetirementFailures > 0) {
+        summary.pendingWork.push('One or more no-reply notifications could not be safely recorded and retired; the inbox page remains open.');
+        summary.warnings.push('A no-reply notification could not be durably retired; the inbox page was not advanced.');
+      }
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
       } else {

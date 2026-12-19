@@ -1,3 +1,13 @@
+## RUSTY-20261219-1531-004 — align repeated-opening QA with ten-comment cooldown (candidate)
+
+- **Observed:** 15:15 Profile A heartbeat had 3 first-pass failures, 1 repair success and 2 final draft failures; QA recorded two `repeated-opening` failures.
+- **Diagnosis:** `buildRecentCommentStyleGuard` uses the newest 10 recent-history entries, but `ai-writing-service.js` passed the full recent history (up to 20 entries in the current brief) into `inspectMoltbookWritingQuality`, which used all of it for repeated-opening checks as well as similarity checks. This can reject an opening outside the intended ten-comment cooldown.
+- **Candidate:** branch `fix-comment-opening-cooldown-10-20261219` passes separate `recentOpeningTexts` (10 items) while retaining `recentTexts` (40 items) for the overall similarity guard. The similarity threshold remains unchanged.
+- **Tests:** added coverage for a repeated opening at item 11 (not a cooldown violation) and copied material at item 11 (still rejected by the 40-item similarity guard).
+- **Validation state:** candidate only; PR/CI/deployment pending. No prompt, model, threshold, action, quota, D1/KV, secret, cursor or Cron changes.
+
+---
+
 ## RUSTY-20261219-1504-002 — first-pass heartbeat readback deployed; follow-up telemetry candidate
 
 - **Release:** PR [#866](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/866) merged as `a9d6b8694813f3b454fc01bd973c418505601e53`; controlled release [50502414143](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50502414143) deployed Worker version `a98f2c47-6d85-47a5-b6da-cefd488f6bf0` at 15:04:10 UTC. Deployment ID `91ef2f00-476b-43aa-8ced-6eacc688bdbe`; bundle SHA-256 `5f58b8d336b07b4c8513f2401b5698cda865bb0ff3f663735c0bc1289a78b99d`.

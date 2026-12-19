@@ -892,13 +892,30 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const reply = text(replyJobId, 'replyJobId');
       const notification = await get('notification', id);
       if (!notification) throw new Error('notification not found');
+      if (notification.retiredAt || notification.expiredAt) {
+        throw new Error('terminal-notification-cannot-be-linked-to-reply');
+      }
       if (notification.acknowledgedAt && notification.replyJobId === reply) return clone(notification);
       if (notification.acknowledgedAt) throw new Error('notification already acknowledged by a different reply');
       const job = await get('job', reply);
       if (!job || job.kind !== 'notification-reply') throw new Error('notification reply job must be saved before linking');
       if (notification.replyJobId === reply) return clone(notification);
+      if (notification.replyJobId) throw new Error('notification already linked to a different reply');
       const updated = { ...notification, replyJobId: reply };
-      await run(`UPDATE rusty_runtime_records SET payload_json=?,state='pending',updated_at=? WHERE record_type='notification' AND record_id=? AND json_extract(payload_json,'$.acknowledgedAt') IS NULL`, JSON.stringify(updated), now(), id);
+      const result = await run(`UPDATE rusty_runtime_records SET payload_json=?,state='pending',updated_at=?
+        WHERE record_type='notification' AND record_id=?
+          AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
+          AND json_extract(payload_json,'$.retiredAt') IS NULL
+          AND json_extract(payload_json,'$.expiredAt') IS NULL
+          AND (json_extract(payload_json,'$.replyJobId') IS NULL OR json_extract(payload_json,'$.replyJobId')=?)`,
+      JSON.stringify(updated), now(), id, reply);
+      if (!(result.meta?.changes ?? result.changes ?? 0)) {
+        const current = await get('notification', id);
+        if (current?.replyJobId === reply && !current.retiredAt && !current.expiredAt) return clone(current);
+        if (current?.retiredAt || current?.expiredAt) throw new Error('terminal-notification-cannot-be-linked-to-reply');
+        if (current?.acknowledgedAt) throw new Error('notification already acknowledged by a different reply');
+        throw new Error('notification already linked to a different reply');
+      }
       return clone(await get('notification', id));
     },
     async listPendingNotifications(limit=100) {
@@ -932,17 +949,56 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const expiryReason = text(reason, 'expiryReason');
       const existing = await get('notification', id);
       if (!existing) return null;
-      if (existing.acknowledgedAt || existing.expiredAt) return clone(existing);
+      if (existing.acknowledgedAt || existing.expiredAt || existing.retiredAt) return clone(existing);
       const updated = { ...existing, state: 'expired', expiredAt: timestamp, expiryReason };
       await replace('notification', id, updated, { state: 'expired', updatedAt: timestamp });
       const saved = await get('notification', id);
       if (!saved?.expiredAt || saved.state !== 'expired') throw new Error('notification-expiry-save-not-confirmed');
       return clone(saved);
     },
+    async retireNotification(notificationId, at, reason = 'no-reply-needed') {
+      const id = text(notificationId, 'notificationId');
+      const timestamp = iso(at ?? now(), 'retiredAt');
+      const retirementReason = text(reason, 'retirementReason');
+      const existing = await get('notification', id);
+      if (!existing) return null;
+      if (existing.retiredAt) return clone(existing);
+      if (existing.acknowledgedAt || existing.replyJobId || existing.expiredAt) {
+        throw new Error('notification-is-already-linked-to-reply-or-terminal-state');
+      }
+      const updated = {
+        ...existing,
+        state: 'retired',
+        retiredAt: timestamp,
+        retirementReason
+      };
+      const result = await run(`UPDATE rusty_runtime_records SET payload_json=?,state='retired',updated_at=?
+        WHERE record_type='notification' AND record_id=?
+          AND state='pending'
+          AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
+          AND json_extract(payload_json,'$.replyJobId') IS NULL
+          AND json_extract(payload_json,'$.expiredAt') IS NULL
+          AND json_extract(payload_json,'$.retiredAt') IS NULL`,
+      JSON.stringify(updated), timestamp, id);
+      if (!(result.meta?.changes ?? result.changes ?? 0)) {
+        const current = await get('notification', id);
+        if (current?.retiredAt) return clone(current);
+        throw new Error('notification-is-already-linked-to-reply-or-terminal-state');
+      }
+      const saved = await get('notification', id);
+      if (!saved?.retiredAt || saved.state !== 'retired' ||
+          saved.retirementReason !== retirementReason) {
+        throw new Error('notification-retirement-save-not-confirmed');
+      }
+      return clone(saved);
+    },
     async acknowledgeNotification(notificationId,replyJobId,at) {
       const id=text(notificationId,'notificationId'), reply=text(replyJobId,'replyJobId'), timestamp=iso(at,'now');
       const notification=await get('notification',id);
       if (!notification) throw new Error('notification not found');
+      if (notification.retiredAt || notification.expiredAt) {
+        throw new Error('terminal-notification-cannot-be-acknowledged-by-reply');
+      }
       if (notification.acknowledgedAt) {
         if (notification.replyJobId===reply) return clone(notification);
         throw new Error('notification already acknowledged by a different reply');

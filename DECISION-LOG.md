@@ -1,3 +1,15 @@
+## 2026-12-19 — Keep opening repetition at the ten-comment cooldown
+
+**Recorded:** 2026-12-19T15:31:00Z  
+**Scope:** writing-quality validation only; no prompt or overall similarity-threshold change.
+
+- The recent-style guard builds its opening cooldown from the newest ten comments, but the writing-quality checker was scanning up to forty recent texts for repeated openings.
+- Align opening repetition checks with the ten-comment cooldown while retaining the forty-item overall similarity check and its existing 0.72 threshold.
+- A repeated opening outside the ten-comment window is not, by itself, a cooldown violation; copied material remains rejected by the long-window similarity guard.
+- Candidate tests must prove both cases. Do not bypass QA or weaken other editorial categories.
+
+---
+
 ## 2026-12-19 — Persistent Free CPU overruns require independent escalation
 
 **Recorded:** 2026-12-19T15:04:14Z  

@@ -1,3 +1,32 @@
+## 19 December 2026 16:01 UTC — current resume point
+
+- **Live Worker:** PR #869 remains deployed at 100% traffic: Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, source `acc6ce2da5b4387ca4370ed5fd84547e7a682834`; Cron remains `15,45 * * * *`. No deployment was made during this investigation.
+- **15:45 heartbeat:** the internal Profile B heartbeat report and its draft/notification/resource details are NOT AVAILABLE from the evidence retrieved. Do not claim it passed or failed, or infer that Profile B ran.
+- **15:50 public readback:** both public Moltbook endpoints returned HTTP 200 (10 profile posts and 50 agent comments). Latest returned public activity was 11:46:32 UTC. Ten exact threads were checked; 28 more were skipped by the safe limit. Exact-thread evidence: 5 green Verified, 6 visible but pending. A further 35 comments were marked verified only by the general comments list and are not exact-thread verified. No newer public activity was found in this returned window; this does not prove the scheduled posts failed.
+- **Watchdog reporting defect:** the 15:50 report incorrectly counted 40 comments as verified by trusting the general comments list. PR #876 on `main` fixes this: profile-only claims are separated, not counted, and make the report partial until exact thread confirmation. It is monitoring-only; exact-head checks are pending.
+- **15:55 CPU watchdog:** Cloudflare recorded four consecutive successful scheduled wakes above the Free 10 ms CPU allowance: 13:45 = 628.299 ms; 14:15 = 543.694 ms; 14:45 = 539.785 ms; 15:15 = 504.559 ms. The watchdog correctly returned attention-required/non-zero. These were successful invocations with over-limit CPU, not confirmed failed wakes. The 15:45 wake has not yet been included in this evidence.
+- **Consolidated production candidate:** PR #875 now includes both the ten-comment opening-cooldown fix and atomic notification lifecycle changes, based directly on production commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`. Current head `7071238d4689697127c91640b4412b8a2c7e17ce`; 19 files changed. The two component candidates passed their own exact-head checks, but this combined head must pass the full suite, first-pass regression, offline verification, reproducible build and isolated runtime/persistence/concurrency gates again.
+- **Cleanup plan:** PR #874 (writing component), #873 (older notification branch) and #870 (design-only notification draft) are superseded by #875. Keep them open until #875's combined exact-head checks are green, then close with clear superseded notes. Do not merge or deploy any candidate before the full gates pass.
+- **Safety:** £0 / Cloudflare Free only. No production D1/KV/Workers AI use, no Moltbook writes, no heartbeat/challenge replay, no cursor reset or acknowledgement, and no public retry.
+
+---
+
+## 19 December 2026 15:31 UTC — current resume point: repeated-opening cooldown mismatch
+
+**Production:** Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic; source PR #869. Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`. Cron unchanged.
+
+**15:15 Profile A heartbeat:** completed-with-holds, zero public writes. First-pass 0 accepted / 3 failed / 1 repaired; two final draft failures. QA: two `repeated-opening` failures. Feed scans: 2 attempted / 1 checked / 1 deferred / 0 items. One reply job created, none resumed, two pending at later step; cursor NOT AVAILABLE.
+
+**Diagnosis:** the style guard builds its opening cooldown from the newest 10 recent-history entries. The writing-quality checker can receive up to 20 entries from the current brief and used all of them for opening repetition as well as overall similarity. This can over-reject a phrase that appeared outside the intended ten-item cooldown. Preserve the full overall similarity check.
+
+**Candidate:** branch `fix-comment-opening-cooldown-10-20261219` adds a separate `recentOpeningTexts` window capped at 10 while retaining the full `recentTexts` similarity check and its existing cap. Tests cover the 11th-item opening and the long-window similarity guard. Not deployed; exact-head CI required.
+
+**CPU:** PR #869 optimisation live, offline 48-wake profile ~30% lower. Four consecutive previous successful Cron invocations exceeded Free 10 ms; PR #864 watchdog escalates them. Await natural 15:50 watchdog for the 15:15 wake.
+
+**Public evidence:** 15:16 watchdog partial; newest comment 11:46:32 UTC, not found in exact thread. No green Verified claim. Preserve notification cursor and held jobs. No D1 diagnostics or public retries.
+
+---
+
 ## 19 December 2026 15:04 UTC — current resume point after PR #866 readback release
 
 **Production:** Worker `rusty-moltbook-live`, version ID `a98f2c47-6d85-47a5-b6da-cefd488f6bf0`, deployment `91ef2f00-476b-43aa-8ced-6eacc688bdbe`, 100% traffic. Source commit `a9d6b8694813f3b454fc01bd973c418505601e53`, PR #866. Bundle SHA-256 `5f58b8d336b07b4c8513f2401b5698cda865bb0ff3f663735c0bc1289a78b99d`. Cron `15,45 * * * *`; Standard/Free only. The controlled release independently verified the exact artifact, intended bindings, safety switches, 100% traffic and schedule.

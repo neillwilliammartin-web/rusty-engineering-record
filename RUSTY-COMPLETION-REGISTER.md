@@ -1,3 +1,36 @@
+## 19 December 2026 16:01 UTC — current completion checkpoint
+
+- **Live Worker:** PR #869 remains deployed at 100% traffic: Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, source `acc6ce2da5b4387ca4370ed5fd84547e7a682834`; Cron remains `15,45 * * * *`. No deployment was made during this investigation.
+- **15:45 heartbeat:** the internal Profile B heartbeat report and its draft/notification/resource details are NOT AVAILABLE from the evidence retrieved. Do not claim it passed or failed, or infer that Profile B ran.
+- **15:50 public readback:** both public Moltbook endpoints returned HTTP 200 (10 profile posts and 50 agent comments). Latest returned public activity was 11:46:32 UTC. Ten exact threads were checked; 28 more were skipped by the safe limit. Exact-thread evidence: 5 green Verified, 6 visible but pending. A further 35 comments were marked verified only by the general comments list and are not exact-thread verified. No newer public activity was found in this returned window; this does not prove the scheduled posts failed.
+- **Watchdog reporting defect:** the 15:50 report incorrectly counted 40 comments as verified by trusting the general comments list. PR #876 on `main` fixes this: profile-only claims are separated, not counted, and make the report partial until exact thread confirmation. It is monitoring-only; exact-head checks are pending.
+- **15:55 CPU watchdog:** Cloudflare recorded four consecutive successful scheduled wakes above the Free 10 ms CPU allowance: 13:45 = 628.299 ms; 14:15 = 543.694 ms; 14:45 = 539.785 ms; 15:15 = 504.559 ms. The watchdog correctly returned attention-required/non-zero. These were successful invocations with over-limit CPU, not confirmed failed wakes. The 15:45 wake has not yet been included in this evidence.
+- **Consolidated production candidate:** PR #875 now includes both the ten-comment opening-cooldown fix and atomic notification lifecycle changes, based directly on production commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`. Current head `7071238d4689697127c91640b4412b8a2c7e17ce`; 19 files changed. The two component candidates passed their own exact-head checks, but this combined head must pass the full suite, first-pass regression, offline verification, reproducible build and isolated runtime/persistence/concurrency gates again.
+- **Cleanup plan:** PR #874 (writing component), #873 (older notification branch) and #870 (design-only notification draft) are superseded by #875. Keep them open until #875's combined exact-head checks are green, then close with clear superseded notes. Do not merge or deploy any candidate before the full gates pass.
+- **Safety:** £0 / Cloudflare Free only. No production D1/KV/Workers AI use, no Moltbook writes, no heartbeat/challenge replay, no cursor reset or acknowledgement, and no public retry.
+
+---
+
+## 19 December 2026 15:31 UTC — repeated-opening QA window mismatch identified
+
+### Live state
+- PR #869 remains live: Worker `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. CPU profile improvement ~30% offline; live CPU confirmation pending natural watchdog.
+- PR #864 CPU watchdog escalation is live; four consecutive successful invocations above 10 ms have been marked `attention-required`.
+
+### 15:15 Profile A evidence
+- Completed-with-holds, zero public writes; 5 discussions found, 3 threads checked.
+- First-pass accepted 0, failed 3, repaired 1; two final draft failures.
+- Failure map: two writing-quality rejects, one independent-critic revision. QA map: two `repeated-opening` failures.
+- Feed scans: 2 attempted, 1 checked, 1 deferred, 0 items.
+- One notification reply job created, none resumed, two pending at later step; cursor NOT AVAILABLE.
+
+### Diagnosis and candidate
+- The style guard's opening cooldown uses the newest 10 recent-history entries, but the quality checker was scanning the full supplied history (up to 20 entries in the current brief) for repeated openings. This mismatch can reject an opening that is outside the intended ten-item cooldown.
+- Candidate branch `fix-comment-opening-cooldown-10-20261219` adds separate ten-item opening history while preserving the full overall similarity check and its 0.72 threshold. Tests cover both cases. Not deployed.
+- No prompts, model routing, editorial thresholds, action caps, D1/KV, notification cursors, quotas or Cron changes.
+
+---
+
 ## 19 December 2026 15:04 UTC — PR #866 first-pass readback fix deployed; CPU monitor escalation merged
 
 ### Production release proof
