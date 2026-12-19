@@ -13,7 +13,7 @@
 
 ### Diagnosis and candidate
 - The style guard's opening cooldown uses the newest 10 recent-history entries, but the quality checker was scanning the full supplied history (up to 20 entries in the current brief) for repeated openings. This mismatch can reject an opening that is outside the intended ten-item cooldown.
-- Candidate branch `fix-comment-opening-cooldown-10-20261219` adds separate ten-item opening history while preserving forty-item overall similarity detection and its 0.72 threshold. Tests cover both cases. Not deployed.
+- Candidate branch `fix-comment-opening-cooldown-10-20261219` adds separate ten-item opening history while preserving the full overall similarity check and its 0.72 threshold. Tests cover both cases. Not deployed.
 - No prompts, model routing, editorial thresholds, action caps, D1/KV, notification cursors, quotas or Cron changes.
 
 ---
