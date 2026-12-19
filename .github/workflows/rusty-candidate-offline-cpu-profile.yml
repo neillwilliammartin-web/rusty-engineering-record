@@ -5,6 +5,7 @@ on:
     branches:
       - 'perf/rusty-json-equality-20261218'
       - 'perf/rusty-london-time-format-20261219'
+      - 'candidate/rusty-all-reliability-fixes-20261219'
 
 permissions:
   contents: read
