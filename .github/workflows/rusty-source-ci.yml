@@ -95,7 +95,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
-              ".github/workflows/deploy-live-release.yml": {"push", "workflow_dispatch"},
+              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -192,16 +192,13 @@ jobs:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
-          if set(release_workflow["on"].keys()) != {"push", "workflow_dispatch"}:
-              raise SystemExit("Production release must support only owner push to the release branch and explicit manual dispatch.")
-          release_push = release_workflow["on"]["push"]
-          if release_push.get("branches") != ["rusty-production-release-20261211"]:
-              raise SystemExit("Automatic production release must be restricted to the dedicated release branch.")
+          if set(release_workflow["on"].keys()) != {"workflow_dispatch"}:
+              raise SystemExit("Production release must require explicit manual dispatch and must not deploy on push.")
           if "workflow_run" in release_workflow["on"]:
               raise SystemExit("Production promotion must not use a completion-event trigger.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
-          for required_gate in ["github.event_name == 'push'", "github.event_name == 'workflow_dispatch'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
+          for required_gate in ["github.event_name == 'workflow_dispatch'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
               if required_gate not in release_condition:
                   raise SystemExit("Production release is missing its owner-only event authorisation gate.")
           if "Authorize the release event and verify the exact current release-branch head" not in [step.get("name", "") for step in release_job["steps"]]:
