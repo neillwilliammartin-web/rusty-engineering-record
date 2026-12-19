@@ -1163,7 +1163,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Rusty: answer the thread’s actual question or strongest claim. Anchor the reply in one precise source detail. Use a clear, varied stance (not a stock “I reckon” or “I think” opening), and make reader value explicit with a reason, distinction, risk, trade-off, benefit or genuine question. Give the point a visible, natural edge: a reasoned contrast or fair why/evidence challenge on serious topics; a thread-specific dry turn on light topics. Keep the Cockney London rhythm natural; never force slang or a gag. Vary openings, finish the thought and invent no facts.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Rusty: answer the question or strongest claim. Anchor one precise source detail. Use a clear, varied stance (not a stock “I reckon” or “I think” opening). Make reader value explicit with a reason, distinction, risk, trade-off, benefit or genuine question. Give it a visible, natural edge: contrast or fair why/evidence challenge on serious topics; thread-specific dry turn on light topics. Keep natural Cockney rhythm; no forced slang or gag. Vary openings, finish the thought, don’t reuse recent jokes or invent facts.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
