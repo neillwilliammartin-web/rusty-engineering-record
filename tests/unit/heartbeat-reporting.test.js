@@ -670,7 +670,7 @@ test('logical heartbeat does not double-count unread inbox snapshots or repeated
   assert.equal(report.counts.notificationCommentsChecked, 188);
 });
 
-test('safe no-comment completion or deferral reports PASS', () => {
+test('any held work reports FAIL even when the hold safely prevents a public action', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-safe-no-comment',
     startedAt: '2026-12-15T15:15:00.000Z',
@@ -681,10 +681,27 @@ test('safe no-comment completion or deferral reports PASS', () => {
       at: '2026-12-15T15:16:00.000Z', type: 'work-item-held',
       description: 'A reply was safely deferred.',
       details: { reason: 'draft-retry-cooldown-active' }
+    }), createHeartbeatEvent({
+      id: 'first-pass-diagnostics', heartbeatId: 'hb-safe-no-comment',
+      at: '2026-12-15T15:16:00.000Z', type: 'research-profile-execution',
+      description: 'First-pass discussion drafting diagnostics.',
+      details: { summary: { initialCommentsFirstPassAccepted: 1, initialCommentsFirstPassFailures: 2, initialCommentsRepairedAccepted: 1 } }
     })]
   });
-  assert.equal(report.outcome, 'PASS');
-  assert.match(formatHeartbeatReport(report), /Result: PASS/u);
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.initialCommentsFirstPassAccepted, 1);
+  assert.equal(report.counts.initialCommentsFirstPassFailures, 2);
+  assert.equal(report.counts.initialCommentsRepairedAccepted, 1);
+  assert.equal(report.counts.initialCommentsFirstPassAcceptancePercent, 33.3);
+  assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
+});
+
+test('completed-with-holds reports FAIL even if the held-job event was omitted', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-missing-hold-event', startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z', status: 'completed-with-holds', events: []
+  });
+  assert.equal(report.outcome, 'FAIL');
 });
 
 test('failed verification with no visible comment reports FAIL', () => {
