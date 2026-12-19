@@ -2326,3 +2326,37 @@ test('stored comment briefs cannot restore a short one-sentence limit', async ()
   assert.match(prompt, /Complete the reply at the length and structure the exact discussion needs/iu);
 });
 
+test('AI writer injects task-specific Rusty skills within the existing input and output budget', async () => {
+  const repo = repository();
+  let captured;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      captured = { model, input };
+      return { response: 'That is a fair point, but the missing timestamp is the real problem.', usage: { neurons: 8 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    subject: 'A discussion about missing timestamps',
+    context: 'The thread says records are kept without timestamps.',
+    sourceText: 'The thread says records are kept without timestamps.',
+    maxInputChars: 5_200,
+    maxOutputTokens: 256
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  const systemPrompt = captured.input.messages[0].content;
+  const userPrompt = captured.input.messages[1].content;
+  assert.match(systemPrompt, /Answer the exact point; add one useful detail\\./u);
+  assert.match(systemPrompt, /Keep wit natural; challenge claims, not people\\./u);
+  assert.ok(systemPrompt.length + userPrompt.length <= 5_200);
+  const reservedInputChars = systemPrompt.length + userPrompt.length;
+  const outputTokens = captured.input.max_completion_tokens ?? captured.input.max_tokens;
+  assert.equal(repo.calls[0][2], estimateWritingReservation({
+    model: captured.model,
+    maxInputChars: reservedInputChars,
+    maxOutputTokens: outputTokens
+  }));
+});
