@@ -2041,9 +2041,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a (?:sharp, funny|sharp, cheeky, dry) Cockney London voice|recognisable Cockney London geezer voice/i);
-  assert.match(prompt, /Use at least two concrete source terms/u);
+  assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompt, /Make one useful point without sounding like a checklist/u);
-  assert.match(prompt, /Use at least two concrete source terms/u);
+  assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompt, /State a clear first-person view/u);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
@@ -2117,7 +2117,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, other topics, RSS and examples/i);
-  assert.match(systemPrompt, /Use at least two concrete source terms/u);
+  assert.match(systemPrompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(systemPrompt, /One 8–18-word sentence, max 25, with punctuation/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
   assert.match(systemPrompt, /On lighter topics, use a thread-specific dry turn or fair cheeky challenge when the thread supports it/i);
