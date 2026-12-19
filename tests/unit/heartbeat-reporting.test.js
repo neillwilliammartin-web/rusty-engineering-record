@@ -46,7 +46,7 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
     agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
-    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
+    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, initialCommentDraftFailureReasons: null, initialCommentDraftQaFailures: null, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
   }]);
   assert.match(report.plainEnglish, /Rusty completed research Profile A/);
   assert.match(report.plainEnglish, /not finished yet/i);
@@ -235,7 +235,7 @@ test('heartbeat report exposes first-pass discussion failure reasons and QA cate
     'wit-and-edge-needs-improvement': 1
   });
   assert.match(report.plainEnglish, /Initial discussion draft failure reasons: writing-quality-rejected \(3\), ai-response-output-limited \(1\)\./);
-  assert.match(report.plainEnglish, /Initial discussion QA checks failed: reader-value-needs-improvement \(2\), wit-and-edge-needs-improvement \(1\), personality-needs-improvement \(1\)\./);
+  assert.match(report.plainEnglish, /Initial discussion QA checks failed: reader-value-needs-improvement \\(2\\), personality-needs-improvement \\(1\\), wit-and-edge-needs-improvement \\(1\\)\\./);
 });
 
 test('notification warning events do not inflate the research warning count', () => {
