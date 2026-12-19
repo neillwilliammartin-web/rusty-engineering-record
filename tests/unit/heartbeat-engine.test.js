@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
+import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
@@ -1178,6 +1179,38 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   assert.equal(h.events.includes('submit'), false);
   assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 3);
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
+});
+
+test('notification daily action exhaustion is identified as Rusty internal budget, not Cloudflare quota', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 15; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+
+  const notification = job('notification-at-daily-cap', 'notification-reply', 3, now);
+  const result = await engine.runHeartbeat({
+    runId: 'notification-daily-cap-diagnostics',
+    logicalHeartbeatId: 'notification-daily-cap-heartbeat',
+    leaseMs: 60_000,
+    jobs: [notification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.reason, 'resource-exhausted');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.used, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 30);
+  assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(h.platform.writes.length, 0);
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
