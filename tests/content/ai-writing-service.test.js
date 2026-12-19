@@ -1046,7 +1046,7 @@ test('ordinary community comments preserve enough of the discussion context for 
 
 test('comment drafts accept a useful multi-sentence reply when the subject needs it', async () => {
   const repo = repository();
-  const longReply = 'Right mate this is a very long reply that keeps going well past the point anyone would want to read it and turns a simple comment into a small essay about absolutely nothing useful whatsoever.';
+  const longReply = 'Right mate, the handover failed because the source record was missing. Check the record before blaming the worker, or the same mistake will keep coming back.';
   const writer = createAccountedAiWritingService({
     ai: { async run() { return { response: longReply, usage: { neurons: 12 } }; } },
     repository: repo, clock
@@ -1060,7 +1060,7 @@ test('comment drafts accept a useful multi-sentence reply when the subject needs
 
 test('notification replies can use multiple sentences when the subject needs them', async () => {
   const repo = repository();
-  const essay = 'Right mate, your point about the tea is fair and I reckon the kettle deserves a proper say. I would still keep the brew strong and the chat moving along nicely.';
+  const essay = 'Right mate, your point about the tea is fair and I reckon the kettle deserves a proper say. I would still check the lid and keep the brew covered, because heat escapes while the meeting drags on. A quick reboil fixes the temperature but not the wasted time.';
   const requests = [];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, payload) { requests.push(payload); return { response: essay, usage: { neurons: 12 } }; } },
@@ -1788,7 +1788,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
+    { response: 'That sounds useful, but', usage: { neurons: 8 } },
     { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
   ];
   let calls = 0;
@@ -1897,7 +1897,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 400);
-  assert.equal(inputs[1].max_completion_tokens, 64);
+  assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
