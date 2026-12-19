@@ -16,7 +16,7 @@
 ### Current repair candidate
 - Branch `fix-heartbeat-telemetry-readback-20261219`, code/test commit `8b7e56ebcad96a67dfd0aa10ab27f7bbe8bb06cb`.
 - The candidate unwraps nested scheduled-step results correctly and exposes explicit first-pass accepted/failed/repaired totals, feed-scan coverage, and scheduled-post model/QA/score summaries in safe Worker logs.
-- PR [#865](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/865) is open at exact head `69c7fd2421f4f8da152fc32f11f85f54ce4d4321`; exact-head Source CI, first-pass writing regression and fast PR feedback are queued. Candidate only: not merged or deployed. No runtime prompt, model, threshold, quota, D1/KV, secret, Cron, public-action or verification changes.
+- PR [#865](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/865) is open and not deployed; exact-head Source CI, first-pass writing regression and fast PR feedback are queued for the latest PR revision. Use the live PR for its current SHA. Candidate only: not merged or deployed. No runtime prompt, model, threshold, quota, D1/KV, secret, Cron, public-action or verification changes.
 - Next: finish exact-head CI and isolated release gates; separately investigate CPU usage offline; preserve notification cursor and uncertain public actions.
 
 ---
