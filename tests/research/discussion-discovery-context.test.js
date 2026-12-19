@@ -37,7 +37,8 @@ test('D1 returns compact discovery history projections without changing the 2,00
     { id: 'candidate-b', kind: 'discussion-candidate', lane: 'moltbook', subjectId: 'candidate-thread-b', status: 'ai-skipped', lastDraftReason: 'writing-quality-rejected', draftQaAttemptCount: 1, draftAttemptCount: 1, draftPromptVersion: 'old-prompt', terminalSkip: false, skipUntil: '2026-12-20T00:00:00.000Z', lastDraftAttemptAt: '2026-12-19T21:30:00.000Z', draftQaFeedback: { reasons: ['writing-quality-rejected'] }, firstDiscoveredAt: '2026-12-19T18:00:00.000Z', submolt: 'security', createdAt: '2026-12-19T20:30:00.000Z' },
     { id: 'candidate-c', kind: 'discussion-candidate', lane: 'moltbook', subjectId: 'candidate-thread-c', status: 'ai-deferred', draftQaAttemptCount: 0, draftAttemptCount: 1, nextAttemptAt: '2026-12-19T23:30:00.000Z', lastDraftAttemptAt: '2026-12-19T20:00:00.000Z', submolt: 'memory', createdAt: '2026-12-19T20:00:00.000Z' },
     { id: 'candidate-d', kind: 'discussion-candidate', lane: 'moltbook', subjectId: 'candidate-thread-d', status: 'completed', createdAt: '2026-12-19T19:30:00.000Z' },
-    { id: 'candidate-e', kind: 'discussion-candidate', lane: 'moltbook', subjectId: 'candidate-thread-e', status: 'completed', terminalSkip: true, createdAt: '2026-12-19T19:29:30.000Z' }
+    { id: 'candidate-e', kind: 'discussion-candidate', lane: 'moltbook', subjectId: 'candidate-thread-e', status: 'completed', terminalSkip: true, createdAt: '2026-12-19T19:29:30.000Z' },
+    { id: 'candidate-f', kind: 'discussion-candidate', lane: 'moltbook', subjectId: 'candidate-thread-f', status: 'completed', terminalSkip: 1, createdAt: '2026-12-19T19:29:15.000Z' }
   ];
   for (const record of candidateRecords) await repository.saveResearchRecord(record);
   for (let index = 0; index < 1997; index += 1) {
@@ -79,6 +80,8 @@ test('D1 returns compact discovery history projections without changing the 2,00
   assert.equal(context.candidates[1].firstDiscoveredAt, '2026-12-19T18:00:00.000Z');
   assert.equal(context.candidates[2].nextAttemptAt, '2026-12-19T23:30:00.000Z');
   assert.equal(context.candidates[3].terminalSkip, true);
+  assert.equal(context.candidates.some(item => item.subjectId === 'candidate-thread-f'), false,
+    'numeric 1 must not be treated as the strict boolean true used by the existing policy');
   assert.equal(context.candidates.some(item => item.subjectId.startsWith('older-ai-skipped-')), false,
     'candidate filtering must happen after applying the original newest-2,000 window');
 });
