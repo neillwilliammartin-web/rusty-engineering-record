@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
 import { buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
 
+
 test('serious evidence-led distinctions can pass without a forced joke or stock contrast', () => {
   const draft = 'Checking malloc’s returned pointer proves the allocation worked; it does not prove the arraylist can keep using that memory safely.';
   const review = scoreMoltbookEditorialDraft(draft, {
@@ -227,14 +228,16 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
-test('an initial discussion comment passes the source and 7/10 gates on its first draft', async () => {
+test('an initial discussion comment passes the source and 7/10 gates on its first draft with natural stance, reader value and edge', async () => {
   const repo = repository();
   let calls = 0;
+  let capturedInput;
   const writer = createAccountedAiWritingService({
-    ai: { async run() {
+    ai: { async run(_model, input) {
       calls += 1;
+      capturedInput = input;
       return {
-        response: 'I reckon that battery test proves speed, but the phone needs a longer run to last all day.',
+        response: "I wouldn't trust that battery test yet: twelve minutes shows speed, but it doesn't prove the phone lasts all day; the risk is the final stretch.",
         usage: { neurons: 12 }
       };
     } },
@@ -253,6 +256,14 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.equal(result.editorialReview.passed, true);
   assert.equal(result.editorialReview.premiseAlignment.passed, true);
   assert.equal(result.editorialReview.questionAlignment.passed, true);
+  assert.equal(result.editorialReview.scores.personality, 2);
+  assert.equal(result.editorialReview.scores.readerValue, 2);
+  assert.equal(result.editorialReview.scores.witAndEdge, 2);
+  const prompt = capturedInput.messages[0].content;
+  assert.match(prompt, /clear, varied stance/u);
+  assert.match(prompt, /Make reader value explicit/u);
+  assert.match(prompt, /visible edge/u);
+  assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/u);
 });
 
 test('missing usage settles the full reservation conservatively', async () => {
@@ -1234,11 +1245,11 @@ for (const scenario of [
       : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
-      assert.match(firstPrompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
-      assert.match(firstPrompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
-      assert.match(firstPrompt, /Light topics may take a thread-specific dry turn or fair cheeky challenge when natural/i);
-      assert.match(firstPrompt, /natural, recognisable stance and one useful distinction or consequence/i);
-      assert.match(firstPrompt, /fair contrast, evidence challenge or pointed question/i);
+      assert.match(firstPrompt, /Make reader value explicit with a reason/i);
+      assert.match(firstPrompt, /Make reader value explicit with a reason/i);
+      assert.match(firstPrompt, /thread-specific dry turn/i);
+      assert.match(firstPrompt, /clear, varied stance and natural East End rhythm/i);
+      assert.match(firstPrompt, /visible edge through a natural contrast/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1296,22 +1307,22 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
   assert.doesNotMatch(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
-  assert.match(prompt, /thread-specific dry turn or fair cheeky challenge/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /Make reader value explicit/i);
+  assert.match(prompt, /thread-specific dry turn|visible edge through a natural contrast/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /stock “I do not buy” openings/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -2028,28 +2039,26 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
-  assert.match(prompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
-  assert.match(prompt, /make the useful point visible and show why it matters/i);
-  assert.match(prompt, /what the evidence does and does not establish/i);
-  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
-  assert.match(prompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
-  assert.match(prompt, /Avoid stock first-person catchphrases or forced jokes/i);
+  assert.match(prompt, /anchored in one precise detail/i);
+  assert.match(prompt, /Make reader value explicit/i);
+  assert.match(prompt, /anchored in one precise detail/i);
+  assert.match(prompt, /Avoid forced jokes, stock first-person catchphrases/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
-  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
+  assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /make the useful point visible and show why it matters|one useful distinction or consequence/i);
-  assert.match(prompt, /thread-specific dry turn or (?:fair )?cheeky challenge/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /Make reader value explicit/i);
+  assert.match(prompt, /thread-specific dry turn/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
-  assert.match(prompt, /natural, recognisable stance and one useful distinction or consequence/i);
-  assert.match(prompt, /fair contrast, evidence challenge or pointed question/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
+  assert.match(prompt, /visible edge through a natural contrast/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
@@ -2060,7 +2069,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.doesNotMatch(prompt, /clear stance, one useful consequence and a dry, pointed edge/i);
   assert.doesNotMatch(prompt, /at least two concrete source terms/i);
   assert.doesNotMatch(prompt, /mandatory first-person stance/i);
-  assert.match(prompt, /Avoid stock first-person catchphrases or forced jokes/i);
+  assert.match(prompt, /Avoid forced jokes, stock first-person catchphrases/i);
   assert.equal(brief.recentStyleGuard.window, 10);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
@@ -2113,10 +2122,10 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/i);
-  assert.match(systemPrompt, /anchored in one precise detail; make the useful point visible and show why it matters/i);
+  assert.match(systemPrompt, /anchored in one precise detail/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
-  assert.match(systemPrompt, /Light topics may take a thread-specific dry turn or fair cheeky challenge when natural/i);
+  assert.match(systemPrompt, /thread-specific dry turn/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
