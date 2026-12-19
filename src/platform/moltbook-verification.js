@@ -1505,8 +1505,9 @@ function hasExplicitScalarPlusCue(value) {
   const raw = String(value ?? '');
   const questionStart = raw.search(/\b(?:what|how|calculate|find|work)\b/iu);
   const beforeQuestion = questionStart > 0 ? raw.slice(0, questionStart).trimEnd() : '';
-  const trailingPlusSymbol = beforeQuestion.endsWith('+') &&
-    !/[a-z]/iu.test(beforeQuestion.at(-2) ?? '');
+  const trailingPlusSymbol = (beforeQuestion.endsWith('+') &&
+    !/[a-z]/iu.test(beforeQuestion.at(-2) ?? '')) ||
+    /\\bnewtons?\\s*\\+\\s*(?:what|how|calculate|find|work)\\b/iu.test(raw);
   const trailingPlusWord = /(?:^|[^a-z])plus$/iu.test(beforeQuestion);
   return hasExplicitPlusCue(raw) || trailingPlusSymbol || trailingPlusWord;
 }
@@ -1536,7 +1537,7 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   // explicitly says "and the other claw" and both claws exert the forces.
   // A symbol attached to "and" is OCR punctuation only before "the other claw";
   // attached symbols before a numeric operand remain ambiguous operator cues.
-  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') && !andHasAttachedOperator;
+  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') && !andHasAttachedPlus;
   if (!explicitStandalonePlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
