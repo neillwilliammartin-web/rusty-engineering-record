@@ -72,7 +72,7 @@
                  'draftPromptVersion', json_extract(payload_json, '$.draftPromptVersion'),
                  'draftQaFeedback', json_extract(payload_json, '$.draftQaFeedback'),
                  'firstDiscoveredAt', json_extract(payload_json, '$.firstDiscoveredAt'),
-                 'terminalSkip', CASE WHEN json_extract(payload_json, '$.terminalSkip') = 1 THEN 1 ELSE 0 END,
+                 'terminalSkip', CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END,
                  'skipUntil', json_extract(payload_json, '$.skipUntil'),
                  'nextAttemptAt', json_extract(payload_json, '$.nextAttemptAt'),
                  'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
@@ -82,7 +82,7 @@
                ) AS item
                FROM discussion_candidate_window
                WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
-                  OR json_extract(payload_json, '$.terminalSkip') = 1
+                  OR json_type(payload_json, '$.terminalSkip') = 'true'
                ORDER BY created_at DESC, id DESC
              )
            ), '[]') AS candidates`,
