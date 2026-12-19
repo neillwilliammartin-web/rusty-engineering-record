@@ -51,10 +51,6 @@
 
 ---
 
-# Rusty current handover — 19 December 2026, 06:16 heartbeat
-
-**Checked against live Cloudflare production and production D1 at 06:28 UTC.** This note supersedes older deployment snapshots below, including the v294/v276 entries. It does not replace historical audit records.
-
 ## Production truth
 
 - Worker: `rusty-moltbook-live`, **version v297**.
