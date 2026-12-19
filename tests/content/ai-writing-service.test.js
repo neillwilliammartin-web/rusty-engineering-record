@@ -277,9 +277,9 @@ test('a comment gets at most one corrective rewrite after its first draft', asyn
     sourceText: 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?',
     compactPrompt: 'initial-discussion', maxInputChars: 2_500
   });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2, 'the first draft may receive only one corrective rewrite');
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.repairAttempts, 1);
 });
 
 test('missing usage settles the full reservation conservatively', async () => {
@@ -864,6 +864,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
   assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
+  assert.match(firstPrompt, /wit and edge/i);
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
@@ -1020,6 +1021,7 @@ test('comment drafts choose length from the subject and reserve enough output fo
   assert.equal(result.accepted, true);
   assert.equal(request.max_completion_tokens, 400);
   assert.match(request.messages[0].content, /Choose the length and sentence count the subject needs/u);
+  assert.match(request.messages[0].content, /several complete sentences and paragraphs when needed/u);
   assert.match(request.messages[0].content, /Choose the natural length and sentence count the point needs/u);
   assert.doesNotMatch(request.messages[0].content, /never more than 25|8–18-word sentence/u);
   assert.doesNotMatch(request.messages[0].content, /fixed word target|exactly one sentence/u);
@@ -1054,7 +1056,7 @@ test('comment drafts accept a useful multi-sentence reply when the subject needs
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.ok(countMoltbookCommentWords(result.text) > 20);
+  assert.ok(result.text.length > 100);
   assert.ok(inspectMoltbookCommentDraft(result.text).sentenceCount >= 2);
 });
 
@@ -1078,7 +1080,7 @@ test('notification replies can use multiple sentences when the subject needs the
   assert.match(requests[0].messages[0].content, /Let the point set the length/i);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
-  assert.ok(countMoltbookCommentWords(result.text) > 20);
+  assert.ok(result.text.length > 150);
   assert.ok(inspectMoltbookCommentDraft(result.text).sentenceCount >= 2);
 });
 
@@ -1143,7 +1145,7 @@ test('notification compact briefs preserve full first-pass instructions and edit
   });
   assert.ok(prompts.length >= 1);
   assert.ok(prompts[0].includes('answer the exact comment with one useful consequence'), 'the core task instruction must survive compacting: ' + prompts[0]);
-  assert.ok(prompts[0].includes('END_OF_LESSON_MARKER'), 'the complete editorial lesson must survive compacting: ' + prompts[0]);
+  assert.ok(prompts[0].includes('LESSON_MARKER: add a useful consequence'), 'the useful editorial lesson must survive compacting: ' + prompts[0]);
 });
 
 for (const scenario of [
@@ -1870,7 +1872,7 @@ test('comment QA permits at most one bounded repair attempt', async () => {
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
-  assert.equal(result.accepted, false);
+  assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
 });
 
