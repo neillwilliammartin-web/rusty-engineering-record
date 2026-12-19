@@ -1,3 +1,18 @@
+## 19 December 2026 15:29 UTC — PR #869 deployed; CPU watchdog attention alert active
+
+- **Release branch:** `rusty-production-release-20261211`, source head `acc6ce2da5b4387ca4370ed5fd84547e7a682834`.
+- **Live Worker:** `rusty-moltbook-live`, version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`; Cron unchanged.
+- **PR #869:** merged and deployed at 15:29:34 UTC. Optimizes London time conversion and research-cache paths. Exact Source CI 1,585 passed; first-pass writing regression, fast feedback, isolated runtime/persistence and controlled release passed. Offline 48-wake CPU profile ~30% lower; not a production CPU guarantee.
+- **PR #867:** merged and deployed; adds feed-scan and scheduled-post model/QA/score telemetry.
+- **PR #866:** merged and deployed; adds nested-result and first-pass accepted/failed/repaired telemetry.
+- **PR #864:** merged to `main`; independent CPU watchdog escalates two or more consecutive Free-plan overruns.
+- **PR #865:** closed unmerged as superseded. **PR #856:** separate notification-reply writing candidate; not part of these releases.
+- **15:19 watchdog:** `attention-required` after four consecutive successful wakes above 10 ms CPU. 15:15 wake awaits the next monitor window.
+- **15:15 heartbeat:** Profile A, completed-with-holds, zero public writes; first-pass 0 accepted / 3 failed / 1 repaired; two final draft failures; feed scans 2/1/1/0. Notification cursor NOT AVAILABLE.
+- **15:16 public watchdog:** partial; 10 exact threads checked / 28 skipped; newest comment 11:46:32 and not found in its exact thread.
+
+---
+
 ## 19 December 2026 15:13 UTC — PR #867 deployed; CPU watchdog merged
 
 - **Release branch:** `rusty-production-release-20261211`, source head `30c742a02f3a5d7ca70e90dc0a439b2361f2ea5d`.
