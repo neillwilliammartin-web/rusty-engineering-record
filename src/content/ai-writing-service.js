@@ -513,7 +513,8 @@ function fitCompactWritingBrief(value, maxChars, {
   // Scheduled posts and first discussion replies retain one relevant current
   // RSS cue; optional garnish yields before source evidence and anti-repetition.
   if (JSON.stringify(compact).length > maxChars && compactDiscussionPrompt) delete compact.cockneyVocabulary;
-  if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt && !compactScheduledPostPrompt && !compactNotificationPrompt) delete compact.research;
+  if (JSON.stringify(compact).length > maxChars &&
+      (compactNotificationPrompt || !(compactDiscussionPrompt || compactScheduledPostPrompt))) delete compact.research;
   if (JSON.stringify(compact).length > maxChars &&
       (compactNotificationPrompt || !(compactDiscussionPrompt || keepPostComedyTechnique))) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars && (compactNotificationPrompt || !compactDiscussionPrompt)) delete compact.cockneyVocabulary;
