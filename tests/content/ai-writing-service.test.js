@@ -2323,6 +2323,6 @@ test('stored comment briefs cannot restore a short one-sentence limit', async ()
   assert.equal(result.accepted, true);
   const prompt = inputs[0].messages.map(message => String(message.content ?? '')).join('\\n');
   assert.doesNotMatch(prompt, /8–18|25 words|one complete sentence|exactly one sentence/iu);
-  assert.match(prompt, /complete the response at the length and structure the exact discussion needs/iu);
+  assert.match(prompt, /Complete the reply at the length and structure the exact discussion needs/iu);
 });
 
