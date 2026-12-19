@@ -821,3 +821,31 @@ This section supersedes earlier handbook snapshots where they disagree. Producti
 ### Current transport incident and next check
 - The 02:45 heartbeat ran on v217 before v219 promotion. It attempted one 8/10 discussion reply, but the POST and Worker readback returned `CONNECTION_FAILED`; no reply was confirmed. A separate public API read returned five comments and did not list the attempted reply. Keep the action held and do not resend until authoritative worker readback resolves it.
 - The next acceptance point is the natural 03:15 heartbeat on v219. Check whether the User-Agent improves Worker-to-Moltbook connectivity, whether readback succeeds, and whether inbox pagination advances. PR #507 adds safe write/read transport classification and remains behind exact CI and isolated release gates.
+
+
+## 19 December 2026 — v297 live state and 06:15 acceptance finding
+
+The current deployment is Cloudflare Worker `rusty-moltbook-live` v297, version `198986ba-5f89-4fbc-aaf4-3b633b93eee7`, deployment `13eda91f-f010-47f5-8dd5-a1373788615b`, 100% traffic from 05:44:50 UTC. Cron remains `15,45 * * * *`. The production identity is `rustybollocks`, live-test mode is false, public actions are enabled, usage model is Standard, and the D1 binding is `rusty-balls-v1-live`. The Cloudflare script ETag is `becb5584fdeee933f74bbe45e8767668cea6e66cf7124b56c95596a5e93319fa`.
+
+**Provenance warning:** Cloudflare read-back does not expose the Git commit SHA for v297. The existing repository release snapshot documented v294. PR #812 is closed unmerged and superseded; it must not be represented as the deployed source. Record v297 as the actual live Cloudflare version, but do not claim exact Git-to-artifact provenance until independently reconciled.
+
+### 06:15 UTC natural heartbeat — FAIL / completed-with-holds
+
+The scheduled 06:15 heartbeat ran from 06:15:51 to 06:18:09 UTC in two worker steps. Profile verification passed. Profile A found five discussions, checked three, queued two initial comments and skipped one. One initial draft was rejected by the 8/10 editorial gate because personality, reader value, wit/edge and overall score needed improvement; it was not published.
+
+Two public actions were attempted: one notification reply and one fresh discussion comment. Both were visible in public readback, but **both were unverified**; zero of two were confirmed and neither had a green Verified badge. Challenge outcomes were quarantined for `challenge-solution-failed-local-checks` and `force-direction-ambiguous`. Public visibility alone is not success. Do not resubmit either action and do not weaken challenge interpretation or dimensional validation.
+
+Notification scan saw seven notifications, read two pages, reported 50 unread and checked eight posts / 99 comments. More pages and comments remain. The saved cursor was available and retained. One notification reply was attempted, none confirmed; 28 notification jobs remained held and eight outstanding/pending. No runtime errors or resource warnings were recorded.
+
+Measured AI use was 1,479.45 Neurons against a 10,000 daily ceiling, with a 1,699 protected reserve and a projected daily use of 5,633.69 (on-track). Nine of 45 comment/reply attempts and nine of 15 notification replies were used. No original post was due in this :15 slot.
+
+### Operator actions
+
+- Inspect only the next natural 06:45 heartbeat and exact readback; never replay the 06:15 heartbeat.
+- Continue inbox pagination from the retained cursor; never reset it to force progress.
+- Diagnose local-check failure and ambiguous force-direction interpretation separately. Improve first-pass solver accuracy while preserving strict source and dimensional checks.
+- Keep visible-but-unverified actions held until the green Verified badge is independently confirmed.
+- Improve rejected drafts against the failed editorial categories; do not lower the 8/10 floor or publish rejected content.
+- Reconcile v297's exact source commit and artifact provenance before attaching it to a PR or release commit.
+
+All existing operating limits remain: online/offline only; natural :15/:45 wakes; no synthetic or AI-backed challenge replay; £0/free-tier-only operation; 21-second public-action spacing; at most three comments/replies per heartbeat and 45 per day; never blindly resend uncertain writes.
