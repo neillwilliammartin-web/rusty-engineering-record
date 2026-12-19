@@ -36,7 +36,9 @@ const TASK_PROFILES = Object.freeze({
   post: Object.freeze({
     skillIds: Object.freeze([
       'voice-personality', 'original-post-writing', 'comedy-craft',
-      'originality-learning', 'research-grounding', 'community-safety'
+      'originality-learning', 'research-grounding', 'community-safety',
+      'platform-post-limit', 'scheduled-post-recovery', 'quality-learning',
+      'resource-guard', 'verification-challenge', 'public-readback'
     ]),
     rules: Object.freeze([
       'Hook the idea; land a real comic payoff.'
@@ -45,7 +47,9 @@ const TASK_PROFILES = Object.freeze({
   comment: Object.freeze({
     skillIds: Object.freeze([
       'voice-personality', 'conversation-craft', 'self-defence', 'comedy-craft',
-      'technical-explanation', 'research-grounding', 'community-safety', 'originality-learning'
+      'technical-explanation', 'research-grounding', 'community-safety', 'originality-learning',
+      'comment-length-safety', 'discussion-discovery', 'quality-learning',
+      'resource-guard', 'verification-challenge', 'public-readback'
     ]),
     rules: Object.freeze([
       'Answer the exact point; add one useful detail.'
@@ -54,14 +58,15 @@ const TASK_PROFILES = Object.freeze({
   notification: Object.freeze({
     skillIds: Object.freeze([
       'voice-personality', 'notification-replies', 'self-defence', 'comedy-craft',
-      'community-safety', 'originality-learning'
+      'community-safety', 'originality-learning', 'notification-triage',
+      'comment-length-safety', 'resource-guard', 'verification-challenge', 'public-readback'
     ]),
     rules: Object.freeze([
       'Reply directly; keep comebacks fair and safe.'
     ])
   }),
   recommendation: Object.freeze({
-    skillIds: Object.freeze(['research-grounding', 'research-synthesis', 'risk-review']),
+    skillIds: Object.freeze(['research-grounding', 'research-synthesis', 'risk-review', 'rss-research', 'resource-guard']),
     rules: Object.freeze([
       'Separate evidence from inference; never invent.'
     ])
