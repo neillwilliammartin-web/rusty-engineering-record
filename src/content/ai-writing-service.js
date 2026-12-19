@@ -1061,17 +1061,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
-    const baseCommentOutputLimit = 128;
-    const repairedCommentOutputLimit = 128;
-    const repairedCommunityCommentOutputLimit = 128;
-    const compactCommentOutputLimit = 64;
-    const commentOutputLimit = compactDiscussionPrompt || compactNotificationPrompt || compactCommunityRepairPrompt
-      ? compactCommentOutputLimit
-      : repairAttempt > 0 && purpose === 'community-comment-repair'
-        ? repairedCommunityCommentOutputLimit
-        : repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit;
+    const baseCommentOutputLimit = 64;
+    const repairedCommentOutputLimit = 64;
+    const repairedCommunityCommentOutputLimit = 64;
     const outputTokenLimit = kind === 'comment'
-      ? Math.min(commentOutputLimit, requestedLimit)
+      ? Math.min(repairAttempt > 0 && purpose === 'community-comment-repair'
+        ? repairedCommunityCommentOutputLimit
+        : repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
     const recentTextsForQuality = ['comment', 'post'].includes(kind) && Array.isArray(writingBrief?.recentHistory)
       ? selectRecentWritingHistory(writingBrief.recentHistory, 40).map(item => briefText(item?.text, 120)).filter(Boolean)
