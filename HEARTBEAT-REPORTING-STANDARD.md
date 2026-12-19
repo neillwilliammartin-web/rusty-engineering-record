@@ -47,6 +47,10 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 - A report still marked in-progress is not a successful heartbeat. If the scheduled slot is blocked, report the operational failure and preserve unfinished jobs safely.
 - A lack of a scheduled original post is **NOT DUE**, not a posting failure. A previously due slot that remains held/missed must still be called out.
 
+## Secondary readback source — Cloudflare Worker observability (added 19 December 2026)
+
+Persisted Worker invocation logs may corroborate the scheduled wake, exact deployed version, heartbeat ID, profile, first-pass totals, feed-scan coverage and scheduled-post model/QA summaries when production D1 readback would be unsafe. They do not replace the saved D1 heartbeat report, notification/job state or exact public Moltbook readback. If a field is absent, mark it NOT AVAILABLE rather than infer it. Record telemetry rows/bytes scanned and avoid repeated broad queries; a filtered two-minute query scanned 345,600 rows / 176.7 MB. An empty Agent-trace response does not prove that no Worker invocation occurred.
+
 ## First live application — 22:45 UTC, 13 December 2026
 
 The first report is recorded in [HEARTBEAT-REPORT-2026-12-13-2245.md](HEARTBEAT-REPORT-2026-12-13-2245.md). The 22:45 wake was blocked by an old unfinished run; both attempts to continue were skipped. The previous 21:45 run also failed. Rusty remained ONLINE and AI budget remained available, so this was a software fault, not a free-allowance lock. No public action was replayed and no production state was manually cleared.
