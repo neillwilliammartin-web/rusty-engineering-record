@@ -127,7 +127,7 @@ function safeProviderMessageClass(value) {
 }
 
 async function safeProviderMessageFingerprint(value) {
-  const message = String(value ?? '').trim().replace(/\\s+/gu, ' ').slice(0, 512);
+  const message = String(value ?? '').trim().replace(/\s+/gu, ' ').slice(0, 512);
   if (!message) return null;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(message));
   return [...new Uint8Array(digest).slice(0, 8)]
@@ -300,9 +300,10 @@ function briefText(value, maxChars = 120) {
 function stripLegacyWritingLengthRules(value) {
   return String(value ?? '').trim()
     .replace(/write (?:exactly )?(?:one|a single) (?:complete )?sentence/giu, 'write a complete response')
+    .replace(/(?:one|a single) complete (?:\d+[–-]\d+[- ]word )?sentence/giu, 'a complete response')
     .replace(/(?:exactly )?one sentence|one-sentence only|single-sentence only/giu, 'a complete response')
-    .replace(/(?:no more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\\s*\\d+\\s*words?/giu, '')
-    .replace(/\\b(?:8[–-]18|4[–-]25)\\s*words?\\b/giu, '')
+    .replace(/(?:no more than|maximum of|max(?:imum)?(?: of)?|up to|at most)\s*\d+\s*words?/giu, '')
+    .replace(/\b(?:8[–-]18|4[–-]25)\s*words?\b/giu, '')
     .replace(/(?:one|a single) sentence/giu, 'a complete response');
 }
 
