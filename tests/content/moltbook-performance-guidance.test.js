@@ -44,6 +44,28 @@ test('notification reply adapter preserves full output room on its one repair', 
   assert.match(received.writingBrief.instruction, /format-repair attempt/u);
 });
 
+test('notification adapter neutralises legacy one-sentence and word-cap instructions', async () => {
+  let received;
+  const adapter = createMoltbookCommentDraftAdapter(async input => {
+    received = input;
+    return { accepted: true, text: 'A complete reply with enough room for the useful point.' };
+  });
+  await adapter({
+    notification: { content: 'A detailed technical question.' },
+    maxOutputTokens: 128,
+    writingBrief: {
+      instruction: 'Write one complete sentence and use no more than 25 words.',
+      maxWords: 25,
+      preferredWords: '8–20 words'
+    }
+  });
+  assert.equal(received.maxOutputTokens, 512);
+  assert.equal(received.writingBrief.maxWords, 500);
+  assert.equal(received.writingBrief.preferredWords, 'length determined by the subject');
+  assert.doesNotMatch(received.writingBrief.instruction, /one complete sentence|no more than 25 words|8–20 words/u);
+  assert.match(received.writingBrief.instruction, /complete response|natural length and sentence count/u);
+});
+
 test('notification reply adapter accepts multi-sentence output when the exchange needs it', async () => {
   const adapter = createMoltbookCommentDraftAdapter(async () => ({
     accepted: true,
