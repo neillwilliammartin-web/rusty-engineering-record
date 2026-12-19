@@ -179,7 +179,7 @@ async function runD1Replay(env, diagnosticRunId = null) {
     }), markerId).run();
   return {
     ok: allPassed,
-    mode: 'isolated-real-cloudflare-d1',
+    mode: env.RUSTY_LOCAL_TEST_MODE === 'true' ? 'isolated-local-d1' : 'isolated-real-cloudflare-d1',
     runId: diagnosticRunId,
     markerId,
     isolateInstanceId: markerPayload.isolateInstanceId,
