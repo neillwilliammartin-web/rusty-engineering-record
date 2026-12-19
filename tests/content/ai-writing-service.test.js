@@ -1823,7 +1823,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'That is a fair', incomplete_details: { reason: 'max_output_tokens' }, finish_reason: 'length', usage: { neurons: 8 } },
     { response: 'That claim needs a proper test before anyone calls it settled, mate.', finish_reason: 'stop', usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -1901,7 +1901,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 512);
   assert.equal(inputs[1].max_completion_tokens, 512);
   assert.match(inputs[0].messages[0].content, /Reply directly to this exact notification in Rusty’s dry Cockney voice/i);
-  assert.match(inputs[0].messages[0].content, /Use its distinctive noun and verb, a first-person stance and a useful consequence or pointed question/i);
+  assert.match(inputs[0].messages[0].content, /Include the comment’s distinctive noun and verb, a first-person stance, clear contrast, and one useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /one useful consequence or pointed question/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
@@ -2062,7 +2062,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /State a first-person view/u);
   assert.match(prompt, /Use only this thread’s sourceText/i);
   assert.match(prompt, /sharp, cheeky, dry Cockney London voice, with natural East End idiom and rhythm/i);
-  assert.match(prompt, /natural East End rhythm/i);
+  assert.match(prompt, /natural East End idiom and rhythm/i);
   assert.match(prompt, /natural contrast/u);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /obey recentHistory and recentStyleGuard for style patterns only/i);
