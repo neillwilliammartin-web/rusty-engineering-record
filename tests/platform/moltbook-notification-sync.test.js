@@ -674,7 +674,7 @@ test('notification reply text without AI-writing proof is held and never queued'
 });
 
 
-test('an overlong queued notification draft is held and replaced with one short Rusty reply', async () => {
+test('a complete long notification reply is retained instead of being replaced by a short draft', async () => {
   const repository = makeRepository();
   const comment = { id: 'comment-long', content: 'What do you reckon, mate?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' };
   const notificationId = 'moltbook-notification:comment-long';
@@ -704,14 +704,12 @@ test('an overlong queued notification draft is held and replaced with one short 
     }
   });
   const result = await sync.sync();
-  assert.equal(result.replyJobsCreated, 1);
-  assert.equal(drafts, 1);
-  assert.equal(repository.jobs.get(oldJob.id).state, 'held');
-  assert.equal(repository.jobs.get(oldJob.id).reason, 'replaced-by-short-comment-draft');
-  const replacementId = 'notification-reply-short-v2:comment-long';
-  assert.equal(repository.jobs.get(replacementId).state, 'queued');
-  assert.ok(repository.jobs.get(replacementId).payload.text.split(/\s+/u).length <= 25);
-  assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+  assert.equal(result.replyJobsCreated, 0, 'a complete saved reply is already valid work');
+  assert.equal(drafts, 0, 'length alone must not trigger a replacement AI call');
+  assert.equal(repository.jobs.get(oldJob.id).state, 'queued');
+  assert.equal(repository.jobs.get(oldJob.id).payload.text, longText);
+  assert.equal(repository.jobs.has('notification-reply-short-v2:comment-long'), false);
+  assert.equal(repository.notifications.get(notificationId).replyJobId, oldJob.id);
 });
 
 test('an incomplete queued short reply is held and replaced with a complete short reply', async () => {
