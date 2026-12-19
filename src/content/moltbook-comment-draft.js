@@ -55,10 +55,8 @@ export function inspectMoltbookCommentDraft(value) {
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
   if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 60) reasons.push('too-many-words');
-  if (sentenceCount > 3) reasons.push('too-many-sentences');
-  // Keep simple banter concise, but allow any complete sentence and paragraph structure the subject needs.
-  // The 60-word ceiling protects Rusty's concise voice without forcing every topic into one line.
+  if (wordCount > 500) reasons.push('too-many-words');
+  // No sentence or paragraph ceiling: completeness and a 500-word safety ceiling replace arbitrary brevity rules.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
