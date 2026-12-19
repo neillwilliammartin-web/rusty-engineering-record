@@ -198,7 +198,7 @@ test('missing scheduledDatetime uses bounded actual invocation time as fallback'
   const report = classifyScheduledEvents([event], slots);
   assert.equal(report.ok, true);
   assert.equal(report.checks[0].status, 'success');
-  assert.equal(report.checks[0].scheduledDatetime, null);
+  assert.equal(report.checks[0].scheduledDatetime, undefined);
 });
 
 test('a GraphQL error is reported as a watchdog query problem, not a missing Rusty wake', async () => {
