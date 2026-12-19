@@ -16,7 +16,15 @@ function hasRepeatedOpening(current, previous) {
   const meaningfulOpeningWord = a.slice(1, 3).some(word => !GENERIC_OPENING_WORDS.has(word));
   return (common >= 2 && !GENERIC_OPENING_WORDS.has(a[1])) || (common >= 3 && meaningfulOpeningWord);
 }
-export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [], sourceContext = '' } = {}) {
+export function inspectMoltbookWritingQuality(value, {
+  kind = 'comment',
+  recentTexts = [],
+  recentOpeningTexts = null,
+  sourceContext = ''
+} = {}) {
+  const openingHistory = Array.isArray(recentOpeningTexts)
+    ? recentOpeningTexts.slice(0, 10)
+    : Array.isArray(recentTexts) ? recentTexts.slice(0, 10) : [];
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
   const limits = kind === 'post' ? [2, MOLTBOOK_POST_BODY_MAX_CHARACTERS]
     : kind === 'comment' ? [2, 4_000] : [2, 1_400];
@@ -26,16 +34,20 @@ export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentT
   const draftTechnicalTerms = new Set(qualityWords(clean).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
   const sourceTechnicalTerms = new Set(qualityWords(sourceContext).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
   if (kind === 'comment' && draftTechnicalTerms.size >= 4 && sourceTechnicalTerms.size < 2) reasons.push('technical-jargon-heavy');
-  if (Array.isArray(recentTexts)) {
-    let repeatedOpening = false;
-    let tooSimilar = false;
-    for (const previous of recentTexts.slice(0, 40)) {
-      if (typeof previous !== 'string' || !previous.trim()) continue;
-      if (hasRepeatedOpening(clean, previous)) repeatedOpening = true;
-      if (qualitySimilarity(clean, previous) >= 0.72) tooSimilar = true;
-      if (repeatedOpening && tooSimilar) break;
+  let repeatedOpening = false;
+  for (const previous of openingHistory) {
+    if (typeof previous !== 'string' || !previous.trim()) continue;
+    if (hasRepeatedOpening(clean, previous)) {
+      repeatedOpening = true;
+      break;
     }
-    if (repeatedOpening) reasons.push('repeated-opening');
+  }
+  if (repeatedOpening) reasons.push('repeated-opening');
+
+  if (Array.isArray(recentTexts)) {
+    const tooSimilar = recentTexts.slice(0, 40).some(previous =>
+      typeof previous === 'string' && previous.trim() &&
+      qualitySimilarity(clean, previous) >= 0.72);
     if (tooSimilar) reasons.push('too-similar-to-recent-material');
   }
   return { valid: reasons.length === 0, characterCount: clean.length, reasons };

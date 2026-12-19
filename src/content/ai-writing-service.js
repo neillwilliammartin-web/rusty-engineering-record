@@ -2085,7 +2085,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
           : [])
       : [];
-    const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts, sourceContext: `${cleanSubject} ${cleanContext} ${cleanSource}` });
+    const qualityDiagnostics = inspectMoltbookWritingQuality(text, {
+      kind,
+      recentTexts,
+      recentOpeningTexts: recentTexts.slice(0, 10),
+      sourceContext: `${cleanSubject} ${cleanContext} ${cleanSource}`
+    });
     // Credentials always take precedence over task-specific diagnostics.
     if (qualityDiagnostics.reasons.includes('possible-secret-or-credential')) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
