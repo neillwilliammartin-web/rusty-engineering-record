@@ -14,7 +14,7 @@ test('Rusty skill catalogue covers writing and existing runtime capabilities wit
     'notification-replies', 'community-safety', 'originality-learning',
     'verification-challenge', 'public-readback', 'discussion-discovery',
     'rss-research', 'notification-triage', 'resource-guard', 'quality-learning',
-    'scheduled-post-recovery', 'research-synthesis', 'risk-review'
+    'scheduled-post-recovery', 'platform-post-limit', 'comment-length-safety', 'research-synthesis', 'risk-review'
   ]) assert.ok(catalogIds.includes(id), 'missing ' + id);
   assert.ok(catalog.filter(skill => skill.mode === 'runtime').every(skill => skill.implementation));
 });
@@ -25,8 +25,7 @@ test('ordinary comments select conversation, humour, defence and safety skills',
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
   assert.deepEqual(selected.rules, [
-    'Answer the exact point; add one useful detail.',
-    'Keep wit natural; challenge claims, not people.'
+    'Answer the exact point; add one useful detail.'
   ]);
 });
 
@@ -39,14 +38,13 @@ test('notification replies load direct-reply and proportionate-comeback skills',
   ]);
 });
 
-test('original posts load premise, comedy, originality and platform-limit skills', () => {
+test('original posts load premise, comedy, originality and deterministic platform-limit skills', () => {
   const selected = selectRustySkills({ kind: 'post', purpose: 'scheduled-post' });
   assert.ok(selected.skillIds.includes('original-post-writing'));
   assert.ok(selected.skillIds.includes('comedy-craft'));
   assert.ok(selected.skillIds.includes('originality-learning'));
   assert.deepEqual(selected.rules, [
-    'Hook the idea; land a real comic payoff.',
-    'Stay under 500 chars; never reuse recent work.'
+    'Hook the idea; land a real comic payoff.'
   ]);
 });
 
@@ -56,8 +54,7 @@ test('research recommendations load evidence and risk-review skills', () => {
   assert.ok(selected.skillIds.includes('research-synthesis'));
   assert.ok(selected.skillIds.includes('risk-review'));
   assert.deepEqual(selected.rules, [
-    'Separate evidence from inference; never invent.',
-    'State costs, risks and a measurable next check.'
+    'Separate evidence from inference; never invent.'
   ]);
 });
 
