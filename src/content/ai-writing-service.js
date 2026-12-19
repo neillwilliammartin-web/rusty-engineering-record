@@ -1084,7 +1084,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       throw new TypeError('stage-only output is restricted to the improvement-council scout and skeptic');
     }
     const resolvedModel = modelForPurpose(purpose, repairAttempt);
-    const rewriteLimitForDraft = kind === 'comment' ? COMMENT_REWRITE_LIMIT : EDITORIAL_SCORE_RULES.rewriteLimit;
+    const rewriteLimitForDraft = kind === 'comment' ? COMMENT_REWRITE_LIMIT :
+      purpose === 'scheduled-post' ? 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
     if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
