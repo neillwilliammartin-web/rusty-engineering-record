@@ -1090,29 +1090,18 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Add one useful consequence or pointed question.',
         'Use dry, thread-specific humour only when apt; never force a gag.'
       ],
-      inspiration: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
-        (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
-        .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
-      research: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
-        (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1))
-        .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
-      cockneyVocabulary: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
-        (writingBrief?.cockneyVocabulary ?? []).slice(0, 1))
-        .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
-      ideaPromptPool: (repairAttempt > 0 || inputLimit <= 1_500 || sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] : (writingBrief?.ideaPromptPool ?? []).slice(0, 1))
-        .map(item => ({
-          category: briefText(item.category, 20),
-          guidance: 'Use the category only; never reuse the card premise, joke or wording.'
-        })).filter(item => item.category),
+      inspiration: [],
+      research: [],
+      cockneyVocabulary: [],
+      ideaPromptPool: [],
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 1)
         .map(item => briefText(item, 112)).filter(Boolean),
-      successfulExamples: compactVerifiedWritingExamples(writingBrief?.successfulExamples, 1, 140),
+      successfulExamples: [],
       ...(repairAttempt > 0 ? { draftToRepair: briefText(writingBrief?.draftToRepair, 100) } : {}),
-      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, inputLimit <= 2_000 ? 2 : 4).map(item => ({
-        text: briefText(item?.text, 110),
+      recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 1).map(item => ({
+        text: briefText(item?.text, 72),
         category: briefText(item?.category ?? item?.topicKey, 18),
-        jokeMechanism: briefText(item?.jokeMechanism, 20),
-        structureKey: briefText(item?.structureKey, 20),
+        jokeMechanism: briefText(item?.jokeMechanism, 16),
         openingKey: briefText(item?.openingKey, 20)
       })),
       ...(recentCommentStyleGuard?.window ? { recentStyleGuard: recentCommentStyleGuard } : {})
@@ -1693,7 +1682,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         inputLimit <= 1_500 ? 220 : purpose === 'notification-reply' && repairAttempt > 0 ? 320 : 520, {
         instructionLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 100 : 220) : inputLimit <= 1_500 ? 72 : 300,
         feedbackLimit: purpose === 'notification-reply' ? (repairAttempt > 0 ? 50 : 80) : inputLimit <= 1_500 ? 56 : 110,
-        feedbackItems: purpose === 'notification-reply' ? (repairAttempt > 0 ? 2 : 3) : inputLimit <= 1_500 ? 2 : 3,
+        feedbackItems: purpose === 'notification-reply' ? 1 : inputLimit <= 1_500 ? 2 : 3,
         preserveFeedback: true, preserveHistory: repairAttempt === 0,
         compactHistory: true,
         compactNotificationPrompt: true,
