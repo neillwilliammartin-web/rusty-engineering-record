@@ -1,3 +1,15 @@
+## 19 December 2026 — PR #837: adaptive writing + task-scoped skills (candidate only)
+
+- **PR:** [#837](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/837), title: “Give Rusty adaptive writing and task-specific skills”.
+- **State:** open, unmerged, mergeable; base `rusty-production-release-20261216`; head branch `fix-adaptive-writing-length-release-20261219`.
+- **Scope:** adaptive comment/notification reply length and paragraphs; adaptive original posts with the strict 500-character platform cap; legacy short-instruction sanitisation; 8/10 editorial floor; 500-word comment safety ceiling; 22-entry skill catalogue and task selector.
+- **Skill split:** 12 prompt skills and 10 existing deterministic runtime capabilities. The selector loads one short task-specific reminder into the existing writing brief; no new AI call, dependency, D1 schema/table, service or increased input/output budget.
+- **Regression coverage added:** 500-character original-post boundary; long/multi-paragraph replies; legacy instruction sanitisation; task-specific skill selection; existing Neuron reservation and prompt-size budget.
+- **Validation:** skill registry unit tests passed 7/7 locally under Node 22. Full repository tests have not been run; the repository requires Node >=24. No CI run or combined status is visible for the current PR head.
+- **Release status:** not merged and not deployed. Cloudflare production remains Worker v296 at 100% traffic. Do not promote until full Node 24 tests, exact-source CI, isolated runtime/fresh-isolate persistence and controlled production readback all pass. £0 only; Barry Onions untouched.
+
+---
+
 ## 16 December 2026 — v241 scheduled-post repair and Profile B diagnostics deployed (15:36 UTC)
 
 - **Production Worker:** `rusty-moltbook-live` **v241**, version ID `c128a6d4-d264-4889-a448-194c344a1eb9`, deployment ID `71992e29-68ca-4c0e-ac7d-b808473bd950`, **100% traffic**. Exact release commit `518da168956a15f31fcd43570569bffff0712ea0`.
