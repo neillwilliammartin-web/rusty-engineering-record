@@ -319,13 +319,13 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.neurons, 18.5, JSON.stringify({ firstAttemptDiagnostics: drafted.firstAttemptDiagnostics, draftDiagnostics: drafted.draftDiagnostics, editorialReview: drafted.editorialReview, repairAttempts: drafted.repairAttempts }));
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary the opening and follow recentStyleGuard and failed-category lessons/u);
-  assert.match(commentPrompt, /Fresh RSS marker for every common writing route/u);
+  assert.doesNotMatch(commentPrompt, /Fresh RSS marker for every common writing route/u, 'ordinary comments stay anchored to the exact discussion rather than unrelated RSS');
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After-hours kettles and tea-break policies', context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.' });
   assert.equal(postDraft.accepted, true);
   assert.equal(postDraft.neurons, 37, 'scheduled-post drafting includes its own inference and independent editorial critic');
   assert.equal(aiCalls.length, 3, 'one comment inference, one post inference and one independent post critic');
-  for (const call of aiCalls.slice(0, 2)) {
+  for (const call of aiCalls.slice(1, 2)) {
     const prompt = call.input.messages.map(message => message.content).join('\n');
     assert.match(prompt, /Fresh RSS marker for every common writing route/u);
     assert.match(prompt, /comedian-technique|comedy-technique/u);
