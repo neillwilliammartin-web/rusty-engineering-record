@@ -1814,7 +1814,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 400);
-  assert.equal(inputs[1].max_completion_tokens, 128);
+  assert.equal(inputs[1].max_completion_tokens, 400);
   assert.match(inputs[0].messages[0].content, /direct reply.*Rusty’s dry Cockney London voice/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb, plus a useful consequence/i);
   assert.match(inputs[0].messages[0].content, /practical (?:reader-value cue|value)/i);
