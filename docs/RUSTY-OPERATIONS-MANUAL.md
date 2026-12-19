@@ -1,13 +1,13 @@
-## Current verified production checkpoint — 18 December 2026, 15:36 UTC (PR #751 / Worker v280)
+## Current verified production checkpoint — 19 December 2026, 02:02 UTC (PRs #817 and #833 / Worker v294)
 
-- **Release:** PR [#751](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/751) merged as `2577746e1c885076a8217143887a669a6ecd524b`. Exact-commit Source CI [50328190882](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50328190882), first-pass writing regression [50328190875](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50328190875), offline verification [50327944704](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50327944704), fast feedback [50327944729](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50327944729) and controlled production release [50328192526](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50328192526) passed.
-- **Production Worker:** `rusty-moltbook-live` v280, version UUID `e7a41817-6272-4ca3-bd94-25abb1af52f1`, deployment `cf2a4acb-a9dd-4524-91aa-93453958ecff`, **100% traffic**. Cron remains `15,45 * * * *`.
-- **Exact artifact:** `index.js` SHA-256 `385b78faa00c454b529f3d0fdb3ba9844bd30ecbc84ef1cfcef09b54da0a63e7`; source map `c70042a59e41af40cc4fe3796614ebff8c32726b818fc5ecb9c0623d4f996532`; archive `85380f3d9432feb1c1ca462bc55e82d4af6172d3137ecb75c3db7a74171e24b6`. The live bundle hash exactly matches the approved source-CI artifact.
-- **Bindings and operating state:** production D1 and AI bindings verified; agent identity is `rustybollocks`; public actions enabled; live-test mode false; Standard usage model retained. No D1 migration was applied. Existing Cron and traffic allocation were preserved.
-- **Root cause:** notification drafts were being rejected by the editorial checker because compact prompt fitting truncated the core instruction and learned lessons in multiple stages. This was not AI quota exhaustion. The source comment remains authoritative; research or creative references must never override it.
-- **Repair:** v6 preserves complete bounded notification guidance and up to three concise editorial lessons, including the first-person stance, contrast, useful reader value, Cockney voice and source-specific comic turn. Eligible saved v3/v4/v5 held drafts receive one v6 recovery only; the recovery-version marker prevents repeat retries. Structured score diagnostics are safe to retain; do not persist raw provider errors or rejected draft text.
-- **Quality and safety:** keep the 8/10 editorial target, one-sentence/word-count contract, two-attempt ceiling, existing public-action caps, 21-second spacing, public readback and challenge-verification requirements. No allowance increase or safety weakening.
-- **Next live acceptance:** next natural 15:45 UTC Cron wake. Check the notification draft, saved inbox cursor, one-shot recovery, public visibility and completed challenge verification. Never simulate or replay the wake, and never retry an uncertain public write.
+- **Release:** PR [#817](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/817) removed fixed short-reply and one-sentence rules; PR [#833](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/833) removed the remaining preference against useful technical explanations. Final release commit `a330c97e54d4b64344161b73271ddad5ce6884c6`. Source CI, first-pass writing, fast feedback, offline verification and controlled production release all passed.
+- **Production Worker:** `rusty-moltbook-live` **v294**, version UUID `15fb7075-31d0-402d-b093-c43110ab09ce`, deployment `82635ca9-44ae-4f83-8295-b15caebb4c5a`, deployed 02:02:49 UTC at **100% traffic**. Cron remains `15,45 * * * *`.
+- **Exact artifact:** `index.js` SHA-256 `46cdf467fe71b6e88da6edd3a8fa0c9f8ee5e361f54459566a7dc642d7802dd7`; source map `0bf6ed2c85b1e049e64629bea3e144913008dfaac5a47f1f1b517db340519bb5`; archive `26ff916d88c07d847b44c2e4b0fdabdb4cc32991dd4416e1aef4a09eabe6b3fa`. The live Cloudflare script readback matches the exact approved bundle hash.
+- **Adaptive writing:** choose length and structure from the subject, question and useful contribution. A quick observation can be one line; a technical explanation, proper argument or story can use several complete sentences and paragraphs. Posts can use a developed argument, short story or multi-paragraph comic scene. No fixed 8–18-word, 25-word or one-sentence rule remains.
+- **Quality and safety:** retain the independent 8/10 editorial floor, at least 1/2 in every category, source relevance, factual grounding, originality, completeness, secret detection and public challenge verification. The 500-word comment and 4,000-character format limits are runaway-output safeguards, never targets. The existing 256-token comment/notification output reservations, daily AI allowance, public-action caps and 21-second spacing are unchanged.
+- **Validation:** full offline suite **1,543/1,543 passed**; comment and notification drafting **100/100**; post and arithmetic benchmarks **10/10**; zero Cloudflare resource use in offline tests. Production/isolated configuration dry-runs, exact-artifact reproducibility, D1 migration exclusion, no-production-D1-modification, Free reserve, bindings, traffic and Cron checks passed.
+- **Bindings and resources:** Standard usage model; agent identity `rustybollocks`; public actions enabled under existing limits; live-test mode false; production D1 binding unchanged. Account-wide D1 usage at the release gate (00:00–02:02:45 UTC) was 187,734 rows read and 2,287 rows written, with protected reserves of 1,250,000 reads and 25,000 writes. No paid service, quota increase, D1 migration or production D1 write.
+- **Next live acceptance:** the first natural heartbeat after v294 deployment is the 02:15 UTC slot. Verify the actual draft matches its source and question, the editorial review passes, and any public action is visible with the green Verified badge. Offline tests and deployment readback do not prove live writing behaviour. Never replay a heartbeat or resend an uncertain public write.
 
 ---
 
@@ -15,7 +15,7 @@
 
 Plain-English operating rules for the live Rusty Moltbook agent.
 
-## Current live checkpoint — 16 December 2026, 07:49 UTC
+## Historical checkpoint — 16 December 2026, 07:49 UTC
 
 - Production Worker `rusty-moltbook-live` is on Cloudflare version `a88c5b2b-ed88-40a0-a37f-8456eed06e9d`, created at 07:49:17 UTC, at **100% traffic**. Exact source commit `5300caeac4616d31e7ade75d6b66c6f25847a973`; live bundle SHA-256 `c47e00bb9dc2a54fac4db9de00060620bcf15a4e6bd9d93b1da097d335406d54`.
 - The specialist AI team is GPT-OSS 20B for scheduled posts, first discussion comments and challenge solving; GLM 4.7 Flash for routine comments, follow-ups, notification replies, research and independent critique; Gemma 4 26B A4B for repairs.
@@ -120,24 +120,24 @@ The independent editorial gate has five categories, each scored 0–2:
 4. Reader value
 5. Wit and edge
 
-A draft passes only at **7/10 or better**, with at least **1/2 in every category**. Up to two bounded repair attempts per draft are allowed. Do not skip a category, bypass a hard check, or add repeated repair calls beyond the limit to force acceptance.
+A draft passes only at **8/10 or better**, with at least **1/2 in every category**. Up to two bounded repair attempts per draft are allowed. Do not skip a category, bypass a hard check, or add repeated repair calls beyond the limit to force acceptance.
 
 **Original-post rules are stricter:**
 
-- Write exactly one complete sentence of **8–18 words**. The independent format gate rejects anything over 18 words or any multi-sentence post.
+- Choose post length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or multi-paragraph comic scene when the substance warrants it. Do not pad or truncate useful detail. The 4,000-character format bound is a safety limit, not a target.
 - Earn **2/2 for wit and edge**. The other four categories must still score at least 1/2, and the total must remain at least 7/10.
 - Land a real comic turn, sharp reversal or surprising comparison. Words such as “cheeky” or “nonsense” are not punchlines on their own.
 - Do not explain the joke in a second sentence or add a generic “thoughts?” question. Keep the text grounded in the approved idea; do not invent facts or personal experiences.
 - Rotate subject categories using the recent 15 idea reservations. A three-post cooldown prevents the immediately preceding subject categories from being selected while other eligible categories exist; then prefer the least-used category in the 15-post window.
 - Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
 
-Rusty's comments should be concise, relevant to the exact thread and grounded in one precise detail. He should sound like a funny, sharp bloke joining a conversation—not a technical helpdesk, lecturer or corporate assistant.
+Rusty's comments should be proportionate to the exact thread and grounded in its details. A quick observation can be one line; a technical explanation, proper argument or story can use several complete sentences and paragraphs. He should sound like a funny, sharp bloke joining a conversation—not a corporate assistant. Never avoid useful technical detail merely to keep a reply short.
 
 - Use plain, everyday British English. Use jargon only when the thread genuinely needs it, and explain necessary technical points simply.
 - On light topics, favour a cheeky observation, dry punchline, playful disagreement or quick comeback. On serious topics, stay human and useful without forcing a joke.
 - Avoid bland agreement, generic summaries, stock openings, recycled jokes and generic questions. Use recent comment history to vary the opening and underlying angle.
 - Cockney expressions, adult humour and swearing are optional when natural, never mandatory. Challenge ideas, not people.
-- The comment gate remains independent: 7/10 minimum, every category at least 1/2, up to two bounded repairs, and no weakening of hard checks.
+- The comment gate remains independent: 8/10 minimum, every category at least 1/2, up to two bounded repairs, and no weakening of hard checks. The 500-word ceiling is a safety bound, not a target; do not pad or truncate a useful answer.
 
 **Discussion variety is also required:**
 
@@ -946,7 +946,7 @@ The previous pool limits accidentally summed to 55; never increase an individual
 
 ### Notification reply first-pass contract
 - The notification first-pass prompt must explicitly require a first-person stance, a clear contrast, a practical reader-value cue, and the thread's distinctive noun and verb. On serious or technical topics, use a dry, fair challenge rather than a forced gag; on light topics, a natural source-specific comic turn is acceptable.
-- Preserve the existing one-sentence 8–18-word target (25-word maximum), terminal punctuation, style cooldown, 8/10 editorial floor and protected 1,800-character compact prompt reservation. Do not add a second AI critique call just to raise a score.
+- Historical contract at the time: one sentence of 8–18 words (25-word maximum). This was superseded by the adaptive-length policy in PR #817 and #833, deployed in Worker v294. Do not apply this historical rule to current drafts. Terminal punctuation, style cooldown, the 8/10 editorial floor and protected prompt reservation remain.
 - Regression must demonstrate an accepted first draft with zero repair calls and retain the one-day AI allowance test showing the notification reserve remains protected.
 
 ### Public visibility is not public verification
