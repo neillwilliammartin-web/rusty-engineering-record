@@ -642,7 +642,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
-    assert.ok(prompt.includes('The self-checkout asks customers for a reference'), 'request must retain grounded source material');
+    assert.ok(prompt.includes('The self-checkout asks customers for a reference'), 'request must retain grounded source material: ' + prompt);
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
     assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
   }
