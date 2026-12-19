@@ -564,11 +564,11 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.cockneyVocabulary = [];
     compact.ideaPromptPool = [];
     compact.recentHistory = [];
-    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, 2, 120);
+    compact.writingFeedbackRules = briefStrings(source.writingFeedbackRules, compactNotificationRepair ? 1 : 2, 120);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 14),
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, compactNotificationRepair ? 1 : 2, 14),
         avoidFrames: briefStrings([
           ...(Array.isArray(compact.recentStyleGuard.avoidFrames)
             ? compact.recentStyleGuard.avoidFrames.filter(value => /which-means/iu.test(value)) : []),
@@ -576,9 +576,9 @@ function fitCompactWritingBrief(value, maxChars, {
             ? compact.recentStyleGuard.avoidFrames.filter(value => !/which-means/iu.test(value)) : [])
         ], 2, 36),
         avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 18),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36),
-        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 20),
-        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 20)
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 1 : 2, 36),
+        avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, compactNotificationRepair ? 1 : 2, 20),
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, compactNotificationRepair ? 1 : 2, 20)
       };
     }
   }
@@ -588,7 +588,7 @@ function fitCompactWritingBrief(value, maxChars, {
       avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
       avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
       avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
-      avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36),
+      avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 1 : 2, 36),
       avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 18),
       avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 18)
     };
