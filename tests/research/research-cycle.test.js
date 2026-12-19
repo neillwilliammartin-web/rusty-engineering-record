@@ -495,7 +495,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.sourceText, /comparing saved context with the latest state/);
   assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
-  assert.match(writerInput.writingBrief.instruction, /don’t reuse recent jokes/u);
+  assert.ok(writerInput.writingBrief.recentHistory.length >= 10, 'recent public writing history must reach the writer separately from the prompt');
 
   assert.match(writerInput.writingBrief.instruction, /thread-specific dry turn/u);
   assert.match(writerInput.writingBrief.instruction, /clear, varied stance/u);
