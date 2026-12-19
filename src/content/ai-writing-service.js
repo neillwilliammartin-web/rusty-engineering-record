@@ -1364,7 +1364,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const pipelineErrorName = safeErrorName(error?.name) ?? 'error';
-        const pipelineErrorCode = safePipelineErrorCode(error?.code);
+        const pipelineErrorCode = safePipelineErrorCode(error?.code) ?? ({
+          'writing-system-prompt-exceeds-reserved-input-limit': 'WRITING_SYSTEM_PROMPT_EXCEEDS_RESERVED_INPUT_LIMIT',
+          'writing-context-exceeds-reserved-input-limit': 'WRITING_CONTEXT_EXCEEDS_RESERVED_INPUT_LIMIT',
+          'writing-system-prompt-exceeds-reserved-input-limit': 'WRITING_SYSTEM_PROMPT_EXCEEDS_RESERVED_INPUT_LIMIT'
+        }[error?.message] ?? null);
         const failureStage = ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement'].includes(error?.stage)
           ? error.stage : 'repair-pipeline';
         return {
