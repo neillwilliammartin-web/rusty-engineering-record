@@ -1,3 +1,12 @@
+## 19 December 2026 — v298 scheduled-writing and heartbeat-reporting fix deployed
+
+- PR [#848](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/848) merged as `ee461ee6d52ca68937c6ed4cdfc801ce97c9c665` at 09:58:34 UTC.
+- Candidate branch `rusty-writing-reporting-fix-20261219` is merged; PR #848 is closed. Candidate head `300ccba68441c9e5357d7c88a473f25149829b22` passed Source CI, first-pass writing regression, offline verification and fast feedback.
+- Controlled production release [50473540934](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50473540934) deployed Worker v298 (version `14fb2b0e-f125-4033-a77c-cb28db59e302`, deployment `1cac8b77-89f0-48fa-8401-9d78e02db873`) with 100% traffic and exact artifact hash readback. Cron and production bindings unchanged.
+- Current handover: [CURRENT-HANDOVER-2026-12-19-1000.md](CURRENT-HANDOVER-2026-12-19-1000.md).
+
+---
+
 ## 19 December 2026 — adaptive writing deployed as Worker v294
 
 - [#817 — Let Rusty choose response length from the subject](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/817): merged as `d7916fe4e1ad7ee9823af6fd3214da6b023d055f`; core adaptive comment, notification and post length rules deployed.
