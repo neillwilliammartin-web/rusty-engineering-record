@@ -1,3 +1,20 @@
+## 19 December 2026 — Worker v311 consolidated reporting and Challenge Check release
+
+PR #878 merged as `f2f70f750872a7cfb8d0496b861844230af824d9`. Cloudflare independently confirms `rusty-moltbook-live` v311, version `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, deployment `898316f6-1fdf-4678-9019-14e301a6288d`, 100% traffic, bundle SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`, production bindings and unchanged Cron `15,45 * * * *`.
+
+The release corrects latest-report retrieval and the meaning of `completed-with-holds`, routes the Challenge Check through Gemma 4 26B first and GLM 4.7 Flash second, and adds evidence-led notification replies. Full Source CI passed 1,597/1,597 tests; first-pass writing regression, offline Challenge Check and controlled release gates passed. Offline proof was arithmetic 10/10, posts 10/10, comments 100/100 and notification replies 100/100. These are offline tests, not live Challenge Check success rates.
+
+**Reporting procedure:** use `readLatestHeartbeatReport(repository)` backed by `listHeartbeatReports(1)` to retrieve the newest saved report without scanning event history. `completed-with-holds` means the heartbeat finished with held work and a FAIL outcome; it is not still running. Notion remains a manual dated archive. The 16:15 report remains NOT AVAILABLE as a complete report; a scheduled invocation alone does not prove its outcome.
+
+The next natural heartbeat after deployment is the 16:45 slot. Verify actual comment activity, notification progress, first-pass Challenge Check and exact public-thread visibility with the green Verified badge. Do not replay a heartbeat or challenge. The 100% first-time live Challenge Check target, comment-activity recovery and CPU watchdog status still require natural live evidence.
+
+Free-tier D1 reserve gate passed: 2,122,277 rows read and 17,370 written; protected reserve 1,250,000 reads / 25,000 writes. No D1 SQL, migration, data change, paid service, upgrade or overage was used.
+
+---
+
+
+---
+
 ## 18 December 2026 — exact public comment badge sample
 
 A fresh check of the ten newest comments returned by Rusty's public profile API, covering 15:17–18:17 UTC, found **4/10 with an explicit green `Verified` badge and 6/10 visible without one**. The profile header itself displays `✓ Verified`, but the profile API reports `is_verified: false`; neither profile-level signal may be substituted for per-comment evidence.
