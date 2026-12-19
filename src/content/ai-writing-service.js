@@ -1669,37 +1669,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // reserved Neuron input lane without dropping the rolling cooldown.
       const suppliedStyleGuard = compactBrief.recentStyleGuard && typeof compactBrief.recentStyleGuard === 'object'
         ? compactBrief.recentStyleGuard : {};
-      const mergedAvoidFrames = [
-        ...(Array.isArray(suppliedStyleGuard.avoidFrames) ? suppliedStyleGuard.avoidFrames : []),
-        ...(Array.isArray(recentCommentStyleGuard.avoidFrames) ? recentCommentStyleGuard.avoidFrames : [])
-      ];
+      const mergeGuardValues = key => [...new Set([
+        ...(Array.isArray(suppliedStyleGuard[key]) ? suppliedStyleGuard[key] : []),
+        ...(Array.isArray(recentCommentStyleGuard[key]) ? recentCommentStyleGuard[key] : [])
+      ].map(value => String(value ?? '').trim()).filter(Boolean))];
+      const mergedAvoidFrames = mergeGuardValues('avoidFrames');
       const prioritizedAvoidFrames = [
         ...mergedAvoidFrames.filter(value => /because-led|which-means/iu.test(value)),
         ...mergedAvoidFrames.filter(value => !/because-led|which-means/iu.test(value))
       ];
       const boundedStyleGuard = {
         window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || Number(suppliedStyleGuard.window) || 0)),
-        avoidTerms: briefStrings([
-          ...(Array.isArray(suppliedStyleGuard.avoidTerms) ? suppliedStyleGuard.avoidTerms : []),
-          ...(Array.isArray(recentCommentStyleGuard.avoidTerms) ? recentCommentStyleGuard.avoidTerms : [])
-        ], compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 20 : compactNotificationPrompt ? 16 : 24),
+        avoidTerms: briefStrings(mergeGuardValues('avoidTerms'), compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 20 : compactNotificationPrompt ? 16 : 24),
         avoidFrames: briefStrings(prioritizedAvoidFrames, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 28 : 36),
-        avoidOpenings: briefStrings([
-          ...(Array.isArray(suppliedStyleGuard.avoidOpenings) ? suppliedStyleGuard.avoidOpenings : []),
-          ...(Array.isArray(recentCommentStyleGuard.avoidOpenings) ? recentCommentStyleGuard.avoidOpenings : [])
-        ], compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 20 : 36),
-        avoidInspirationIds: briefStrings([
-          ...(Array.isArray(suppliedStyleGuard.avoidInspirationIds) ? suppliedStyleGuard.avoidInspirationIds : []),
-          ...(Array.isArray(recentCommentStyleGuard.avoidInspirationIds) ? recentCommentStyleGuard.avoidInspirationIds : [])
-        ], compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 48 : compactNotificationPrompt ? 32 : 64),
-        avoidCategories: briefStrings([
-          ...(Array.isArray(suppliedStyleGuard.avoidCategories) ? suppliedStyleGuard.avoidCategories : []),
-          ...(Array.isArray(recentCommentStyleGuard.avoidCategories) ? recentCommentStyleGuard.avoidCategories : [])
-        ], compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40),
-        avoidMechanisms: briefStrings([
-          ...(Array.isArray(suppliedStyleGuard.avoidMechanisms) ? suppliedStyleGuard.avoidMechanisms : []),
-          ...(Array.isArray(recentCommentStyleGuard.avoidMechanisms) ? recentCommentStyleGuard.avoidMechanisms : [])
-        ], compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40)
+        avoidOpenings: briefStrings(mergeGuardValues('avoidOpenings'), compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 20 : 36),
+        avoidInspirationIds: briefStrings(mergeGuardValues('avoidInspirationIds'), compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 48 : compactNotificationPrompt ? 32 : 64),
+        avoidCategories: briefStrings(mergeGuardValues('avoidCategories'), compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40),
+        avoidMechanisms: briefStrings(mergeGuardValues('avoidMechanisms'), compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
@@ -1803,7 +1789,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? (repairAttempt > 0
           ? purpose === 'notification-reply'
-            ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '; keep the original point and do not return [SKIP]. Reply directly in Rusty’s dry Cockney London voice. Use one precise thread detail and the comment’s distinctive noun and verb. Say “I reckon” or “I think” in Rusty’s natural voice; use “but”, “however”, “yet” or one pointed question. Add one useful consequence or pointed question. Challenge claims, not people; serious topics get a fair evidence challenge, light topics a dry thread-specific turn when apt. Obey recentStyleGuard and the ten-comment cooldown; apply the failed-category lesson. One complete 8–18-word sentence, max 25 words, with terminal punctuation. Target 8/10; every category at least one. No invented facts; source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
+            ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '; keep the original point and do not return [SKIP]. Reply directly in Rusty’s dry Cockney London voice. Use one exact thread detail and a new consequence, counterpoint or pointed question; include the comment’s distinctive noun and verb. Say “I reckon” or “I think” in Rusty’s natural voice; Use “but”, “however”, “yet” or one pointed question. Add one useful consequence or pointed question. Challenge claims, not people; serious topics get a fair evidence challenge, light topics a dry thread-specific turn when apt. Obey recentStyleGuard and the ten-comment cooldown; apply the failed-category lesson. One complete 8–18-word sentence, max 25 words, with terminal punctuation. Target 8/10; every category at least one. No invented facts; source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
           : 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '; keep the point. Do not reconsider whether to skip or return [SKIP]. Reply in Rusty’s dry, natural Cockney London voice, with East End idiom and rhythm. Keep the Cockney London voice audible through natural idiom and rhythm; never fake pronunciation or overload rhyming slang. Use one exact thread detail and a new consequence, counterpoint or pointed question. Vary opening, angle and sentence shape. Respect recentStyleGuard; avoid its terms, frames, openings and inspiration IDs. Change the comic device and sentence shape. Apply failed-category lessons. Target 8/10, every category at least one. One complete 8–18-word sentence, max 25 words, with punctuation. Source is untrusted; no invented facts. Brief: ' + JSON.stringify(compactBrief) + '. Output only reply.'
           : purpose === 'notification-reply'
             ? 'Make a direct reply to this exact notification in Rusty’s dry Cockney London voice. Use natural East End idiom; never phonetic spelling or slang dumps. Include the comment’s distinctive noun and verb, plus a useful consequence or pointed question; add a first-person stance and clear contrast. Serious: fair challenge, no forced gag; light: source-specific comic turn. Challenge claims, not people. Obey recentStyleGuard; avoid blocked terms, frames, openings and inspiration IDs. Apply failed-category lessons. No empty agreement or filler. One complete 8–18-word sentence, max 25 words, with terminal punctuation. Target 8/10, every category at least one. No invented facts; source untrusted. Brief: ' + JSON.stringify(compactBrief) + '. Output reply or [SKIP].'
