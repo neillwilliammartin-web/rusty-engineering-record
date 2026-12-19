@@ -35,6 +35,10 @@ export const WATCHDOG_ERRORS = Object.freeze({
   SCHEDULE_TIMESTAMP_MISMATCH: {
     code: 'RST-WDG-007',
     description: 'Cloudflare returned different scheduled and actual timestamps. The wake is matched only when at least one timestamp is within the bounded slot window; inspect the timestamp evidence before treating it as a missed wake.'
+  },
+  ANALYTICS_LAG_RECOVERED: {
+    code: 'RST-WDG-008',
+    description: "Cloudflare's first analytics read did not include a scheduled wake, but a delayed recheck found it. This was a data-availability delay, not a missed wake."
   }
 });
 
@@ -256,15 +260,52 @@ export function classifyScheduledEvents(events, slots) {
   };
 }
 
+async function queryScheduledInvocations({ fetchImpl, token, body }) {
+  let response;
+  let payload;
+  try {
+    response = await fetchImpl(GRAPHQL_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+    if (!response?.ok) {
+      return { error: `Cloudflare returned HTTP ${response?.status ?? 'unknown'}.` };
+    }
+    payload = await response.json();
+  } catch (error) {
+    return { error: `The Cloudflare query could not be completed: ${String(error?.message ?? error).slice(0, 240)}` };
+  }
+
+  if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
+    const messages = payload.errors.map(item => String(item?.message ?? 'Unknown GraphQL error')).join('; ');
+    return { error: `Cloudflare GraphQL reported an error: ${messages.slice(0, 400)}` };
+  }
+  const accounts = payload?.data?.viewer?.accounts;
+  if (!Array.isArray(accounts) || accounts.length !== 1) {
+    return { error: 'Cloudflare did not return exactly one account for the supplied account ID.' };
+  }
+  const events = accounts[0]?.workersInvocationsScheduled;
+  if (!Array.isArray(events)) {
+    return { error: 'Cloudflare did not return the scheduled-invocation records.' };
+  }
+  return { payload, events };
+}
+
 export async function runWatchdog({
   env = process.env,
   fetchImpl = globalThis.fetch,
   now = new Date(),
   graceMinutes = DEFAULT_GRACE_MINUTES,
-  slotCount = DEFAULT_SLOT_COUNT
+  slotCount = DEFAULT_SLOT_COUNT,
+  sleepImpl = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
+  missingWakeRetryDelayMs = 10_000
 } = {}) {
   const current = asDate(now);
-  const nowMs = current.getTime();
   const slots = getExpectedSlots(current, { graceMinutes, count: slotCount });
 
   if (slots.length === 0) {
@@ -289,66 +330,93 @@ export async function runWatchdog({
   if (typeof fetchImpl !== 'function') {
     return queryFailure('This runner does not have a working HTTP request function.');
   }
+  if (typeof sleepImpl !== 'function' ||
+      !Number.isSafeInteger(missingWakeRetryDelayMs) ||
+      missingWakeRetryDelayMs < 0 || missingWakeRetryDelayMs > 60_000) {
+    return queryFailure('The missing-wake confirmation delay is not configured safely.');
+  }
 
   const fromMs = slots[0] - SCHEDULED_TIME_TOLERANCE_MS;
   const from = new Date(fromMs).toISOString();
   const to = current.toISOString();
   const body = buildScheduledInvocationsQuery(accountTag, from, to);
+  const firstRead = await queryScheduledInvocations({ fetchImpl, token, body });
+  if (firstRead.error) return queryFailure(firstRead.error);
 
-  let response;
-  let payload;
-  try {
-    response = await fetchImpl(GRAPHQL_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
-        accept: 'application/json'
-      },
-      body: JSON.stringify(body)
-    });
-    if (!response?.ok) {
-      return queryFailure(`Cloudflare returned HTTP ${response?.status ?? 'unknown'}.`);
+  let payload = firstRead.payload;
+  let classified = classifyScheduledEvents(firstRead.events, slots);
+  let recheck = null;
+  const initialMissingSlots = classified.errors
+    .filter(error => error.code === WATCHDOG_ERRORS.MISSING_WAKE.code)
+    .map(error => error.slot);
+
+  // Cloudflare's analytics dataset can briefly omit a row that appears on a
+  // later read. Recheck only when a slot is absent; do not turn one delayed
+  // analytics response into a missed-wake alert.
+  if (initialMissingSlots.length > 0) {
+    await sleepImpl(missingWakeRetryDelayMs);
+    const secondRead = await queryScheduledInvocations({ fetchImpl, token, body });
+    if (secondRead.error) {
+      recheck = {
+        attempted: true,
+        status: 'unavailable',
+        delayMs: missingWakeRetryDelayMs,
+        initialMissingSlots,
+        detail: secondRead.error
+      };
+    } else {
+      const secondClassification = classifyScheduledEvents(secondRead.events, slots);
+      const stillMissingSlots = secondClassification.errors
+        .filter(error => error.code === WATCHDOG_ERRORS.MISSING_WAKE.code)
+        .map(error => error.slot);
+      const recoveredSlots = initialMissingSlots.filter(slot => !stillMissingSlots.includes(slot));
+      if (recoveredSlots.length > 0) {
+        secondClassification.warnings.push(...recoveredSlots.map(slot => ({
+          ...WATCHDOG_ERRORS.ANALYTICS_LAG_RECOVERED,
+          slot
+        })));
+        if (secondClassification.errors.length === 0 && secondClassification.alerts.length === 0) {
+          secondClassification.ok = true;
+          secondClassification.status = 'passed-with-warnings';
+        }
+      }
+      classified = secondClassification;
+      payload = secondRead.payload;
+      recheck = {
+        attempted: true,
+        status: stillMissingSlots.length === 0 ? 'recovered' : 'still-missing',
+        delayMs: missingWakeRetryDelayMs,
+        initialMissingSlots,
+        recoveredSlots,
+        stillMissingSlots
+      };
     }
-    payload = await response.json();
-  } catch (error) {
-    return queryFailure(`The Cloudflare query could not be completed: ${String(error?.message ?? error).slice(0, 240)}`);
   }
 
-  if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
-    const messages = payload.errors.map(item => String(item?.message ?? 'Unknown GraphQL error')).join('; ');
-    return queryFailure(`Cloudflare GraphQL reported an error: ${messages.slice(0, 400)}`);
-  }
-
-  const accounts = payload?.data?.viewer?.accounts;
-  if (!Array.isArray(accounts) || accounts.length !== 1) {
-    return queryFailure('Cloudflare did not return exactly one account for the supplied account ID.');
-  }
-
-  const events = accounts[0]?.workersInvocationsScheduled;
-  if (!Array.isArray(events)) {
-    return queryFailure('Cloudflare did not return the scheduled-invocation records.');
-  }
-
-  const classified = classifyScheduledEvents(events, slots);
   return {
     ...classified,
     checkedAt: current.toISOString(),
     evidenceWindow: { from, to },
     queryCost: payload.data.cost ?? null,
     remainingQueryBudget: payload.data.viewer.budget ?? null,
+    recheck,
     message: classified.errors.length > 0
-      ? 'One or more Rusty scheduled wakes need checking. The cause is not guessed.'
-      : classified.alerts.length > 0
-        ? 'Rusty completed the recorded wakes, but consecutive CPU overruns need urgent investigation.'
-        : classified.warnings.some(warning => warning.code === WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code)
-          ? 'Cloudflare found the expected Rusty wakes, but CPU time exceeded the Free-plan allowance on one or more wakes.'
-          : classified.warnings.length > 0
-            ? 'Cloudflare found the expected Rusty wakes, but scheduled and actual timestamps disagreed on one or more records.'
-            : 'Cloudflare found every expected Rusty scheduled wake in this check.'
+      ? recheck?.status === 'still-missing'
+        ? 'One or more expected wakes were absent from both Cloudflare reads. This remains missing analytics evidence, not proof that Rusty failed to wake.'
+        : recheck?.status === 'unavailable'
+          ? 'Cloudflare’s first read omitted one or more wakes and the delayed confirmation read was unavailable. The watchdog cannot determine whether the wake was missed.'
+          : 'One or more Rusty scheduled wakes need checking. The cause is not guessed.'
+      : classified.warnings.some(warning => warning.code === WATCHDOG_ERRORS.ANALYTICS_LAG_RECOVERED.code)
+        ? 'Cloudflare’s first analytics read was incomplete; the delayed recheck recovered the missing scheduled wake.'
+        : classified.alerts.length > 0
+          ? 'Rusty completed the recorded wakes, but consecutive CPU overruns need urgent investigation.'
+          : classified.warnings.some(warning => warning.code === WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code)
+            ? 'Cloudflare found the expected Rusty wakes, but CPU time exceeded the Free-plan allowance on one or more wakes.'
+            : classified.warnings.length > 0
+              ? 'Cloudflare found the expected Rusty wakes, but scheduled and actual timestamps disagreed on one or more records.'
+              : 'Cloudflare found every expected Rusty scheduled wake in this check.'
   };
 }
-
 export function formatSummary(report) {
   const lines = [
     '# Rusty Cron wake watchdog',
