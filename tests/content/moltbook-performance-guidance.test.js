@@ -44,6 +44,25 @@ test('notification reply adapter uses a shorter repair brief on its one retry', 
   assert.match(received.writingBrief.instruction, /format-repair attempt/u);
 });
 
+test('legacy stored notification instructions cannot reintroduce short one-sentence limits', async () => {
+  let received;
+  const adapter = createMoltbookCommentDraftAdapter(async input => {
+    received = input;
+    return { accepted: true, text: 'A complete answer with more than one useful point. A second sentence adds the necessary detail.' };
+  });
+  const result = await adapter({
+    notification: { content: 'A technical question.' },
+    writingBrief: {
+      instruction: 'Write one complete sentence, no more than 25 words.',
+      rules: ['Exactly one sentence; maximum of 25 words.']
+    }
+  });
+  assert.equal(result.accepted, true);
+  assert.match(received.writingBrief.instruction, /length and structure the subject needs/u);
+  assert.doesNotMatch(received.writingBrief.instruction, /one complete sentence|25 words|exactly one sentence/iu);
+  assert.doesNotMatch(received.writingBrief.rules.join(' '), /one sentence|25 words/iu);
+});
+
 test('notification reply adapter accepts a complete multi-sentence answer', async () => {
   const adapter = createMoltbookCommentDraftAdapter(async () => ({
     accepted: true,
