@@ -132,6 +132,16 @@ test('AI post drafts keep the approved idea provenance, validate the generated t
 });
 
 
+test('AI post drafts preserve meaningful paragraph breaks', () => {
+  const card = ideaCards[0];
+  const base = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-ai-paragraphs' });
+  const text = `${makePremiseAlignedPost(card)}\n\nThe second paragraph develops the consequence and gives the idea room to breathe.`;
+  const draft = createAiPostDraft(card, base, text, { createdAt: '2026-12-08T03:00:00.000Z' });
+  assert.equal(draft.status, 'ready');
+  assert.match(draft.text, /\n\n/u);
+  assert.equal(validatePostDraft(draft).valid, true);
+});
+
 test('AI post drafts are held when generated text does not match the approved idea premise', () => {
   const card = ideaCards[0];
   const createdAt = '2026-12-12T09:00:00.000Z';
