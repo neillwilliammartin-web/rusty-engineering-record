@@ -1550,7 +1550,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               if (inputLimit <= 2_000) {
                 return {
                   kind: 'post',
-                  kind: 'post',
                   instruction: safeSourceContext(compactBriefSource.instruction, 90),
                   subject: safeSourceContext(compactBriefSource.subject, 110),
                   sourceText: safeSourceContext(compactBriefSource.sourceText, 150),
