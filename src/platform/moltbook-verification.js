@@ -2603,7 +2603,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
         (compactRules[check] ?? compactReasonRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source numbers and exact question.',
-        'Rule: Add two distinct claw magnitudes when each claw explicitly exerts a force and the question asks total force; keep net/resultant force held without direction.',
+        'Rule: Force direction explicit; otherwise hold. Exception: two claws each explicitly exerting force for a scalar total; add magnitudes.',
         'Rule: One operation cue; conflicts hold.',
         'Rule: Match dimensions; confidence >=0.95; never guess.'
       ];
