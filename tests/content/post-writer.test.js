@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { ideaCards } from '../../src/content/idea-cards.js';
 import { buildPostDraft, validatePostDraft, selectPostDraft, createAiPostDraft, scoreCreativeRepetition } from '../../src/content/post-writer.js';
 import { createCreativeUseRecord } from '../../src/content/inspiration-context.js';
+import { POST_FORMAT_RULES } from '../../src/content/writing-quality-spec.js';
+import { inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 test('builds a finished, self-contained Rusty post from an approved idea card', () => {
@@ -96,6 +98,20 @@ test('some post patterns use a specific participation hook rather than a generic
   assert.ok(withQuestion, 'the pattern bank should offer a question-led ending');
   assert.ok(withQuestion.text.length <= 500);
   assert.equal(validatePostDraft(withQuestion).valid, true);
+});
+
+
+test('scheduled-post validation follows Moltbook’s 40,000-character cap, not the obsolete 500-character ceiling', () => {
+  assert.equal(POST_FORMAT_RULES.maximumCharacters, 40_000);
+  const draft = buildPostDraft(ideaCards[0]);
+  const text = 'A'.repeat(501) + '.';
+  const validation = validatePostDraft({ ...draft, text, contentHash: createHash('sha256').update(text).digest('hex') });
+  assert.equal(validation.valid, true, JSON.stringify(validation));
+  const bodyOverOldLimit = 'A'.repeat(4_001);
+  assert.equal(inspectMoltbookWritingQuality(bodyOverOldLimit, { kind: 'post' }).reasons.includes('draft-length-out-of-range'), false);
+  assert.equal(inspectMoltbookWritingQuality(bodyOverOldLimit, { kind: 'comment' }).reasons.includes('draft-length-out-of-range'), true);
+  const beyondPlatformLimit = 'A'.repeat(40_001);
+  assert.equal(inspectMoltbookWritingQuality(beyondPlatformLimit, { kind: 'post' }).reasons.includes('draft-length-out-of-range'), true);
 });
 
 
