@@ -1535,19 +1535,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               purpose: 'notification-reply',
               instruction: briefText(brief.instruction, 60),
               voice: Array.isArray(brief.voice) ? brief.voice.slice(0, 1) : [],
-              cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
-              inspiration: repairAttempt > 0 ? [] : inspirationItems.slice(0, 1).map(item => ({
+              cockneyVocabulary: [],
+              inspiration: repairAttempt > 0 ? [] : inspirationItems.filter(item => ['comedian-technique', 'comedy-technique'].includes(item?.kind)).slice(0, 1).map(item => ({
                 kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 70)
               })).filter(item => item.kind || item.guidance),
-              research: researchItems.slice(0, 2).map(item => ({
+              research: relevantNotificationResearch.slice(0, 1).map(item => ({
                 title: briefText(item?.title, 64), summary: briefText(item?.summary, 64)
               })).filter(item => item.title || item.summary),
-              ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
-              successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 120).map(item => ({ ...item, text: briefText(item.text, 64), instruction: 'Craft only; never copy.' })),
+              ideaPromptPool: [],
+              successfulExamples: [],
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 80) } : {}),
-              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
+              recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 1).map(item => ({
                 text: briefText(item?.text, 52),
                 category: briefText(item?.category ?? item?.topicKey, 24),
                 jokeMechanism: briefText(item?.jokeMechanism, 24),
