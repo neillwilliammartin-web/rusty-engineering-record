@@ -1444,6 +1444,26 @@ test('heartbeat event history is read once per repository instance and rehydrate
   assert.equal(eventListQueryCount(), 2, 'a new Worker instance must rehydrate from D1');
 });
 
+test('heartbeat event cache preserves the oldest bounded D1 readback window', async () => {
+  const f = fixture();
+  const events = [
+    { id: 'bounded-event-1', heartbeatId: 'bounded-heartbeat', at: '2026-12-07T12:00:00.000Z', type: 'first' },
+    { id: 'bounded-event-2', heartbeatId: 'bounded-heartbeat', at: '2026-12-07T12:00:01.000Z', type: 'second' },
+    { id: 'bounded-event-3', heartbeatId: 'bounded-heartbeat', at: '2026-12-07T12:00:02.000Z', type: 'third' }
+  ];
+
+  await f.repository.recordHeartbeatEvent(events[0]);
+  assert.deepEqual((await f.repository.listHeartbeatEvents('bounded-heartbeat', 2)).map(item => item.id), [events[0].id]);
+  await f.repository.recordHeartbeatEvent(events[1]);
+  await f.repository.recordHeartbeatEvent(events[2]);
+
+  const expected = [events[0].id, events[1].id];
+  assert.deepEqual((await f.repository.listHeartbeatEvents('bounded-heartbeat', 2)).map(item => item.id), expected);
+  const restarted = createD1HeartbeatRepository(f.db, { limits: f.limits, clock: () => '2026-12-07T12:00:03.000Z' });
+  assert.deepEqual((await restarted.listHeartbeatEvents('bounded-heartbeat', 2)).map(item => item.id), expected,
+    'cached and rehydrated reads must return the same oldest bounded window');
+});
+
 test('stale recovery batches action-intent lookups for more than 100 running jobs', async () => {
   const f = fixture();
   const count = 150;
