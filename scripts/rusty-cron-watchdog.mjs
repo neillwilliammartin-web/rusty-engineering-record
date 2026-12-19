@@ -27,6 +27,10 @@ export const WATCHDOG_ERRORS = Object.freeze({
   CPU_ROLLOVER_WARNING: {
     code: 'RST-WDG-005',
     description: 'Rusty completed its wake, but CPU time exceeded the Free-plan 10 ms allowance. Occasional rollover is possible; repeated overruns risk termination.'
+  },
+  CPU_PERSISTENT_OVERRUN: {
+    code: 'RST-WDG-006',
+    description: 'Several consecutive Rusty wakes exceeded the Free-plan 10 ms CPU allowance. Cloudflare recorded them as successful, but this repeated overrun needs urgent investigation because future wakes may be terminated.'
   }
 });
 
@@ -81,7 +85,7 @@ export function buildScheduledInvocationsQuery(accountTag, from, to) {
       budget
       accounts(filter: { accountTag: ${graphQLString(accountTag)} }) {
         workersInvocationsScheduled(
-          limit: 20
+          limit: 100
           filter: {
             scriptName: ${graphQLString(RUSTY_WORKER_NAME)}
             cron: ${graphQLString(RUSTY_CRON)}
@@ -106,8 +110,14 @@ export function buildScheduledInvocationsQuery(accountTag, from, to) {
 
 function sameSlot(event, expectedSlotMs) {
   const scheduledMs = Date.parse(event?.scheduledDatetime ?? '');
-  return Number.isFinite(scheduledMs) &&
-    Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
+  if (Number.isFinite(scheduledMs) &&
+      Math.abs(scheduledMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS) return true;
+  // Some analytics rows omit scheduledDatetime while retaining the actual
+  // invocation time. Use that timestamp only as a bounded fallback; never
+  // turn an unrelated late invocation into evidence for this slot.
+  const actualMs = Date.parse(event?.datetime ?? '');
+  return Number.isFinite(actualMs) &&
+    Math.abs(actualMs - expectedSlotMs) <= SCHEDULED_TIME_TOLERANCE_MS;
 }
 
 function queryFailure(message, details = {}) {
@@ -197,11 +207,27 @@ export function classifyScheduledEvents(events, slots) {
     }
   }
 
+  // One isolated rollover can occur; consecutive over-limit wakes require
+  // explicit attention even when Cloudflare marks each invocation successful.
+  let consecutiveCpuOverruns = 0;
+  for (const check of checks) {
+    if (check.cpuBudgetStatus === 'above-free-plan-limit') consecutiveCpuOverruns += 1;
+    else consecutiveCpuOverruns = 0;
+  }
+  const alerts = consecutiveCpuOverruns >= 2
+    ? [{
+        ...WATCHDOG_ERRORS.CPU_PERSISTENT_OVERRUN,
+        consecutiveCpuOverruns,
+        affectedSlots: checks.slice(-consecutiveCpuOverruns).map(check => check.slot)
+      }]
+    : [];
   return {
-    ok: errors.length === 0,
-    status: errors.length > 0 ? 'failed' : warnings.length > 0 ? 'passed-with-warnings' : 'passed',
+    ok: errors.length === 0 && alerts.length === 0,
+    status: errors.length > 0 ? 'failed' : alerts.length > 0 ? 'attention-required' : warnings.length > 0 ? 'passed-with-warnings' : 'passed',
     errors,
     warnings,
+    alerts,
+    consecutiveCpuOverruns,
     checks
   };
 }
@@ -287,11 +313,13 @@ export async function runWatchdog({
     evidenceWindow: { from, to },
     queryCost: payload.data.cost ?? null,
     remainingQueryBudget: payload.data.viewer.budget ?? null,
-    message: !classified.ok
+    message: classified.errors.length > 0
       ? 'One or more Rusty scheduled wakes need checking. The cause is not guessed.'
-      : classified.warnings.length > 0
-        ? 'Cloudflare found every expected Rusty scheduled wake, but CPU time exceeded the Free-plan allowance on one or more wakes.'
-        : 'Cloudflare found every expected Rusty scheduled wake in this check.'
+      : classified.alerts.length > 0
+        ? 'Rusty completed the recorded wakes, but consecutive CPU overruns need urgent investigation.'
+        : classified.warnings.length > 0
+          ? 'Cloudflare found every expected Rusty scheduled wake, but CPU time exceeded the Free-plan allowance on one or more wakes.'
+          : 'Cloudflare found every expected Rusty scheduled wake in this check.'
   };
 }
 
@@ -299,7 +327,7 @@ export function formatSummary(report) {
   const lines = [
     '# Rusty Cron wake watchdog',
     '',
-    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'passed-with-warnings' ? 'PASS WITH CPU WARNING' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
+    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'passed-with-warnings' ? 'PASS WITH CPU WARNING' : report.status === 'attention-required' ? 'ATTENTION REQUIRED — REPEATED CPU OVERRUN' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
     report.checkedAt ? `**Checked:** ${report.checkedAt}` : '',
     report.message ?? '',
     ''
@@ -320,6 +348,16 @@ export function formatSummary(report) {
       lines.push(`- **${warning.code}** — ${warning.description}`);
       if (warning.slot) lines.push(`  - Expected slot: ${warning.slot}`);
       if (warning.cpuTimeMs !== undefined) lines.push(`  - Observed CPU: ${warning.cpuTimeMs} ms; Free-plan Cron allowance: 10 ms.`);
+    }
+    lines.push('');
+  }
+
+  if (report.alerts?.length) {
+    lines.push('## Urgent resource alerts');
+    for (const alert of report.alerts) {
+      lines.push(`- **${alert.code}** — ${alert.description}`);
+      lines.push(`  - Consecutive over-limit wakes: ${alert.consecutiveCpuOverruns}`);
+      for (const slot of alert.affectedSlots ?? []) lines.push(`  - Affected slot: ${slot}`);
     }
     lines.push('');
   }
