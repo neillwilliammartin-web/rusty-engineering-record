@@ -262,6 +262,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
     creativeRepetitionScore,
     ...(responseDiagnostics && typeof responseDiagnostics === 'object' ? {
       responseDiagnostics: {
+        providerModel: typeof responseDiagnostics.providerModel === 'string' ? responseDiagnostics.providerModel : null,
         failureClass: responseDiagnostics.failureClass ?? null,
         completionState: responseDiagnostics.completionState ?? null,
         responseShape: responseDiagnostics.responseShape ?? null,
