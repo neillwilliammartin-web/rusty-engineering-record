@@ -82,7 +82,7 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     /no verified Neuron rates/u);
 });
 
-test('Gemma is the first-pass writing model while verification keeps a separate solver and reader', () => {
+test('Gemma is the first-pass writing and Challenge Check solver with GLM as the independent reader', () => {
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
