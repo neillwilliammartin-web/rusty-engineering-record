@@ -55,9 +55,10 @@ export function inspectMoltbookCommentDraft(value) {
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
   if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 500) reasons.push('too-many-words');
-  // A comment may use several complete sentences when its subject needs explanation.
-  // Allow one-liners or several complete sentences; the 500-word ceiling is a platform safety bound, not a writing target.
+  if (wordCount > 60) reasons.push('too-many-words');
+  if (sentenceCount > 3) reasons.push('too-many-sentences');
+  // Keep simple banter punchy, but allow a substantive reply up to three complete sentences.
+  // The 60-word ceiling protects Rusty's concise voice without forcing every topic into one line.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
