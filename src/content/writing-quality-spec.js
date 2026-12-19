@@ -84,7 +84,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'draft-length-out-of-range': 'Choose a complete response length and structure that suit the subject and useful contribution. There is no fixed word target; remove padding, not useful reasoning.',
   'editorial-post-format-below-minimum': 'Rewrite the post as a complete, readable piece in the length and structure the approved premise deserves, from one sharp line to a developed multi-paragraph story. Do not pad or truncate.',
   'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
-  'no-complete-sentence': 'Finish at least one complete thought with terminal punctuation; do not return an unfinished fragment.'
+  'no-complete-sentence': 'Finish at least one complete thought with terminal punctuation; do not return an unfinished fragment.',
   'too-many-words': 'Remove padding, not useful reasoning; there is no fixed word target.',
   'line-break': 'Use paragraph breaks where they improve readability; keep each paragraph relevant.',
   'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
