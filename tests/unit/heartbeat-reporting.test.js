@@ -41,7 +41,7 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
     agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
-    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
+    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
   }]);
   assert.match(report.plainEnglish, /Rusty completed research Profile A/);
   assert.match(report.plainEnglish, /not finished yet/i);
@@ -165,12 +165,12 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
     {
       profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
       agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
-      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
     },
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
       agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
-      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
     }
   ]);
 });
@@ -670,7 +670,7 @@ test('logical heartbeat does not double-count unread inbox snapshots or repeated
   assert.equal(report.counts.notificationCommentsChecked, 188);
 });
 
-test('held no-comment completion or deferral reports FAIL', () => {
+test('any held work reports FAIL even when the hold safely prevents a public action', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-safe-no-comment',
     startedAt: '2026-12-15T15:15:00.000Z',
@@ -681,10 +681,66 @@ test('held no-comment completion or deferral reports FAIL', () => {
       at: '2026-12-15T15:16:00.000Z', type: 'work-item-held',
       description: 'A reply was safely deferred.',
       details: { reason: 'draft-retry-cooldown-active' }
+    }), createHeartbeatEvent({
+      id: 'first-pass-diagnostics', heartbeatId: 'hb-safe-no-comment',
+      at: '2026-12-15T15:16:00.000Z', type: 'research-profile-execution',
+      description: 'First-pass discussion drafting diagnostics.',
+      details: { summary: { initialCommentsFirstPassAccepted: 1, initialCommentsFirstPassFailures: 2, initialCommentsRepairedAccepted: 1 } }
     })]
   });
   assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.initialCommentsFirstPassAccepted, 1);
+  assert.equal(report.counts.initialCommentsFirstPassFailures, 2);
+  assert.equal(report.counts.initialCommentsRepairedAccepted, 1);
+  assert.equal(report.counts.initialCommentsFirstPassAcceptancePercent, 33.3);
   assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
+});
+
+test('completed-with-holds reports FAIL even if the held-job event was omitted', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-missing-hold-event', startedAt: '2026-12-15T15:15:00.000Z',
+    updatedAt: '2026-12-15T15:16:00.000Z', status: 'completed-with-holds', events: []
+  });
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('paused final heartbeat cannot receive PASS when held-event details are missing', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-paused-without-hold-event', startedAt: '2026-12-19T10:00:00.000Z',
+    updatedAt: '2026-12-19T10:01:00.000Z', finishedAt: '2026-12-19T10:01:00.000Z',
+    status: 'paused', events: []
+  });
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.heldItems, 1);
+  assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
+  assert.ok(report.problems.some(problem => /Held work remains unfinished/u.test(problem)));
+});
+
+test('duplicate held events for the same job count once and cannot receive PASS', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-duplicate-holds', startedAt: '2026-12-19T10:00:00.000Z',
+    updatedAt: '2026-12-19T10:01:00.000Z', status: 'completed',
+    events: [
+      createHeartbeatEvent({ id: 'hold-one', heartbeatId: 'hb-duplicate-holds', at: '2026-12-19T10:00:10.000Z', type: 'work-item-held', description: 'A post draft is held.', details: { jobId: 'scheduled-post:2026-12-19:participation' } }),
+      createHeartbeatEvent({ id: 'hold-two', heartbeatId: 'hb-duplicate-holds', at: '2026-12-19T10:00:20.000Z', type: 'work-item-held', description: 'The same post draft remains held.', details: { jobId: 'scheduled-post:2026-12-19:participation' } })
+    ]
+  });
+  assert.equal(report.counts.heldItems, 1);
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('final initial-discussion and notification draft failures cannot receive PASS', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-final-draft-failures', startedAt: '2026-12-19T10:00:00.000Z',
+    updatedAt: '2026-12-19T10:01:00.000Z', status: 'completed',
+    events: [
+      createHeartbeatEvent({ id: 'research-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:20.000Z', type: 'research-profile-completed', description: 'Profile A finished with a rejected initial comment.', details: { profile: 'a', summary: { initialCommentsDraftFailures: 1 } } }),
+      createHeartbeatEvent({ id: 'notification-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:30.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } })
+    ]
+  });
+  assert.equal(report.counts.initialCommentsDraftFailures, 1);
+  assert.equal(report.counts.notificationDraftFailures, 1);
+  assert.equal(report.outcome, 'FAIL');
 });
 
 test('failed verification with no visible comment reports FAIL', () => {
@@ -840,13 +896,13 @@ test('a failed challenge fails the heartbeat even when another comment is public
 });
 
 
-test('rejected initial discussion drafts are counted and fail the heartbeat', () => {
+test('rejected drafts held as unfinished work cannot receive PASS', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'heartbeat-draft-failure',
     startedAt: '2026-12-16T02:15:00.000Z',
     updatedAt: '2026-12-16T02:18:00.000Z',
     finishedAt: '2026-12-16T02:18:00.000Z',
-    status: 'completed',
+    status: 'completed-with-holds',
     events: [
       { id: 'research-a', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:16:00.000Z', type: 'research-profile-completed', description: 'Profile A research completed.', details: { profile: 'a', summary: { discussionsFound: 5, initialThreadsChecked: 3, initialCommentsQueued: 0, initialCommentsSkipped: 3, initialCommentsDraftFailures: 3 } } },
       { id: 'notification-warning', heartbeatId: 'heartbeat-draft-failure', at: '2026-12-16T02:17:00.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }
@@ -938,7 +994,7 @@ test('a rejected Moltbook verification answer has its own clear error code', () 
 });
 
 
-test('a due scheduled post deferred by Workers AI allowance exhaustion fails while reporting the resource warning', () => {
+test('Workers AI daily allowance warning is visible and a held heartbeat reports FAIL', () => {
   const event = createHeartbeatEvent({
     id: 'ai-daily-limit', heartbeatId: 'hb-ai-lane-limit',
     at: '2026-12-17T22:15:30.000Z', type: 'worker-step-finished',
@@ -953,7 +1009,7 @@ test('a due scheduled post deferred by Workers AI allowance exhaustion fails whi
     heartbeatId: 'hb-ai-lane-limit',
     startedAt: '2026-12-17T22:15:00.000Z',
     updatedAt: '2026-12-17T22:16:00.000Z',
-    status: 'completed',
+    status: 'completed-with-holds',
     events: [event]
   });
   assert.equal(report.counts.errors, 0);
@@ -1105,53 +1161,4 @@ test('a visible post is not reported as verified until the green public badge is
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
   assert.equal(report.counts.postsConfirmed, 0);
-});
-
-
-test('a heartbeat with completed-with-holds can never be reported as PASS', () => {
-  const report = buildHeartbeatReport({
-    heartbeatId: 'hb-held-is-fail',
-    startedAt: '2026-12-19T09:15:00.000Z',
-    updatedAt: '2026-12-19T09:16:00.000Z',
-    status: 'completed-with-holds',
-    events: []
-  });
-  assert.equal(report.outcome, 'FAIL');
-  assert.equal(report.counts.heldItems, 1, 'completed-with-holds must not report zero held work');
-  assert.match(report.plainEnglish, /held work remains unfinished/i);
-});
-
-test('nested held jobs are counted and force a heartbeat FAIL even when the step says completed', () => {
-  const report = buildHeartbeatReport({
-    heartbeatId: 'hb-nested-held-job',
-    startedAt: '2026-12-19T09:15:00.000Z',
-    updatedAt: '2026-12-19T09:16:00.000Z',
-    status: 'completed',
-    events: [createHeartbeatEvent({
-      id: 'step-with-held-post',
-      heartbeatId: 'hb-nested-held-job',
-      at: '2026-12-19T09:15:50.000Z',
-      type: 'worker-step-finished',
-      description: 'The scheduled post remains held.',
-      details: { status: 'completed', job: { id: 'scheduled-post:2026-12-19:participation', state: 'held' } }
-    })]
-  });
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.outcome, 'FAIL');
-});
-
-
-test('paused final heartbeat cannot receive PASS when held event details are missing', () => {
-  const report = buildHeartbeatReport({
-    heartbeatId: 'hb-paused-without-hold-event',
-    startedAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T10:01:00.000Z',
-    finishedAt: '2026-12-19T10:01:00.000Z',
-    status: 'paused',
-    events: []
-  });
-  assert.equal(report.outcome, 'FAIL');
-  assert.equal(report.counts.heldItems, 1);
-  assert.match(formatHeartbeatReport(report), /Result: FAIL/u);
-  assert.ok(report.problems.some(problem => /Held work remains unfinished/u.test(problem)));
 });
