@@ -6,7 +6,7 @@
 
 **Diagnosis:** the style guard builds its opening cooldown from the newest 10 recent-history entries. The writing-quality checker can receive up to 20 entries from the current brief and used all of them for opening repetition as well as overall similarity. This can over-reject a phrase that appeared outside the intended ten-item cooldown. Preserve the full overall similarity check.
 
-**Candidate:** branch `fix-comment-opening-cooldown-10-20261219` adds a separate `recentOpeningTexts` window capped at 10 while retaining the 40-item `recentTexts` similarity check. Tests cover the 11th-item opening and the long-window similarity guard. Not deployed; exact-head CI required.
+**Candidate:** branch `fix-comment-opening-cooldown-10-20261219` adds a separate `recentOpeningTexts` window capped at 10 while retaining the full `recentTexts` similarity check and its existing cap. Tests cover the 11th-item opening and the long-window similarity guard. Not deployed; exact-head CI required.
 
 **CPU:** PR #869 optimisation live, offline 48-wake profile ~30% lower. Four consecutive previous successful Cron invocations exceeded Free 10 ms; PR #864 watchdog escalates them. Await natural 15:50 watchdog for the 15:15 wake.
 
