@@ -3228,3 +3228,31 @@ test('an exhausted notification lane safely defers inbox and comment reads witho
   assert.equal(await repository.getNotificationPageCursor(), null);
   assert.equal((await repository.getNotification('saved-notification')).acknowledgedAt, null);
 });
+
+test('reply notification type hyphens and spaces normalize without corrupting the post label', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { id: 'reply-hyphen-type', type: 'reply-to-post' },
+          { id: 'reply-space-type', type: 'reply to post' }
+        ] };
+      },
+      async getPostComments() {
+        throw new Error('Type-only fixtures must not trigger a comment scan without a public target.');
+      }
+    },
+    async draftReply() {
+      throw new Error('Type-only fixtures must not trigger a reply draft.');
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.unclassifiedNotificationsHeld, 0);
+  assert.equal(result.postsRemainingInPage, false);
+  assert.equal(result.replyJobsCreated, 0);
+});
