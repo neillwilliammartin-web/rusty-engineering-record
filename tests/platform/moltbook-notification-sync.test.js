@@ -3229,7 +3229,7 @@ test('an exhausted notification lane safely defers inbox and comment reads witho
   assert.equal((await repository.getNotification('saved-notification')).acknowledgedAt, null);
 });
 
-test('reply notification type hyphens and spaces normalize without corrupting the post label', async () => {
+test('reply notification type hyphens and spaces normalize while targetless events keep the inbox page open', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
     repository,
@@ -3253,6 +3253,7 @@ test('reply notification type hyphens and spaces normalize without corrupting th
 
   const result = await sync.sync();
   assert.equal(result.unclassifiedNotificationsHeld, 0);
-  assert.equal(result.postsRemainingInPage, false);
+  assert.equal(result.postsRemainingInPage, true);
   assert.equal(result.replyJobsCreated, 0);
+  assert.ok(result.pendingWork.some(item => item.includes('without a usable post ID')));
 });
