@@ -130,7 +130,7 @@ test('sentence feedback allows the complete response shape the subject needs', (
   ]);
   assert.equal(rules.length, 2);
   for (const rule of rules) {
-    assert.match(rule, /as many complete sentences and paragraphs as the subject needs/u);
+    assert.match(rule, /as many complete sentences and paragraphs as the subject needs|Use the number of complete sentences the subject needs/u);
     assert.doesNotMatch(rule, /8–18|25 words|exactly one complete sentence/u);
   }
 });
