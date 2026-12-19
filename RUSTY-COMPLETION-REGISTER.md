@@ -1,3 +1,29 @@
+## 19 December 2026 15:29 UTC — PR #869 CPU optimisation deployed; first-pass/readback reporting live
+
+### Production release proof
+- PR [#869](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/869) merged as `acc6ce2da5b4387ca4370ed5fd84547e7a682834` and deployed at 15:29:34 UTC.
+- Worker `rusty-moltbook-live`, version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`. Cron unchanged.
+- Exact Source CI passed 1,585 tests, 0 failed; first-pass writing regression, fast feedback, isolated runtime/persistence and controlled release passed. Offline proof: arithmetic/posts 10/10 and comments/notification drafts 100/100.
+- Release verified exact artifact, production bindings, Rusty identity, public actions enabled, live-test mode disabled, 100% traffic and unchanged Cron. Free D1 usage at 15:29:30 UTC: 1,991,841 reads / 16,422 writes; protected reserves 1,250,000 / 25,000 passed. No D1 SQL, migration or data modification.
+- Offline 48-wake Node CPU profile [50504637185](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50504637185) improved from ~1.69 s to ~1.18 s. This is not direct Cloudflare CPU attribution.
+
+### 15:15 heartbeat evidence
+- Profile A completed-with-holds; 5 discussions found, 3 threads checked, first-pass accepted 0 / failed 3 / repaired 1, two final draft failures, one comment queued, two skipped, zero public writes.
+- Failure map: two writing-quality rejects and one independent-critic revision; QA map: two repeated-opening failures.
+- Feed scans: two attempted, one checked, one deferred, no feed items.
+- Notification sync available; one reply job created, none resumed, two pending work items at later step. Cursor position NOT AVAILABLE.
+- One held `post` job carried `ai-post-writing-quality-rejected`. Source permits one versioned recovery of an older held post only when no public-action intent exists; the log lacks slot key/recovery counter. Exact slot is NOT VERIFIED; do not retry.
+
+### Public readback
+- 15:16 watchdog was partial: 10 posts / 50 comments, newest comment 11:46:32 UTC, 10 exact threads checked / 28 skipped.
+- The newest comment appeared in the comments list but was not found in its exact thread. API verification flags are not proof of the rendered green Verified badge. No new public activity after 11:46:32 is evidenced.
+
+### CPU risk
+- PR #864's independent watchdog correctly escalated four consecutive successful invocations above the Free 10 ms CPU limit (568.077–1,095.752 ms) to `attention-required`. 15:15 invocation is pending next monitor window.
+- PR #869 reduces the offline 48-wake Node profile by ~30%; live CPU still needs natural Cron confirmation. Do not increase limits, pay for upgrades or incur overages.
+
+---
+
 ## 19 December 2026 15:13 UTC — PR #867 deployed; first-pass and feed/model readback now exposed
 
 ### Production release proof

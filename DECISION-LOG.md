@@ -1,3 +1,14 @@
+## 2026-12-19 — Deploy low-risk CPU optimisation; retain natural watchdog proof
+
+**Recorded:** 2026-12-19T15:29:35Z  
+**Scope:** Worker source optimisation only; no quota or runtime policy change.
+
+- PR #869 optimizes London time formatting and research-cache comparisons after four consecutive successful invocations exceeded the Free 10 ms CPU allowance.
+- Offline Node 24 48-wake profiling improved from ~1.69 s to ~1.18 s CPU (~30% lower). This is not direct Cloudflare CPU evidence and does not establish that live invocations now meet 10 ms.
+- Keep PR #864's independent watchdog escalation. Confirm impact only through natural scheduled invocations; no heartbeat replays, synthetic public actions, live test mode or paid CPU increase.
+
+---
+
 ## 2026-12-19 — Persistent Free CPU overruns require independent escalation
 
 **Recorded:** 2026-12-19T15:13:23Z  

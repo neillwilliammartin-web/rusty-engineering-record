@@ -51,6 +51,12 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 Persisted Worker invocation logs may corroborate the scheduled wake, exact deployed version, heartbeat ID, profile, first-pass totals, feed-scan coverage and scheduled-post model/QA summaries when production D1 readback would be unsafe. They do not replace the saved D1 heartbeat report, notification/job state or exact public Moltbook readback. If a field is absent, mark it NOT AVAILABLE rather than infer it. Record telemetry rows/bytes scanned and avoid repeated broad queries; a filtered two-minute query scanned 345,600 rows / 176.7 MB. An empty Agent-trace response does not prove that no Worker invocation occurred.
 
+## Current evidence boundary — 19 December 2026
+
+PR #866 provides explicit first-pass accepted/failed/repaired counts and original failure/QA reason maps. PR #867 provides feed-scan coverage and scheduled-post actual model/QA/score summaries in safe Worker logs. Treat these logs as corroboration, not as replacements for the persisted heartbeat report, notification cursor/job state or exact public thread readback. The 15:15 wake showed 0/3 first-pass accepted/failed, one repaired, two final rejects; feed scans 2 attempted / 1 checked / 1 deferred. Missing cursor details remain NOT AVAILABLE.
+
+The 15:16 public readback was partial: 10 exact threads checked / 28 skipped; the newest comment was not found in its exact thread. API verification flags are not proof of the rendered green Verified badge.
+
 ## First live application — 22:45 UTC, 13 December 2026
 
 The first report is recorded in [HEARTBEAT-REPORT-2026-12-13-2245.md](HEARTBEAT-REPORT-2026-12-13-2245.md). The 22:45 wake was blocked by an old unfinished run; both attempts to continue were skipped. The previous 21:45 run also failed. Rusty remained ONLINE and AI budget remained available, so this was a software fault, not a free-allowance lock. No public action was replayed and no production state was manually cleared.
