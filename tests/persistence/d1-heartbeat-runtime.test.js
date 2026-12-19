@@ -2792,3 +2792,67 @@ test('scheduled runtime reports D1 daily row-write exhaustion with its own code'
   assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
   assert.equal(result.state.resource, 'Cloudflare D1 daily row-write allowance');
 });
+
+
+test('first-pass discussion metrics survive a D1-backed heartbeat runtime restart', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-19T12:15:10.000Z');
+  const options = {
+    db,
+    limits: limits(),
+    clock,
+    platform: createFakePlatform(),
+    research: {
+      async runCycle() {
+        return {
+          agentsFound: 1,
+          discussionsFound: 3,
+          initialThreadsChecked: 3,
+          initialCommentsQueued: 3,
+          initialCommentsDraftFailures: 0,
+          initialCommentsFirstPassAccepted: 2,
+          initialCommentsFirstPassFailures: 1,
+          initialCommentsRepairedAccepted: 1,
+          warnings: []
+        };
+      }
+    }
+  };
+  const runtime = createD1HeartbeatRuntime(options);
+  const mode = await runtime.repository.getOperationModeState();
+  await runtime.repository.saveOperationModeState({
+    ...mode,
+    mode: 'online',
+    firstOfficialHeartbeatAt: null,
+    offUntil: null,
+    activeLogicalHeartbeat: null,
+    lastStartedSlot: null
+  }, mode.version);
+
+  const result = await runtime.runScheduledStep({
+    runId: 'first-pass-metrics-persistence',
+    scheduledTime: Date.parse('2026-12-19T12:15:00.000Z')
+  });
+  assert.equal(result.ran, true, JSON.stringify(result));
+
+  const firstReport = await readHeartbeatReport(runtime.repository, result.logicalHeartbeatId);
+  assert.equal(firstReport.report.counts.initialCommentsFirstPassAccepted, 2);
+  assert.equal(firstReport.report.counts.initialCommentsFirstPassFailures, 1);
+  assert.equal(firstReport.report.counts.initialCommentsRepairedAccepted, 1);
+  assert.equal(firstReport.report.counts.initialCommentsFirstPassAcceptancePercent, 66.7);
+
+  // Recreate the runtime over the same D1 database to model a Worker restart.
+  const restartedRuntime = createD1HeartbeatRuntime(options);
+  const events = await restartedRuntime.repository.listHeartbeatEvents(result.logicalHeartbeatId);
+  const profileEvent = events.find(event => event.type === 'research-profile-completed');
+  assert.ok(profileEvent);
+  assert.equal(profileEvent.details.summary.initialCommentsFirstPassAccepted, 2);
+  assert.equal(profileEvent.details.summary.initialCommentsFirstPassFailures, 1);
+  assert.equal(profileEvent.details.summary.initialCommentsRepairedAccepted, 1);
+
+  const restartedReport = await readHeartbeatReport(restartedRuntime.repository, result.logicalHeartbeatId);
+  assert.equal(restartedReport.report.counts.initialCommentsFirstPassAccepted, 2);
+  assert.equal(restartedReport.report.counts.initialCommentsFirstPassFailures, 1);
+  assert.equal(restartedReport.report.counts.initialCommentsRepairedAccepted, 1);
+  assert.equal(restartedReport.report.counts.initialCommentsFirstPassAcceptancePercent, 66.7);
+});
