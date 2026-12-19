@@ -14,7 +14,7 @@
 
 **Telemetry cost:** a two-minute filtered Cloudflare Worker telemetry query scanned 345,600 rows / 176,700,891 bytes. It did not consume D1, but do not repeat broad queries routinely. No production D1 diagnostic was run for this heartbeat.
 
-**Candidate in progress:** branch `fix-heartbeat-feed-scan-model-log-20261219` adds safe feed-scan coverage and scheduled-post resolved model/QA/score summaries to Worker logs. This is additive to PR #866, reporting-only, and not deployed. Exact-head CI and isolated gates must pass before merge.
+**Candidate PR #867:** [Expose feed-scan and scheduled-post telemetry in heartbeat logs](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/867) is open on branch `fix-heartbeat-feed-scan-model-log-20261219`. It adds safe feed-scan coverage and scheduled-post resolved model/QA/score summaries to Worker logs. This is additive to PR #866, reporting-only, and not deployed. Exact-head CI and isolated gates must pass before merge. PR #865 is closed as superseded.
 
 **Next:** finish PR and exact-head checks; use the next natural heartbeat to verify the new first-pass/feed/model logs; check the CPU watchdog's next scheduled result; continue protecting notification cursors, Profile B's seven dedicated discovery requests, 21-second public-action spacing, max 3 comments/replies per heartbeat, 45/day hard cap and £0 plan.
 
