@@ -30,4 +30,12 @@ const files = (await collect('tests')).sort();
 if (files.length === 0) throw new Error('No test files were found.');
 const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
 if (result.error) throw result.error;
-process.exit(result.status ?? 1);
+if (result.status !== 0) process.exit(result.status ?? 1);
+
+// Run the real Worker runtime locally with persistent local D1. The proof
+// binds only to loopback and never deploys or contacts a remote Cloudflare
+// resource. Keeping it in the standard test command prevents a separate,
+// mutable release-workflow hook.
+const runtimeProof = spawnSync(process.execPath, ['scripts/run-isolated-workerd-proof.mjs'], { stdio: 'inherit' });
+if (runtimeProof.error) throw runtimeProof.error;
+process.exit(runtimeProof.status ?? 1);
