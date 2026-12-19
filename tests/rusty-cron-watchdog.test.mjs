@@ -89,19 +89,34 @@ test('all expected live scheduled invocations pass with their real scheduled-tim
   assert.equal(report.remainingQueryBudget, 947200008);
 });
 
-test('successful wakes above the Free CPU allowance remain successful but raise a rollover warning', () => {
-  const slots = getExpectedSlots(NOW, { count: 2 });
+test('a single successful wake above the Free CPU allowance remains a rollover warning', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
   const events = makeEvents(slots).map(event => ({ ...event, cpuTimeUs: 437_664 }));
   const report = classifyScheduledEvents(events, slots);
 
   assert.equal(report.ok, true);
   assert.equal(report.status, 'passed-with-warnings');
-  assert.equal(report.checks.every(check => check.status === 'success'), true);
+  assert.equal(report.checks[0].status, 'success');
   assert.equal(report.checks[0].cpuTimeMs, 437.664);
   assert.equal(report.checks[0].cpuBudgetStatus, 'above-free-plan-limit');
-  assert.equal(report.warnings.length, 2);
+  assert.equal(report.warnings.length, 1);
   assert.equal(report.warnings[0].code, WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING.code);
   assert.equal(report.warnings[0].freePlanLimitUs, 10_000);
+  assert.equal(report.consecutiveCpuOverruns, 1);
+});
+
+test('consecutive successful wakes above the Free CPU allowance require urgent attention', () => {
+  const slots = getExpectedSlots(NOW, { count: 4 });
+  const events = makeEvents(slots).map(event => ({ ...event, cpuTimeUs: 437_664 }));
+  const report = classifyScheduledEvents(events, slots);
+
+  assert.equal(report.ok, false);
+  assert.equal(report.status, 'attention-required');
+  assert.equal(report.checks.every(check => check.status === 'success'), true);
+  assert.equal(report.consecutiveCpuOverruns, 4);
+  assert.equal(report.alerts.length, 1);
+  assert.equal(report.alerts[0].code, WATCHDOG_ERRORS.CPU_PERSISTENT_OVERRUN.code);
+  assert.equal(report.alerts[0].affectedSlots.length, 4);
 });
 
 
