@@ -513,7 +513,7 @@ test('writer refuses to call AI when durable reservation is denied and records t
     bucket: 'aiCommunityComments',
     estimate: repo.calls[0][2],
     inputLimit: 12_000,
-    outputTokenLimit: 128,
+    outputTokenLimit: 64,
     reason: 'exhausted',
     providerInvoked: false
   });
@@ -1244,7 +1244,7 @@ for (const scenario of [
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
       assert.match(firstPrompt, /Use only current thread sourceText/i);
-      assert.match(firstPrompt, /Anchor the comment in at least two concrete terms from sourceText/i);
+      assert.match(firstPrompt, /Use at least two concrete source terms from sourceText/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('MEC_MARKER'));
@@ -1264,7 +1264,7 @@ for (const scenario of [
       ? /obey recentHistory and recentStyleGuard/i
       : /Obey recentStyleGuard.*inspiration IDs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /Anchor the comment in at least two concrete terms from sourceText/i);
+      assert.match(firstPrompt, /Use at least two concrete source terms from sourceText/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /Make one useful point without sounding like a checklist/i);
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
@@ -2275,7 +2275,7 @@ for (const historical of [
         assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
       assert.match(repairPrompt, /make the useful point explicit/iu);
-      assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
+      assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts; use a natural dry aside only when it grows from the thread/u);
     }
@@ -2351,7 +2351,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /make the useful point explicit/iu);
-      assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
+      assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
@@ -2415,7 +2415,7 @@ for (const historical of [
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /make the useful point explicit/iu);
-    assert.match(repairPrompt, /thread-specific dry turn or fair cheeky challenge/iu);
+    assert.match(repairPrompt, /thread-specific dry turn only when apt/iu);
     assert.match(repairPrompt, /recognisable Cockney London voice/u);
     assert.match(repairPrompt, /Apply failed-category lessons; use recentStyleGuard for style patterns only/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
