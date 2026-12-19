@@ -62,8 +62,17 @@ jobs:
           [[ "$GITHUB_EVENT_NAME" == "push" ]] || { echo "::error::Only an approved PR merge push can start production release."; exit 1; }
 
           associated_prs_file="$RUNNER_TEMP/rusty-associated-pull-requests.json"
-          gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" > "$associated_prs_file"
-          approval="$(node scripts/verify-rusty-release-approval.mjs "$associated_prs_file" "$RELEASE_SHA" "$RELEASE_BRANCH" "$AUTHORISED_OWNER" "$GITHUB_REPOSITORY")"
+          full_prs_file="$RUNNER_TEMP/rusty-associated-pull-requests-full.json"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" | jq -s 'add' > "$associated_prs_file"
+          printf '[]\\n' > "$full_prs_file"
+          while IFS= read -r pr_number; do
+            [[ "$pr_number" =~ ^[0-9]+$ ]] || { echo "::error::GitHub returned an invalid associated PR number."; exit 1; }
+            pr_details_file="$RUNNER_TEMP/rusty-pr-$pr_number.json"
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number" > "$pr_details_file"
+            jq --slurpfile pr "$pr_details_file" '. + $pr' "$full_prs_file" > "$RUNNER_TEMP/rusty-associated-pull-requests-next.json"
+            mv "$RUNNER_TEMP/rusty-associated-pull-requests-next.json" "$full_prs_file"
+          done < <(jq -r '.[].number' "$associated_prs_file")
+          approval="$(node scripts/verify-rusty-release-approval.mjs "$full_prs_file" "$RELEASE_SHA" "$RELEASE_BRANCH" "$AUTHORISED_OWNER" "$GITHUB_REPOSITORY")"
           pr_number="$(jq -r '.pullRequestNumber' <<< "$approval")"
           pr_head="$(jq -r '.pullRequestHeadSha' <<< "$approval")"
           echo "Authorised PR #$pr_number was merged by $AUTHORISED_OWNER."
