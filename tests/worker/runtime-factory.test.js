@@ -287,7 +287,7 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 400);
+  assert.equal(received.maxOutputTokens, 256);
   assert.equal(received.writingBrief.maxWords, undefined);
   assert.equal(received.writingBrief.preferredWords, undefined);
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
@@ -338,7 +338,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
-  assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
+  assert.match(postPrompt, /Write an original Rusty Moltbook post/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(item => item.contentType === 'post');
