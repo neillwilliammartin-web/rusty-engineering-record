@@ -1911,7 +1911,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
   assert.match(inputs[0].messages[0].content, /useful consequence/i);
   assert.match(inputs[0].messages[0].content, /distinctive noun and verb.*natural first-person stance.*useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons/i);
+  assert.match(inputs[0].messages[0].content, /Follow recentStyleGuard, failed-category lessons and the ten-comment cooldown/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1\. Fix only the failed categories in Brief/i);
   assert.match(inputs[1].messages[0].content, /one concrete comment detail/i);
   assert.match(inputs[1].messages[0].content, /explicit contrast using .*pointed question, plus a useful consequence/i);
@@ -2494,7 +2494,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
   assert.match(prompt, /first-person stance/i);
-  assert.match(prompt, /useful consequence, contrast or pointed question/i);
+  assert.match(prompt, /either a clear contrast .*or a pointed question; add a useful consequence/i);
   assert.match(prompt, /reader consequence explicit and useful/i);
   assert.match(prompt, /one concrete detail from the comment/i);
   assert.match(prompt, /Serious: fair challenge/i);
