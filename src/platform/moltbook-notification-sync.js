@@ -72,7 +72,7 @@ const NO_REPLY_NOTIFICATION_TYPES = new Map([
   ['follow', 'follow']
 ]);
 const REPLY_NOTIFICATION_TYPES = new Set([
-  'mention', 'comment', 'reply', 'comment_reply', 'comment-reply',
+  'mention', 'comment', 'reply', 'comment_reply',
   'reply_to_post', 'reply_to_comment', 'post_comment'
 ]);
 
@@ -855,13 +855,17 @@ export function createMoltbookNotificationSynchronizer({
         Number(homePriority.has(b)) - Number(homePriority.has(a))
       );
       const notifiedCommentIdsByPost = new Map();
+      const notificationTypesByCommentId = new Map();
       for (const item of scanPublicNotifications) {
         const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
         const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
         if (typeof post !== 'string' || !post.trim() || typeof comment !== 'string' || !comment.trim()) continue;
         const postIdValue = post.trim();
+        const commentIdValue = comment.trim();
         if (!notifiedCommentIdsByPost.has(postIdValue)) notifiedCommentIdsByPost.set(postIdValue, new Set());
-        notifiedCommentIdsByPost.get(postIdValue).add(comment.trim());
+        notifiedCommentIdsByPost.get(postIdValue).add(commentIdValue);
+        const eventType = normalizedNotificationType(item);
+        if (eventType) notificationTypesByCommentId.set(commentIdValue, eventType);
       }
 
       const pendingNotificationsByPost = new Map();
@@ -942,6 +946,8 @@ export function createMoltbookNotificationSynchronizer({
         commentPagesRemaining: false,
         publicCommentFallbacks: 0,
         notificationsSeen: 0,
+        notificationDetails: [],
+        notificationCategoryCounts: {},
         replyJobsCreated: 0,
         replyJobsResumed: 0,
         alreadyHandled: 0,
@@ -1492,8 +1498,17 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
 
+        const commentsById = new Map(flattenedComments.map(comment => [commentId(comment), comment]).filter(([id]) => id));
         for (const { comment, id, author, content, receivedAt } of commentsToProcess) {
           const notificationId = deterministicId('moltbook-notification', id);
+          const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
+          const parentComment = typeof parentCommentId === 'string' ? commentsById.get(parentCommentId) : null;
+          const parentAuthor = parentComment ? authorName(parentComment) : null;
+          const eventType = notificationTypesByCommentId.get(id) ?? null;
+          const category = eventType === 'mention' ? 'mention'
+            : !parentCommentId ? 'reply-to-rusty-post'
+              : parentAuthor === agentName ? 'reply-to-rusty-comment'
+                : 'reply-in-rusty-post-thread';
           let notification = existingNotificationsById
             ? existingNotificationsById.get(notificationId) ?? null
             : typeof repository.getNotification === 'function'
@@ -1505,13 +1520,17 @@ export function createMoltbookNotificationSynchronizer({
               source: 'moltbook-post-comment',
               postId: currentPostId,
               commentId: id,
-              parentCommentId: comment?.parent_id ?? comment?.parentId ?? null,
+              parentCommentId,
               authorName: author,
-              content: content.trim()
+              content: content.trim(),
+              category,
+              eventType
             });
           }
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
+          summary.notificationDetails.push({ id: notificationId, category, authorName: author });
+          summary.notificationCategoryCounts[category] = (summary.notificationCategoryCounts[category] ?? 0) + 1;
 
           // A pending notification may also appear in the current inbox page.
           // It was already expired (or safely held) above; do not count or expire it twice.
