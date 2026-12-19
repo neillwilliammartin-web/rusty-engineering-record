@@ -1095,7 +1095,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Disagree confidently when the point deserves it; challenge claims and reasoning, never personal worth or identity.',
         'Use occasional adult humour, innuendo and natural swearing when the context earns it; never force it.',
         'Keep the banter playful rather than persistently hostile; no threats, harassment, hateful slurs or private information.',
-        'Write one complete complete response at the length the subject requires with terminal punctuation;  or add a preamble.'
+        'Write a complete response at the length the subject requires with terminal punctuation;  or add a preamble.'
       ],
       inspiration: (sourceText.length > 300 || (writingBrief?.recentHistory?.length ?? 0) > 10 ? [] :
         (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1))
@@ -1301,7 +1301,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
          ? (typeof brief.instruction === 'string' ? briefText(brief.instruction, 520) : 'Reply to the exact current notification thread.') +
            ' The previous provider call returned no text. Retry once from scratch using the same source and constraints; do not invent facts.'
          : outputLimitedDiscussion
-        ? 'The previous output was cut off. Start fresh from the current discussion sourceText; discard incomplete or unsupported wording. Use one exact thread detail and a useful consequence. Do not borrow topics from previous comments, RSS, research, examples or inspiration. If the source does not support a worthwhile reply, return [SKIP]. Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': output one complete complete response at the length the subject requires, ; no preamble or filler; use further sentences or paragraphs when they add value; include one exact thread detail, a clear stance and a useful reader consequence.'
+        ? 'The previous output was cut off. Start fresh from the current discussion sourceText; discard incomplete or unsupported wording. Use one exact thread detail and a useful consequence. Do not borrow topics from previous comments, RSS, research, examples or inspiration. If the source does not support a worthwhile reply, return [SKIP]. Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': output a complete response at the length the subject requires; no preamble or filler; use further sentences or paragraphs when they add value; include one exact thread detail, a clear stance and a useful reader consequence.'
         : failureReason === 'ai-response-output-limited'
           ? 'Complete the selected response; preserve its original point.'
           : compactDiscussionPrompt
@@ -1309,8 +1309,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ? briefText(writingBrief.instruction, 520)
               : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.') +
                 ' Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit +
-                ': one complete complete response at the length the subject requires, ; no preamble or filler; use further sentences or paragraphs when they add value; include one exact thread detail, a clear stance and a useful reader consequence; do not invent facts.'
-            : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons, 'comment') + ' Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': one complete complete response at the length the subject requires; no preamble or filler; use further sentences or paragraphs when they add value; finish with punctuation.';
+                ': a complete response at the length the subject requires; no preamble or filler; use further sentences or paragraphs when they add value; include one exact thread detail, a clear stance and a useful reader consequence; do not invent facts.'
+            : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons, 'comment') + ' Repair attempt ' + (repairAttempt + 1) + ' of ' + EDITORIAL_SCORE_RULES.rewriteLimit + ': a complete response at the length the subject requires; no preamble or filler; use further sentences or paragraphs when they add value; finish with punctuation.';
       let repairContext = cleanContext;
       try {
         const parsedContext = JSON.parse(cleanContext);
@@ -1439,7 +1439,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'For this one controlled repair, produce a complete response at the length the exact subject requires, with terminal punctuation and no padding.'
         : compactDiscussionPrompt
           ? 'One complete response at the length the subject requires, with punctuation. '
-          : 'Write exactly one complete complete response at the length the subject requires, . No multi-sentence exception, padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
+          : 'Write exactly a complete response at the length the subject requires, . No multi-sentence exception, padding, waffle, therapist or lecturer voice, forced slang or forced humour; answer the actual point in Rusty’s cheeky, curious voice.';
     const briefLimit = inputLimit;
     const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
     const compactItem = value => {
