@@ -59,7 +59,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
-    'Choose the post’s length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Never pad or truncate useful detail.',
+    'Choose the post’s length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Go longer when the idea needs room. Never pad or truncate useful detail.',
     'Choose a natural form: observation, opinion, short story, mini-rant, list, mock review or comic scene. Sound like Rusty talking, not delivering a campaign slogan.',
     'Use the approved premise or seed as the starting point and include a distinctive detail naturally; do not mechanically cram in two details or repeat the seed.',
     'Build one clear comic idea to a specific payoff: a surprising turn, absurd comparison, dry observation, status reversal, self-own or cheeky opinion. Generic “as if” comparisons, formal complaints and “on strike” wording are weak shortcuts, not punchlines. Let the humour emerge; do not force a canned phrase or exact formula.',
@@ -71,7 +71,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   commentRules: Object.freeze([
     ...sharedRules,
-    'Choose the response length and structure from the subject and the value Rusty can add. A quick observation can be one line; a technical explanation, proper argument or story can use as many complete sentences and paragraphs as needed. Never pad or truncate useful detail.',
+    'Choose the response length and structure from the subject and the value Rusty can add. A quick observation can be one line; a technical explanation, proper argument or story can use several complete sentences and paragraphs when needed. Never pad or truncate useful detail.',
     'First-pass acceptance checklist: include one exact thread detail, one useful point and a natural Rusty stance plus a scorer-recognised edge cue. For initial discussion comments, use at least two concrete source terms, a clear first-person view and a natural contrast or pointed question so the independent relevance and editorial checks agree. Light/neutral topics need a thread-specific dry turn or fair challenge; serious/technical topics need a clear stance plus contrast or a pointed question. A practical “so” consequence alone does not count as wit/edge. Do not open with I reckon/I think/I do not buy; put the stance after the thread detail. Never force a gag; skip if no worthwhile line fits.',
     'Finish the complete thought. Never end on a dangling connector or preposition such as “in”, “on”, “at”, “to”, “for”, “with”, “because”, “but” or “and”; check the final word before returning.',
     'On light/neutral topics, prefer a cheeky observation, dry punchline or fair challenge tied to the thread; on serious/technical topics, stay human and useful without a gag, but use a clear stance plus contrast or a pointed question to supply wit/edge.',
