@@ -1270,13 +1270,14 @@ for (const scenario of [
       assert.match(firstPrompt, /On serious or technical topics, use a natural, source-specific stance with a scorer-recognised edge cue: contrast, a fair evidence challenge or a pointed question/i);
       assert.match(firstPrompt, /contrast, a fair evidence challenge or a pointed question/i);
     }
-    const repairPrompt = inputs[1].messages[0].content;
+    const repairInput = inputs[scenario.purpose === 'initial-discussion-comment' ? 2 : 1];
+    const repairPrompt = repairInput.messages[0].content;
     assert.match(repairPrompt, /Repair attempt 1 of 1/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
     assert.match(repairPrompt, /8\/10/iu);
-    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
-    assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
-    assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+    assert.ok(repairPrompt.length + repairInput.messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
+    assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, scenario.purpose === 'initial-discussion-comment' ? 3 : 2);
+    assert.equal(repo.calls.filter(call => call[0] === 'settle').length, scenario.purpose === 'initial-discussion-comment' ? 3 : 2);
   });
 }
 test('initial discussion comments apply a rolling ten-comment vocabulary and sentence-shape cooldown', async () => {
