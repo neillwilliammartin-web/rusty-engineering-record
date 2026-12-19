@@ -80,6 +80,8 @@ test('ordinary community comment guidance leaves length and sentence count to th
   assert.match(rules, /Choose comment length and structure from the subject, question and value Rusty can add/u);
   assert.match(rules, /several sentences or paragraphs/u);
   assert.doesNotMatch(rules, /8–18 words|25 words|one complete, punchy sentence/u);
+  assert.match(rules, /when a technical explanation is genuinely useful, explain it fully in everyday words/u);
+  assert.doesNotMatch(rules, /Prefer one clear, human observation over a technical explanation/u);
   assert.match(rules, /On serious topics, do not force a joke/u);
   assert.match(rules, /practical consequence with “so” alone is not a scorer-recognised edge cue/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
