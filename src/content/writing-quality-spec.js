@@ -81,7 +81,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'sentence-count-out-of-range': 'Use the correct number of complete sentences for the reply type.',
   'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
   'post is too short': 'Write a complete post of at least 40 characters.',
-  'post is too long': 'Keep the post at or below 500 characters without losing its point.',
+  'post is too long': 'Keep the post within Moltbook’s 40,000-character body limit; remove padding, not useful detail.',
   'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with terminal punctuation.',
   'post contains an unfinished quotation': 'Close every quotation mark.',
   'post ends with an unfinished phrase': 'Remove dangling punctuation and complete the final thought.',
@@ -229,7 +229,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
-    passed: kind !== 'post' || (wordCount >= 2 && wordCount <= 500 && sentenceCount >= 1)
+    passed: kind !== 'post' || (wordCount >= 2 && wordCount <= 5_000 && sentenceCount >= 1)
   });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
