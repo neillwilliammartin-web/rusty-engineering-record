@@ -3000,7 +3000,7 @@ test('initial discussion first pass uses Gemma, gets a full response budget and 
   });
   assert.equal(call.model, gemma);
   assert.equal(call.input.max_completion_tokens, 256);
-  assert.match(call.input.messages[0].content, /two distinct concrete source terms/u);
+  assert.match(call.input.messages[0].content, /two distinct concrete terms from the current sourceText/u);
   assert.match(call.input.messages[0].content, /Answer the final direct question explicitly/u);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.responseDiagnostics.providerModel, gemma);
