@@ -238,7 +238,11 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
     kind: 'comment', purpose: 'initial-discussion-comment',
     subject: 'A phone battery test lasted twelve minutes',
     context: 'The author asks whether a short battery test proves all-day performance.',
-    sourceText, compactPrompt: 'initial-discussion', maxInputChars: 2_500
+    sourceText, compactPrompt: 'initial-discussion', maxInputChars: 2_500,
+    writingBrief: {
+      instruction: 'Write one complete 8–18-word sentence, never over 25 words; answer the exact question.',
+      writingFeedbackRules: ['Use a single sentence only; maximum of 25 words.']
+    }
   });
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 0);
@@ -248,6 +252,8 @@ test('initial discussion first pass is explicitly aligned to the two-source-term
   assert.match(prompts[0].messages[0].content, /Include one precise thread detail/u);
   assert.match(prompts[0].messages[0].content, /at least two concrete (?:source )?terms/u);
   assert.match(prompts[0].messages[0].content, /State a first-person view/u);
+  assert.match(prompts[0].messages[0].content, /Choose the length and sentence count the point needs/u);
+  assert.doesNotMatch(prompts[0].messages[0].content, /8–18-word|never over 25 words|single sentence only|maximum of 25 words/u);
   assert.equal(result.criticReview.status, 'completed');
   assert.equal(result.criticReview.verdict, 'pass');
   assert.equal(result.editorialReview.passed, true);
