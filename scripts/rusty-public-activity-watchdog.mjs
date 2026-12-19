@@ -483,15 +483,23 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   if (extracted.coverage.truncated) errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public activity response exceeded the watchdog safety cap; results are partial.' });
   const verificationSummary = comments.reduce((summary, item) => {
     const status = String(item.verificationStatus ?? 'unknown').toLowerCase();
-    if (status === 'verified') summary.verified += 1;
+    const exactThreadBadge = item.threadReadbackStatus === 'visible' &&
+      item.verificationStatusSource === 'public_thread';
+    if (status === 'verified' && exactThreadBadge) summary.verified += 1;
+    else if (status === 'verified') summary.profileOnlyVerified += 1;
     else if (status === 'pending') summary.pending += 1;
     else if (['not_verified', 'unverified', 'failed', 'rejected'].includes(status)) summary.notVerified += 1;
     else summary.unknown += 1;
     return summary;
-  }, { verified: 0, pending: 0, notVerified: 0, unknown: 0 });
+  }, { verified: 0, profileOnlyVerified: 0, pending: 0, notVerified: 0, unknown: 0 });
+  if (verificationSummary.profileOnlyVerified > 0) errors.push({
+    ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
+    detail: verificationSummary.profileOnlyVerified + ' comment(s) are marked verified by the public agent-comments list but have not had that badge confirmed in their exact public thread.'
+  });
   const checkedAt = new Date().toISOString();
   const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
+    verificationSummary.profileOnlyVerified === 0 &&
     threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
@@ -532,9 +540,9 @@ export function formatSummary(report) {
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available')];
   if (report.commentsEndpoint) lines.push('**Comments endpoint:** GET ' + COMMENTS_ENDPOINT + '; HTTP ' + (report.commentsEndpoint.httpStatus ?? 'not available') +
     '; records: ' + (report.commentsEndpoint.recordsReceived ?? 'not available') + '; status: ' + (report.commentsEndpointStatus ?? 'unknown') + '.');
-  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified; ' +
-    report.verificationSummary.pending + ' pending; ' + report.verificationSummary.notVerified + ' not verified; ' +
-    report.verificationSummary.unknown + ' unknown.');
+  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified by exact thread readback; ' +
+    report.verificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.verificationSummary.pending + ' pending; ' +
+    report.verificationSummary.notVerified + ' not verified; ' + report.verificationSummary.unknown + ' unknown.');
   if (report.threadReadbacks) lines.push('**Exact thread checks:** ' + report.threadReadbacks.filter(item => item.status === 'checked').length +
     ' checked; ' + report.threadReadbacks.filter(item => item.status !== 'checked').length + ' unavailable or rate-limited; ' +
     (report.coverage?.threadReadbacksSkipped ?? 0) + ' skipped by the safe limit.');
