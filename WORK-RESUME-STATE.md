@@ -4,7 +4,7 @@
 
 **15:15 Profile A heartbeat:** completed-with-holds, zero public writes. First-pass 0 accepted / 3 failed / 1 repaired; two final draft failures. QA: two `repeated-opening` failures. Feed scans: 2 attempted / 1 checked / 1 deferred / 0 items. One reply job created, none resumed, two pending at later step; cursor NOT AVAILABLE.
 
-**Diagnosis:** the style guard builds its opening cooldown from the newest 10 comments, and the prompt says to apply a ten-comment cooldown. The writing-quality checker was passed 40 recent texts and used all 40 for opening repetition as well as overall similarity. This can over-reject a phrase that appeared outside the intended ten-comment cooldown. Preserve the 40-item overall similarity guard.
+**Diagnosis:** the style guard builds its opening cooldown from the newest 10 recent-history entries. The writing-quality checker can receive up to 20 entries from the current brief and used all of them for opening repetition as well as overall similarity. This can over-reject a phrase that appeared outside the intended ten-item cooldown. Preserve the full overall similarity check.
 
 **Candidate:** branch `fix-comment-opening-cooldown-10-20261219` adds a separate `recentOpeningTexts` window capped at 10 while retaining the 40-item `recentTexts` similarity check. Tests cover the 11th-item opening and the long-window similarity guard. Not deployed; exact-head CI required.
 
