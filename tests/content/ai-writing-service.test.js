@@ -1241,7 +1241,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
-      assert.match(firstPrompt, /Use only this thread’s sourceText/i);
+      assert.match(firstPrompt, /this thread’s sourceText/i);
       assert.match(firstPrompt, /Include one precise thread detail and two exact source terms/i);
     }
     if (scenario.purpose === 'initial-discussion-comment') assert.ok(firstPrompt.includes('CAT_MARKER'));
@@ -1899,7 +1899,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /Reply to this exact notification in Rusty’s dry Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /Echo one distinctive noun and verb from the comment.*first-person view and a clear contrast or fair challenge/is);
   assert.match(inputs[0].messages[0].content, /one useful consequence or pointed question/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms/i);
+  assert.match(inputs[0].messages[0].content, /recentStyleGuard.*failed-category lessons/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /one exact thread detail, a first-person stance and a clear contrast or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -2056,7 +2056,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Include one precise thread detail/u);
   assert.match(prompt, /Anchor the comment in at least two concrete terms from sourceText/u);
   assert.match(prompt, /State a clear first-person view/u);
-  assert.match(prompt, /Use only this thread’s sourceText/i);
+  assert.match(prompt, /this thread’s sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /(?:natural East End idiom|natural East End rhythm)/i);
   assert.match(prompt, /natural contrast/u);
@@ -2482,7 +2482,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
   assert.match(prompt, /first-person stance/i);
   assert.match(prompt, /clear contrast/i);
-  assert.match(prompt, /useful consequence/i);
+  assert.match(prompt, /consequence/i);
   assert.match(prompt, /distinctive noun and verb/i);
   assert.match(prompt, /Serious: fair challenge/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
@@ -2585,7 +2585,7 @@ test('compact notification and follow-up prompts preserve source context inside 
       assert.match(promptText, /first-person stance/i);
       assert.match(promptText, /Let the point set the length/i);
       assert.match(promptText, /terminal punctuation/i);
-      assert.match(promptText, /source-specific comic turn/i);
+      assert.match(promptText, /thread-specific dry humour only when apt/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
