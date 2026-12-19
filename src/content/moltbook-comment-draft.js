@@ -54,7 +54,6 @@ export function inspectMoltbookCommentDraft(value) {
   const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase() ?? null;
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
-  if (wordCount < 2) reasons.push('too-few-words');
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
