@@ -1355,6 +1355,26 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(second.resourceBudgetDiagnostics.actionBudget.committed, 15);
   assert.equal(second.resourceBudgetDiagnostics.actionBudget.remaining, 0);
   assert.equal(second.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+
+  h.clock.set('2026-12-20T00:15:00.000Z');
+  const afterMidnight = createJob({
+    id: 'notification-after-midnight', idempotencyKey: 'notification-after-midnight',
+    priority: 3, reason: 'reply after daily cap reset', kind: 'notification-reply',
+    sourceId: 'post-notification-next-day', createdAt: '2026-12-20T00:15:00.000Z',
+    scheduledAt: '2026-12-20T00:15:00.000Z',
+    payload: { text: 'A reply after the UTC daily budget reset.' }
+  });
+  h.platform.readbacks.push('notification-after-midnight');
+  const third = await engine.runHeartbeat({
+    runId: 'notification-cap-after-midnight-reset',
+    logicalHeartbeatId: 'notification-cap-after-midnight-reset-hb',
+    leaseMs: 60_000,
+    jobs: [afterMidnight],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(third.job.state, 'completed');
+  assert.equal(third.publicWrites, 1);
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
