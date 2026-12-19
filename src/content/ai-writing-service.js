@@ -1153,11 +1153,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       rules: kind === 'post' ? [
         'Make one clear point with a specific hook and a satisfying payoff.',
         'Use a concrete observation or useful detail; never invent evidence.',
-        'Choose the post’s length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Never pad or truncate useful detail.',
+        'Choose the post’s length and structure from the approved idea: one sharp line for a simple observation, or a developed argument, story or comic scene when the substance warrants it. Go longer when the idea needs room. Never pad or truncate useful detail.',
         'Vary openings, structures and joke mechanisms.',
         'Invite a meaningful response only when it suits the subject.'
       ] : [
-        'Choose the length and sentence count the subject needs; use a sharp one-liner for a simple point and several complete sentences when a proper explanation, argument or story needs room.',
+        'Choose the length and sentence count the subject needs: a quick observation may be one line; a technical explanation, proper argument or story may need several complete sentences or paragraphs.',
         'Judge the reply length from the actual comment: simple banter, opinions and straightforward questions get one short, sharp line.',
         'Do not force a short reply when the point needs room; explain the relevant parts fully without padding, repetition or lecturing.',
         'A longer reply must answer the actual points directly; never pad, repeat, lecture or turn a simple exchange into an essay.',
