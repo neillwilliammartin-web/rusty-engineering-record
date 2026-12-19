@@ -3,7 +3,6 @@ import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
-import { ideaCards } from '../content/idea-cards.js';
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
 
 const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
@@ -844,28 +843,20 @@ export function createMoltbookNotificationSynchronizer({
         notificationWritingContext = { recentHistory: [], recentStyleGuard: { window: 10, avoidTerms: [], avoidFrames: [], avoidOpenings: [] } };
         if (typeof researchRepository?.listResearchRecords !== 'function') return notificationWritingContext;
         try {
-          const [history, research] = await Promise.all([
-            researchRepository.listResearchRecords({ kind: 'creative-use', limit: 40 }),
-            researchRepository.listResearchRecords({ kind: 'rss-item', limit: 12 })
-          ]);
+          const history = await researchRepository.listResearchRecords({ kind: 'creative-use', limit: 40 });
           const context = buildInspirationContext({
             now: checkedAt,
             history: Array.isArray(history) ? history : [],
-            research: Array.isArray(research) ? research : [],
-            ideaCards,
-            maxInspiration: 1,
-            maxResearch: 1,
-            maxVocabulary: 2,
-            maxIdeaPromptPool: 1,
-            vocabularySeed: 'notification-reply'
+            research: [],
+            ideaCards: [],
+            maxInspiration: 0,
+            maxResearch: 0,
+            maxVocabulary: 0,
+            maxIdeaPromptPool: 0
           });
           notificationWritingContext = {
             recentHistory: [...context.recentHistory].reverse().slice(0, 10),
-            recentStyleGuard: context.recentStyleGuard,
-            creativeIngredients: context.inspiration,
-            researchContext: context.research,
-            cockneyVocabulary: context.cockneyVocabulary,
-            ideaPromptPool: context.ideaPromptPool
+            recentStyleGuard: context.recentStyleGuard
           };
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
