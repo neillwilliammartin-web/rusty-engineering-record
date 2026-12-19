@@ -57,7 +57,7 @@ export function inspectMoltbookCommentDraft(value) {
   if (wordCount < 4) reasons.push('too-few-words');
   if (wordCount > 60) reasons.push('too-many-words');
   if (sentenceCount > 3) reasons.push('too-many-sentences');
-  // Keep simple banter punchy, but allow a substantive reply up to three complete sentences.
+  // Keep simple banter concise, but allow any complete sentence and paragraph structure the subject needs.
   // The 60-word ceiling protects Rusty's concise voice without forcing every topic into one line.
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
