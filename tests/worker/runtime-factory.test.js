@@ -88,10 +88,11 @@ test('Gemma is the first-pass writing model while verification keeps a separate 
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/openai/gpt-oss-20b');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackReader, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackSolver, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackReader, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackSolver, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.verification, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.researchSkeptics, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.researchSynthesizers, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.writingCritic, '@cf/zai-org/glm-4.7-flash');
@@ -679,9 +680,10 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].model, '@cf/openai/gpt-oss-20b');
-  assert.equal(aiCalls[1].model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 512, 'the runtime bounds GPT-OSS verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(aiCalls[1].model, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 512, 'the primary Gemma Challenge Check parse stays within the configured token budget');
+  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 512, 'the independent GLM parse stays within the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
