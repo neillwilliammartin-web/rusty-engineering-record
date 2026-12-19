@@ -1140,9 +1140,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
         .map(item => briefText(item, 110)).filter(Boolean),
       ...(recentCommentStyleGuard?.window ? { recentStyleGuard: recentCommentStyleGuard } : {})
-    } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
+    } : compactScheduledPostPrompt
       ? {
-        ...sanitizeWritingBriefValue(writingBrief),
+        ...sanitizeWritingBriefValue(writingBrief ?? {}),
         successfulExamples: compactVerifiedWritingExamples(writingBrief.successfulExamples, 2, 180),
         subject: safeContext(subject, 120),
         context: safeContext(context, 180),
