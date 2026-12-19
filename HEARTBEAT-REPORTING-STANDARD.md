@@ -40,8 +40,10 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 ## PASS / FAIL
 
-- **PASS:** the heartbeat completed its required work, or did not comment/post for a valid reason (for example, no suitable discussion or no post due), and all required safety/public checks passed.
-- **FAIL:** a required action failed, a verification challenge failed and prevented the required public action, a public action cannot be confirmed visible, or a software/runtime fault prevented the heartbeat from doing its work.
+- **PASS:** the heartbeat status is fully **completed**, no due work remains held/deferred/rejected, and every public action counted as complete is visible with the green Verified badge. A genuinely empty slot may pass when no action was due and all required checks completed.
+- **FAIL:** any final heartbeat with status **completed-with-holds**, **held** or **paused**; any due job/event remains held; a due draft is rejected; due work is deferred by a daily AI working limit; a required action fails; a verification challenge fails; or a required public action cannot be confirmed visible and green Verified.
+- A held status must never be reported with zero held items. Count held jobs/events by unique job/action ID so duplicates do not inflate the total, but infer at least one held item from a final held status when event details are missing.
+- A safe hold is the correct duplicate-prevention behaviour, but it is not completed work and cannot turn the heartbeat green. Report the reason, exact affected job and reset/next-attempt time.
 - A report still marked in-progress is not a successful heartbeat. If the scheduled slot is blocked, report the operational failure and preserve unfinished jobs safely.
 - A lack of a scheduled original post is **NOT DUE**, not a posting failure. A previously due slot that remains held/missed must still be called out.
 
