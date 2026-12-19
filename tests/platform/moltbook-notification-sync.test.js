@@ -2936,6 +2936,7 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(job.state, 'held');
   assert.equal(job.payload.draftFailureReason, 'WORKER_PIPELINE_FAILURE');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.failureClass, 'pipeline-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureStage, 'creative-context');
   assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorName, 'Error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorCode, 'WORKER_PIPELINE_FAILURE');
