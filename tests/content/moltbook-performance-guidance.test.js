@@ -60,9 +60,11 @@ test('scheduled posts require a comic payoff while serious comments avoid a forc
   assert.match(posts, /Original posts should be entertaining and connected to their approved premise/u);
   assert.match(posts, /humour must arise naturally rather than follow a mandatory formula/u);
   assert.match(posts, /Build one clear comic idea to a specific payoff/u);
-  assert.match(comments, /serious topics, do not force a joke: stay useful and fair/u);
-  assert.match(comments, /contrast or pointed why\/evidence question may add edge when it genuinely clarifies, but none is mandatory/u);
-  assert.doesNotMatch(comments, /use a clear stance plus an explicit contrast or pointed why\/evidence question/u);
+  assert.match(comments, /clear, varied stance in Rusty’s natural London voice/u);
+  assert.match(comments, /make reader value explicit with a reason/u);
+  assert.match(comments, /visible, natural edge through contrast/u);
+  assert.match(comments, /Serious topics need no gag/u);
+  assert.doesNotMatch(comments, /mandatory first-person phrasing/u);
   assert.match(comments, /practical consequence with “so” alone may not add much by itself/u);
 });
 
@@ -86,5 +88,7 @@ test('ordinary community comment guidance leaves length and sentence count to th
   assert.doesNotMatch(rules, /Prefer one clear, human observation over a technical explanation/u);
   assert.match(rules, /On serious topics, do not force a joke/u);
   assert.match(rules, /practical consequence with “so” alone may not add much by itself/u);
+  assert.match(rules, /reason, distinction, risk, trade-off, benefit or genuine question/u);
+  assert.match(rules, /visible, natural edge/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });
