@@ -407,6 +407,45 @@ test('an unexpected online exception is recorded without pausing or taking Rusty
   assert.equal(failure.details.operationMode, 'online');
 });
 
+test('nested known transport causes are classified without persisting raw exception text', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
+  const deepest = Object.assign(new Error('socket reset details must not be saved'), { code: 'ECONNRESET' });
+  const middle = new Error('nested provider output must not be saved', { cause: deepest });
+  const outer = Object.assign(new Error('Bearer secret-token raw provider output'), {
+    code: 'untrusted-provider-code',
+    cause: middle
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:15:00.000Z',
+    runStep: async () => { throw outer; }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.errorCode, 'RST-NET-005');
+  assert.equal(failure.details.sourceErrorCode, 'ECONNRESET');
+  assert.equal(failure.details.reason, 'unclassified-runtime-error');
+  const saved = JSON.stringify(failure);
+  assert.doesNotMatch(saved, /secret-token|raw provider output|socket reset details|nested provider output|untrusted-provider-code/u);
+});
+
+test('unknown worker-step causes use RST-UNK-001 and reject forged canonical source codes', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
+  const outer = Object.assign(new Error('private provider response must not be saved'), {
+    code: 'RST-FAKE-999'
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:15:00.000Z',
+    runStep: async () => { throw outer; }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.errorCode, 'RST-UNK-001');
+  assert.equal(failure.details.errorCategory, 'unknown');
+  assert.equal(failure.details.sourceErrorCode, null);
+  assert.equal(failure.details.reason, 'unclassified-runtime-error');
+  assert.doesNotMatch(JSON.stringify(failure), /private provider response|RST-FAKE-999/u);
+});
+
 test('midnight does not stop an online heartbeat; the normal :15 timetable continues', async () => {
   const online = startOnlineMode(createOperationModeState(), '2026-12-07T23:30:00.000Z');
   const store = repository({
