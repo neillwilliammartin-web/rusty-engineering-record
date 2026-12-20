@@ -356,10 +356,16 @@ export function classifyErrorDetails(type, details) {
             : (['research-profile-failed', 'research-profile-execution-failed'].includes(type) || (type === 'research-profile-execution' && (details.status === 'failed' || details.completed === false || details.outcome === 'failed')))
               ? { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime' }
               : null);
+  const safeSourceErrorCode = safeErrorSourceCode(
+    details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null)
+  );
+  const safeProviderCode = safeErrorSourceCode(details.providerCode);
+  const { providerCode: omittedProviderCode, ...safeDetails } = details;
   return {
-    ...details,
+    ...safeDetails,
+    ...(safeProviderCode ? { providerCode: safeProviderCode } : {}),
     errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
-    sourceErrorCode: details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null),
+    sourceErrorCode: safeSourceErrorCode,
     errorDescription: known?.errorDescription ?? cleanLine(details.errorDescription) ??
       'Something went wrong, but we do not know why yet.',
     errorCategory: known?.errorCategory ?? details.errorCategory ?? 'unknown',
