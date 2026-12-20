@@ -1174,8 +1174,8 @@ export async function runHeartbeat(input, ports) {
   const shouldCheckInbox = typeof input.wakeSlot === 'string'
     ? !inboxCheckedThisWake || (input.isContinuation === true && inboxHasSafeContinuation)
     : input.isContinuation !== true;
+  let notificationSync = null;
   if (typeof ports.notifications?.sync === 'function' && shouldCheckInbox) {
-    let notificationSync;
     try {
       notificationSync = await ports.notifications.sync({ now });
     } catch (error) {
