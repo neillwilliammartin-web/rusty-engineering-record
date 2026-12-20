@@ -6,6 +6,11 @@ export const OFFICIAL_CRON = '15,45 * * * *';
 const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 
+function safeErrorName(error) {
+  const value = String(error?.name ?? 'Error');
+  return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(value) ? value : 'Error';
+}
+
 
 function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   const current = new Date(scheduledTime);
@@ -38,7 +43,7 @@ function d1DailyResourceLimitResult(scheduledTime, resourceType) {
 }
 
 export function classifyScheduledError(error, stage) {
-  const name = String(error?.name ?? 'Error').slice(0, 80);
+  const name = safeErrorName(error);
   const sourceCode = safeErrorSourceCodeFromError(error);
   const message = String(error?.message ?? error ?? '').slice(0, 300);
   const d1ResourceType = getD1DailyResource(error);
@@ -190,7 +195,7 @@ function recordScheduledError(logger, error, stage, context = {}) {
       event: 'rusty-error-detected',
       ...details,
       stage,
-      sourceErrorName: String(error?.name ?? 'Error').slice(0, 80),
+      sourceErrorName: safeErrorName(error),
       ...(safeErrorSourceCodeFromError(error)
         ? { sourceErrorCode: safeErrorSourceCodeFromError(error) } : {}),
       ...context
