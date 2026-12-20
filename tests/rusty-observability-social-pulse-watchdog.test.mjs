@@ -276,4 +276,24 @@ test('stops pagination on a scan-budget breach and does not advance the checkpoi
   assert.equal(result.aggregate.queryTruncated, true);
   assert.equal(result.status, 'partial');
   assert.equal(result.nextState.lastQueriedTo, previousState.lastQueriedTo);
+  assert.equal(result.nextState.queryBudgetLockout, true);
+});
+
+
+test('scan-budget lockout prevents repeat Observability requests without explicit force', async () => {
+  let calls = 0;
+  const previousState = {
+    version: 1,
+    lastQueriedTo: '2026-12-20T05:30:00.000Z',
+    queryBudgetLockout: true,
+    heartbeats: []
+  };
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now: NOW, previousState, historyStatus: 'restored',
+    fetchImpl: async () => { calls += 1; return response([]); }
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.errors[0].code, WATCHDOG_ERRORS.SCAN_BUDGET_LOCKOUT.code);
+  assert.deepEqual(result.nextState, previousState);
 });
