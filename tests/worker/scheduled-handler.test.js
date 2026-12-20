@@ -701,7 +701,7 @@ test('scheduled error classifier preserves distinct allow-listed source causes a
     [new Error('invalid job state transition'), 'runtime', 'RST-RUN-003', 'runtime'],
     [new Error('D1 query failed'), 'runtime', 'RST-DB-001', 'storage'],
     [new Error('preflight could not complete'), 'preflight', 'RST-RUN-005', 'runtime'],
-    [new Error('unexpected unclassified failure'), 'runtime', 'RST-RUN-001', 'runtime']
+    [new Error('unexpected unclassified failure'), 'runtime', 'RST-UNK-001', 'unknown']
   ];
   for (const [error, stage, expectedCode, expectedCategory] of cases) {
     const result = classifyScheduledError(error, stage);
