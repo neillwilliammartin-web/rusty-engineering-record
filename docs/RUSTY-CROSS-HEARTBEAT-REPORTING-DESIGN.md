@@ -1,0 +1,116 @@
+# Rusty cross-heartbeat reporting design
+
+**Status:** Candidate design and offline public-counter implementation. No production deployment or D1 migration is authorised by this document.
+
+## Objective
+
+Combine heartbeat execution, notification relationships and independently observed public engagement without reading or writing Rusty's production D1 database.
+
+The report separates:
+- what the Worker reports it attempted;
+- what Moltbook publicly exposes;
+- what changed between two complete public observations; and
+- what remains unavailable or unverified.
+
+Missing evidence is never converted to zero or success.
+
+## Evidence streams
+
+### Heartbeat and notification evidence — Cloudflare Workers Observability
+
+The Worker emits structured events to the `cloudflare-workers` Observability dataset. The known event contract includes heartbeat ID, scheduled time, status, step count, public writes, deployed Worker version and bounded step summaries.
+
+Candidate PR #904 adds bounded Social Pulse details: stable event and notification IDs, interaction type, stable actor ID when supplied, display name, received time, post/comment/parent-comment IDs, reply status and a short sanitised content preview. It retains at most five recent interactions per step and reports omissions.
+
+This remains candidate telemetry until merged, deployed through the release gates and independently observed in a natural heartbeat.
+
+### Public engagement evidence — independent GitHub Actions watchdog
+
+The public activity watchdog uses unauthenticated public GET requests only. It compares:
+- profile counters: followers, following, karma, post count and comment count;
+- post/comment counters: upvotes, downvotes, score and comment count;
+- items matched by stable public item ID.
+
+The previous state is a bounded GitHub Actions artifact. This observer does not use Rusty's Worker, D1, KV, Workers AI, private inbox, public writes or notification cursor.
+
+A delta is valid only when a previous successful checkpoint was restored, the current profile and dedicated comments snapshot is complete, the item/profile identity matches, and both metric values are valid numbers. Missing values are NOT AVAILABLE, never zero.
+
+Exact post/thread verification is separate. Reaching the bounded post/thread readback cap leaves verification PARTIAL but does not suppress otherwise valid aggregate counter comparisons.
+
+## Cross-heartbeat relationship history
+
+Relationship history is intended to be built from bounded `recentInteractions` arrays in Observability heartbeat events, not from D1.
+
+Deduplication and identity rules:
+- Use `notificationId` as the primary interaction key across repeated step-batch events.
+- Use `eventId` only as a fallback when notification ID is unavailable.
+- If neither stable ID exists, do not add the event to deduplicated interaction totals; report it as non-deduplicable/partial.
+- Deduplicate before counting actors or interactions.
+- Use `actorId` as the identity key when present and stable.
+- Display names are labels, never proof that two accounts are the same.
+- Group repeats only by stable actor ID across heartbeat IDs.
+- Show first/last observed interaction, interaction types, post/comment references and whether Rusty's reply was publicly confirmed.
+- Mark missing actor IDs as IDENTITY UNVERIFIED. Never merge accounts based only on display name.
+- Surface unanswered interactions only when source evidence explicitly says they remain unanswered.
+
+History is limited by the actual Observability retention window and the five-interaction-per-step cap. The exact retention for the selected dataset must be verified before presenting a historical coverage claim. Every report must state the query window and omitted-interaction count. Aggregate vote changes cannot identify named voters.
+
+## Query boundary and resource controls
+
+Use Cloudflare Workers Observability's telemetry query endpoint:
+
+`POST /accounts/{account_id}/workers/observability/telemetry/query`
+
+Filter the `cloudflare-workers` dataset by service `rusty-moltbook-live`, event `rusty-worker-step-batch-finished`, and a narrow explicit timeframe. Use event view, bounded result limits, and dry-run previews. Paginate only when the requested report requires it.
+
+A prior broad seven-day verification query returned five matching heartbeat events after reading over 21 million rows. It did not touch D1, but broad repeated scans are not acceptable for routine reporting. Routine public counter deltas belong in the independent GitHub artifact. Actor-level relationship history requires narrowly bounded Observability queries only when requested.
+
+If Observability is unavailable, report relationship history NOT AVAILABLE. Never fall back to production D1.
+
+## Report sections and truth labels
+
+1. Heartbeat execution: Profile A/B, heartbeat ID, Worker version, actual scheduled time, status, steps, public writes and holds.
+2. Notifications and relationships: actual notification text/preview, identity confidence, who interacted, repeats, reply/readback status and unanswered work.
+3. Public profile changes: follower/following/karma/post/comment deltas from complete snapshot pairs only.
+4. Post/comment engagement: per-item aggregate counter deltas by stable item ID; explicitly state that voters are not identified.
+5. Verification and visibility: exact-thread confirmation, exact-post confirmation, profile-only visibility, pending readback and unknown results.
+6. Resources and errors: Worker version, sourced resource evidence, stable error code, plain-English explanation and reset/retry boundary when known.
+
+Use:
+- **VERIFIED** — directly confirmed by the relevant source.
+- **PARTIAL** — some required evidence is missing or incomplete.
+- **NOT AVAILABLE** — no valid comparison or observation exists.
+- **IDENTITY UNVERIFIED** — display name exists without stable actor ID.
+- **STALE** — observation is older than the report's stated freshness window.
+
+A nearby timestamp is not proof that a particular heartbeat caused a public action. Attribution remains time-window-only unless an exact shared identifier proves the link.
+
+## Failure and safety rules
+
+- Observability unavailable: retain heartbeat's own report, mark relationship history NOT AVAILABLE and do not fall back to D1.
+- No previous public snapshot: establish baseline; calculate no deltas.
+- Partial current profile/comments snapshot: calculate no aggregate deltas.
+- Missing metric in either snapshot: NOT AVAILABLE, never zero.
+- Missing actor ID: retain display name but mark identity unverified.
+- Truncated/omitted interactions: report omitted count; do not imply completeness.
+- Profile listing without exact parent-thread confirmation: profile-only, not exact-thread verified.
+- Query outside confirmed retention: older interval unavailable.
+- No production D1/KV reads or writes for reporting.
+- No Rusty Workers AI/CPU use for report generation.
+- No heartbeat replay, challenge submission, public Moltbook action or private-message access.
+- No paid services, subscriptions or Cloudflare plan upgrades.
+
+## Release dependencies
+
+| Candidate | Responsibility | Release condition |
+|---|---|---|
+| PR #904 | Per-heartbeat Social Pulse telemetry | Exact source CI, safe-field tests, release integration, then natural live heartbeat and Observability readback |
+| PR #912 | Public profile/item engagement deltas | Exact-head offline tests plus a complete successful scheduled snapshot pair |
+| PR #908 | Error classification and emitter coverage | Exact source CI, fast feedback and isolated CPU profile all green |
+| PR #911 | Isolated CPU profiling | Exact offline profile green; no heartbeat replay |
+
+No PR is production-ready solely because offline tests pass. Final release still requires isolated runtime, restart/persistence, migration and independent Cloudflare readback gates. Migration `0006_error_event_classifications.sql` remains unapplied unless separately authorised through those gates.
+
+## Current conclusion
+
+Public counter comparison can be integrated into the release-based watchdog independently of exact-thread verification. Actor-level cross-heartbeat relationship history remains a separate Observability-backed implementation task. No reporting path requires Rusty's production D1 allowance.
