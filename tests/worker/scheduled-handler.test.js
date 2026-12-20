@@ -354,7 +354,7 @@ test('unexpected runtime startup failures are returned and logged with a stable 
   const result = await handler(tick(), {});
   assert.equal(result.heartbeatStatus, 'failed');
   assert.equal(result.errorCode, 'RST-RUN-001');
-  assert.equal(result.errorDescription, 'Rusty hit a problem, but the exact cause is not yet known.');
+  assert.equal(result.errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
   assert.equal(errors.length, 1);
   assert.equal(errors[0].event, 'rusty-error-detected');
   assert.equal(errors[0].stage, 'runtime-start');
