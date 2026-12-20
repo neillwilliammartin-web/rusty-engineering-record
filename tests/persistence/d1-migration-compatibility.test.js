@@ -128,3 +128,73 @@ test('error classification migration annotates historical faults without changin
   assert.equal(heldClassification, undefined);
   database.close();
 });
+
+
+test('error classification migration sanitises source metadata and matches current runtime codes', () => {
+  const database = new DatabaseSync(':memory:');
+  for (const name of migrationFiles.filter(name => name !== '0006_error_event_classifications.sql')) {
+    database.exec(readFileSync(new URL('../../migrations/' + name, import.meta.url), 'utf8'));
+  }
+  const insert = database.prepare(`
+    INSERT INTO rusty_runtime_records
+      (record_type, record_id, parent_id, created_at, updated_at, payload_json)
+    VALUES ('heartbeat_event', ?, 'hb-safe-migration', '2026-12-20T05:00:00.000Z',
+      '2026-12-20T05:00:00.000Z', ?)
+  `);
+  insert.run('safe-runtime-failure', JSON.stringify({
+    id: 'safe-runtime-failure', heartbeatId: 'hb-safe-migration', at: '2026-12-20T05:00:00.000Z',
+    type: 'worker-step-failed', description: 'A scheduled step failed.',
+    details: { error: true, reason: 'unclassified-runtime-error', errorCode: 'Bearer secret-value', sourceErrorCode: 'Bearer secret-value' }
+  }));
+  insert.run('safe-research-failure', JSON.stringify({
+    id: 'safe-research-failure', heartbeatId: 'hb-safe-migration', at: '2026-12-20T05:00:01.000Z',
+    type: 'research-profile-failed', description: 'A research task failed.',
+    details: { error: true, reason: 'provider-output-must-not-be-stored' }
+  }));
+  insert.run('safe-provider-failure', JSON.stringify({
+    id: 'safe-provider-failure', heartbeatId: 'hb-safe-migration', at: '2026-12-20T05:00:02.000Z',
+    type: 'worker-step-finished', description: 'The writing provider failed.',
+    details: { reason: 'ai-post-ai-provider-error', errorCode: 'ai-post-ai-provider-error' }
+  }));
+  insert.run('safe-unknown-failure', JSON.stringify({
+    id: 'safe-unknown-failure', heartbeatId: 'hb-safe-migration', at: '2026-12-20T05:00:03.000Z',
+    type: 'error-detected', description: 'An unknown error was detected.',
+    details: { error: true, errorCode: 'Bearer another-secret', reason: 'secret=must-not-be-stored' }
+  }));
+
+  const migration = readFileSync(new URL('../../migrations/0006_error_event_classifications.sql', import.meta.url), 'utf8');
+  database.exec(migration);
+
+  const classification = id => database.prepare(
+    'SELECT * FROM rusty_error_classifications WHERE event_record_id=?'
+  ).get(id);
+  const runtime = classification('safe-runtime-failure');
+  assert.equal(runtime.error_code, 'RST-RUN-001');
+  assert.equal(runtime.error_category, 'runtime');
+  assert.equal(runtime.source_error_code, null);
+  assert.equal(runtime.source_reason, 'unclassified-runtime-error');
+
+  const research = classification('safe-research-failure');
+  assert.equal(research.error_code, 'RST-RUN-004');
+  assert.equal(research.error_category, 'runtime');
+  assert.equal(research.source_error_code, null);
+  assert.equal(research.source_reason, null);
+
+  const provider = classification('safe-provider-failure');
+  assert.equal(provider.error_code, 'RST-AI-002');
+  assert.equal(provider.error_category, 'provider');
+  assert.equal(provider.source_error_code, 'ai-post-ai-provider-error');
+  assert.equal(provider.source_reason, 'ai-post-ai-provider-error');
+
+  const unknown = classification('safe-unknown-failure');
+  assert.equal(unknown.error_code, 'RST-UNK-001');
+  assert.equal(unknown.source_error_code, null);
+  assert.equal(unknown.source_reason, null);
+
+  const original = JSON.parse(database.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_id='safe-runtime-failure'"
+  ).get().payload_json);
+  assert.equal(original.details.errorCode, 'Bearer secret-value');
+  assert.equal(original.details.sourceErrorCode, 'Bearer secret-value');
+  database.close();
+});
