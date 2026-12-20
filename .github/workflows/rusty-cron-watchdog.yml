@@ -1,8 +1,6 @@
 name: Rusty independent Cron wake watchdog
 
 on:
-  schedule:
-    - cron: '0,30 * * * *'
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -37,20 +35,3 @@ jobs:
           node-version: 24
       - name: Run offline watchdog tests
         run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
-
-  check-live-cron:
-    if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' && vars.RUSTY_WATCHDOGS_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    env:
-      CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-      CLOUDFLARE_ANALYTICS_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_API_TOKEN }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v5
-      - name: Set up Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - name: Check Cloudflare's exact scheduled-invocation records
-        run: node scripts/rusty-cron-watchdog.mjs
