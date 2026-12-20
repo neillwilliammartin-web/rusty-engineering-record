@@ -906,10 +906,10 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const summary = {
-        // /home is Moltbook's documented check-in surface. If the detailed
-        // notifications route is denied but /home succeeds, keep public
-        // activity and saved reply work runnable while reporting partial
-        // inbox coverage and preserving the detailed-page cursor unchanged.
+        // /home is Moltbook's documented check-in surface. A successful
+        // /home read keeps public activity available; saved notification
+        // replies are runnable only when the previously saved D1 backlog was
+        // read successfully, and the detailed-page cursor remains unchanged.
         available: !notificationInboxReadFailed || homeReadStatus === 'available',
         checkedAt,
         unreadNotificationCount: publicInboxNotifications.length,
@@ -934,6 +934,7 @@ export function createMoltbookNotificationSynchronizer({
         notificationPageCursorHasMore: notificationPagesRemaining,
         notificationInboxReadFailed,
         notificationInboxReadDeferredForBudget,
+        durableBacklogAvailable: pendingNotificationRecords.length > 0 && pendingNotificationReadFailed !== true,
         homeActivityReadStatus: homeReadStatus,
         homeActivityReadErrorCode: homeReadError?.code ?? null,
         homeActivityReadErrorStatus: homeReadError?.status ?? null,
@@ -1005,7 +1006,9 @@ export function createMoltbookNotificationSynchronizer({
         notificationIds: [],
         replyJobIds: [],
         pendingWork: notificationInboxReadFailed
-          ? ['The inbox page could not be refreshed; durable saved notifications are still being processed and the inbox cursor is retained.'] : [],
+          ? [pendingNotificationRecords.length > 0 && pendingNotificationReadFailed !== true
+            ? 'The inbox page could not be refreshed; only the previously saved, verified notification replies remain runnable, and the inbox cursor is retained.'
+            : 'The inbox page could not be refreshed; saved notification replies remain queued until a safe inbox read or verified backlog is available, and the inbox cursor is retained.'] : [],
         ...(unclassifiedTypedNotifications.length ? {
           unclassifiedNotificationsHeld: unclassifiedTypedNotifications.length
         } : {}),
