@@ -8,6 +8,7 @@ import {
 export const OBSERVABILITY_ENDPOINT = 'https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/observability/telemetry/query';
 export const OBSERVABILITY_DATASET = 'cloudflare-workers';
 export const RUSTY_WORKER_NAME = 'rusty-moltbook-live';
+export const RUSTY_OBSERVABILITY_SERVICE = 'rusty-moltbook-live';
 export const RUSTY_HEARTBEAT_EVENT = 'rusty-worker-step-batch-finished';
 export const MAX_QUERY_EVENTS = 2_000;
 export const MAX_QUERY_PAGES = 3;
