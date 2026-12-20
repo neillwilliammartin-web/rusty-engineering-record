@@ -628,11 +628,36 @@ export function formatSummary(report) {
       '; matched comments: ' + (item.matchedCommentIds?.join(', ') || 'none') + '.');
     lines.push('');
   }
-  if (report.profileChanges?.length) {
-    lines.push('## Public profile changes');
-    for (const change of report.profileChanges) lines.push('- ' + change.field + ': ' + JSON.stringify(change.previous) + ' → ' + JSON.stringify(change.current));
-    lines.push('');
+  const comparisonStatus = report.profileComparisonStatus ?? 'baseline_unavailable';
+  lines.push('## Aggregate public profile counters (counts only; not named follower identities)');
+  if (comparisonStatus === 'baseline_unavailable') {
+    lines.push('- NOT AVAILABLE — no previous successful public snapshot was available, so no aggregate delta has been calculated.');
+  } else if (comparisonStatus === 'current_snapshot_partial') {
+    lines.push('- NOT AVAILABLE — the current public observation was partial, so no aggregate delta has been calculated.');
+  } else if (report.profileChanges?.length) {
+    for (const change of report.profileChanges) {
+      const delta = change.delta > 0 ? '+' + change.delta : String(change.delta);
+      lines.push('- ' + change.field + ': ' + change.previous + ' → ' + change.current + ' (' + delta + ').');
+    }
+  } else {
+    lines.push('- No aggregate profile counter changes were observed between the two successful snapshots.');
   }
+  lines.push('');
+
+  lines.push('## Aggregate post and comment engagement (counts only; not voter identities)');
+  if (comparisonStatus !== 'compared') {
+    lines.push('- NOT AVAILABLE — both the previous and current public snapshots must be complete and successful before vote or comment-count deltas are reported.');
+  } else if (report.engagementChanges?.length) {
+    for (const change of report.engagementChanges) {
+      const delta = change.delta > 0 ? '+' + change.delta : String(change.delta);
+      const label = change.title ? '“' + change.title + '”' : change.itemType + ' ' + change.id;
+      lines.push('- ' + label + ' (' + change.itemType + ' ' + change.id + ') — ' +
+        change.metric + ': ' + change.previous + ' → ' + change.current + ' (' + delta + ').');
+    }
+  } else {
+    lines.push('- No aggregate upvote, downvote, score or comment-count changes were observed between the two successful snapshots.');
+  }
+  lines.push('');
   if (report.dailyTotals?.length) {
     lines.push('## Daily totals (retained observed items only)');
     for (const day of report.dailyTotals) lines.push('- ' + day.date + ': ' + day.posts + ' posts, ' + day.comments + ' comments; last: ' + (day.lastActivityAt ?? 'unknown'));
