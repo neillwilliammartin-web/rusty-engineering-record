@@ -266,8 +266,9 @@ function buildSocialPulse(events) {
       eventType: cleanLine(raw.eventType) ?? category,
       category,
       authorName: cleanLine(raw.authorName)?.slice(0, 100) ?? null,
+      authorId: raw.authorId === null || raw.authorId === undefined ? null : String(raw.authorId).slice(0, 160),
       content: text.content,
-      contentTruncated: text.contentTruncated,
+      contentTruncated: text.contentTruncated || raw.contentTruncated === true,
       receivedAt: cleanLine(raw.receivedAt) ?? sourceEvent?.at ?? null,
       postId: cleanLine(raw.postId),
       commentId: cleanLine(raw.commentId),
@@ -303,37 +304,46 @@ function buildSocialPulse(events) {
   const notifications = [...records.values()].sort((left, right) =>
     String(left.receivedAt ?? '').localeCompare(String(right.receivedAt ?? '')));
   const senderCounts = new Map();
+  const displayNameCounts = new Map();
   for (const item of notifications) {
-    if (!item.authorName) continue;
-    const key = item.authorName.toLocaleLowerCase('en-GB');
-    const current = senderCounts.get(key) ?? { sender: item.authorName, notifications: 0, confirmedReplies: 0 };
-    current.notifications += 1;
-    if (item.replyStatus === 'publicly-confirmed' || item.replyStatus === 'acknowledged') {
-      current.confirmedReplies += 1;
+    if (item.authorId) {
+      const current = senderCounts.get(item.authorId) ?? {
+        sender: item.authorName ?? item.authorId, authorId: item.authorId, notifications: 0, confirmedReplies: 0
+      };
+      current.notifications += 1;
+      if (item.replyStatus === 'publicly-confirmed' || item.replyStatus === 'acknowledged') {
+        current.confirmedReplies += 1;
+      }
+      senderCounts.set(item.authorId, current);
+    } else if (item.authorName) {
+      const key = item.authorName.toLocaleLowerCase('en-GB');
+      const current = displayNameCounts.get(key) ?? { sender: item.authorName, notifications: 0 };
+      current.notifications += 1;
+      displayNameCounts.set(key, current);
     }
-    senderCounts.set(key, current);
   }
   const repeatedSenders = [...senderCounts.values()].filter(item => item.notifications > 1);
+  const repeatedDisplayNames = [...displayNameCounts.values()].filter(item => item.notifications > 1);
   const seenEvents = events.filter(event => event.type === 'notification-seen');
   const detailsMissing = notifications.filter(item => !item.authorName || !item.content).length;
   return {
     status: notifications.length ? 'available' : seenEvents.length ? 'details-unavailable' : 'no-notifications-recorded',
     notifications,
     repeatedSenders,
+    repeatedDisplayNames,
     twoWayInteractions: notifications.filter(item =>
       item.replyStatus === 'publicly-confirmed' || item.replyStatus === 'acknowledged'),
     notYetConfirmed: notifications.filter(item =>
       ['not-confirmed', 'pending-reply', 'held'].includes(item.replyStatus)),
-    pendingDetailsOmitted: events.reduce((total, event) =>
-      total + (event.type === 'notification-inbox-checked'
-        ? Number(event.details?.pendingNotificationDetailsOmitted ?? 0) : 0), 0),
+    pendingDetailsOmitted: maxEventDetail(events, 'notification-inbox-checked', 'pendingNotificationDetailsOmitted'),
     detailsMissing,
     voterIdentities: { status: 'unavailable', reason: 'The verified public sources provide aggregate counts, not a voter list.' },
     followerIdentities: { status: 'unavailable', reason: 'The verified public sources do not provide a complete follower identity list.' },
     relationshipHistory: {
       scope: 'current-heartbeat-and-saved-pending-notifications',
       crossHeartbeatAvailable: 'pending-notifications-only',
-      reason: 'Repeated senders can be shown from current and still-pending saved notifications; completed historical interactions are not retained in this report.'
+      stableIdentityRequired: true,
+      reason: 'Only stable public account IDs are treated as the same person; completed historical interactions are not retained in this report.'
     }
   };
 }
@@ -875,7 +885,8 @@ export function formatHeartbeatReport(report) {
   const socialNotifications = Array.isArray(socialPulse.notifications) ? socialPulse.notifications : [];
   if (socialNotifications.length) {
     for (const item of socialNotifications) {
-      const sender = item.authorName ?? 'sender not supplied by Moltbook';
+      const sender = (item.authorName ?? 'sender not supplied by Moltbook') +
+        (item.authorId ? ' [account ' + item.authorId + ']' : '');
       const type = item.eventType ?? item.category ?? 'notification';
       const message = item.content ? `“${item.content}”` : '[Moltbook did not supply message text]';
       const target = [item.postId ? 'post ' + item.postId : null,
@@ -902,7 +913,11 @@ export function formatHeartbeatReport(report) {
       lines.push(`- Repeated sender in this heartbeat or saved pending inbox: ${item.sender} (${item.notifications} notifications; ${item.confirmedReplies} publicly confirmed replies).`);
     }
   } else if (socialNotifications.length) {
-    lines.push('- No sender appeared more than once in this heartbeat.');
+    lines.push('- No stable account ID appeared more than once in the current and saved pending notifications.');
+  }
+  const repeatedDisplayNames = Array.isArray(socialPulse.repeatedDisplayNames) ? socialPulse.repeatedDisplayNames : [];
+  for (const item of repeatedDisplayNames) {
+    lines.push(`- The displayed name “${item.sender}” appeared ${item.notifications} times, but no stable account ID was supplied; this is not counted as a verified repeat relationship.`);
   }
   lines.push(`- Verified two-way interactions this heartbeat: ${Array.isArray(socialPulse.twoWayInteractions) ? socialPulse.twoWayInteractions.length : 0}.`);
   lines.push(`- Notifications without a publicly confirmed reply yet: ${Array.isArray(socialPulse.notYetConfirmed) ? socialPulse.notYetConfirmed.length : 0}.`);
@@ -911,7 +926,7 @@ export function formatHeartbeatReport(report) {
   }
   lines.push('- Named voters: unavailable from the verified public sources; vote totals are aggregate only.');
   lines.push('- New follower identities: unavailable unless a verified notification supplies the identity; no complete public follower list is exposed.');
-  lines.push('- Longer-term relationships: not inferred from a single heartbeat.');
+  lines.push('- Repeat identity is reported only when a stable public account ID is present; completed historical interactions are not retained here.');
 
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
