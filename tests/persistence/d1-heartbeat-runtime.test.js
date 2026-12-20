@@ -3107,3 +3107,100 @@ test('unexpected heartbeat failures persist safe classified evidence without raw
   assert.doesNotMatch(readback.text, /Bearer|moltbook_private_token|socket reset/u);
   assert.equal(readback.report.errorDetails[0].errorCode, 'RST-NET-005');
 });
+
+test('heartbeat queue loads completed uncertain joined-discussion jobs for public readback only', async () => {
+  const now = '2026-12-20T22:30:00.000Z';
+  const clock = createFakeClock(now);
+  const db = createD1();
+  const platform = createFakePlatform();
+  const id = 'completed-uncertain-thread-from-d1';
+  const idempotencyKey = 'moltbook:' + id;
+  const communityReservationKey = 'community-reservation:' + id;
+  const payload = {
+    threadId: 'thread-24',
+    commentText: 'The exact comment already submitted; only public visibility needs checking.',
+    communityReservationKey,
+    threadTitle: 'A useful discussion',
+    threadAuthorId: 'author-24',
+    threadAuthorName: 'Author Twenty Four',
+    threadUrl: 'https://www.moltbook.com/post/thread-24',
+    submolt: 'general',
+    budgetClass: 'ordinary-comment'
+  };
+  const intentPayload = { ...payload };
+  delete intentPayload.communityReservationKey;
+  const job = createJob({
+    id, idempotencyKey, priority: 2, state: 'completed',
+    reason: 'public-readback-outcome-save-not-confirmed',
+    kind: 'thread-participation', sourceId: 'thread-24',
+    createdAt: now, scheduledAt: now, payload
+  });
+  let readbacks = 0;
+  let submissions = 0;
+  const runtime = createD1HeartbeatRuntime({
+    db,
+    limits: limits(),
+    clock,
+    platform,
+    communityActions: {
+      async submit() {
+        submissions += 1;
+        throw new Error('readback recovery must never resubmit the public comment');
+      },
+      async readback(savedIntent, submission, options) {
+        readbacks += 1;
+        assert.equal(savedIntent.id, id);
+        assert.equal(submission.remoteId, 'remote-thread-comment');
+        assert.equal(options.recovery, true);
+        return {
+          available: true,
+          authoritative: true,
+          visible: true,
+          verified: true,
+          verificationStatus: 'verified',
+          remoteId: 'remote-thread-comment',
+          threadListed: true,
+          threadReadbackSource: 'public-thread-comments'
+        };
+      }
+    }
+  });
+
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id, idempotencyKey, kind: 'thread-participation',
+    sourceId: 'thread-24', payload: intentPayload,
+    createdAt: now, state: 'intent-saved'
+  }, id, 1);
+  await runtime.repository.recordPublicOutcome(id, {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'remote-thread-comment', submittedAt: now },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const communityBudget = createD1CommunityActionBudgetRepository(db);
+  await communityBudget.reserveCommunityAction({
+    idempotencyKey: communityReservationKey,
+    actionType: 'thread-participation',
+    now
+  });
+
+  assert.ok((await runtime.repository.listOpenJobs(50)).some(candidate => candidate.id === id),
+    'completed uncertain thread work must be loaded into the real heartbeat queue');
+
+  const result = await runtime.run({
+    runId: 'completed-uncertain-thread-d1-readback',
+    logicalHeartbeatId: 'completed-uncertain-thread-d1-readback-hb',
+    leaseMs: 60_000
+  });
+
+  assert.equal(readbacks, 1);
+  assert.equal(submissions, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(platform.writes.length, 0);
+  assert.equal((await runtime.repository.getJob(id)).state, 'completed');
+  assert.equal((await runtime.repository.getPublicOutcome(id)).resolution.state, 'visible');
+  assert.equal((await communityBudget.getCommunityActionReservation(communityReservationKey)).status, 'settled');
+});
