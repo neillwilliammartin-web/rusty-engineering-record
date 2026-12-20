@@ -73,7 +73,13 @@ The scheduled telemetry now carries `heartbeatId` and `observedAt` alongside eac
 
 Eleven offline regression tests cover these rules. The public-watchdog offline workflow runs these tests alongside the public counter tests.
 
-**Still not implemented:** extraction of the Cloudflare Observability query response into the aggregator's normalised input shape, the bounded live query itself, and the final combined heartbeat/social relationship report. Until that adapter is independently validated, the live report must continue to say cross-heartbeat actor history is unavailable.
+**Still not implemented:** an automated bounded Cloudflare Observability query runner and the final combined heartbeat/social relationship report. The row-normalization adapter and pure aggregation core are implemented and covered by offline tests. Until the query runner is connected and independently validated, the live report must continue to say cross-heartbeat actor history is unavailable.
+
+## Live Observability readback evidence — 20 December 2026
+
+A read-only one-hour query against `cloudflare-workers`, filtered to `$metadata.service = rusty-moltbook-live` and `event = rusty-worker-step-batch-finished`, returned two heartbeat events. The query scanned 912,196 rows / 53,519,068 bytes in approximately 0.158 seconds. Neither event contained a Social Pulse subsection; both came from Worker version `5e29636c-ae31-425e-978a-392d55435997`. This confirms the candidate Social Pulse telemetry has **not** been observed in the live Worker yet. It is not deployed.
+
+Cloudflare's current Query Builder documentation states a maximum seven-day time range and 2,000 returned events per request; query data-read is the scanned data, not the returned row count. Do not repeat a one-hour scan for every UI refresh. Use the smallest interval since the previous checkpoint, cap results, and expose scan statistics. If the query window or event cap is reached, mark relationship coverage PARTIAL.
 
 ## Query boundary and resource controls
 
