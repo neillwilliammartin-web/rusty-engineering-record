@@ -1365,7 +1365,8 @@ test('notification replies require public badge evidence even when submission ve
       })
     ]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.equal(report.heldPublicActions.length, 2);
   assert.equal(report.counts.publicActionsVisible, 3);
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 1);
