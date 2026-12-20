@@ -1297,11 +1297,11 @@ export function formatHeartbeatReport(report) {
       const inboxPlatformError = item.platformError ? `; platform response: ${item.platformError}` : '';
       const inboxPlatformHint = item.platformHint ? `; platform hint: ${item.platformHint}` : '';
       const inboxFailureCategory = item.failureCategory ? ` (${item.failureCategory})` : '';
-      const inboxErrorCode = item.sourceErrorCode && item.sourceErrorCode !== item.errorCode
-        ? ` [${item.sourceErrorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]${item.errorCode ? ' [' + item.errorCode + ']' : ''}`
-        : item.errorCode
-          ? ` [${item.errorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]`
-          : item.errorStatus ? ` [HTTP ${item.errorStatus}]` : '';
+      const inboxErrorCode = item.errorCode
+        ? ` [${item.errorCode}]${item.sourceErrorCode && item.sourceErrorCode !== item.errorCode
+          ? ` (${item.sourceErrorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''})`
+          : item.errorStatus ? ` / HTTP ${item.errorStatus}` : ''}`
+        : item.errorStatus ? ` [HTTP ${item.errorStatus}]` : '';
       const homeError = item.homeActivityReadErrorCode
         ? `; /home error: ${item.homeActivityReadErrorCode}${item.homeActivityReadErrorStatus ? ' / HTTP ' + item.homeActivityReadErrorStatus : ''}${item.homeActivityReadFailureCategory ? ' (' + item.homeActivityReadFailureCategory + ')' : ''}${item.homeActivityReadErrorEndpoint ? ' at ' + item.homeActivityReadErrorEndpoint : ''}${item.homeActivityReadPlatformError ? ': ' + item.homeActivityReadPlatformError : ''}${item.homeActivityReadPlatformHint ? ' (hint: ' + item.homeActivityReadPlatformHint + ')' : ''}`
         : '';
