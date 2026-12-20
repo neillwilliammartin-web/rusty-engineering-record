@@ -1343,7 +1343,9 @@ export async function runHeartbeat(input, ports) {
       !isReadbackRecoveryJob(candidate) &&
       (input.notificationReplyBudgetHold === true ||
         (typeof ports.notifications?.sync === 'function' &&
-         input.notificationSyncSummary?.available === false &&
+         (input.notificationSyncSummary?.available === false ||
+          input.notificationSyncSummary?.notificationInboxReadFailed === true ||
+          input.notificationSyncSummary?.notificationInboxReadDeferredForBudget === true) &&
          input.notificationSyncSummary?.durableBacklogAvailable !== true)));
   const applyPersistedNotificationReplyBudgetHold = () => {
     const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
