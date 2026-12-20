@@ -320,6 +320,9 @@ function safeDiscussionSourceDetails(value) {
     ...(Number.isInteger(source?.errorStatus) ? { errorStatus: source.errorStatus } : {}),
     ...(typeof source?.failureCategory === 'string' && /^[a-z0-9_-]{1,48}$/iu.test(source.failureCategory)
       ? { failureCategory: source.failureCategory } : {}),
+    ...(typeof source?.endpoint === 'string' &&
+      /^\\/api\\/v1\\/[a-z0-9/_-]{1,120}$/iu.test(source.endpoint)
+      ? { endpoint: source.endpoint } : {}),
     ...(typeof source?.platformError === 'string' ? {
       platformError: source.platformError.replace(/Bearer\s+[^\s,;]+/giu, 'Bearer [redacted]').slice(0, 160)
     } : {}),
