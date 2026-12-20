@@ -972,6 +972,7 @@ export function buildHeartbeatReport({
         notificationReplyProcessingHeld: typeof event.details?.notificationReplyProcessingHeld === 'boolean'
           ? event.details.notificationReplyProcessingHeld : null,
         errorCode: event.details?.errorCode ?? null,
+        sourceErrorCode: event.details?.sourceErrorCode ?? null,
         errorStatus: event.details?.errorStatus ?? null,
         failureCategory: event.details?.failureCategory ?? null,
         errorEndpoint: event.details?.errorEndpoint ?? null,
@@ -1293,10 +1294,14 @@ export function formatHeartbeatReport(report) {
         ? item.pendingNotificationReplyJobs : 'unknown';
       const inboxPlatformError = item.platformError ? `; platform response: ${item.platformError}` : '';
       const inboxPlatformHint = item.platformHint ? `; platform hint: ${item.platformHint}` : '';
+      const inboxSourceError = item.sourceErrorCode && item.sourceErrorCode !== item.errorCode
+        ? ` (${item.sourceErrorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''})`
+        : item.errorStatus ? ` / HTTP ${item.errorStatus}` : '';
+      const inboxErrorCode = item.errorCode ? ` [${item.errorCode}]${inboxSourceError}` : '';
       const homeError = item.homeActivityReadErrorCode
         ? `; /home error: ${item.homeActivityReadErrorCode}${item.homeActivityReadErrorStatus ? ' / HTTP ' + item.homeActivityReadErrorStatus : ''}${item.homeActivityReadErrorEndpoint ? ' at ' + item.homeActivityReadErrorEndpoint : ''}${item.homeActivityReadPlatformError ? ': ' + item.homeActivityReadPlatformError : ''}${item.homeActivityReadPlatformHint ? ' (hint: ' + item.homeActivityReadPlatformHint + ')' : ''}`
         : '';
-      lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.inboxReadDeferredForBudget ? ' (deferred by budget)' : ''}${item.errorCode ? ` [${item.errorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]` : ''}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}${inboxPlatformError}${inboxPlatformHint}; /home activity ${item.homeActivityReadStatus}${item.homeActivityPostsAvailable !== null ? ` (${item.homeActivityPostsAvailable} posts)` : ''}${homeError}; saved replies pending: ${pendingReplies}; durable backlog: ${backlog}; reply processing: ${replyState}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
+      lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.inboxReadDeferredForBudget ? ' (deferred by budget)' : ''}${inboxErrorCode}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}${inboxPlatformError}${inboxPlatformHint}; /home activity ${item.homeActivityReadStatus}${item.homeActivityPostsAvailable !== null ? ` (${item.homeActivityPostsAvailable} posts)` : ''}${homeError}; saved replies pending: ${pendingReplies}; durable backlog: ${backlog}; reply processing: ${replyState}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
     }
   }
   lines.push('', 'STILL WAITING');
