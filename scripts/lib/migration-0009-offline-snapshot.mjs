@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 
 const SNAPSHOT_COLUMNS = [
   'record_type', 'event_record_id', 'heartbeat_id', 'error_code',
@@ -63,8 +64,12 @@ function sqlLiteral(value) {
  * Cloudflare or Wrangler capability.
  */
 export function buildMigration0009OfflineSnapshot(database, { exportedAt, fixtureId } = {}) {
-  if (!database || typeof database.prepare !== 'function') {
-    throw new TypeError('An already-open offline SQLite fixture is required.');
+  if (!(database instanceof DatabaseSync)) {
+    throw new TypeError('A Node in-memory SQLite fixture is required; adapters and remote databases are refused.');
+  }
+  const databaseList = database.prepare('PRAGMA database_list').all();
+  if (databaseList.some(entry => entry.file !== '')) {
+    throw new Error('Refusing snapshot: every attached SQLite database must be in-memory.');
   }
   if (typeof fixtureId !== 'string' || !fixtureId.startsWith('offline-fixture:')) {
     throw new Error('Refusing snapshot: fixtureId must begin with offline-fixture:.');
