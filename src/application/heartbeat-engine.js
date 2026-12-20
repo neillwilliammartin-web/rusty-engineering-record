@@ -795,8 +795,12 @@ async function finish(input, ports, now, status, details = {}) {
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...(Array.isArray(input.readbackRecoveries) && input.readbackRecoveries.length
       ? { readbackRecoveries: input.readbackRecoveries } : {}),
-    ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics
+    ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics &&
+        details.job?.kind === input.resourceBudgetDiagnostics.actionKind
       ? { resourceBudgetDiagnostics: input.resourceBudgetDiagnostics } : {}),
+    ...(input.resourceBudgetDiagnostics?.actionKind === 'notification-reply' &&
+        details.job?.kind !== 'notification-reply'
+      ? { notificationReplyBudgetHold: input.resourceBudgetDiagnostics } : {}),
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,

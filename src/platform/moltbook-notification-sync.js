@@ -917,6 +917,10 @@ export function createMoltbookNotificationSynchronizer({
         staleCommentPageStatesCleared: 0,
         notificationPagesRead,
         notificationPagesRemaining,
+        notificationPageCursorAtStartPresent: typeof pageCursorAtStart === 'string' && pageCursorAtStart.length > 0,
+        notificationPageCursorPersisted: null,
+        notificationPageCursorAdvanced: false,
+        notificationPageCursorHasMore: notificationPagesRemaining,
         notificationInboxReadFailed,
         notificationInboxReadDeferredForBudget,
         notificationInboxRecoveryRetries,
@@ -2104,8 +2108,12 @@ export function createMoltbookNotificationSynchronizer({
               scanCursor: null
             });
             if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
+            summary.notificationPageCursorPersisted = true;
+            summary.notificationPageCursorAdvanced = checkpointPageCursor !== pageCursorAtStart;
+            summary.notificationPageCursorHasMore = checkpointPageCursor !== null;
           } catch (error) {
             if (isD1DailyRowReadLimitError(error)) throw error;
+            summary.notificationPageCursorPersisted = false;
             summary.postsRemainingInPage = true;
             summary.pendingWork.push('The notification page and post cursors could not be saved together; the previous checkpoint remains authoritative.');
             summary.warnings.push('The notification continuation checkpoint could not be committed atomically.');
@@ -2116,10 +2124,15 @@ export function createMoltbookNotificationSynchronizer({
           let pageCursorPersisted = true;
           if (typeof repository.setNotificationPageCursor === 'function') {
             try {
-              await repository.setNotificationPageCursor(checkpointPageCursor);
+              const saved = await repository.setNotificationPageCursor(checkpointPageCursor);
+              if (saved === false) throw new Error('notification-page-cursor-not-confirmed');
+              summary.notificationPageCursorPersisted = true;
+              summary.notificationPageCursorAdvanced = checkpointPageCursor !== pageCursorAtStart;
+              summary.notificationPageCursorHasMore = checkpointPageCursor !== null;
             } catch (error) {
               if (isD1DailyRowReadLimitError(error)) throw error;
               pageCursorPersisted = false;
+              summary.notificationPageCursorPersisted = false;
               summary.postsRemainingInPage = true;
               summary.pendingWork.push('The notification page cursor could not be saved; the current page and post cursor are retained for the next wake.');
               summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
@@ -2141,6 +2154,7 @@ export function createMoltbookNotificationSynchronizer({
       // exact saved inbox cursor for the next successful page read.
       summary.durableBacklogAvailable = notificationInboxReadFailed &&
         pendingNotificationRecords.length > 0;
+      summary.pendingWorkCount = Array.isArray(summary.pendingWork) ? summary.pendingWork.length : 0;
       return summary;
     }
   });

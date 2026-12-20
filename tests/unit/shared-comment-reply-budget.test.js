@@ -7,15 +7,19 @@ test('shared daily count adds joined discussions to ordinary comments and notifi
     async getBudgetSnapshot(bucket, now) {
       assert.equal(bucket, 'commentReplyAttempts');
       assert.equal(now, '2026-12-14T17:15:00.000Z');
-      return { committed: 1 };
+      return { committed: 1, used: 1, pending: 0, uncertain: 0 };
     },
     async getCommunityActionBudgetSnapshot() {
-      return { buckets: { ordinary_comment: { committed: 30 } } };
+      return { buckets: { ordinary_comment: {
+        committed: 30, used: 27, pending: 2, uncertain: 1
+      } } };
     }
   };
   const result = await getSharedCommentReplyBudget(storage, '2026-12-14T17:15:00.000Z');
   assert.deepEqual(result, {
     ok: true, committed: 31, sharedCommitted: 1, joinedCommitted: 30,
+    sharedUsed: 1, sharedPending: 0, sharedUncertain: 0,
+    joinedUsed: 27, joinedPending: 2, joinedUncertain: 1,
     limit: 55, remaining: 24, parentStatus: null, parentReason: null, parentRetryAt: null
   });
 });

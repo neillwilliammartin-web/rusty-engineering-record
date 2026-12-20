@@ -397,8 +397,15 @@ export function createRustyWorkerRuntime(env, {
   const researchThreadReadSources = createMoltbookResearchSources({
     client: researchThreadReadClient, interests: researchInterests
   });
+  const researchOptionalSources = createMoltbookResearchSources({
+    client: researchReadClient, interests: researchInterests
+  });
   const researchSources = {
-    ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
+    ...researchOptionalSources,
+    // Rechecking an already-joined conversation is optional follow-up work.
+    // Keep it on the optional pool so it cannot consume one of Profile B's
+    // three protected fresh-thread reads.
+    getJoinedConversationThread: researchOptionalSources.getDiscussionThread,
     // Discovery, fresh thread reads and optional RSS/follow research each have
     // separate capacity. Optional work cannot consume the queued discussion's
     // thread-read allowance.

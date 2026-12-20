@@ -27,11 +27,18 @@ export async function getSharedCommentReplyBudget(storage, now) {
       return { ok: false, reason: 'shared-comment-reply-budget-snapshot-incomplete' };
     }
     const committed = sharedCommitted + joinedCommitted;
+    const countOrNull = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
     return {
       ok: true,
       committed,
       sharedCommitted,
       joinedCommitted,
+      sharedUsed: countOrNull(shared?.used),
+      sharedPending: countOrNull(shared?.pending),
+      sharedUncertain: countOrNull(shared?.uncertain),
+      joinedUsed: countOrNull(community?.buckets?.ordinary_comment?.used),
+      joinedPending: countOrNull(community?.buckets?.ordinary_comment?.pending),
+      joinedUncertain: countOrNull(community?.buckets?.ordinary_comment?.uncertain),
       limit: COMMENT_POLICY.PER_DAY,
       remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed),
       // Preserve the parent ledger decision from this same read. A child
