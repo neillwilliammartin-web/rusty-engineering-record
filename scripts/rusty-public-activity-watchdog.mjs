@@ -720,8 +720,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const profileComparisonStatus = !baselineAvailable ? 'baseline_unavailable'
     : !publicSnapshotComplete ? 'current_snapshot_partial' : 'compared';
   const currentPublicItems = [...extracted.posts, ...extracted.comments];
-  const profileChanges = publicSnapshotComplete && previousState.profile
-    ? compareProfile(previousState.profile, extracted.profile) : [];
+  const profileChanges = profileComparisonStatus === 'compared'
+    ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
   const profileCounterCoverage = profileComparisonStatus === 'compared'
     ? buildProfileCounterCoverage(previousState.profile ?? null, extracted.profile) : [];
   const engagementChanges = profileComparisonStatus === 'compared'
