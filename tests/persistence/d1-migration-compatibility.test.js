@@ -89,6 +89,16 @@ test('error classification migration annotates historical faults without changin
     type: 'public-action-held', description: 'Held pending readback.',
     details: { reason: 'public-readback-unavailable' }
   }));
+  insert.run('old-profile-section-missing', JSON.stringify({
+    id: 'old-profile-section-missing', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:04.000Z',
+    type: 'profile-check-unavailable', description: 'Profile posts section missing.',
+    details: { reason: 'rendered-profile-posts-tab-missing' }
+  }));
+  insert.run('old-profile-identity-mismatch', JSON.stringify({
+    id: 'old-profile-identity-mismatch', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:05.000Z',
+    type: 'profile-check-unavailable', description: 'Profile identity mismatch.',
+    details: { reason: 'rendered-profile-identity-mismatch' }
+  }));
 
   const migration = readFileSync(new URL('../../migrations/0006_error_event_classifications.sql', import.meta.url), 'utf8');
   database.exec(migration);
@@ -121,6 +131,19 @@ test('error classification migration annotates historical faults without changin
   ).get();
   assert.equal(profileClassification.error_code, 'RST-PUB-002');
   assert.match(profileClassification.error_description, /verify the public profile/);
+  assert.equal(profileClassification.error_category, 'public-readback');
+
+  const missingSectionClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-profile-section-missing'"
+  ).get();
+  assert.equal(missingSectionClassification.error_code, 'RST-PUB-003');
+  assert.equal(missingSectionClassification.error_category, 'public-readback');
+
+  const identityMismatchClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-profile-identity-mismatch'"
+  ).get();
+  assert.equal(identityMismatchClassification.error_code, 'RST-CFG-003');
+  assert.equal(identityMismatchClassification.error_category, 'configuration');
 
   const heldClassification = database.prepare(
     "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-safe-hold'"
