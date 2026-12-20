@@ -354,6 +354,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           status: 'exhausted', committed: sharedBudget.committed,
           sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
           joinedDiscussionCommitted: sharedBudget.joinedCommitted ?? null,
+          sharedLedgerUsed: sharedBudget.sharedUsed,
+          sharedLedgerPending: sharedBudget.sharedPending,
+          sharedLedgerUncertain: sharedBudget.sharedUncertain,
+          joinedDiscussionUsed: sharedBudget.joinedUsed,
+          joinedDiscussionPending: sharedBudget.joinedPending,
+          joinedDiscussionUncertain: sharedBudget.joinedUncertain,
           dailyLimit: sharedBudget.limit, remaining: sharedBudget.remaining
         },
         publicWrites: 0, ordinaryCommentsSent: 0 };
