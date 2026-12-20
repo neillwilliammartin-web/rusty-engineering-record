@@ -1235,6 +1235,7 @@ export async function runHeartbeat(input, ports) {
             wakeSlot: input.wakeSlot ?? null,
             reason: notificationSync.reason ?? 'unknown',
             available: false,
+            notificationInboxReadFailed: notificationSync.notificationInboxReadFailed === true,
             errorCode: notificationSync.errorCode ?? null,
             errorMessage: notificationSync.errorMessage ?? null,
             errorStatus: notificationSync.errorStatus ?? null,
