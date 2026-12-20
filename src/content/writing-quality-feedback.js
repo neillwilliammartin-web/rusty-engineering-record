@@ -21,6 +21,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
   'editorial-wit-and-edge-below-minimum': 'Add a scorer-recognised edge cue: explicit contrast (but/however/instead/otherwise), a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone does not count; never force a gag on serious topics.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
+  'editorial-question-alignment-below-minimum': 'If you ask a question, make it a direct follow-up to a concrete point in the exact discussion; do not tack on a generic engagement question or ask what the thread has already answered.',
   'editorial-score-below-threshold': 'Meet the 7/10 acceptance floor and improve weak categories where useful; do not pad or hold a sound contribution for polish alone.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
