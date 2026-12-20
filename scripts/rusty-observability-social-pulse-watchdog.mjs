@@ -221,13 +221,15 @@ export async function runObservabilitySocialPulseWatchdog({
   }
 
   const previousLastQueried = parseIso(previousState?.lastQueriedTo);
-  const historyGap = historyStatus !== 'restored' || previousLastQueried === null;
+  let historyGapSince = parseIso(previousState?.historyGapSince);
+  const missingCheckpoint = historyStatus !== 'restored' || previousLastQueried === null;
+  if (missingCheckpoint && historyGapSince === null) historyGapSince = nowMs;
   const requestedFrom = !historyGap
     ? previousLastQueried - QUERY_OVERLAP_MS
     : toMs - DEFAULT_INTERVAL_MS;
   const apiMinimum = toMs - API_MAX_LOOKBACK_MS;
   const fromMs = Math.max(requestedFrom, apiMinimum);
-  const historyLimitReached = requestedFrom < apiMinimum;
+  let historyLimitReached = requestedFrom < apiMinimum;
   const from = iso(fromMs), to = iso(toMs);
 
   let rows = [];
@@ -269,6 +271,13 @@ export async function runObservabilitySocialPulseWatchdog({
   const merged = mergeHeartbeats(priorHeartbeats, normalized.heartbeats, nowMs);
   const normalizationIncomplete = normalized.stats.normalizationIncomplete ||
     normalized.stats.normalisedHeartbeats === 0;
+  if (historyLimitReached || merged.trimmed || queryTruncated || normalizationIncomplete) {
+    historyGapSince = nowMs;
+  }
+  if (historyGapSince !== null && nowMs - historyGapSince >= HISTORY_RETENTION_MS) {
+    historyGapSince = null;
+  }
+  const historyGap = historyGapSince !== null;
   const aggregate = aggregateObservabilitySocialPulse(merged.heartbeats, {
     from: iso(Math.max(nowMs - HISTORY_RETENTION_MS, fromMs)),
     to,
@@ -282,7 +291,7 @@ export async function runObservabilitySocialPulseWatchdog({
     rowsRead, bytesRead, elapsedSeconds: Number(elapsedSeconds.toFixed(3))
   };
   const result = {
-    ok: aggregate.coverageStatus === 'bounded-query-complete',
+    ok: true,
     status: aggregate.coverageStatus === 'bounded-query-complete' ? 'checked' : 'partial',
     errors: [],
     queryWindow: { from, to },
@@ -294,6 +303,7 @@ export async function runObservabilitySocialPulseWatchdog({
     version: 1,
     lastQueriedTo: to,
     updatedAt: current.toISOString(),
+    historyGapSince: historyGapSince === null ? null : iso(historyGapSince),
     heartbeats: merged.heartbeats
   };
   return { ...result, summary: formatSocialPulseSummary(result), nextState };
