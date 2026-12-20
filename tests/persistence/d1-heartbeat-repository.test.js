@@ -744,7 +744,9 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   assert.equal(snapshots.commentReplyAttempts.used, 27);
   assert.equal(snapshots.ordinaryComments.used, 27);
   assert.equal(snapshots.notificationReplies.used, 0);
-  await assert.rejects(repository.settleUsage(a.reservation.id, 27), /not open/);
+  const repeated = await repository.settleUsage(a.reservation.id, 27);
+  assert.equal(repeated.status, 'settled', 'repeating the same confirmed readback is idempotent');
+  await assert.rejects(repository.settleUsage(a.reservation.id, 26), /different actual/);
 });
 
 test('community writing pool accounts for same-day reservations created before the pool existed', async () => {
