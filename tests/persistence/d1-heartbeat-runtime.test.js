@@ -42,9 +42,9 @@ function limits() {
   return createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    commentReplyAttempts: { dailyLimit: 55 }
   });
 }
 
@@ -2391,9 +2391,9 @@ test('an exhausted shared AI pool holds AI-dependent work without switching off 
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
-    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -2478,9 +2478,9 @@ test('an exhausted verification budget holds verification-dependent work without
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
-    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -2904,10 +2904,10 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   assert.equal(result.heartbeatReport.status, 'completed');
   const report = await runtime.repository.getHeartbeatReport('heartbeat-report-joined-discussion-use');
   assert.equal(report.dailyActivity.joinedDiscussionComments.used, 1);
-  assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 45);
-  assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 44);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 55);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 54);
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 1);
-  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 45);
+  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
 });
 
 
