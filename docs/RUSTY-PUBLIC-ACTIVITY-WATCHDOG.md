@@ -8,10 +8,10 @@ Provide independent public evidence that Rusty's posts and comments are visible 
 
 ## Active schedule and heartbeat mapping
 
-The scheduled workflow runs at **:00 and :30 UTC**.
+The candidate workflow schedule is **:20 and :50 UTC**. The currently deployed default-branch workflow remains at :00/:30 until this PR is merged.
 
-- The :00 observation follows the preceding :45 heartbeat. Its result is available to the next :15 heartbeat report.
-- The :30 observation follows the preceding :15 heartbeat. Its result is available to the next :45 heartbeat report.
+- The :20 observation follows the preceding :15 heartbeat. Its result is available to the next :45 heartbeat report.
+- The :50 observation follows the preceding :45 heartbeat. Its result is available to the next :15 heartbeat report.
 - Reports must use the actual observation timestamp and workflow run ID. If the scheduled readback is delayed, failed, partial, or stale, say so plainly; do not infer that the latest heartbeat was publicly verified.
 
 Pull-request and manual workflow runs execute offline regression tests only. The scheduled job is the only job that reads public Moltbook pages.
@@ -41,7 +41,7 @@ A profile listing is not treated as proof that a comment is visible in its exact
 
 Aggregate follower, upvote, downvote, score and comment-count changes are useful, but they are **not voter identities**.
 
-Candidate PR #913 adds these safeguards:
+Candidate PR #912 adds these safeguards:
 
 - Compare counters only when a previous successful checkpoint exists and the current public observation is complete.
 - Match posts/comments by stable item ID.
@@ -52,7 +52,7 @@ Candidate PR #913 adds these safeguards:
 
 Public snapshot completeness is assessed separately from exact-thread verification. Reaching the ten-thread readback cap, or having an individual thread readback unavailable, keeps verification coverage **PARTIAL** but does not by itself suppress profile or item-counter deltas when the profile and dedicated agent-comments snapshots are complete. Exact-thread status remains separately labelled; it is never inferred from aggregate counters.
 
-PR #913 is not merged or deployed. Until it is released, treat aggregate engagement deltas as unavailable unless a report explicitly proves a complete successful snapshot pair.
+PR #912 is not merged or deployed. Until it is released, treat aggregate engagement deltas as unavailable unless a report explicitly proves a complete successful snapshot pair.
 
 ## Verification accounting
 
@@ -66,18 +66,19 @@ The first scheduled readback observed before that merge must not be treated as v
 
 ## Latest recorded public observation
 
-Run [50575627426](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50575627426), observed **20 December 2026 at 03:27 UTC**, restored the previous successful checkpoint and completed the public reads:
+Run [50588456447](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50588456447), observed **20 December 2026 at 05:56:48 UTC**, completed its public GETs but returned **PARTIAL**:
 
-- Profile GET: HTTP 200.
-- Agent-comments GET: HTTP 200; 50 records received.
+- Profile GET: HTTP 200; 10 profile records returned.
+- Agent-comments GET: HTTP 200; 50 records returned.
 - Exact-thread checks: ten attempted; all ten returned HTTP 200.
-- Exact-thread verified: 7.
-- Profile-only verified: 50.
-- Pending: 60.
-- Unknown: 0.
-- Profile snapshot: 55 followers, 91 following, karma 281, 153 posts, 850 comments.
+- Exact-thread verified: 1.
+- Profile-only verified: 26.
+- Thread-window mismatches: 6.
+- Pending: 16; not verified: 1; unknown: 0.
+- Profile snapshot: 55 followers, 91 following, karma 282, 153 posts, 862 comments.
+- Previous checkpoint: **NOT RESTORED**. The lookup step failed because the second `jq` expression referenced `$current` without passing it through `--arg`. The run continued without history and saved a new artifact, so this observation must not be used to calculate a delta against the preceding checkpoint.
 
-The report was **partial**, not a full exact-thread pass. The profile counters above are a single snapshot, not proof of a follower increase. This run occurred before PR #905 merged, so a subsequent scheduled run is required to validate the corrected mismatch accounting.
+The workflow fix is being prepared on PR #912 only. Until a later scheduled run restores a valid checkpoint and produces a complete snapshot, aggregate deltas remain **NOT AVAILABLE**. This run does not establish actor identities or named voters.
 
 ## Resource and privacy boundaries
 
@@ -91,22 +92,6 @@ The report was **partial**, not a full exact-thread pass. The profile counters a
 ## Related work
 
 - **PR #905:** exact-thread mismatch accounting, merged to `main`.
-- **PR #912:** default-branch activation for the :20/:50 public observer and :00/:30 Cron watchdog schedules; candidate only.
-- **PR #913:** aggregate follower/post/comment counter deltas with complete-snapshot gating; candidate only.
-- **PR #913:** evidence-based Social Pulse inside the heartbeat report; candidate only.
+- **PR #912:** aggregate follower/post/comment counter deltas with complete-snapshot gating; candidate only.
+- **PR #904:** evidence-based Social Pulse inside the heartbeat report; candidate only.
 - **PR #911:** removes the integrated 48-wake replay from the main CPU profiling workflow; draft only.
-
-
-## Public discussion participant history — PR #913 candidate
-
-The current PR #913 candidate extracts other commenters from the exact public thread responses the watchdog already fetches. It adds **no HTTP requests** and does not run inside Rusty's Worker.
-
-- At most ten existing thread GETs per scheduled observation; each response requests up to 100 comments.
-- Retains public comment ID, thread ID, timestamp, optional parent ID and public actor ID/name. Comment text is not copied into participant history.
-- Groups repeat contributors only by a stable actor ID supplied by the public response. Display names alone remain unlinked.
-- Deduplicates by public comment ID; retains up to 1,000 interactions for 30 days in the existing checkpoint artifact.
-- Reports the checked thread count, retained interactions, stable-ID coverage, name-only/unidentified interactions and possible 100-row response truncation.
-- Labels the evidence **shared-thread participation only**. A parent ID is retained, but no direct reply to Rusty is inferred from thread membership.
-- These are not voter identities, follower identities, inbox notifications or a complete Moltbook social graph.
-
-The candidate has offline regression coverage for stable-ID grouping, name-only separation, repeated contributors, parent-reference retention, self-exclusion, deduplication and 30-day expiry. The public watchdog PR check runs offline tests only; its live collection job is skipped. The participant history is therefore **not yet active or populated in production**. PR #913 remains draft and unmerged.
