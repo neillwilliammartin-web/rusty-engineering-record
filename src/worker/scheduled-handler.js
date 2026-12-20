@@ -427,16 +427,21 @@ function summariseScheduledStep(step, index) {
         ? report.socialPulse.unclassifiedNotificationTypes.slice(0, 10).map(safeStepReasonCode).filter(Boolean) : [],
       recentInteractions: Array.isArray(report.socialPulse.events)
         ? report.socialPulse.events.slice(0, 5).map(item => ({
+          eventId: typeof item.eventId === 'string' ? item.eventId.slice(0, 200) : null,
+          notificationId: typeof item.notificationId === 'string' ? item.notificationId.slice(0, 160) : null,
           type: safeStepReasonCode(item.type),
           actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
           actorId: item.actorId === null || item.actorId === undefined ? null : String(item.actorId).slice(0, 160),
           receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
           postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
           commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          parentCommentId: typeof item.parentCommentId === 'string' ? item.parentCommentId.slice(0, 120) : null,
           replyStatus: typeof item.replyStatus === 'string' ? item.replyStatus.slice(0, 160) : null,
           contentPreview: typeof item.content === 'string'
-            ? item.content.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]')
-              .replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]').slice(0, 500) : null,
+            ? item.content
+              .replace(/\\bBearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]')
+              .replace(/\\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|secret)\\s*[:=]\\s*[^\\s,;]+/giu, '[redacted]')
+              .replace(/\\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]').slice(0, 500) : null,
           contentTruncated: typeof item.content === 'string' && item.content.length > 500
         })) : [],
       recentInteractionsOmitted: Math.max(0, (report.socialPulse.events?.length ?? 0) - 5)
