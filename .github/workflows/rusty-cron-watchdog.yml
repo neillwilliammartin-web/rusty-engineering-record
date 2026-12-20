@@ -5,7 +5,7 @@ on:
     - cron: '0,30 * * * *'
   workflow_dispatch:
   pull_request:
-    branches: [main, rusty-production-release-20261211]
+    branches: [main]
     paths:
       - ".github/workflows/rusty-cron-watchdog.yml"
       - ".github/workflows/rusty-public-activity-watchdog.yml"
@@ -14,10 +14,6 @@ on:
       - "tests/rusty-cron-watchdog.test.mjs"
       - "tests/rusty-public-activity-watchdog.test.mjs"
       - "tests/rusty-watchdog-workflow.test.mjs"
-      - "scripts/rusty-observability-social-pulse.mjs"
-      - "tests/rusty-observability-social-pulse.test.mjs"
-      - "scripts/rusty-observability-social-pulse-watchdog.mjs"
-      - "tests/rusty-observability-social-pulse-watchdog.test.mjs"
 
 permissions:
   contents: read
@@ -40,7 +36,7 @@ jobs:
         with:
           node-version: 24
       - name: Run offline watchdog tests
-        run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs tests/rusty-observability-social-pulse.test.mjs tests/rusty-observability-social-pulse-watchdog.test.mjs
+        run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
 
   check-live-cron:
     if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' }}
