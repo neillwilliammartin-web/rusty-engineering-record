@@ -336,7 +336,7 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
       description: 'Rusty saved a new public notification.',
       details: {
         notificationId: 'notification-1', category: 'reply-to-rusty-post',
-        eventType: 'comment', authorName: 'MatesRates',
+        eventType: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
         receivedAt: '2026-12-20T09:14:30.000Z',
         postId: 'post-1', commentId: 'comment-1',
         content: 'What do you reckon, Rusty?'
@@ -348,7 +348,7 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
       description: 'Rusty saved another public notification from the same account.',
       details: {
         notificationId: 'notification-2', category: 'reply-in-rusty-post-thread',
-        eventType: 'comment', authorName: 'MatesRates',
+        eventType: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
         receivedAt: '2026-12-20T09:14:55.000Z',
         postId: 'post-1', commentId: 'comment-2',
         content: 'One more thing, Rusty.'
@@ -366,7 +366,7 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
       description: 'A new follower was read and recorded.',
       details: {
         notificationId: 'notification-follow-1', category: 'follow',
-        eventType: 'follow', authorName: 'NewAgent',
+        eventType: 'follow', authorName: 'NewAgent', actorId: 'agent-new-agent',
         receivedAt: '2026-12-20T09:14:00.000Z'
       }
     })
@@ -389,14 +389,19 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
   assert.equal(report.socialPulse.events[1].replyStatus, 'No confirmed reply recorded in this heartbeat.');
   assert.equal(report.socialPulse.events[2].type, 'new follower');
   assert.equal(report.socialPulse.events[2].authorName, 'NewAgent');
-  assert.deepEqual(report.socialPulse.repeatActorsThisHeartbeat, [{ actorName: 'MatesRates', interactions: 2 }]);
-  assert.deepEqual(report.socialPulse.newFollowers, [{ actorName: 'NewAgent', at: '2026-12-20T09:14:00.000Z', notificationId: 'notification-follow-1' }]);
+  assert.deepEqual(report.socialPulse.repeatActorsThisHeartbeat, [{
+    actorName: 'MatesRates', actorId: 'agent-matesrates', interactions: 2
+  }]);
+  assert.deepEqual(report.socialPulse.newFollowers, [{
+    actorName: 'NewAgent', actorId: 'agent-new-agent', identityVerified: true,
+    at: '2026-12-20T09:14:00.000Z', notificationId: 'notification-follow-1'
+  }]);
   assert.match(report.plainEnglish, /SOCIAL PULSE/u);
   assert.match(report.plainEnglish, /What do you reckon, Rusty\?/u);
   assert.match(report.plainEnglish, /Reply confirmed visible on Moltbook/u);
   assert.match(report.plainEnglish, /new follower from @NewAgent/u);
   assert.match(report.plainEnglish, /voter identities are not supplied/u);
-  assert.match(report.plainEnglish, /Repeat interactions in this heartbeat: @MatesRates \(2\)/u);
+  assert.match(report.plainEnglish, /Repeat interactions from the same verified account.*@MatesRates \[account ID agent-matesrates\] \(2\)/u);
   assert.match(report.plainEnglish, /cross-heartbeat relationship history is not yet available/u);
 });
 
@@ -1462,4 +1467,55 @@ test('latest heartbeat report returns null when no saved report exists', async (
     }
   });
   assert.equal(result, null);
+});
+
+
+test('display-name repeats without a stable account ID are not reported as repeat people', () => {
+  const heartbeatId = 'hb-social-display-only';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed',
+    events: [
+      createHeartbeatEvent({
+        id: 'display-only-one', heartbeatId, at: '2026-12-20T09:15:01.000Z',
+        type: 'notification-seen', description: 'A public comment arrived.',
+        details: { notificationId: 'display-only-1', authorName: 'SameName' }
+      }),
+      createHeartbeatEvent({
+        id: 'display-only-two', heartbeatId, at: '2026-12-20T09:15:02.000Z',
+        type: 'notification-seen', description: 'Another public comment arrived.',
+        details: { notificationId: 'display-only-2', authorName: 'SameName' }
+      })
+    ]
+  });
+  assert.equal(report.socialPulse.repeatActorsThisHeartbeat.length, 0);
+  assert.deepEqual(report.socialPulse.repeatDisplayNamesUnverified, [{ actorName: 'SameName', interactions: 2 }]);
+  assert.match(report.plainEnglish, /Repeated display names without a stable account ID/u);
+});
+
+test('Social Pulse shows saved pending counts and raw unclassified notification types', () => {
+  const heartbeatId = 'hb-social-pending-counts';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'social-pending-counts', heartbeatId, at: '2026-12-20T09:15:00.000Z',
+      type: 'notification-inbox-checked', description: 'The public inbox was checked.',
+      details: {
+        available: true,
+        pendingNotificationRecordsLoaded: 3,
+        unclassifiedNotificationsHeld: 2,
+        unclassifiedNotificationTypes: ['upvote', 'reaction_unknown']
+      }
+    })]
+  });
+  assert.equal(report.socialPulse.pendingCount, 3);
+  assert.equal(report.socialPulse.unclassifiedNotificationsHeld, 2);
+  assert.deepEqual(report.socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
+  assert.match(report.plainEnglish, /Saved pending notifications: 3/u);
+  assert.match(report.plainEnglish, /raw types: upvote, reaction_unknown/u);
 });
