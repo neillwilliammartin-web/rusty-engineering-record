@@ -250,7 +250,7 @@ test('unavailable checkpoint creates RST-PUB-005 and marks the report partial', 
 });
 
 test('report adds profile changes, retained daily totals and a precise coverage window', async () => {
-  const report = await runPublicWatchdog({ now: new Date(NOW),
+  const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'restored',
     previousState: { checkedAt: '2026-12-17T23:45:00.000Z', profile: { name: 'rustybollocks', karma: 20 }, items: [] },
     fetchImpl: async () => response(FIXTURE) });
   assert.equal(report.coverage.windowStart, '2026-12-17T23:45:00.000Z');
@@ -368,3 +368,91 @@ test('bounded public thread readbacks rotate fairly instead of repeating the new
   }
 });
 
+
+
+test('aggregate follower, post and comment engagement deltas require two complete successful snapshots', async () => {
+  const currentComment = {
+    ...FIXTURE.recentComments[0],
+    upvotes: 2, downvotes: 0, score: 2, comment_count: 0
+  };
+  const currentProfile = {
+    ...FIXTURE,
+    agent: { ...FIXTURE.agent, follower_count: 56 },
+    recentPosts: [{
+      ...FIXTURE.recentPosts[0], upvotes: 5, downvotes: 1, score: 4, comment_count: 4
+    }],
+    recentComments: [currentComment]
+  };
+  const previousState = {
+    checkedAt: '2026-12-17T23:45:00.000Z',
+    profile: { name: 'rustybollocks', followers: 55, karma: 20 },
+    items: [
+      { id: 'post-1', type: 'post', metadata: { upvotes: 3, downvotes: 0, score: 3, commentCount: 2 } },
+      { id: 'comment-1', type: 'comment', metadata: { upvotes: 1, downvotes: 0, score: 1, commentCount: 0 } }
+    ]
+  };
+  const fetchImpl = async url => {
+    if (url === PROFILE_ENDPOINT) return response(currentProfile);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [currentComment] });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({
+      success: true, comments: [{ ...currentComment, verification_status: 'verified' }]
+    });
+    throw new Error('Unexpected URL ' + url);
+  };
+  const report = await runPublicWatchdog({
+    now: new Date(NOW), previousState, historyStatus: 'restored', fetchImpl
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.profileComparisonStatus, 'compared');
+  assert.ok(report.profileChanges.some(change =>
+    change.field === 'followers' && change.previous === 55 && change.current === 56 && change.delta === 1));
+  assert.ok(report.engagementChanges.some(change =>
+    change.itemType === 'post' && change.metric === 'upvotes' && change.previous === 3 && change.current === 5 && change.delta === 2));
+  assert.ok(report.engagementChanges.some(change =>
+    change.itemType === 'comment' && change.metric === 'upvotes' && change.previous === 1 && change.current === 2 && change.delta === 1));
+  const summary = formatSummary(report);
+  assert.match(summary, /followers: 55 → 56 \(\+1\)/u);
+  assert.match(summary, /upvotes: 3 → 5 \(\+2\)/u);
+  assert.match(summary, /not voter identities/u);
+});
+
+test('partial current public observations never produce aggregate deltas', async () => {
+  const previousState = {
+    checkedAt: '2026-12-17T23:45:00.000Z',
+    profile: { name: 'rustybollocks', followers: 55, karma: 20 },
+    items: [{ id: 'post-1', type: 'post', metadata: { upvotes: 3, downvotes: 0, score: 3, commentCount: 2 } }]
+  };
+  const currentProfile = { ...FIXTURE, agent: { ...FIXTURE.agent, follower_count: 56 } };
+  const report = await runPublicWatchdog({
+    now: new Date(NOW), previousState, historyStatus: 'restored',
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(currentProfile);
+      if (url === COMMENTS_ENDPOINT) return response({}, 503);
+      throw new Error('A thread request must not follow unavailable comments.');
+    }
+  });
+  assert.equal(report.ok, false);
+  assert.equal(report.profileComparisonStatus, 'current_snapshot_partial');
+  assert.deepEqual(report.profileChanges, []);
+  assert.deepEqual(report.engagementChanges, []);
+  assert.match(formatSummary(report), /current public observation was partial/u);
+});
+
+test('a first successful public snapshot establishes a baseline but reports no deltas', async () => {
+  const report = await runPublicWatchdog({
+    now: new Date(NOW), historyStatus: 'first-run',
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: FIXTURE.recentComments });
+      if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({
+        success: true, comments: [{ ...FIXTURE.recentComments[0], verification_status: 'verified' }]
+      });
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.profileComparisonStatus, 'baseline_unavailable');
+  assert.deepEqual(report.profileChanges, []);
+  assert.deepEqual(report.engagementChanges, []);
+  assert.match(formatSummary(report), /no previous successful public snapshot/u);
+});
