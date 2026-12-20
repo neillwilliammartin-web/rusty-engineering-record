@@ -62,7 +62,7 @@ jobs:
           fi
           previous_runs="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current and .status == "completed" and .conclusion == "success") | .databaseId]' <<< "$runs_json")"
           if [ "$(jq 'length' <<< "$previous_runs")" -eq 0 ]; then
-            any_previous="$(jq '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)] | length' <<< "$runs_json")"
+            any_previous="$(jq --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)] | length' <<< "$runs_json")"
             if [ "$any_previous" -eq 0 ]; then
               echo "run_status=first-run" >> "$GITHUB_OUTPUT"
             else
