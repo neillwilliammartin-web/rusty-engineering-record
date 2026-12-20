@@ -5,7 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createHeartbeatEvent,
-  GENUINE_ERROR_EVENT_TYPES
+  GENUINE_ERROR_EVENT_TYPES,
+  CONDITIONAL_ERROR_EVENT_TYPES
 } from '../../src/application/heartbeat-reporting.js';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -30,9 +31,9 @@ test('every literal genuine-error event emitter is inventoried and classified', 
       if (!/\btype\s*:/u.test(line)) continue;
       for (const match of line.matchAll(/['"]([a-z][a-z0-9-]+)['"]/giu)) {
         const eventType = match[1];
-        if (!/(?:error|failed)/iu.test(eventType)) continue;
+        if (!/(?:error|failed)/iu.test(eventType) && !CONDITIONAL_ERROR_EVENT_TYPES.includes(eventType)) continue;
         assert.ok(
-          GENUINE_ERROR_EVENT_TYPES.includes(eventType),
+          [...GENUINE_ERROR_EVENT_TYPES, ...CONDITIONAL_ERROR_EVENT_TYPES].includes(eventType),
           `Unregistered genuine-error emitter ${eventType} in ${path}`
         );
         emittedTypes.add(eventType);
@@ -42,7 +43,7 @@ test('every literal genuine-error event emitter is inventoried and classified', 
 
   assert.deepEqual(
     [...emittedTypes].sort(),
-    ['error-detected', 'research-profile-failed', 'worker-step-failed']
+    ['error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'research-profile-failed', 'worker-step-failed', 'worker-step-finished']
   );
 
   for (const [index, type] of [...emittedTypes].sort().entries()) {
@@ -59,5 +60,42 @@ test('every literal genuine-error event emitter is inventoried and classified', 
     assert.ok(event.details.errorCategory.trim().length > 0, type);
     assert.ok(event.details.affectedTask.trim().length > 0, type);
     assert.ok(event.details.nextStep.trim().length > 0, type);
+  }
+
+  const conditionalCases = [
+    ['notification-inbox-unavailable', { errorCode: 'CONNECTION_FAILED' }, 'RST-NET-002'],
+    ['profile-check-unavailable', { errorCode: 'CONNECTION_FAILED' }, 'RST-PUB-002'],
+    ['research-profile-execution', { status: 'failed', completed: false }, 'RST-RUN-004'],
+    ['worker-step-finished', { reason: 'ai-post-ai-provider-error' }, 'RST-AI-001'],
+    ['public-action-held', { reason: 'verification-answer-rejected' }, 'RST-VER-001']
+  ];
+  for (const [index, [type, details, expectedCode]] of conditionalCases.entries()) {
+    const event = createHeartbeatEvent({
+      id: 'conditional-emitter-' + index,
+      heartbeatId: 'hb-emitter-contract',
+      at: '2026-12-20T04:00:00.000Z',
+      type,
+      description: 'A conditionally genuine failure occurred.',
+      details
+    });
+    assert.equal(event.details.errorCode, expectedCode, type);
+    assert.ok(event.details.errorDescription.trim().length > 0, type);
+  }
+
+  for (const [index, type] of CONDITIONAL_ERROR_EVENT_TYPES.entries()) {
+    const normalDetails = type === 'research-profile-execution'
+      ? { status: 'completed', completed: true }
+      : type === 'worker-step-finished'
+        ? { reason: 'completed' }
+        : {};
+    const event = createHeartbeatEvent({
+      id: 'conditional-normal-' + index,
+      heartbeatId: 'hb-emitter-contract',
+      at: '2026-12-20T04:00:00.000Z',
+      type,
+      description: 'A normal or unavailable outcome occurred.',
+      details: normalDetails
+    });
+    assert.equal(event.details.errorCode, undefined, type);
   }
 });
