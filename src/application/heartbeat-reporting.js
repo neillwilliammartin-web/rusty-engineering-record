@@ -100,6 +100,14 @@ function cleanLine(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+function describeDeferredReason(reason) {
+  const descriptions = {
+    'shared-comment-reply-daily-limit': 'The shared daily comment/reply allowance has been used up.',
+    'notification-reply-daily-limit': 'The daily notification-reply allowance has been used up.'
+  };
+  return descriptions[reason] ?? 'This work was deferred; the recorded reason code is shown for diagnosis.';
+}
+
 function countEvents(events, predicate) {
   return events.filter(predicate).length;
 }
@@ -832,9 +840,37 @@ export function buildHeartbeatReport({
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
   const socialPulse = buildSocialPulse(normalizedEvents);
+  const notificationWarnings = normalizedEvents
+    .filter(isNotificationWarningEvent)
+    .map(event => ({
+      at: event.at,
+      description: cleanLine(event.description)
+    }))
+    .filter(item => item.description);
+  const deferredWork = normalizedEvents
+    .filter(event => event.type === 'worker-step-finished' && event.details?.status === 'deferred')
+    .map(event => ({
+      at: event.at,
+      reason: cleanLine(event.details?.reason) ?? 'unspecified',
+      description: describeDeferredReason(cleanLine(event.details?.reason)),
+      jobId: cleanLine(event.details?.jobId)
+    }));
+  const heldPublicActions = normalizedEvents
+    .filter(event => event.type === 'public-action-held')
+    .map(event => ({
+      at: event.at,
+      description: cleanLine(event.description) ?? 'A public action remains held for verification.',
+      actionKind: cleanLine(event.details?.actionKind),
+      actionId: cleanLine(event.details?.actionId),
+      publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
+      publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
+    }));
   const report = {
     heartbeatId: heartbeatId.trim(),
     socialPulse,
+    notificationWarnings,
+    deferredWork,
+    heldPublicActions,
     startedAt: start,
     updatedAt: updated,
     finishedAt: finish,
@@ -936,6 +972,16 @@ export function formatHeartbeatReport(report) {
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
+  lines.push('', 'DEFERRED WORK');
+  const deferredWork = Array.isArray(report.deferredWork) ? report.deferredWork : [];
+  lines.push(...(deferredWork.length
+    ? deferredWork.map(item => `- ${item.description ?? 'Work was deferred.'} (reason code: ${item.reason ?? 'unspecified'})${item.jobId ? ` (job ${item.jobId})` : ''}`)
+    : ['- No deferred worker steps recorded.']));
+  lines.push('', 'PUBLIC ACTIONS HELD FOR VERIFICATION');
+  const heldPublicActions = Array.isArray(report.heldPublicActions) ? report.heldPublicActions : [];
+  lines.push(...(heldPublicActions.length
+    ? heldPublicActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}${item.publicReadbackStatus ? `; public readback: ${item.publicReadbackStatus}` : ''}${item.publicVerificationStatus ? `; verification: ${item.publicVerificationStatus}` : ''}.`)
+    : ['- No public actions are currently held in this heartbeat.']));
   lines.push('', 'SOCIAL PULSE');
   const socialPulse = report.socialPulse ?? { status: 'not-checked', events: [], unavailable: [] };
   const socialStatus = socialPulse.status === 'checked' ? 'inbox checked'
@@ -985,6 +1031,11 @@ export function formatHeartbeatReport(report) {
     lines.push(`- Unclassified notifications held: ${socialPulse.unclassifiedNotificationsHeld}; raw types: ${socialPulse.unclassifiedNotificationTypes.join(', ') || 'not supplied'}. No meaning was guessed.`);
   }
   if (socialPulse.relationshipNote) lines.push(`- Relationship history: ${socialPulse.relationshipNote}`);
+  lines.push('', 'NOTIFICATION CHECK WARNINGS');
+  const notificationWarnings = Array.isArray(report.notificationWarnings) ? report.notificationWarnings : [];
+  lines.push(...(notificationWarnings.length
+    ? notificationWarnings.map(item => `- ${item.description}`)
+    : ['- No notification-check warnings recorded.']));
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
