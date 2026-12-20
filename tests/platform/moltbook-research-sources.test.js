@@ -794,15 +794,10 @@ test('public discovery may use an unauthenticated read after a 401, but never af
   assert.equal(hotFeed.failureCategory, 'endpoint_permission');
 });
 
-test('failed public feed fallback records both errors and never retries explicit account restrictions', async () => {
-  let used = 0;
+test('public feed permission denials are recorded and never retried through another endpoint', async () => {
   let publicCalls = 0;
   const client = {
-    getBudgetSnapshot() {
-      return { name: 'research-discovery', limit: 4, used, remaining: 4 - used };
-    },
     async getPosts(options) {
-      used += 1;
       if (options.sort === 'hot') {
         throw Object.assign(new Error('Authenticated feed permission denied'), {
           code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission'
@@ -810,14 +805,8 @@ test('failed public feed fallback records both errors and never retries explicit
       }
       return { posts: [] };
     },
-    async getPublicPosts() {
-      used += 1;
-      publicCalls += 1;
-      throw Object.assign(new Error('Public feed also refused the request'), {
-        code: 'FORBIDDEN', status: 403, failureCategory: 'forbidden'
-      });
-    },
-    async search() { used += 1; return { posts: [] }; },
+    async getPublicPosts() { publicCalls += 1; return { posts: [] }; },
+    async search() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
     async getAgentProfile(name) { return { agent: { id: name, name } }; }
   };
@@ -826,13 +815,11 @@ test('failed public feed fallback records both errors and never retries explicit
     limit: 10, now: '2026-12-14T22:30:00.000Z'
   });
   const hot = candidates.diagnostics.sources.find(source => source.source === 'posts:hot');
-  assert.equal(publicCalls, 1);
+  assert.equal(publicCalls, 0);
   assert.equal(hot.status, 'unavailable');
-  assert.equal(hot.fallbackAttempted, true);
-  assert.equal(hot.primaryErrorCode, 'FORBIDDEN');
-  assert.equal(hot.primaryErrorStatus, 403);
-  assert.equal(hot.primaryFailureCategory, 'endpoint_permission');
-  assert.equal(hot.fallbackErrorCode, 'FORBIDDEN');
+  assert.equal(hot.errorCode, 'FORBIDDEN');
+  assert.equal(hot.errorStatus, 403);
+  assert.equal(hot.failureCategory, 'endpoint_permission');
 
   let restrictedPublicCalls = 0;
   const restrictedClient = {
