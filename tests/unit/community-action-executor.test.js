@@ -830,7 +830,7 @@ test('a verified follow-up preserves the original conversation and increments it
 test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
-  for (let index = 0; index < 45; index += 1) {
+  for (let index = 0; index < 55; index += 1) {
     await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
   }
   const base = makeJob('thread-participation', 'midnight-followup', 3);
