@@ -92,6 +92,13 @@ export function buildMigration0009OfflineSnapshot(database, { exportedAt, fixtur
     }
   }
 
+  for (const row of rowsByKey.values()) {
+    const matches = database.prepare(
+      "SELECT COUNT(*) AS count FROM rusty_runtime_records WHERE record_type = 'heartbeat_event' AND record_id = ?"
+    ).get(row.event_record_id).count;
+    if (matches !== 1) throw new Error('Snapshot scope contains missing or duplicate source evidence for ' + row.event_record_id + '.');
+  }
+
   const rows = [...rowsByKey.values()].sort((a, b) =>
     a.record_type.localeCompare(b.record_type) || a.event_record_id.localeCompare(b.event_record_id));
   const snapshot = {
@@ -118,12 +125,17 @@ export function buildMigration0009OfflineSnapshot(database, { exportedAt, fixtur
  * snapshot. Restores only fields changed by migration 0009, never payloads,
  * severity, retryable or classified_at.
  */
-export function generateMigration0009OfflineRestoreSql(snapshot) {
+export function generateMigration0009OfflineRestoreSql(snapshot, { expectedSha256 } = {}) {
   if (!snapshot || snapshot.format !== 'rusty-migration-0009-offline-snapshot-v1'
       || !String(snapshot.fixtureId || '').startsWith('offline-fixture:')
       || !Array.isArray(snapshot.rows) || !Array.isArray(snapshot.columns)
       || SNAPSHOT_COLUMNS.some(column => !snapshot.columns.includes(column))) {
     throw new Error('Invalid or non-offline migration 0009 snapshot.');
+  }
+
+  if (typeof expectedSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(expectedSha256)
+      || migration0009SnapshotSha256(snapshot) !== expectedSha256) {
+    throw new Error('Snapshot checksum is missing or does not match the reviewed manifest.');
   }
 
   const seen = new Set();
