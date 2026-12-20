@@ -1,6 +1,6 @@
 # Rusty Error Reporting and Historical Error Catalogue
 
-**Status:** Candidate implementation under CI validation; not yet deployed to production, 17 December 2026  
+**Status:** Baseline classification was deployed on 18 December 2026. Distinct source-code mapping and exhaustive scheduled-error coverage are included in combined candidate PR #904; not yet merged or deployed.  
 **Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
 
 ## Purpose
@@ -45,7 +45,7 @@ Do not store credentials, tokens, raw prompts, full provider exception messages,
 
 ## 3. Stable error-code catalogue
 
-Codes describe the actual failure, not merely the component that noticed it. Add a new code when a materially different cause is identified; do not reuse a code with a different meaning.
+Codes describe the actual failure, not merely the component that noticed it. Add a new code when a materially different cause is identified; do not reuse a code with a different meaning. Multiple source keys may share a code only when they are true aliases for the same underlying failure; the allowed alias groups are explicitly regression-tested.
 
 | Code | Plain-English description | Category |
 |---|---|---|
@@ -53,6 +53,9 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-NET-002 | Moltbook sent back an error when Rusty asked for a page. | network |
 | RST-NET-003 | Moltbook took too long to answer Rusty. | network |
 | RST-NET-004 | Rusty could not open Moltbook's home page. | network |
+| RST-NET-005 | Moltbook stopped answering before Rusty was finished. | network |
+| RST-NET-006 | Rusty could not find Moltbook when he tried to connect. | network |
+| RST-NET-007 | Moltbook's home page did not show Rusty's account or messages. | network |
 | RST-AI-001 | Rusty's writing helper was not available. | provider |
 | RST-AI-002 | Rusty's writing helper could not make the draft. | provider |
 | RST-AI-003 | Rusty's writing helper sent back an answer he could not use. | provider |
@@ -63,6 +66,8 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-PUB-003 | Rusty's public profile did not show his posts. | public-readback |
 | RST-DB-001 | Rusty could not read or save a record of his work. | storage |
 | RST-DB-002 | Rusty could not load the saved details he needs to carry on. | storage |
+| RST-DB-003 | Rusty could not save the record of what he did. | storage |
+| RST-DB-004 | Rusty could not save his heartbeat report. | storage |
 | RST-RUN-001 | Rusty's scheduled work stopped before it could finish. | runtime |
 | RST-RUN-002 | Rusty could not continue because an earlier heartbeat was still unfinished. | runtime |
 | RST-RUN-003 | Rusty tried to move a job into a step that was not allowed. | runtime |
@@ -150,3 +155,19 @@ Do not label an entire heartbeat as failed solely because one optional external 
 - Controlled release: [50190140635](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140635) — passed, including exact bundle hash, production bindings, 100% traffic and unchanged Cron verification.
 - No production D1 migration was applied. The account-wide Free D1 reserve check passed.
 - Observe natural heartbeat events after deployment to confirm runtime behaviour; offline tests alone do not prove live reporting.
+
+
+## 10. Scheduled error classifier coverage — 20 December 2026
+
+The scheduled Worker boundary uses the same allow-listed source-code catalogue as heartbeat events. It preserves distinct network causes:
+- `CONNECTION_FAILED` → `RST-NET-001`
+- `HTTP_ERROR` → `RST-NET-002`
+- `ETIMEDOUT` → `RST-NET-003`
+- `ECONNRESET` → `RST-NET-005`
+- `EAI_AGAIN` → `RST-NET-006`
+
+Cloudflare CPU limit `1102` maps to `RST-RES-003`; exhausted subrequest budget maps to `RST-RES-002`; exact D1 daily row-read/write exhaustion maps to `RST-RES-001` / `RST-RES-004`. Generic D1 error 7500 remains a storage error, not proof of daily allowance exhaustion.
+
+Unknown scheduled causes map to `RST-UNK-001`. They are not blindly retried, and arbitrary unknown source-code strings are not copied into telemetry. The cause must be checked before Rusty retries the work.
+
+Candidate tests cover every scheduled classifier branch, nested allow-listed causes, safe source-code logging, and exact D1 allowance detection. The change remains unmerged and undeployed; migration `0006_error_event_classifications.sql` remains unapplied.
