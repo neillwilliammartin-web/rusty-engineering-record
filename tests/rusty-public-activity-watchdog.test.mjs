@@ -5,7 +5,7 @@ import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DET
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
-  agent: { name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12 },
+  agent: { id: 'rusty-account', name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12 },
   recentPosts: [{ id: 'post-1', title: 'A proper test', content: 'First line\nSecond line', url: 'https://www.moltbook.com/post/post-1',
     created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2, verification_status: 'pending' }],
   recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
@@ -508,7 +508,10 @@ test('public thread participant history groups only stable actor IDs and never c
     now: new Date(NOW),
     fetchImpl: async url => {
       if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: [], recentComments: [] });
-      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [rustyComment] });
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [{
+        id: 'other-authors-index-comment', post_id: 'participant-post',
+        created_at: '2026-12-18T00:11:00.000Z', author: { id: 'actor-other', name: 'Other' }
+      }] });
       if (url === THREAD_COMMENTS_ENDPOINT('participant-post')) return response({ success: true, comments: threadRows });
       throw new Error('Unexpected URL ' + url);
     }
