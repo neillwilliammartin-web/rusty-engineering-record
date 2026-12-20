@@ -44,6 +44,58 @@ function conversationReference(item) {
 }
 
 /**
+ * Convert Workers Observability event rows into the bounded heartbeat shape
+ * consumed by aggregateObservabilitySocialPulse. The caller must supply rows
+ * returned by a query already scoped to cloudflare-workers and the Rusty Worker.
+ */
+export function normalizeObservabilitySocialPulseRows(rows) {
+  if (!Array.isArray(rows)) throw new TypeError('Observability rows must be an array');
+  const heartbeats = [];
+  let ignoredRows = 0;
+  let invalidSourceRows = 0;
+  let rowsWithoutSocialPulse = 0;
+  for (const row of rows) {
+    let source = row?.source;
+    if (typeof source === 'string') {
+      try { source = JSON.parse(source); }
+      catch { invalidSourceRows += 1; continue; }
+    }
+    if (!source || typeof source !== 'object' ||
+        source.event !== 'rusty-worker-step-batch-finished') {
+      ignoredRows += 1;
+      continue;
+    }
+    const steps = Array.isArray(source.stepSummaries) ? source.stepSummaries : [];
+    const socialSteps = steps.filter(step => step?.socialPulse && typeof step.socialPulse === 'object');
+    if (socialSteps.length === 0) {
+      rowsWithoutSocialPulse += 1;
+      continue;
+    }
+    const recentInteractions = [];
+    let recentInteractionsOmitted = 0;
+    for (const step of socialSteps) {
+      const pulse = step.socialPulse;
+      if (Array.isArray(pulse.recentInteractions)) recentInteractions.push(...pulse.recentInteractions);
+      if (Number.isSafeInteger(pulse.recentInteractionsOmitted) && pulse.recentInteractionsOmitted > 0) {
+        recentInteractionsOmitted += pulse.recentInteractionsOmitted;
+      }
+    }
+    const observedAt = Number.isFinite(row.timestamp) ? new Date(row.timestamp).toISOString() : null;
+    heartbeats.push({
+      heartbeatId: text(source.heartbeatId),
+      observedAt,
+      recentInteractions,
+      recentInteractionsOmitted
+    });
+  }
+  return {
+    heartbeats,
+    stats: { inputRows: rows.length, normalisedHeartbeats: heartbeats.length,
+      ignoredRows, invalidSourceRows, rowsWithoutSocialPulse }
+  };
+}
+
+/**
  * Aggregate already-normalised recentInteractions from bounded Workers Observability
  * heartbeat events. This function performs no network, D1, KV or Cloudflare calls.
  *
