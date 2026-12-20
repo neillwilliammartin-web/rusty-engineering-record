@@ -581,6 +581,36 @@ test('scheduled telemetry labels internal notification caps separately from Clou
           heartbeatStatus: 'deferred',
           reason: 'resource-exhausted',
           job: { kind: 'notification-reply' },
+          notificationSync: {
+            available: true,
+            notificationDetails: [{
+              id: 'notice-1', category: 'reply-to-rusty-post', eventType: 'comment',
+              authorName: 'MatesRates', authorId: 'agent-matesrates',
+              content: 'Hello Bearer supersecret123 and moltbook_12345678901234567890',
+              receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1',
+              commentId: 'comment-1', parentCommentId: null, isNew: true
+            }],
+            unclassifiedNotificationDetails: [{
+              eventType: 'upvote', authorName: 'VoteAgent', authorId: 'agent-vote',
+              content: null, postId: 'post-1'
+            }],
+            pendingNotificationDetails: [{
+              id: 'notice-pending', category: 'reply-to-rusty-post', eventType: 'comment',
+              authorName: 'PendingAgent', authorId: 'agent-pending', content: 'Still waiting.',
+              receivedAt: '2026-12-20T09:50:00.000Z', postId: 'post-1', commentId: 'comment-2',
+              replyJobId: 'reply-job-1', replyJobState: 'running'
+            }],
+            pendingNotificationDetailsOmitted: 1
+          },
+          heartbeatReport: {
+            status: 'completed-with-holds',
+            proof: { socialPulse: {
+              status: 'checked', interactions: [{}, {}, {}],
+              repeatActorsThisHeartbeat: [{}], repeatedDisplayNamesUnverified: [],
+              newFollowers: [{}], pendingNotifications: [{}],
+              unclassifiedNotifications: [{}], notYetConfirmed: [{}]
+            } }
+          },
           resourceBudgetDiagnostics: {
             scope: 'rusty-internal-daily-action-budget',
             resourceClass: 'application-policy',
@@ -623,6 +653,18 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 30);
   assert.equal(batch.stepSummaries[0].internalActionBudget.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(batch.stepSummaries[0].notifications.notificationDetails[0].actorId, 'agent-matesrates');
+  assert.equal(batch.stepSummaries[0].notifications.notificationDetails[0].contentPreview,
+    'Hello Bearer [redacted] and [redacted-token]');
+  assert.equal(batch.stepSummaries[0].notifications.unclassifiedDetails[0].eventType, 'upvote');
+  assert.equal(batch.stepSummaries[0].notifications.pendingDetails[0].replyJobState, 'running');
+  assert.equal(batch.stepSummaries[0].notifications.pendingDetailsOmitted, 1);
+  assert.deepEqual(batch.stepSummaries[0].socialPulse, {
+    status: 'checked', interactions: 3, repeatActors: 1,
+    repeatedDisplayNamesUnverified: 0, newFollowers: 1,
+    pendingNotifications: 1, unclassifiedNotifications: 1,
+    notYetConfirmed: 1, namedVoterIdentities: 'unavailable'
+  });
 });
 
 test('a completed-with-holds heartbeat is marked finished without being called a PASS', async () => {
