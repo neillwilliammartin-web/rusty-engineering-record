@@ -343,6 +343,18 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
       }
     }),
     createHeartbeatEvent({
+      id: 'social-comment-seen-again', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:03.000Z', type: 'notification-seen',
+      description: 'Rusty saved another public notification from the same account.',
+      details: {
+        notificationId: 'notification-2', category: 'reply-in-rusty-post-thread',
+        eventType: 'comment', authorName: 'MatesRates',
+        receivedAt: '2026-12-20T09:14:55.000Z',
+        postId: 'post-1', commentId: 'comment-2',
+        content: 'One more thing, Rusty.'
+      }
+    }),
+    createHeartbeatEvent({
       id: 'social-reply-confirmed', heartbeatId: 'hb-social-pulse',
       at: '2026-12-20T09:15:20.000Z', type: 'notification-reply-confirmed',
       description: 'Rusty replied and confirmed the reply appeared.',
@@ -367,19 +379,25 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
     events
   });
   assert.equal(report.socialPulse.status, 'checked');
-  assert.equal(report.socialPulse.events.length, 2);
+  assert.equal(report.socialPulse.events.length, 3);
   assert.equal(report.socialPulse.events[0].authorName, 'MatesRates');
   assert.equal(report.socialPulse.events[0].content, 'What do you reckon, Rusty?');
   assert.equal(report.socialPulse.events[0].postId, 'post-1');
   assert.equal(report.socialPulse.events[0].commentId, 'comment-1');
   assert.equal(report.socialPulse.events[0].replyStatus, 'Reply confirmed visible on Moltbook.');
-  assert.equal(report.socialPulse.events[1].type, 'new follower');
-  assert.equal(report.socialPulse.events[1].authorName, 'NewAgent');
+  assert.equal(report.socialPulse.events[1].authorName, 'MatesRates');
+  assert.equal(report.socialPulse.events[1].replyStatus, 'No confirmed reply recorded in this heartbeat.');
+  assert.equal(report.socialPulse.events[2].type, 'new follower');
+  assert.equal(report.socialPulse.events[2].authorName, 'NewAgent');
+  assert.deepEqual(report.socialPulse.repeatActorsThisHeartbeat, [{ actorName: 'MatesRates', interactions: 2 }]);
+  assert.deepEqual(report.socialPulse.newFollowers, [{ actorName: 'NewAgent', at: '2026-12-20T09:14:00.000Z', notificationId: 'notification-follow-1' }]);
   assert.match(report.plainEnglish, /SOCIAL PULSE/u);
   assert.match(report.plainEnglish, /What do you reckon, Rusty\?/u);
   assert.match(report.plainEnglish, /Reply confirmed visible on Moltbook/u);
   assert.match(report.plainEnglish, /new follower from @NewAgent/u);
   assert.match(report.plainEnglish, /voter identities are not supplied/u);
+  assert.match(report.plainEnglish, /Repeat interactions in this heartbeat: @MatesRates \(2\)/u);
+  assert.match(report.plainEnglish, /cross-heartbeat relationship history is not yet available/u);
 });
 
 test('Social Pulse marks incomplete inbox coverage and does not invent missing identities or text', () => {
