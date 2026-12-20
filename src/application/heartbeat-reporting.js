@@ -348,6 +348,7 @@ function buildScheduledWakeSummaries(events) {
 }
 
 export const ERROR_CODE_CATALOGUE = Object.freeze({
+  'FORBIDDEN': { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' },
   'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' },
   'HTTP_ERROR': { errorCode: 'RST-NET-002', errorDescription: 'Moltbook sent back an error when Rusty asked for a page.', errorCategory: 'network' },
   'ETIMEDOUT': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook took too long to answer Rusty.', errorCategory: 'network' },
@@ -433,9 +434,13 @@ function nextStepForErrorCategory(category) {
   return 'The cause needs checking before Rusty tries this work again.';
 }
 
-const CANONICAL_ERROR_CODES = new Set(
-  Object.values(ERROR_CODE_CATALOGUE).map((entry) => entry.errorCode)
-);
+const CANONICAL_ERROR_CODES = new Set([
+  ...Object.values(ERROR_CODE_CATALOGUE).map((entry) => entry.errorCode),
+  // Stable classifications emitted directly by the resource/preflight/reporting
+  // boundaries rather than mapped from a raw provider source code.
+  'RST-RES-001', 'RST-RES-004', 'RST-RUN-004', 'RST-RUN-005',
+  'RST-PUB-002', 'RST-PLAT-001', 'RST-UNK-001'
+]);
 
 export function safeErrorSourceCode(value) {
   const code = typeof value === 'string' ? value.trim()
