@@ -1552,3 +1552,46 @@ test('saved pending notifications remain visible as unanswered or awaiting publi
   assert.equal(report.socialPulse.notifications[0].authorId, 'agent-pending-1');
   assert.match(formatHeartbeatReport(report), /A reply job is waiting for public confirmation/u);
 });
+
+
+test('all genuine heartbeat error event families receive stable plain-English classifications', () => {
+  const cases = [
+    ['notification-inbox-unavailable', { error: true, errorCode: 'CONNECTION_FAILED' }, 'RST-NET-001', 'network'],
+    ['profile-check-unavailable', { error: true, errorCode: 'CONNECTION_FAILED' }, 'RST-PUB-002', 'public-readback'],
+    ['worker-step-failed', { error: true }, 'RST-RUN-001', 'runtime'],
+    ['research-profile-failed', { error: true, errorCode: 'upstream-unavailable' }, 'RST-AI-001', 'provider'],
+    ['research-profile-execution-failed', { error: true }, 'RST-RUN-004', 'runtime'],
+    ['error-detected', { error: true, errorCode: 'UNMAPPED_SOURCE_ERROR' }, 'RST-UNK-001', 'unknown'],
+    ['verification-answer-rejected', { reason: 'verification-answer-rejected' }, 'RST-VER-001', 'verification'],
+    ['error-detected', { error: true, errorCode: 'verification-challenge-unreadable' }, 'RST-VER-002', 'verification']
+  ];
+  for (const [type, details, expectedCode, expectedCategory] of cases) {
+    const event = createHeartbeatEvent({
+      id: 'error-family-' + type,
+      heartbeatId: 'hb-error-families',
+      at: '2026-12-20T03:15:00.000Z',
+      type,
+      description: 'A genuine failure occurred.',
+      details
+    });
+    assert.equal(event.details.errorCode, expectedCode, type);
+    assert.equal(event.details.errorCategory, expectedCategory, type);
+    assert.ok(event.details.errorDescription.trim(), type);
+    assert.ok(['warning', 'error', 'critical'].includes(event.details.severity), type);
+  }
+});
+
+test('safe holds and normal outcomes do not become genuine errors', () => {
+  for (const type of ['public-action-held', 'notification-acknowledged', 'scheduled-post-not-due', 'profile-check-completed']) {
+    const event = createHeartbeatEvent({
+      id: 'normal-or-hold-' + type,
+      heartbeatId: 'hb-normal-holds',
+      at: '2026-12-20T03:15:00.000Z',
+      type,
+      description: 'A normal outcome or safe hold.',
+      details: { reason: 'safe-hold', attempted: false }
+    });
+    assert.equal(event.details.errorCode, undefined, type);
+    assert.equal(event.details.errorDescription, undefined, type);
+  }
+});
