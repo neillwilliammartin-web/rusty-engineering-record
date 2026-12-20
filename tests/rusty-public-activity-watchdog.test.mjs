@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, compareEngagement, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
-  agent: { name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12 },
+  agent: { name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12, follower_count: 55, following_count: 91 },
   recentPosts: [{ id: 'post-1', title: 'A proper test', content: 'First line\nSecond line', url: 'https://www.moltbook.com/post/post-1',
     created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2, verification_status: 'pending' }],
   recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
@@ -499,4 +499,75 @@ test('thread-window mismatches are reported separately from profile-only verifie
   assert.equal(report.verificationSummary.unknown, 0);
   assert.equal(report.coverage.complete, false);
   assert.match(formatSummary(report), /1 thread-window mismatches/u);
+});
+
+
+test('engagement deltas compare only stable items with counters present in both snapshots', () => {
+  const previous = [{
+    id: 'post-1', type: 'post',
+    metadata: { upvotes: 3, downvotes: 0, score: 3, commentCount: 2 }
+  }];
+  const current = [{
+    id: 'post-1', type: 'post', author: 'rustybollocks', title: 'A proper test',
+    metadata: { upvotes: 5, downvotes: 0, score: 5, commentCount: 4 }
+  }];
+  const comparison = compareEngagement(previous, current);
+  assert.equal(comparison.comparableCounters, 4);
+  assert.deepEqual(comparison.changes.map(item => [item.metric, item.previous, item.current, item.delta]), [
+    ['upvotes', 3, 5, 2],
+    ['score', 3, 5, 2],
+    ['commentCount', 2, 4, 2]
+  ]);
+  const noBaseline = compareEngagement([], current);
+  assert.equal(noBaseline.comparableCounters, 0);
+  assert.deepEqual(noBaseline.changes, []);
+});
+
+test('public Social Pulse reports follower-count deltas only from a restored successful snapshot', async () => {
+  const profile = {
+    ...FIXTURE,
+    agent: { ...FIXTURE.agent, follower_count: 56 },
+    recentPosts: [],
+    recentComments: []
+  };
+  const report = await runPublicWatchdog({
+    now: new Date(NOW),
+    historyStatus: 'restored',
+    previousState: {
+      checkedAt: '2026-12-17T23:45:00.000Z',
+      profile: { name: 'rustybollocks', followers: 55 },
+      items: []
+    },
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(profile);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.equal(report.socialPulse.followerCount.status, 'compared');
+  assert.equal(report.socialPulse.followerCount.previous, 55);
+  assert.equal(report.socialPulse.followerCount.current, 56);
+  assert.equal(report.socialPulse.followerCount.delta, 1);
+  assert.equal(report.requestCounts.totalPublicGets, 2);
+  const summary = formatSummary(report);
+  assert.match(summary, /Follower count: 55 → 56 \(\+1\)/u);
+  assert.match(summary, /Voter identities: not exposed/u);
+  assert.match(summary, /no complete public follower list is exposed/u);
+});
+
+test('first public snapshot never invents follower or engagement deltas', async () => {
+  const profile = { ...FIXTURE, recentPosts: [], recentComments: [] };
+  const report = await runPublicWatchdog({
+    now: new Date(NOW),
+    historyStatus: 'first-run',
+    previousState: {},
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(profile);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.equal(report.socialPulse.followerCount.status, 'no-baseline');
+  assert.equal(report.socialPulse.followerCount.delta, null);
+  assert.equal(report.socialPulse.engagementStatus, 'no-baseline');
 });
