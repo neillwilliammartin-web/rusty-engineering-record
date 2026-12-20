@@ -156,7 +156,7 @@ test('error classification migration annotates historical faults without changin
 
 test('error classification migration sanitises source metadata and matches current runtime codes', () => {
   const database = new DatabaseSync(':memory:');
-  for (const name of migrationFiles.filter(name => name !== '0006_error_event_classifications.sql')) {
+  for (const name of migrationFiles.filter(name => !['0006_error_event_classifications.sql', '0009_error_classification_public_readback_fix.sql'].includes(name))) {
     database.exec(readFileSync(new URL('../../migrations/' + name, import.meta.url), 'utf8'));
   }
   const insert = database.prepare(`
