@@ -672,6 +672,48 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractionsOmitted, 0);
 });
 
+test('scheduled telemetry keeps a persisted notification cap separate from joined-discussion work', async () => {
+  const events = [];
+  const notificationHold = {
+    scope: 'rusty-internal-daily-action-budget',
+    resourceClass: 'application-policy',
+    actionKind: 'notification-reply',
+    reservationBucket: 'notificationReplies',
+    parentBucket: 'commentReplyAttempts',
+    reservationReason: 'working-limit-reached',
+    limitingBuckets: ['notificationReplies'],
+    attributionStatus: 'identified',
+    actionBudget: { status: 'exhausted', used: 15, pending: 0, uncertain: 0, committed: 15, dailyLimit: 15, workingLimit: 15, remaining: 0 },
+    sharedBudget: { status: 'available', committed: 35, sharedLedgerCommitted: 15, joinedDiscussionCommitted: 20, dailyLimit: 55, workingLimit: 55, remaining: 20 },
+    resetAt: '2026-12-21T00:00:00.000Z'
+  };
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          status: 'completed-with-holds',
+          heartbeatStatus: 'completed-with-holds',
+          reason: 'shared-comment-reply-daily-limit',
+          job: { kind: 'thread-participation' },
+          notificationReplyBudgetHold: notificationHold
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+  await handler(tick(), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.stepSummaries[0].jobKind, 'thread-participation');
+  assert.equal(batch.stepSummaries[0].reasonCode, 'shared-comment-reply-daily-limit');
+  assert.equal(batch.stepSummaries[0].internalActionBudget, undefined);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.actionBudget.committed, 15);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.sharedBudget.remaining, 20);
+});
+
 test('Social Pulse telemetry retains the newest five interactions and reports older omissions', async () => {
   const logs = [];
   const interactions = Array.from({ length: 7 }, (_, index) => ({
