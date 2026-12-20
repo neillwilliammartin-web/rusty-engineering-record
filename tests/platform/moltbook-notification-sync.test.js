@@ -3484,3 +3484,66 @@ test('home and inbox permission failures preserve all three saved notification j
     assert.equal(repository.jobs.get(jobId).state, 'queued');
   }
 });
+
+
+test('/home success with a forbidden detailed inbox preserves all three pending replies and the saved page cursor', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('saved-page-cursor');
+  const originalJobs = [
+    { id: 'pending-reply-one', kind: 'notification-reply', state: 'queued' },
+    { id: 'pending-reply-two', kind: 'notification-reply', state: 'deferred' },
+    { id: 'pending-reply-three', kind: 'notification-reply', state: 'queued' }
+  ];
+  for (const job of originalJobs) repository.jobs.set(job.id, structuredClone(job));
+  const calls = [];
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    readClient: {
+      async getHome() {
+        calls.push('home');
+        return { data: { activity_on_your_posts: [] } };
+      },
+      async getNotifications({ cursor } = {}) {
+        calls.push('notifications');
+        assert.equal(cursor, 'saved-page-cursor');
+        throw Object.assign(new Error('Moltbook denied the detailed notification endpoint'), {
+          code: 'FORBIDDEN',
+          status: 403,
+          failureCategory: 'endpoint_permission',
+          endpoint: '/api/v1/notifications',
+          platformError: 'forbidden',
+          platformHint: 'The authenticated notification endpoint is not permitted.'
+        });
+      },
+      async getPostComments() {
+        throw new Error('no public thread read should be needed without inbox or home activity');
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      throw new Error('no reply draft should be generated during the failed inbox read');
+    }
+  });
+
+  const result = await sync.sync();
+
+  assert.deepEqual(calls, ['home', 'notifications'], 'the documented /home check-in runs first');
+  assert.equal(result.available, true, '/home keeps the overall check-in available');
+  assert.equal(result.homeActivityReadStatus, 'available');
+  assert.equal(result.notificationInboxReadFailed, true);
+  assert.equal(result.errorCode, 'FORBIDDEN');
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.failureCategory, 'endpoint_permission');
+  assert.equal(result.errorEndpoint, '/api/v1/notifications');
+  assert.equal(result.platformHint, 'The authenticated notification endpoint is not permitted.');
+  assert.equal(result.pendingNotificationReplyJobs, 3);
+  assert.equal(result.notificationPageCursorPersisted, null);
+  assert.equal(result.notificationPageCursorAdvanced, false);
+  assert.equal(await repository.getNotificationPageCursor(), 'saved-page-cursor');
+  assert.equal(draftCalls, 0);
+  assert.deepEqual(originalJobs.map(job => repository.jobs.get(job.id)), originalJobs,
+    'all three pending jobs retain their exact state and identity');
+});
