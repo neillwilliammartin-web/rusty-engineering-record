@@ -13,6 +13,14 @@ import {
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sourceRoot = resolve(repositoryRoot, 'src');
 
+function eventTypeLiterals(line) {
+  const value = line.slice(line.indexOf('type:') + 'type:'.length).trim();
+  const direct = value.match(/^(['"])([a-z][a-z0-9-]+)\\1/u);
+  if (direct) return [direct[2]];
+  const conditional = value.match(/\\?\\s*(['"])([a-z][a-z0-9-]+)\\1\\s*:\\s*(['"])([a-z][a-z0-9-]+)\\3/u);
+  return conditional ? [conditional[2], conditional[4]] : [];
+}
+
 async function listSourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = [];
@@ -30,8 +38,7 @@ test('every literal genuine-error event emitter is inventoried and classified', 
     const source = await readFile(path, 'utf8');
     for (const line of source.split('\n')) {
       if (!/\btype\s*:/u.test(line)) continue;
-      for (const match of line.matchAll(/['"]([a-z][a-z0-9-]+)['"]/giu)) {
-        const eventType = match[1];
+      for (const eventType of eventTypeLiterals(line)) {
         if (!/(?:error|failed)/iu.test(eventType) && !CONDITIONAL_ERROR_EVENT_TYPES.includes(eventType)) continue;
         assert.ok(
           [...GENUINE_ERROR_EVENT_TYPES, ...CONDITIONAL_ERROR_EVENT_TYPES].includes(eventType),
