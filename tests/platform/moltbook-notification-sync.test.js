@@ -740,6 +740,10 @@ test('new inbox notifications without a reply draft remain visible as pending wo
   assert.equal(result.notificationsSeen, 1);
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(result.pendingWork.length, 1);
+  assert.equal(result.notificationPageCursorPersisted, true,
+    'a fully processed page must confirm its atomic cursor checkpoint');
+  assert.equal(result.notificationPageCursorAdvanced, false,
+    'a single final page with no next cursor should not claim forward advancement');
   assert.equal(repository.notifications.size, 1);
 });
 
