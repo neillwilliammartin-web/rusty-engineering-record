@@ -654,6 +654,8 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].socialPulse.unclassifiedNotificationsHeld, 2);
   assert.deepEqual(batch.stepSummaries[0].socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].eventId, 'hb-1:notification-seen:notification-1');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].heartbeatId, 'hb-1');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].observedAt, '2026-12-20T09:15:01.000Z');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].notificationId, 'notification-1');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].parentCommentId, 'parent-1');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].actorId, 'agent-matesrates');
