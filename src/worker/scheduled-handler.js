@@ -264,6 +264,9 @@ function safeBudgetSnapshot(value) {
   if (typeof value.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value.dayUtc)) {
     result.dayUtc = value.dayUtc;
   }
+  if (typeof value.snapshotAt === 'string' && Number.isFinite(Date.parse(value.snapshotAt))) {
+    result.snapshotAt = new Date(Date.parse(value.snapshotAt)).toISOString();
+  }
   return Object.keys(result).length ? result : null;
 }
 
@@ -286,7 +289,9 @@ function safeResourceBudgetDiagnostics(value) {
     attributionStatus: value.attributionStatus === 'identified' && limitingBuckets.length
       ? 'identified' : 'unconfirmed',
     actionBudget: safeBudgetSnapshot(value.actionBudget),
-    sharedBudget: safeBudgetSnapshot(value.sharedBudget)
+    sharedBudget: safeBudgetSnapshot(value.sharedBudget),
+    ...(typeof value.sharedBudgetSnapshotAt === 'string' && Number.isFinite(Date.parse(value.sharedBudgetSnapshotAt))
+      ? { sharedBudgetSnapshotAt: new Date(Date.parse(value.sharedBudgetSnapshotAt)).toISOString() } : {})
   };
   if (typeof value.resetAt === 'string' && Number.isFinite(Date.parse(value.resetAt))) {
     result.resetAt = new Date(Date.parse(value.resetAt)).toISOString();
