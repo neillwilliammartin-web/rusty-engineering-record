@@ -11,7 +11,6 @@ export const OBSERVABILITY_DATASET = 'cloudflare-workers';
 // separate fields. Both are confirmed against the live deployment inventory.
 export const RUSTY_OBSERVABILITY_SERVICE = 'rusty-moltbook-live';
 export const RUSTY_WORKER_SCRIPT_NAME = 'rusty-moltbook-live';
-export const RUSTY_OBSERVABILITY_SERVICE = 'rusty-moltbook-live';
 export const RUSTY_HEARTBEAT_EVENT = 'rusty-worker-step-batch-finished';
 export const MAX_QUERY_EVENTS = 2_000;
 export const MAX_QUERY_PAGES = 3;
@@ -244,8 +243,7 @@ export async function runObservabilitySocialPulseWatchdog({
   let historyGapSince = parseIso(previousState?.historyGapSince);
   const missingCheckpoint = historyStatus !== 'restored' || previousLastQueried === null;
   if (missingCheckpoint && historyGapSince === null) historyGapSince = nowMs;
-  const historyGapActive = historyGapSince !== null;
-  const requestedFrom = !historyGapActive
+  const requestedFrom = historyStatus === 'restored' && previousLastQueried !== null
     ? previousLastQueried - QUERY_OVERLAP_MS
     : toMs - DEFAULT_INTERVAL_MS;
   // Keep every API request within one heartbeat interval plus its small overlap.
