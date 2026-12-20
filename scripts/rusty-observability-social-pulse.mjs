@@ -54,6 +54,7 @@ export function normalizeObservabilitySocialPulseRows(rows) {
   let ignoredRows = 0;
   let invalidSourceRows = 0;
   let rowsWithoutSocialPulse = 0;
+  let truncatedRows = 0;
   for (const row of rows) {
     let source = row?.source;
     if (typeof source === 'string') {
@@ -65,6 +66,8 @@ export function normalizeObservabilitySocialPulseRows(rows) {
       ignoredRows += 1;
       continue;
     }
+    const rowTruncated = row?.$workers?.truncated === true;
+    if (rowTruncated) truncatedRows += 1;
     const steps = Array.isArray(source.stepSummaries) ? source.stepSummaries : [];
     const socialSteps = steps.filter(step => step?.socialPulse && typeof step.socialPulse === 'object');
     if (socialSteps.length === 0) {
@@ -85,6 +88,7 @@ export function normalizeObservabilitySocialPulseRows(rows) {
       heartbeatId: text(source.heartbeatId),
       observedAt,
       hasSocialPulse: true,
+      truncated: rowTruncated,
       recentInteractions,
       recentInteractionsOmitted
     });
@@ -92,7 +96,8 @@ export function normalizeObservabilitySocialPulseRows(rows) {
   return {
     heartbeats,
     stats: { inputRows: rows.length, normalisedHeartbeats: heartbeats.length,
-      ignoredRows, invalidSourceRows, rowsWithoutSocialPulse }
+      ignoredRows, invalidSourceRows, rowsWithoutSocialPulse, truncatedRows,
+      normalizationIncomplete: invalidSourceRows > 0 || rowsWithoutSocialPulse > 0 || truncatedRows > 0 }
   };
 }
 
@@ -105,7 +110,7 @@ export function normalizeObservabilitySocialPulseRows(rows) {
  * Contact dates come only from receivedAt; observation dates remain separate.
  */
 export function aggregateObservabilitySocialPulse(heartbeats, {
-  from = null, to = null, queryTruncated = false, historyLimitReached = false, maxActors = 25
+  from = null, to = null, queryTruncated = false, historyLimitReached = false, normalizationIncomplete = false, maxActors = 25
 } = {}) {
   if (!Array.isArray(heartbeats)) throw new TypeError('heartbeats must be an array');
   if (!Number.isSafeInteger(maxActors) || maxActors < 1 || maxActors > 100) {
@@ -124,6 +129,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
   let observedRecordCount = 0;
   let omittedInteractions = 0;
   let heartbeatsWithSocialPulse = 0;
+  let truncatedHeartbeats = 0;
 
   for (const heartbeat of heartbeats) {
     if (!heartbeat || typeof heartbeat !== 'object') continue;
@@ -131,6 +137,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     const observedAt = timestamp(heartbeat.observedAt);
     const interactions = Array.isArray(heartbeat.recentInteractions) ? heartbeat.recentInteractions : [];
     if (heartbeat.hasSocialPulse === true || interactions.length || Number(heartbeat.recentInteractionsOmitted) > 0) heartbeatsWithSocialPulse += 1;
+    if (heartbeat.truncated === true) truncatedHeartbeats += 1;
     omittedInteractions += Number.isSafeInteger(heartbeat.recentInteractionsOmitted) && heartbeat.recentInteractionsOmitted > 0
       ? heartbeat.recentInteractionsOmitted : 0;
 
@@ -293,7 +300,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
       firstObservedAt: item.firstObservedAt,
       lastObservedAt: item.lastObservedAt
     }));
-  const coverageStatus = !fromMs || !toMs || queryTruncated || historyLimitReached || omittedActors > 0 || omittedInteractions > 0 ||
+  const coverageStatus = !fromMs || !toMs || queryTruncated || historyLimitReached || normalizationIncomplete || truncatedHeartbeats > 0 || omittedActors > 0 || omittedInteractions > 0 ||
     nonDeduplicableRecords > 0 || identityUnverifiedInteractions.some(item => item.identityStatus === 'conflicting_actor_ids')
     ? 'partial' : 'bounded-query-complete';
 
@@ -310,6 +317,8 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     omittedInteractions,
     queryTruncated: queryTruncated === true,
     historyLimitReached: historyLimitReached === true,
+    normalizationIncomplete: normalizationIncomplete === true,
+    truncatedHeartbeats,
     interactions,
     actors: visibleActors,
     omittedActors,
