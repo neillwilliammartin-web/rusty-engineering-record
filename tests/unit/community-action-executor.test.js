@@ -13,9 +13,9 @@ import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
-  ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+  ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
   notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-  commentReplyAttempts: { dailyLimit: 45 }
+  commentReplyAttempts: { dailyLimit: 55 }
 });
 const now = '2026-12-07T12:00:00.000Z';
 
@@ -179,10 +179,10 @@ test('readback-only thread recovery fails closed when its original reservation i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('joined discussions borrow unused notification capacity but cannot exceed 45 combined actions', async () => {
+test('joined discussions borrow unused notification capacity but cannot exceed 55 combined actions', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, { visible: ['community-shared-cap'] });
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 40; i++) {
     const key = 'joined-existing-' + i;
     await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
     await repository.settleCommunityAction(key, { now, verifiedVisible: true });
@@ -281,7 +281,7 @@ test('publicly visible comments remain held until platform verification is green
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.used, 0);
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 44);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
