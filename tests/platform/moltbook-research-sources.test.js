@@ -780,7 +780,7 @@ test('public discovery may use an unauthenticated read after a 401, but never af
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
   const candidates = await sources.listDiscussions({
-    limit: 10, now: '2026-12-14T22:30:00.000Z'
+    limit: 10, now: '2026-12-14T22:00:00.000Z'
   });
 
   assert.equal(authenticatedCalls.length, 3);
