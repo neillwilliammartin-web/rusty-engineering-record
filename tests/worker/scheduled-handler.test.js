@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
+import { createScheduledHandler, classifyScheduledError } from '../../src/worker/scheduled-handler.js';
 
 function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
   return { cron: '15,45 * * * *', scheduledTime };
@@ -353,14 +353,14 @@ test('unexpected runtime startup failures are returned and logged with a stable 
   });
   const result = await handler(tick(), {});
   assert.equal(result.heartbeatStatus, 'failed');
-  assert.equal(result.errorCode, 'RST-RUN-001');
-  assert.equal(result.errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
+  assert.equal(result.errorCode, 'RST-UNK-001');
+  assert.equal(result.errorDescription, 'Rusty hit a problem, but the exact cause is not yet known.');
   assert.equal(errors.length, 1);
   assert.equal(errors[0].event, 'rusty-error-detected');
   assert.equal(errors[0].stage, 'runtime-start');
-  assert.equal(errors[0].errorCode, 'RST-RUN-001');
+  assert.equal(errors[0].errorCode, 'RST-UNK-001');
   assert.equal(errors[0].affectedTask, 'runtime-start');
-  assert.match(errors[0].nextStep, /next safe heartbeat/);
+  assert.equal(errors[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
   assert.equal(errors[0].resolutionStatus, 'open');
 });
 
@@ -383,11 +383,11 @@ test('unexpected heartbeat step failures are logged and stop the current wake sa
   const result = await handler(tick(), {});
   assert.equal(calls, 1);
   assert.equal(result.heartbeatStatus, 'failed');
-  assert.equal(result.errorCode, 'RST-RUN-001');
+  assert.equal(result.errorCode, 'RST-UNK-001');
   assert.equal(result.stepBatch.stepCount, 1);
   assert.equal(errors.length, 1);
   assert.equal(errors[0].stage, 'heartbeat-step');
-  assert.equal(errors[0].errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
+  assert.equal(errors[0].errorDescription, 'Rusty hit a problem, but the exact cause is not yet known.');
 });
 
 test('a confirmed D1 daily read limit is reported as resource exhaustion, not a software fault', async () => {
@@ -581,6 +581,28 @@ test('scheduled telemetry labels internal notification caps separately from Clou
           heartbeatStatus: 'deferred',
           reason: 'resource-exhausted',
           job: { kind: 'notification-reply' },
+          heartbeatReport: {
+            socialPulse: {
+              status: 'checked',
+              events: [{
+                eventId: 'hb-1:notification-seen:notification-1', notificationId: 'notification-1',
+                type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
+                receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1', parentCommentId: 'parent-1',
+                replyStatus: 'Reply confirmed visible on Moltbook.',
+                content: 'Hello Bearer supersecret123 api_key=topsecret password:foo secret=bar and moltbook_12345678901234567890'
+              }, {
+                eventId: 'hb-1:retired:notification-2', notificationId: 'notification-2',
+                type: 'new follower', authorName: 'NewAgent', actorId: 'agent-new-agent',
+                receivedAt: '2026-12-20T10:01:00.000Z', replyStatus: 'No reply was needed.'
+              }],
+              repeatActorsThisHeartbeat: [{ actorName: 'MatesRates', actorId: 'agent-matesrates', interactions: 2 }],
+              repeatDisplayNamesUnverified: [{ actorName: 'SameName', interactions: 2 }],
+              newFollowers: [{ actorName: 'NewAgent', actorId: 'agent-new-agent', identityVerified: true }],
+              pendingCount: 3,
+              unclassifiedNotificationsHeld: 2,
+              unclassifiedNotificationTypes: ['upvote', 'reaction_unknown']
+            }
+          },
           resourceBudgetDiagnostics: {
             scope: 'rusty-internal-daily-action-budget',
             resourceClass: 'application-policy',
@@ -623,6 +645,21 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 30);
   assert.equal(batch.stepSummaries[0].internalActionBudget.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(batch.stepSummaries[0].socialPulse.status, 'checked');
+  assert.equal(batch.stepSummaries[0].socialPulse.interactions, 2);
+  assert.equal(batch.stepSummaries[0].socialPulse.repeatActors, 1);
+  assert.equal(batch.stepSummaries[0].socialPulse.repeatedDisplayNamesUnverified, 1);
+  assert.equal(batch.stepSummaries[0].socialPulse.newFollowers, 1);
+  assert.equal(batch.stepSummaries[0].socialPulse.pendingCount, 3);
+  assert.equal(batch.stepSummaries[0].socialPulse.unclassifiedNotificationsHeld, 2);
+  assert.deepEqual(batch.stepSummaries[0].socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].eventId, 'hb-1:notification-seen:notification-1');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].notificationId, 'notification-1');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].parentCommentId, 'parent-1');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].actorId, 'agent-matesrates');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].contentPreview,
+    'Hello Bearer [redacted] [redacted] [redacted] [redacted] and [redacted-token]');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractionsOmitted, 0);
 });
 
 test('a completed-with-holds heartbeat is marked finished without being called a PASS', async () => {
@@ -649,4 +686,59 @@ test('a completed-with-holds heartbeat is marked finished without being called a
   const batch = logs.find(entry => entry.event === 'rusty-worker-step-batch-finished');
   assert.equal(batch.finished, true);
   assert.equal(batch.status, 'completed-with-holds');
+});
+
+
+test('scheduled error classifier preserves distinct allow-listed source causes and unknown fallback', () => {
+  const cases = [
+    [Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' }), 'runtime', 'RST-NET-001', 'network'],
+    [Object.assign(new Error('HTTP error'), { code: 'HTTP_ERROR' }), 'runtime', 'RST-NET-002', 'network'],
+    [Object.assign(new Error('connection timed out'), { code: 'ETIMEDOUT' }), 'runtime', 'RST-NET-003', 'network'],
+    [Object.assign(new Error('connection reset'), { code: 'ECONNRESET' }), 'runtime', 'RST-NET-005', 'network'],
+    [Object.assign(new Error('temporary DNS lookup failure'), { code: 'EAI_AGAIN' }), 'runtime', 'RST-NET-006', 'network'],
+    [Object.assign(new Error('CPU time limit exceeded'), { code: '1102' }), 'runtime', 'RST-RES-003', 'resource'],
+    [Object.assign(new Error('subrequest budget exhausted'), { code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }), 'runtime', 'RST-RES-002', 'resource'],
+    [new Error('invalid job state transition'), 'runtime', 'RST-RUN-003', 'runtime'],
+    [new Error('D1 query failed'), 'runtime', 'RST-DB-001', 'storage'],
+    [new Error('preflight could not complete'), 'preflight', 'RST-RUN-005', 'runtime'],
+    [new Error('unexpected unclassified failure'), 'runtime', 'RST-UNK-001', 'unknown']
+  ];
+  for (const [error, stage, expectedCode, expectedCategory] of cases) {
+    const result = classifyScheduledError(error, stage);
+    assert.equal(result.errorCode, expectedCode, error.message);
+    assert.equal(result.errorCategory, expectedCategory, error.message);
+    assert.ok(result.errorDescription.trim(), error.message);
+    assert.ok(['warning', 'error', 'critical'].includes(result.severity), error.message);
+    assert.equal(typeof result.retryable, 'boolean', error.message);
+  }
+});
+
+test('scheduled error classifier recognises nested allow-listed causes and exact daily D1 exhaustion', () => {
+  const outer = new Error('wrapper failed');
+  outer.cause = Object.assign(new Error('socket reset'), { code: 'ECONNRESET' });
+  assert.equal(classifyScheduledError(outer, 'runtime').errorCode, 'RST-NET-005');
+
+  const read = new Error("Your account has exceeded D1's free tier daily row read limit.");
+  const write = new Error("Your account has exceeded D1's free tier daily row write limit.");
+  assert.equal(classifyScheduledError(read, 'runtime').errorCode, 'RST-RES-001');
+  assert.equal(classifyScheduledError(write, 'runtime').errorCode, 'RST-RES-004');
+  assert.equal(classifyScheduledError(read, 'runtime').retryable, false);
+  assert.equal(classifyScheduledError(write, 'runtime').retryable, false);
+});
+
+test('unknown scheduled failures are not blindly retried or logged with arbitrary source codes', async () => {
+  const logged = [];
+  const unsafe = Object.assign(new Error('unexpected failure'), { code: 'token-do-not-log' });
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() { throw unsafe; }
+    }),
+    logger: { info() {}, error(entry) { logged.push(entry); } }
+  });
+  const result = await handler(tick(), {});
+  assert.equal(result.errorCode, 'RST-UNK-001');
+  assert.equal(logged[0].errorCode, 'RST-UNK-001');
+  assert.equal(logged[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
+  assert.equal(logged[0].sourceErrorCode, undefined);
+  assert.equal(JSON.stringify(logged[0]).includes('token-do-not-log'), false);
 });
