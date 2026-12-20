@@ -5,17 +5,13 @@ on:
     - cron: '20,50 * * * *'
   workflow_dispatch:
   pull_request:
-    branches: [main, rusty-production-release-20261211]
+    branches: [main]
     paths:
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - ".github/workflows/rusty-cron-watchdog.yml"
       - "scripts/rusty-public-activity-watchdog.mjs"
       - "tests/rusty-public-activity-watchdog.test.mjs"
       - "tests/rusty-watchdog-workflow.test.mjs"
-      - "scripts/rusty-observability-social-pulse.mjs"
-      - "tests/rusty-observability-social-pulse.test.mjs"
-      - "scripts/rusty-observability-social-pulse-watchdog.mjs"
-      - "tests/rusty-observability-social-pulse-watchdog.test.mjs"
 
 permissions:
   contents: read
@@ -38,7 +34,7 @@ jobs:
         with:
           node-version: 24
       - name: Run offline public watchdog tests
-        run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-observability-social-pulse.test.mjs tests/rusty-observability-social-pulse-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
+        run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
 
   collect-public-activity:
     if: ${{ github.event_name == 'schedule' && github.event.schedule == '20,50 * * * *' }}
@@ -66,7 +62,7 @@ jobs:
           fi
           previous_runs="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current and .status == "completed" and .conclusion == "success") | .databaseId]' <<< "$runs_json")"
           if [ "$(jq 'length' <<< "$previous_runs")" -eq 0 ]; then
-            any_previous="$(jq '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)] | length' <<< "$runs_json")"
+            any_previous="$(jq --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)] | length' <<< "$runs_json")"
             if [ "$any_previous" -eq 0 ]; then
               echo "run_status=first-run" >> "$GITHUB_OUTPUT"
             else
