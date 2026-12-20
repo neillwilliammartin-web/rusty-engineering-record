@@ -903,10 +903,11 @@ export function buildHeartbeatReport({
             !Array.isArray(event.details?.followPlanning ?? summary.followPlanning)
             ? event.details?.followPlanning ?? summary.followPlanning : null,
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0,
-          requestBudgets: structuredClone(event.details?.requestBudgets ?? summary.requestBudgets ?? null),
-          discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics ?? null),
-          feedScanDetails: Array.isArray(event.details?.feedScanDetails ?? summary.feedScans)
-            ? structuredClone((event.details?.feedScanDetails ?? summary.feedScans).slice(0, 20)) : []
+          requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets ?? null),
+          discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics ?? null),
+          discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources ?? []),
+          feedScanDetails: Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans)
+            ? structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).slice(0, 20)) : []
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
@@ -1203,6 +1204,27 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Notifications held because their type was not recognised: ${report.counts?.unclassifiedNotificationsHeld ?? 0}`);
   lines.push(`- Notifications that could not be safely retired: ${report.counts?.notificationRetirementFailures ?? 0}`);
   lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 0}`);
+  const researchProfiles = Array.isArray(report.proof?.researchProfiles) ? report.proof.researchProfiles : [];
+  if (researchProfiles.length) {
+    lines.push('', 'RESEARCH REQUEST BUDGETS AND SOURCES');
+    for (const profile of researchProfiles) {
+      const budgets = profile.requestBudgets ?? {};
+      const budgetLabel = key => budgets[key]
+        ? `${budgets[key].used ?? 'unknown'}/${budgets[key].limit ?? 'unknown'}`
+        : 'not available';
+      lines.push(`- Profile ${String(profile.profile ?? '?').toUpperCase()}: optional research ${budgetLabel('optionalResearch')}; discussion discovery ${budgetLabel('discussionDiscovery')}; fresh thread reads ${budgetLabel('freshThreadReads')}.`);
+      const sourceBlock = profile.discussionSourceDiagnostics;
+      const sources = Array.isArray(sourceBlock?.sources) ? sourceBlock.sources
+        : Array.isArray(profile.discussionSources) ? profile.discussionSources
+          : Array.isArray(sourceBlock) ? sourceBlock : [];
+      for (const source of sources) {
+        lines.push(`  - ${source.source ?? 'discussion source'}: ${source.status ?? 'unknown'}${source.fallbackUsed ? ' (public fallback used)' : ''}${source.errorCode ? ' [' + source.errorCode + ']' : ''}.`);
+      }
+      for (const feed of profile.feedScanDetails ?? []) {
+        lines.push(`  - RSS ${feed.feedId ?? 'feed'}: ${feed.status ?? 'unknown'}${feed.errorCode ? ' [' + feed.errorCode + ']' : ''}.`);
+      }
+    }
+  }
   lines.push(`- Event records: ${report.proof?.eventIds?.length ?? 0}`);
   lines.push(`- Worker runs: ${report.proof?.workerRunIds?.length ?? 0}`);
   lines.push(`- Public action records: ${report.proof?.actionIds?.length ?? 0}`);
