@@ -100,6 +100,14 @@ function cleanLine(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+function describeDeferredReason(reason) {
+  const descriptions = {
+    'shared-comment-reply-daily-limit': 'The shared daily comment/reply allowance has been used up.',
+    'notification-reply-daily-limit': 'The daily notification-reply allowance has been used up.'
+  };
+  return descriptions[reason] ?? 'This work was deferred; the recorded reason code is shown for diagnosis.';
+}
+
 function countEvents(events, predicate) {
   return events.filter(predicate).length;
 }
@@ -844,6 +852,7 @@ export function buildHeartbeatReport({
     .map(event => ({
       at: event.at,
       reason: cleanLine(event.details?.reason) ?? 'unspecified',
+      description: describeDeferredReason(cleanLine(event.details?.reason)),
       jobId: cleanLine(event.details?.jobId)
     }));
   const heldPublicActions = normalizedEvents
@@ -966,7 +975,7 @@ export function formatHeartbeatReport(report) {
   lines.push('', 'DEFERRED WORK');
   const deferredWork = Array.isArray(report.deferredWork) ? report.deferredWork : [];
   lines.push(...(deferredWork.length
-    ? deferredWork.map(item => `- ${item.reason ?? 'unspecified'}${item.jobId ? ` (job ${item.jobId})` : ''}.`)
+    ? deferredWork.map(item => `- ${item.description ?? 'Work was deferred.'} (reason code: ${item.reason ?? 'unspecified'})${item.jobId ? ` (job ${item.jobId})` : ''}`)
     : ['- No deferred worker steps recorded.']));
   lines.push('', 'PUBLIC ACTIONS HELD FOR VERIFICATION');
   const heldPublicActions = Array.isArray(report.heldPublicActions) ? report.heldPublicActions : [];
