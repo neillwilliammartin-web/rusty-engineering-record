@@ -274,8 +274,8 @@ jobs:
           # Historical migrations 0006-0009 are already recorded as applied in production;
           # they are part of the existing release baseline and must never be replayed here.
           # Any migration file added, removed or changed by this PR stops the release.
-          first_parent="$(git rev-parse "$RELEASE_SHA^1")"
-          migration_paths="$(git diff --name-only "$first_parent" "$RELEASE_SHA" -- migrations/)"
+          first_parent="$(git rev-parse "HEAD^1")"
+          migration_paths="$(git diff --name-only "$first_parent" HEAD -- migrations/)"
           if [[ -n "$migration_paths" ]]; then
             echo "::error::This PR changes D1 migration files; stop for separate migration review."
             printf '%s\n' "$migration_paths"
