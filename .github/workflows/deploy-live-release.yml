@@ -270,33 +270,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin rusty-source-integrated-20261210
-          migration_paths="$(git diff --name-only origin/rusty-source-integrated-20261210...HEAD -- migrations/ || true)"
-          if [[ -z "$migration_paths" ]]; then
-            echo "No D1 migration changes in this release."
-            exit 0
-          fi
-
-          # Migration 0006 was separately applied and recorded on 16 December 2026.
-          # Its historical source remains tracked, but is excluded from the Worker
-          # artifact and unused by runtime code. This workflow never applies D1 migrations.
-          expected_path="migrations/0006_error_event_classifications.sql"
-          expected_blob="0984559163ba6be967b5f88139769c9a6cd9ffd4"
-          if [[ "$migration_paths" != "$expected_path" ]]; then
-            echo "::error::Unexpected D1 migration change; stop for separate migration review."
+          # Compare only the exact owner-approved PR merge with its first parent.
+          # Historical migrations 0006-0009 are already recorded as applied in production;
+          # they are part of the existing release baseline and must never be replayed here.
+          # Any migration file added, removed or changed by this PR stops the release.
+          first_parent="$(git rev-parse "HEAD^1")"
+          migration_paths="$(git diff --name-only "$first_parent" HEAD -- migrations/)"
+          if [[ -n "$migration_paths" ]]; then
+            echo "::error::This PR changes D1 migration files; stop for separate migration review."
             printf '%s\n' "$migration_paths"
             exit 1
           fi
-          actual_blob="$(git rev-parse "HEAD:$expected_path")"
-          if [[ "$actual_blob" != "$expected_blob" ]]; then
-            echo "::error::The historical migration source differs from the exact reviewed PR #340 file."
-            exit 1
-          fi
-          if grep -R -n --exclude='*.test.js' 'rusty_error_classifications' src/; then
-            echo "::error::Runtime source now depends on the pending historical classification table."
-            exit 1
-          fi
-          echo "Migration 0006 is already applied and recorded separately; its historical source is excluded from the Worker bundle and unused by runtime. This release makes no production D1 changes."
+          echo "No D1 migration files changed in this exact PR merge. Historical applied migrations remain untouched; this Worker release makes no production D1 changes."
 
       - name: Confirm production D1 is not modified by this Worker release
         run: |
