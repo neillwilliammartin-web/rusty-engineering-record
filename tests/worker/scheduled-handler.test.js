@@ -696,6 +696,10 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
           heartbeatStatus: 'completed-with-holds',
           reason: 'shared-comment-reply-daily-limit',
           job: { kind: 'thread-participation' },
+          sharedCommentReplyBudget: {
+            status: 'exhausted', committed: 55, sharedLedgerCommitted: 35,
+            joinedDiscussionCommitted: 20, dailyLimit: 55, remaining: 0
+          },
           notificationReplyBudgetHold: notificationHold
         };
       }
@@ -710,6 +714,8 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
   assert.equal(batch.stepSummaries[0].jobKind, 'thread-participation');
   assert.equal(batch.stepSummaries[0].reasonCode, 'shared-comment-reply-daily-limit');
   assert.equal(batch.stepSummaries[0].internalActionBudget, undefined);
+  assert.equal(batch.stepSummaries[0].sharedCommentReplyBudget.committed, 55);
+  assert.equal(batch.stepSummaries[0].sharedCommentReplyBudget.remaining, 0);
   assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.actionBudget.committed, 15);
   assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.sharedBudget.remaining, 20);
 });
