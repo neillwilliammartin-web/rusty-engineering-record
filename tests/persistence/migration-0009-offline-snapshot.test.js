@@ -103,6 +103,24 @@ test('offline restore SQL round-trips all migration 0009 changed fields and pres
   db.close();
 });
 
+test('offline restore aborts when a snapshotted classification row is missing', () => {
+  const db = fixture();
+  const { snapshot, manifest } = buildMigration0009OfflineSnapshot(db, {
+    fixtureId: 'offline-fixture:missing-restore-target',
+    exportedAt: '2026-12-20T00:00:00.000Z'
+  });
+  db.exec(migration);
+  db.prepare("DELETE FROM rusty_error_classifications WHERE record_type = 'heartbeat_event' AND event_record_id = 'profile'").run();
+
+  assert.throws(
+    () => db.exec(generateMigration0009OfflineRestoreSql(snapshot, { expectedSha256: manifest.snapshotSha256 })),
+    /CHECK constraint failed/
+  );
+  assert.equal(db.isTransaction, true, 'failed guarded restore must remain uncommitted');
+  db.exec('ROLLBACK;');
+  db.close();
+});
+
 test('offline snapshot refuses file-backed SQLite databases', () => {
   const directory = mkdtempSync(join(tmpdir(), 'rusty-migration-0009-'));
   const db = new DatabaseSync(join(directory, 'file-backed.sqlite'));
@@ -127,9 +145,6 @@ test('offline snapshot and restore reject non-fixture or duplicate-key inputs', 
     fixtureId: 'offline-fixture:invalid-input', exportedAt: '2026-12-20T00:00:00.000Z'
   });
   const duplicate = { ...snapshot, rows: [...snapshot.rows, snapshot.rows[0]] };
-  const { manifest } = buildMigration0009OfflineSnapshot(db, {
-    fixtureId: 'offline-fixture:invalid-input', exportedAt: '2026-12-20T00:00:00.000Z'
-  });
   assert.throws(() => generateMigration0009OfflineRestoreSql(duplicate, { expectedSha256: migration0009SnapshotSha256(duplicate) }), /duplicate/);
   assert.throws(() => generateMigration0009OfflineRestoreSql(snapshot, { expectedSha256: '0'.repeat(64) }), /checksum/);
   db.close();
