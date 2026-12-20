@@ -405,7 +405,9 @@ export function createRustyWorkerRuntime(env, {
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
     getDiscussionThreadBudgetSnapshot: () => researchThreadReadSources.getBudgetSnapshot(),
     listDiscussions: researchDiscoverySources.listDiscussions,
-    getDiscussionThread: researchThreadReadSources.getDiscussionThread,
+    // Optional joined-conversation and council reads stay on the optional pool.
+    // Only fresh candidate-comment reads consume the protected three-request lane.
+    getFreshDiscussionComments: researchThreadReadSources.getDiscussionComments,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
