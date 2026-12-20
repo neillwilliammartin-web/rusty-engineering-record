@@ -537,7 +537,7 @@ test('complete public snapshots still report engagement deltas when the exact-th
     fetchImpl: async url => {
       if (url === PROFILE_ENDPOINT) return response(currentProfile);
       if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-      const match = url.match(/\\/api\\/v1\\/posts\\/([^/]+)\\/comments/u);
+      const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
       if (match) {
         const comment = comments.find(item => item.post_id === decodeURIComponent(match[1]));
         return response({ success: true, comments: [{ ...comment, verification_status: 'pending' }] });
@@ -554,5 +554,5 @@ test('complete public snapshots still report engagement deltas when the exact-th
     change.itemType === 'comment' && change.id === 'snapshot-comment-0' &&
     change.metric === 'upvotes' && change.delta === 1
   ));
-  assert.match(formatSummary(report), /followers: 55 → 56 \\(+1\\)/u);
+  assert.match(formatSummary(report), /followers: 55 → 56 \(\+1\)/u);
 });
