@@ -1,6 +1,8 @@
 # Rusty Error Reporting and Historical Error Catalogue
 
-**Status:** Core RST catalogue and heartbeat-report classification are present in the current production-release source; end-to-end failure-path coverage remains OPEN under issue #481 (20 December 2026). This status does not claim every genuine failure is mapped, persisted or consistently reported.  
+**Status:** Core RST catalogue and heartbeat-report classification are present in the current production-release source; end-to-end failure-path coverage remains OPEN under issue #481 (20 December 2026). This status does not claim every genuine failure is mapped, persisted or consistently reported.
+
+**Candidate additions:** RST-NET-005/006/007 and RST-DB-003/004 are implemented and tested in draft PR #908, but are not part of the deployed Worker until that PR passes the release gates and is promoted.  
 **Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
 
 ## Purpose
