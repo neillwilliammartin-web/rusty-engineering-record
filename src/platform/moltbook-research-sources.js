@@ -120,13 +120,13 @@ function isPublicFeedFallbackEligible(error) {
     [401, 500, 502, 503, 504].includes(status);
 }
 
-async function isTransientPublicReadFailure(error) {
+function isTransientPublicReadFailure(error) {
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
   return ['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
     [500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsWithFallback(client, options) {
+async async function readPublicPostsWithFallback(client, options) {
   try {
     return await client.getPosts(options);
   } catch (primaryError) {
