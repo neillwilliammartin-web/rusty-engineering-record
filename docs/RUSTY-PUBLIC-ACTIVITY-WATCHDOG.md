@@ -91,6 +91,7 @@ The report was **partial**, not a full exact-thread pass. The profile counters a
 ## Related work
 
 - **PR #905:** exact-thread mismatch accounting, merged to `main`.
+- **PR #912:** default-branch activation for the :20/:50 public observer and :00/:30 Cron watchdog schedules; candidate only.
 - **PR #913:** aggregate follower/post/comment counter deltas with complete-snapshot gating; candidate only.
 - **PR #913:** evidence-based Social Pulse inside the heartbeat report; candidate only.
 - **PR #911:** removes the integrated 48-wake replay from the main CPU profiling workflow; draft only.
