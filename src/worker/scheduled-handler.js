@@ -270,8 +270,10 @@ function safeBudgetSnapshot(value) {
 function safeResourceBudgetDiagnostics(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       value.scope !== 'rusty-internal-daily-action-budget') return null;
-  const allowedBuckets = new Set(['ordinaryComments', 'notificationReplies', 'commentReplyAttempts']);
-  const allowedKinds = new Set(['ordinary-comment', 'notification-reply']);
+  const allowedBuckets = new Set([
+    'ordinaryComments', 'notificationReplies', 'joinedDiscussionComments', 'commentReplyAttempts'
+  ]);
+  const allowedKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
   const limitingBuckets = Array.isArray(value.limitingBuckets)
     ? [...new Set(value.limitingBuckets.filter(bucket => allowedBuckets.has(bucket)))].slice(0, 2)
     : [];
