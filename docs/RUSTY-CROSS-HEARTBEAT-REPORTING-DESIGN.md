@@ -49,6 +49,8 @@ If any condition fails, report **NOT AVAILABLE**. Missing is not zero. Aggregate
 The relationship view is built from the bounded `recentInteractions` arrays in Observability heartbeat events, not from D1.
 
 For each retained event:
+- use `notificationId` as the primary interaction deduplication key across repeated step-batch events; use `eventId` as the fallback stable event key when a notification ID is unavailable. If neither exists, do not add the record to cross-heartbeat interaction totals; report it as non-deduplicable/partial.
+- deduplicate before counting actors or interactions. The same heartbeat may emit more than one `rusty-worker-step-batch-finished` event, each carrying the same bounded recent-interaction window.
 - use `actorId` as the identity key when it is present and stable;
 - use display name only as a label, never as proof that two accounts are the same;
 - group by actor ID across heartbeat IDs;
