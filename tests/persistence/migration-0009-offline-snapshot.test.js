@@ -8,7 +8,7 @@ import {
   buildMigration0009OfflineSnapshot,
   generateMigration0009OfflineRestoreSql,
   migration0009SnapshotSha256
-} from '../../scripts/lib/migration-0009-offline-snapshot.mjs';
+} from '../helpers/migration-0009-offline-snapshot.mjs';
 
 const migration = readFileSync(new URL('../../migrations/0009_error_classification_public_readback_fix.sql', import.meta.url), 'utf8');
 
