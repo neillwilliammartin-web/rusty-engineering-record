@@ -1386,7 +1386,14 @@ export function formatHeartbeatReport(report) {
         : Array.isArray(profile.discussionSources) ? profile.discussionSources
           : Array.isArray(sourceBlock) ? sourceBlock : [];
       for (const source of sources) {
-        lines.push(`  - ${source.source ?? 'discussion source'}: ${source.status ?? 'unknown'}${source.fallbackUsed ? ' (public fallback used)' : ''}${source.errorCode ? ' [' + source.errorCode + ']' : ''}.`);
+        const httpStatus = Number.isSafeInteger(source.errorStatus) ? ` / HTTP ${source.errorStatus}` : '';
+        const category = source.failureCategory ? ` (${source.failureCategory})` : '';
+        const endpoint = source.endpoint ? ` at ${source.endpoint}` : '';
+        const platformError = source.platformError ? `: ${source.platformError}` : '';
+        const platformHint = source.platformHint ? ` Hint: ${source.platformHint}` : '';
+        const fallback = source.fallbackUsed
+          ? ` (public fallback used${source.fallbackErrorCode ? `: ${source.fallbackErrorCode}` : ''})` : '';
+        lines.push(`  - ${source.source ?? 'discussion source'}: ${source.status ?? 'unknown'}${fallback}${source.errorCode ? ' [' + source.errorCode + httpStatus + ']' : httpStatus}${category}${endpoint}${platformError}${platformHint}.`);
       }
       for (const feed of profile.feedScanDetails ?? []) {
         lines.push(`  - RSS ${feed.feedId ?? 'feed'}: ${feed.status ?? 'unknown'}${feed.errorCode ? ' [' + feed.errorCode + ']' : ''}.`);
