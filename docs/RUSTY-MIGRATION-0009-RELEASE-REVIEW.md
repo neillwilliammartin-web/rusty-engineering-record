@@ -3,6 +3,8 @@
 Status: **REVIEW REQUIRED — NOT AUTHORISED — NOT APPLIED**
 
 Candidate: `migrations/0009_error_classification_public_readback_fix.sql`
+Candidate Git blob SHA-1 (exact committed file identity): `2fd54607d18432303b0560c77a30ec5664e9481b`.
+The execution evidence must additionally record a freshly computed raw-file SHA-256 from the exact checked-out bytes; do not relabel the Git blob SHA-1 as SHA-256.
 Current candidate PR: #913
 Production database: Rusty's existing Cloudflare D1 database only.
 Budget/safety: £0; no new service, paid feature, test write, or use of Rusty's live activity allowance.
