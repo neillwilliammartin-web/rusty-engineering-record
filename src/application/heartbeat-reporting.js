@@ -202,6 +202,8 @@ function buildSocialPulse(events) {
         .replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]') ?? null;
       return {
         eventId: event.id,
+        heartbeatId: event.heartbeatId,
+        observedAt: event.at,
         at: event.at,
         type,
         category,
