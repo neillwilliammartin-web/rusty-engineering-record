@@ -19,7 +19,6 @@ function fakeD1() {
         return {
           async first() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
-            if (sql.includes('FROM rusty_usage_reservations')) return { committed: sharedCommitted };
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
               const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
               const sharedWouldOverflow = sharedBucket === 'ordinary_comment' && sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
@@ -28,6 +27,7 @@ function fakeD1() {
               rows.set(key, row);
               return row;
             }
+            if (sql.includes('FROM rusty_usage_reservations')) return { committed: sharedCommitted };
             return null;
           },
           async run() {
