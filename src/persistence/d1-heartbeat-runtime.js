@@ -511,6 +511,13 @@ export function createD1HeartbeatRuntime({
               notificationsRetiredByCategory: notificationSync.notificationsRetiredByCategory ?? {},
               notificationRetirementFailures: notificationSync.notificationRetirementFailures ?? 0,
               unclassifiedNotificationsHeld: notificationSync.unclassifiedNotificationsHeld ?? 0,
+              notificationInboxReadFailed: notificationSync.notificationInboxReadFailed === true,
+              notificationInboxReadDeferredForBudget: notificationSync.notificationInboxReadDeferredForBudget === true,
+              unclassifiedNotificationDetails: Array.isArray(notificationSync.unclassifiedNotificationDetails)
+                ? notificationSync.unclassifiedNotificationDetails : [],
+              pendingNotificationDetails: Array.isArray(notificationSync.pendingNotificationDetails)
+                ? notificationSync.pendingNotificationDetails : [],
+              pendingNotificationDetailsOmitted: notificationSync.pendingNotificationDetailsOmitted ?? 0,
               pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
               warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
             }
@@ -532,6 +539,7 @@ export function createD1HeartbeatRuntime({
             details: {
               notificationId, category: notification.category ?? null,
               eventType: notification.eventType ?? null, actorName: notification.authorName ?? null,
+              actorId: notification.authorId ?? null,
               content: notification.content ?? null, postId: notification.postId ?? null,
               commentId: notification.commentId ?? null, parentCommentId: notification.parentCommentId ?? null,
               receivedAt: notification.receivedAt ?? null, wakeSlot: wakeSlot ?? null, workerRunId: runId
@@ -552,6 +560,7 @@ export function createD1HeartbeatRuntime({
               category: retired.category ?? 'no-reply-needed',
               eventType: retired.eventType ?? null,
               actorName: retired.authorName ?? null,
+              actorId: retired.authorId ?? null,
               receivedAt: retired.receivedAt ?? null,
               reason: retired.reason ?? 'No reply was needed.',
               wakeSlot: wakeSlot ?? null,
