@@ -502,3 +502,57 @@ test('missing follower and vote counters are reported as NOT AVAILABLE, never ze
   assert.match(summary, /upvotes: NOT AVAILABLE/u);
   assert.doesNotMatch(summary, /upvotes: 0/u);
 });
+
+
+test('complete public snapshots still report engagement deltas when the exact-thread safety cap is reached', async () => {
+  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 1 }, (_, index) => ({
+    ...FIXTURE.recentComments[0],
+    id: 'snapshot-comment-' + index,
+    post_id: 'snapshot-post-' + index,
+    created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
+    verification_status: 'pending',
+    upvotes: 3,
+    downvotes: 0,
+    score: 3,
+    comment_count: 1
+  }));
+  const currentProfile = {
+    ...FIXTURE,
+    agent: { ...FIXTURE.agent, follower_count: 56, following_count: 20, karma: 28, posts_count: 4, comments_count: 13 },
+    recentPosts: [{ ...FIXTURE.recentPosts[0], upvotes: 4, downvotes: 0, score: 4, comment_count: 2 }]
+  };
+  const previousState = {
+    checkedAt: '2026-12-17T23:45:00.000Z',
+    profile: { name: 'rustybollocks', followers: 55, following: 20, karma: 27, postsCount: 4, commentsCount: 12 },
+    items: [
+      { id: 'post-1', type: 'post', metadata: { upvotes: 3, downvotes: 0, score: 3, commentCount: 2 } },
+      ...comments.map(comment => ({
+        id: comment.id, type: 'comment',
+        metadata: { upvotes: 2, downvotes: 0, score: 2, commentCount: 1 }
+      }))
+    ]
+  };
+  const report = await runPublicWatchdog({
+    now: new Date(NOW), previousState, historyStatus: 'restored',
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(currentProfile);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+      const match = url.match(/\\/api\\/v1\\/posts\\/([^/]+)\\/comments/u);
+      if (match) {
+        const comment = comments.find(item => item.post_id === decodeURIComponent(match[1]));
+        return response({ success: true, comments: [{ ...comment, verification_status: 'pending' }] });
+      }
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.equal(report.publicSnapshotComplete, true);
+  assert.equal(report.verificationCoverageComplete, false);
+  assert.equal(report.coverage.complete, false);
+  assert.equal(report.profileComparisonStatus, 'compared');
+  assert.equal(report.profileChanges.find(change => change.field === 'followers').delta, 1);
+  assert.ok(report.engagementChanges.some(change =>
+    change.itemType === 'comment' && change.id === 'snapshot-comment-0' &&
+    change.metric === 'upvotes' && change.delta === 1
+  ));
+  assert.match(formatSummary(report), /followers: 55 → 56 \\(+1\\)/u);
+});
