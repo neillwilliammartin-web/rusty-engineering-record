@@ -38,8 +38,12 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     step?.researchProfileAttempted === 'b' || step?.researchProfileCompleted === 'b');
   const ordinaryCommentsSent = stepResults.reduce((total, step) =>
     total + safeCount(step?.ordinaryCommentsSent), 0);
-  const originalPostsPublished = stepResults.reduce((total, step) =>
-    total + safeCount(step?.originalPostsPublished ?? step?.postsPublished), 0);
+  const researchCommentsQueued = stepResults.reduce((total, step) =>
+    total + safeCount(step?.research?.initialCommentsQueued ?? step?.research?.commentsQueued), 0);
+  const researchFirstPassAccepted = stepResults.reduce((total, step) =>
+    total + safeCount(step?.research?.initialCommentsFirstPassAccepted ?? step?.research?.firstPassAccepted), 0);
+  const notificationRepliesCreated = stepResults.reduce((total, step) =>
+    total + safeCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated), 0);
   const publicWrites = safeCount(result?.stepBatch?.publicWrites ?? result?.publicWrites);
   const timestampMs = Number(scheduledTime);
   const timestamp = Number.isFinite(timestampMs) && timestampMs > 0
@@ -59,7 +63,9 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       step_count: safeCount(result?.stepBatch?.stepCount ?? steps.length),
       public_writes: publicWrites,
       ordinary_comments_sent: ordinaryCommentsSent,
-      original_posts_published: originalPostsPublished,
+      research_comments_queued: researchCommentsQueued,
+      research_first_pass_accepted: researchFirstPassAccepted,
+      notification_reply_jobs_created: notificationRepliesCreated,
       profile_a_attempted: profileA,
       profile_b_attempted: profileB,
       error_code: safeErrorCode(error?.code ?? result?.errorCode),

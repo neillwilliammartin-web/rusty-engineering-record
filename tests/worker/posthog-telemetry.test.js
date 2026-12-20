@@ -15,8 +15,8 @@ test('PostHog summary contains only bounded operational fields and no content', 
       publicWrites: 2,
       stepBatch: { stepCount: 2, publicWrites: 2 },
       steps: [
-        { researchProfileAttempted: 'a', ordinaryCommentsSent: 1, originalPostsPublished: 1, body: 'PRIVATE POST TEXT' },
-        { researchProfileCompleted: 'b', ordinaryCommentsSent: 1, title: 'PRIVATE COMMENT TEXT' }
+        { researchProfileAttempted: 'a', ordinaryCommentsSent: 1, research: { initialCommentsQueued: 3, initialCommentsFirstPassAccepted: 2 }, body: 'PRIVATE POST TEXT' },
+        { researchProfileCompleted: 'b', ordinaryCommentsSent: 1, notificationSync: { replyJobsCreated: 1 }, title: 'PRIVATE COMMENT TEXT' }
       ]
     }
   });
@@ -27,7 +27,9 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(event.properties.status, 'completed-with-holds');
   assert.equal(event.properties.public_writes, 2);
   assert.equal(event.properties.ordinary_comments_sent, 2);
-  assert.equal(event.properties.original_posts_published, 1);
+  assert.equal(event.properties.research_comments_queued, 3);
+  assert.equal(event.properties.research_first_pass_accepted, 2);
+  assert.equal(event.properties.notification_reply_jobs_created, 1);
   assert.equal(event.properties.profile_a_attempted, true);
   assert.equal(event.properties.profile_b_attempted, true);
   assert.equal(JSON.stringify(event).includes('PRIVATE'), false);
