@@ -10,6 +10,8 @@ on:
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - "scripts/rusty-public-activity-watchdog.mjs"
       - "tests/rusty-public-activity-watchdog.test.mjs"
+      - "scripts/rusty-observability-social-pulse.mjs"
+      - "tests/rusty-observability-social-pulse.test.mjs"
 
 permissions:
   contents: read
@@ -28,7 +30,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Run offline public watchdog tests
-        run: node --test tests/rusty-public-activity-watchdog.test.mjs
+        run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-observability-social-pulse.test.mjs
 
   collect-public-activity:
     if: ${{ github.event_name == 'schedule' }}
