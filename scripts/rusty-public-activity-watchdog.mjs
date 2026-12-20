@@ -834,6 +834,13 @@ export function formatSummary(report) {
     }
     lines.push('');
     lines.push('## Public post/comment engagement changes');
+    for (const metric of report.engagementCoverage ?? []) {
+      if (metric.comparableItems === 0) lines.push('- ' + metric.metric + ': NOT AVAILABLE');
+      else if (metric.missingPreviousItems > 0 || metric.missingCurrentItems > 0) {
+        lines.push('- ' + metric.metric + ': PARTIAL — ' + metric.comparableItems + ' comparable item(s); ' +
+          metric.missingPreviousItems + ' missing previous value(s), ' + metric.missingCurrentItems + ' missing current value(s).');
+      }
+    }
     if (report.engagementChanges?.length) {
       for (const change of report.engagementChanges) {
         const title = change.title ? '“' + change.title + '” ' : '';
