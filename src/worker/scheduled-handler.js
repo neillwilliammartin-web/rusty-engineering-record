@@ -383,7 +383,7 @@ function summariseScheduledStep(step, index) {
           actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
           actorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
           contentPreview: typeof item.content === 'string'
-            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+            ? item.content.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]').slice(0, 500) : null,
           contentTruncated: typeof item.content === 'string' && item.content.length > 500,
           receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
           postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
@@ -401,7 +401,7 @@ function summariseScheduledStep(step, index) {
           postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
           commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
           contentPreview: typeof item.content === 'string'
-            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null
+            ? item.content.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]').slice(0, 500) : null
         })) : [],
       unclassifiedDetailsOmitted: Math.max(0, (notification.unclassifiedNotificationDetails?.length ?? 0) - 20),
       pendingDetails: Array.isArray(notification.pendingNotificationDetails)
@@ -412,7 +412,7 @@ function summariseScheduledStep(step, index) {
           actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
           actorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
           contentPreview: typeof item.content === 'string'
-            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+            ? item.content.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]').slice(0, 500) : null,
           contentTruncated: typeof item.content === 'string' && item.content.length > 500,
           receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
           postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
