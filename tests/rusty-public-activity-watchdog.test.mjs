@@ -422,7 +422,7 @@ test('public readback runs in its own scheduled workflow; manual dispatch stays 
   assert.match(publicWorkflow, /schedule:\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
   assert.match(publicWorkflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule'/u);
   assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
-  assert.match(publicWorkflow, /gh run list --workflow rusty-public-activity-watchdog\.yml/u);
+  assert.match(publicWorkflow, /gh run list --repo .* --workflow rusty-public-activity-watchdog\.yml/u);
   assert.match(publicWorkflow, /actions\/download-artifact@v4/u);
   assert.match(publicWorkflow, /retention-days: 30/u);
   assert.doesNotMatch(cronWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
