@@ -375,24 +375,6 @@ function safeFeedScanDetails(value) {
   }));
 }
 
-function summariseFeedScans(value) {
-  if (!Array.isArray(value)) return null;
-  return {
-    attempted: value.length,
-    checked: value.filter(scan => scan?.status === 'checked').length,
-    unavailable: value.filter(scan => scan?.status === 'unavailable').length,
-    deferred: value.filter(scan => scan?.status === 'deferred').length
-  };
-}
-
-function safeScoreMap(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  return Object.fromEntries(Object.entries(value)
-    .filter(([key, score]) => /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/u.test(key) && Number.isFinite(score))
-    .slice(0, 8)
-    .map(([key, score]) => [key, Number(score)]));
-}
-
 function isTerminalStep(result) {
   if (result?.ran !== true) return true;
   const reportStatus = result?.heartbeatReport?.status;
