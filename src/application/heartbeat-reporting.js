@@ -957,7 +957,7 @@ export function buildHeartbeatReport({
         warnings: event.details?.warnings ?? 0
       })),
     notificationInboxDiagnostics: normalizedEvents
-      .filter(event => event.type === 'notification-inbox-checked')
+      .filter(event => ['notification-inbox-checked', 'notification-inbox-unavailable'].includes(event.type))
       .slice(-3)
       .map(event => ({
         at: event.at,
@@ -979,7 +979,11 @@ export function buildHeartbeatReport({
         homeActivityReadPlatformHint: event.details?.homeActivityReadPlatformHint ?? null,
         homeActivityPostsAvailable: Number.isSafeInteger(event.details?.homeActivityPostsAvailable)
           ? event.details.homeActivityPostsAvailable : null,
-        pageCursorAdvanced: event.details?.notificationPageCursorAdvanced === true
+        pendingNotificationRecordsLoaded: event.details?.pendingNotificationRecordsLoaded ?? null,
+        pendingNotificationReplyJobs: event.details?.pendingNotificationReplyJobs ?? null,
+        pageCursorPersisted: event.details?.notificationPageCursorPersisted ?? null,
+        pageCursorAdvanced: event.details?.notificationPageCursorAdvanced === true,
+        pageCursorHasMore: event.details?.notificationPageCursorHasMore ?? null
       })),
     researchProfiles: researchProfileEvents
       .map((event) => {
