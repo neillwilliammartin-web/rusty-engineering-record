@@ -9,7 +9,7 @@
 ### Candidate work and open issues
 - Draft PR [#904](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/904) adds phase-one Social Pulse to heartbeat reports. Exact-head full offline suite: **1,638 passed / 0 failed**; offline proof, reproducible build, isolated build and isolated-runtime dry-run passed. It remains unmerged and undeployed. It reuses existing notification events; no extra inbox request, D1 read, event row, KV access, Workers AI call or public action is added.
 - Social Pulse limitations remain explicit: no voter identities or complete named follower list from current public readback; aggregate deltas and repeat-relationship history await successful independent snapshots.
-- Issue [#481](https://github.com/neillwilliammartin-web/issues/481) remains open for exhaustive error-code mapping tests, safe nested-cause propagation, raw exception-message redaction and durable event/report consistency.
+- Issue [#481](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/481) remains open for exhaustive error-code mapping tests, safe nested-cause propagation, raw exception-message redaction and durable event/report consistency.
 - Open issues: #677 Cron CPU, #679 public activity, #481 whole-system error/reliability, #901 Social Pulse. Only open PR: draft #904. PRs #900 and #902 were closed as superseded; PR #905 is merged.
 
 ### Release boundary and next work
