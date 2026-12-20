@@ -1269,9 +1269,12 @@ test('notification daily action exhaustion is identified as Rusty internal budge
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget, null,
-    'the notification-only limit must not carry a shared-budget snapshot');
-  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget, null);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15,
+    'the current action may show its fresh shared-budget snapshot separately');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.dailyLimit, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget, null,
+    'the notification-only diagnostic must not carry a shared-budget snapshot');
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
@@ -3992,11 +3995,14 @@ test('parent comment-reply temporary hold is attributed from the existing shared
     jobs: [laterNotification],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.notEqual(later.job?.kind, 'notification-reply');
-  assert.equal(laterNotification.state, 'queued');
-  assert.equal(later.resourceBudgetDiagnostics, undefined,
-    'a persisted notification hold is not the current action result when no notification job runs');
-  assert.equal(later.notificationReplyBudgetHold, undefined);
+  assert.equal(later.job?.kind, 'notification-reply');
+  assert.equal(later.job?.state, 'deferred');
+  assert.equal(later.job?.reason, 'parent-storage-contention');
+  assert.equal(later.resourceBudgetDiagnostics.actionKind, 'notification-reply');
+  assert.deepEqual(later.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(later.notificationReplyBudgetHold, undefined,
+    'the parent shared hold must not be exposed as a notification-only hold');
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
   assert.equal(h.platform.writes.length, 0);
 });
