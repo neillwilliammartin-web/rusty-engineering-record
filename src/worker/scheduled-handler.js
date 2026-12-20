@@ -162,9 +162,9 @@ export function classifyScheduledError(error, stage) {
     };
   }
   return {
-    errorCode: 'RST-RUN-001',
-    errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.",
-    errorCategory: 'runtime',
+    errorCode: 'RST-UNK-001',
+    errorDescription: 'Something went wrong, but the cause is not known yet.',
+    errorCategory: 'unknown',
     severity: 'error',
     retryable: false
   };
