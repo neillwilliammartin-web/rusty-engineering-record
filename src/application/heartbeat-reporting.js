@@ -196,6 +196,10 @@ function buildSocialPulse(events) {
         : notificationId && confirmedReplies.has(notificationId) ? 'Reply confirmed visible on Moltbook.'
           : notificationId && replyAttempts.has(notificationId) ? replyAttempts.get(notificationId)
             : 'No confirmed reply recorded in this heartbeat.';
+      const rawContent = typeof details.content === 'string' ? details.content : null;
+      const safeContent = rawContent
+        ?.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]')
+        .replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]') ?? null;
       return {
         eventId: event.id,
         at: event.at,
@@ -203,7 +207,9 @@ function buildSocialPulse(events) {
         category,
         notificationId,
         authorName: typeof details.authorName === 'string' ? details.authorName : null,
-        content: typeof details.content === 'string' ? details.content : null,
+        actorId: details.actorId === null || details.actorId === undefined ? null : String(details.actorId),
+        content: safeContent?.slice(0, 1000) ?? null,
+        contentTruncated: (rawContent?.length ?? 0) > 1000,
         receivedAt: typeof details.receivedAt === 'string' ? details.receivedAt : event.at,
         postId: typeof details.postId === 'string' ? details.postId : null,
         commentId: typeof details.commentId === 'string' ? details.commentId : null,
@@ -213,31 +219,57 @@ function buildSocialPulse(events) {
       };
     });
   const repeatActorCounts = new Map();
+  const repeatDisplayNameCounts = new Map();
   for (const item of socialEvents) {
-    const actorName = typeof item.authorName === 'string' ? item.authorName.trim() : '';
-    if (!actorName) continue;
-    const key = actorName.toLowerCase();
-    const existing = repeatActorCounts.get(key) ?? { actorName, interactions: 0 };
-    existing.interactions += 1;
-    repeatActorCounts.set(key, existing);
+    if (item.actorId) {
+      const existing = repeatActorCounts.get(item.actorId) ?? {
+        actorName: item.authorName ?? item.actorId, actorId: item.actorId, interactions: 0
+      };
+      existing.interactions += 1;
+      repeatActorCounts.set(item.actorId, existing);
+    } else if (item.authorName) {
+      const key = item.authorName.trim().toLowerCase();
+      const existing = repeatDisplayNameCounts.get(key) ?? { actorName: item.authorName, interactions: 0 };
+      existing.interactions += 1;
+      repeatDisplayNameCounts.set(key, existing);
+    }
   }
   const repeatActorsThisHeartbeat = [...repeatActorCounts.values()]
     .filter(item => item.interactions > 1);
+  const repeatDisplayNamesUnverified = [...repeatDisplayNameCounts.values()]
+    .filter(item => item.interactions > 1);
   const newFollowers = socialEvents
-    .filter(item => item.type === 'new follower' && item.authorName)
-    .map(item => ({ actorName: item.authorName, at: item.receivedAt, notificationId: item.notificationId }));
+    .filter(item => item.type === 'new follower' && (item.authorName || item.actorId))
+    .map(item => ({
+      actorName: item.authorName, actorId: item.actorId,
+      identityVerified: Boolean(item.actorId), at: item.receivedAt, notificationId: item.notificationId
+    }));
+  const pendingCount = Math.max(0, ...inboxChecks.map(event =>
+    Number.isFinite(Number(event.details?.pendingNotificationRecordsLoaded))
+      ? Number(event.details.pendingNotificationRecordsLoaded) : 0));
+  const unclassifiedNotificationsHeld = Math.max(0, ...inboxChecks.map(event =>
+    Number.isFinite(Number(event.details?.unclassifiedNotificationsHeld))
+      ? Number(event.details.unclassifiedNotificationsHeld) : 0));
+  const unclassifiedNotificationTypes = [...new Set(inboxChecks.flatMap(event =>
+    Array.isArray(event.details?.unclassifiedNotificationTypes) ? event.details.unclassifiedNotificationTypes : []
+  ).filter(value => typeof value === 'string' && value))].slice(0, 10);
   return {
     status,
     inboxChecks: inboxChecks.length,
     events: socialEvents,
     repeatActorsThisHeartbeat,
+    repeatDisplayNamesUnverified,
     newFollowers,
+    pendingCount,
+    unclassifiedNotificationsHeld,
+    unclassifiedNotificationTypes,
     unavailable: [
       'Who upvoted Rusty’s posts or comments: voter identities are not supplied by the current public readback.',
       'A complete named follower list: the current public readback does not provide one.',
-      'Follower and upvote count changes: this heartbeat has no paired independent public-watchdog snapshot.'
+      'Follower and upvote count changes: this heartbeat has no paired independent public-watchdog snapshot.',
+      'Older saved pending notification text: this report currently shows the pending count, not each saved message.'
     ],
-    relationshipNote: 'Repeat interactions shown here are within this heartbeat only; cross-heartbeat relationship history is not yet available.'
+    relationshipNote: 'Repeat interactions are treated as the same account only when a stable public account ID matches. Repeated display names without an ID are unverified. Cross-heartbeat completed interaction history is not yet available.'
   };
 }
 
