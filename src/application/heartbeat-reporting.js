@@ -871,27 +871,55 @@ export function formatHeartbeatReport(report) {
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
-  lines.push('', 'SOCIAL PULSE');
+  lines.push('', '  SOCIAL PULSE — WHO ENGAGED WITH RUSTY');
   const socialPulse = report.proof?.socialPulse;
   const socialInteractions = Array.isArray(socialPulse?.interactions) ? socialPulse.interactions : [];
+  if (socialPulse?.status === 'partial') lines.push('  - Inbox coverage is partial: the live inbox read failed. Saved pending items are shown where available.');
+  else if (socialPulse?.status === 'deferred') lines.push('  - Inbox read was deferred because the protected request allowance was unavailable; saved pending items are shown where available.');
+  else if (socialPulse?.status === 'not-recorded') lines.push('  - No inbox check was recorded for this heartbeat.');
   if (socialInteractions.length) {
     for (const item of socialInteractions) {
       const who = item.actorName ?? 'An account we could not identify';
-      const what = item.kind === 'follow' ? 'followed Rusty' : item.kind === 'reaction' ? 'reacted to Rusty' : item.category === 'reply-to-rusty-comment' ? 'replied to Rusty’s comment' : item.category === 'reply-in-rusty-post-thread' ? 'replied in a thread on Rusty’s post' : 'commented on Rusty’s post';
-      lines.push(`- ${who} ${what} (${item.receivedAt ?? item.at}).`);
-      if (item.content) lines.push(`  “${item.content}”`);
-      if (item.postId) lines.push(`  Related post: ${item.postId}`);
-      if (item.replyStatus === 'public-reply-confirmed') lines.push('  Rusty replied and the public reply was confirmed.');
-      else if (item.kind === 'comment') lines.push('  No public reply was confirmed in this heartbeat; this does not prove the conversation is unanswered overall.');
+      const identity = item.actorId ? ' [account ID ' + item.actorId + ']' : ' [stable account ID not supplied]';
+      const what = item.kind === 'follow' ? 'sent a follow notification'
+        : item.kind === 'reaction' ? 'sent a reaction notification'
+          : item.kind === 'pending' ? 'has a saved pending comment notification'
+            : item.kind === 'unclassified' ? 'sent an unclassified notification (' + (item.eventType ?? 'type not supplied') + ')'
+              : item.category === 'reply-to-rusty-comment' ? 'replied to Rusty’s comment'
+                : item.category === 'reply-in-rusty-post-thread' ? 'replied in a thread on Rusty’s post'
+                  : 'commented on Rusty’s post';
+      lines.push(`  - ${who}${identity} ${what} (${item.receivedAt ?? item.at ?? 'time not supplied'}).`);
+      if (item.content) lines.push(`    “${item.content}”${item.contentTruncated ? ' [message truncated]' : ''}`);
+      if (item.postId) lines.push(`    Related post: ${item.postId}`);
+      if (item.commentId) lines.push(`    Comment: ${item.commentId}`);
+      if (item.replyStatus === 'public-reply-confirmed') lines.push('    Rusty replied and the public reply was confirmed.');
+      else if (item.replyStatus === 'no-reply-needed') lines.push('    No reply was needed for this notification.');
+      else if (item.replyStatus === 'reply-job-pending') lines.push('    A reply job is waiting; public confirmation has not yet been recorded.');
+      else if (item.replyStatus === 'held-unclassified') lines.push('    Held because the notification type is not recognised; Rusty did not attempt a reply.');
+      else if (item.replyStatus === 'held') lines.push('    The saved reply job is held for checking.');
+      else if (item.kind === 'comment' || item.kind === 'pending') lines.push('    No public reply was confirmed in this heartbeat; this does not prove the conversation is unanswered overall.');
     }
-  } else lines.push('- No event-level social interactions were recorded in this heartbeat.');
+  } else lines.push('  - No event-level social interactions were recorded in this heartbeat.');
   if (socialPulse?.repeatActorsThisHeartbeat?.length) {
-    lines.push('- Repeat interactions in this heartbeat: ' + socialPulse.repeatActorsThisHeartbeat.map(item => `${item.actor} (${item.interactions})`).join(', ') + '.');
+    lines.push('  - Repeat interactions from the same verified account: ' +
+      socialPulse.repeatActorsThisHeartbeat.map(item => `${item.actor} (account ID ${item.actorId}; ${item.interactions})`).join(', ') + '.');
   }
-  if (socialPulse?.newFollowers?.length) lines.push('- New followers confirmed by inbox events: ' + socialPulse.newFollowers.map(item => item.actorName).join(', ') + '.');
-  else lines.push('- New follower identities: not confirmed in this heartbeat.');
-  lines.push('- Named upvoters: not available from the current public source; aggregate vote counts must be reported separately when a verified snapshot supplies them.');
-  lines.push('- Relationship history across earlier heartbeats: not yet available in this report.');
+  if (socialPulse?.repeatedDisplayNamesUnverified?.length) {
+    lines.push('  - Display names repeated without stable account IDs (not treated as the same person): ' +
+      socialPulse.repeatedDisplayNamesUnverified.map(item => `${item.actor} (${item.interactions})`).join(', ') + '.');
+  }
+  if (socialPulse?.newFollowers?.length) {
+    lines.push('  - Follow notifications: ' + socialPulse.newFollowers.map(item =>
+      item.actorName + (item.identityVerified ? ' (account ID ' + item.actorId + ')' : ' (display name only; account ID unavailable)')
+    ).join(', ') + '.');
+  } else lines.push('  - No follow notifications were recorded in this heartbeat.');
+  if (socialPulse?.unclassifiedNotifications?.length) {
+    lines.push('  - Unclassified notifications held: ' + socialPulse.unclassifiedNotifications.length + '. Their raw type is shown above; no meaning was guessed.');
+  }
+  if (socialPulse?.pendingDetailsOmitted > 0) lines.push('  - Additional saved pending notifications not listed due to the report limit: ' + socialPulse.pendingDetailsOmitted + '.');
+  lines.push('  - Notifications without a public reply confirmation in this heartbeat: ' + (socialPulse.notYetConfirmed?.length ?? 0) + '.');
+  lines.push('  - Named upvoters: not available from the current public source; aggregate vote counts must be reported separately when a verified snapshot supplies them.');
+  lines.push('  - Repeat identity is claimed only when a stable public account ID is supplied. Completed historical interactions are not retained; saved pending notifications provide limited cross-heartbeat context.');
     lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
