@@ -22,11 +22,9 @@ test('live Cron analytics and public activity readback use independent, durable 
   assert.match(publicWorkflow, /name: rusty-public-activity-state/u);
   assert.match(publicWorkflow, /retention-days: 30/u);
   assert.match(publicWorkflow, /group: rusty-public-activity-watchdog-\$\{\{ github\.ref \}\}/u);
-  assert.match(publicWorkflow, /collect-social-pulse:\s*\n\s+if:.*github\.event\.schedule == '20,50 \* \* \* \*'/su);
-  assert.match(publicWorkflow, /CLOUDFLARE_ANALYTICS_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_ANALYTICS_API_TOKEN \}\}/u);
-  assert.match(publicWorkflow, /node scripts\/rusty-observability-social-pulse-watchdog\.mjs/u);
-  assert.match(publicWorkflow, /name: rusty-observability-social-pulse-state/u);
   assert.match(publicWorkflow, /retention-days: 30/u);
-  assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 2);
+  assert.doesNotMatch(publicWorkflow, /collect-social-pulse:/u);
+  assert.doesNotMatch(publicWorkflow, /CLOUDFLARE_ANALYTICS_API_TOKEN:/u);
+  assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 1);
   assert.match(publicWorkflow, /offline-tests:/u);
 });
