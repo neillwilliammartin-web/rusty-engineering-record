@@ -73,7 +73,7 @@ Use Cloudflare Workers Observability's telemetry query endpoint:
 `POST /accounts/{account_id}/workers/observability/telemetry/query`
 
 Query the `cloudflare-workers` dataset, filtered by:
-- `$metadata.service = rusty-balls-v1-staging-readonly`;
+- `$metadata.service = rusty-moltbook-live` (the confirmed production Worker identity);
 - `event = rusty-worker-step-batch-finished`;
 - a narrow explicit timeframe.
 
@@ -138,4 +138,4 @@ No PR is merged or deployed solely because offline tests pass. The final release
 
 ## Current conclusion
 
-The design separates per-heartbeat operational evidence from cross-heartbeat public snapshots. Routine public counter deltas live in the independent GitHub artifact. Bounded actor-level relationship history comes from Observability events within their verified retention window. **No reporting path needs Rusty's D1 allowance.** The remaining limitation is that actor-level history is bounded and time-limited; it cannot identify public voters or promise permanent relationship history.
+The design separates per-heartbeat operational evidence from cross-heartbeat public snapshots. Routine public counter deltas are intended to use the independent GitHub artifact. Actor-level relationship history is a candidate capability only: the live Worker event inspected on 20 December did not contain the required `socialPulse` or `recentInteractions` fields, so live cross-heartbeat relationship history remains **NOT AVAILABLE** until a released natural heartbeat supplies those fields and a bounded readback confirms them. **No reporting path may require Rusty's D1 allowance.** Aggregate public counter changes cannot identify voters.
