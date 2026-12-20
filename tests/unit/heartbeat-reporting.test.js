@@ -86,6 +86,21 @@ test('an unrecognised error source remains explicitly unclassified', () => {
     details: { error: true, errorCode: 'RST-FAKE-999' }
   });
   assert.equal(forgedCanonical.details.errorCode, 'RST-UNK-001');
+  const forgedSourceFields = createHeartbeatEvent({
+    id: 'forged-source-fields',
+    heartbeatId: 'hb-unlisted-error-source',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'error-detected',
+    description: 'An unexpected failure occurred.',
+    details: {
+      error: true,
+      sourceErrorCode: 'RST-FAKE-999',
+      providerCode: 'Bearer secret-provider-code'
+    }
+  });
+  assert.equal(forgedSourceFields.details.sourceErrorCode, null);
+  assert.equal(forgedSourceFields.details.providerCode, undefined);
+  assert.doesNotMatch(JSON.stringify(forgedSourceFields), /RST-FAKE-999|secret-provider-code/u);
 });
 
 test('report gives a plain-English result with counts, pending work, allowance and proof references', () => {
