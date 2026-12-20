@@ -2,6 +2,16 @@ name: Rusty offline CPU profile
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rusty-offline-cpu-profile.yml'
+      - 'tests/worker/scheduled-handler.test.js'
+      - 'tests/unit/heartbeat-reporting.test.js'
+      - 'tests/research/discussion-discovery-performance.test.js'
+      - 'tests/research/d1-repository.test.js'
+      - 'tests/research/due-joined-conversations.test.js'
+      - 'tests/research/discussion-discovery-context.test.js'
   push:
     branches: [main]
     paths:
