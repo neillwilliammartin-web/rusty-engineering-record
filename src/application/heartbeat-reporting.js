@@ -347,6 +347,8 @@ function buildScheduledWakeSummaries(events) {
         workerSteps: 0,
         profileChecks: 0,
         researchProfiles: [],
+        internalActionBudgets: [],
+        notificationReplyBudgets: [],
         notificationChecks: 0,
         notificationsSeen: 0,
         notificationPagesRead: 0,
@@ -363,7 +365,11 @@ function buildScheduledWakeSummaries(events) {
     if (typeof runId === 'string' && runId && !wake.workerRunIds.includes(runId)) {
       wake.workerRunIds.push(runId);
     }
-    if (event.type === 'worker-step-finished') wake.workerSteps += 1;
+    if (event.type === 'worker-step-finished') {
+      wake.workerSteps += 1;
+      if (event.details?.internalActionBudget) wake.internalActionBudgets.push(event.details.internalActionBudget);
+      if (event.details?.notificationReplyBudget) wake.notificationReplyBudgets.push(event.details.notificationReplyBudget);
+    }
     if (['profile-check-completed', 'profile-check-unavailable'].includes(event.type)) wake.profileChecks += 1;
     if (['research-profile-completed', 'research-profile-failed'].includes(event.type)) {
       wake.researchProfiles.push({
@@ -393,7 +399,9 @@ function buildScheduledWakeSummaries(events) {
     .map(wake => ({
       ...wake,
       workerRunIds: [...wake.workerRunIds],
-      researchProfiles: [...wake.researchProfiles]
+      researchProfiles: [...wake.researchProfiles],
+      internalActionBudgets: [...wake.internalActionBudgets],
+      notificationReplyBudgets: [...wake.notificationReplyBudgets]
     }));
 }
 
