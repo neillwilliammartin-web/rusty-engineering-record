@@ -378,6 +378,9 @@ function summariseScheduledStep(step, index) {
   const notificationReplyBudgetHold = safeResourceBudgetDiagnostics(
     result?.notificationReplyBudgetHold ?? step?.notificationReplyBudgetHold
   );
+  const sharedCommentReplyBudget = safeBudgetSnapshot(
+    result?.sharedCommentReplyBudget ?? step?.sharedCommentReplyBudget
+  );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const report = step?.heartbeatReport ?? result?.heartbeatReport;
   const reportCounts = report?.counts && typeof report.counts === 'object' && !Array.isArray(report.counts)
@@ -462,6 +465,7 @@ function summariseScheduledStep(step, index) {
     } : null,
     ...(internalActionBudget ? { internalActionBudget } : {}),
     ...(notificationReplyBudgetHold ? { notificationReplyBudgetHold } : {}),
+    ...(sharedCommentReplyBudget ? { sharedCommentReplyBudget } : {}),
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),
