@@ -556,7 +556,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                   )
               )
             )
-          ))) OR (
+          )) OR (
             job.state='completed'
             AND json_extract(job.payload_json,'$.kind')='thread-participation'
             AND EXISTS (
