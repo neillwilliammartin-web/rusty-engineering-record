@@ -59,8 +59,8 @@ function normalizeDailyActivity(value, updatedAt) {
       limit: wholeLimit,
       remaining,
       ...(publiclyVisible !== null ? { publiclyVisible } : {}),
-      ...(unverifiedValue !== undefined && unverifiedValue !== null ? { unverified } : {}),
-      ...(heldOrInvisibleValue !== undefined && heldOrInvisibleValue !== null ? { heldOrInvisible } : {})
+      ...(unverified > 0 ? { unverified } : {}),
+      ...(heldOrInvisible > 0 ? { heldOrInvisible } : {})
     };
   };
   const activity = {
@@ -656,12 +656,18 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
+  const isPublicActionEvent = (event) =>
+    ['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type);
+  const publicVisible = (event) => isPublicActionEvent(event) && (
+    event.details?.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
     event.details?.visible === true || event.details?.confirmed === true ||
-    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
-  const attempted = (event) => event.details?.attempted === true ||
-    event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
+    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed'
+  );
+  const attempted = (event) => isPublicActionEvent(event) && (
+    event.details?.attempted === true ||
+    event.type === 'public-action-attempted' || event.type === 'public-action-confirmed'
+  );
   const actionKind = (kind) => (event) => event.details?.actionKind === kind ||
     event.details?.jobKind === kind;
   const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
@@ -994,15 +1000,11 @@ export function buildHeartbeatReport({
             !Array.isArray(event.details?.followPlanning ?? summary.followPlanning)
             ? event.details?.followPlanning ?? summary.followPlanning : null,
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0,
-          ...((event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets)
-            ? { requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets) } : {}),
-          ...((event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics)
-            ? { discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics) } : {}),
-          ...((event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources)?.length
-            ? { discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources) } : {}),
-          ...((Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans) &&
-            (event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).length)
-            ? { feedScanDetails: structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).slice(0, 20)) } : {})
+          requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets ?? null),
+          discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics ?? null),
+          discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources ?? []),
+          feedScanDetails: Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans)
+            ? structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).slice(0, 20)) : []
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
@@ -1028,7 +1030,7 @@ export function buildHeartbeatReport({
       jobId: cleanLine(event.details?.jobId)
     }));
   const heldPublicActions = normalizedEvents
-    .filter(event => event.type === 'public-action-held' && !publicVisible(event))
+    .filter(event => event.type === 'public-action-held')
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for public readback.',
