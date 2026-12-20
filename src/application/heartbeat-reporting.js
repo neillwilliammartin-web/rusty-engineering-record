@@ -269,7 +269,7 @@ function buildSocialPulse(events) {
       'Follower and upvote count changes: this heartbeat has no paired independent public-watchdog snapshot.',
       'Older saved pending notification text: this report currently shows the pending count, not each saved message.'
     ],
-    relationshipNote: 'Repeat interactions are treated as the same account only when a stable public account ID matches. Repeated display names without an ID are unverified. Cross-heartbeat completed interaction history is not yet available.'
+    relationshipNote: 'Repeat interactions are treated as the same account only when a stable public account ID matches. Repeated display names without an ID are unverified. Cross-heartbeat relationship history is not yet available.'
   };
 }
 
@@ -896,7 +896,7 @@ export function formatHeartbeatReport(report) {
       if (item.postId || item.commentId) {
         lines.push(`  Public thread: post ${item.postId ?? 'not supplied'}; comment ${item.commentId ?? 'not supplied'}.`);
       }
-      lines.push(`  Reply: ${item.replyStatus}.`);
+      lines.push(`  Reply: ${item.replyStatus.replace(/[.!?]+$/u, '')}.`);
     }
   } else if (socialPulse.status === 'checked') {
     lines.push('- No new public social notifications were recorded in this heartbeat.');
