@@ -12,7 +12,6 @@ on:
       - "src/**"
       - "tests/**"
       - "scripts/**"
-      - "docs/**"
       - "migrations/**"
       - "staging/**"
       - "wrangler*.jsonc"
@@ -36,7 +35,6 @@ on:
       - "src/**"
       - "tests/**"
       - "scripts/**"
-      - "docs/**"
       - "migrations/**"
       - "staging/**"
       - "wrangler*.jsonc"
@@ -277,13 +275,9 @@ jobs:
             git fetch --no-tags origin main --depth=1
             for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
               git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
-              # Permit only documentation-trigger differences; all execution and
-              # release-safety workflow content must remain identical to main.
-              sed '/^[[:space:]]*- "docs\/\*\*"$/d' "$workflow" > "$RUNNER_TEMP/candidate-workflow.normalized.yml"
-              sed '/^[[:space:]]*- "docs\/\*\*"$/d' "$RUNNER_TEMP/default-branch-workflow.yml" > "$RUNNER_TEMP/default-workflow.normalized.yml"
-              if ! cmp -s "$RUNNER_TEMP/candidate-workflow.normalized.yml" "$RUNNER_TEMP/default-workflow.normalized.yml"; then
-                echo "::error::$workflow differs from the default-branch release workflow beyond the permitted docs/** trigger."
-                diff -u "$RUNNER_TEMP/default-workflow.normalized.yml" "$RUNNER_TEMP/candidate-workflow.normalized.yml" || true
+              if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
+                echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
+                diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
                 exit 1
               fi
             done
