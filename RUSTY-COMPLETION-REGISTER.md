@@ -1,3 +1,33 @@
+## 20 December 2026 — coordinated reliability, reporting and Social Pulse checkpoint
+
+### Live production state
+- Read-only Cloudflare check: `rusty-moltbook-live` deployment `8c820240-5e9d-4197-b2f8-6b762fa164ae`, created 01:17:08 UTC, 100% traffic. Worker was reported as v316 in the live readback. Cron remains `15,45 * * * *`; expected AI, D1 and Moltbook bindings are present.
+- No production code, configuration, migration or traffic change was made during this checkpoint.
+- No production D1/KV read or write, Workers AI call, public Moltbook action, private message, heartbeat replay or challenge replay was used for this audit.
+
+### Highest-priority blocker — Free-tier CPU
+- Cron watchdog run [50575510790](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50575510790) found four consecutive successful scheduled invocations above the 10 ms Workers Free Cron CPU allowance: 898.854 ms, 683.871 ms, 1,142.741 ms and 769.213 ms (slots 01:15–02:45 UTC).
+- The watchdog emitted `RST-WDG-005` per overrun and `RST-WDG-006` for the consecutive sequence. The 03:15 slot was still inside the 15-minute evidence grace window at the 03:25 check.
+- This is a release blocker. Do not buy a plan, increase the CPU limit, accept overages or weaken the watchdog. The existing offline CPU profile uses a fake D1 test harness and is not proof of the live Worker root cause. Profile individual functions in an isolated local runtime; do not replay heartbeats or touch production resources.
+
+### Public activity watchdog
+- Active default-branch workflow: `:00` and `:30` UTC; one profile GET, one agent-comments GET and up to 10 exact-thread GETs (maximum 12), 30-day checkpoint retention. Pull-request and manual runs are offline tests only.
+- Latest completed run [#174](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50571029276) at 02:34 UTC completed at the GitHub Actions level but returned partial evidence: 5/10 exact threads verified, 48 profile-only verified (including 12 thread-window mismatches), 60 pending and 24 unchecked.
+- The 03:00 scheduled run was not visible in the completed-run list at 03:25; treat it as delayed/unconfirmed until evidence appears.
+- Default `main` and the production-release branch differ: the release branch script can make up to 17 GETs and retains checkpoints for one day. Align request ceiling, schedule and retention before promotion.
+- PR [#902](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/902) is the current-release-based draft correction; four required checks passed. It is not merged or deployed. PR #900 was closed as superseded.
+
+### Social Pulse and error reporting
+- Parent issue [#903](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/903) coordinates CPU safety, public readback, Social Pulse and error-reporting work. Related issues: #677, #679, #481 and #901.
+- Candidate branch `feature/social-pulse-error-coverage-20261220` is based on PR #902's head. It preserves public notification sender, stable account ID where supplied, text, timestamps, thread IDs, pending/unclassified status and public reply confirmation in existing event/report paths. It adds stable-ID-only repeat interaction reporting and aggregate follower/vote deltas from successful public snapshots. Same display name without stable ID is not treated as the same account. No candidate CI has run yet; no changes are live.
+- The baseline error catalogue/classifier was deployed on 18 December. Candidate tests now cover catalogue entries, genuine error event families, safe holds and scheduled error branches; unknown scheduled causes use `RST-UNK-001`. Full source-emitter inventory is still outstanding. Historical migration `0006_error_event_classifications.sql` remains unapplied.
+- One broad read-only Workers Observability query scanned about 1.69 million rows / 1.83 GB. It did not touch D1/KV/Workers AI, but was too broad; do not repeat broad queries.
+
+### Release rule
+No merge or deployment until exact-commit CI, offline first-pass regression, isolated runtime/restart and persistence, migration safety, free-resource checks, artifact provenance, independent Cloudflare readback and public visibility gates all pass. £0 / Cloudflare Free only.
+
+---
+
 ## 19 December 2026 — PR #879 maintainer skills and local runtime proof (candidate only)
 
 ### Candidate and validation
