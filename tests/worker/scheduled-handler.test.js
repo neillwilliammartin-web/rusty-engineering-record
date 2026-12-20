@@ -535,8 +535,8 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.deepEqual(event.feedScans, {
     attempted: 2,
     checked: 1,
-    unavailable: 1,
-    deferred: 0
+    unavailable: 0,
+    deferred: 1
   });
   assert.deepEqual(event.feedScanDetails, [
     { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
@@ -562,8 +562,8 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.deepEqual(batch.stepSummaries[0].research.feedScans, {
     attempted: 2,
     checked: 1,
-    unavailable: 1,
-    deferred: 0
+    unavailable: 0,
+    deferred: 1
   });
   assert.deepEqual(batch.stepSummaries[0].research.feedScanDetails, [
     { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
