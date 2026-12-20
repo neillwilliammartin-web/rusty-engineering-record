@@ -1761,7 +1761,7 @@ test('a full daily comment allowance is capacity use, not an automatic failure',
   assert.match(formatHeartbeatReport(report), /normal capacity use, not a failure by itself/u);
 });
 
-test('a full daily comment allowance passes only when every counted action is publicly verified', () => {
+test('a full daily comment allowance passes only when every counted action is publicly visible', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'capacity-verified-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
@@ -1921,4 +1921,26 @@ test('heartbeat proof records Profile B request lanes and deferred source detail
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /discussion discovery 4\/4; fresh thread reads 3\/3/u);
   assert.match(formatted, /openai-news: deferred/u);
+});
+
+test('legacy settled comments without a public-readback source remain not verified', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-legacy-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVisible: 50, unverified: 5, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
+  assert.equal(report.dailyCommentCapacity.unverified, 5);
+  assert.equal(report.outcome, 'NOT VERIFIED');
 });
