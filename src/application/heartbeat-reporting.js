@@ -301,14 +301,30 @@ function nextStepForErrorCategory(category) {
   return 'The cause needs checking before Rusty tries this work again.';
 }
 
+const CANONICAL_ERROR_CODES = new Set(
+  Object.values(ERROR_CODE_CATALOGUE).map((entry) => entry.errorCode)
+);
+
 export function safeErrorSourceCode(value) {
   const code = typeof value === 'string' ? value.trim()
     : Number.isSafeInteger(value) ? String(value) : null;
   if (!code) return null;
-  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || /^RST-[A-Z]+-\d{3}$/u.test(code)
+  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || CANONICAL_ERROR_CODES.has(code)
     ? code : null;
 }
 
+export function safeErrorSourceCodeFromError(error) {
+  const seen = new Set();
+  let current = error;
+  for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
+    seen.add(current);
+    if (Number(current.code) === 7500) return 'D1_ERROR';
+    const safe = safeErrorSourceCode(current.code ?? current.transportErrorCode);
+    if (safe) return safe;
+    current = current.cause;
+  }
+  return null;
+}
 export function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
   const sourceCode = typeof details.errorCode === 'string' ? details.errorCode : null;
