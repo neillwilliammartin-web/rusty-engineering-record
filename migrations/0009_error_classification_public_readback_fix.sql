@@ -76,6 +76,19 @@ WHERE record_type = 'heartbeat_event'
       AND json_extract(event.payload_json, '$.details.reason') = 'ai-post-ai-provider-error'
   );
 
+-- Unknown error detections remain unknown; do not label them as network faults.
+UPDATE rusty_error_classifications
+SET error_category = 'unknown',
+    error_description = 'A failure was recorded, but the historical event does not contain enough detail to identify its exact cause.'
+WHERE record_type = 'heartbeat_event'
+  AND error_code = 'RST-UNK-001'
+  AND EXISTS (
+    SELECT 1 FROM rusty_runtime_records AS event
+    WHERE event.record_type = 'heartbeat_event'
+      AND event.record_id = rusty_error_classifications.event_record_id
+      AND json_extract(event.payload_json, '$.type') = 'error-detected'
+  );
+
 -- The original 0006 migration copied arbitrary errorCode/reason strings into
 -- derived metadata. Rebuild those two fields from strict allow-lists.
 UPDATE rusty_error_classifications
