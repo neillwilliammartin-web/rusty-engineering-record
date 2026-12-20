@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createHeartbeatEvent,
+  classifyErrorDetails,
   GENUINE_ERROR_EVENT_TYPES,
   CONDITIONAL_ERROR_EVENT_TYPES
 } from '../../src/application/heartbeat-reporting.js';
@@ -97,5 +98,23 @@ test('every literal genuine-error event emitter is inventoried and classified', 
       details: normalDetails
     });
     assert.equal(event.details.errorCode, undefined, type);
+  }
+});
+
+test('conditional failure emitters also produce complete, stable classifications', () => {
+  const cases = [
+    ['notification-inbox-unavailable', { error: true, errorCode: 'CONNECTION_FAILED' }, 'RST-NET-001'],
+    ['profile-check-unavailable', { error: true, errorCode: 'CONNECTION_FAILED' }, 'RST-PUB-002'],
+    ['research-profile-execution', { status: 'failed', completed: false }, 'RST-RUN-004'],
+    ['worker-step-finished', { reason: 'ai-post-ai-provider-error' }, 'RST-AI-002'],
+    ['error-detected', { reason: 'verification-answer-rejected' }, 'RST-VER-001']
+  ];
+  for (const [type, details, expectedCode] of cases) {
+    const classified = classifyErrorDetails(type, details);
+    assert.equal(classified.errorCode, expectedCode, type);
+    assert.ok(classified.errorDescription?.trim(), type);
+    assert.ok(classified.errorCategory?.trim(), type);
+    assert.ok(classified.affectedTask?.trim(), type);
+    assert.ok(classified.nextStep?.trim(), type);
   }
 });
