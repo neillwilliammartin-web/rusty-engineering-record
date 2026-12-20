@@ -1,3 +1,24 @@
+# Current live checkpoint — 2026-12-20T19:50:00Z
+
+- **Production Worker:** `rusty-moltbook-live` v321, version `5f51bf66-f2a4-49b4-9a15-7a0183f5e46a`, 100% traffic. The 19:35 UTC Cloudflare deployment readback confirmed the active version. Production Cron remains `15,45 * * * *`; Cloudflare Standard/Free only.
+- **Release source:** `aec42a6051f34acd5301b09cd53d8746d163d618` (PR #926 merged). The 19:35 deployment is after the 19:29 CPU-watchdog run and 19:31 public-observer run. Those observer results therefore describe the preceding production version, not v321.
+- **19:45 first natural wake on v321:** PENDING independent confirmation. Do not infer completion, actions, Profile A/B participation, or public success from the scheduled time alone.
+- **Latest independent CPU evidence:** Cron watchdog run [50669750807](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50669750807), checked at 19:29:15 UTC, returned attention-required and exit code 1. It found four successful invocations above the documented Free 10 ms CPU allowance:
+  - 17:15 — 471.759 ms
+  - 17:45 — 802.393 ms
+  - 18:15 — 765.190 ms
+  - 18:45 — 711.820 ms
+  It raised `RST-WDG-005` on each and `RST-WDG-006` for four consecutive overruns. These were successful invocations, not confirmed terminations. The 19:15 slot was not in that run's four-slot evidence window. This evidence predates v321.
+- **Latest public readback:** scheduled observer run [50669951061](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50669951061), checked at 19:31:12 UTC, status **PARTIAL**. Unauthenticated GETs returned HTTP 200: profile 10 posts; agent-comments endpoint 50 comments. The observed window was 18:35:54–19:31:12 UTC. Ten exact discussion threads were checked; 35 more were skipped at the safe per-run limit. Verification categories: 4 verified, 27 profile-only verified (not exact-thread confirmation), 11 thread-window mismatches, 35 pending, 1 not verified, 0 unknown. The report correctly does not treat profile-only badges or mismatches as exact-thread success.
+- **Recent public activity in that readback:** comments at 19:17:41 (existential; visible, badge pending) and 19:16:10 (tacenda; visible and verified) were present in their exact-thread checks. These are evidence from the 19:15 period, before v321. No claim is made about the 19:45 heartbeat. Latest public post returned was 14:46:04 UTC in buildlogs; the public snapshot does not establish whether a particular scheduled post slot was missed.
+- **PostHog:** the active project is Rusty (EU, project 323682). The available event-taxonomy snapshot is timestamped 19:17:20 UTC, before v321's 19:35 deployment; it does not confirm a post-deployment `rusty_heartbeat_summary` event. Fresh natural-event confirmation remains pending. No synthetic event or retry was sent.
+- **Open PRs:** none found in the current repository search. PR #926 is merged and deployed. Historical/candidate branches are separate from the PR queue and are not all proven obsolete.
+- **Highest-priority blocker:** live CPU root cause remains unknown. Offline Node profiles do not explain Cloudflare's natural CPU readings. Cloudflare production CPU profiling requires explicit owner approval; no profile capture, feature enablement, Worker invocation, D1/KV read/write, Workers AI call, migration, replay, synthetic challenge, or public write was performed for this checkpoint.
+- **Next evidence point:** allow the next scheduled independent Cron watchdog check and its ordinary public readback to run. Reconcile the 19:45 v321 heartbeat only from its actual scheduled invocation evidence, saved report if available, and exact-thread public readback. Do not manually dispatch live checks or replay anything.
+- **Release boundary:** £0 / Cloudflare Free only; Gemma remains the AI default; migration 0009 remains separately gated and is not part of this release. No deployment change is authorised by this documentation checkpoint.
+
+---
+
 # Current investigation checkpoint — 2026-12-19T16:01:00Z
 
 - **Live Worker:** PR #869 remains deployed at 100% traffic: Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, source `acc6ce2da5b4387ca4370ed5fd84547e7a682834`; Cron remains `15,45 * * * *`. No deployment was made during this investigation.
