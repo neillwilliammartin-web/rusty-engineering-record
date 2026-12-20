@@ -1413,7 +1413,8 @@ test('notification replies require public badge evidence even when submission ve
   assert.equal(report.counts.commentActionsNotVerified, 2);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 0,
+    'visible-but-unverified replies are reported separately, not as invisible held actions');
 });
 
 test('heartbeat reports scheduled-post QA categories, editorial scores and the resolved writer model', () => {
@@ -1771,7 +1772,9 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
   assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*visible on Moltbook/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
-  assert.doesNotMatch(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
+  const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
+    ?.split('PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED')[0] ?? '';
+  assert.doesNotMatch(heldSection, /visible-unverified/u);
 });
 
 function fullCommentCapacityActivity(overrides = {}) {
