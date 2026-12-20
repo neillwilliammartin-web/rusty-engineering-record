@@ -113,6 +113,29 @@ test('nested error-source traversal is bounded and cycle-safe', () => {
   assert.equal(safeErrorSourceCodeFromError(tooDeep), null);
 });
 
+test('generic failed heartbeat steps use the runtime code while unknown error detections remain unknown', () => {
+  const runtimeFailure = createHeartbeatEvent({
+    id: 'generic-worker-step-failure',
+    heartbeatId: 'hb-generic-worker-step-failure',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'worker-step-failed',
+    description: 'A heartbeat step failed.',
+    details: { error: true, reason: 'unclassified-runtime-error' }
+  });
+  assert.equal(runtimeFailure.details.errorCode, 'RST-RUN-001');
+  assert.equal(runtimeFailure.details.errorCategory, 'runtime');
+  const unknownFailure = createHeartbeatEvent({
+    id: 'generic-error-detected',
+    heartbeatId: 'hb-generic-error-detected',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'error-detected',
+    description: 'An error was detected.',
+    details: { error: true, reason: 'unlisted-failure-source' }
+  });
+  assert.equal(unknownFailure.details.errorCode, 'RST-UNK-001');
+  assert.equal(unknownFailure.details.errorCategory, 'unknown');
+});
+
 test('an unrecognised error source remains explicitly unclassified', () => {
   const event = createHeartbeatEvent({
     id: 'unlisted-error-source',
