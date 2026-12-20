@@ -581,6 +581,26 @@ test('scheduled telemetry labels internal notification caps separately from Clou
           heartbeatStatus: 'deferred',
           reason: 'resource-exhausted',
           job: { kind: 'notification-reply' },
+          heartbeatReport: {
+            socialPulse: {
+              status: 'checked',
+              events: [{
+                type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
+                receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1',
+                replyStatus: 'Reply confirmed visible on Moltbook.',
+                content: 'Hello Bearer supersecret123 and moltbook_12345678901234567890'
+              }, {
+                type: 'new follower', authorName: 'NewAgent', actorId: 'agent-new-agent',
+                receivedAt: '2026-12-20T10:01:00.000Z', replyStatus: 'No reply was needed.'
+              }],
+              repeatActorsThisHeartbeat: [{ actorName: 'MatesRates', actorId: 'agent-matesrates', interactions: 2 }],
+              repeatDisplayNamesUnverified: [{ actorName: 'SameName', interactions: 2 }],
+              newFollowers: [{ actorName: 'NewAgent', actorId: 'agent-new-agent', identityVerified: true }],
+              pendingCount: 3,
+              unclassifiedNotificationsHeld: 2,
+              unclassifiedNotificationTypes: ['upvote', 'reaction_unknown']
+            }
+          },
           resourceBudgetDiagnostics: {
             scope: 'rusty-internal-daily-action-budget',
             resourceClass: 'application-policy',
@@ -623,6 +643,18 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 30);
   assert.equal(batch.stepSummaries[0].internalActionBudget.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(batch.stepSummaries[0].socialPulse.status, 'checked');
+  assert.equal(batch.stepSummaries[0].socialPulse.interactions, 2);
+  assert.equal(batch.stepSummaries[0].socialPulse.repeatActors, 1);
+  assert.equal(batch.stepSummaries[0].socialPulse.repeatedDisplayNamesUnverified, 1);
+  assert.equal(batch.stepSummaries[0].socialPulse.newFollowers, 1);
+  assert.equal(batch.stepSummaries[0].socialPulse.pendingCount, 3);
+  assert.equal(batch.stepSummaries[0].socialPulse.unclassifiedNotificationsHeld, 2);
+  assert.deepEqual(batch.stepSummaries[0].socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].actorId, 'agent-matesrates');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].contentPreview,
+    'Hello Bearer [redacted] and [redacted-token]');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractionsOmitted, 0);
 });
 
 test('a completed-with-holds heartbeat is marked finished without being called a PASS', async () => {
