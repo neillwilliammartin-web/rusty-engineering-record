@@ -820,7 +820,9 @@ export function buildHeartbeatReport({
     ? Math.round((counts.initialCommentsFirstPassAccepted / firstPassAttempts) * 1000) / 10 : null;
   const descriptions = normalizedEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
-    .map((event) => event.description);
+    .map((event) => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event)
+      ? 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.'
+      : event.description);
   const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
@@ -1067,7 +1069,7 @@ export function buildHeartbeatReport({
     .filter(event => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event))
     .map(event => ({
       at: event.at,
-      description: cleanLine(event.description) ?? 'A public action is visible but its verification badge is not confirmed.',
+      description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
