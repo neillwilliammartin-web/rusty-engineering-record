@@ -499,6 +499,27 @@ function summariseScheduledStep(step, index) {
         ? notification.notificationInboxReadFailed : null,
       inboxReadDeferredForBudget: typeof notification.notificationInboxReadDeferredForBudget === 'boolean'
         ? notification.notificationInboxReadDeferredForBudget : null,
+      inboxErrorCode: safeStepReasonCode(notification.errorCode ?? notification.notificationInboxReadErrorCode),
+      inboxErrorStatus: Number.isInteger(notification.errorStatus) ? notification.errorStatus : null,
+      inboxFailureCategory: safeStepReasonCode(notification.failureCategory),
+      inboxErrorEndpoint: typeof notification.errorEndpoint === 'string' &&
+        /^\/api\/v1\/[a-z0-9/_-]{1,120}$/iu.test(notification.errorEndpoint)
+        ? notification.errorEndpoint : null,
+      inboxPlatformError: typeof notification.platformError === 'string' ? notification.platformError.slice(0, 160) : null,
+      inboxPlatformHint: typeof notification.platformHint === 'string' ? notification.platformHint.slice(0, 200) : null,
+      homeActivityReadStatus: safeStepReasonCode(notification.homeActivityReadStatus ?? notification.homeReadStatus),
+      homeActivityPostsAvailable: count(notification.homeActivityPostsAvailable ?? notification.homeActivityPostsSeen),
+      homeActivityErrorCode: safeStepReasonCode(notification.homeActivityReadErrorCode),
+      homeActivityErrorStatus: Number.isInteger(notification.homeActivityReadErrorStatus)
+        ? notification.homeActivityReadErrorStatus : null,
+      homeActivityFailureCategory: safeStepReasonCode(notification.homeActivityFailureCategory),
+      homeActivityErrorEndpoint: typeof notification.homeActivityErrorEndpoint === 'string' &&
+        /^\/api\/v1\/[a-z0-9/_-]{1,120}$/iu.test(notification.homeActivityErrorEndpoint)
+        ? notification.homeActivityErrorEndpoint : null,
+      homeActivityPlatformError: typeof notification.homeActivityPlatformError === 'string'
+        ? notification.homeActivityPlatformError.slice(0, 160) : null,
+      homeActivityPlatformHint: typeof notification.homeActivityPlatformHint === 'string'
+        ? notification.homeActivityPlatformHint.slice(0, 200) : null,
       postScanBlocked: typeof notification.postScanBlocked === 'boolean'
         ? notification.postScanBlocked : null,
       postScanDeferredForBudget: typeof notification.postScanDeferredForBudget === 'boolean'
