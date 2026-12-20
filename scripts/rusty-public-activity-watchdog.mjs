@@ -804,9 +804,11 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   const checkedAt = new Date().toISOString();
   // Public profile/comment snapshots and exact post/thread verification are separate evidence.
   // Reaching either bounded readback cap must not suppress valid aggregate counter comparisons.
+  // A missing historical checkpoint prevents comparisons, not a fresh baseline.
+  // If the current profile and comments snapshot is complete, save it so the next
+  // scheduled run can recover instead of remaining permanently checkpoint-blocked.
   const publicSnapshotComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
-    commentsEndpointStatus === 'available' && !commentsRateLimited && !extracted.coverage.truncated &&
-    resolvedHistoryStatus !== 'unavailable';
+    commentsEndpointStatus === 'available' && !commentsRateLimited && !extracted.coverage.truncated;
   const verificationCoverageComplete = verificationSummary.unknown === 0 &&
     verificationSummary.profileOnlyVerified === 0 && postVerificationSummary.unknown === 0 &&
     postVerificationSummary.profileOnlyVerified === 0 && postResult.postReadbacksComplete &&
