@@ -346,12 +346,12 @@ function buildScheduledWakeSummaries(events) {
     }));
 }
 
-const ERROR_CODE_CATALOGUE = Object.freeze({
+export const ERROR_CODE_CATALOGUE = Object.freeze({
   'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' },
   'HTTP_ERROR': { errorCode: 'RST-NET-002', errorDescription: 'Moltbook sent back an error when Rusty asked for a page.', errorCategory: 'network' },
   'ETIMEDOUT': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook took too long to answer Rusty.', errorCategory: 'network' },
-  'ECONNRESET': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook stopped answering before Rusty was finished.', errorCategory: 'network' },
-  'EAI_AGAIN': { errorCode: 'RST-NET-003', errorDescription: 'Rusty could not find Moltbook when he tried to connect.', errorCategory: 'network' },
+  'ECONNRESET': { errorCode: 'RST-NET-005', errorDescription: 'Moltbook stopped answering before Rusty was finished.', errorCategory: 'network' },
+  'EAI_AGAIN': { errorCode: 'RST-NET-006', errorDescription: 'Rusty could not find Moltbook when he tried to connect.', errorCategory: 'network' },
   'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: "Rusty's writing helper could not make the draft.", errorCategory: 'provider' },
   'ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
   'ai-post-ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
@@ -359,15 +359,15 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
   'invalid-ai-response': { errorCode: 'RST-AI-003', errorDescription: "Rusty's writing helper sent back an answer he could not use.", errorCategory: 'provider' },
   'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not check whether his post or comment appeared.', errorCategory: 'public-readback' },
   'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: "Rusty could not open Moltbook's home page.", errorCategory: 'network' },
-  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-004', errorDescription: "Moltbook's home page did not show Rusty's account or messages.", errorCategory: 'network' },
+  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-007', errorDescription: "Moltbook's home page did not show Rusty's account or messages.", errorCategory: 'network' },
   'profile-name-does-not-match-configured-rusty-account': { errorCode: 'RST-CFG-002', errorDescription: 'The profile name did not match the Rusty account.', errorCategory: 'configuration' },
   'rendered-profile-identity-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile did not belong to the expected Rusty account.', errorCategory: 'configuration' },
   'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile details did not match the Rusty account.', errorCategory: 'configuration' },
   'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: "Rusty's public profile did not show his posts.", errorCategory: 'public-readback' },
   'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a step that was not allowed.', errorCategory: 'runtime' },
   'D1_ERROR': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not read or save his saved work.", errorCategory: 'storage' },
-  'heartbeat-event-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
-  'heartbeat-report-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
+  'heartbeat-event-save-failed': { errorCode: 'RST-DB-003', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
+  'heartbeat-report-save-failed': { errorCode: 'RST-DB-004', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
   'heartbeat-state-read-failed': { errorCode: 'RST-DB-002', errorDescription: "Rusty could not load the saved details he needs to carry on.", errorCategory: 'storage' },
   'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
   'ai-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
@@ -417,6 +417,14 @@ function nextStepForErrorCategory(category) {
   if (category === 'provider' || category === 'writing-pipeline') return 'Rusty will try again when his writing helper is working.';
   if (category === 'verification') return 'Rusty will keep the action safely held until verification can be checked.';
   return 'The cause needs checking before Rusty tries this work again.';
+}
+
+export function safeErrorSourceCode(value) {
+  const code = typeof value === 'string' ? value.trim()
+    : Number.isSafeInteger(value) ? String(value) : null;
+  if (!code) return null;
+  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || /^RST-[A-Z]+-\\d{3}$/u.test(code)
+    ? code : null;
 }
 
 export function classifyErrorDetails(type, details) {
