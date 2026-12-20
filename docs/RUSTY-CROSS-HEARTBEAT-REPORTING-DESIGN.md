@@ -66,6 +66,8 @@ The public watchdog's aggregate counter deltas complement this view but cannot f
 
 ## 3. Query boundary and resource controls
 
+CPU reporting note: Cloudflare documents a rollover mechanism under which CPU readings can appear above the per-invocation limit without an invocation error. A successful scheduled invocation with an above-limit CPU reading is therefore a warning, not proof of a failed wake or an impending termination. Repeated readings should be checked against the account's actual usage model and Worker CPU configuration before being described as a breach.
+
 Use Cloudflare Workers Observability's telemetry query endpoint:
 
 `POST /accounts/{account_id}/workers/observability/telemetry/query`
