@@ -2260,8 +2260,10 @@ export async function runHeartbeat(input, ports) {
           dailyLimit: sharedBudget.limit,
           workingLimit: sharedBudget.limit,
           remaining: sharedBudget.remaining,
-          dayUtc: now.slice(0, 10)
+          dayUtc: now.slice(0, 10),
+          snapshotAt: sharedBudget.snapshotAt ?? null
         },
+        sharedBudgetSnapshotAt: sharedBudget.snapshotAt ?? null,
         resetAt: deferred.nextAttemptAt
       };
       await replaceAndSave(input, ports, job, deferred);
