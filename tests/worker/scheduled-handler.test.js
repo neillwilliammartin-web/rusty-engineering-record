@@ -742,3 +742,22 @@ test('unknown scheduled failures are not blindly retried or logged with arbitrar
   assert.equal(logged[0].sourceErrorCode, undefined);
   assert.equal(JSON.stringify(logged[0]).includes('token-do-not-log'), false);
 });
+
+test('scheduled error telemetry preserves a safe nested cause without exposing the exception text', async () => {
+  const logged = [];
+  const outer = new Error('Bearer secret-token');
+  outer.name = 'Bearer secret-name';
+  outer.cause = new Error('intermediate', {
+    cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+  });
+  const handler = createScheduledHandler({
+    createRuntime: async () => { throw outer; },
+    logger: { info() {}, error(entry) { logged.push(entry); } }
+  });
+  const result = await handler(tick(), {});
+  assert.equal(result.errorCode, 'RST-NET-005');
+  assert.equal(logged[0].sourceErrorCode, 'ECONNRESET');
+  assert.equal(logged[0].sourceErrorName, 'Error');
+  assert.equal(logged[0].errorCode, 'RST-NET-005');
+  assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer/);
+});
