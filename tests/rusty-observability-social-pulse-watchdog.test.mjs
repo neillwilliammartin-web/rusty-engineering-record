@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_QUERY_EVENTS,
+  MAX_QUERY_ROWS_READ,
+  MAX_QUERY_WINDOW_MS,
   OBSERVABILITY_DATASET,
   RUSTY_HEARTBEAT_EVENT,
   RUSTY_WORKER_NAME,
@@ -223,4 +225,53 @@ test('successful but partial evidence advances the query checkpoint while preser
   assert.equal(result.status, 'partial');
   assert.ok(result.nextState.lastQueriedTo);
   assert.ok(result.nextState.historyGapSince);
+});
+
+
+test('never backfills a stale checkpoint with a wide seven-day query', async () => {
+  const previousState = {
+    version: 1,
+    lastQueriedTo: '2026-12-01T05:30:00.000Z',
+    historyGapSince: null,
+    heartbeats: []
+  };
+  let body;
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now: NOW, previousState, historyStatus: 'restored',
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
+      return response([row('fresh', 'heartbeat-fresh', '2026-12-20T05:50:00.000Z', [interaction('fresh')])]);
+    }
+  });
+  const windowMs = body.timeframe.to - body.timeframe.from;
+  assert.ok(windowMs <= MAX_QUERY_WINDOW_MS);
+  assert.equal(body.timeframe.from, body.timeframe.to - MAX_QUERY_WINDOW_MS);
+  assert.equal(result.aggregate.historyLimitReached, true);
+  assert.equal(result.aggregate.historyGap, true);
+  assert.equal(result.nextState.lastQueriedTo, '2026-12-20T05:58:30.000Z');
+});
+
+test('stops pagination on a scan-budget breach and does not advance the checkpoint', async () => {
+  const previousState = {
+    version: 1,
+    lastQueriedTo: '2026-12-20T05:30:00.000Z',
+    historyGapSince: null,
+    heartbeats: []
+  };
+  let calls = 0;
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now: NOW, previousState, historyStatus: 'restored',
+    fetchImpl: async () => {
+      calls += 1;
+      return response([row('budget', 'heartbeat-budget', '2026-12-20T05:50:00.000Z', [interaction('budget')])], 5000, {
+        rows_read: MAX_QUERY_ROWS_READ + 1,
+        bytes_read: 1000
+      });
+    }
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.query.queryBudgetExceeded, true);
+  assert.equal(result.aggregate.queryTruncated, true);
+  assert.equal(result.status, 'partial');
+  assert.equal(result.nextState.lastQueriedTo, previousState.lastQueriedTo);
 });
