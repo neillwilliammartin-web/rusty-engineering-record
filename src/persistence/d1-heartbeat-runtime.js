@@ -537,6 +537,24 @@ export function createD1HeartbeatRuntime({
             details: {
               wakeSlot: wakeSlot ?? null,
               available: notificationSync.available === true,
+              inboxReadFailed: notificationSync.notificationInboxReadFailed === true,
+              inboxReadDeferredForBudget: notificationSync.notificationInboxReadDeferredForBudget === true,
+              errorCode: notificationSync.errorCode ?? notificationSync.notificationInboxReadErrorCode ?? null,
+              errorStatus: notificationSync.errorStatus ?? null,
+              failureCategory: notificationSync.failureCategory ?? null,
+              errorEndpoint: notificationSync.errorEndpoint ?? null,
+              platformError: notificationSync.platformError ?? null,
+              platformHint: notificationSync.platformHint ?? null,
+              responseBodyKind: notificationSync.responseBodyKind ?? null,
+              homeActivityReadStatus: notificationSync.homeActivityReadStatus ?? notificationSync.homeReadStatus ?? 'not-recorded',
+              homeActivityPostsAvailable: Number(notificationSync.homeActivityPostsAvailable ?? notificationSync.homeActivityPostsSeen ?? 0),
+              homeActivityReadErrorCode: notificationSync.homeActivityReadErrorCode ?? null,
+              homeActivityReadErrorStatus: notificationSync.homeActivityReadErrorStatus ?? null,
+              homeActivityFailureCategory: notificationSync.homeActivityFailureCategory ?? null,
+              homeActivityErrorEndpoint: notificationSync.homeActivityErrorEndpoint ?? null,
+              homeActivityPlatformError: notificationSync.homeActivityPlatformError ?? null,
+              homeActivityPlatformHint: notificationSync.homeActivityPlatformHint ?? null,
+              homeActivityResponseBodyKind: notificationSync.homeActivityResponseBodyKind ?? null,
               unreadCount: notificationSync.unreadNotificationCount ?? null,
               notificationPagesRead: Number(notificationSync.notificationPagesRead ?? 0),
               notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
@@ -580,6 +598,34 @@ export function createD1HeartbeatRuntime({
               warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
             }
           });
+        }
+        if (notificationSync.notificationInboxReadFailed === true) {
+          const id = logicalHeartbeatId + ':notification-inbox:' + (wakeSlot ?? 'unknown') + ':' + runId + ':inbox-unavailable';
+          if (!existingEvents.some(event => event.id === id)) {
+            notificationEvents.push({
+              id,
+              heartbeatId: logicalHeartbeatId,
+              at: notificationSync.checkedAt ?? finishedAt,
+              type: 'notification-inbox-unavailable',
+              description: 'The detailed Moltbook notification inbox could not be read; the saved cursor and pending jobs were left untouched.',
+              details: {
+                wakeSlot: wakeSlot ?? null,
+                error: true,
+                reason: notificationSync.reason ?? 'notification-inbox-unavailable',
+                errorCode: notificationSync.errorCode ?? notificationSync.notificationInboxReadErrorCode ?? null,
+                errorStatus: notificationSync.errorStatus ?? null,
+                failureCategory: notificationSync.failureCategory ?? null,
+                errorEndpoint: notificationSync.errorEndpoint ?? null,
+                platformError: notificationSync.platformError ?? null,
+                platformHint: notificationSync.platformHint ?? null,
+                responseBodyKind: notificationSync.responseBodyKind ?? null,
+                homeActivityReadStatus: notificationSync.homeActivityReadStatus ?? notificationSync.homeReadStatus ?? 'not-recorded',
+                recoveredByHome: notificationSync.homeActivityReadStatus === 'available' || notificationSync.homeReadStatus === 'available',
+                retryable: true,
+                affectedTask: 'notification inbox'
+              }
+            });
+          }
         }
         for (const notificationId of notificationSync.notificationIds ?? []) {
           const id = `${logicalHeartbeatId}:notification-seen:${notificationId}`;
