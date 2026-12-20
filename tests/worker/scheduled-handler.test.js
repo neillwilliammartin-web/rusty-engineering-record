@@ -846,3 +846,65 @@ test('scheduled error telemetry preserves a safe nested cause without exposing t
   assert.equal(logged[0].errorCode, 'RST-NET-005');
   assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer/);
 });
+
+
+test('scheduled telemetry reports the notification cap when it is the identified limiting bucket', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          status: 'deferred',
+          heartbeatStatus: 'deferred',
+          reason: 'shared-comment-reply-daily-limit',
+          job: { kind: 'notification-reply' },
+          resourceBudgetDiagnostics: {
+            scope: 'rusty-internal-daily-action-budget',
+            resourceClass: 'application-policy',
+            actionKind: 'notification-reply',
+            reservationBucket: 'notificationReplies',
+            parentBucket: 'commentReplyAttempts',
+            reservationReason: 'working-limit-reached',
+            limitingBuckets: ['notificationReplies'],
+            attributionStatus: 'identified',
+            actionBudget: {
+              status: 'exhausted',
+              used: 15,
+              pending: 0,
+              uncertain: 0,
+              committed: 15,
+              dailyLimit: 15,
+              workingLimit: 15,
+              remaining: 0,
+              dayUtc: '2026-12-20'
+            },
+            sharedBudget: {
+              status: 'available',
+              committed: 35,
+              sharedLedgerCommitted: 35,
+              joinedDiscussionCommitted: 0,
+              dailyLimit: 55,
+              workingLimit: 55,
+              remaining: 20,
+              dayUtc: '2026-12-20'
+            },
+            resetAt: '2026-12-21T00:00:00.000Z'
+          }
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+
+  await handler(tick(Date.parse('2026-12-20T20:45:00.000Z')), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.stepSummaries[0].reasonCode, 'notification-reply-daily-limit');
+  assert.equal(batch.stepSummaries[0].jobKind, 'notification-reply');
+  assert.deepEqual(batch.stepSummaries[0].internalActionBudget.limitingBuckets, ['notificationReplies']);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.actionBudget.remaining, 0);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 20);
+});
