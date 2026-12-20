@@ -109,6 +109,10 @@ test('offline snapshot and restore reject non-fixture or duplicate-key inputs', 
     fixtureId: 'offline-fixture:invalid-input', exportedAt: '2026-12-20T00:00:00.000Z'
   });
   const duplicate = { ...snapshot, rows: [...snapshot.rows, snapshot.rows[0]] };
-  const { manifest } = buildMigration0009OfflineSnapshot(db, {\n    fixtureId: 'offline-fixture:invalid-input', exportedAt: '2026-12-20T00:00:00.000Z'\n  });\n  assert.throws(() => generateMigration0009OfflineRestoreSql(duplicate, { expectedSha256: manifest.snapshotSha256 }), /duplicate/);\n  assert.throws(() => generateMigration0009OfflineRestoreSql(snapshot, { expectedSha256: '0'.repeat(64) }), /checksum/);
+  const { manifest } = buildMigration0009OfflineSnapshot(db, {
+    fixtureId: 'offline-fixture:invalid-input', exportedAt: '2026-12-20T00:00:00.000Z'
+  });
+  assert.throws(() => generateMigration0009OfflineRestoreSql(duplicate, { expectedSha256: manifest.snapshotSha256 }), /duplicate/);
+  assert.throws(() => generateMigration0009OfflineRestoreSql(snapshot, { expectedSha256: '0'.repeat(64) }), /checksum/);
   db.close();
 });
