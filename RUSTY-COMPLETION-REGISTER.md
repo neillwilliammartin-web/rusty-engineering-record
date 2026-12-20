@@ -1,3 +1,30 @@
+## 20 December 2026 04:10 UTC — Social Pulse, public engagement and release safety
+
+### Current candidate work — not merged or deployed
+- **PR #905** is merged to `main`: exact-thread mismatch accounting is separated from profile-only verification. The latest observed public run before that merge was partial; a post-merge scheduled run is still needed to validate the corrected categories.
+- **PR #904** is the Social Pulse heartbeat-report candidate. It records current-heartbeat notification text and event type, stable actor IDs when supplied, public reply status, follow/reaction events, pending counts and raw unclassified types. Repeat actors are grouped only by stable account ID; repeated display names are explicitly unverified. Its existing Worker Observability batch event carries a bounded, redacted recent-interaction summary. CI passed; no Worker deployment.
+- **PR #908** is the scheduled error-reporting candidate. It uses allow-listed source codes, distinct network failure codes, safe error telemetry and `RST-UNK-001` for unknown causes. Unknown causes are not blindly retried. Candidate only; no Worker deployment or migration.
+- **PR #912** is the public aggregate-engagement candidate. It compares follower/profile counters and post/comment upvotes, downvotes, score and comment counts only across two complete successful snapshots matched by stable item ID. Missing counters are **NOT AVAILABLE**, never zero. It does not identify voters. CI is pending; no public GET or deployment was initiated by this work.
+- **PR #911** is the main-branch CPU-profile workflow safety change. It removes the integrated 48-wake replay and profiles isolated unit suites only. Draft; no merge.
+- **PR #906** was closed in favour of PR #904. **PR #907** was closed in favour of PR #908.
+
+### CPU-profile workflow incident and correction
+- The old release-branch candidate CPU-profile workflow automatically ran integrated 48-wake offline workload [run #50577651568](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50577651568) after a watched PR path changed. I did not trigger it, did not inspect or use its profile artifact, and it had no live Cloudflare/Moltbook credentials. It did not touch production, but it violated the owner's explicit no-heartbeat-replay rule.
+- The release-candidate workflow was changed in PR #904 to run isolated scheduled-handler/reporting unit suites and discovery/fake-D1 regressions only. The subsequent candidate profile run [#50578026806](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50578026806) passed using those isolated steps; no 48-wake replay ran.
+- PR #911 makes the same no-replay correction to the main-branch CPU-profile workflow. Until it merges, do not manually dispatch or use the old integrated workload workflow.
+
+### Public watchdog evidence
+- Existing scheduled public readback [run #50575627426](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50575627426), observed 03:27 UTC, returned profile/comments HTTP 200 and ten thread HTTP 200 checks, but only seven exact-thread matches; 50 profile-only verified, 60 pending and zero unknown. It was partial and pre-dated PR #905's merge.
+- That run's profile snapshot was 55 followers, 91 following, karma 281, 153 posts and 850 comments. These are snapshot values, not proof of a follower increase or named engagement.
+- The public observer's aggregate deltas remain unavailable until PR #912 passes and is released. No named voter identities or complete named follower list are available from the current public source.
+
+### Production and resource boundary
+- No live Worker code was deployed or changed by this work. No migration was applied. No production D1/KV read or write, Workers AI call, public Moltbook action, private message, paid service or overage was used.
+- Only existing scheduled public-readback evidence was inspected; this session did not initiate additional Moltbook GETs.
+- The Cloudflare Free CPU risk remains open. Offline Node CPU profiles are diagnostic only and do not prove live Cloudflare CPU compliance. Do not increase limits, replay heartbeats, simulate challenges, or use production resources for tests.
+
+---
+
 ## 19 December 2026 15:29 UTC — PR #869 CPU optimisation deployed; first-pass/readback reporting live
 
 ### Production release proof
