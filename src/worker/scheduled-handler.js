@@ -355,6 +355,18 @@ function safeEditorialScoreSummary(value) {
   };
 }
 
+function resourceBudgetReasonCode(value) {
+  if (!value || value.scope !== 'rusty-internal-daily-action-budget' ||
+      value.attributionStatus !== 'identified' || !Array.isArray(value.limitingBuckets)) return null;
+  if (value.actionKind === 'notification-reply' && value.limitingBuckets.includes('notificationReplies')) {
+    return 'notification-reply-daily-limit';
+  }
+  if (value.actionKind === 'thread-participation' && value.limitingBuckets.includes('commentReplyAttempts')) {
+    return 'shared-comment-reply-daily-limit';
+  }
+  return null;
+}
+
 function summariseScheduledStep(step, index) {
   const result = step?.result && typeof step.result === 'object' ? step.result : step;
   const research = result?.research && typeof result.research === 'object' ? result.research : null;
@@ -369,6 +381,11 @@ function summariseScheduledStep(step, index) {
   );
   const notificationReplyBudget = safeResourceBudgetDiagnostics(
     result?.notificationReplyBudgetDiagnostics ?? step?.notificationReplyBudgetDiagnostics
+  );
+  // The active job's identified limiting bucket is more reliable than a
+  // generic/stale headline reason. Keep notification and shared caps distinct.
+  const budgetReasonCode = resourceBudgetReasonCode(
+    result?.resourceBudgetDiagnostics ?? step?.resourceBudgetDiagnostics
   );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const discussionSources = sources.slice(0, 8).map(source => ({
@@ -415,7 +432,7 @@ function summariseScheduledStep(step, index) {
     step: index + 1,
     status: step?.heartbeatReport?.status ?? result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
     action: step?.action ?? result?.action ?? null,
-    reasonCode: safeStepReasonCode(step?.reason ?? result?.reason ?? step?.heartbeatReport?.reason),
+    reasonCode: budgetReasonCode ?? safeStepReasonCode(step?.reason ?? result?.reason ?? step?.heartbeatReport?.reason),
     jobKind: result?.job?.kind ?? step?.job?.kind ?? result?.jobKind ?? step?.jobKind ?? null,
     publicWrites: count(result?.publicWrites ?? step?.publicWrites) ?? 0,
     ordinaryCommentsSent: count(result?.ordinaryCommentsSent ?? step?.ordinaryCommentsSent) ?? 0,
