@@ -3265,3 +3265,51 @@ test('reply notification type hyphens and spaces normalize while targetless even
   assert.equal(result.replyJobsCreated, 0);
   assert.ok(result.pendingWork.some(item => item.includes('need their post details checked')));
 });
+
+
+test('a denied detailed inbox keeps public /home activity available and preserves the inbox cursor', async () => {
+  const repository = makeRepository();
+  let inboxReads = 0;
+  let homeReads = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        inboxReads += 1;
+        throw Object.assign(new Error('Moltbook access denied'), {
+          code: 'FORBIDDEN',
+          status: 403,
+          endpoint: '/api/v1/notifications',
+          platformError: 'forbidden',
+          platformHint: 'Use the documented home check-in route.'
+        });
+      },
+      async getHome() {
+        homeReads += 1;
+        return {
+          your_account: { name: 'Rusty', unread_notification_count: 0 },
+          activity_on_your_posts: []
+        };
+      },
+      async getPostComments() {
+        throw new Error('no post activity should require a comments read');
+      }
+    }
+  });
+
+  const result = await sync.sync();
+
+  assert.equal(inboxReads, 1);
+  assert.equal(homeReads, 1);
+  assert.equal(result.available, true, 'the documented public home route is a usable fallback');
+  assert.equal(result.notificationInboxReadFailed, true, 'the detailed inbox failure remains visible');
+  assert.equal(result.notificationInboxReadErrorCode, 'FORBIDDEN');
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.errorEndpoint, '/api/v1/notifications');
+  assert.equal(result.homeActivityReadStatus, 'available');
+  assert.equal(result.homeActivityPostsAvailable, 0);
+  assert.equal(result.notificationPageCursorAdvanced, false);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
