@@ -3904,13 +3904,13 @@ test('parent comment-reply temporary hold is attributed from the existing shared
 
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.job.reason, 'resource-temporarily-held');
-  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.status, 'temporarily-held');
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
-  assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.deepEqual(result.notificationReplyBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.notificationReplyBudgetDiagnostics.attributionStatus, 'identified');
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget.status, 'temporarily-held');
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
+  assert.equal(result.notificationReplyBudgetDiagnostics.resetAt, retryAt);
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'temporarily-held');
   assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold.limitingBuckets, ['commentReplyAttempts']);
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'available');
@@ -3930,8 +3930,8 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   }, h.ports);
   assert.notEqual(later.job?.kind, 'notification-reply');
   assert.equal(laterNotification.state, 'queued');
-  assert.equal(later.resourceBudgetDiagnostics.limitingBuckets[0], 'commentReplyAttempts');
-  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
-  assert.equal(later.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(later.notificationReplyBudgetDiagnostics.limitingBuckets[0], 'commentReplyAttempts');
+  assert.equal(later.notificationReplyBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(later.notificationReplyBudgetDiagnostics.resetAt, retryAt);
   assert.equal(h.platform.writes.length, 0);
 });
