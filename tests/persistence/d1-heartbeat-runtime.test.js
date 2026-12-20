@@ -777,7 +777,7 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   await firstRuntime.repository.saveJob(firstNotification);
 
   const first = await firstRuntime.run({ runId: 'persist-cap-first-run', leaseMs: 60000 });
-  assert.equal(first.job.reason, 'resource-exhausted');
+  assert.equal(first.job.reason, 'notification-reply-daily-limit');
   assert.equal(first.job.state, 'deferred');
 
   const savedState = await firstRuntime.repository.getHeartbeatState();
