@@ -710,6 +710,10 @@ test('saved notification backlog remains recoverable and the inbox cursor is unc
   assert.equal(result.available, false);
   assert.equal(result.durableBacklogAvailable, true);
   assert.equal(result.pendingNotificationRecordsLoaded, 1);
+  assert.equal(result.notificationPageCursorAtStartPresent, true);
+  assert.equal(result.notificationPageCursorPersisted, null,
+    'a failed live inbox page must not claim a new cursor checkpoint was saved');
+  assert.equal(result.notificationPageCursorAdvanced, false);
   assert.equal(await repository.getNotificationPageCursor(), 'saved-page-1',
     'the saved inbox cursor must not advance on a failed live page');
 });
