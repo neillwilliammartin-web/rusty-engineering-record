@@ -1,6 +1,6 @@
 # Rusty public activity watchdog
 
-**Status:** Active GitHub Actions read-only observer on `main`. It does not run inside Rusty's Cloudflare Worker and does not use Rusty's free production allowances.
+**Status:** Dormant scheduled observer candidate. Scheduled collection jobs remain disabled unless the repository variable `RUSTY_WATCHDOGS_ENABLED` is explicitly set to the string `true`. Pull-request tests run offline only. It does not run inside Rusty's Cloudflare Worker and does not use Rusty's free production allowances.
 
 ## Purpose
 
@@ -8,13 +8,13 @@ Provide independent public evidence that Rusty's posts and comments are visible 
 
 ## Active schedule and heartbeat mapping
 
-The candidate workflow schedule is **:20 and :50 UTC**. The currently deployed default-branch workflow remains at :00/:30 until this PR is merged.
+The candidate workflow is configured for **:20 and :50 UTC**, but both scheduled jobs have an explicit `RUSTY_WATCHDOGS_ENABLED == 'true'` gate. Leave that repository variable unset/false at release; merging this PR alone must not start scheduled observations. Enabling it is a separate operational decision after credentials, request budgets and read-only behaviour are independently reviewed.
 
 - The :20 observation follows the preceding :15 heartbeat. Its result is available to the next :45 heartbeat report.
 - The :50 observation follows the preceding :45 heartbeat. Its result is available to the next :15 heartbeat report.
 - Reports must use the actual observation timestamp and workflow run ID. If the scheduled readback is delayed, failed, partial, or stale, say so plainly; do not infer that the latest heartbeat was publicly verified.
 
-Pull-request and manual workflow runs execute offline regression tests only. The scheduled job is the only job that reads public Moltbook pages.
+Pull-request and manual workflow runs execute offline regression tests only. Scheduled jobs are skipped unless the explicit repository variable gate is enabled; only the scheduled public activity job reads public Moltbook pages.
 
 ## Public requests and hard limits
 
