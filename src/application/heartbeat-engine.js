@@ -1262,11 +1262,12 @@ export async function runHeartbeat(input, ports) {
     const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
     if (!hold) return;
     const currentNowMs = Date.parse(now);
-    const resetAt = typeof hold.resetAt === 'string' ? hold.resetAt : null;
-    const resetMs = Date.parse(resetAt ?? '');
-    if (!Number.isFinite(resetMs) || resetMs <= currentNowMs) {
+    const storedResetAt = typeof hold.resetAt === 'string' ? hold.resetAt : null;
+    const storedResetMs = Date.parse(storedResetAt ?? '');
+    if (!Number.isFinite(storedResetMs) || storedResetMs <= currentNowMs) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
       delete input.notificationReplyBudgetDiagnostics;
+      delete input.notificationReplyBudgetSnapshot;
       if (input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
         input.resourceBudgetDiagnostics = null;
       }
@@ -1276,81 +1277,48 @@ export async function runHeartbeat(input, ports) {
     const holdStatus = hold.status ?? snapshot?.status;
     if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
 
-    // A saved hold can survive a policy change until UTC midnight. Reconcile
-    // its persisted counters against today's limits before reporting or
-    // enforcing it; otherwise yesterday's 45-action ceiling can be displayed
-    // as active after the approved 55-action policy is already in production.
-    const originalLimitingBuckets = Array.isArray(hold.limitingBuckets)
-      ? hold.limitingBuckets
-      : holdStatus === 'exhausted' ? ['notificationReplies'] : [];
-    const notificationCommitted = Number(snapshot.committed);
-    const hasNotificationCount = Number.isFinite(notificationCommitted) && notificationCommitted >= 0;
+    // This persisted hold is only for the notification-reply sublimit. The
+    // combined 55/day comment ceiling is checked fresh by each comment lane;
+    // an older shared-budget snapshot must never be attached to another job.
+    const originalBuckets = Array.isArray(hold.limitingBuckets) ? hold.limitingBuckets : [];
+    const committed = Number(snapshot.committed);
+    const hasCount = Number.isFinite(committed) && committed >= 0;
     const notificationTemporarilyHeld = snapshot.status === 'temporarily-held' &&
-      originalLimitingBuckets.includes('notificationReplies');
-    const notificationExhausted = hasNotificationCount
-      ? notificationCommitted >= COMMENT_POLICY.NOTIFICATION_PER_DAY
+      (originalBuckets.length === 0 || originalBuckets.includes('notificationReplies'));
+    const notificationExhausted = hasCount
+      ? committed >= COMMENT_POLICY.NOTIFICATION_PER_DAY
       : snapshot.status === 'exhausted';
-    const refreshedSnapshot = {
-      ...snapshot,
-      status: notificationTemporarilyHeld ? 'temporarily-held'
-        : notificationExhausted ? 'exhausted' : hasNotificationCount ? 'available' : snapshot.status,
-      dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
-      workingLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
-      ...(hasNotificationCount ? {
-        remaining: Math.max(0, COMMENT_POLICY.NOTIFICATION_PER_DAY - notificationCommitted)
-      } : {})
-    };
-
-    const previousSharedBudget = hold.sharedBudget;
-    const sharedCommitted = Number(previousSharedBudget?.committed);
-    const hasSharedCount = Number.isFinite(sharedCommitted) && sharedCommitted >= 0;
-    const sharedTemporarilyHeld = previousSharedBudget?.parentStatus === 'temporarily-held' ||
-      previousSharedBudget?.status === 'temporarily-held';
-    const sharedExhausted = hasSharedCount
-      ? sharedCommitted >= COMMENT_POLICY.PER_DAY
-      : previousSharedBudget?.status === 'exhausted';
-    const refreshedSharedBudget = previousSharedBudget ? {
-      ...previousSharedBudget,
-      status: sharedTemporarilyHeld ? 'temporarily-held'
-        : sharedExhausted ? 'exhausted' : hasSharedCount ? 'available' : previousSharedBudget.status,
-      parentStatus: sharedTemporarilyHeld ? 'temporarily-held'
-        : sharedExhausted ? 'exhausted' : hasSharedCount ? 'available' : previousSharedBudget.parentStatus,
-      parentReason: sharedTemporarilyHeld || sharedExhausted ? previousSharedBudget.parentReason ?? null : null,
-      parentRetryAt: sharedTemporarilyHeld ? previousSharedBudget.parentRetryAt ?? null : null,
-      dailyLimit: COMMENT_POLICY.PER_DAY,
-      workingLimit: COMMENT_POLICY.PER_DAY,
-      ...(hasSharedCount ? {
-        remaining: Math.max(0, COMMENT_POLICY.PER_DAY - sharedCommitted)
-      } : {})
-    } : null;
-
-    const limitingBuckets = originalLimitingBuckets.filter(bucket => {
-      if (bucket === 'notificationReplies') {
-        return notificationTemporarilyHeld || notificationExhausted || !hasNotificationCount;
-      }
-      if (bucket === 'commentReplyAttempts') {
-        return sharedTemporarilyHeld || sharedExhausted || !hasSharedCount;
-      }
-      return true;
-    });
-    const unresolvedTemporaryHold = holdStatus === 'temporarily-held' &&
-      originalLimitingBuckets.length === 0;
-    if (limitingBuckets.length === 0 && !unresolvedTemporaryHold) {
+    const limitingBuckets = notificationTemporarilyHeld || notificationExhausted || !hasCount
+      ? ['notificationReplies'] : [];
+    if (!limitingBuckets.length) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
+      delete input.notificationReplyBudgetDiagnostics;
+      delete input.notificationReplyBudgetSnapshot;
+      if (input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+        input.resourceBudgetDiagnostics = null;
+      }
       return;
     }
 
-    const refreshedStatus = notificationTemporarilyHeld || sharedTemporarilyHeld || unresolvedTemporaryHold
-      ? 'temporarily-held' : 'exhausted';
-    const refreshedReason = notificationTemporarilyHeld || sharedTemporarilyHeld || unresolvedTemporaryHold
-      ? hold.reason ?? 'temporarily-held'
-      : notificationExhausted ? 'notification-reply-daily-limit' : hold.reason ?? refreshedStatus;
+    const refreshedSnapshot = {
+      ...snapshot,
+      status: notificationExhausted ? 'exhausted' : 'temporarily-held',
+      dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
+      workingLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
+      ...(hasCount ? {
+        remaining: Math.max(0, COMMENT_POLICY.NOTIFICATION_PER_DAY - committed)
+      } : {})
+    };
+    const resetAt = notificationExhausted ? nextMidnight(now) : storedResetAt;
+    const refreshedReason = notificationExhausted
+      ? 'notification-reply-daily-limit' : hold.reason ?? 'temporarily-held';
     const refreshedHold = {
       ...hold,
-      status: refreshedStatus,
+      status: refreshedSnapshot.status,
       reason: refreshedReason,
+      resetAt,
       snapshot: refreshedSnapshot,
-      sharedBudget: refreshedSharedBudget,
+      sharedBudget: null,
       limitingBuckets
     };
     input.heartbeatState.notificationReplyDailyLimitHold = refreshedHold;
@@ -1364,18 +1332,15 @@ export async function runHeartbeat(input, ports) {
       reservationBucket: 'notificationReplies',
       parentBucket: 'commentReplyAttempts',
       reservationReason: refreshedReason,
-      limitingBuckets: ['notificationReplies'],
-      attributionStatus: hasNotificationCount ? 'identified' : 'unconfirmed',
+      limitingBuckets,
+      attributionStatus: hasCount ? 'identified' : 'unconfirmed',
       actionBudget: refreshedSnapshot,
-      // The shared total is checked separately for each public comment action.
-      // This persisted notification hold may be older, so do not present its
-      // shared-budget snapshot as the current combined allowance.
       sharedBudget: null,
-      sharedBudgetSnapshotAt: hold.recordedAt ?? null,
       resetAt
     };
     input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
   };
+
   const selectRunnableJob = () => {
     // Keep the shared public-work order: original posts, ordinary comments,
     // notification replies, then joined-thread participation. If the notification
