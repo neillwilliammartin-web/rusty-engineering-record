@@ -841,11 +841,14 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   assert.equal(second.job.state, 'completed');
   assert.equal(second.resourceBudgetDiagnostics, undefined,
     'the notification hold is not the budget result for the joined-discussion action');
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.dailyLimit, 55);
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.workingLimit, 55);
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.committed, 35);
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.remaining, 20);
-  assert.deepEqual(second.notificationReplyBudgetHold.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null,
+    'a persisted notification-only hold must not carry a stale combined-budget snapshot');
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.dailyLimit, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.workingLimit, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
+  assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  const refreshedHold = await restartedRuntime.repository.getHeartbeatState();
+  assert.equal(refreshedHold.notificationReplyDailyLimitHold.sharedBudget, null);
   assert.deepEqual(communityWrites, ['thread-participation']);
   assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
   assert.equal((await restartedRuntime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.resetAt,
@@ -2949,11 +2952,15 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   });
   assert.equal(result.heartbeatReport.status, 'completed');
   const report = await runtime.repository.getHeartbeatReport('heartbeat-report-joined-discussion-use');
-  assert.equal(report.dailyActivity.joinedDiscussionComments.used, 1);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.used, 0,
+    'a reservation is not successful use until public readback confirms visibility');
   assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 55);
   assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 54);
-  assert.equal(report.dailyActivity.combinedCommentReplies.used, 1);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
+  assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
   assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
+  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 54);
+  assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
 });
 
 
