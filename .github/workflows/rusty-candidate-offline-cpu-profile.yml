@@ -12,6 +12,8 @@ on:
       - 'tests/research/**'
       - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/runtime-factory.test.js'
+      - 'src/application/heartbeat-reporting.js'
+      - 'tests/unit/heartbeat-reporting.test.js'
       - 'migrations/**'
       - '.github/workflows/rusty-candidate-offline-cpu-profile.yml'
 
