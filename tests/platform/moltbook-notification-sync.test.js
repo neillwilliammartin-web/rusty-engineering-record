@@ -3275,6 +3275,7 @@ test('a denied detailed inbox keeps public /home activity available and preserve
     repository,
     agentName: 'Rusty',
     clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    draftReply: async () => ({ accepted: false, reason: 'not-used-in-this-read-only-test' }),
     readClient: {
       async getNotifications() {
         inboxReads += 1;
