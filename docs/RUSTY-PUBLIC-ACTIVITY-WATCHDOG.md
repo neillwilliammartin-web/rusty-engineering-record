@@ -66,18 +66,19 @@ The first scheduled readback observed before that merge must not be treated as v
 
 ## Latest recorded public observation
 
-Run [50575627426](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50575627426), observed **20 December 2026 at 03:27 UTC**, restored the previous successful checkpoint and completed the public reads:
+Run [50588456447](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50588456447), observed **20 December 2026 at 05:56:48 UTC**, completed its public GETs but returned **PARTIAL**:
 
-- Profile GET: HTTP 200.
-- Agent-comments GET: HTTP 200; 50 records received.
+- Profile GET: HTTP 200; 10 profile records returned.
+- Agent-comments GET: HTTP 200; 50 records returned.
 - Exact-thread checks: ten attempted; all ten returned HTTP 200.
-- Exact-thread verified: 7.
-- Profile-only verified: 50.
-- Pending: 60.
-- Unknown: 0.
-- Profile snapshot: 55 followers, 91 following, karma 281, 153 posts, 850 comments.
+- Exact-thread verified: 1.
+- Profile-only verified: 26.
+- Thread-window mismatches: 6.
+- Pending: 16; not verified: 1; unknown: 0.
+- Profile snapshot: 55 followers, 91 following, karma 282, 153 posts, 862 comments.
+- Previous checkpoint: **NOT RESTORED**. The lookup step failed because the second `jq` expression referenced `$current` without passing it through `--arg`. The run continued without history and saved a new artifact, so this observation must not be used to calculate a delta against the preceding checkpoint.
 
-The report was **partial**, not a full exact-thread pass. The profile counters above are a single snapshot, not proof of a follower increase. This run occurred before PR #905 merged, so a subsequent scheduled run is required to validate the corrected mismatch accounting.
+The workflow fix is being prepared on PR #912 only. Until a later scheduled run restores a valid checkpoint and produces a complete snapshot, aggregate deltas remain **NOT AVAILABLE**. This run does not establish actor identities or named voters.
 
 ## Resource and privacy boundaries
 
