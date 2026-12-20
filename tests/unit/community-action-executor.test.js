@@ -199,6 +199,13 @@ test('joined discussions borrow unused notification capacity but cannot exceed 5
   }, ports);
   assert.equal(result.status, 'deferred');
   assert.equal(result.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(result.resourceBudgetDiagnostics.actionKind, 'thread-participation');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'joinedDiscussionComments');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 40);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(calls.submits.length, 0);
 });
 
