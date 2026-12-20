@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aggregateObservabilitySocialPulse } from '../scripts/rusty-observability-social-pulse.mjs';
+import { aggregateObservabilitySocialPulse, normalizeObservabilitySocialPulseRows } from '../scripts/rusty-observability-social-pulse.mjs';
 
 const heartbeat = (id, observedAt, recentInteractions, recentInteractionsOmitted = 0) => ({
   heartbeatId: id, observedAt, recentInteractions, recentInteractionsOmitted
@@ -201,4 +201,59 @@ test('rejects Observability history windows wider than seven days', () => {
   assert.throws(() => aggregateObservabilitySocialPulse([], {
     from: '2026-12-01T00:00:00.000Z', to: '2026-12-10T00:00:00.000Z'
   }), /seven-day window/u);
+});
+
+
+test('normalizes structured Workers Observability heartbeat rows and preserves query timestamps', () => {
+  const rows = [{
+    timestamp: Date.parse('2026-12-20T05:15:00.000Z'),
+    source: {
+      event: 'rusty-worker-step-batch-finished',
+      heartbeatId: 'hb-observed-1',
+      stepSummaries: [{
+        socialPulse: {
+          recentInteractions: [interaction({ heartbeatId: 'hb-observed-1' })],
+          recentInteractionsOmitted: 2
+        }
+      }]
+    }
+  }];
+  const normalized = normalizeObservabilitySocialPulseRows(rows);
+  assert.equal(normalized.stats.normalisedHeartbeats, 1);
+  assert.equal(normalized.heartbeats[0].heartbeatId, 'hb-observed-1');
+  assert.equal(normalized.heartbeats[0].observedAt, '2026-12-20T05:15:00.000Z');
+  assert.equal(normalized.heartbeats[0].recentInteractions.length, 1);
+  assert.equal(normalized.heartbeats[0].recentInteractionsOmitted, 2);
+  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats);
+  assert.equal(aggregate.interactions[0].firstObservedAt, '2026-12-20T05:15:00.000Z');
+});
+
+test('normalizes JSON-string sources and ignores unrelated or invalid rows explicitly', () => {
+  const rows = [
+    { timestamp: Date.parse('2026-12-20T05:15:00.000Z'), source: JSON.stringify({
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-string',
+      stepSummaries: [{ socialPulse: { recentInteractions: [interaction()], recentInteractionsOmitted: 0 } }]
+    }) },
+    { timestamp: Date.now(), source: { event: 'rusty-error-detected' } },
+    { timestamp: Date.now(), source: '{not-json' },
+    { timestamp: Date.now(), source: { event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-no-pulse', stepSummaries: [] } }
+  ];
+  const normalized = normalizeObservabilitySocialPulseRows(rows);
+  assert.equal(normalized.heartbeats.length, 1);
+  assert.deepEqual(normalized.stats, {
+    inputRows: 4, normalisedHeartbeats: 1, ignoredRows: 1,
+    invalidSourceRows: 1, rowsWithoutSocialPulse: 1
+  });
+});
+
+test('does not treat an absent or malformed timestamp as a real observation time', () => {
+  const normalized = normalizeObservabilitySocialPulseRows([{
+    source: {
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-no-time',
+      stepSummaries: [{ socialPulse: { recentInteractions: [interaction()], recentInteractionsOmitted: 0 } }]
+    }
+  }]);
+  assert.equal(normalized.heartbeats[0].observedAt, null);
+  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats);
+  assert.equal(aggregate.interactions[0].firstObservedAt, null);
 });
