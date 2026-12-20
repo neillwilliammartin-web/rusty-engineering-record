@@ -50,6 +50,8 @@ Candidate PR #912 adds these safeguards:
 - Do not name people who voted; the current public source does not provide a reliable voter list.
 - Do not claim a complete named follower list; the current public source does not provide one.
 
+Public snapshot completeness is assessed separately from exact-thread verification. Reaching the ten-thread readback cap, or having an individual thread readback unavailable, keeps verification coverage **PARTIAL** but does not by itself suppress profile or item-counter deltas when the profile and dedicated agent-comments snapshots are complete. Exact-thread status remains separately labelled; it is never inferred from aggregate counters.
+
 PR #912 is not merged or deployed. Until it is released, treat aggregate engagement deltas as unavailable unless a report explicitly proves a complete successful snapshot pair.
 
 ## Verification accounting
