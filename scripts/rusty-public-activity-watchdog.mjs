@@ -462,12 +462,76 @@ export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs
     postReadbacksSkipped: skipped, postReadbacksComplete: complete, rateLimited };
 }
 
+function numericCounter(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && /^-?\\d+(?:\\.\\d+)?$/u.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function compareEngagement(previousItems, currentItems) {
+  const previousByKey = new Map((Array.isArray(previousItems) ? previousItems : [])
+    .filter(item => item?.id != null && ['post', 'comment'].includes(item?.type))
+    .map(item => [item.type + ':' + String(item.id), item]));
+  const metrics = ['upvotes', 'downvotes', 'score', 'commentCount'];
+  const changes = [];
+  for (const current of currentItems ?? []) {
+    if (current?.id == null || !['post', 'comment'].includes(current?.type)) continue;
+    const previous = previousByKey.get(current.type + ':' + String(current.id));
+    if (!previous) continue;
+    for (const metric of metrics) {
+      const before = numericCounter(previous.metadata?.[metric]);
+      const after = numericCounter(current.metadata?.[metric]);
+      if (before === null || after === null || before === after) continue;
+      changes.push({ itemType: current.type, id: String(current.id),
+        title: typeof current.title === 'string' ? current.title.slice(0, 160) : null,
+        metric, previous: before, current: after, delta: after - before,
+        observedAt: current.observedAt ?? null });
+    }
+  }
+  return changes;
+}
+
+function buildProfileCounterCoverage(previous, current) {
+  return ['followers', 'following', 'karma', 'postsCount', 'commentsCount'].map(metric => {
+    const previousValue = numericCounter(previous?.[metric]);
+    const currentValue = numericCounter(current?.[metric]);
+    return { metric, previous: previousValue, current: currentValue,
+      comparable: previousValue !== null && currentValue !== null };
+  });
+}
+
+function buildEngagementCoverage(previousItems, currentItems) {
+  const previousByKey = new Map((Array.isArray(previousItems) ? previousItems : [])
+    .filter(item => item?.id != null && ['post', 'comment'].includes(item?.type))
+    .map(item => [item.type + ':' + String(item.id), item]));
+  return ['upvotes', 'downvotes', 'score', 'commentCount'].map(metric => {
+    let matchedItems = 0, comparableItems = 0, missingPreviousItems = 0, missingCurrentItems = 0;
+    for (const current of currentItems ?? []) {
+      if (current?.id == null || !['post', 'comment'].includes(current?.type)) continue;
+      const previous = previousByKey.get(current.type + ':' + String(current.id));
+      if (!previous) continue;
+      matchedItems += 1;
+      const before = numericCounter(previous.metadata?.[metric]);
+      const after = numericCounter(current.metadata?.[metric]);
+      if (before === null) missingPreviousItems += 1;
+      if (after === null) missingCurrentItems += 1;
+      if (before !== null && after !== null) comparableItems += 1;
+    }
+    return { metric, matchedItems, comparableItems, missingPreviousItems, missingCurrentItems };
+  });
+}
+
 function compareProfile(previous, current) {
-  if (!previous) return [];
+  if (!previous || !current) return [];
   const changes = [];
   for (const key of Object.keys(current)) {
-    if (current[key] !== null && previous[key] !== current[key]) {
-      changes.push({ field: key, previous: previous[key] ?? null, current: current[key] });
+    const before = numericCounter(previous[key]);
+    const after = numericCounter(current[key]);
+    if (before !== null && after !== null && before !== after) {
+      changes.push({ field: key, previous: before, current: after, delta: after - before });
     }
   }
   return changes;
@@ -608,7 +672,6 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action'
   })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
-  const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
   const dailyTotals = summarizeDailyActivity(merged.items);
   const lastPublicActivity = merged.items.map(item => item.createdAt).filter(Boolean).sort().at(-1) ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
@@ -642,11 +705,29 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   }, { verified: 0, profileOnlyVerified: 0, pending: 0, notVerified: 0, unknown: 0 });
   if (verificationSummary.profileOnlyVerified > 0) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE, detail: verificationSummary.profileOnlyVerified + ' comment(s) are marked verified by the public agent-comments list but have not had that badge confirmed in their exact public thread.' });
   const checkedAt = new Date().toISOString();
-  const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
-    !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
+  // Public profile/comment snapshots and exact post/thread verification are separate evidence.
+  // Reaching either bounded readback cap must not suppress valid aggregate counter comparisons.
+  const publicSnapshotComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
+    commentsEndpointStatus === 'available' && !commentsRateLimited && !extracted.coverage.truncated &&
+    resolvedHistoryStatus !== 'unavailable';
+  const verificationCoverageComplete = verificationSummary.unknown === 0 &&
     verificationSummary.profileOnlyVerified === 0 && postVerificationSummary.unknown === 0 &&
     postVerificationSummary.profileOnlyVerified === 0 && postResult.postReadbacksComplete &&
-    threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
+    threadResult.postIdsSkipped === 0 && threadReadbacksComplete;
+  const coverageComplete = publicSnapshotComplete && verificationCoverageComplete && errors.length === 0;
+  const baselineAvailable = resolvedHistoryStatus === 'restored' &&
+    previousState.profile && Array.isArray(previousState.items);
+  const profileComparisonStatus = !baselineAvailable ? 'baseline_unavailable'
+    : !publicSnapshotComplete ? 'current_snapshot_partial' : 'compared';
+  const currentPublicItems = [...extracted.posts, ...extracted.comments];
+  const profileChanges = profileComparisonStatus === 'compared'
+    ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
+  const profileCounterCoverage = profileComparisonStatus === 'compared'
+    ? buildProfileCounterCoverage(previousState.profile ?? null, extracted.profile) : [];
+  const engagementChanges = profileComparisonStatus === 'compared'
+    ? compareEngagement(previousState.items ?? [], currentPublicItems) : [];
+  const engagementCoverage = profileComparisonStatus === 'compared'
+    ? buildEngagementCoverage(previousState.items ?? [], currentPublicItems) : [];
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
     startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
@@ -657,12 +738,16 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     postReadbacks: postResult.postReadbacks,
     verificationSummary,
     postVerificationSummary,
-    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
+    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots,
+    profileComparisonStatus, profileChanges, profileCounterCoverage, engagementChanges, engagementCoverage,
+    dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: {
       ...extracted.coverage,
       windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
       complete: coverageComplete,
+      publicSnapshotComplete,
+      verificationCoverageComplete,
       coverageNote: 'Posts come from the public profile; exact post badge details are checked for up to ' + MAX_POST_READBACKS_PER_RUN +
         ' posts per run. Comments come from the dedicated public agent-comments list; up to ' + MAX_THREAD_READBACKS_PER_RUN +
         ' exact public comment threads are checked per run. This is a recent public window, not proof of the full archive.'
