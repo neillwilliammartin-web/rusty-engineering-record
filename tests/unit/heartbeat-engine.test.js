@@ -1860,7 +1860,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
     runId: 'worker-notification-failed-read',
     logicalHeartbeatId: 'rusty-normal-20261209081500000',
     isContinuation: true,
-    notificationSyncSummary: { available: false },
+    notificationSyncSummary: { available: true, notificationInboxReadFailed: true },
     leaseMs: 60_000,
     jobs: [unread],
     heartbeatState: blocked.heartbeatState,
@@ -1880,7 +1880,8 @@ test('durable saved notification replies remain runnable during a live inbox out
     async sync() {
       syncCalls += 1;
       return {
-        available: false,
+        available: true,
+        notificationInboxReadFailed: true,
         durableBacklogAvailable: true,
         pendingNotificationRecordsLoaded: 2,
         replyJobsResumed: 1,
