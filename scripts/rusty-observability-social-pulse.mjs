@@ -84,6 +84,7 @@ export function normalizeObservabilitySocialPulseRows(rows) {
     heartbeats.push({
       heartbeatId: text(source.heartbeatId),
       observedAt,
+      hasSocialPulse: true,
       recentInteractions,
       recentInteractionsOmitted
     });
@@ -129,7 +130,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     const heartbeatId = text(heartbeat.heartbeatId);
     const observedAt = timestamp(heartbeat.observedAt);
     const interactions = Array.isArray(heartbeat.recentInteractions) ? heartbeat.recentInteractions : [];
-    if (interactions.length || Number(heartbeat.recentInteractionsOmitted) > 0) heartbeatsWithSocialPulse += 1;
+    if (heartbeat.hasSocialPulse === true || interactions.length || Number(heartbeat.recentInteractionsOmitted) > 0) heartbeatsWithSocialPulse += 1;
     omittedInteractions += Number.isSafeInteger(heartbeat.recentInteractionsOmitted) && heartbeat.recentInteractionsOmitted > 0
       ? heartbeat.recentInteractionsOmitted : 0;
 
