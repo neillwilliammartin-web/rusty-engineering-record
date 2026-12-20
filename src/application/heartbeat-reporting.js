@@ -409,7 +409,7 @@ function buildScheduledWakeSummaries(events) {
       if (event.details?.attempted === true || event.type !== 'public-action-held') wake.publicActionsAttempted += 1;
       if (publicVisible(event)) wake.publicActionsVisible += 1;
       if (confirmed(event)) wake.publicActionsConfirmed += 1;
-      if (event.type === 'public-action-held') wake.publicActionsHeld += 1;
+      if (event.type === 'public-action-held' || (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event))) wake.publicActionsHeld += 1;
       if (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event)) {
         wake.publicActionsPendingVerification += 1;
       }
@@ -947,8 +947,10 @@ export function buildHeartbeatReport({
             ? { discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics) } : {}),
           ...((event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources) != null
             ? { discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources) } : {}),
-          ...(Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails)
-            ? { feedScanDetails: structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails).slice(0, 20)) } : {})
+          ...(Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ??
+            (Array.isArray(summary.feedScans) ? summary.feedScans : undefined))
+            ? { feedScanDetails: structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ??
+              (Array.isArray(summary.feedScans) ? summary.feedScans : undefined)).slice(0, 20)) } : {})
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
@@ -974,7 +976,7 @@ export function buildHeartbeatReport({
       jobId: cleanLine(event.details?.jobId)
     }));
   const heldPublicActions = normalizedEvents
-    .filter(event => event.type === 'public-action-held')
+    .filter(event => event.type === 'public-action-held' || (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event)))
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for verification.',
