@@ -724,7 +724,14 @@ export function createD1HeartbeatRuntime({
         description: workerDescription,
         details: {
           workerRunId: runId, wakeSlot: input.wakeSlot ?? null, status: result.status,
-          reason: result.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null,
+          reason: result.reason ?? result.job?.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null,
+          ...(result.job?.kind ? { actionKind: result.job.kind } : {}),
+          ...(typeof result.publicReadback === 'string' ? {
+            publicReadbackStatus: result.publicReadback,
+            publicReadbackVisible: ['visible', 'visible-unverified'].includes(result.publicReadback)
+          } : {}),
+          ...(result.resolution?.state ? { resolutionState: result.resolution.state } : {}),
+          ...(result.resolution?.reason ? { resolutionReason: String(result.resolution.reason).slice(0, 80) } : {}),
           ...(safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics)
             ? { internalActionBudget: safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics) } : {}),
           ...(safeStepBudgetDiagnostic(result.notificationReplyBudgetDiagnostics)
