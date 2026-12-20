@@ -23,7 +23,7 @@ The Worker emits structured events to the `cloudflare-workers` Observability dat
 - `$metadata.service` and the deployed Worker version;
 - bounded per-step research, drafting, notification and resource summaries.
 
-Candidate PR #904 adds a bounded `socialPulse` summary to the `rusty-worker-step-batch-finished` event. It includes interaction type, stable actor ID when supplied, display name, received time, post/comment IDs, reply status and a short sanitised content preview. It keeps at most five recent interactions per step and reports how many were omitted.
+Candidate PR #904 adds a bounded `socialPulse` summary to the `rusty-worker-step-batch-finished` event. It includes stable event and notification IDs for deduplication, interaction type, stable actor ID when supplied, display name, received time, post/comment/parent-comment IDs, reply status and a short sanitised content preview. It keeps at most five recent interactions per step and reports how many were omitted.
 
 This is candidate telemetry, not current production evidence. The live event inspected on 20 December did not yet contain `socialPulse` or `recentInteractions`.
 
