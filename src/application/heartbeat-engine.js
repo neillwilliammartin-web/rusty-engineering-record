@@ -1078,7 +1078,7 @@ export async function runHeartbeat(input, ports) {
     const candidates = sortWorkByPriority(input.jobs.filter(candidate =>
       candidate.kind === 'thread-participation' &&
       isReadbackRecoveryJob(candidate) &&
-      ['queued', 'deferred', 'held'].includes(candidate.state) &&
+      ['queued', 'deferred', 'held', 'completed'].includes(candidate.state) &&
       isDue({ ...candidate, state: 'queued' }, nowMs)
     ));
     let processed = 0;
