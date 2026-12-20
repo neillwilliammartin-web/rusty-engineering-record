@@ -745,6 +745,13 @@ export function formatSummary(report) {
   return lines.join('\n');
 }
 
+export function getWatchdogExitCode(report) {
+  // Only a complete public profile/comments snapshot may become the next
+  // scheduled baseline. Exact-thread verification can be partial while the
+  // aggregate counter snapshot remains complete and safe to checkpoint.
+  return report?.status === 'failed' || report?.coverage?.publicSnapshotComplete !== true ? 1 : 0;
+}
+
 async function main() {
   const previousPath = process.env.RUSTY_WATCHDOG_STATE ?? 'previous-state/next-state.json';
   let previousState = {};
@@ -772,6 +779,6 @@ async function main() {
   if (report.nextState) writeFileSync('state/next-state.json', JSON.stringify(report.nextState, null, 2) + '\n');
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
   else process.stdout.write('\n' + summary + '\n');
-  process.exitCode = report.status === 'failed' ? 1 : 0;
+  process.exitCode = getWatchdogExitCode(report);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
