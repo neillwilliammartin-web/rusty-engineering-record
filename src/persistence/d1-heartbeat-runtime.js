@@ -542,7 +542,8 @@ export function createD1HeartbeatRuntime({
               actorId: notification.authorId ?? null,
               content: notification.content ?? null, postId: notification.postId ?? null,
               commentId: notification.commentId ?? null, parentCommentId: notification.parentCommentId ?? null,
-              receivedAt: notification.receivedAt ?? null, wakeSlot: wakeSlot ?? null, workerRunId: runId
+              receivedAt: notification.receivedAt ?? null, isNew: notification.isNew === true,
+              wakeSlot: wakeSlot ?? null, workerRunId: runId
             }
           });
         }
