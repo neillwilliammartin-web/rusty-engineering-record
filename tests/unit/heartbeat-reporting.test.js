@@ -5,6 +5,7 @@ import {
   createHeartbeatEvent,
   ERROR_CODE_CATALOGUE,
   safeErrorSourceCode,
+  safeErrorSourceCodeFromError,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
@@ -1582,4 +1583,74 @@ test('an unrecognised error source remains explicitly unclassified and is not pe
   assert.equal(event.details.errorCategory, 'unknown');
   assert.equal(event.details.errorDescription, 'Something went wrong, but we do not know why yet.');
   assert.equal(event.details.sourceErrorCode, null);
+});
+
+test('nested error causes preserve only catalogue-approved source codes', () => {
+  const nested = Object.assign(new Error('outer bearer secret must never be logged'), {
+    code: 'Bearer secret-value',
+    cause: new Error('intermediate', {
+      cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+    })
+  });
+  assert.equal(safeErrorSourceCodeFromError(nested), 'ECONNRESET');
+  assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('D1'), { code: 7500 })), 'D1_ERROR');
+  assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('forged'), { code: 'RST-FAKE-999' })), null);
+  assert.equal(safeErrorSourceCode('RST-FAKE-999'), null);
+});
+
+test('canonical RST source codes found in nested causes retain their catalogue classification', () => {
+  const error = Object.assign(new Error('outer failure'), {
+    cause: Object.assign(new Error('network failure'), { code: 'RST-NET-005' })
+  });
+  const sourceErrorCode = safeErrorSourceCodeFromError(error);
+  assert.equal(sourceErrorCode, 'RST-NET-005');
+  const event = createHeartbeatEvent({
+    id: 'canonical-nested-source',
+    heartbeatId: 'hb-canonical-nested-source',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'worker-step-failed',
+    description: 'A scheduled step failed.',
+    details: { error: true, sourceErrorCode }
+  });
+  assert.equal(event.details.errorCode, 'RST-NET-005');
+  assert.equal(event.details.errorCategory, 'network');
+  assert.match(event.details.errorDescription, /stopped answering/u);
+});
+
+test('nested error-source traversal is bounded and cycle-safe', () => {
+  const cyclic = Object.assign(new Error('cycle'), { code: 'UNKNOWN' });
+  cyclic.cause = cyclic;
+  assert.equal(safeErrorSourceCodeFromError(cyclic), null);
+
+  const tooDeep = Object.assign(new Error('outer'), { code: 'UNKNOWN' });
+  let cursor = tooDeep;
+  for (let depth = 0; depth < 5; depth += 1) {
+    cursor.cause = Object.assign(new Error('nested'), { code: 'UNKNOWN' });
+    cursor = cursor.cause;
+  }
+  cursor.cause = Object.assign(new Error('deep approved code'), { code: 'ECONNRESET' });
+  assert.equal(safeErrorSourceCodeFromError(tooDeep), null);
+});
+
+test('generic failed heartbeat steps use the runtime code while unknown error detections remain unknown', () => {
+  const runtimeFailure = createHeartbeatEvent({
+    id: 'generic-worker-step-failure',
+    heartbeatId: 'hb-generic-worker-step-failure',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'worker-step-failed',
+    description: 'A heartbeat step failed.',
+    details: { error: true, reason: 'unclassified-runtime-error' }
+  });
+  assert.equal(runtimeFailure.details.errorCode, 'RST-RUN-001');
+  assert.equal(runtimeFailure.details.errorCategory, 'runtime');
+  const unknownFailure = createHeartbeatEvent({
+    id: 'generic-error-detected',
+    heartbeatId: 'hb-generic-error-detected',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'error-detected',
+    description: 'An error was detected.',
+    details: { error: true, reason: 'unlisted-failure-source' }
+  });
+  assert.equal(unknownFailure.details.errorCode, 'RST-UNK-001');
+  assert.equal(unknownFailure.details.errorCategory, 'unknown');
 });
