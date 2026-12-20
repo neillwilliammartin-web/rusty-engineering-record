@@ -188,6 +188,7 @@ test('error classification migration sanitises source metadata and matches curre
 
   const unknown = classification('safe-unknown-failure');
   assert.equal(unknown.error_code, 'RST-UNK-001');
+  assert.equal(unknown.error_category, 'unknown');
   assert.equal(unknown.source_error_code, null);
   assert.equal(unknown.source_reason, null);
 
