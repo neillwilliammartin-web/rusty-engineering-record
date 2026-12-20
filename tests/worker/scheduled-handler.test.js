@@ -696,6 +696,7 @@ test('scheduled error classifier recognises nested allow-listed causes and exact
 test('scheduled error telemetry preserves a safe nested cause without exposing the exception text', async () => {
   const logged = [];
   const outer = new Error('Bearer secret-token');
+  outer.name = 'Bearer secret-name';
   outer.cause = new Error('intermediate', {
     cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
   });
@@ -706,6 +707,7 @@ test('scheduled error telemetry preserves a safe nested cause without exposing t
   const result = await handler(tick(), {});
   assert.equal(result.errorCode, 'RST-NET-005');
   assert.equal(logged[0].sourceErrorCode, 'ECONNRESET');
+  assert.equal(logged[0].sourceErrorName, 'Error');
   assert.equal(logged[0].errorCode, 'RST-NET-005');
   assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer/);
 });
