@@ -992,7 +992,17 @@ export function buildHeartbeatReport({
     .filter(event => event.type === 'public-action-held' && !publicVisible(event))
     .map(event => ({
       at: event.at,
-      description: cleanLine(event.description) ?? 'A public action remains held for verification.',
+      description: cleanLine(event.description) ?? 'A public action remains held for public readback.',
+      actionKind: cleanLine(event.details?.actionKind),
+      actionId: cleanLine(event.details?.actionId),
+      publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
+      publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
+    }));
+  const visibleButUnverifiedActions = normalizedEvents
+    .filter(event => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event))
+    .map(event => ({
+      at: event.at,
+      description: cleanLine(event.description) ?? 'A public action is visible but its verification badge is not confirmed.',
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
@@ -1004,6 +1014,7 @@ export function buildHeartbeatReport({
     notificationWarnings,
     deferredWork,
     heldPublicActions,
+    visibleButUnverifiedActions,
     startedAt: start,
     updatedAt: updated,
     finishedAt: finish,
@@ -1135,6 +1146,11 @@ export function formatHeartbeatReport(report) {
   lines.push(...(heldPublicActions.length
     ? heldPublicActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}${item.publicReadbackStatus ? `; public readback: ${item.publicReadbackStatus}` : ''}${item.publicVerificationStatus ? `; verification: ${item.publicVerificationStatus}` : ''}.`)
     : ['- No public actions are currently held in this heartbeat.']));
+  const visibleButUnverifiedActions = Array.isArray(report.visibleButUnverifiedActions) ? report.visibleButUnverifiedActions : [];
+  lines.push('', 'PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED');
+  lines.push(...(visibleButUnverifiedActions.length
+    ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public readback: ${item.publicReadbackStatus ?? 'visible'}; verification: ${item.publicVerificationStatus ?? 'unknown'}.`)
+    : ['- No visible-but-unverified public actions recorded.']));
   lines.push('', 'SOCIAL PULSE');
   const socialPulse = report.socialPulse ?? { status: 'not-checked', events: [], unavailable: [] };
   const socialStatus = socialPulse.status === 'checked' ? 'inbox checked'
