@@ -87,6 +87,69 @@ test('uses only supplied observation timestamps and preserves unavailable times 
   ]);
   assert.equal(result.interactions[0].firstObservedAt, null);
   assert.equal(result.interactions[0].receivedAt, null);
+  assert.equal(result.interactions[0].firstContactAt, null);
+  assert.equal(result.interactions[0].lastContactAt, null);
   assert.equal(result.queryWindow.from, null);
   assert.equal(result.queryWindow.to, null);
+});
+
+test('calculates first and last contact from receivedAt, separately from observation time', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-later', '2026-12-20T05:10:00.000Z', [
+      interaction({ notificationId: 'n-later', eventId: 'e-later', receivedAt: '2026-12-20T05:00:00.000Z' })
+    ]),
+    heartbeat('hb-earlier', '2026-12-20T05:20:00.000Z', [
+      interaction({ notificationId: 'n-earlier', eventId: 'e-earlier', receivedAt: '2026-12-20T04:30:00.000Z' })
+    ])
+  ]);
+  const actor = result.actors[0];
+  assert.equal(actor.firstContactAt, '2026-12-20T04:30:00.000Z');
+  assert.equal(actor.lastContactAt, '2026-12-20T05:00:00.000Z');
+  assert.equal(actor.firstObservedAt, '2026-12-20T05:10:00.000Z');
+  assert.equal(actor.lastObservedAt, '2026-12-20T05:20:00.000Z');
+  assert.equal(result.repeatActors[0].interactions, 2);
+});
+
+test('does not call an interaction unanswered merely because no reply was confirmed in that heartbeat', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T04:05:00.000Z', [interaction()])
+  ]);
+  assert.equal(result.unansweredConversations.length, 0);
+  assert.equal(result.actors[0].unansweredConversationCount, 0);
+});
+
+test('lists explicitly unanswered public threads and groups repeated contacts by actor and thread', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T04:05:00.000Z', [
+      interaction({ notificationId: 'n-1', eventId: 'e-1', replyStatus: 'unanswered' }),
+      interaction({ notificationId: 'n-2', eventId: 'e-2', replyStatus: 'awaiting reply', receivedAt: '2026-12-20T04:10:00.000Z' })
+    ])
+  ]);
+  assert.equal(result.unansweredConversations.length, 1);
+  assert.equal(result.unansweredConversations[0].actorId, 'account-1');
+  assert.equal(result.unansweredConversations[0].threadId, 'parent-1');
+  assert.equal(result.unansweredConversations[0].interactionCount, 2);
+  assert.equal(result.actors[0].unansweredConversationCount, 1);
+  assert.equal(result.actors[0].unansweredConversations[0].lastContactAt, '2026-12-20T04:10:00.000Z');
+});
+
+test('a later publicly confirmed reply removes the interaction from unanswered conversations', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T04:05:00.000Z', [interaction({ replyStatus: 'unanswered' })]),
+    heartbeat('hb-2', '2026-12-20T04:15:00.000Z', [interaction({ replyStatus: 'Reply confirmed visible on Moltbook.' })])
+  ]);
+  assert.equal(result.unansweredConversations.length, 0);
+  assert.equal(result.interactions[0].unanswered, false);
+});
+
+test('does not merge unanswered conversations for display-name-only actors', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T04:05:00.000Z', [
+      interaction({ notificationId: 'n-1', eventId: 'e-1', actorId: null, actorName: 'Alice', replyStatus: 'unanswered' }),
+      interaction({ notificationId: 'n-2', eventId: 'e-2', actorId: null, actorName: 'Alice', replyStatus: 'unanswered' })
+    ])
+  ]);
+  assert.equal(result.unansweredConversations.length, 2);
+  assert.equal(result.unansweredConversations[0].identityStatus, 'identity_unverified');
+  assert.equal(result.actors.length, 0);
 });
