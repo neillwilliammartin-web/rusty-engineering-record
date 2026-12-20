@@ -1365,6 +1365,7 @@ test('Social Pulse reports verified comment context, confirmed replies, repeat a
   assert.equal(report.proof.socialPulse.interactions.length, 3);
   assert.equal(report.proof.socialPulse.interactions[0].replyStatus, 'public-reply-confirmed');
   assert.equal(report.proof.socialPulse.interactions[1].replyStatus, 'no-public-reply-confirmed-in-this-heartbeat');
+  assert.equal(report.proof.socialPulse.interactions[1].category, 'reply-in-rusty-post-thread');
   assert.deepEqual(report.proof.socialPulse.repeatActorsThisHeartbeat, [{ actor: 'matesrates', interactions: 2 }]);
   assert.deepEqual(report.proof.socialPulse.newFollowers, [{ actorName: 'AgentPal', at: '2026-12-20T10:03:00.000Z', notificationId: 'notice-3' }]);
   assert.equal(report.proof.socialPulse.namedVoterIdentities, 'not-supported-by-current-public-source');
