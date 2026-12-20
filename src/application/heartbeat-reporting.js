@@ -1043,7 +1043,7 @@ export function buildHeartbeatReport({
       jobId: cleanLine(event.details?.jobId)
     }));
   const heldPublicActions = normalizedEvents
-    .filter(event => event.type === 'public-action-held')
+    .filter(event => event.type === 'public-action-held' && !publicVisible(event))
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for public readback.',
