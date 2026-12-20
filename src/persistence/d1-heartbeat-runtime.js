@@ -32,7 +32,9 @@ function safeStepBudgetDiagnostic(value) {
       ...(number(snapshot.joinedDiscussionCommitted) !== null
         ? { joinedDiscussionCommitted: number(snapshot.joinedDiscussionCommitted) } : {}),
       ...(typeof snapshot.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(snapshot.dayUtc)
-        ? { dayUtc: snapshot.dayUtc } : {})
+        ? { dayUtc: snapshot.dayUtc } : {}),
+      ...(typeof snapshot.snapshotAt === 'string' && Number.isFinite(Date.parse(snapshot.snapshotAt))
+        ? { snapshotAt: new Date(Date.parse(snapshot.snapshotAt)).toISOString() } : {})
     };
   };
   const actionKind = actionKinds.has(value.actionKind) ? value.actionKind : null;
@@ -50,7 +52,8 @@ function safeStepBudgetDiagnostic(value) {
       ? value.attributionStatus : 'unconfirmed',
     actionBudget: safeSnapshot(value.actionBudget),
     sharedBudget: safeSnapshot(value.sharedBudget),
-    ...(typeof value.sharedBudgetSnapshotAt === 'string' ? { sharedBudgetSnapshotAt: value.sharedBudgetSnapshotAt } : {}),
+    ...(typeof value.sharedBudgetSnapshotAt === 'string' && Number.isFinite(Date.parse(value.sharedBudgetSnapshotAt))
+      ? { sharedBudgetSnapshotAt: new Date(Date.parse(value.sharedBudgetSnapshotAt)).toISOString() } : {}),
     ...(typeof value.resetAt === 'string' ? { resetAt: value.resetAt } : {})
   };
 }
