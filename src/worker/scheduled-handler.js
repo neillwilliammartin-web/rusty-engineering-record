@@ -321,7 +321,7 @@ function safeDiscussionSourceDetails(value) {
     ...(typeof source?.failureCategory === 'string' && /^[a-z0-9_-]{1,48}$/iu.test(source.failureCategory)
       ? { failureCategory: source.failureCategory } : {}),
     ...(typeof source?.endpoint === 'string' && source.endpoint.startsWith('/api/v1/') &&
-      /^\\/api\\/v1\\/[a-z0-9/_-]{1,120}$/iu.test(source.endpoint)
+      /^[a-z0-9/_-]{1,120}$/iu.test(source.endpoint.slice(8))
       ? { endpoint: source.endpoint } : {}),
     ...(typeof source?.platformError === 'string' ? {
       platformError: source.platformError.replace(/Bearer\s+[^\s,;]+/giu, 'Bearer [redacted]').slice(0, 160)
