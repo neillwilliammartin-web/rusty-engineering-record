@@ -254,9 +254,40 @@ test('forward migration 0009 repairs only historical public-readback categories 
     insertClassification.run(id);
   }
 
+  // This unrelated classification is intentionally outside the five targeted
+  // correction groups. The final metadata-sanitisation UPDATE must still clear
+  // unsafe derived values across the complete matching heartbeat-event set.
+  const unrelatedPayload = JSON.stringify({
+    id: 'legacy-unrelated-source-metadata',
+    heartbeatId: 'hb-0009',
+    type: 'unrelated-historical-event',
+    details: { errorCode: 'Bearer secret-value', reason: 'token=must-not-survive' }
+  });
+  originalPayloads.set('legacy-unrelated-source-metadata', unrelatedPayload);
+  insertEvent.run('legacy-unrelated-source-metadata', unrelatedPayload);
+  database.prepare(`
+    INSERT INTO rusty_error_classifications
+      (event_record_id, heartbeat_id, error_code, error_description, error_category,
+       source_error_code, source_reason)
+    VALUES (?, 'hb-0009', 'RST-UNK-001', 'Unrelated historical classification', 'network',
+      'Bearer secret-value', 'token=must-not-survive')
+  `).run('legacy-unrelated-source-metadata');
+
   const migration = readFileSync(new URL('../../migrations/0009_error_classification_public_readback_fix.sql', import.meta.url), 'utf8');
   database.exec(migration);
   database.exec(migration);
+
+  const unrelated = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='legacy-unrelated-source-metadata'"
+  ).get();
+  assert.equal(unrelated.error_code, 'RST-UNK-001');
+  assert.equal(unrelated.error_description, 'Unrelated historical classification');
+  assert.equal(unrelated.error_category, 'network');
+  assert.equal(unrelated.source_error_code, null);
+  assert.equal(unrelated.source_reason, null);
+  assert.equal(database.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_id='legacy-unrelated-source-metadata'"
+  ).get().payload_json, originalPayloads.get('legacy-unrelated-source-metadata'));
 
   for (const [id, , expected] of fixtures) {
     const row = database.prepare('SELECT error_category FROM rusty_error_classifications WHERE event_record_id=?').get(id);
