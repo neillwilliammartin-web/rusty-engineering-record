@@ -1204,7 +1204,10 @@ export async function runHeartbeat(input, ports) {
     }
     input.notificationSyncSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
     input.notificationSyncThisStep = input.notificationSyncSummary;
-    const durableNotificationBacklogAvailable = notificationSync.available !== true &&
+    const notificationInboxUnavailable = notificationSync.available !== true ||
+      notificationSync.notificationInboxReadFailed === true ||
+      notificationSync.notificationInboxReadDeferredForBudget === true;
+    const durableNotificationBacklogAvailable = notificationInboxUnavailable &&
       (notificationSync.durableBacklogAvailable === true ||
         notificationSync.pendingNotificationRecordsLoaded > 0 ||
         notificationSync.replyJobsCreated > 0 || notificationSync.replyJobsResumed > 0);
