@@ -1773,7 +1773,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
           data: { comments: [{
             id: 'comment-99',
             content: 'What do you reckon, Rusty?',
-            author: { name: 'MatesRates' },
+            author: { id: 'agent-matesrates', name: 'MatesRates' },
             created_at: '2026-12-07T16:14:00.000Z'
           }] }
         };
@@ -1802,7 +1802,15 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
 
   const events = await runtime.repository.listHeartbeatEvents('logical-notification-16-15');
-  assert.equal(events.some((event) => event.type === 'notification-seen'), true);
+  const seenEvent = events.find((event) => event.type === 'notification-seen');
+  assert.ok(seenEvent);
+  assert.equal(seenEvent.details.authorName, 'MatesRates');
+  assert.equal(seenEvent.details.actorId, 'agent-matesrates');
+  assert.equal(seenEvent.details.content, 'What do you reckon, Rusty?');
+  assert.equal(seenEvent.details.receivedAt, '2026-12-07T16:14:00.000Z');
+  assert.equal(seenEvent.details.postId, 'post-99');
+  assert.equal(seenEvent.details.commentId, 'comment-99');
+  assert.equal(seenEvent.details.category, 'reply-to-rusty-post');
   assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), true);
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), true);
 });
@@ -1851,6 +1859,7 @@ test('unconfirmed notification types remain held in the runtime without a public
   assert.equal(platform.writes.length, 0);
   const inboxEvent = events.find(event => event.type === 'notification-inbox-checked');
   assert.equal(inboxEvent?.details?.unclassifiedNotificationsHeld, 1);
+  assert.deepEqual(inboxEvent?.details?.unclassifiedNotificationTypes, ['upvote']);
   assert.equal(inboxEvent?.details?.postsRemainingInPage, true);
   assert.equal(events.some(event => event.type === 'notification-retired'), false);
 });
@@ -2993,4 +3002,37 @@ test('first-pass discussion metrics survive heartbeat runtime recreation against
   assert.equal(restartedReport.report.counts.initialCommentsFirstPassFailures, 1);
   assert.equal(restartedReport.report.counts.initialCommentsRepairedAccepted, 1);
   assert.equal(restartedReport.report.counts.initialCommentsFirstPassAcceptancePercent, 66.7);
+});
+
+
+test('unexpected heartbeat failures persist safe classified evidence without raw exception text', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-07T14:15:00.000Z');
+  const platform = createFakePlatform();
+  const secretMessage = 'Bearer moltbook_private_token_123456';
+  const failure = new Error(secretMessage);
+  failure.cause = Object.assign(new Error('socket reset with internal details'), { code: 'ECONNRESET' });
+  platform.checkPublicProfile = async () => new Proxy({}, {
+    get(target, property) {
+      if (property === 'available') throw failure;
+      return Reflect.get(target, property);
+    }
+  });
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
+  await assert.rejects(runtime.run({
+    runId: 'error-redaction-run',
+    logicalHeartbeatId: 'hb-error-redaction',
+    leaseMs: 60000
+  }));
+  const readback = await readHeartbeatReport(runtime.repository, 'hb-error-redaction');
+  assert.ok(readback);
+  const errorEvent = readback.events.find(event => event.type === 'error-detected');
+  assert.ok(errorEvent);
+  assert.equal(errorEvent.details.sourceErrorCode, 'ECONNRESET');
+  assert.equal(errorEvent.details.errorCode, 'RST-NET-005');
+  assert.equal(errorEvent.details.errorCategory, 'network');
+  assert.equal(errorEvent.description, 'Moltbook stopped answering before Rusty was finished.');
+  assert.doesNotMatch(JSON.stringify(errorEvent), /Bearer|moltbook_private_token|socket reset/u);
+  assert.doesNotMatch(readback.text, /Bearer|moltbook_private_token|socket reset/u);
+  assert.equal(readback.report.errorDetails[0].errorCode, 'RST-NET-005');
 });

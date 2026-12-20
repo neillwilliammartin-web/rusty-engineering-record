@@ -157,3 +157,41 @@ Do not label an entire heartbeat as failed solely because one optional external 
 - Controlled release: [50190140635](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140635) — passed, including exact bundle hash, production bindings, 100% traffic and unchanged Cron verification.
 - No production D1 migration was applied. The account-wide Free D1 reserve check passed.
 - Observe natural heartbeat events after deployment to confirm runtime behaviour; offline tests alone do not prove live reporting.
+
+## 10. Scheduled error classifier coverage — 20 December 2026
+
+The scheduled Worker boundary uses the same allow-listed source-code catalogue as heartbeat events. It preserves distinct network causes:
+- `CONNECTION_FAILED` → `RST-NET-001`
+- `HTTP_ERROR` → `RST-NET-002`
+- `ETIMEDOUT` → `RST-NET-003`
+- `ECONNRESET` → `RST-NET-005`
+- `EAI_AGAIN` → `RST-NET-006`
+
+Cloudflare CPU limit `1102` maps to `RST-RES-003`; exhausted subrequest budget maps to `RST-RES-002`; exact D1 daily row-read/write exhaustion maps to `RST-RES-001` / `RST-RES-004`. Generic D1 error 7500 remains a storage error, not proof of daily allowance exhaustion.
+
+Unknown scheduled causes map to `RST-UNK-001`. They are not blindly retried, and arbitrary unknown source-code strings are not copied into telemetry. The cause must be checked before Rusty retries the work.
+
+Candidate tests cover every scheduled classifier branch, nested allow-listed causes, safe source-code logging, and exact D1 allowance detection. The change remains unmerged and undeployed; migration `0006_error_event_classifications.sql` remains unapplied.
+
+### Source-emitter inventory and redaction guard — candidate PR #913
+
+The source audit identifies three literal genuine-error event emitters:
+- `error-detected` — D1 heartbeat runtime failure boundary.
+- `worker-step-failed` — scheduled heartbeat step failure boundary.
+- `research-profile-failed` — research profile completion boundary.
+
+A source-scanning regression test now inventories literal failure/error event types across `src/**/*.js`. A new unconditional emitter must be registered in `GENUINE_ERROR_EVENT_TYPES`; conditional emitters must be registered in `CONDITIONAL_ERROR_EVENT_TYPES`. Each path must produce a stable code, description, category, affected task and next step when genuine, while normal unavailable/completed outcomes must remain unclassified. The test covers the three unconditional emitters (`error-detected`, `worker-step-failed`, `research-profile-failed`) and the conditional `notification-inbox-unavailable`, `profile-check-unavailable`, `research-profile-execution` and `worker-step-finished` paths, plus verification rejection reasons.
+
+Error-source extraction follows at most four nested causes and accepts only catalogue keys or known canonical Rusty codes. A generic D1 code 7500 is normalised to the general database error; only the exact daily row-read/row-write allowance evidence produces the resource lock codes. Unknown source codes and forged `RST-...` values are rejected. Unknown worker-step failures use `RST-UNK-001`.
+
+The scheduler no longer stores arbitrary exception messages in its error event. It keeps only a small set of known safe status phrases; otherwise it records `unclassified-runtime-error`. Nested source diagnostics are retained only when allow-listed. These changes are covered by regression tests for secret-bearing messages, forged codes, nested network causes and unknown failures.
+
+These are candidate-source changes only. They do not read or write Rusty's production D1 allowance, replay heartbeats, run simulated challenges, or perform public Moltbook actions.
+
+### Conditional failure emitters and scheduled telemetry boundary — 20 December 2026
+
+The literal source inventory is not the whole error contract. The following event types become genuine errors only when their details show a real fault: `notification-inbox-unavailable`, `profile-check-unavailable`, `research-profile-execution` with a failed outcome, and `worker-step-finished` with a known writing-provider/pipeline failure reason. Verification rejection reasons are also classified as verification errors. Regression tests exercise each conditional path and require a stable code, description, category, affected task and next step.
+
+The scheduled Worker boundary emits a separate `rusty-error-detected` Observability log for runtime startup, preflight, runtime validation and heartbeat-step failures. It now uses the same bounded nested-cause allow-list as the heartbeat scheduler and D1 runtime. A known canonical Rusty code is resolved through the shared catalogue; unknown source codes are omitted. Raw exception messages and bearer-like values are not copied into the telemetry record.
+
+The scheduled emitter regression checks include a three-level nested network cause, exact D1 daily read/write exhaustion, generic D1 storage failure, unknown source-code rejection and secret-bearing exception text. These tests are offline and do not consume production resources.

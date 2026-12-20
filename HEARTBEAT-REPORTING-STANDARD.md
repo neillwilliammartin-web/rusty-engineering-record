@@ -30,6 +30,17 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 1. **Heartbeat snapshot** — time, profile, live version, result, completion and public confirmation.
 2. **Rusty out in the wild** — comments, original post, discovery, notifications, replies, votes/follows and post timing.
+
+   **Social Pulse subsection (inside this existing section; not a new top-level section):**
+   - Show each current-heartbeat public notification with its timestamp, sender name, stable account ID when supplied, message text, exact post/comment/thread IDs and reply status. A reply is confirmed only by the existing public readback event.
+   - Show follow and reaction notifications as Moltbook-reported events. If no stable account ID is supplied, show the display name but do not claim a verified identity.
+   - Count repeat interactions only when the same stable public account ID appears more than once in the heartbeat. Repeated display names without IDs are labelled unverified, not treated as the same person.
+   - Show the number of saved pending notifications. Older pending message text is not expanded in this phase; do not describe a pending item as answered without public confirmation.
+   - Show the count and raw type names for unclassified notifications, and state that they were held. Never guess that an unknown type means a follow, upvote or reaction.
+   - The candidate `rusty-worker-step-batch-finished` telemetry may carry a bounded, redacted summary of up to five recent interactions after an authorised release. This is not yet verified in production, and it is not currently a safe on-demand history source: measured Observability queries scan too many rows. Do not poll it or claim cross-heartbeat actor history is available. If a future low-scan retrieval path is independently proven, retained interactions must include stable event and notification IDs for deduplication, and actor grouping must use stable actor IDs only. The saved heartbeat report remains the source for current-heartbeat notification details only where an authorised report path provides it; otherwise mark them NOT AVAILABLE.
+   - Named voter identities and a complete named follower list are unavailable from the current public sources. Follower and vote-score changes may be reported only as aggregate deltas between two successful public snapshots; missing counters or baselines are **NOT AVAILABLE**, not zero.
+   - No new production D1/KV reads or writes, event rows, Workers AI calls, public actions, private messages, third-party credentials or paid services are added.
+
 3. **Verification and challenge learning** — challenges encountered, pass/fail, green badge, failed types, causes and saved solutions.
 4. **Research, ideas and self-improvement** — research, Rusty's ideas for improving himself, owner suggestions and research used in writing.
 5. **What's powering the personality?** — RSS, comedy stock material, Cockney material, current events, proof of use and relevance.
@@ -135,3 +146,17 @@ The owner explicitly approved the 23:15 UTC chat report presentation and request
 ### Do not change the approved design
 
 Do not invent a new layout, rename sections, remove sections, reorder sections, or drift back into technical prose. For every future heartbeat, copy the presentation style and structure of the canonical 23:15 report; change only the heartbeat's actual data, evidence, status and repair notes.
+
+## Cross-heartbeat reporting — no-production-D1 read path (20 December 2026; corrected 20 December 2026)
+
+This addendum supersedes the earlier D1 retrieval instructions **for operator-facing heartbeat and cross-heartbeat reporting**. It does not change the Worker's normal runtime persistence.
+
+- **Do not use Cloudflare Workers Observability as a routine on-demand report source at present.** The measured service-filtered queries scanned hundreds of thousands of rows even for narrow windows. A returned-row limit does not cap the scan incurred before results are returned. Do not repeat those queries for each report, widen them, or schedule a poller.
+- The candidate `rusty-worker-step-batch-finished`, `rusty-research-profile-finished` and `rusty-error-detected` events may carry useful bounded summaries after an authorised deployment, but their presence in the code is not proof that the fields exist in production. The latest live readback found no Social Pulse fields. A future natural heartbeat may establish that the candidate fields are emitted; it does **not** by itself establish a safe, low-scan way to retrieve them.
+- **Cross-heartbeat actor-level relationship history is NOT AVAILABLE.** Do not construct it from repeated display names, sampled analytics, threshold alerts or an expensive Observability scan. Only stable public actor IDs can link people, and only after a complete, independently retrievable source is demonstrated.
+- Use the independent public watchdog's successful GitHub Actions checkpoint for aggregate follower and post/comment engagement deltas only. The checkpoint has a 30-day retention boundary. Compare only complete successful snapshots and stable item IDs; missing baselines or counters remain **NOT AVAILABLE**. Aggregate score changes never identify voters or followers.
+- If a trustworthy source is unavailable, keep verified parts of the report and mark the missing section **NOT AVAILABLE**. **Do not fall back to production D1** to fill the gap.
+- Do not call `readLatestHeartbeatReport`, `readHeartbeatReport`, `listHeartbeatReports` or `listHeartbeatEvents` from an operator reporting workflow. Those repository functions remain available to the application and isolated tests, but using them for routine reporting spends Rusty's production D1 allowance.
+- The normal Worker may continue writing its required heartbeat records as part of the live application. This reporting design adds no D1 reads, writes, migrations or Worker-side reporting work.
+
+**Truth boundary:** The public watchdog's 30-day checkpoint bounds aggregate comparison history. Candidate telemetry is not live evidence until independently observed, and no safe incremental actor-history retrieval path has been established. Never describe actor history as available, complete or permanent until both delivery and retrieval have been proven without an unacceptable scan or production allowance cost.

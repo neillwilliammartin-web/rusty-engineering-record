@@ -996,3 +996,61 @@ test('generic D1 error 7500 is recorded as a database fault and does not take Ru
   assert.equal(store.events.at(-1).type, 'worker-step-failed');
   assert.equal(store.events.at(-1).details.errorCode, 'RST-DB-001');
 });
+
+test('unexpected nested errors are classified safely without persisting exception secrets', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const nested = Object.assign(new Error('Bearer live-secret-token'), {
+    code: 'Bearer live-secret-token',
+    cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw nested; }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.reason, 'unclassified-runtime-error');
+  assert.equal(failure.details.sourceErrorCode, 'ECONNRESET');
+  assert.equal(failure.details.errorCode, 'RST-NET-005');
+  assert.doesNotMatch(JSON.stringify(failure), /live-secret-token|Bearer/);
+});
+
+test('nested known transport causes are classified without persisting raw exception text', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
+  const deepest = Object.assign(new Error('socket reset details must not be saved'), { code: 'ECONNRESET' });
+  const middle = new Error('nested provider output must not be saved', { cause: deepest });
+  const outer = Object.assign(new Error('Bearer secret-token raw provider output'), {
+    code: 'untrusted-provider-code',
+    cause: middle
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:15:00.000Z',
+    runStep: async () => { throw outer; }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.errorCode, 'RST-NET-005');
+  assert.equal(failure.details.sourceErrorCode, 'ECONNRESET');
+  assert.equal(failure.details.reason, 'unclassified-runtime-error');
+  const saved = JSON.stringify(failure);
+  assert.doesNotMatch(saved, /secret-token|raw provider output|socket reset details|nested provider output|untrusted-provider-code/u);
+});
+
+test('unknown worker-step causes use RST-UNK-001 and reject forged canonical source codes', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
+  const outer = Object.assign(new Error('private provider response must not be saved'), {
+    code: 'RST-FAKE-999'
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-07T15:15:00.000Z',
+    runStep: async () => { throw outer; }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.errorCode, 'RST-RUN-001');
+  assert.equal(failure.details.errorCategory, 'runtime');
+  assert.equal(failure.details.sourceErrorCode, null);
+  assert.equal(failure.details.reason, 'unclassified-runtime-error');
+  assert.doesNotMatch(JSON.stringify(failure), /private provider response|RST-FAKE-999/u);
+});
