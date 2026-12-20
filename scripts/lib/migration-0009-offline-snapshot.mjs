@@ -128,7 +128,8 @@ export function buildMigration0009OfflineSnapshot(database, { exportedAt, fixtur
 /**
  * Generate a forward-ordered restore transaction from a validated offline
  * snapshot. Restores only fields changed by migration 0009, never payloads,
- * severity, retryable or classified_at.
+ * severity, retryable or classified_at. Each keyed update is guarded so a
+ * missing or non-unique target aborts the restore before it can commit.
  */
 export function generateMigration0009OfflineRestoreSql(snapshot, { expectedSha256 } = {}) {
   if (!snapshot || snapshot.format !== 'rusty-migration-0009-offline-snapshot-v1'
@@ -144,7 +145,11 @@ export function generateMigration0009OfflineRestoreSql(snapshot, { expectedSha25
   }
 
   const seen = new Set();
-  const statements = ['-- OFFLINE FIXTURE RESTORE ONLY; REVIEW BEFORE ANY USE.', 'BEGIN IMMEDIATE;'];
+  const statements = [
+    '-- OFFLINE FIXTURE RESTORE ONLY; REVIEW BEFORE ANY USE.',
+    'BEGIN IMMEDIATE;',
+    'CREATE TEMP TABLE migration_0009_restore_guard (restored_rows INTEGER NOT NULL CHECK (restored_rows = 1));'
+  ];
   for (const row of snapshot.rows) {
     if (row.record_type !== 'heartbeat_event' || typeof row.event_record_id !== 'string') {
       throw new Error('Snapshot row has an invalid classification primary key.');
@@ -160,11 +165,12 @@ export function generateMigration0009OfflineRestoreSql(snapshot, { expectedSha25
       ['error_code', 'error_description', 'error_category', 'source_error_code', 'source_reason']
         .map(column => column + ' = ' + sqlLiteral(row[column])).join(', ') +
       ' WHERE record_type = ' + sqlLiteral(row.record_type) +
-      ' AND event_record_id = ' + sqlLiteral(row.event_record_id) + ';'
+      ' AND event_record_id = ' + sqlLiteral(row.event_record_id) + ';',
+      'INSERT INTO migration_0009_restore_guard (restored_rows) VALUES (changes());'
     );
   }
-  statements.push('COMMIT;');
-  return statements.join('\n');
+  statements.push('DROP TABLE migration_0009_restore_guard;', 'COMMIT;');
+  return statements.join('\\n');
 }
 
 export function migration0009SnapshotSha256(snapshot) {
