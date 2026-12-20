@@ -6,7 +6,6 @@ import {
   ERROR_CODE_CATALOGUE,
   safeErrorSourceCode,
   safeErrorSourceCodeFromError,
-  safeErrorSourceCodeFromError,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
