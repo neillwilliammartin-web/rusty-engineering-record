@@ -114,13 +114,26 @@ async function readPublicPostsAfterTransientFailure(client, options) {
     return await client.getPosts(options);
   } catch (error) {
     if (!isTransientPublicReadFailure(error) || typeof client.getPublicPosts !== 'function') throw error;
-    // Keep one first attempt available for each of the seven independent
-    // discussion sources. A fallback host is useful only when it cannot
-    // starve the remaining feeds in the same Worker invocation.
+    // The three primary feeds are attempted first. If one fails transiently,
+    // the fourth discovery slot is reserved for one public fallback; the
+    // rotating supplementary source is then explicitly deferred.
     const budget = typeof client.getBudgetSnapshot === 'function'
       ? client.getBudgetSnapshot() : null;
-    if (budget && Number.isFinite(budget.remaining) && budget.remaining <= 7) throw error;
-    return client.getPublicPosts(options);
+    if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw error;
+    const response = await client.getPublicPosts(options);
+    const fallbackMetadata = {
+      errorCode: error?.code ?? error?.name ?? 'transient-public-read-failed'
+    };
+    if (response && typeof response === 'object') {
+      try {
+        Object.defineProperty(response, '__rustyPublicFallback', {
+          enumerable: false, configurable: true, value: fallbackMetadata
+        });
+      } catch {
+        return { ...response, __rustyPublicFallback: fallbackMetadata };
+      }
+    }
+    return response;
   }
 }
 
@@ -277,13 +290,20 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
         .map(result => result.value);
-      const sourceDiagnostics = baseFeedResults.map((result, index) => ({
-        source: 'posts:' + ['new', 'hot', 'rising'][index],
-        status: result.status === 'fulfilled' ? 'available' : 'unavailable',
-        itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
-        ...(result.status === 'rejected'
-          ? { errorCode: result.reason?.code ?? result.reason?.name ?? 'read-failed' } : {})
-      }));
+      const sourceDiagnostics = baseFeedResults.map((result, index) => {
+        const fallback = result.status === 'fulfilled'
+          ? result.value?.__rustyPublicFallback ?? null : null;
+        const errorCode = result.status === 'rejected'
+          ? result.reason?.code ?? result.reason?.name ?? 'read-failed' : null;
+        return {
+          source: 'posts:' + ['new', 'hot', 'rising'][index],
+          status: result.status === 'fulfilled' ? 'available'
+            : errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
+          itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
+          ...(errorCode ? { errorCode } : {}),
+          ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode } : {})
+        };
+      });
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
       const discoveryCycle = Number.isFinite(searchTimeMs)
         ? Math.floor(searchTimeMs / (30 * 60_000)) : 0;
@@ -296,20 +316,35 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ];
       const useCommunitySource = discoveryCycle % 2 === 1;
       const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
-      const searchResults = !useCommunitySource && typeof client.search === 'function'
+      const discoveryBudget = typeof client.getBudgetSnapshot === 'function'
+        ? client.getBudgetSnapshot() : null;
+      const supplementaryRequestAvailable = !discoveryBudget ||
+        !Number.isFinite(discoveryBudget.remaining) || discoveryBudget.remaining > 0;
+      const searchResults = !useCommunitySource && typeof client.search === 'function' &&
+          supplementaryRequestAvailable
         ? await Promise.all([searchTerm].map(async query => {
             try {
               return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
             } catch (error) {
-              return { query, response: null, errorCode: error?.code ?? error?.name ?? 'read-failed' };
+              const errorCode = error?.code ?? error?.name ?? 'read-failed';
+              return { query, response: null, errorCode,
+                deferred: errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' };
             }
           }))
         : [];
+      if (!useCommunitySource && typeof client.search === 'function' && !supplementaryRequestAvailable) {
+        sourceDiagnostics.push({
+          source: 'search:' + searchTerm.slice(0, 36),
+          status: 'deferred',
+          itemCount: 0,
+          reason: 'discovery-request-budget-exhausted'
+        });
+      }
       const searchResponses = searchResults.map(item => item.response);
       for (const item of searchResults) {
         sourceDiagnostics.push({
           source: 'search:' + item.query.slice(0, 36),
-          status: item.response ? 'available' : 'unavailable',
+          status: item.deferred ? 'deferred' : item.response ? 'available' : 'unavailable',
           itemCount: postsFrom(item.response).length,
           ...(item.errorCode ? { errorCode: item.errorCode } : {})
         });
@@ -330,6 +365,17 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ? [DISCUSSION_COMMUNITY_ROTATION[communityStart]]
         : [];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
+        const currentBudget = typeof client.getBudgetSnapshot === 'function'
+          ? client.getBudgetSnapshot() : null;
+        if (currentBudget && Number.isFinite(currentBudget.remaining) && currentBudget.remaining < 1) {
+          sourceDiagnostics.push({
+            source: 'submolt:' + submolt,
+            status: 'deferred',
+            itemCount: 0,
+            reason: 'discovery-request-budget-exhausted'
+          });
+          return { posts: [] };
+        }
         try {
           const response = await readPublicPostsAfterTransientFailure(client, {
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
@@ -339,7 +385,13 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
             ...post,
             submolt_name: submoltNameFrom(post) ?? submolt
           }));
-          sourceDiagnostics.push({ source: 'submolt:' + submolt, status: 'available', itemCount: posts.length });
+          const fallback = response?.__rustyPublicFallback ?? null;
+          sourceDiagnostics.push({
+            source: 'submolt:' + submolt,
+            status: 'available',
+            itemCount: posts.length,
+            ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode } : {})
+          });
           return { posts };
         } catch (error) {
           sourceDiagnostics.push({
