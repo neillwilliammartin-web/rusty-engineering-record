@@ -177,7 +177,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
           readback = null;
         }
   const state = publicReadbackState(readback);
-  const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
+  const running = job.state === 'running'
+    ? job
+    : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
   const priorTransport = previousOutcome?.transportOutcome ?? 'unknown-before-recovery';
   const safeToRetry = ['not-sent', 'rejected'].includes(priorTransport) &&
     previousOutcome?.resolution?.state === 'not-visible' &&
@@ -311,6 +313,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   let existingCommunityReservation = null;
   if (readbackOnly && job.kind === 'thread-participation' && job.state === 'held') {
     job = transitionJob(job, 'queued', { reason: 'readback-only-recovery-requeued' });
+    await saveJob(job, storage, jobs);
+  } else if (readbackOnly && job.kind === 'thread-participation' && job.state === 'completed') {
+    // A completed queue record can still have an uncertain public outcome.
+    // Reopen it only inside this explicit GET-only recovery path; the submit
+    // method is never called while readbackOnly is true.
+    job = createJob({ ...job, state: 'running', reason: 'readback-only-recovery-requeued', nextAttemptAt: null });
     await saveJob(job, storage, jobs);
   }
   if (job.kind === 'thread-participation') {
