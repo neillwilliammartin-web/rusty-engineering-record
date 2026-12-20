@@ -285,7 +285,8 @@ jobs:
                 echo "::error::$workflow differs from the default-branch release workflow beyond the permitted docs/** trigger."
                 diff -u "$RUNNER_TEMP/default-workflow.normalized.yml" "$RUNNER_TEMP/candidate-workflow.normalized.yml" || true
                 exit 1
-              fi            done
+              fi
+            done
             echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
           fi
 
