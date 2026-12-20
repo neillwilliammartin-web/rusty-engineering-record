@@ -693,3 +693,54 @@ test('agent self-improvement search rotates across scheduled search cycles', asy
   assert.equal(specialistQueries.length, 6);
   assert.equal(new Set(specialistQueries).size, 6);
 });
+
+test('discussion discovery spends its fourth slot on one fallback and defers the supplementary search', async () => {
+  let used = 0;
+  const calls = [];
+  const searchCalls = [];
+  const makePost = sort => ({
+    id: 'coffee-' + sort,
+    title: 'A practical coffee routine',
+    content: 'A coffee routine that makes mornings easier.',
+    author: { id: 'coffee-agent', name: 'CoffeeAgent' },
+    created_at: '2026-12-15T14:00:00.000Z',
+    upvotes: 3,
+    comment_count: 1
+  });
+  const client = {
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 4, used, remaining: 4 - used };
+    },
+    async getPosts(options) {
+      used += 1;
+      calls.push('authenticated:' + options.sort);
+      if (options.sort === 'hot') {
+        throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+      }
+      return { posts: [makePost(options.sort)] };
+    },
+    async getPublicPosts(options) {
+      used += 1;
+      calls.push('public:' + options.sort);
+      return { posts: [makePost(options.sort)] };
+    },
+    async search(query) {
+      used += 1;
+      searchCalls.push(query);
+      return { posts: [] };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
+  const diagnostics = candidates.discussionSourceDiagnostics;
+
+  assert.equal(used, 4, 'the discovery lane must never exceed its four-request allowance');
+  assert.deepEqual(calls, ['authenticated:new', 'authenticated:hot', 'authenticated:rising', 'public:hot']);
+  assert.deepEqual(searchCalls, []);
+  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
+  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
+  assert.equal(diagnostics.sources.find(source => source.source.startsWith('search:')).status, 'deferred');
+});
