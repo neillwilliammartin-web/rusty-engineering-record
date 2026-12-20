@@ -267,7 +267,9 @@ test('counts a checked empty inbox as a Social Pulse heartbeat without inventing
       stepSummaries: [{ socialPulse: { status: 'checked', recentInteractions: [], recentInteractionsOmitted: 0 } }]
     }
   }]);
-  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats);
+  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats, {
+    from: '2026-12-20T05:00:00.000Z', to: '2026-12-20T06:00:00.000Z'
+  });
   assert.equal(aggregate.heartbeatsWithSocialPulse, 1);
   assert.equal(aggregate.uniqueInteractionCount, 0);
   assert.equal(aggregate.coverageStatus, 'bounded-query-complete');
