@@ -2441,6 +2441,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
 
 test('Profile B records the protected four-plus-three request lanes independently', async t => {
   const { repository } = await temporaryRepository(t);
+  repository.saveJob = async () => true;
   let discoveryReads = 0;
   let freshThreadReads = 0;
   const result = await runAutonomousResearchCycle({
