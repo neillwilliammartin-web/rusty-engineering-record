@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: rusty-public-activity-watchdog
+  group: rusty-public-activity-watchdog-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
