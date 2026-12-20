@@ -280,8 +280,22 @@ function buildSocialPulse(events) {
       eventId: sourceEvent?.id ?? null
     };
     const previous = records.get(key);
-    if (!previous || (!previous.content && record.content) || (!previous.authorName && record.authorName)) {
+    if (!previous) {
       records.set(key, record);
+    } else {
+      const merged = { ...previous };
+      for (const [field, value] of Object.entries(record)) {
+        if (value !== null && value !== undefined && value !== '') merged[field] = value;
+      }
+      if (previous.isNew === false) merged.isNew = false;
+      if (['publicly-confirmed', 'acknowledged', 'no-reply-needed'].includes(previous.replyStatus)) {
+        merged.replyStatus = previous.replyStatus;
+      } else if (['publicly-confirmed', 'acknowledged', 'no-reply-needed'].includes(record.replyStatus)) {
+        merged.replyStatus = record.replyStatus;
+      } else if (previous.replyStatus === 'pending-reply' && record.replyStatus === 'not-confirmed') {
+        merged.replyStatus = previous.replyStatus;
+      }
+      records.set(key, merged);
     }
   };
 
