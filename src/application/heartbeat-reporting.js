@@ -665,10 +665,13 @@ export function buildHeartbeatReport({
   const inboxChecks = normalizedEvents.filter(event => event.type === 'notification-inbox-checked');
   const inboxReadFailed = inboxChecks.some(event => event.details?.notificationInboxReadFailed === true);
   const inboxDeferred = inboxChecks.some(event => event.details?.notificationInboxReadDeferredForBudget === true);
-  const inboxPaginationIncomplete = inboxChecks.some(event =>
-    event.details?.notificationPagesRemaining === true ||
-    event.details?.postsRemainingInPage === true ||
-    event.details?.paginationCursorUnavailable === true);
+  const inboxPaginationIncomplete = inboxChecks.some(event => {
+    const remainingPages = Number(event.details?.notificationPagesRemaining ?? 0);
+    return event.details?.notificationPagesRemaining === true ||
+      (Number.isFinite(remainingPages) && remainingPages > 0) ||
+      event.details?.postsRemainingInPage === true ||
+      event.details?.paginationCursorUnavailable === true;
+  });
   const socialPulse = {
     status: inboxReadFailed || inboxPaginationIncomplete ? 'partial' : inboxDeferred ? 'deferred' : inboxChecks.length ? 'checked' : 'not-recorded',
     inboxReadFailed,
@@ -889,7 +892,7 @@ export function formatHeartbeatReport(report) {
   const socialInteractions = Array.isArray(socialPulse?.interactions) ? socialPulse.interactions : [];
   if (socialPulse?.status === 'partial') {
     if (socialPulse.inboxReadFailed) lines.push('  - Inbox coverage is partial: the live inbox read failed. Saved pending items are shown where available.');
-    else if (socialPulse.inboxPaginationIncomplete) lines.push('  - Inbox coverage is partial: Moltbook pagination or a source page was incomplete. The cursor is not treated as fully caught up.');
+    else if (socialPulse.inboxPaginationIncomplete) lines.push('  - Inbox coverage is partial: Moltbook pagination or a source page was incomplete. This report does not claim full inbox coverage.');
     else lines.push('  - Inbox coverage is partial; saved pending items are shown where available.');
   } else if (socialPulse?.status === 'deferred') lines.push('  - Inbox read was deferred because the protected request allowance was unavailable; saved pending items are shown where available.');
   else if (socialPulse?.status === 'not-recorded') lines.push('  - No inbox check was recorded for this heartbeat.');
