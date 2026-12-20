@@ -344,6 +344,25 @@ test('two runtime instances sharing D1 cannot execute the same heartbeat simulta
   assert.equal(platform.writes.length, 1);
 });
 
+test('D1 comment usage remains uncertain until public readback settles it', async () => {
+  const clock = createFakeClock('2026-12-20T21:00:00.000Z');
+  const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform: createFakePlatform() });
+  const reservation = await runtime.repository.reserveUsage('ordinaryComments', 1, 'd1-comment-readback-job', clock.now());
+  assert.equal(reservation.ok, true);
+  await runtime.repository.markUsageUncertain(reservation.reservation.id);
+  let budget = await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  assert.equal(budget.used, 0);
+  assert.equal(budget.pending, 0);
+  assert.equal(budget.uncertain, 1);
+  await runtime.repository.settleUsage(reservation.reservation.id, 1);
+  budget = await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  assert.equal(budget.used, 1);
+  assert.equal(budget.uncertain, 0);
+  await runtime.repository.settleUsage(reservation.reservation.id, 1);
+  budget = await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  assert.equal(budget.used, 1, 'repeated readback confirmation must not double-charge the action');
+});
+
 test('partial remaining budget that cannot fit one action defers until UTC reset', async () => {
   const clock = createFakeClock('2026-12-07T23:50:00.000Z');
   const platform = createFakePlatform();
@@ -820,11 +839,13 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   const second = await restartedRuntime.run({ runId: 'persist-cap-after-restart', leaseMs: 60000 });
   assert.equal(second.job.kind, 'thread-participation');
   assert.equal(second.job.state, 'completed');
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.dailyLimit, 55);
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.workingLimit, 55);
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.committed, 35);
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.remaining, 20);
-  assert.deepEqual(second.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.resourceBudgetDiagnostics, undefined,
+    'the notification hold is not the budget result for the joined-discussion action');
+  assert.equal(second.notificationReplyBudgetHold.sharedBudget.dailyLimit, 55);
+  assert.equal(second.notificationReplyBudgetHold.sharedBudget.workingLimit, 55);
+  assert.equal(second.notificationReplyBudgetHold.sharedBudget.committed, 35);
+  assert.equal(second.notificationReplyBudgetHold.sharedBudget.remaining, 20);
+  assert.deepEqual(second.notificationReplyBudgetHold.limitingBuckets, ['notificationReplies']);
   assert.deepEqual(communityWrites, ['thread-participation']);
   assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
   assert.equal((await restartedRuntime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.resetAt,
