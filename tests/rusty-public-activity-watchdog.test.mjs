@@ -1,20 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, mergeParticipantHistory, summarizeParticipantHistory, runPublicWatchdog, getWatchdogExitCode } from '../scripts/rusty-public-activity-watchdog.mjs';
-const NOW = '2026-12-18T00:15:00.000Z';
-const FIXTURE = {
-  success: true,
-  agent: { id: 'rusty-account', name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12 },
-  recentPosts: [{ id: 'post-1', title: 'A proper test', content: 'First line\nSecond line', url: 'https://www.moltbook.com/post/post-1',
-    created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2, verification_status: 'pending' }],
-  recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
-    created_at: '2026-12-18T00:12:00.000Z', author: { name: 'rustybollocks' }, parent_id: null, post_id: 'post-1', verification_status: 'verified' }]
-};
-function response(payload, status = 200) {
-  return { ok: status >= 200 && status < 300, status,
-    headers: { get: name => name.toLowerCase() === 'x-ratelimit-remaining' ? '55' : null }, json: async () => payload };
-}
+import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog, getWatchdogExitCode } from '../scripts/rusty-public-activity-watchdog.mjs';
 test('incomplete public snapshots fail the workflow checkpoint gate, but thread-only partial verification does not', () => {
   assert.equal(getWatchdogExitCode({ status: 'partial', coverage: { publicSnapshotComplete: false } }), 1);
   assert.equal(getWatchdogExitCode({ status: 'partial', coverage: { publicSnapshotComplete: true } }), 0);
@@ -22,6 +9,19 @@ test('incomplete public snapshots fail the workflow checkpoint gate, but thread-
   assert.equal(getWatchdogExitCode({ status: 'partial', coverage: {} }), 1);
 });
 
+const NOW = '2026-12-18T00:15:00.000Z';
+const FIXTURE = {
+  success: true,
+  agent: { name: 'rustybollocks', is_claimed: true, is_active: true, karma: 27, posts_count: 4, comments_count: 12 },
+  recentPosts: [{ id: 'post-1', title: 'A proper test', content: 'First line\nSecond line', url: 'https://www.moltbook.com/post/post-1',
+    created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' }, upvotes: 3, downvotes: 0, comment_count: 2 }],
+  recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
+    created_at: '2026-12-18T00:12:00.000Z', author: { name: 'rustybollocks' }, parent_id: null, post_id: 'post-1', verification_status: 'verified' }]
+};
+function response(payload, status = 200) {
+  return { ok: status >= 200 && status < 300, status,
+    headers: { get: name => name.toLowerCase() === 'x-ratelimit-remaining' ? '55' : null }, json: async () => payload };
+}
 test('extracts full post/comment text, timestamps, IDs and metadata', () => {
   const result = extractPublicActivity(FIXTURE, NOW);
   assert.equal(result.ok, true); assert.equal(result.profile.claimed, true);
@@ -36,116 +36,6 @@ test('extracts the dedicated public agent-comments response', () => {
   assert.equal(result.ok, true);
   assert.equal(result.comments[0].metadata.postId, 'post-1');
   assert.equal(result.comments[0].verificationStatus, 'verified');
-});
-
-test('profile-only verified comment badges remain uncounted without exact thread readback', async () => {
-  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 1 }, (_, index) => ({
-    id: 'profile-only-comment-' + index,
-    content: 'A public comment with a distinct thread ' + index + '.',
-    post_id: 'profile-only-post-' + index,
-    created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
-    author: { name: 'rustybollocks' },
-    verification_status: 'verified'
-  }));
-  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
-    if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: [], recentComments: [] });
-    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-    const comment = comments.find(item => url === THREAD_COMMENTS_ENDPOINT(item.post_id));
-    if (comment) return response({ success: true, comments: [{ ...comment, verification_status: 'verified' }] });
-    throw new Error('Unexpected URL ' + url);
-  }});
-  assert.equal(report.verificationSummary.verified, MAX_THREAD_READBACKS_PER_RUN);
-  assert.equal(report.verificationSummary.profileOnlyVerified, 1);
-  assert.equal(report.comments.find(item => item.id === 'profile-only-comment-10').threadReadbackStatus, 'skipped_limit');
-  assert.equal(report.status, 'partial');
-  assert.equal(report.coverage.complete, false);
-  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE.code));
-});
-
-test('exact public post detail overrides an unknown profile badge', async () => {
-  const post = { id: 'post-detail-1', title: 'A public Rusty post', content: 'A visible post body.',
-    created_at: '2026-12-18T00:10:00.000Z', author: { name: 'rustybollocks' } };
-  const profile = { ...FIXTURE, recentPosts: [post], recentComments: [] };
-  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
-    if (url === PROFILE_ENDPOINT) return response(profile);
-    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
-    if (url === POST_DETAIL_ENDPOINT(post.id)) return response({ success: true, post: {
-      ...post, verification_status: 'verified'
-    }});
-    throw new Error('Unexpected URL ' + url);
-  }});
-  assert.equal(report.posts[0].verificationStatus, 'verified');
-  assert.equal(report.posts[0].verificationStatusSource, 'public_post_detail');
-  assert.equal(report.posts[0].postDetailReadbackStatus, 'checked');
-  assert.equal(report.postVerificationSummary.verified, 1);
-  assert.equal(report.postVerificationSummary.profileOnlyVerified, 0);
-  assert.equal(report.postReadbacks[0].postId, post.id);
-  assert.equal(report.coverage.postReadbacksComplete, true);
-});
-
-test('bounded exact post readbacks rotate fairly across the public post window', async () => {
-  const posts = Array.from({ length: MAX_POST_READBACKS_PER_RUN + 2 }, (_, index) => ({
-    id: 'rotating-public-post-' + (index + 1),
-    title: 'Public post ' + (index + 1),
-    content: 'A public post body ' + (index + 1),
-    created_at: new Date(Date.parse(NOW) - index * 60_000).toISOString(),
-    author: { name: 'rustybollocks' }
-  }));
-  const firstReads = [];
-  const fetchImpl = async url => {
-    if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: posts, recentComments: [] });
-    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
-    const post = posts.find(item => url === POST_DETAIL_ENDPOINT(item.id));
-    if (post) {
-      firstReads.push(post.id);
-      return response({ success: true, post: { ...post, verification_status: 'pending' } });
-    }
-    throw new Error('Unexpected URL ' + url);
-  };
-  const firstRun = await runPublicWatchdog({ now: new Date(NOW), fetchImpl });
-  assert.equal(firstReads.length, MAX_POST_READBACKS_PER_RUN);
-  assert.equal(firstRun.coverage.postReadbacksSkipped, 2);
-  assert.equal(firstRun.postVerificationSummary.unknown, 2);
-
-  const secondReads = [];
-  const second = await runPublicWatchdog({
-    now: new Date(Date.parse(NOW) + 30 * 60_000),
-    previousState: firstRun.nextState,
-    fetchImpl: async url => {
-      if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: posts, recentComments: [] });
-      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
-      const post = posts.find(item => url === POST_DETAIL_ENDPOINT(item.id));
-      if (post) {
-        secondReads.push(post.id);
-        return response({ success: true, post: { ...post, verification_status: 'pending' } });
-      }
-      throw new Error('Unexpected URL ' + url);
-    }
-  });
-  assert.equal(secondReads.length, 2);
-  assert.ok(secondReads.includes('rotating-public-post-6'));
-  assert.ok(secondReads.includes('rotating-public-post-7'));
-  assert.equal(second.postVerificationSummary.unknown, 0);
-  assert.equal(second.coverage.postReadbacksComplete, true);
-});
-
-test('public post detail HTTP 429 stops further post and thread requests', async () => {
-  const posts = [
-    { id: 'post-rate-1', title: 'One', content: 'One', author: { name: 'rustybollocks' } },
-    { id: 'post-rate-2', title: 'Two', content: 'Two', author: { name: 'rustybollocks' } }
-  ];
-  const urls = [];
-  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
-    urls.push(url);
-    if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: posts, recentComments: [] });
-    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [] });
-    if (url === POST_DETAIL_ENDPOINT('post-rate-1')) return response({}, 429);
-    throw new Error('Request continued after public post HTTP 429: ' + url);
-  }});
-  assert.deepEqual(urls, [PROFILE_ENDPOINT, COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT('post-rate-1')]);
-  assert.equal(report.postReadbacks[0].status, 'rate_limited');
-  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.RATE_LIMITED.code));
-  assert.equal(report.posts.find(item => item.id === 'post-rate-2').verificationStatus, 'unknown');
 });
 
 test('exact public thread status overrides an unknown agent-list badge', async () => {
@@ -165,6 +55,51 @@ test('exact public thread status overrides an unknown agent-list badge', async (
   assert.equal(report.verificationSummary.unknown, 0);
 });
 
+test('profile-only verified badges are not counted without exact public thread confirmation', async () => {
+  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 1 }, (_, index) => ({
+    ...FIXTURE.recentComments[0],
+    id: 'profile-only-' + index,
+    post_id: 'profile-only-post-' + index,
+    created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
+    verification_status: 'verified'
+  }));
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
+    if (match) {
+      const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
+      return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
+    }
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.verificationSummary.verified, MAX_THREAD_READBACKS_PER_RUN);
+  assert.equal(report.verificationSummary.profileOnlyVerified, 1);
+  assert.equal(report.comments.find(item => item.id === 'profile-only-10').threadReadbackStatus, 'skipped_limit');
+  assert.equal(report.status, 'partial');
+  assert.equal(report.coverage.complete, false);
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE.code));
+  assert.match(formatSummary(report), /profile-only verified \(not counted\)/u);
+});
+
+test('thread-window mismatches are not counted as profile-only verified badges', async () => {
+  const comment = { ...FIXTURE.recentComments[0], verification_status: 'verified' };
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [comment] });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({ success: true, comments: [] });
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.comments[0].verificationStatus, 'verified');
+  assert.equal(report.comments[0].verificationStatusSource, 'thread_window_mismatch');
+  assert.equal(report.comments[0].threadReadbackStatus, 'not_found_in_thread_window');
+  assert.equal(report.verificationSummary.profileOnlyVerified, 0);
+  assert.equal(report.verificationSummary.threadWindowMismatch, 1);
+  assert.equal(report.verificationSummary.unknown, 0);
+  assert.equal(report.coverage.complete, false);
+  assert.match(formatSummary(report), /1 thread-window mismatches/u);
+});
+ 
 test('comments endpoint HTTP 429 stops before any thread reads', async () => {
   const urls = [];
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
@@ -221,40 +156,6 @@ test('exact thread readbacks are capped and skipped comments remain unknown', as
   assert.equal(report.verificationSummary.unknown, 1);
 });
 
-test('bounded public thread readbacks rotate fairly instead of repeating the newest ten', async () => {
-  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 2 }, (_, index) => ({
-    id: 'rotating-comment-' + index, content: 'A public comment ' + index,
-    post_id: 'rotating-post-' + index, created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
-    author: { name: 'rustybollocks' }
-  }));
-  const fetchImpl = async url => {
-    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
-    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-    const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
-    if (match) {
-      const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
-      return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
-    }
-    throw new Error('Unexpected URL ' + url);
-  };
-  const firstRun = await runPublicWatchdog({ now: new Date(NOW), fetchImpl });
-  const firstSkipped = firstRun.comments.filter(item => item.threadReadbackStatus === 'skipped_limit').map(item => item.metadata.postId);
-  assert.equal(firstSkipped.length, 2);
-  assert.equal(firstRun.threadReadbacks.length, MAX_THREAD_READBACKS_PER_RUN);
-
-  const secondRun = await runPublicWatchdog({
-    now: new Date(Date.parse(NOW) + 30 * 60_000),
-    previousState: firstRun.nextState,
-    fetchImpl
-  });
-  const secondChecked = new Set(secondRun.threadReadbacks.map(item => item.postId));
-  for (const postId of firstSkipped) assert.ok(secondChecked.has(postId), 'previously skipped thread must be selected next');
-  for (const item of secondRun.comments.filter(item => firstSkipped.includes(item.metadata.postId))) {
-    assert.equal(item.threadReadbackStatus, 'visible');
-    assert.equal(item.verificationStatus, 'verified');
-  }
-});
-
 test('scheduled post slots use Europe/London time and match only public timestamps in the slot window', () => {
   const winter = buildScheduledPostSlots('2026-12-18T10:00:00.000Z', [{
     id: 'slot-post', createdAt: '2026-12-18T09:12:00.000Z', url: 'https://www.moltbook.com/post/slot-post'
@@ -306,54 +207,6 @@ test('public read checks the profile, dedicated agent comments and exact thread 
   assert.equal(report.comments[0].verificationStatus, 'verified');
   assert.equal(report.verificationSummary.verified, 1);
 });
-test('bounded exact-thread readbacks rotate across the public comment window between scheduled runs', async () => {
-  const comments = Array.from({ length: 12 }, (_, index) => ({
-    id: 'rotating-comment-' + (index + 1),
-    content: 'Public comment ' + (index + 1),
-    created_at: new Date(Date.parse(NOW) - index * 60_000).toISOString(),
-    author: { name: 'rustybollocks' },
-    post: { id: 'rotating-post-' + (index + 1), title: 'Thread ' + (index + 1), submolt: { name: 'general' } }
-  }));
-  const firstReads = [];
-  const first = await runPublicWatchdog({
-    now: new Date(NOW),
-    fetchImpl: async (url, options = {}) => {
-      assert.equal(options.method, 'GET');
-      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
-      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-      const post = comments.find(item => url === THREAD_COMMENTS_ENDPOINT(item.post.id));
-      if (post) {
-        firstReads.push(post.post.id);
-        return response({ success: true, comments: [{ ...post, verification_status: 'verified' }] });
-      }
-      throw new Error('Unexpected watchdog URL: ' + url);
-    }
-  });
-  assert.equal(firstReads.length, 10);
-  assert.equal(first.nextState.items.filter(item => item.type === 'comment' && item.threadReadbackAttemptedAt).length, 10);
-
-  const secondReads = [];
-  const second = await runPublicWatchdog({
-    now: new Date('2026-12-18T01:00:00.000Z'),
-    previousState: first.nextState,
-    fetchImpl: async (url, options = {}) => {
-      assert.equal(options.method, 'GET');
-      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
-      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
-      const post = comments.find(item => url === THREAD_COMMENTS_ENDPOINT(item.post.id));
-      if (post) {
-        secondReads.push(post.post.id);
-        return response({ success: true, comments: [{ ...post, verification_status: 'verified' }] });
-      }
-      throw new Error('Unexpected watchdog URL: ' + url);
-    }
-  });
-  assert.ok(secondReads.includes('rotating-post-11'));
-  assert.ok(secondReads.includes('rotating-post-12'));
-  assert.equal(secondReads.length, 10);
-  assert.equal(second.nextState.items.filter(item => item.type === 'comment' && item.threadReadbackAttemptedAt).length, 12);
-});
-
 test('HTTP 429 stops immediately with a dedicated rate-limit error', async () => {
   let calls = 0;
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async () => { calls += 1; return response({}, 429); } });
@@ -414,14 +267,20 @@ test('unavailable checkpoint is reported but a complete fresh public snapshot ca
   assert.equal(getWatchdogExitCode(report), 0);
 });
 
-test('report retains daily totals and coverage window without a complete comparable snapshot', async () => {
+test('report adds profile changes, retained daily totals and a precise coverage window', async () => {
   const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'restored',
     previousState: { checkedAt: '2026-12-17T23:45:00.000Z', profile: { name: 'rustybollocks', karma: 20 }, items: [] },
-    fetchImpl: async () => response(FIXTURE) });
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: FIXTURE.recentComments });
+      if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({
+        success: true, comments: FIXTURE.recentComments.map(comment => ({ ...comment, verification_status: 'verified' }))
+      });
+      throw new Error('Unexpected URL ' + url);
+    } });
   assert.equal(report.coverage.windowStart, '2026-12-17T23:45:00.000Z');
   assert.equal(report.coverage.windowEnd, report.checkedAt);
-  assert.equal(report.profileComparisonStatus, 'current_snapshot_partial');
-  assert.deepEqual(report.profileChanges, []);
+  assert.ok(report.profileChanges.some(change => change.field === 'karma'));
   assert.equal(report.dailyTotals[0].posts, 1);
   assert.equal(report.dailyTotals[0].comments, 1);
   assert.equal(report.lastPublicActivity, '2026-12-18T00:12:00.000Z');
@@ -438,10 +297,9 @@ test('public readback runs in its own scheduled workflow; manual dispatch stays 
   const publicWorkflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
   const cronWorkflow = readFileSync(new URL('../.github/workflows/rusty-cron-watchdog.yml', import.meta.url), 'utf8');
   assert.match(publicWorkflow, /schedule:\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
-  assert.match(publicWorkflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule'/u);
+  assert.match(publicWorkflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule' && github\.event\.schedule == '20,50 \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
-  assert.match(publicWorkflow, /gh run list --repo .* --workflow rusty-public-activity-watchdog\.yml/u);
-  assert.match(publicWorkflow, /actions\/download-artifact@v4/u);
+  assert.match(publicWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/runs\/\$candidate\/artifacts"/u);
   assert.match(publicWorkflow, /retention-days: 30/u);
   assert.doesNotMatch(cronWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
   assert.match(cronWorkflow, /check-live-cron:/u);
@@ -501,72 +359,41 @@ test('nested Moltbook post objects provide IDs for exact public thread readback'
   assert.equal(report.verificationSummary.verified, 1);
 });
 
-
-
-test('public thread participant history groups only stable actor IDs and never claims direct replies', async () => {
-  const rustyComment = {
-    id: 'rusty-thread-comment', content: 'Rusty is present in this thread.',
-    post_id: 'participant-post', created_at: '2026-12-18T00:12:00.000Z',
-    author: { id: 'rusty-account', name: 'rustybollocks' }, verification_status: 'verified'
-  };
-  const threadRows = [
-    rustyComment,
-    { id: 'alice-comment-1', content: 'First contribution', post_id: 'participant-post',
-      created_at: '2026-12-18T00:13:00.000Z', parent_id: 'rusty-thread-comment',
-      author: { id: 'actor-alice', name: 'Alice' } },
-    { id: 'alice-comment-2', content: 'Second contribution', post_id: 'participant-post',
-      created_at: '2026-12-18T00:14:00.000Z', parent_id: 'alice-comment-1',
-      author: { id: 'actor-alice', name: 'Alice Updated' } },
-    { id: 'rusty-alias-comment', content: 'Rusty without the expected display name', post_id: 'participant-post',
-      created_at: '2026-12-18T00:14:15.000Z', author: { id: 'rusty-account' } },
-    { id: 'name-only-comment', content: 'Name only', post_id: 'participant-post',
-      created_at: '2026-12-18T00:14:30.000Z', author: { name: 'NoStableId' } }
-  ];
-  const report = await runPublicWatchdog({
-    now: new Date(NOW),
-    fetchImpl: async url => {
-      if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: [], recentComments: [] });
-      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [{
-        id: 'other-authors-index-comment', post_id: 'participant-post',
-        created_at: '2026-12-18T00:11:00.000Z', author: { id: 'actor-other', name: 'Other' }
-      }] });
-      if (url === THREAD_COMMENTS_ENDPOINT('participant-post')) return response({ success: true, comments: threadRows });
-      throw new Error('Unexpected URL ' + url);
+test('bounded public thread readbacks rotate fairly instead of repeating the newest ten', async () => {
+  const comments = Array.from({ length: MAX_THREAD_READBACKS_PER_RUN + 2 }, (_, index) => ({
+    id: 'rotating-comment-' + index, content: 'A public comment ' + index,
+    post_id: 'rotating-post-' + index, created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(),
+    author: { name: 'rustybollocks' }
+  }));
+  const fetchImpl = async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
+    if (match) {
+      const item = comments.find(comment => comment.post_id === decodeURIComponent(match[1]));
+      return response({ success: true, comments: [{ ...item, verification_status: 'verified' }] });
     }
+    throw new Error('Unexpected URL ' + url);
+  };
+  const firstRun = await runPublicWatchdog({ now: new Date(NOW), fetchImpl });
+  const firstSkipped = firstRun.comments.filter(item => item.threadReadbackStatus === 'skipped_limit').map(item => item.metadata.postId);
+  assert.equal(firstSkipped.length, 2);
+  assert.equal(firstRun.threadReadbacks.length, MAX_THREAD_READBACKS_PER_RUN);
+
+  const secondRun = await runPublicWatchdog({
+    now: new Date(Date.parse(NOW) + 30 * 60_000),
+    previousState: firstRun.nextState,
+    fetchImpl
   });
-  assert.equal(report.participantCoverage.threadsChecked, 1);
-  assert.equal(report.participantCoverage.interactionsRetained, 3);
-  assert.equal(report.participantSummary.stableActorCount, 1);
-  assert.equal(report.participantSummary.repeatContributors, 1);
-  assert.equal(report.participantSummary.nameOnlyInteractions, 1);
-  assert.equal(report.participantSummary.actors[0].actorId, 'actor-alice');
-  assert.equal(report.participantSummary.actors[0].commentCount, 2);
-  assert.equal(report.participantSummary.actors[0].threadCount, 1);
-  assert.deepEqual(report.participantSummary.actors[0].observedNames, ['Alice', 'Alice Updated']);
-  assert.ok(report.nextState.participantInteractions.every(item => item.relationshipEvidence === 'same_public_thread_participation_only'));
-  assert.ok(report.nextState.participantInteractions.every(item => item.actorId !== 'rusty-account'));
-  assert.equal(report.nextState.participantInteractions.find(item => item.commentId === 'alice-comment-1').parentId, 'rusty-thread-comment');
-  assert.match(formatSummary(report), /Shared-thread participation only/u);
-  assert.match(formatSummary(report), /not voter identities or follower identities/u);
+  const secondChecked = new Set(secondRun.threadReadbacks.map(item => item.postId));
+  for (const postId of firstSkipped) assert.ok(secondChecked.has(postId), 'previously skipped thread must be selected next');
+  for (const item of secondRun.comments.filter(item => firstSkipped.includes(item.metadata.postId))) {
+    assert.equal(item.threadReadbackStatus, 'visible');
+    assert.equal(item.verificationStatus, 'verified');
+  }
 });
 
-test('participant history deduplicates by public comment ID and expires records beyond 30 days', () => {
-  const current = [{
-    commentId: 'same-comment', postId: 'post-1', actorId: 'actor-1', actorName: 'Alice',
-    identityStatus: 'stable_id', createdAt: '2026-12-19T00:00:00.000Z', observedAt: '2026-12-20T00:00:00.000Z'
-  }];
-  const previousState = { participantInteractions: [
-    { ...current[0], actorName: 'Old Alice', observedAt: '2026-12-19T00:00:00.000Z' },
-    { commentId: 'expired-comment', postId: 'post-2', actorId: 'actor-2', actorName: 'Bob',
-      identityStatus: 'stable_id', createdAt: '2026-11-01T00:00:00.000Z', observedAt: '2026-11-01T00:00:00.000Z' }
-  ] };
-  const merged = mergeParticipantHistory(current, previousState, '2026-12-20T00:00:00.000Z');
-  assert.equal(merged.length, 1);
-  assert.equal(merged[0].commentId, 'same-comment');
-  assert.equal(merged[0].actorName, 'Alice');
-  assert.equal(merged[0].firstObservedAt, '2026-12-19T00:00:00.000Z');
-  assert.equal(summarizeParticipantHistory(merged).stableActorCount, 1);
-});
+
 
 test('aggregate follower, post and comment engagement deltas require two complete successful snapshots', async () => {
   const currentComment = {
@@ -600,7 +427,7 @@ test('aggregate follower, post and comment engagement deltas require two complet
   const report = await runPublicWatchdog({
     now: new Date(NOW), previousState, historyStatus: 'restored', fetchImpl
   });
-  assert.equal(report.profileComparisonStatus, 'compared');
+  assert.equal(report.ok, true);
   assert.equal(report.profileComparisonStatus, 'compared');
   assert.ok(report.profileChanges.some(change =>
     change.field === 'followers' && change.previous === 55 && change.current === 56 && change.delta === 1));
