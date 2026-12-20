@@ -4022,6 +4022,48 @@ test('parent comment-reply temporary hold stays separate from the notification-o
 });
 
 
+
+test('a shared comment budget snapshot is not attached to an unrelated original-post result', async () => {
+  const now = '2026-12-20T22:45:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-after-comment-cap'] });
+  const post = job('post-after-comment-cap', 'post', 1, now, now);
+  const staleDiscussionBudget = {
+    scope: 'rusty-internal-daily-action-budget',
+    resourceClass: 'application-policy',
+    actionKind: 'thread-participation',
+    reservationBucket: 'joinedDiscussionComments',
+    parentBucket: 'commentReplyAttempts',
+    reservationReason: 'shared-comment-reply-daily-limit',
+    limitingBuckets: ['commentReplyAttempts'],
+    attributionStatus: 'identified',
+    actionBudget: null,
+    sharedBudget: {
+      status: 'exhausted',
+      committed: 55,
+      sharedLedgerCommitted: 35,
+      joinedDiscussionCommitted: 20,
+      dailyLimit: 55,
+      remaining: 0
+    }
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'stale-discussion-budget-must-not-cross-to-post',
+    leaseMs: 60_000,
+    jobs: [post],
+    heartbeatState: h.heartbeatState,
+    resourceBudgetDiagnostics: staleDiscussionBudget,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.kind, 'post');
+  assert.equal(result.resourceBudgetDiagnostics, undefined,
+    'a thread-participation budget snapshot must not be reported as the post action budget');
+  assert.equal(h.platform.writes.length, 1);
+});
+
+
 test('completed uncertain joined-discussion jobs are reconciled by public readback only', async () => {
   const now = '2026-12-20T22:30:00.000Z';
   const h = createHarness({ now });
