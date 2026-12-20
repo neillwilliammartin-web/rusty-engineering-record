@@ -572,14 +572,19 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     detail: verificationSummary.profileOnlyVerified + ' comment(s) are marked verified by the public agent-comments list but have not had that badge confirmed in their exact public thread.'
   });
   const checkedAt = new Date().toISOString();
-  const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
-    !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
+  // Public counter snapshots and exact-thread verification are separate evidence.
+  // The 10-thread safety cap must not suppress otherwise complete profile/item deltas.
+  const publicSnapshotComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
+    commentsEndpointStatus === 'available' && !commentsRateLimited && !extracted.coverage.truncated &&
+    resolvedHistoryStatus !== 'unavailable';
+  const verificationCoverageComplete = verificationSummary.unknown === 0 &&
     verificationSummary.threadWindowMismatch === 0 && verificationSummary.profileOnlyVerified === 0 &&
-    threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
+    threadResult.postIdsSkipped === 0 && threadReadbacksComplete;
+  const coverageComplete = publicSnapshotComplete && verificationCoverageComplete && errors.length === 0;
   const baselineAvailable = resolvedHistoryStatus === 'restored' &&
     previousState.profile && Array.isArray(previousState.items);
   const profileComparisonStatus = !baselineAvailable ? 'baseline_unavailable'
-    : !coverageComplete ? 'current_snapshot_partial' : 'compared';
+    : !publicSnapshotComplete ? 'current_snapshot_partial' : 'compared';
   const currentPublicItems = [...extracted.posts, ...extracted.comments];
   const profileChanges = profileComparisonStatus === 'compared'
     ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
@@ -605,6 +610,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
       ...extracted.coverage,
       windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
       complete: coverageComplete,
+      publicSnapshotComplete,
+      verificationCoverageComplete,
       coverageNote: 'Posts come from the public profile; comments come from the dedicated public agent-comments list. Up to ' +
         MAX_THREAD_READBACKS_PER_RUN + ' exact public comment threads are checked per run. This is a recent public window, not proof of the full archive.'
     },
