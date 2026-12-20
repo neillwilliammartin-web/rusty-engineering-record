@@ -188,6 +188,7 @@ test('error classification migration sanitises source metadata and matches curre
 
   const migration = readFileSync(new URL('../../migrations/0006_error_event_classifications.sql', import.meta.url), 'utf8');
   database.exec(migration);
+  database.exec(readFileSync(new URL('../../migrations/0009_error_classification_public_readback_fix.sql', import.meta.url), 'utf8'));
 
   const classification = id => database.prepare(
     'SELECT * FROM rusty_error_classifications WHERE event_record_id=?'
