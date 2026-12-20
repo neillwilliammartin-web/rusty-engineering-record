@@ -2324,7 +2324,7 @@ export async function runHeartbeat(input, ports) {
       const base = job.state === 'deferred' && nextState === 'deferred'
         ? transitionJob(job, 'queued') : job;
       const actionReason = parentTemporarilyHeld
-        ? sharedCommentReplyBudget?.parentReason ?? 'shared-comment-reply-temporarily-held'
+        ? 'resource-temporarily-held'
         : notificationBucketExhausted ? 'notification-reply-daily-limit'
           : parentExhausted ? 'shared-comment-reply-daily-limit' : `resource-${reserved.reason}`;
       const updated = transitionJob(base, nextState, {
