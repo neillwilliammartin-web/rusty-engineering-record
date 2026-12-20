@@ -456,3 +456,42 @@ test('a first successful public snapshot establishes a baseline but reports no d
   assert.deepEqual(report.engagementChanges, []);
   assert.match(formatSummary(report), /no previous successful public snapshot/u);
 });
+
+
+test('missing follower and vote counters are reported as NOT AVAILABLE, never zero', async () => {
+  const currentProfile = {
+    ...FIXTURE,
+    agent: { ...FIXTURE.agent },
+    recentPosts: [{ ...FIXTURE.recentPosts[0], upvotes: null, downvotes: null, score: null, comment_count: null }]
+  };
+  const previousState = {
+    checkedAt: '2026-12-17T23:45:00.000Z',
+    profile: { name: 'rustybollocks', followers: 55, karma: 20 },
+    items: [{
+      id: 'post-1', type: 'post',
+      metadata: { upvotes: 3, downvotes: 0, score: 3, commentCount: 2 }
+    }]
+  };
+  const report = await runPublicWatchdog({
+    now: new Date(NOW), previousState, historyStatus: 'restored',
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(currentProfile);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [FIXTURE.recentComments[0]] });
+      if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({
+        success: true, comments: [{ ...FIXTURE.recentComments[0], verification_status: 'verified' }]
+      });
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.equal(report.profileComparisonStatus, 'compared');
+  assert.equal(report.profileCounterCoverage.find(item => item.metric === 'followers').comparable, false);
+  const upvotes = report.engagementCoverage.find(item => item.metric === 'upvotes');
+  assert.equal(upvotes.matchedItems, 1);
+  assert.equal(upvotes.comparableItems, 0);
+  assert.equal(upvotes.missingCurrentItems, 1);
+  assert.deepEqual(report.engagementChanges, []);
+  const summary = formatSummary(report);
+  assert.match(summary, /followers: NOT AVAILABLE/u);
+  assert.match(summary, /upvotes: NOT AVAILABLE/u);
+  assert.doesNotMatch(summary, /upvotes: 0/u);
+});
