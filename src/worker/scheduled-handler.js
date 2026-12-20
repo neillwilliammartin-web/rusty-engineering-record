@@ -316,10 +316,10 @@ function safeDiscussionSourceDetails(value) {
     ...(typeof source?.failureCategory === 'string' && /^[a-z0-9_-]{1,48}$/iu.test(source.failureCategory)
       ? { failureCategory: source.failureCategory } : {}),
     ...(typeof source?.platformError === 'string' ? {
-      platformError: source.platformError.replace(/Bearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]').slice(0, 160)
+      platformError: source.platformError.replace(/Bearer\s+[^\s,;]+/giu, 'Bearer [redacted]').slice(0, 160)
     } : {}),
     ...(typeof source?.platformHint === 'string' ? {
-      platformHint: source.platformHint.replace(/Bearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]').slice(0, 200)
+      platformHint: source.platformHint.replace(/Bearer\s+[^\s,;]+/giu, 'Bearer [redacted]').slice(0, 200)
     } : {}),
     ...(typeof source?.responseBodyKind === 'string' ? { responseBodyKind: source.responseBodyKind.slice(0, 40) } : {}),
     ...(safeStepReasonCode(source?.reason) ? { reason: safeStepReasonCode(source.reason) } : {}),
