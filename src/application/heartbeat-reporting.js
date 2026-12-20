@@ -259,12 +259,17 @@ export const ERROR_CODE_CATALOGUE = Object.freeze({
   'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
 
+export const GENUINE_ERROR_EVENT_TYPES = Object.freeze([
+  'error-detected',
+  'worker-step-failed',
+  'research-profile-failed',
+  'research-profile-execution-failed'
+]);
+
 function isGenuineErrorEvent(type, details) {
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
       details.challengeAnswerRejected === true) return true;
-  if (details.error === true || [
-    'error-detected', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'
-  ].includes(type)) return true;
+  if (details.error === true || GENUINE_ERROR_EVENT_TYPES.includes(type)) return true;
   const reason = typeof details.reason === 'string' ? details.reason : '';
   const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'isolated-network-disabled', 'test-no-network', 'offline-test']);
   const hasFaultEvidence = Boolean(details.errorCode || details.failureCategory ||
