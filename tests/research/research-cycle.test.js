@@ -231,6 +231,11 @@ test('a budget-deferred RSS feed remains at the cursor and is retried before lat
   assert.deepEqual(feedCalls, [], 'preflight must not send a doomed RSS request when no optional capacity remains');
   assert.equal(deferred.feedScans[0]?.feedId, 'arxiv-cs-ai');
   assert.equal(deferred.feedScans[0]?.status, 'deferred');
+  assert.equal(deferred.feedScans[0]?.errorCode, 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED');
+  assert.equal(deferred.feedScans[0]?.budgetName, 'research-optional');
+  assert.equal(deferred.feedScans[0]?.budgetLimit, 5);
+  assert.equal(deferred.feedScans[0]?.budgetUsed, 5);
+  assert.equal(deferred.feedScans[0]?.requestSent, false);
   let cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
   assert.equal(cursor.nextFeedId, 'arxiv-cs-ai');
 
@@ -249,6 +254,49 @@ test('a budget-deferred RSS feed remains at the cursor and is retried before lat
     now: '2026-12-17T01:45:00.000Z', workProfile: 'a', settings, sources, repository
   });
   assert.deepEqual(feedCalls, ['arxiv-cs-ai', 'huggingface-blog']);
+});
+
+test('the fifth Rusty RSS feed is deferred before fetch when the four-request optional pool is full', async t => {
+  const { repository } = await temporaryRepository(t);
+  const feeds = [
+    { id: 'workers-sdk-releases', lane: 'rusty_self', url: 'https://example.com/workers.atom' },
+    { id: 'technology-review-ai', lane: 'rusty_self', url: 'https://example.com/mit.xml' },
+    { id: 'the-verge-ai', lane: 'rusty_self', url: 'https://example.com/verge.xml' },
+    { id: 'arxiv-cs-ai', lane: 'rusty_self', url: 'https://example.com/arxiv.xml' },
+    { id: 'huggingface-blog', lane: 'rusty_self', url: 'https://example.com/huggingface.xml' }
+  ];
+  let remaining = 4;
+  const feedCalls = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-20T23:15:00.000Z',
+    workProfile: 'a',
+    settings: { interests: [], feeds, feedScanIntervalMs: 60 * 60_000 },
+    sources: {
+      getBudgetSnapshot: () => ({
+        name: 'research-optional', limit: 4, used: 4 - remaining, remaining
+      }),
+      async readFeed({ id }) {
+        feedCalls.push(id);
+        remaining -= 1;
+        return [];
+      }
+    },
+    repository
+  });
+
+  assert.deepEqual(feedCalls, [
+    'workers-sdk-releases', 'technology-review-ai', 'the-verge-ai', 'arxiv-cs-ai'
+  ]);
+  const deferred = result.feedScans.find(scan => scan.feedId === 'huggingface-blog');
+  assert.equal(deferred?.status, 'deferred');
+  assert.equal(deferred?.errorCode, 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED');
+  assert.equal(deferred?.budgetName, 'research-optional');
+  assert.equal(deferred?.budgetLimit, 4);
+  assert.equal(deferred?.budgetUsed, 4);
+  assert.equal(deferred?.requestSent, false);
+  const cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
+  assert.equal(cursor.nextFeedId, 'huggingface-blog',
+    'the deferred feed remains first for the next natural scan');
 });
 
 test('Profile B discovery uses its own budget even when optional research is exhausted', async t => {
