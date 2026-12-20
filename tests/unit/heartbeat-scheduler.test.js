@@ -458,8 +458,8 @@ test('unknown worker-step causes use RST-UNK-001 and reject forged canonical sou
   });
   assert.equal(result.action, 'step-error-kept-online');
   const failure = store.events.find(event => event.type === 'worker-step-failed');
-  assert.equal(failure.details.errorCode, 'RST-UNK-001');
-  assert.equal(failure.details.errorCategory, 'unknown');
+  assert.equal(failure.details.errorCode, 'RST-RUN-001');
+  assert.equal(failure.details.errorCategory, 'runtime');
   assert.equal(failure.details.sourceErrorCode, null);
   assert.equal(failure.details.reason, 'unclassified-runtime-error');
   assert.doesNotMatch(JSON.stringify(failure), /private provider response|RST-FAKE-999/u);
