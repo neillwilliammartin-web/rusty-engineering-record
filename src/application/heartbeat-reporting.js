@@ -166,9 +166,11 @@ function countHeldItems(events, status) {
   const heldKeys = new Set();
   for (const event of events) {
     const details = event.details ?? {};
-    const isHeld = event.type === 'public-action-held' || event.type === 'work-item-held' ||
+    const publiclyVisible = details.publicReadbackVisible === true ||
+      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus);
+    const isHeld = !publiclyVisible && (event.type === 'public-action-held' || event.type === 'work-item-held' ||
       details.held === true || details.status === 'held' || details.state === 'held' ||
-      details.jobState === 'held' || details.job?.state === 'held';
+      details.jobState === 'held' || details.job?.state === 'held');
     if (!isHeld) continue;
     const key = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ?? event.id ??
       ('anonymous-held-' + heldKeys.size);
@@ -342,7 +344,9 @@ function buildScheduledWakeSummaries(events) {
     .includes(event.details?.actionKind ?? event.details?.jobKind);
   const requiresPublicVerification = (event) => event.details?.actionKind === 'post' ||
     event.details?.jobKind === 'post' || isCommentAction(event);
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true || event.details?.visible === true || event.details?.confirmed === true ||
+  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
+    ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
+    event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const verificationConfirmed = (event) =>
     event.details?.publicVerificationStatus === 'verified';
@@ -367,8 +371,10 @@ function buildScheduledWakeSummaries(events) {
         notificationPostsChecked: 0,
         notificationCommentsChecked: 0,
         publicActionsAttempted: 0,
+        publicActionsVisible: 0,
         publicActionsConfirmed: 0,
         publicActionsHeld: 0,
+        publicActionsPendingVerification: 0,
         errors: 0
       };
       bySlot.set(slot, wake);
@@ -398,10 +404,11 @@ function buildScheduledWakeSummaries(events) {
     if (event.type === 'notification-seen') wake.notificationsSeen += 1;
     if (['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type)) {
       if (event.details?.attempted === true || event.type !== 'public-action-held') wake.publicActionsAttempted += 1;
+      if (publicVisible(event)) wake.publicActionsVisible += 1;
       if (confirmed(event)) wake.publicActionsConfirmed += 1;
-      if (event.type === 'public-action-held' ||
-          (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event))) {
-        wake.publicActionsHeld += 1;
+      if (event.type === 'public-action-held' && !publicVisible(event)) wake.publicActionsHeld += 1;
+      if (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event)) {
+        wake.publicActionsPendingVerification += 1;
       }
     }
     if (event.type === 'error-detected' || event.details?.error === true) wake.errors += 1;
@@ -616,7 +623,9 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true || event.details?.visible === true || event.details?.confirmed === true ||
+  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
+    ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
+    event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
   const attempted = (event) => event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
@@ -791,6 +800,9 @@ export function buildHeartbeatReport({
   if (counts.heldItems > 0) {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
+  if (counts.commentActionsNotVerified > 0 && counts.commentActionsNotVisible === 0) {
+    cleanProblems.push(counts.commentActionsNotVerified + ' publicly visible comment action(s) still await a green verification result; they count as public activity but are not yet Verified.');
+  }
   if (counts.unclassifiedNotificationsHeld > 0) {
     cleanProblems.push(counts.unclassifiedNotificationsHeld + ' unfamiliar notification(s) were held for safe classification; no reply or retirement was attempted.');
   }
@@ -817,26 +829,30 @@ export function buildHeartbeatReport({
     /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
   const hasNonCapacityDeferredWork = normalizedEvents.some(event =>
     event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
-    !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit'].includes(event.details?.reason));
+    !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit'].includes(event.details?.reason) &&
+    !(publicVisible(event) && event.details?.reason === 'comment-visible-verification-pending'));
   const onlyDailyCapacityPending = ['NOT VERIFIED', 'PASS'].includes(dailyCommentCapacity?.status) &&
     counts.heldItems === 0 && counts.unclassifiedNotificationsHeld === 0 && counts.notificationRetirementFailures === 0 &&
     !['partial', 'unavailable'].includes(socialPulse.status) &&
     counts.initialCommentsDraftFailures === 0 && counts.notificationDraftFailures === 0 &&
     !deferredByDailyAiExhaustion && counts.errors === 0 &&
-    counts.publicActionsAttempted === counts.publicActionsConfirmed &&
-    counts.commentActionsNotVisible === 0 && counts.commentActionsNotVerified === 0 &&
+    counts.publicActionsAttempted === counts.publicActionsVisible &&
+    counts.commentActionsNotVisible === 0 &&
     counts.verificationChallengeFailures === 0 && !hasNonCapacityDeferredWork;
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' || status === 'held' || status === 'paused' ||
     counts.heldItems > 0 || counts.unclassifiedNotificationsHeld > 0 || counts.notificationRetirementFailures > 0 ||
     ['partial', 'unavailable'].includes(socialPulse.status) ||
     counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
     deferredByDailyAiExhaustion || counts.errors > 0 ||
-    counts.publicActionsAttempted > counts.publicActionsConfirmed ||
-    counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
+    counts.publicActionsAttempted > counts.publicActionsVisible ||
+    counts.commentActionsNotVisible > 0 ||
     counts.verificationChallengeFailures > 0 || dailyCommentCapacity?.status === 'FAIL' ||
     hasNonCapacityDeferredWork || (status === 'completed-with-holds' && !onlyDailyCapacityPending);
+  const verificationPending = counts.commentActionsNotVerified > 0 ||
+    counts.postsVisibleButUnverified > 0 || counts.publicActionsVisible > counts.publicActionsConfirmed;
   const outcome = heartbeatIsFinal
-    ? failedOutcome ? 'FAIL' : dailyCommentCapacity?.status === 'NOT VERIFIED' ? 'NOT VERIFIED' : 'PASS'
+    ? failedOutcome ? 'FAIL'
+      : dailyCommentCapacity?.status === 'NOT VERIFIED' || verificationPending ? 'NOT VERIFIED' : 'PASS'
     : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
@@ -945,7 +961,7 @@ export function buildHeartbeatReport({
       jobId: cleanLine(event.details?.jobId)
     }));
   const heldPublicActions = normalizedEvents
-    .filter(event => event.type === 'public-action-held')
+    .filter(event => event.type === 'public-action-held' && !publicVisible(event))
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for verification.',
@@ -1057,7 +1073,7 @@ export function formatHeartbeatReport(report) {
       const profiles = (wake.researchProfiles ?? []).map(item =>
         `Profile ${String(item.profile ?? '?').toUpperCase()} ${item.outcome ?? 'unknown'}`
       );
-      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s); ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen; ${wake.publicActionsAttempted ?? 0} public action(s) attempted, ${wake.publicActionsConfirmed ?? 0} confirmed, ${wake.publicActionsHeld ?? 0} held.`);
+      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s); ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen; ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification.`);
       for (const budget of wake.internalActionBudgets ?? []) {
         const shared = budget.sharedBudget;
         if (shared) {
