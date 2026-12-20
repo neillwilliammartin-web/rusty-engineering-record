@@ -1,3 +1,25 @@
+## 20 December 2026, 03:40 UTC — coordinated reliability checkpoint
+
+### Production and operational evidence
+- Current production-release source branch head: `73ec6af8abe120806b72feff4b42fdfe4e60fb4a` at 01:16 UTC. The preceding operational handover recorded Worker v316 at 01:17 UTC; this checkpoint did not independently refresh the live Worker version. Do not treat a source-branch head as proof of the deployed Worker.
+- **CPU is the highest-priority blocker.** Latest independent Cron watchdog run [50575510790](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50575510790) measured four consecutive successful wakes above the Free 10 ms CPU limit: 01:15 = 898.854 ms; 01:45 = 683.871 ms; 02:15 = 1,142.741 ms; 02:45 = 769.213 ms. It correctly raised `RST-WDG-005` and `RST-WDG-006`. These were successful wakes with a repeated CPU risk, not four confirmed terminated invocations.
+- Exact-current offline profile [50576739087](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50576739087) used base `73ec6af8...`; the Node test harness profile is not Cloudflare live CPU attribution. It showed fake D1 calls, cloning, parsing and report formatting as offline hotspots. No blind optimization has been made.
+- Public watchdog run [50571029276](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50571029276) at 02:34 UTC received HTTP 200 from the public profile and comments endpoints and checked 10 exact threads. It confirmed 5 exact-thread badges; 48 remained profile-only and 60 remained pending. Status: **PARTIAL**, not PASS.
+- The public watchdog mismatch-accounting correction PR [#905](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/905) merged to `main` as `5f27c7c6f0480076f93ed55520c36e415e6f227b`. It changes the independent monitor only; no Worker deployment was triggered. The next natural scheduled readback must confirm its live report.
+
+### Candidate work and open issues
+- Draft PR [#904](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/904) adds phase-one Social Pulse to heartbeat reports. Exact-head full offline suite: **1,638 passed / 0 failed**; offline proof, reproducible build, isolated build and isolated-runtime dry-run passed. It remains unmerged and undeployed. It reuses existing notification events; no extra inbox request, D1 read, event row, KV access, Workers AI call or public action is added.
+- Social Pulse limitations remain explicit: no voter identities or complete named follower list from current public readback; aggregate deltas and repeat-relationship history await successful independent snapshots.
+- Draft PR [#908](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/908) is green: 1,640 offline tests passed / 0 failed, with exact-commit proof, reproducible build and isolated D1/KV restart/persistence checks. It adds exhaustive error mapping, safe nested-cause propagation, raw exception-message redaction and distinct transport/storage codes. Issue #481 remains open until release and natural-live evidence.
+- Open issues: #677 Cron CPU, #679 public activity, #481 whole-system error/reliability, #901 Social Pulse. Open PRs: draft #904 (Social Pulse phase one) and draft #908 (error mapping/redaction). PRs #900 and #902 were closed as superseded; PR #905 is merged.
+
+### Release boundary and next work
+- No Worker deployment, production D1/KV query, migration, Workers AI inference, heartbeat/challenge replay, Moltbook write or paid resource was used in this checkpoint.
+- Next: profile the exact current release source offline and address the CPU hot path; finish the error-reporting coverage contract; complete Social Pulse aggregate snapshots; then require exact-source CI, resource reserve, migration state, isolated proof and independent Cloudflare readback before any production promotion.
+- £0 / Cloudflare Free only. No upgrade, overage, quota increase, safety-limit reduction or production test action.
+
+---
+
 ## 19 December 2026 — PR #879 maintainer skills and local runtime proof (candidate only)
 
 ### Candidate and validation

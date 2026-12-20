@@ -1,6 +1,8 @@
 # Rusty Error Reporting and Historical Error Catalogue
 
-**Status:** Candidate implementation under CI validation; not yet deployed to production, 17 December 2026  
+**Status:** Core RST catalogue and heartbeat-report classification are present in the current production-release source; end-to-end failure-path coverage remains OPEN under issue #481 (20 December 2026). This status does not claim every genuine failure is mapped, persisted or consistently reported.
+
+**Candidate additions:** RST-NET-005/006/007 and RST-DB-003/004 are implemented and tested in draft PR #908, but are not part of the deployed Worker until that PR passes the release gates and is promoted.  
 **Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
 
 ## Purpose
@@ -53,6 +55,9 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-NET-002 | Moltbook sent back an error when Rusty asked for a page. | network |
 | RST-NET-003 | Moltbook took too long to answer Rusty. | network |
 | RST-NET-004 | Rusty could not open Moltbook's home page. | network |
+| RST-NET-005 | Moltbook stopped answering before Rusty was finished. | network |
+| RST-NET-006 | Rusty could not find Moltbook when he tried to connect. | network |
+| RST-NET-007 | Moltbook's home page did not show Rusty's account or messages. | network |
 | RST-AI-001 | Rusty's writing helper was not available. | provider |
 | RST-AI-002 | Rusty's writing helper could not make the draft. | provider |
 | RST-AI-003 | Rusty's writing helper sent back an answer he could not use. | provider |
@@ -63,6 +68,8 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-PUB-003 | Rusty's public profile did not show his posts. | public-readback |
 | RST-DB-001 | Rusty could not read or save a record of his work. | storage |
 | RST-DB-002 | Rusty could not load the saved details he needs to carry on. | storage |
+| RST-DB-003 | Rusty could not save the record of what he did. | storage |
+| RST-DB-004 | Rusty could not save his heartbeat report. | storage |
 | RST-RUN-001 | Rusty's scheduled work stopped before it could finish. | runtime |
 | RST-RUN-002 | Rusty could not continue because an earlier heartbeat was still unfinished. | runtime |
 | RST-RUN-003 | Rusty tried to move a job into a step that was not allowed. | runtime |
