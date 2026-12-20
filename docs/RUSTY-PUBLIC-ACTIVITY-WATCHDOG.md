@@ -95,3 +95,18 @@ The report was **partial**, not a full exact-thread pass. The profile counters a
 - **PR #913:** aggregate follower/post/comment counter deltas with complete-snapshot gating; candidate only.
 - **PR #913:** evidence-based Social Pulse inside the heartbeat report; candidate only.
 - **PR #911:** removes the integrated 48-wake replay from the main CPU profiling workflow; draft only.
+
+
+## Public discussion participant history — PR #913 candidate
+
+The current PR #913 candidate extracts other commenters from the exact public thread responses the watchdog already fetches. It adds **no HTTP requests** and does not run inside Rusty's Worker.
+
+- At most ten existing thread GETs per scheduled observation; each response requests up to 100 comments.
+- Retains public comment ID, thread ID, timestamp, optional parent ID and public actor ID/name. Comment text is not copied into participant history.
+- Groups repeat contributors only by a stable actor ID supplied by the public response. Display names alone remain unlinked.
+- Deduplicates by public comment ID; retains up to 1,000 interactions for 30 days in the existing checkpoint artifact.
+- Reports the checked thread count, retained interactions, stable-ID coverage, name-only/unidentified interactions and possible 100-row response truncation.
+- Labels the evidence **shared-thread participation only**. A parent ID is retained, but no direct reply to Rusty is inferred from thread membership.
+- These are not voter identities, follower identities, inbox notifications or a complete Moltbook social graph.
+
+The candidate has offline regression coverage for stable-ID grouping, name-only separation, repeated contributors, parent-reference retention, self-exclusion, deduplication and 30-day expiry. The public watchdog PR check runs offline tests only; its live collection job is skipped. The participant history is therefore **not yet active or populated in production**. PR #913 remains draft and unmerged.
