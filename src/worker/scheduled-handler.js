@@ -374,7 +374,43 @@ function summariseScheduledStep(step, index) {
       draftFailures: count(notification.draftFailures),
       draftFailureReasons: safeCountMap(notification.draftFailureReasons),
       pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
-        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
+        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0,
+      notificationDetails: Array.isArray(notification.notificationDetails)
+        ? notification.notificationDetails.slice(0, 20).map(item => ({
+          id: typeof item.id === 'string' ? item.id.slice(0, 160) : null,
+          eventType: safeStepReasonCode(item.eventType),
+          category: safeStepReasonCode(item.category),
+          authorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          contentPreview: typeof item.content === 'string'
+            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+          contentTruncated: typeof item.content === 'string' && item.content.length > 500,
+          receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
+          postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
+          commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          parentCommentId: typeof item.parentCommentId === 'string' ? item.parentCommentId.slice(0, 120) : null,
+          isNew: typeof item.isNew === 'boolean' ? item.isNew : null
+        })) : [],
+      notificationDetailsOmitted: Math.max(0, (notification.notificationDetails?.length ?? 0) - 20),
+      unclassifiedDetails: Array.isArray(notification.unclassifiedNotificationDetails)
+        ? notification.unclassifiedNotificationDetails.slice(0, 20).map(item => ({
+          id: typeof item.id === 'string' ? item.id.slice(0, 160) : null,
+          eventType: safeStepReasonCode(item.eventType),
+          authorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
+          postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
+          commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          contentPreview: typeof item.content === 'string'
+            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null
+        })) : []
+    } : null,
+    socialPulse: report?.socialPulse ? {
+      status: safeStepReasonCode(report.socialPulse.status),
+      notificationCount: count(report.socialPulse.notifications?.length),
+      repeatedSenders: count(report.socialPulse.repeatedSenders?.length),
+      twoWayInteractions: count(report.socialPulse.twoWayInteractions?.length),
+      notYetConfirmed: count(report.socialPulse.notYetConfirmed?.length),
+      voterIdentities: 'unavailable',
+      followerIdentities: 'unavailable'
     } : null,
     scheduledPost: hasScheduledPostDiagnostics ? {
       models: scheduledPostModels,
