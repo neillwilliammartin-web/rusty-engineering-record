@@ -4001,3 +4001,103 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   assert.equal(later.notificationReplyBudgetHold.resetAt, retryAt);
   assert.equal(h.platform.writes.length, 0);
 });
+
+
+test('completed uncertain joined-discussion jobs are reconciled by public readback only', async () => {
+  const now = '2026-12-20T22:30:00.000Z';
+  const h = createHarness({ now });
+  const id = 'completed-uncertain-thread';
+  const idempotencyKey = 'moltbook:' + id;
+  const communityReservationKey = 'community-reservation:' + id;
+  const payload = {
+    threadId: 'thread-24',
+    commentText: 'The exact comment already submitted; only public visibility needs checking.',
+    communityReservationKey,
+    threadTitle: 'A useful discussion',
+    threadAuthorId: 'author-24',
+    threadAuthorName: 'Author Twenty Four',
+    threadUrl: 'https://www.moltbook.com/post/thread-24',
+    submolt: 'general',
+    budgetClass: 'ordinary-comment'
+  };
+  const intentPayload = { ...payload };
+  delete intentPayload.communityReservationKey;
+  const intent = createPublicActionIntent({
+    id, idempotencyKey, kind: 'thread-participation',
+    sourceId: 'thread-24', payload: intentPayload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'remote-thread-comment', submittedAt: now },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const reservation = {
+    idempotencyKey: communityReservationKey,
+    actionType: 'thread-participation',
+    status: 'pending',
+    amount: 1
+  };
+  let readbacks = 0;
+  let submissions = 0;
+  let settlements = 0;
+  const researchRecords = [];
+  h.storage.getCommunityActionReservation = async key =>
+    key === communityReservationKey ? reservation : null;
+  h.storage.reserveCommunityAction = async () => ({ ok: true, reservation, reused: true });
+  h.storage.markCommunityActionUncertain = async () => true;
+  h.storage.settleCommunityAction = async () => { settlements += 1; return true; };
+  h.storage.releaseCommunityAction = async () => true;
+  h.storage.saveResearchRecord = async record => { researchRecords.push(record); return true; };
+  h.ports.communityActions = {
+    async submit() {
+      submissions += 1;
+      throw new Error('readback recovery must never resubmit the public comment');
+    },
+    async readback(savedIntent, submission, options) {
+      readbacks += 1;
+      assert.equal(savedIntent.id, id);
+      assert.equal(submission.remoteId, 'remote-thread-comment');
+      assert.equal(options.recovery, true);
+      return {
+        available: true,
+        authoritative: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        remoteId: 'remote-thread-comment',
+        threadListed: true,
+        threadReadbackSource: 'public-thread-comments'
+      };
+    }
+  };
+  const completed = createJob({
+    id, idempotencyKey, priority: 2, state: 'completed',
+    reason: 'public-readback-outcome-save-not-confirmed',
+    kind: 'thread-participation', sourceId: 'thread-24',
+    createdAt: now, scheduledAt: now, payload
+  });
+  const jobs = [completed];
+
+  const result = await engine.runHeartbeat({
+    runId: 'completed-uncertain-thread-readback-only',
+    logicalHeartbeatId: 'completed-uncertain-thread-readback-only-id',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(readbacks, 1, 'the completed uncertain action must enter the recovery lane');
+  assert.equal(submissions, 0, 'recovery must never send a second public comment');
+  assert.equal(settlements, 1, 'authoritative public visibility settles the reservation');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackRecoveries.length, 1);
+  assert.equal(result.readbackRecoveries[0].jobId, id);
+  assert.equal(result.readbackRecoveries[0].publicReadback, 'visible');
+  assert.equal(result.readbackRecoveries[0].publicWrites, 0);
+  assert.equal(jobs[0].state, 'completed');
+  assert.equal(researchRecords.length, 1, 'the confirmed joined conversation is persisted once');
+});
