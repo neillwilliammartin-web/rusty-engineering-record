@@ -20,7 +20,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: rusty-independent-cron-wake-watchdog
+  group: rusty-independent-cron-wake-watchdog-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
