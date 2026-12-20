@@ -536,12 +536,12 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     attempted: 2,
     checked: 1,
     unavailable: 1,
-    deferred: 0,
-    feeds: [
-      { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', errorCode: null },
-      { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', errorCode: null }
-    ]
+    deferred: 0
   });
+  assert.deepEqual(event.feedScanDetails, [
+    { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
+    { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', itemCount: 0 }
+  ]);
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
     'ai-request-failed': 1
@@ -700,7 +700,7 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
             status: 'exhausted', committed: 55, sharedLedgerCommitted: 35,
             joinedDiscussionCommitted: 20, dailyLimit: 55, remaining: 0
           },
-          notificationReplyBudgetHold: notificationHold
+          notificationReplyBudgetDiagnostics: notificationHold
         };
       }
     }),
@@ -716,8 +716,8 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
   assert.equal(batch.stepSummaries[0].internalActionBudget, undefined);
   assert.equal(batch.stepSummaries[0].sharedCommentReplyBudget.committed, 55);
   assert.equal(batch.stepSummaries[0].sharedCommentReplyBudget.remaining, 0);
-  assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.actionBudget.committed, 15);
-  assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.sharedBudget.remaining, 20);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.actionBudget.committed, 15);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.sharedBudget.remaining, 20);
 });
 
 test('Social Pulse telemetry retains the newest five interactions and reports older omissions', async () => {
