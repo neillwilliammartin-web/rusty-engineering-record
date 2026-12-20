@@ -85,6 +85,7 @@ export function normalizeObservabilitySocialPulseRows(rows) {
     }
     const observedAt = Number.isFinite(row.timestamp) ? new Date(row.timestamp).toISOString() : null;
     heartbeats.push({
+      eventId: text(source.eventId) ?? text(row?.$metadata?.id),
       heartbeatId: text(source.heartbeatId),
       observedAt,
       hasSocialPulse: true,
