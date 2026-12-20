@@ -961,6 +961,21 @@ export function createMoltbookNotificationSynchronizer({
         publicCommentFallbacks: 0,
         notificationsSeen: 0,
         notificationDetails: [],
+        pendingNotificationDetails: pendingNotificationRecords.slice(0, 50).map(item => ({
+          id: item.id,
+          category: item.category ?? null,
+          eventType: item.eventType ?? null,
+          authorName: item.authorName ?? null,
+          content: typeof item.content === 'string' ? item.content : null,
+          receivedAt: item.receivedAt ?? null,
+          postId: item.postId ?? null,
+          commentId: item.commentId ?? null,
+          parentCommentId: item.parentCommentId ?? null,
+          replyJobId: item.replyJobId ?? null,
+          replyJobState: item.linkedReplyJob?.state ?? null,
+          isNew: false
+        })),
+        pendingNotificationDetailsOmitted: Math.max(0, pendingNotificationRecords.length - 50),
         unclassifiedNotificationDetails: unclassifiedTypedNotifications.map(item => ({
           id: stableNotificationEventId(item) ?? null,
           eventType: normalizedNotificationType(item),
