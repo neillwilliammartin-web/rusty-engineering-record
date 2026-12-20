@@ -795,6 +795,10 @@ export function createMoltbookNotificationSynchronizer({
           let saved = await repository.getNotification(recordId);
           if (!saved) {
             const receivedAt = iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt) ?? checkedAt;
+            const postId = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
+            const commentId = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
+            const actorName = authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null;
+            const content = typeof item?.content === 'string' ? item.content : null;
             saved = await repository.saveNotification({
               id: recordId,
               receivedAt,
@@ -802,10 +806,10 @@ export function createMoltbookNotificationSynchronizer({
               eventId,
               eventType: normalizedNotificationType(item),
               category,
-              postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
-              commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
-              authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
-              content: null
+              postId,
+              commentId,
+              authorName: actorName,
+              content
             });
           }
           if (saved?.retiredAt) continue;
@@ -825,6 +829,11 @@ export function createMoltbookNotificationSynchronizer({
             id: recordId,
             category,
             eventType: normalizedNotificationType(item),
+            authorName: saved.authorName ?? actorName,
+            receivedAt: saved.receivedAt ?? receivedAt,
+            postId: saved.postId ?? postId,
+            commentId: saved.commentId ?? commentId,
+            content: saved.content ?? content,
             reason: category === 'reaction'
               ? 'A reaction was read and recorded; no reply was needed.'
               : 'A new follower was read and recorded; no reply was needed.'
@@ -1538,7 +1547,17 @@ export function createMoltbookNotificationSynchronizer({
           }
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
-          summary.notificationDetails.push({ id: notificationId, category, authorName: author });
+          summary.notificationDetails.push({
+            id: notificationId,
+            category,
+            eventType,
+            authorName: author,
+            receivedAt,
+            postId: currentPostId,
+            commentId: id,
+            parentCommentId,
+            content: content.trim()
+          });
           summary.notificationCategoryCounts[category] = (summary.notificationCategoryCounts[category] ?? 0) + 1;
 
           // A pending notification may also appear in the current inbox page.
