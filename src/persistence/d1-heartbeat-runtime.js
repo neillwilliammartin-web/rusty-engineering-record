@@ -8,7 +8,7 @@ import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_H
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
-import { classifyErrorDetails, safeErrorSourceCode, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
+import { classifyErrorDetails, safeErrorSourceCodeFromError, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
@@ -19,10 +19,7 @@ function safeErrorName(error) {
 }
 
 function safeHeartbeatFailureDetails(error) {
-  const sourceCodes = [error?.code, error?.cause?.code];
-  const sourceErrorCode = sourceCodes.some(code => Number(code) === 7500)
-    ? 'D1_ERROR'
-    : sourceCodes.map(safeErrorSourceCode).find(Boolean) ?? null;
+  const sourceErrorCode = safeErrorSourceCodeFromError(error);
   return classifyErrorDetails('error-detected', {
     error: true,
     errorName: safeErrorName(error),
