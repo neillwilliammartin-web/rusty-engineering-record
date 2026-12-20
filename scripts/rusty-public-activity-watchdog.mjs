@@ -375,6 +375,38 @@ function compareEngagement(previousItems, currentItems) {
   return changes;
 }
 
+function buildProfileCounterCoverage(previous, current) {
+  return ['followers', 'following', 'karma', 'postsCount', 'commentsCount'].map(metric => {
+    const previousValue = numericCounter(previous?.[metric]);
+    const currentValue = numericCounter(current?.[metric]);
+    return {
+      metric, previous: previousValue, current: currentValue,
+      comparable: previousValue !== null && currentValue !== null
+    };
+  });
+}
+
+function buildEngagementCoverage(previousItems, currentItems) {
+  const previousByKey = new Map((Array.isArray(previousItems) ? previousItems : [])
+    .filter(item => item?.id != null && ['post', 'comment'].includes(item?.type))
+    .map(item => [item.type + ':' + String(item.id), item]));
+  return ['upvotes', 'downvotes', 'score', 'commentCount'].map(metric => {
+    let matchedItems = 0, comparableItems = 0, missingPreviousItems = 0, missingCurrentItems = 0;
+    for (const current of currentItems ?? []) {
+      if (current?.id == null || !['post', 'comment'].includes(current?.type)) continue;
+      const previous = previousByKey.get(current.type + ':' + String(current.id));
+      if (!previous) continue;
+      matchedItems += 1;
+      const before = numericCounter(previous.metadata?.[metric]);
+      const after = numericCounter(current.metadata?.[metric]);
+      if (before === null) missingPreviousItems += 1;
+      if (after === null) missingCurrentItems += 1;
+      if (before !== null && after !== null) comparableItems += 1;
+    }
+    return { metric, matchedItems, comparableItems, missingPreviousItems, missingCurrentItems };
+  });
+}
+
 function compareProfile(previous, current) {
   if (!previous || !current) return [];
   const changes = [];
@@ -548,10 +580,15 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     previousState.profile && Array.isArray(previousState.items);
   const profileComparisonStatus = !baselineAvailable ? 'baseline_unavailable'
     : !coverageComplete ? 'current_snapshot_partial' : 'compared';
+  const currentPublicItems = [...extracted.posts, ...extracted.comments];
   const profileChanges = profileComparisonStatus === 'compared'
     ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
+  const profileCounterCoverage = profileComparisonStatus === 'compared'
+    ? buildProfileCounterCoverage(previousState.profile ?? null, extracted.profile) : [];
   const engagementChanges = profileComparisonStatus === 'compared'
-    ? compareEngagement(previousState.items ?? [], [...extracted.posts, ...extracted.comments]) : [];
+    ? compareEngagement(previousState.items ?? [], currentPublicItems) : [];
+  const engagementCoverage = profileComparisonStatus === 'compared'
+    ? buildEngagementCoverage(previousState.items ?? [], currentPublicItems) : [];
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
     startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
@@ -561,7 +598,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     threadReadbacks: threadResult.threadReadbacks,
     verificationSummary,
     profile: extracted.profile, posts, comments, timeline, scheduledPostSlots,
-    profileComparisonStatus, profileChanges, engagementChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
+    profileComparisonStatus, profileChanges, profileCounterCoverage,
+    engagementChanges, engagementCoverage, dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: {
       ...extracted.coverage,
