@@ -41,12 +41,15 @@ Use read-only access to export the complete rows that the migration may change, 
 
 `record_type, event_record_id, heartbeat_id, error_code, error_description, error_category, severity, retryable, source_error_code, source_reason, classified_at`.
 
-The snapshot query must use the same predicates as the 0009 updates, combined into one affected-row set. Include all rows that match any of the five update groups:
+The snapshot query must use the same predicates as the 0009 updates, combined into one affected-row set. Include all rows that match any of the five classification-correction groups, **plus every row covered by the final source-metadata sanitisation UPDATE**:
 - qualifying profile-check / missing-posts-tab corrections;
 - worker-step-failed records;
 - research-profile-failed / research-profile-execution-failed records;
 - worker-step-finished AI provider failures;
-- error-detected records currently classified as RST-UNK-001.
+- error-detected records currently classified as RST-UNK-001;
+- every `heartbeat_event` classification row with exactly one matching `heartbeat_event` source row, because the final UPDATE recomputes `source_error_code` and `source_reason` for that full set.
+
+The snapshot must be the union of all six sets, deduplicated by the classification row's primary key. Do not limit the export to rows whose values appear likely to change; preserve the complete pre-change values for every row the SQL statement can update.
 
 Store the export as an immutable, access-controlled off-production artefact. Record its row count, export timestamp, target database identity, approved commit, and file checksum. Do not put the snapshot into Git, a public issue, a Moltbook post, or Rusty's production database.
 
@@ -54,12 +57,13 @@ If a complete, independently verifiable snapshot cannot be produced, **stop**.
 
 ## 4. Preflight evidence and expected changes
 
-Before applying 0009, run read-only counts for each of the five update groups and record:
+Before applying 0009, run read-only counts for each of the five classification-correction groups and the separate broad source-metadata sanitisation set, then record:
 - rows matching each predicate;
 - rows that would actually change (at least one target value differs);
 - overlapping group membership;
 - rows excluded because they contain a genuine identity-mismatch reason;
-- total distinct rows in the snapshot.
+- total distinct rows in the snapshot;
+- the number of rows in the broad sanitisation set whose derived source fields would actually change, separately from the number of rows the SQL statement will visit/update.
 
 Check that each selected classification row has exactly one matching `rusty_runtime_records` row with `record_type='heartbeat_event'`. Investigate missing or duplicate source evidence; do not silently proceed.
 
