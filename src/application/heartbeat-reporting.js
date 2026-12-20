@@ -323,7 +323,6 @@ export function safeErrorSourceCodeFromError(error) {
   let current = error;
   for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
     seen.add(current);
-    if (Number(current.code) === 7500) return 'D1_ERROR';
     for (const candidate of [current.code, current.transportErrorCode]) {
       if (Number(candidate) === 7500) return 'D1_ERROR';
       const safe = safeErrorSourceCode(candidate);
@@ -360,7 +359,8 @@ export function classifyErrorDetails(type, details) {
     details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null)
   );
   const safeProviderCode = safeErrorSourceCode(details.providerCode);
-  const { providerCode: omittedProviderCode, ...safeDetails } = details;
+  const safeDetails = { ...details };
+  delete safeDetails.providerCode;
   return {
     ...safeDetails,
     ...(safeProviderCode ? { providerCode: safeProviderCode } : {}),
