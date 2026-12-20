@@ -691,9 +691,10 @@ export function formatSummary(report) {
     '**Workflow run:** ' + (report.workflow?.url ?? 'not available')];
   if (report.commentsEndpoint) lines.push('**Comments endpoint:** GET ' + COMMENTS_ENDPOINT + '; HTTP ' + (report.commentsEndpoint.httpStatus ?? 'not available') +
     '; records: ' + (report.commentsEndpoint.recordsReceived ?? 'not available') + '; status: ' + (report.commentsEndpointStatus ?? 'unknown') + '.');
-  if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified by exact thread readback; ' +
-    report.verificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.verificationSummary.threadWindowMismatch + ' thread-window mismatches; ' + report.verificationSummary.pending + ' pending; ' +
-    report.verificationSummary.notVerified + ' not verified; ' + report.verificationSummary.unknown + ' unknown.');
+  if (report.verificationSummary) {
+    const summary = report.verificationSummary;
+    lines.push(`**Public comment badges:** ${summary.verified} verified by exact thread readback; ${summary.profileOnlyVerified} profile-only verified (not counted); ${summary.threadWindowMismatch} thread-window mismatches; ${summary.pending} pending; ${summary.notVerified} not verified; ${summary.unknown} unknown.`);
+  }
   if (report.postVerificationSummary) lines.push('**Public post badges:** ' + report.postVerificationSummary.verified + ' verified by exact post readback; ' +
     report.postVerificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.postVerificationSummary.pending + ' pending; ' +
     report.postVerificationSummary.notVerified + ' not verified; ' + report.postVerificationSummary.unknown + ' unknown.');
