@@ -8,10 +8,25 @@ import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_H
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
-import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
+import { classifyErrorDetails, safeErrorSourceCodeFromError, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
+
+function safeErrorName(error) {
+  const name = typeof error?.name === 'string' ? error.name : 'Error';
+  return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(name) ? name : 'Error';
+}
+
+function safeHeartbeatFailureDetails(error) {
+  const sourceErrorCode = safeErrorSourceCodeFromError(error);
+  return classifyErrorDetails('error-detected', {
+    error: true,
+    errorName: safeErrorName(error),
+    affectedTask: 'heartbeat-step',
+    ...(sourceErrorCode ? { sourceErrorCode } : {})
+  });
+}
 
 function publicActionDescription({ confirmed, visibleUnverified, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -436,19 +451,20 @@ export function createD1HeartbeatRuntime({
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const failedAt = clock.now();
+        const safeFailure = safeHeartbeatFailureDetails(error);
         const failureEvent = {
           id: `${runId}:error`,
           heartbeatId: logicalHeartbeatId,
           at: failedAt,
           type: 'error-detected',
-          description: `Rusty could not finish this step: ${error?.message ?? 'unknown error'}`,
-          details: { workerRunId: runId, error: true, errorName: error?.name ?? 'Error' }
+          description: safeFailure.errorDescription,
+          details: { workerRunId: runId, ...safeFailure }
         };
         await saveHeartbeatProgress(repository, {
           heartbeatId: logicalHeartbeatId, startedAt, at: failedAt,
           status: 'failed', scheduledSlot, event: failureEvent,
           pendingWork: describePending(dueJobs(await repository.listOpenJobs(maxJobs), failedAt)),
-          problems: [error?.message ?? 'Unknown heartbeat error'],
+          problems: [safeFailure.errorDescription],
           resourceUsage: await resourceSnapshot(failedAt)
         });
         throw error;
@@ -463,6 +479,9 @@ export function createD1HeartbeatRuntime({
         const eventId = `${logicalHeartbeatId}:notification-inbox:${wakeSlot ?? 'unknown'}:${runId}`;
         const existingEvents = typeof repository.listHeartbeatEvents === 'function'
           ? await repository.listHeartbeatEvents(logicalHeartbeatId, 500) : [];
+        const notificationDetailsById = new Map((notificationSync.notificationDetails ?? [])
+          .filter(item => typeof item?.id === 'string')
+          .map(item => [item.id, item]));
         const notificationEvents = [];
         // One durable inbox summary per scheduled wake, even if Cloudflare
         // re-delivers the same wake or a continuation step repeats the read.
@@ -475,6 +494,7 @@ export function createD1HeartbeatRuntime({
             description: `Rusty checked Moltbook notifications and saw ${notificationSync.notificationsSeen ?? 0} item(s).`,
             details: {
               wakeSlot: wakeSlot ?? null,
+              available: notificationSync.available === true,
               unreadCount: notificationSync.unreadNotificationCount ?? null,
               notificationPagesRead: Number(notificationSync.notificationPagesRead ?? 0),
               notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
@@ -511,6 +531,9 @@ export function createD1HeartbeatRuntime({
               notificationsRetiredByCategory: notificationSync.notificationsRetiredByCategory ?? {},
               notificationRetirementFailures: notificationSync.notificationRetirementFailures ?? 0,
               unclassifiedNotificationsHeld: notificationSync.unclassifiedNotificationsHeld ?? 0,
+              unclassifiedNotificationTypes: Array.isArray(notificationSync.unclassifiedNotificationTypes)
+                ? notificationSync.unclassifiedNotificationTypes : [],
+              unclassifiedNotificationTypesOmitted: notificationSync.unclassifiedNotificationTypesOmitted ?? 0,
               pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
               warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
             }
@@ -519,13 +542,27 @@ export function createD1HeartbeatRuntime({
         for (const notificationId of notificationSync.notificationIds ?? []) {
           const id = `${logicalHeartbeatId}:notification-seen:${notificationId}`;
           if (existingEvents.some(event => event.id === id)) continue;
+          const detail = notificationDetailsById.get(notificationId) ?? {};
           notificationEvents.push({
             id,
             heartbeatId: logicalHeartbeatId,
             at: notificationSync.checkedAt ?? finishedAt,
             type: 'notification-seen',
-            description: 'Rusty saved a new notification from a comment on one of his posts.',
-            details: { notificationId, wakeSlot: wakeSlot ?? null, workerRunId: runId }
+            description: 'Rusty saved a new public notification from a comment on one of his posts.',
+            details: {
+              notificationId,
+              wakeSlot: wakeSlot ?? null,
+              workerRunId: runId,
+              ...(typeof detail.category === 'string' ? { category: detail.category } : {}),
+              ...(typeof detail.eventType === 'string' ? { eventType: detail.eventType } : {}),
+              ...(typeof detail.authorName === 'string' ? { authorName: detail.authorName } : {}),
+              ...(detail.authorId !== null && detail.authorId !== undefined ? { actorId: String(detail.authorId) } : {}),
+              ...(typeof detail.receivedAt === 'string' ? { receivedAt: detail.receivedAt } : {}),
+              ...(typeof detail.postId === 'string' ? { postId: detail.postId } : {}),
+              ...(typeof detail.commentId === 'string' ? { commentId: detail.commentId } : {}),
+              ...(typeof detail.parentCommentId === 'string' ? { parentCommentId: detail.parentCommentId } : {}),
+              ...(typeof detail.content === 'string' ? { content: detail.content } : {})
+            }
           });
         }
         for (const retired of notificationSync.retiredNotificationDetails ?? []) {
@@ -541,6 +578,12 @@ export function createD1HeartbeatRuntime({
               notificationId: retired.id,
               category: retired.category ?? 'no-reply-needed',
               eventType: retired.eventType ?? null,
+              ...(typeof retired.authorName === 'string' ? { authorName: retired.authorName } : {}),
+              ...(retired.authorId !== null && retired.authorId !== undefined ? { actorId: String(retired.authorId) } : {}),
+              ...(typeof retired.receivedAt === 'string' ? { receivedAt: retired.receivedAt } : {}),
+              ...(typeof retired.postId === 'string' ? { postId: retired.postId } : {}),
+              ...(typeof retired.commentId === 'string' ? { commentId: retired.commentId } : {}),
+              ...(typeof retired.content === 'string' ? { content: retired.content } : {}),
               reason: retired.reason ?? 'No reply was needed.',
               wakeSlot: wakeSlot ?? null,
               workerRunId: runId
@@ -678,6 +721,8 @@ export function createD1HeartbeatRuntime({
           details: {
             workerRunId: runId, wakeSlot: input.wakeSlot ?? null, actionId: result.job.id, jobId: result.job.id,
             actionKind: result.job.kind,
+            ...(result.job.kind === 'notification-reply' && typeof result.job.payload?.notificationId === 'string'
+              ? { notificationId: result.job.payload.notificationId } : {}),
             attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
             visible: result.publicReadbackEvidence?.visible === true,
             resolution: result.resolution?.state ?? 'unknown',

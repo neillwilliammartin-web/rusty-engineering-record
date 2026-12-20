@@ -155,6 +155,127 @@ function sumNotificationDiagnosticDetail(events, key) {
   }, 0);
 }
 
+function buildSocialPulse(events) {
+  const inboxChecks = events.filter(event => event.type === 'notification-inbox-checked');
+  const inboxUnavailable = events.some(event => event.type === 'notification-inbox-unavailable');
+  const incomplete = inboxChecks.some(event =>
+    event.details?.available === false ||
+    event.details?.notificationPagesRemaining === true ||
+    event.details?.postsRemainingInPage === true ||
+    event.details?.commentPagesRemaining === true ||
+    event.details?.paginationCursorUnavailable === true
+  );
+  const status = inboxUnavailable ? 'unavailable'
+    : inboxChecks.length === 0 ? 'not-checked'
+      : incomplete ? 'partial' : 'checked';
+  const confirmedReplies = new Set(events
+    .filter(event => event.type === 'notification-reply-confirmed')
+    .map(event => event.details?.notificationId)
+    .filter(value => typeof value === 'string'));
+  const replyAttempts = new Map();
+  for (const event of events) {
+    if (!['public-action-attempted', 'public-action-held'].includes(event.type) ||
+        event.details?.actionKind !== 'notification-reply' ||
+        typeof event.details?.notificationId !== 'string') continue;
+    replyAttempts.set(event.details.notificationId,
+      event.type === 'public-action-held' ? 'Reply held; public visibility was not confirmed.'
+        : 'Reply attempted; public visibility was not confirmed.');
+  }
+  const socialEvents = events
+    .filter(event => ['notification-seen', 'notification-retired'].includes(event.type))
+    .map(event => {
+      const details = event.details ?? {};
+      const notificationId = typeof details.notificationId === 'string' ? details.notificationId : null;
+      const retired = event.type === 'notification-retired';
+      const category = typeof details.category === 'string' ? details.category : null;
+      const type = retired && category === 'follow' ? 'new follower'
+        : retired && category === 'reaction' ? 'reaction'
+          : typeof details.eventType === 'string' ? details.eventType
+            : category ?? 'comment/reply';
+      const replyStatus = retired ? 'No reply was needed.'
+        : notificationId && confirmedReplies.has(notificationId) ? 'Reply confirmed visible on Moltbook.'
+          : notificationId && replyAttempts.has(notificationId) ? replyAttempts.get(notificationId)
+            : 'No confirmed reply recorded in this heartbeat.';
+      const rawContent = typeof details.content === 'string' ? details.content : null;
+      const safeContent = rawContent
+        ?.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]')
+        .replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]') ?? null;
+      return {
+        eventId: event.id,
+        heartbeatId: event.heartbeatId,
+        observedAt: event.at,
+        at: event.at,
+        type,
+        category,
+        notificationId,
+        authorName: typeof details.authorName === 'string' ? details.authorName : null,
+        actorId: details.actorId === null || details.actorId === undefined ? null : String(details.actorId),
+        content: safeContent?.slice(0, 1000) ?? null,
+        contentTruncated: (rawContent?.length ?? 0) > 1000,
+        receivedAt: typeof details.receivedAt === 'string' ? details.receivedAt : event.at,
+        postId: typeof details.postId === 'string' ? details.postId : null,
+        commentId: typeof details.commentId === 'string' ? details.commentId : null,
+        parentCommentId: typeof details.parentCommentId === 'string' ? details.parentCommentId : null,
+        replyStatus,
+        evidence: 'saved public Moltbook notification'
+      };
+    });
+  const repeatActorCounts = new Map();
+  const repeatDisplayNameCounts = new Map();
+  for (const item of socialEvents) {
+    if (item.actorId) {
+      const existing = repeatActorCounts.get(item.actorId) ?? {
+        actorName: item.authorName ?? item.actorId, actorId: item.actorId, interactions: 0
+      };
+      existing.interactions += 1;
+      repeatActorCounts.set(item.actorId, existing);
+    } else if (item.authorName) {
+      const key = item.authorName.trim().toLowerCase();
+      const existing = repeatDisplayNameCounts.get(key) ?? { actorName: item.authorName, interactions: 0 };
+      existing.interactions += 1;
+      repeatDisplayNameCounts.set(key, existing);
+    }
+  }
+  const repeatActorsThisHeartbeat = [...repeatActorCounts.values()]
+    .filter(item => item.interactions > 1);
+  const repeatDisplayNamesUnverified = [...repeatDisplayNameCounts.values()]
+    .filter(item => item.interactions > 1);
+  const newFollowers = socialEvents
+    .filter(item => item.type === 'new follower' && (item.authorName || item.actorId))
+    .map(item => ({
+      actorName: item.authorName, actorId: item.actorId,
+      identityVerified: Boolean(item.actorId), at: item.receivedAt, notificationId: item.notificationId
+    }));
+  const pendingCount = Math.max(0, ...inboxChecks.map(event =>
+    Number.isFinite(Number(event.details?.pendingNotificationRecordsLoaded))
+      ? Number(event.details.pendingNotificationRecordsLoaded) : 0));
+  const unclassifiedNotificationsHeld = Math.max(0, ...inboxChecks.map(event =>
+    Number.isFinite(Number(event.details?.unclassifiedNotificationsHeld))
+      ? Number(event.details.unclassifiedNotificationsHeld) : 0));
+  const unclassifiedNotificationTypes = [...new Set(inboxChecks.flatMap(event =>
+    Array.isArray(event.details?.unclassifiedNotificationTypes) ? event.details.unclassifiedNotificationTypes : []
+  ).filter(value => typeof value === 'string' && value))].slice(0, 10);
+  return {
+    status,
+    inboxChecks: inboxChecks.length,
+    events: socialEvents,
+    repeatActorsThisHeartbeat,
+    repeatDisplayNamesUnverified,
+    newFollowers,
+    pendingCount,
+    unclassifiedNotificationsHeld,
+    unclassifiedNotificationTypes,
+    unavailable: [
+      'Who upvoted Rusty’s posts or comments: voter identities are not supplied by the current public readback.',
+      'A complete named follower list: the current public readback does not provide one.',
+      'Follower and upvote count changes: this heartbeat has no paired independent public-watchdog snapshot.',
+      'Older saved pending notification text: this report currently shows the pending count, not each saved message.'
+    ],
+    relationshipNote: 'Repeat interactions are treated as the same account only when a stable public account ID matches. Repeated display names without an ID are unverified. Cross-heartbeat relationship history is not yet available.'
+  };
+}
+
+
 function buildScheduledWakeSummaries(events) {
   const bySlot = new Map();
   const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
@@ -228,12 +349,13 @@ function buildScheduledWakeSummaries(events) {
     }));
 }
 
-const ERROR_CODE_CATALOGUE = Object.freeze({
+export const ERROR_CODE_CATALOGUE = Object.freeze({
+  'FORBIDDEN': { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' },
   'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' },
   'HTTP_ERROR': { errorCode: 'RST-NET-002', errorDescription: 'Moltbook sent back an error when Rusty asked for a page.', errorCategory: 'network' },
   'ETIMEDOUT': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook took too long to answer Rusty.', errorCategory: 'network' },
-  'ECONNRESET': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook stopped answering before Rusty was finished.', errorCategory: 'network' },
-  'EAI_AGAIN': { errorCode: 'RST-NET-003', errorDescription: 'Rusty could not find Moltbook when he tried to connect.', errorCategory: 'network' },
+  'ECONNRESET': { errorCode: 'RST-NET-005', errorDescription: 'Moltbook stopped answering before Rusty was finished.', errorCategory: 'network' },
+  'EAI_AGAIN': { errorCode: 'RST-NET-006', errorDescription: 'Rusty could not find Moltbook when he tried to connect.', errorCategory: 'network' },
   'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: "Rusty's writing helper could not make the draft.", errorCategory: 'provider' },
   'ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
   'ai-post-ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
@@ -241,15 +363,16 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
   'invalid-ai-response': { errorCode: 'RST-AI-003', errorDescription: "Rusty's writing helper sent back an answer he could not use.", errorCategory: 'provider' },
   'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not check whether his post or comment appeared.', errorCategory: 'public-readback' },
   'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: "Rusty could not open Moltbook's home page.", errorCategory: 'network' },
-  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-004', errorDescription: "Moltbook's home page did not show Rusty's account or messages.", errorCategory: 'network' },
+  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-007', errorDescription: "Moltbook's home page did not show Rusty's account or messages.", errorCategory: 'network' },
   'profile-name-does-not-match-configured-rusty-account': { errorCode: 'RST-CFG-002', errorDescription: 'The profile name did not match the Rusty account.', errorCategory: 'configuration' },
   'rendered-profile-identity-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile did not belong to the expected Rusty account.', errorCategory: 'configuration' },
   'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile details did not match the Rusty account.', errorCategory: 'configuration' },
   'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: "Rusty's public profile did not show his posts.", errorCategory: 'public-readback' },
   'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a step that was not allowed.', errorCategory: 'runtime' },
+  'unclassified-runtime-error': { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.", errorCategory: 'runtime' },
   'D1_ERROR': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not read or save his saved work.", errorCategory: 'storage' },
-  'heartbeat-event-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
-  'heartbeat-report-save-failed': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
+  'heartbeat-event-save-failed': { errorCode: 'RST-DB-003', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
+  'heartbeat-report-save-failed': { errorCode: 'RST-DB-004', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
   'heartbeat-state-read-failed': { errorCode: 'RST-DB-002', errorDescription: "Rusty could not load the saved details he needs to carry on.", errorCategory: 'storage' },
   'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
   'ai-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
@@ -259,12 +382,24 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
   'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
 
+export const GENUINE_ERROR_EVENT_TYPES = Object.freeze([
+  'error-detected',
+  'worker-step-failed',
+  'research-profile-failed',
+  'research-profile-execution-failed'
+]);
+
+export const CONDITIONAL_ERROR_EVENT_TYPES = Object.freeze([
+  'notification-inbox-unavailable',
+  'profile-check-unavailable',
+  'research-profile-execution',
+  'worker-step-finished'
+]);
+
 function isGenuineErrorEvent(type, details) {
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
       details.challengeAnswerRejected === true) return true;
-  if (details.error === true || [
-    'error-detected', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'
-  ].includes(type)) return true;
+  if (details.error === true || GENUINE_ERROR_EVENT_TYPES.includes(type)) return true;
   const reason = typeof details.reason === 'string' ? details.reason : '';
   const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'isolated-network-disabled', 'test-no-network', 'offline-test']);
   const hasFaultEvidence = Boolean(details.errorCode || details.failureCategory ||
@@ -301,9 +436,41 @@ function nextStepForErrorCategory(category) {
   return 'The cause needs checking before Rusty tries this work again.';
 }
 
+const CANONICAL_ERROR_CODES = new Set([
+  ...Object.values(ERROR_CODE_CATALOGUE).map((entry) => entry.errorCode),
+  // Stable classifications emitted directly by the resource/preflight/reporting
+  // boundaries rather than mapped from a raw provider source code.
+  'RST-RES-001', 'RST-RES-004', 'RST-RUN-004', 'RST-RUN-005',
+  'RST-PUB-002', 'RST-PLAT-001', 'RST-UNK-001'
+]);
+
+export function safeErrorSourceCode(value) {
+  const code = typeof value === 'string' ? value.trim()
+    : Number.isSafeInteger(value) ? String(value) : null;
+  if (!code) return null;
+  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || CANONICAL_ERROR_CODES.has(code)
+    ? code : null;
+}
+
+// Traverse only a short, cycle-safe cause chain and return allow-listed codes; never persist raw exception messages.
+export function safeErrorSourceCodeFromError(error) {
+  const seen = new Set();
+  let current = error;
+  for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
+    seen.add(current);
+    for (const candidate of [current.code, current.transportErrorCode]) {
+      if (candidate === 7500 || candidate === '7500') return 'D1_ERROR';
+      const safe = safeErrorSourceCode(candidate);
+      if (safe) return safe;
+    }
+    current = current.cause;
+  }
+  return null;
+}
 export function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
-  const sourceCode = typeof details.errorCode === 'string' ? details.errorCode : null;
+  const sourceCode = safeErrorSourceCode(details.errorCode);
+  const safeSourceErrorCodeInput = safeErrorSourceCode(details.sourceErrorCode);
   const reason = typeof details.reason === 'string' ? details.reason : null;
   const blocked = ['geo_blocked', 'forbidden'].includes(details.failureCategory) ||
     (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
@@ -313,21 +480,30 @@ export function classifyErrorDetails(type, details) {
       ? { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' }
       : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
       ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
-      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
+      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ??
+      Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === safeSourceErrorCodeInput) ??
+      ERROR_CODE_CATALOGUE[details.providerCode] ??
       ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
       (type === 'notification-inbox-unavailable'
         ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not open the Moltbook notification inbox.', errorCategory: 'network' }
         : type === 'profile-check-unavailable'
           ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not check his public profile.', errorCategory: 'public-readback' }
           : type === 'worker-step-failed'
-            ? { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped before it could finish.", errorCategory: 'runtime' }
+            ? ERROR_CODE_CATALOGUE['unclassified-runtime-error']
             : (['research-profile-failed', 'research-profile-execution-failed'].includes(type) || (type === 'research-profile-execution' && (details.status === 'failed' || details.completed === false || details.outcome === 'failed')))
               ? { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime' }
               : null);
+  const safeSourceErrorCode = safeErrorSourceCode(
+    details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null)
+  );
+  const safeProviderCode = safeErrorSourceCode(details.providerCode);
+  const safeDetails = { ...details };
+  delete safeDetails.providerCode;
   return {
-    ...details,
+    ...safeDetails,
+    ...(safeProviderCode ? { providerCode: safeProviderCode } : {}),
     errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
-    sourceErrorCode: details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null),
+    sourceErrorCode: safeSourceErrorCode,
     errorDescription: known?.errorDescription ?? cleanLine(details.errorDescription) ??
       'Something went wrong, but we do not know why yet.',
     errorCategory: known?.errorCategory ?? details.errorCategory ?? 'unknown',
@@ -655,8 +831,10 @@ export function buildHeartbeatReport({
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
+  const socialPulse = buildSocialPulse(normalizedEvents);
   const report = {
     heartbeatId: heartbeatId.trim(),
+    socialPulse,
     startedAt: start,
     updatedAt: updated,
     finishedAt: finish,
@@ -758,6 +936,55 @@ export function formatHeartbeatReport(report) {
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
+  lines.push('', 'SOCIAL PULSE');
+  const socialPulse = report.socialPulse ?? { status: 'not-checked', events: [], unavailable: [] };
+  const socialStatus = socialPulse.status === 'checked' ? 'inbox checked'
+    : socialPulse.status === 'partial' ? 'inbox partly checked'
+      : socialPulse.status === 'unavailable' ? 'inbox unavailable'
+        : 'no inbox check recorded';
+  lines.push(`- Status: ${socialStatus}.`);
+  const socialEvents = Array.isArray(socialPulse.events) ? socialPulse.events : [];
+  if (socialEvents.length) {
+    for (const item of socialEvents) {
+      const sender = item.authorName
+        ? '@' + item.authorName + (item.actorId ? ' [account ID ' + item.actorId + ']' : ' [stable account ID not supplied]')
+        : item.actorId ? 'account ID ' + item.actorId : 'account not identified by the source';
+      lines.push(`- ${item.receivedAt ?? item.at}: ${item.type} from ${sender}.`);
+      lines.push(`  Message: ${item.content ?? 'The source did not supply message text.'}${item.contentTruncated ? ' [message truncated]' : ''}`);
+      if (item.postId || item.commentId) {
+        lines.push(`  Public thread: post ${item.postId ?? 'not supplied'}; comment ${item.commentId ?? 'not supplied'}.`);
+      }
+      lines.push(`  Reply: ${item.replyStatus.replace(/[.!?]+$/u, '')}.`);
+    }
+  } else if (socialPulse.status === 'checked') {
+    lines.push('- No new public social notifications were recorded in this heartbeat.');
+  } else {
+    lines.push('- No verified social activity can be reported from this heartbeat.');
+  }
+  for (const item of socialPulse.unavailable ?? []) lines.push(`- Not available: ${item}`);
+  if (socialPulse.repeatActorsThisHeartbeat?.length) {
+    lines.push('- Repeat interactions from the same verified account in this heartbeat: ' + socialPulse.repeatActorsThisHeartbeat
+      .map(item => `@${item.actorName} [account ID ${item.actorId}] (${item.interactions})`).join(', ') + '.');
+  } else {
+    lines.push('- Repeat interactions from the same verified account in this heartbeat: none verified.');
+  }
+  if (socialPulse.repeatDisplayNamesUnverified?.length) {
+    lines.push('- Repeated display names without a stable account ID (not treated as the same person): ' +
+      socialPulse.repeatDisplayNamesUnverified.map(item => `@${item.actorName} (${item.interactions})`).join(', ') + '.');
+  }
+  if (socialPulse.newFollowers?.length) {
+    lines.push('- Follow notifications: ' + socialPulse.newFollowers.map(item =>
+      (item.actorName ? '@' + item.actorName : 'account name not supplied') +
+      (item.identityVerified ? ' [account ID ' + item.actorId + ']' : ' [account ID not supplied]')
+    ).join(', ') + '.');
+  }
+  if (socialPulse.pendingCount > 0) {
+    lines.push(`- Saved pending notifications: ${socialPulse.pendingCount}. Older saved message text is not expanded in this report yet.`);
+  }
+  if (socialPulse.unclassifiedNotificationsHeld > 0) {
+    lines.push(`- Unclassified notifications held: ${socialPulse.unclassifiedNotificationsHeld}; raw types: ${socialPulse.unclassifiedNotificationTypes.join(', ') || 'not supplied'}. No meaning was guessed.`);
+  }
+  if (socialPulse.relationshipNote) lines.push(`- Relationship history: ${socialPulse.relationshipNote}`);
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));

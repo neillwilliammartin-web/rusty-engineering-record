@@ -24,6 +24,8 @@ export const WATCHDOG_ERRORS = Object.freeze({
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_ITEMS_PER_TYPE = 100;
 const MAX_HISTORY_ITEMS = 500;
+const MAX_PARTICIPANT_INTERACTIONS = 1000;
+const PARTICIPANT_RETENTION_DAYS = 30;
 const first = (...values) => values.find(value => value !== undefined && value !== null && value !== '');
 const iso = value => {
   if (!value) return null;
@@ -39,7 +41,8 @@ function normalizeItem(item, type, observedAt) {
   return {
     id: id == null ? null : String(id), type,
     url: first(item?.url, item?.permalink, item?.public_url) ?? null,
-    author: first(author?.name, author?.handle, item?.author_name, item?.author) ?? null,
+    author: first(author?.name, author?.handle, author?.username, item?.author_name, item?.author) ?? null,
+    authorId: first(author?.id, author?._id, author?.agent_id, author?.user_id, item?.author_id, item?.agent_id, item?.user_id) == null ? null : String(first(author?.id, author?._id, author?.agent_id, author?.user_id, item?.author_id, item?.agent_id, item?.user_id)).slice(0, 128),
     createdAt: iso(first(item?.created_at, item?.createdAt, item?.published_at)),
     observedAt, content: content == null ? null : String(content), title: item?.title ?? null,
     verificationStatus: first(item?.verification_status, item?.verificationStatus,
@@ -210,7 +213,86 @@ function rowsFromThread(payload) {
   return Array.isArray(rows) ? rows : null;
 }
 
-async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt, previousState = {} }) {
+function extractThreadParticipant(row, postId, observedAt, selfActorIds = new Set()) {
+  const author = row?.author ?? row?.user ?? row?.agent ?? {};
+  const rawActorId = first(author?.id, author?._id, author?.agent_id, author?.user_id,
+    row?.author_id, row?.agent_id, row?.user_id);
+  const rawCommentId = first(row?.id, row?._id, row?.comment_id);
+  if (rawCommentId == null) return null;
+  const actorName = first(author?.name, author?.handle, author?.username, row?.author_name);
+  const actorId = rawActorId == null ? null : String(rawActorId).trim().slice(0, 128);
+  const cleanName = actorName == null ? null : String(actorName).replace(/[\u0000-\u001f\u007f]/gu, '').trim().slice(0, 80) || null;
+  if (cleanName?.toLowerCase() === AGENT_NAME || (actorId && selfActorIds.has(actorId))) return null;
+  return {
+    commentId: String(rawCommentId).slice(0, 128),
+    postId: String(postId).slice(0, 128),
+    actorId: actorId || null,
+    actorName: cleanName,
+    identityStatus: actorId ? 'stable_id' : cleanName ? 'name_only_not_linked' : 'identity_not_exposed',
+    createdAt: iso(first(row?.created_at, row?.createdAt, row?.published_at)),
+    observedAt,
+    parentId: first(row?.parent_id, row?.parentId, row?.reply_to_id) == null ? null :
+      String(first(row?.parent_id, row?.parentId, row?.reply_to_id)).slice(0, 128),
+    relationshipEvidence: 'same_public_thread_participation_only'
+  };
+}
+
+export function mergeParticipantHistory(current, previousState = {}, observedAt) {
+  const byComment = new Map();
+  const cutoff = Date.parse(observedAt) - PARTICIPANT_RETENTION_DAYS * 86_400_000;
+  for (const item of [...(previousState.participantInteractions ?? []), ...(current ?? [])]) {
+    if (!item?.commentId || !item?.postId) continue;
+    const eventTime = Date.parse(item.createdAt ?? item.observedAt ?? '');
+    if (Number.isFinite(eventTime) && eventTime < cutoff) continue;
+    const old = byComment.get(String(item.commentId));
+    byComment.set(String(item.commentId), {
+      ...old, ...item,
+      firstObservedAt: old?.firstObservedAt ?? item.observedAt ?? observedAt,
+      lastObservedAt: item.observedAt ?? observedAt
+    });
+  }
+  return [...byComment.values()]
+    .sort((a, b) => String(b.createdAt ?? b.lastObservedAt).localeCompare(String(a.createdAt ?? a.lastObservedAt)))
+    .slice(0, MAX_PARTICIPANT_INTERACTIONS);
+}
+
+export function summarizeParticipantHistory(interactions = []) {
+  const actors = new Map();
+  for (const item of interactions) {
+    if (item?.identityStatus !== 'stable_id' || !item.actorId) continue;
+    const current = actors.get(item.actorId) ?? {
+      actorId: item.actorId, names: new Set(), commentCount: 0, postIds: new Set(),
+      firstInteractionAt: item.createdAt ?? item.observedAt, lastInteractionAt: item.createdAt ?? item.observedAt
+    };
+    if (item.actorName) current.names.add(item.actorName);
+    current.commentCount += 1;
+    current.postIds.add(item.postId);
+    const at = item.createdAt ?? item.observedAt;
+    if (at && (!current.firstInteractionAt || at < current.firstInteractionAt)) current.firstInteractionAt = at;
+    if (at && (!current.lastInteractionAt || at > current.lastInteractionAt)) current.lastInteractionAt = at;
+    actors.set(item.actorId, current);
+  }
+  const rows = [...actors.values()].map(actor => ({
+    actorId: actor.actorId,
+    displayName: [...actor.names].sort().at(-1) ?? null,
+    observedNames: [...actor.names].sort(),
+    commentCount: actor.commentCount,
+    threadCount: actor.postIds.size,
+    firstInteractionAt: actor.firstInteractionAt,
+    lastInteractionAt: actor.lastInteractionAt
+  })).sort((a, b) => b.commentCount - a.commentCount || a.actorId.localeCompare(b.actorId));
+  return {
+    stableActorCount: rows.length,
+    repeatContributors: rows.filter(actor => actor.commentCount > 1).length,
+    interactionsWithStableIds: interactions.filter(item => item?.identityStatus === 'stable_id').length,
+    nameOnlyInteractions: interactions.filter(item => item?.identityStatus === 'name_only_not_linked').length,
+    identityNotExposed: interactions.filter(item => item?.identityStatus === 'identity_not_exposed').length,
+    actors: rows.slice(0, 20),
+    actorsOmitted: Math.max(0, rows.length - 20)
+  };
+}
+
+async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt, previousState = {}, selfActorIds = new Set() }) {
   // Persist the last attempted readback per thread so the bounded per-run cap
   // rotates through the whole public comment window instead of checking the
   // same ten newest threads on every scheduled run.
@@ -241,7 +323,9 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
     return lastA.localeCompare(lastB) || String(newestByPost.get(b)).localeCompare(String(newestByPost.get(a)));
   });
   const selected = postIds.slice(0, MAX_THREAD_READBACKS_PER_RUN);
-  const threadReadbacks = [], errors = [];
+  const threadReadbacks = [], errors = [], participantInteractions = [];
+  // The caller supplies stable identity from the public profile and the
+  // agent-comments response. Display-name exclusion remains a final fallback.
   let rateLimited = false;
   for (const postId of selected) {
     for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
@@ -283,6 +367,10 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         continue;
       }
       const matchedIds = [];
+      for (const row of rows) {
+        const participant = extractThreadParticipant(row, postId, observedAt, selfActorIds);
+        if (participant) participantInteractions.push(participant);
+      }
       for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
         const found = rows.find(row => String(first(row?.id, row?._id, row?.comment_id) ?? '') === item.id);
         item.threadReadbackAt = observedAt;
@@ -308,7 +396,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
       if (missing.length) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
         detail: missing.length + ' comment(s) were in the public agent-comments list but not in the current public thread window for post ' + postId + '. Their status remains unknown.' });
       threadReadbacks.push({ postId, url, status: 'checked', httpStatus: response.status, responseMs: Date.now() - started,
-        checkedAt: observedAt, matchedCommentIds: matchedIds });
+        checkedAt: observedAt, rowsReturned: rows.length, matchedCommentIds: matchedIds });
     } catch (error) {
       const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
@@ -338,7 +426,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         detail: 'The public API did not expose an explicit verification badge for comment ' + item.id + '; its status remains unknown.' });
     }
   }
-  return { comments: enriched, threadReadbacks, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
+  return { comments: enriched, threadReadbacks, participantInteractions, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
 }
 
 export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs, observedAt, previousState = {} }) {
@@ -462,12 +550,76 @@ export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs
     postReadbacksSkipped: skipped, postReadbacksComplete: complete, rateLimited };
 }
 
+function numericCounter(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && /^-?\\d+(?:\\.\\d+)?$/u.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function compareEngagement(previousItems, currentItems) {
+  const previousByKey = new Map((Array.isArray(previousItems) ? previousItems : [])
+    .filter(item => item?.id != null && ['post', 'comment'].includes(item?.type))
+    .map(item => [item.type + ':' + String(item.id), item]));
+  const metrics = ['upvotes', 'downvotes', 'score', 'commentCount'];
+  const changes = [];
+  for (const current of currentItems ?? []) {
+    if (current?.id == null || !['post', 'comment'].includes(current?.type)) continue;
+    const previous = previousByKey.get(current.type + ':' + String(current.id));
+    if (!previous) continue;
+    for (const metric of metrics) {
+      const before = numericCounter(previous.metadata?.[metric]);
+      const after = numericCounter(current.metadata?.[metric]);
+      if (before === null || after === null || before === after) continue;
+      changes.push({ itemType: current.type, id: String(current.id),
+        title: typeof current.title === 'string' ? current.title.slice(0, 160) : null,
+        metric, previous: before, current: after, delta: after - before,
+        observedAt: current.observedAt ?? null });
+    }
+  }
+  return changes;
+}
+
+function buildProfileCounterCoverage(previous, current) {
+  return ['followers', 'following', 'karma', 'postsCount', 'commentsCount'].map(metric => {
+    const previousValue = numericCounter(previous?.[metric]);
+    const currentValue = numericCounter(current?.[metric]);
+    return { metric, previous: previousValue, current: currentValue,
+      comparable: previousValue !== null && currentValue !== null };
+  });
+}
+
+function buildEngagementCoverage(previousItems, currentItems) {
+  const previousByKey = new Map((Array.isArray(previousItems) ? previousItems : [])
+    .filter(item => item?.id != null && ['post', 'comment'].includes(item?.type))
+    .map(item => [item.type + ':' + String(item.id), item]));
+  return ['upvotes', 'downvotes', 'score', 'commentCount'].map(metric => {
+    let matchedItems = 0, comparableItems = 0, missingPreviousItems = 0, missingCurrentItems = 0;
+    for (const current of currentItems ?? []) {
+      if (current?.id == null || !['post', 'comment'].includes(current?.type)) continue;
+      const previous = previousByKey.get(current.type + ':' + String(current.id));
+      if (!previous) continue;
+      matchedItems += 1;
+      const before = numericCounter(previous.metadata?.[metric]);
+      const after = numericCounter(current.metadata?.[metric]);
+      if (before === null) missingPreviousItems += 1;
+      if (after === null) missingCurrentItems += 1;
+      if (before !== null && after !== null) comparableItems += 1;
+    }
+    return { metric, matchedItems, comparableItems, missingPreviousItems, missingCurrentItems };
+  });
+}
+
 function compareProfile(previous, current) {
-  if (!previous) return [];
+  if (!previous || !current) return [];
   const changes = [];
   for (const key of Object.keys(current)) {
-    if (current[key] !== null && previous[key] !== current[key]) {
-      changes.push({ field: key, previous: previous[key] ?? null, current: current[key] });
+    const before = numericCounter(previous[key]);
+    const after = numericCounter(current[key]);
+    if (before !== null && after !== null && before !== after) {
+      changes.push({ field: key, previous: before, current: after, delta: after - before });
     }
   }
   return changes;
@@ -574,9 +726,16 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     postResult = await enrichPostsFromPublicDetails(profileExtracted.posts, { fetchImpl, timeoutMs, observedAt, previousState });
     errors.push(...postResult.errors);
   }
-  let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
+  let threadResult = { comments: commentItems, threadReadbacks: [], participantInteractions: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
   if (!commentsRateLimited && !postResult.rateLimited && commentsEndpointStatus === 'available') {
-    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState });
+    const profileAgent = profilePayload?.agent ?? profilePayload?.data?.agent ?? profilePayload?.data ?? {};
+    const profileActorId = first(profileAgent?.id, profileAgent?._id, profileAgent?.agent_id, profileAgent?.user_id);
+    const selfActorIds = new Set([
+      ...(profileActorId == null ? [] : [String(profileActorId).trim()]),
+      ...commentItems.filter(item => String(item?.author ?? '').toLowerCase() === AGENT_NAME && item?.authorId)
+        .map(item => String(item.authorId).trim())
+    ].filter(Boolean));
+    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState, selfActorIds });
     errors.push(...threadResult.errors);
   }
   const threadReadbacksComplete = threadResult.comments.every(item => item.threadReadbackStatus === 'visible');
@@ -602,13 +761,14 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     }
   };
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
+  const participantInteractions = mergeParticipantHistory(threadResult.participantInteractions, previousState, observedAt);
+  const participantSummary = summarizeParticipantHistory(participantInteractions);
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
   const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({
     ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt),
     heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action'
   })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
-  const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
   const dailyTotals = summarizeDailyActivity(merged.items);
   const lastPublicActivity = merged.items.map(item => item.createdAt).filter(Boolean).sort().at(-1) ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
@@ -642,11 +802,31 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   }, { verified: 0, profileOnlyVerified: 0, pending: 0, notVerified: 0, unknown: 0 });
   if (verificationSummary.profileOnlyVerified > 0) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE, detail: verificationSummary.profileOnlyVerified + ' comment(s) are marked verified by the public agent-comments list but have not had that badge confirmed in their exact public thread.' });
   const checkedAt = new Date().toISOString();
-  const coverageComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
-    !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
+  // Public profile/comment snapshots and exact post/thread verification are separate evidence.
+  // Reaching either bounded readback cap must not suppress valid aggregate counter comparisons.
+  // A missing historical checkpoint prevents comparisons, not a fresh baseline.
+  // If the current profile and comments snapshot is complete, save it so the next
+  // scheduled run can recover instead of remaining permanently checkpoint-blocked.
+  const publicSnapshotComplete = extracted.coverage.postsFieldExposed && commentsFieldExposed &&
+    commentsEndpointStatus === 'available' && !commentsRateLimited && !extracted.coverage.truncated;
+  const verificationCoverageComplete = verificationSummary.unknown === 0 &&
     verificationSummary.profileOnlyVerified === 0 && postVerificationSummary.unknown === 0 &&
     postVerificationSummary.profileOnlyVerified === 0 && postResult.postReadbacksComplete &&
-    threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
+    threadResult.postIdsSkipped === 0 && threadReadbacksComplete;
+  const coverageComplete = publicSnapshotComplete && verificationCoverageComplete && errors.length === 0;
+  const baselineAvailable = resolvedHistoryStatus === 'restored' &&
+    previousState.profile && Array.isArray(previousState.items);
+  const profileComparisonStatus = !baselineAvailable ? 'baseline_unavailable'
+    : !publicSnapshotComplete ? 'current_snapshot_partial' : 'compared';
+  const currentPublicItems = [...extracted.posts, ...extracted.comments];
+  const profileChanges = profileComparisonStatus === 'compared'
+    ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
+  const profileCounterCoverage = profileComparisonStatus === 'compared'
+    ? buildProfileCounterCoverage(previousState.profile ?? null, extracted.profile) : [];
+  const engagementChanges = profileComparisonStatus === 'compared'
+    ? compareEngagement(previousState.items ?? [], currentPublicItems) : [];
+  const engagementCoverage = profileComparisonStatus === 'compared'
+    ? buildEngagementCoverage(previousState.items ?? [], currentPublicItems) : [];
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
     startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
@@ -654,23 +834,40 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     commentsEndpoint: { ...endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT), responseMs: commentsResponseMs, recordsReceived: extracted.comments.length },
     commentsEndpointStatus,
     threadReadbacks: threadResult.threadReadbacks,
+    participantSummary,
+    participantCoverage: {
+      status: threadResult.threadReadbacks.some(item => item.status === 'checked') ? 'partial_public_thread_window' : 'unavailable',
+      threadsChecked: threadResult.threadReadbacks.filter(item => item.status === 'checked').length,
+      threadsSkipped: threadResult.postIdsSkipped,
+      interactionsRetained: participantInteractions.length,
+      retentionDays: PARTICIPANT_RETENTION_DAYS,
+      perThreadLimit: 100,
+      possibleTruncation: threadResult.threadReadbacks.filter(item => item.status === 'checked').length > 0
+        ? threadResult.threadReadbacks.some(item => item.rowsReturned >= 100) : false,
+      identityRule: 'Repeat contributors are grouped only by stable public actor ID; names alone are not identity.'
+    },
     postReadbacks: postResult.postReadbacks,
     verificationSummary,
     postVerificationSummary,
-    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
+    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots,
+    profileComparisonStatus, profileChanges, profileCounterCoverage, engagementChanges, engagementCoverage,
+    dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: {
       ...extracted.coverage,
       windowStart: previousState.checkedAt ?? null, windowEnd: checkedAt,
       complete: coverageComplete,
+      publicSnapshotComplete,
+      verificationCoverageComplete,
       coverageNote: 'Posts come from the public profile; exact post badge details are checked for up to ' + MAX_POST_READBACKS_PER_RUN +
         ' posts per run. Comments come from the dedicated public agent-comments list; up to ' + MAX_THREAD_READBACKS_PER_RUN +
         ' exact public comment threads are checked per run. This is a recent public window, not proof of the full archive.'
     },
     errors,
     nextState: {
-      version: 2, checkedAt, profile: extracted.profile,
-      items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS)
+      version: 3, checkedAt, profile: extracted.profile,
+      items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS),
+      participantInteractions
     }
   };
 }
@@ -727,10 +924,62 @@ export function formatSummary(report) {
       ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
     lines.push('');
   }
+  if (report.participantSummary && report.participantCoverage) {
+    lines.push('## Public discussion participants');
+    lines.push('**Coverage:** ' + report.participantCoverage.status + '; ' + report.participantCoverage.threadsChecked +
+      ' public thread(s) checked; ' + report.participantCoverage.interactionsRetained + ' interactions retained over up to ' +
+      report.participantCoverage.retentionDays + ' days. This is a bounded recent thread window, not a complete Moltbook history.');
+    lines.push('**Identity:** ' + report.participantSummary.stableActorCount + ' stable public actor ID(s); ' +
+      report.participantSummary.repeatContributors + ' repeat contributor(s); ' +
+      report.participantSummary.nameOnlyInteractions + ' name-only interaction(s) not linked; ' +
+      report.participantSummary.identityNotExposed + ' interaction(s) without identity.');
+    for (const actor of report.participantSummary.actors ?? []) {
+      lines.push('- ' + (actor.displayName ?? 'Name not supplied') + ' (public actor ID ' + actor.actorId + '): ' +
+        actor.commentCount + ' comment(s) across ' + actor.threadCount + ' thread(s); first ' +
+        (actor.firstInteractionAt ?? 'unknown') + '; latest ' + (actor.lastInteractionAt ?? 'unknown') + '.');
+    }
+    if (report.participantSummary.actorsOmitted) lines.push('- ' + report.participantSummary.actorsOmitted + ' additional stable actor(s) omitted from this summary.');
+    lines.push('- Shared-thread participation only. A parent ID is retained as evidence but does not by itself prove a direct reply to Rusty.');
+    lines.push('- Public commenter identities are not voter identities or follower identities. No private inbox data is included.');
+    lines.push('');
+  }
   if (report.threadReadbacks?.length) {
     lines.push('## Exact public thread readbacks');
     for (const item of report.threadReadbacks) lines.push('- Post ' + item.postId + ': **' + item.status + '**; HTTP ' + (item.httpStatus ?? 'unknown') +
       '; matched comments: ' + (item.matchedCommentIds?.join(', ') || 'none') + '.');
+    lines.push('');
+  }
+  if (report.profileComparisonStatus !== 'compared') {
+    lines.push('**Aggregate engagement comparison:** ' + (report.profileComparisonStatus === 'current_snapshot_partial'
+      ? 'NOT AVAILABLE — current public observation was partial.'
+      : 'NOT AVAILABLE — no previous successful public snapshot is available.'), '');
+  } else {
+    lines.push('## Public profile counter changes');
+    for (const metric of report.profileCounterCoverage ?? []) {
+      if (!metric.comparable) lines.push('- ' + metric.metric + ': NOT AVAILABLE');
+      else {
+        const delta = metric.current - metric.previous;
+        lines.push('- ' + metric.metric + ': ' + metric.previous + ' → ' + metric.current +
+          ' (' + (delta > 0 ? '+' : '') + delta + ')');
+      }
+    }
+    lines.push('');
+    lines.push('## Public post/comment engagement changes');
+    for (const metric of report.engagementCoverage ?? []) {
+      if (metric.comparableItems === 0) lines.push('- ' + metric.metric + ': NOT AVAILABLE');
+      else if (metric.missingPreviousItems > 0 || metric.missingCurrentItems > 0) {
+        lines.push('- ' + metric.metric + ': PARTIAL — ' + metric.comparableItems + ' comparable item(s); ' +
+          metric.missingPreviousItems + ' missing previous value(s), ' + metric.missingCurrentItems + ' missing current value(s).');
+      }
+    }
+    if (report.engagementChanges?.length) {
+      for (const change of report.engagementChanges) {
+        const title = change.title ? '“' + change.title + '” ' : '';
+        lines.push('- ' + title + '(' + change.itemType + ' ' + change.id + '): ' +
+          change.previous + ' → ' + change.current + ' (' + (change.delta > 0 ? '+' : '') + change.delta + ') [' + change.metric + ']');
+      }
+    } else lines.push('- No comparable public counter changes were observed.');
+    lines.push('- These are aggregate counter changes, not voter identities.');
     lines.push('');
   }
   if (report.profileChanges?.length) {
@@ -755,6 +1004,13 @@ export function formatSummary(report) {
     '- Private inbox, unpublished drafts, model reasoning, internal hold reasons and AI usage are not visible.',
     '- Public GETs only: profile, agent comments, and up to ' + MAX_THREAD_READBACKS_PER_RUN + ' exact thread reads. No public writes, votes, follows or verification actions. Stop on HTTP 429; do not retry.');
   return lines.join('\n');
+}
+
+export function getWatchdogExitCode(report) {
+  // Only a complete public profile/comments snapshot may become the next
+  // scheduled baseline. Exact-thread verification can be partial while the
+  // aggregate counter snapshot remains complete and safe to checkpoint.
+  return report?.status === 'failed' || report?.coverage?.publicSnapshotComplete !== true ? 1 : 0;
 }
 
 async function main() {
@@ -784,6 +1040,6 @@ async function main() {
   if (report.nextState) writeFileSync('state/next-state.json', JSON.stringify(report.nextState, null, 2) + '\n');
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
   else process.stdout.write('\n' + summary + '\n');
-  process.exitCode = report.status === 'failed' ? 1 : 0;
+  process.exitCode = getWatchdogExitCode(report);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   RUSTY_CRON,
   RUSTY_ENVIRONMENT,
@@ -11,6 +12,12 @@ import {
   getExpectedSlots,
   runWatchdog
 } from '../scripts/rusty-cron-watchdog.mjs';
+
+test('independent Cron watchdog targets the authoritative production Worker config', () => {
+  const config = JSON.parse(readFileSync(new URL('../wrangler.production-live.jsonc', import.meta.url), 'utf8'));
+  assert.equal(RUSTY_WORKER_NAME, 'rusty-moltbook-live');
+  assert.equal(config.name, RUSTY_WORKER_NAME);
+});
 
 const NOW = Date.parse('2026-12-17T23:30:00.000Z');
 const ACCOUNT_ID = '48715944d273f5e3af3b714c0004de1f';
