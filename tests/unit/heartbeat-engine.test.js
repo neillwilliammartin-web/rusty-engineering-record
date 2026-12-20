@@ -3929,8 +3929,10 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   }, h.ports);
   assert.notEqual(later.job?.kind, 'notification-reply');
   assert.equal(laterNotification.state, 'queued');
-  assert.equal(later.resourceBudgetDiagnostics.limitingBuckets[0], 'commentReplyAttempts');
-  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
-  assert.equal(later.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(later.resourceBudgetDiagnostics, undefined,
+    'a persisted notification hold is not the current action result when no notification job runs');
+  assert.equal(later.notificationReplyBudgetHold.limitingBuckets[0], 'commentReplyAttempts');
+  assert.equal(later.notificationReplyBudgetHold.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(later.notificationReplyBudgetHold.resetAt, retryAt);
   assert.equal(h.platform.writes.length, 0);
 });
