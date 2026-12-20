@@ -445,6 +445,8 @@ function summariseScheduledStep(step, index) {
       recentInteractions: Array.isArray(report.socialPulse.events)
         ? report.socialPulse.events.slice(0, 5).map(item => ({
           eventId: typeof item.eventId === 'string' ? item.eventId.slice(0, 200) : null,
+          heartbeatId: typeof item.heartbeatId === 'string' ? item.heartbeatId.slice(0, 160) : null,
+          observedAt: typeof item.observedAt === 'string' ? item.observedAt : null,
           notificationId: typeof item.notificationId === 'string' ? item.notificationId.slice(0, 160) : null,
           type: safeStepReasonCode(item.type),
           actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
