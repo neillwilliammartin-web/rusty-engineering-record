@@ -252,7 +252,14 @@ test('unavailable checkpoint creates RST-PUB-005 and marks the report partial', 
 test('report adds profile changes, retained daily totals and a precise coverage window', async () => {
   const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'restored',
     previousState: { checkedAt: '2026-12-17T23:45:00.000Z', profile: { name: 'rustybollocks', karma: 20 }, items: [] },
-    fetchImpl: async () => response(FIXTURE) });
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: FIXTURE.recentComments });
+      if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({
+        success: true, comments: FIXTURE.recentComments.map(comment => ({ ...comment, verification_status: 'verified' }))
+      });
+      throw new Error('Unexpected URL ' + url);
+    } });
   assert.equal(report.coverage.windowStart, '2026-12-17T23:45:00.000Z');
   assert.equal(report.coverage.windowEnd, report.checkedAt);
   assert.ok(report.profileChanges.some(change => change.field === 'karma'));
