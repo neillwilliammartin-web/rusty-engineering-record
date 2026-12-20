@@ -31,6 +31,7 @@ test('builds a bounded heartbeat event from allow-listed operational fields only
     timestamp: '2026-12-20T17:15:00.000Z',
     properties: {
       schema_version: 1,
+      $insert_id: 'rusty-heartbeat-1797786900000',
       profile: 'A',
       scheduled_at_utc: '2026-12-20T17:15:00.000Z',
       outcome: 'completed-with-holds',
@@ -206,6 +207,7 @@ test('maps the 45-minute slot to Profile B and clamps numeric fields', () => {
     durationMs: 999_999
   });
   assert.equal(event.properties.profile, 'B');
+  assert.equal(event.properties.$insert_id, 'rusty-heartbeat-1797788700000');
   assert.equal(event.properties.step_count, 8);
   assert.equal(event.properties.duration_ms, 300_000);
 });

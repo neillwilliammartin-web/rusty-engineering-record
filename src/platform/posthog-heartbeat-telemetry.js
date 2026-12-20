@@ -75,6 +75,7 @@ export function buildPostHogHeartbeatEvent({ controller, result, error = null, d
     timestamp: scheduledAt,
     properties: {
       schema_version: 1,
+      $insert_id: `rusty-heartbeat-${scheduledTime}`,
       profile,
       scheduled_at_utc: scheduledAt,
       outcome: getOutcome(result, error),
