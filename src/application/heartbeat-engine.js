@@ -605,15 +605,18 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   // Recover held scheduled posts up to twice within the six-hour same-day window
   // or the immediately following London day (strictly under 24 hours old). The
   // existing UTC daily cap still applies, so recovery never adds allowance.
-  if (typeof ports.storage.listHeldJobs !== 'function' ||
-      typeof ports.storage.getPublicActionIntent !== 'function') return;
-  let heldJobs;
-  try {
-    heldJobs = await ports.storage.listHeldJobs(200);
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    // If the durable held-job list cannot be read, fail closed.
-    return;
+  if (typeof ports.storage.getPublicActionIntent !== 'function') return;
+  let heldJobs = Array.isArray(input.scheduledPostRecoveryJobs)
+    ? input.scheduledPostRecoveryJobs : null;
+  if (!heldJobs) {
+    if (typeof ports.storage.listHeldJobs !== 'function') return;
+    try {
+      heldJobs = await ports.storage.listHeldJobs(200);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      // If the durable held-job list cannot be read, fail closed.
+      return;
+    }
   }
   const todayLondon = getLondonDate(now);
   // Recover technical failures only. Editorial and structural failures have
@@ -1215,12 +1218,8 @@ export async function runHeartbeat(input, ports) {
     if (notificationSync.available === true || durableNotificationBacklogAvailable) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
-      if ((notificationSync.replyJobsCreated > 0 || notificationSync.replyJobsResumed > 0 ||
-           notificationSync.expiredReplyJobs > 0 || durableNotificationBacklogAvailable) &&
-          typeof ports.storage.listOpenJobs === 'function') {
-        const refreshed = await ports.storage.listOpenJobs(500);
-        input.jobs.splice(0, input.jobs.length, ...refreshed);
-      }
+      // The single refresh immediately before job selection incorporates any
+      // notification jobs created or resumed above; avoid a second full D1 queue scan.
       if (durableNotificationBacklogAvailable) {
         input.notificationSyncSummary = {
           ...input.notificationSyncSummary,
