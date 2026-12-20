@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createHeartbeatEvent,
+  GENUINE_ERROR_EVENT_TYPES
+} from '../../src/application/heartbeat-reporting.js';
+
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const sourceRoot = resolve(repositoryRoot, 'src');
+
+async function listSourceFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const fullPath = resolve(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await listSourceFiles(fullPath));
+    else if (entry.isFile() && /\\.m?js$/u.test(entry.name)) files.push(fullPath);
+  }
+  return files;
+}
+
+test('every literal genuine-error event emitter is inventoried and classified', async () => {
+  const emittedTypes = new Set();
+  for (const path of await listSourceFiles(sourceRoot)) {
+    const source = await readFile(path, 'utf8');
+    for (const line of source.split('\\n')) {
+      if (!/\\btype\\s*:/u.test(line)) continue;
+      for (const match of line.matchAll(/['"]([a-z][a-z0-9-]+)['"]/giu)) {
+        const eventType = match[1];
+        if (!/(?:error|failed)/iu.test(eventType)) continue;
+        assert.ok(
+          GENUINE_ERROR_EVENT_TYPES.includes(eventType),
+          `Unregistered genuine-error emitter ${eventType} in ${path}`
+        );
+        emittedTypes.add(eventType);
+      }
+    }
+  }
+
+  assert.deepEqual(
+    [...emittedTypes].sort(),
+    ['error-detected', 'research-profile-failed', 'worker-step-failed']
+  );
+
+  for (const [index, type] of [...emittedTypes].sort().entries()) {
+    const event = createHeartbeatEvent({
+      id: 'emitter-contract-' + index,
+      heartbeatId: 'hb-emitter-contract',
+      at: '2026-12-20T04:00:00.000Z',
+      type,
+      description: 'A genuine failure occurred.',
+      details: { error: true, status: 'failed', completed: false }
+    });
+    assert.match(event.details.errorCode, /^RST-[A-Z]+-\\d{3}$/u, type);
+    assert.ok(event.details.errorDescription.trim().length > 0, type);
+    assert.ok(event.details.errorCategory.trim().length > 0, type);
+    assert.ok(event.details.affectedTask.trim().length > 0, type);
+    assert.ok(event.details.nextStep.trim().length > 0, type);
+  }
+});
