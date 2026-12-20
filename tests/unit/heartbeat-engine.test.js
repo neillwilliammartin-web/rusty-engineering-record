@@ -3950,7 +3950,7 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
 });
 
-test('parent comment-reply temporary hold is attributed from the existing shared snapshot', async () => {
+test('parent comment-reply temporary hold stays separate from the notification-only sublimit', async () => {
   const { setTemporaryBudgetHold } = await import('../../src/domain/resource-ledger.js');
   const now = '2026-12-19T20:15:00.000Z';
   const retryAt = '2026-12-19T20:30:00.000Z';
@@ -3994,13 +3994,11 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'temporarily-held');
-  assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'available');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined,
+    'a shared parent hold must not be persisted as the notification-only daily sublimit');
 
-  // A later wake must recognise the persisted parent hold even though the
-  // notification-specific child bucket itself remains available.
+  // A later wake re-reads the shared parent budget. It must not reuse an old
+  // shared snapshot as a notification-only hold.
   h.clock.set('2026-12-19T20:20:00.000Z');
   const laterNotification = job('notification-during-persisted-parent-hold', 'notification-reply', 3,
     h.clock.now(), h.clock.now());
