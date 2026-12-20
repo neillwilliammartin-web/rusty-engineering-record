@@ -5,6 +5,7 @@ import {
   createHeartbeatEvent,
   ERROR_CODE_CATALOGUE,
   safeErrorSourceCode,
+  safeErrorSourceCodeFromError,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
@@ -53,6 +54,15 @@ test('only documented aliases share codes and safe source-code lookup accepts nu
   assert.equal(safeErrorSourceCode(1102), '1102');
   assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
   assert.equal(safeErrorSourceCode('Bearer secret text'), null);
+  assert.equal(safeErrorSourceCode('RST-FAKE-999'), null);
+  assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
+  assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('outer'), {
+    code: 'untrusted-token',
+    cause: new Error('middle', {
+      cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+    })
+  })), 'ECONNRESET');
+  assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('D1 error'), { code: 7500 })), 'D1_ERROR');
 });
 
 test('an unrecognised error source remains explicitly unclassified', () => {
@@ -67,6 +77,15 @@ test('an unrecognised error source remains explicitly unclassified', () => {
   assert.equal(event.details.errorCode, 'RST-UNK-001');
   assert.equal(event.details.errorCategory, 'unknown');
   assert.equal(event.details.errorDescription, 'Something went wrong, but we do not know why yet.');
+  const forgedCanonical = createHeartbeatEvent({
+    id: 'forged-canonical-error',
+    heartbeatId: 'hb-unlisted-error-source',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'error-detected',
+    description: 'An unexpected failure occurred.',
+    details: { error: true, errorCode: 'RST-FAKE-999' }
+  });
+  assert.equal(forgedCanonical.details.errorCode, 'RST-UNK-001');
 });
 
 test('report gives a plain-English result with counts, pending work, allowance and proof references', () => {
