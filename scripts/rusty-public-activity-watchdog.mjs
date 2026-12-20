@@ -292,7 +292,7 @@ export function summarizeParticipantHistory(interactions = []) {
   };
 }
 
-async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt, previousState = {} }) {
+async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt, previousState = {}, selfActorIds = new Set() }) {
   // Persist the last attempted readback per thread so the bounded per-run cap
   // rotates through the whole public comment window instead of checking the
   // same ten newest threads on every scheduled run.
@@ -324,11 +324,8 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
   });
   const selected = postIds.slice(0, MAX_THREAD_READBACKS_PER_RUN);
   const threadReadbacks = [], errors = [], participantInteractions = [];
-  // Use Rusty's own stable public author ID as well as the display name. A
-  // missing/changed display name must not cause Rusty to appear as a visitor.
-  const selfActorIds = new Set(comments
-    .filter(item => String(item?.author ?? '').toLowerCase() === AGENT_NAME && item?.authorId)
-    .map(item => String(item.authorId)));
+  // The caller supplies stable identity from the public profile and the
+  // agent-comments response. Display-name exclusion remains a final fallback.
   let rateLimited = false;
   for (const postId of selected) {
     for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
@@ -731,7 +728,14 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
   }
   let threadResult = { comments: commentItems, threadReadbacks: [], participantInteractions: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
   if (!commentsRateLimited && !postResult.rateLimited && commentsEndpointStatus === 'available') {
-    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState });
+    const profileAgent = profilePayload?.agent ?? profilePayload?.data?.agent ?? profilePayload?.data ?? {};
+    const profileActorId = first(profileAgent?.id, profileAgent?._id, profileAgent?.agent_id, profileAgent?.user_id);
+    const selfActorIds = new Set([
+      ...(profileActorId == null ? [] : [String(profileActorId).trim()]),
+      ...commentItems.filter(item => String(item?.author ?? '').toLowerCase() === AGENT_NAME && item?.authorId)
+        .map(item => String(item.authorId).trim())
+    ].filter(Boolean));
+    threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState, selfActorIds });
     errors.push(...threadResult.errors);
   }
   const threadReadbacksComplete = threadResult.comments.every(item => item.threadReadbackStatus === 'visible');
