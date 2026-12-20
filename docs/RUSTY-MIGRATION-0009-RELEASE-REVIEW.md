@@ -127,3 +127,8 @@ Social Pulse actor-level relationship history remains **NOT AVAILABLE in live pr
 **HOLD — no production operation authorised.**
 
 This document is a review plan only. It does not execute SQL, create a workflow, access production D1, change Cloudflare resources, or grant approval. Migration 0009 remains unapplied; Worker deployment remains a separate gate.
+
+
+## Backup destination restriction
+
+The repository was verified public on 20 December 2026. Do not store a production D1 snapshot, restore payload, or sensitive derived checksum in this repository or its GitHub Actions artifacts. Those are not approved private backup storage. Before any migration, identify and approve a genuinely private, access-controlled off-production backup destination. If no such destination is available within the £0 constraint, stop; do not substitute a public CI artifact.
