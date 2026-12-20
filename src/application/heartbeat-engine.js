@@ -797,6 +797,8 @@ async function finish(input, ports, now, status, details = {}) {
       ? { readbackRecoveries: input.readbackRecoveries } : {}),
     ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics
       ? { resourceBudgetDiagnostics: input.resourceBudgetDiagnostics } : {}),
+    ...(input.notificationReplyBudgetDiagnostics
+      ? { notificationReplyBudgetDiagnostics: input.notificationReplyBudgetDiagnostics } : {}),
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
