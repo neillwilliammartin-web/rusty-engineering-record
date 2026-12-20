@@ -103,6 +103,7 @@ test('error classification migration annotates historical faults without changin
   const migration = readFileSync(new URL('../../migrations/0006_error_event_classifications.sql', import.meta.url), 'utf8');
   database.exec(migration);
   database.exec(migration);
+  database.exec(readFileSync(new URL('../../migrations/0009_error_classification_public_readback_fix.sql', import.meta.url), 'utf8'));
 
   const inbox = JSON.parse(database.prepare(
     "SELECT payload_json FROM rusty_runtime_records WHERE record_id='old-inbox-error'"
@@ -220,5 +221,47 @@ test('error classification migration sanitises source metadata and matches curre
   ).get().payload_json);
   assert.equal(original.details.errorCode, 'Bearer secret-value');
   assert.equal(original.details.sourceErrorCode, 'Bearer secret-value');
+  database.close();
+});
+
+
+test('forward migration 0009 repairs only historical public-readback categories and preserves source events', () => {
+  const database = new DatabaseSync(':memory:');
+  runMigrations(database);
+  const insertEvent = database.prepare(`
+    INSERT INTO rusty_runtime_records
+      (record_type, record_id, parent_id, created_at, updated_at, payload_json)
+    VALUES ('heartbeat_event', ?, 'hb-0009', '2026-12-20T06:00:00.000Z',
+      '2026-12-20T06:00:00.000Z', ?)
+  `);
+  const insertClassification = database.prepare(`
+    INSERT INTO rusty_error_classifications
+      (event_record_id, heartbeat_id, error_code, error_description, error_category)
+    VALUES (?, 'hb-0009', 'RST-PUB-002', 'Historical classification', 'configuration')
+  `);
+  const fixtures = [
+    ['legacy-profile-network', { type: 'profile-check-unavailable', details: { reason: 'public-profile-check-failed' } }, 'public-readback'],
+    ['legacy-profile-section', { type: 'profile-check-unavailable', details: { reason: 'rendered-profile-posts-tab-missing' } }, 'public-readback'],
+    ['legacy-profile-identity', { type: 'profile-check-unavailable', details: { reason: 'rendered-profile-identity-mismatch' } }, 'configuration'],
+    ['legacy-profile-name', { type: 'profile-check-unavailable', details: { reason: 'profile-name-does-not-match-configured-rusty-account' } }, 'configuration']
+  ];
+  const originalPayloads = new Map();
+  for (const [id, payload, expected] of fixtures) {
+    const serialized = JSON.stringify({ id, heartbeatId: 'hb-0009', ...payload });
+    originalPayloads.set(id, serialized);
+    insertEvent.run(id, serialized);
+    insertClassification.run(id);
+  }
+
+  const migration = readFileSync(new URL('../../migrations/0009_error_classification_public_readback_fix.sql', import.meta.url), 'utf8');
+  database.exec(migration);
+  database.exec(migration);
+
+  for (const [id, , expected] of fixtures) {
+    const row = database.prepare('SELECT error_category FROM rusty_error_classifications WHERE event_record_id=?').get(id);
+    assert.equal(row.error_category, expected, id);
+    const source = database.prepare('SELECT payload_json FROM rusty_runtime_records WHERE record_id=?').get(id);
+    assert.equal(source.payload_json, originalPayloads.get(id), id);
+  }
   database.close();
 });
