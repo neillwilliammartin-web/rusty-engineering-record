@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, mergeParticipantHistory, summarizeParticipantHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, mergeParticipantHistory, summarizeParticipantHistory, runPublicWatchdog, getWatchdogExitCode } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
@@ -15,6 +15,13 @@ function response(payload, status = 200) {
   return { ok: status >= 200 && status < 300, status,
     headers: { get: name => name.toLowerCase() === 'x-ratelimit-remaining' ? '55' : null }, json: async () => payload };
 }
+test('incomplete public snapshots fail the workflow checkpoint gate, but thread-only partial verification does not', () => {
+  assert.equal(getWatchdogExitCode({ status: 'partial', coverage: { publicSnapshotComplete: false } }), 1);
+  assert.equal(getWatchdogExitCode({ status: 'partial', coverage: { publicSnapshotComplete: true } }), 0);
+  assert.equal(getWatchdogExitCode({ status: 'failed', coverage: { publicSnapshotComplete: true } }), 1);
+  assert.equal(getWatchdogExitCode({ status: 'partial', coverage: {} }), 1);
+});
+
 test('extracts full post/comment text, timestamps, IDs and metadata', () => {
   const result = extractPublicActivity(FIXTURE, NOW);
   assert.equal(result.ok, true); assert.equal(result.profile.claimed, true);
