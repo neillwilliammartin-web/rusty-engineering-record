@@ -4,6 +4,14 @@ const timestamp = value => {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 };
 const dateOrder = value => value ? Date.parse(value) : Number.POSITIVE_INFINITY;
+function safePreview(value) {
+  return text(value)
+    ?.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]')
+    .replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\b\s*[:=]\s*[^\s,;]+/giu, '$1=[redacted]')
+    .replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]')
+    .slice(0, 500) ?? null;
+}
+
 const earlier = (a, b) => !a ? b : !b ? a : dateOrder(a) <= dateOrder(b) ? a : b;
 const later = (a, b) => !a ? b : !b ? a : dateOrder(a) >= dateOrder(b) ? a : b;
 
@@ -44,9 +52,20 @@ function conversationReference(item) {
  * Contact dates come only from receivedAt; observation dates remain separate.
  */
 export function aggregateObservabilitySocialPulse(heartbeats, {
-  from = null, to = null, queryTruncated = false, historyLimitReached = false
+  from = null, to = null, queryTruncated = false, historyLimitReached = false, maxActors = 25
 } = {}) {
   if (!Array.isArray(heartbeats)) throw new TypeError('heartbeats must be an array');
+  if (!Number.isSafeInteger(maxActors) || maxActors < 1 || maxActors > 100) {
+    throw new RangeError('maxActors must be an integer from 1 to 100');
+  }
+  const fromMs = timestamp(from) ? Date.parse(timestamp(from)) : null;
+  const toMs = timestamp(to) ? Date.parse(timestamp(to)) : null;
+  if (fromMs !== null && toMs !== null && toMs < fromMs) {
+    throw new RangeError('Observability query end must not precede its start');
+  }
+  if (fromMs !== null && toMs !== null && toMs - fromMs > 7 * 24 * 60 * 60 * 1000) {
+    throw new RangeError('Observability relationship history is limited to a seven-day window');
+  }
   const deduplicated = new Map();
   let nonDeduplicableRecords = 0;
   let observedRecordCount = 0;
@@ -84,7 +103,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
         parentCommentId: text(item?.parentCommentId),
         replyStatus: text(item?.replyStatus),
         unanswered: explicitlyUnanswered(item),
-        contentPreview: text(item?.contentPreview)?.slice(0, 500) ?? null,
+        contentPreview: safePreview(item?.contentPreview),
         heartbeatId
       };
       const existing = deduplicated.get(key);
@@ -145,7 +164,11 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
       lastObservedAt: null,
       heartbeatIds: new Set(),
       interactionKeys: [],
-      unansweredConversations: []
+      unansweredConversations: [],
+      interactionTypes: new Set(),
+      threadReferences: new Map(),
+      lastReplyStatus: null,
+      lastInteractionAt: null
     };
     actor.interactions += 1;
     actor.firstContactAt = earlier(actor.firstContactAt, item.firstContactAt);
@@ -154,6 +177,13 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     actor.lastObservedAt = later(actor.lastObservedAt, item.lastObservedAt);
     for (const id of item.heartbeatIds) actor.heartbeatIds.add(id);
     actor.interactionKeys.push(item.key);
+    actor.interactionTypes.add(item.type);
+    const thread = conversationReference(item);
+    actor.threadReferences.set(thread.type + ':' + thread.id, thread);
+    if (!actor.lastInteractionAt || dateOrder(item.lastContactAt) >= dateOrder(actor.lastInteractionAt)) {
+      actor.lastInteractionAt = item.lastContactAt;
+      actor.lastReplyStatus = item.replyStatus;
+    }
     if (item.actorName) actor.actorName = item.actorName;
     byActor.set(item.actorId, actor);
   }
@@ -189,11 +219,15 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
   const actors = [...byActor.values()]
     .map(actor => {
       actor.heartbeatIds = [...actor.heartbeatIds].sort();
+      actor.interactionTypes = [...actor.interactionTypes].sort();
+      actor.threadReferences = [...actor.threadReferences.values()];
       actor.unansweredConversations = unanswered.filter(item => item.actorId === actor.actorId);
       actor.unansweredConversationCount = actor.unansweredConversations.length;
       return actor;
     })
     .sort((a, b) => b.interactions - a.interactions || a.actorId.localeCompare(b.actorId));
+  const omittedActors = Math.max(0, actors.length - maxActors);
+  const visibleActors = actors.slice(0, maxActors);
   const identityUnverifiedInteractions = interactions
     .filter(item => !item.actorId || item.actorIdentityConflict)
     .map(item => ({
@@ -206,7 +240,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
       firstObservedAt: item.firstObservedAt,
       lastObservedAt: item.lastObservedAt
     }));
-  const coverageStatus = queryTruncated || historyLimitReached || omittedInteractions > 0 ||
+  const coverageStatus = !fromMs || !toMs || queryTruncated || historyLimitReached || omittedActors > 0 || omittedInteractions > 0 ||
     nonDeduplicableRecords > 0 || identityUnverifiedInteractions.some(item => item.identityStatus === 'conflicting_actor_ids')
     ? 'partial' : 'bounded-query-complete';
 
@@ -224,8 +258,9 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     queryTruncated: queryTruncated === true,
     historyLimitReached: historyLimitReached === true,
     interactions,
-    actors,
-    repeatActors: actors.filter(actor => actor.interactions > 1),
+    actors: visibleActors,
+    omittedActors,
+    repeatActors: visibleActors.filter(actor => actor.interactions > 1),
     unansweredConversations: unanswered,
     identityUnverifiedInteractions,
     identityRule: 'Accounts are grouped only by stable actorId. Display names are labels and are never used to merge identities.',
