@@ -375,6 +375,8 @@ export const ERROR_CODE_CATALOGUE = Object.freeze({
   'ai-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
   'ai-post-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
   '1102': { errorCode: 'RST-RES-003', errorDescription: 'Rusty used all the computer time allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
+  'D1_DAILY_ROW_READ_LIMIT': { errorCode: 'RST-RES-001', errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.", errorCategory: 'resource', severity: 'warning', retryable: false },
+  'D1_DAILY_ROW_WRITE_LIMIT': { errorCode: 'RST-RES-004', errorDescription: "Rusty has used all of today's free database saves. He will come back after midnight.", errorCategory: 'resource', severity: 'warning', retryable: false },
   'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: "Moltbook said Rusty's verification answer was wrong.", errorCategory: 'verification' },
   'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
@@ -465,7 +467,7 @@ export function classifyErrorDetails(type, details) {
   const safeSourceErrorCodeInput = safeErrorSourceCode(details.sourceErrorCode);
   const reason = typeof details.reason === 'string' ? details.reason : null;
   const blocked = ['geo_blocked', 'forbidden'].includes(details.failureCategory) ||
-    (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
+    (details.errorCode === 'FORBIDDEN' && details.errorStatus === 403);
   const known = blocked
     ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' }
     : type === 'error-detected' && sourceCode === 'CONNECTION_FAILED' && String(details.errorEndpoint ?? '').includes('/notifications')
