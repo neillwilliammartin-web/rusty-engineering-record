@@ -14,6 +14,8 @@ on:
       - "tests/rusty-watchdog-workflow.test.mjs"
       - "scripts/rusty-observability-social-pulse.mjs"
       - "tests/rusty-observability-social-pulse.test.mjs"
+      - "scripts/rusty-observability-social-pulse-watchdog.mjs"
+      - "tests/rusty-observability-social-pulse-watchdog.test.mjs"
 
 permissions:
   contents: read
@@ -36,7 +38,7 @@ jobs:
         with:
           node-version: 24
       - name: Run offline public watchdog tests
-        run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-observability-social-pulse.test.mjs tests/rusty-watchdog-workflow.test.mjs
+        run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-observability-social-pulse.test.mjs tests/rusty-observability-social-pulse-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
 
   collect-public-activity:
     if: ${{ github.event_name == 'schedule' && github.event.schedule == '20,50 * * * *' }}
