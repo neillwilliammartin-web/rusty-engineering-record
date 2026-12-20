@@ -570,7 +570,7 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
 });
 
 
-test('scheduled telemetry labels internal notification caps separately from Cloudflare allowances', async () => {
+test('scheduled telemetry keeps notification and joined-discussion caps separate', async () => {
   const events = [];
   const handler = createScheduledHandler({
     createRuntime: async () => ({
@@ -579,8 +579,8 @@ test('scheduled telemetry labels internal notification caps separately from Clou
           ran: true,
           status: 'deferred',
           heartbeatStatus: 'deferred',
-          reason: 'resource-exhausted',
-          job: { kind: 'notification-reply' },
+          reason: 'shared-comment-reply-daily-limit',
+          job: { kind: 'thread-participation' },
           heartbeatReport: {
             socialPulse: {
               status: 'checked',
@@ -606,10 +606,27 @@ test('scheduled telemetry labels internal notification caps separately from Clou
           resourceBudgetDiagnostics: {
             scope: 'rusty-internal-daily-action-budget',
             resourceClass: 'application-policy',
+            actionKind: 'thread-participation',
+            reservationBucket: 'joinedDiscussionComments',
+            parentBucket: 'commentReplyAttempts',
+            reservationReason: 'shared-comment-reply-daily-limit',
+            limitingBuckets: ['commentReplyAttempts'],
+            attributionStatus: 'identified',
+            actionBudget: null,
+            sharedBudget: {
+              status: 'exhausted', committed: 55, sharedLedgerCommitted: 35,
+              joinedDiscussionCommitted: 20, dailyLimit: 55, workingLimit: 55,
+              remaining: 0, dayUtc: '2026-12-19'
+            },
+            resetAt: '2026-12-20T00:00:00.000Z'
+          },
+          notificationReplyBudgetDiagnostics: {
+            scope: 'rusty-internal-daily-action-budget',
+            resourceClass: 'application-policy',
             actionKind: 'notification-reply',
             reservationBucket: 'notificationReplies',
             parentBucket: 'commentReplyAttempts',
-            reservationReason: 'exhausted',
+            reservationReason: 'working-limit-reached',
             limitingBuckets: ['notificationReplies'],
             attributionStatus: 'identified',
             actionBudget: {
@@ -617,11 +634,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
               used: 15, pending: 0, uncertain: 0, committed: 15,
               dailyLimit: 15, workingLimit: 15, remaining: 0, dayUtc: '2026-12-19'
             },
-            sharedBudget: {
-              status: 'available', committed: 15, sharedLedgerCommitted: 15,
-              joinedDiscussionCommitted: 0, dailyLimit: 45, workingLimit: 45,
-              remaining: 30, dayUtc: '2026-12-19'
-            },
+            sharedBudget: null,
             resetAt: '2026-12-20T00:00:00.000Z'
           }
         };
@@ -635,16 +648,20 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   await handler(tick(), {});
   const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
-  assert.equal(batch.stepSummaries[0].reasonCode, 'resource-exhausted');
-  assert.equal(batch.stepSummaries[0].jobKind, 'notification-reply');
+  assert.equal(batch.stepSummaries[0].reasonCode, 'shared-comment-reply-daily-limit');
+  assert.equal(batch.stepSummaries[0].jobKind, 'thread-participation');
   assert.equal(batch.stepSummaries[0].internalActionBudget.scope, 'rusty-internal-daily-action-budget');
-  assert.equal(batch.stepSummaries[0].internalActionBudget.actionBudget.used, 15);
-  assert.equal(batch.stepSummaries[0].internalActionBudget.actionBudget.remaining, 0);
-  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.committed, 15);
-  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.sharedLedgerCommitted, 15);
-  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.joinedDiscussionCommitted, 0);
-  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 30);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.actionKind, 'thread-participation');
+  assert.equal(batch.stepSummaries[0].internalActionBudget.reservationBucket, 'joinedDiscussionComments');
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.committed, 55);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.sharedLedgerCommitted, 35);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.joinedDiscussionCommitted, 20);
+  assert.equal(batch.stepSummaries[0].internalActionBudget.sharedBudget.remaining, 0);
   assert.equal(batch.stepSummaries[0].internalActionBudget.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.actionKind, 'notification-reply');
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.actionBudget.used, 15);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.actionBudget.remaining, 0);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.sharedBudget, null);
   assert.equal(batch.stepSummaries[0].socialPulse.status, 'checked');
   assert.equal(batch.stepSummaries[0].socialPulse.interactions, 2);
   assert.equal(batch.stepSummaries[0].socialPulse.repeatActors, 1);
