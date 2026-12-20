@@ -549,7 +549,9 @@ const CANONICAL_ERROR_CODES = new Set([
   // Stable classifications emitted directly by the resource/preflight/reporting
   // boundaries rather than mapped from a raw provider source code.
   'RST-RES-001', 'RST-RES-004', 'RST-RUN-004', 'RST-RUN-005',
-  'RST-PUB-002', 'RST-PLAT-001', 'RST-UNK-001'
+  'RST-PUB-002', 'RST-PLAT-001', 'RST-UNK-001',
+  // Safe, stable upstream HTTP codes retained for owner diagnostics.
+  'FORBIDDEN'
 ]);
 
 export function safeErrorSourceCode(value) {
@@ -580,8 +582,8 @@ export function classifyErrorDetails(type, details) {
   const sourceCode = safeErrorSourceCode(details.errorCode);
   const safeSourceErrorCodeInput = safeErrorSourceCode(details.sourceErrorCode);
   const reason = typeof details.reason === 'string' ? details.reason : null;
-  const blocked = ['geo_blocked', 'forbidden'].includes(details.failureCategory) ||
-    (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
+  const blocked = ['geo_blocked', 'forbidden', 'endpoint_permission', 'permission_denied', 'platform-access']
+      .includes(details.failureCategory) || Number(details.errorStatus) === 403;
   const known = blocked
     ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' }
     : type === 'error-detected' && sourceCode === 'CONNECTION_FAILED' && String(details.errorEndpoint ?? '').includes('/notifications')
