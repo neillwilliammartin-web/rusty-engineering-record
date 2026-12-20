@@ -40,6 +40,7 @@ test('uses eventId only as a fallback and never invents a deduplication key', ()
   assert.equal(result.nonDeduplicableRecords, 1);
   assert.equal(result.coverageStatus, 'partial');
   assert.equal(result.interactions[0].key, 'event:fallback-event');
+  assert.deepEqual(result.interactions[0].heartbeatIds, ['hb-1']);
 });
 
 test('groups repeats only by stable actor ID and leaves display-name-only identities separate', () => {
