@@ -304,7 +304,7 @@ function nextStepForErrorCategory(category) {
 export function safeErrorSourceCode(value) {
   if (typeof value !== 'string') return null;
   const code = value.trim();
-  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || /^RST-[A-Z]+-\\d{3}$/u.test(code)
+  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || /^RST-[A-Z]+-\d{3}$/u.test(code)
     ? code : null;
 }
 
