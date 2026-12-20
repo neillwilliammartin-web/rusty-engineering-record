@@ -3452,7 +3452,9 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       scheduledAt: slot.scheduledAtUtc,
       createdAt: slot.scheduledAtUtc
     });
-    h.storage.listHeldJobs = async () => [held];
+    h.storage.listHeldJobs = async () => {
+      throw new Error('scheduled post recovery should use the supplied held-job snapshot');
+    };
     const limits = createLimitTable({
       aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
       aiCalls: { dailyLimit: null },
@@ -3483,6 +3485,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       leaseMs: 60_000,
       jobs: [],
       heartbeatState: h.heartbeatState,
+      scheduledPostRecoveryJobs: [held],
       utcDateCount: 0
     }, {
       ...h.ports,
