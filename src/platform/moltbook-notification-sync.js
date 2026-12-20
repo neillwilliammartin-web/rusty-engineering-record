@@ -910,7 +910,7 @@ export function createMoltbookNotificationSynchronizer({
         // notifications route is denied but /home succeeds, keep public
         // activity and saved reply work runnable while reporting partial
         // inbox coverage and preserving the detailed-page cursor unchanged.
-        available: !notificationInboxReadFailed || homeReadStatus === 'available',
+        available: !notificationInboxReadFailed && !notificationInboxReadDeferredForBudget,
         checkedAt,
         unreadNotificationCount: publicInboxNotifications.length,
         noReplyNotificationsSeen: noReplyNotifications.length,
@@ -941,14 +941,8 @@ export function createMoltbookNotificationSynchronizer({
         homeActivityReadErrorEndpoint: homeReadError?.endpoint ?? null,
         homeActivityReadPlatformError: homeReadError?.platformError ?? null,
         homeActivityReadPlatformHint: homeReadError?.platformHint ?? null,
-        homeActivityPostsAvailable: homeActivityRows.length,
-        homeActivityReadErrorCode: homeReadError?.code ?? null,
-        homeActivityReadErrorStatus: homeReadError?.status ?? null,
-        homeActivityFailureCategory: homeReadError?.failureCategory ?? null,
-        homeActivityErrorEndpoint: homeReadError?.endpoint ?? null,
-        homeActivityPlatformError: homeReadError?.platformError ?? null,
-        homeActivityPlatformHint: homeReadError?.platformHint ?? null,
         homeActivityResponseBodyKind: homeReadError?.responseBodyKind ?? null,
+        homeActivityPostsAvailable: homeActivityRows.length,
         notificationInboxRecoveryRetries,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
