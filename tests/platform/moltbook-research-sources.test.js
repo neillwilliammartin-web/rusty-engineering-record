@@ -800,7 +800,9 @@ test('public feed permission denials are recorded and never retried through anot
     async getPosts(options) {
       if (options.sort === 'hot') {
         throw Object.assign(new Error('Authenticated feed permission denied'), {
-          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission'
+          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission',
+          endpoint: '/api/v1/posts', platformError: 'forbidden',
+          platformHint: 'The authenticated feed endpoint is not permitted.'
         });
       }
       return { posts: [] };
@@ -820,6 +822,9 @@ test('public feed permission denials are recorded and never retried through anot
   assert.equal(hot.errorCode, 'FORBIDDEN');
   assert.equal(hot.errorStatus, 403);
   assert.equal(hot.failureCategory, 'endpoint_permission');
+  assert.equal(hot.endpoint, '/api/v1/posts');
+  assert.equal(hot.platformError, 'forbidden');
+  assert.equal(hot.platformHint, 'The authenticated feed endpoint is not permitted.');
 
   let restrictedPublicCalls = 0;
   const restrictedClient = {
