@@ -10,7 +10,7 @@ export const OBSERVABILITY_DATASET = 'cloudflare-workers';
 // Observability's service filter and the deployed Worker script identity are
 // separate fields. Both are confirmed against the live deployment inventory.
 export const RUSTY_OBSERVABILITY_SERVICE = 'rusty-moltbook-live';
-export const RUSTY_WORKER_SCRIPT_NAME = 'rusty-balls-v1-staging-readonly';
+export const RUSTY_WORKER_SCRIPT_NAME = 'rusty-moltbook-live';
 export const RUSTY_HEARTBEAT_EVENT = 'rusty-worker-step-batch-finished';
 export const MAX_QUERY_EVENTS = 2_000;
 export const MAX_QUERY_PAGES = 3;
