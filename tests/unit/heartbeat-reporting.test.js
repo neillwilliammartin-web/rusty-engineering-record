@@ -1777,6 +1777,43 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.doesNotMatch(heldSection, /visible-unverified/u);
 });
 
+test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
+  const event = createHeartbeatEvent({
+    id: 'partial-inbox-denial',
+    heartbeatId: 'partial-inbox-hb',
+    at: '2026-12-20T21:45:46.000Z',
+    type: 'notification-inbox-unavailable',
+    description: 'The detailed inbox failed while the /home check-in remained available.',
+    details: {
+      available: true,
+      notificationInboxReadFailed: true,
+      durableBacklogAvailable: true,
+      notificationReplyProcessingHeld: false,
+      errorCode: 'FORBIDDEN',
+      errorStatus: 403,
+      errorEndpoint: '/api/v1/notifications',
+      platformError: 'Inbox endpoint permission denied',
+      platformHint: 'Check the agent API key permissions.',
+      homeActivityReadStatus: 'available',
+      homeActivityPostsAvailable: 2,
+      pendingNotificationReplyJobs: 3,
+      notificationPageCursorAdvanced: false,
+      notificationPageCursorHasMore: true
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'partial-inbox-hb',
+    startedAt: '2026-12-20T21:45:00.000Z',
+    updatedAt: '2026-12-20T21:46:00.000Z',
+    finishedAt: '2026-12-20T21:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /NOTIFICATION ROUTE DIAGNOSTICS[\\s\\S]*FORBIDDEN \\/ HTTP 403[\\s\\S]*Inbox endpoint permission denied[\\s\\S]*Check the agent API key permissions/u);
+  assert.match(formatted, /saved replies pending: 3; durable backlog: verified; reply processing: runnable; cursor advanced: no/u);
+});
+
 function fullCommentCapacityActivity(overrides = {}) {
   return {
     communityComments: { used: 0, limit: 55, remaining: 55 },
