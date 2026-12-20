@@ -581,6 +581,7 @@ export function createMoltbookNotificationSynchronizer({
       if (!checkedAt) throw new TypeError('valid notification check time is required');
       let homeActivityRows = [];
       let homeReadStatus = typeof readClient.getHome === 'function' ? 'deferred' : 'not-supported';
+      let homeReadError = null;
       let homeActivityPostsExpired = 0;
       const notifications = [];
       const noReplyNotifications = [];
@@ -700,6 +701,15 @@ export function createMoltbookNotificationSynchronizer({
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
           homeReadStatus = 'failed';
+          homeReadError = {
+            code: error?.code ?? error?.name ?? 'unknown',
+            status: Number.isInteger(error?.status) ? error.status : null,
+            failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
+            endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+            platformError: typeof error?.platformError === 'string' ? error.platformError.slice(0, 160) : null,
+            platformHint: typeof error?.platformHint === 'string' ? error.platformHint.slice(0, 200) : null,
+            responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
+          };
         }
       } else if (typeof readClient.getHome === 'function') {
         homeReadStatus = 'deferred';
@@ -928,6 +938,13 @@ export function createMoltbookNotificationSynchronizer({
         notificationInboxReadDeferredForBudget,
         homeActivityReadStatus: homeReadStatus,
         homeActivityPostsAvailable: homeActivityRows.length,
+        homeActivityReadErrorCode: homeReadError?.code ?? null,
+        homeActivityReadErrorStatus: homeReadError?.status ?? null,
+        homeActivityFailureCategory: homeReadError?.failureCategory ?? null,
+        homeActivityErrorEndpoint: homeReadError?.endpoint ?? null,
+        homeActivityPlatformError: homeReadError?.platformError ?? null,
+        homeActivityPlatformHint: homeReadError?.platformHint ?? null,
+        homeActivityResponseBodyKind: homeReadError?.responseBodyKind ?? null,
         notificationInboxRecoveryRetries,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
