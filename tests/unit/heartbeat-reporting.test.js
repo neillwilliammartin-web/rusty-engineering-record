@@ -1730,3 +1730,104 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   assert.match(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
 });
+
+function fullCommentCapacityActivity(overrides = {}) {
+  return {
+    communityComments: { used: 0, limit: 55, remaining: 55 },
+    joinedDiscussionComments: { used: 40, limit: 55, remaining: 15 },
+    notificationReplies: { used: 15, limit: 15, remaining: 0 },
+    combinedCommentReplies: { used: 55, limit: 55, remaining: 0 },
+    ...overrides
+  };
+}
+
+test('a full daily comment allowance is capacity use, not an automatic failure', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-only-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity()
+  });
+
+  assert.equal(report.counts.heldItems, 0,
+    'completed-with-holds alone must not fabricate a held item');
+  assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
+  assert.equal(report.outcome, 'NOT VERIFIED',
+    'without daily public readback, capacity use is pending verification rather than a failure');
+  assert.match(formatHeartbeatReport(report), /normal capacity use, not a failure by itself/u);
+});
+
+test('a full daily comment allowance passes only when every counted action is publicly verified', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-verified-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVerified: 55, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.dailyCommentCapacity.status, 'PASS');
+  assert.equal(report.outcome, 'PASS');
+});
+
+test('a full daily comment allowance fails when any counted action is held or not publicly visible', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-invisible-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVerified: 54, heldOrInvisible: 1
+      }
+    })
+  });
+
+  assert.equal(report.dailyCommentCapacity.status, 'FAIL');
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('an unrelated held public action still fails even when the daily comment allowance was verified', () => {
+  const events = [createHeartbeatEvent({
+    id: 'held-action-capacity-test',
+    heartbeatId: 'capacity-held-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'public-action-held',
+    description: 'A public action remains held for verification.',
+    details: { actionKind: 'comment', actionId: 'comment-held-1', publicReadbackStatus: 'not-visible' }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-held-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVerified: 55, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.counts.heldItems, 1);
+  assert.equal(report.outcome, 'FAIL');
+});
