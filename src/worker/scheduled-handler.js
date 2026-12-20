@@ -1,4 +1,5 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
+import { safeErrorSourceCode } from '../application/heartbeat-reporting.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -36,9 +37,9 @@ function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   };
 }
 
-function classifyScheduledError(error, stage) {
+export function classifyScheduledError(error, stage) {
   const name = String(error?.name ?? 'Error').slice(0, 80);
-  const sourceCode = typeof error?.code === 'string' || typeof error?.code === 'number' ? String(error.code).slice(0, 100) : null;
+  const sourceCode = safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode);
   const message = String(error?.message ?? error ?? '').slice(0, 300);
   const d1ResourceType = getD1DailyResource(error);
   if (d1ResourceType) {
@@ -53,11 +54,46 @@ function classifyScheduledError(error, stage) {
       retryable: false
     };
   }
-  if (['ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'CONNECTION_FAILED'].includes(sourceCode) ||
-      /fetch failed|network error|connection timed out/iu.test(message)) {
+  if (sourceCode === 'ETIMEDOUT' || /connection timed out/iu.test(message)) {
     return {
       errorCode: 'RST-NET-003',
-      errorDescription: 'Rusty could not connect to a website he needed.',
+      errorDescription: 'Moltbook took too long to answer Rusty.',
+      errorCategory: 'network',
+      severity: 'warning',
+      retryable: true
+    };
+  }
+  if (sourceCode === 'ECONNRESET') {
+    return {
+      errorCode: 'RST-NET-005',
+      errorDescription: 'Moltbook stopped answering before Rusty was finished.',
+      errorCategory: 'network',
+      severity: 'warning',
+      retryable: true
+    };
+  }
+  if (sourceCode === 'EAI_AGAIN') {
+    return {
+      errorCode: 'RST-NET-006',
+      errorDescription: 'Rusty could not find Moltbook when he tried to connect.',
+      errorCategory: 'network',
+      severity: 'warning',
+      retryable: true
+    };
+  }
+  if (sourceCode === 'HTTP_ERROR') {
+    return {
+      errorCode: 'RST-NET-002',
+      errorDescription: 'Moltbook sent back an error when Rusty asked for a page.',
+      errorCategory: 'network',
+      severity: 'warning',
+      retryable: true
+    };
+  }
+  if (sourceCode === 'CONNECTION_FAILED' || /fetch failed|network error/iu.test(message)) {
+    return {
+      errorCode: 'RST-NET-001',
+      errorDescription: 'Rusty could not connect to Moltbook.',
       errorCategory: 'network',
       severity: 'warning',
       retryable: true
@@ -109,9 +145,9 @@ function classifyScheduledError(error, stage) {
     };
   }
   return {
-    errorCode: 'RST-RUN-001',
-    errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.",
-    errorCategory: 'runtime',
+    errorCode: 'RST-UNK-001',
+    errorDescription: 'Rusty hit a problem, but the exact cause is not yet known.',
+    errorCategory: 'unknown',
     severity: 'error',
     retryable: false
   };
@@ -125,9 +161,11 @@ function recordScheduledError(logger, error, stage, context = {}) {
       ? 'Rusty will try again at his next heartbeat.'
     : classified.errorCategory === 'storage'
       ? 'Rusty will try again when his saved work can be read or saved.'
-      : stage === 'preflight'
-        ? 'Rusty will continue only through the normal safety checks.'
-        : 'Rusty will stop this step and try again at the next safe heartbeat.';
+      : classified.errorCategory === 'unknown'
+        ? 'The cause needs checking before Rusty tries this work again.'
+        : stage === 'preflight'
+          ? 'Rusty will continue only through the normal safety checks.'
+          : 'Rusty will stop this step and try again at the next safe heartbeat.';
   const details = {
     ...classified,
     affectedTask: context.task ?? stage,
@@ -141,7 +179,8 @@ function recordScheduledError(logger, error, stage, context = {}) {
       ...details,
       stage,
       sourceErrorName: String(error?.name ?? 'Error').slice(0, 80),
-      ...(typeof error?.code === 'string' || typeof error?.code === 'number' ? { sourceErrorCode: String(error.code).slice(0, 100) } : {}),
+      ...(safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode)
+        ? { sourceErrorCode: safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode) } : {}),
       ...context
     });
   }
@@ -375,6 +414,37 @@ function summariseScheduledStep(step, index) {
       draftFailureReasons: safeCountMap(notification.draftFailureReasons),
       pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
         ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
+    } : null,
+    socialPulse: report?.socialPulse ? {
+      status: safeStepReasonCode(report.socialPulse.status),
+      interactions: count(report.socialPulse.events?.length),
+      repeatActors: count(report.socialPulse.repeatActorsThisHeartbeat?.length),
+      repeatedDisplayNamesUnverified: count(report.socialPulse.repeatDisplayNamesUnverified?.length),
+      newFollowers: count(report.socialPulse.newFollowers?.length),
+      pendingCount: count(report.socialPulse.pendingCount),
+      unclassifiedNotificationsHeld: count(report.socialPulse.unclassifiedNotificationsHeld),
+      unclassifiedNotificationTypes: Array.isArray(report.socialPulse.unclassifiedNotificationTypes)
+        ? report.socialPulse.unclassifiedNotificationTypes.slice(0, 10).map(safeStepReasonCode).filter(Boolean) : [],
+      recentInteractions: Array.isArray(report.socialPulse.events)
+        ? report.socialPulse.events.slice(0, 5).map(item => ({
+          eventId: typeof item.eventId === 'string' ? item.eventId.slice(0, 200) : null,
+          notificationId: typeof item.notificationId === 'string' ? item.notificationId.slice(0, 160) : null,
+          type: safeStepReasonCode(item.type),
+          actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          actorId: item.actorId === null || item.actorId === undefined ? null : String(item.actorId).slice(0, 160),
+          receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
+          postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
+          commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          parentCommentId: typeof item.parentCommentId === 'string' ? item.parentCommentId.slice(0, 120) : null,
+          replyStatus: typeof item.replyStatus === 'string' ? item.replyStatus.slice(0, 160) : null,
+          contentPreview: typeof item.content === 'string'
+            ? item.content
+              .replace(/\bBearer\s+[^\s,;]+/giu, 'Bearer [redacted]')
+              .replace(/\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|secret)\s*[:=]\s*[^\s,;]+/giu, '[redacted]')
+              .replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]').slice(0, 500) : null,
+          contentTruncated: typeof item.content === 'string' && item.content.length > 500
+        })) : [],
+      recentInteractionsOmitted: Math.max(0, (report.socialPulse.events?.length ?? 0) - 5)
     } : null,
     scheduledPost: hasScheduledPostDiagnostics ? {
       models: scheduledPostModels,
