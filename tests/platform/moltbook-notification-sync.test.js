@@ -3143,7 +3143,7 @@ test('an unsent inbox budget error is deferred rather than reported as a read fa
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
 
-test('bounded notification page scan checks four posts and defers /home while the inbox is busy', async () => {
+test('bounded notification page scan checks /home first, then the inbox and available comment pages', async () => {
   const repository = makeRepository();
   const posts = Array.from({ length: 6 }, (_, index) => ({
     id: 'notification-' + index,
@@ -3172,11 +3172,11 @@ test('bounded notification page scan checks four posts and defers /home while th
 
   const result = await sync.sync();
   assert.equal(result.notificationPagesRead, 1);
-  assert.equal(result.postsChecked, 4);
-  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2', 'post-3']);
+  assert.equal(result.postsChecked, 3);
+  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2']);
   assert.equal(result.postsRemainingInPage, true);
-  assert.equal(homeReads, 0, 'the supplementary /home read must not consume capacity while inbox posts remain');
-  assert.equal(budgetUsed, 5, 'one inbox page and four post-comment pages fit the protected lane');
+  assert.equal(homeReads, 1, '/home must be the first protected notification read');
+  assert.equal(budgetUsed, 5, 'home, inbox and three post-comment reads fit the protected lane');
 });
 
 test('an exhausted notification lane safely defers inbox and comment reads without warnings or cursor loss', async () => {
@@ -3271,6 +3271,7 @@ test('a denied detailed inbox keeps public /home activity available and preserve
   const repository = makeRepository();
   let inboxReads = 0;
   let homeReads = 0;
+  const readOrder = [];
   const sync = createMoltbookNotificationSynchronizer({
     repository,
     agentName: 'Rusty',
@@ -3278,6 +3279,7 @@ test('a denied detailed inbox keeps public /home activity available and preserve
     draftReply: async () => ({ accepted: false, reason: 'not-used-in-this-read-only-test' }),
     readClient: {
       async getNotifications() {
+        readOrder.push('inbox');
         inboxReads += 1;
         throw Object.assign(new Error('Moltbook access denied'), {
           code: 'FORBIDDEN',
@@ -3288,6 +3290,7 @@ test('a denied detailed inbox keeps public /home activity available and preserve
         });
       },
       async getHome() {
+        readOrder.push('home');
         homeReads += 1;
         return {
           your_account: { name: 'Rusty', unread_notification_count: 0 },
@@ -3302,6 +3305,7 @@ test('a denied detailed inbox keeps public /home activity available and preserve
 
   const result = await sync.sync();
 
+  assert.deepEqual(readOrder, ['home', 'inbox']);
   assert.equal(inboxReads, 1);
   assert.equal(homeReads, 1);
   assert.equal(result.available, true, 'the documented public home route is a usable fallback');
