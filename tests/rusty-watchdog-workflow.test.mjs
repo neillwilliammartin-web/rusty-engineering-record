@@ -12,10 +12,10 @@ test('live Cron analytics and public activity readback use independent, durable 
   assert.doesNotMatch(cronWorkflow, /collect-public-activity:/u);
   assert.doesNotMatch(cronWorkflow, /carry-forward-public-state:/u);
 
-  assert.match(publicWorkflow, /- cron: '0,30 \* \* \* \*'/u);
-  assert.doesNotMatch(publicWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
+  assert.match(publicWorkflow, /- cron: '20,50 \* \* \* \*'/u);
+  assert.doesNotMatch(publicWorkflow, /- cron: '0,30 \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
-  assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '0,30 \* \* \* \*'/su);
+  assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '20,50 \* \* \* \*'/su);
   assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 1);
   assert.match(publicWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/runs\/\$candidate\/artifacts"/u);
   assert.match(publicWorkflow, /select\(\.name == "rusty-public-activity-state" and \.expired == false\)/u);
