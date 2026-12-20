@@ -844,8 +844,8 @@ export function formatSummary(report) {
     if (report.engagementChanges?.length) {
       for (const change of report.engagementChanges) {
         const title = change.title ? '“' + change.title + '” ' : '';
-        lines.push('- ' + title + '(' + change.itemType + ' ' + change.id + '), ' + change.metric +
-          ': ' + change.previous + ' → ' + change.current + ' (' + (change.delta > 0 ? '+' : '') + change.delta + ')');
+        lines.push('- ' + title + '(' + change.itemType + ' ' + change.id + '): ' +
+          change.previous + ' → ' + change.current + ' (' + (change.delta > 0 ? '+' : '') + change.delta + ') [' + change.metric + ']');
       }
     } else lines.push('- No comparable public counter changes were observed.');
     lines.push('- These are aggregate counter changes, not voter identities.');
