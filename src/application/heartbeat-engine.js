@@ -431,9 +431,9 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   if (outcomeSaved && typeof usageReservationId === 'string' &&
       ['ordinary-comment', 'notification-reply'].includes(job.kind) && recoveredUsageActual !== null) {
     if (typeof ports.storage.settleUsage === 'function') {
-      await ports.storage.settleUsage(usageReservationId, recoveredUsageActual);
+      await ports.storage.settleUsage(usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
     } else if (ports.ledger) {
-      settleUsage(ports.ledger, usageReservationId, recoveredUsageActual);
+      settleUsage(ports.ledger, usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
     }
   }
 
@@ -2269,8 +2269,9 @@ export async function runHeartbeat(input, ports) {
   }
   if (!saved) {
     if (reservation) {
-      if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 0);
-      else settleUsage(ports.ledger, reservation.id, 0);
+      if (typeof ports.storage.settleUsage === 'function') {
+        await ports.storage.settleUsage(reservation.id, 0, { usageSource: 'measured' });
+      } else settleUsage(ports.ledger, reservation.id, 0, { usageSource: 'measured' });
     }
     const held = transitionJob(job, 'held', { reason: 'intent-save-not-confirmed' });
     await replaceAndSave(input, ports, job, held);
@@ -2570,8 +2571,9 @@ export async function runHeartbeat(input, ports) {
   if (reservation) {
     const publiclyVisible = publicReadback === 'visible' || publicReadback === 'visible-unverified';
     if (publiclyVisible) {
-      if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 1);
-      else settleUsage(ports.ledger, reservation.id, 1);
+      if (typeof ports.storage.settleUsage === 'function') {
+        await ports.storage.settleUsage(reservation.id, 1, { usageSource: 'measured' });
+      } else settleUsage(ports.ledger, reservation.id, 1, { usageSource: 'measured' });
     } else if (resolution.state === 'not-visible') {
       if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 0);
       else settleUsage(ports.ledger, reservation.id, 0);
