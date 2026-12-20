@@ -353,12 +353,12 @@ test('unexpected runtime startup failures are returned and logged with a stable 
   });
   const result = await handler(tick(), {});
   assert.equal(result.heartbeatStatus, 'failed');
-  assert.equal(result.errorCode, 'RST-UNK-001');
-  assert.equal(result.errorDescription, 'Rusty hit a problem, but the exact cause is not yet known.');
+  assert.equal(result.errorCode, 'RST-RUN-001');
+  assert.equal(result.errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
   assert.equal(errors.length, 1);
   assert.equal(errors[0].event, 'rusty-error-detected');
   assert.equal(errors[0].stage, 'runtime-start');
-  assert.equal(errors[0].errorCode, 'RST-UNK-001');
+  assert.equal(errors[0].errorCode, 'RST-RUN-001');
   assert.equal(errors[0].affectedTask, 'runtime-start');
   assert.equal(errors[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
   assert.equal(errors[0].resolutionStatus, 'open');
@@ -383,11 +383,11 @@ test('unexpected heartbeat step failures are logged and stop the current wake sa
   const result = await handler(tick(), {});
   assert.equal(calls, 1);
   assert.equal(result.heartbeatStatus, 'failed');
-  assert.equal(result.errorCode, 'RST-UNK-001');
+  assert.equal(result.errorCode, 'RST-RUN-001');
   assert.equal(result.stepBatch.stepCount, 1);
   assert.equal(errors.length, 1);
   assert.equal(errors[0].stage, 'heartbeat-step');
-  assert.equal(errors[0].errorDescription, 'Rusty hit a problem, but the exact cause is not yet known.');
+  assert.equal(errors[0].errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
 });
 
 test('a confirmed D1 daily read limit is reported as resource exhaustion, not a software fault', async () => {
@@ -701,7 +701,7 @@ test('scheduled error classifier preserves distinct allow-listed source causes a
     [new Error('invalid job state transition'), 'runtime', 'RST-RUN-003', 'runtime'],
     [new Error('D1 query failed'), 'runtime', 'RST-DB-001', 'storage'],
     [new Error('preflight could not complete'), 'preflight', 'RST-RUN-005', 'runtime'],
-    [new Error('unexpected unclassified failure'), 'runtime', 'RST-UNK-001', 'unknown']
+    [new Error('unexpected unclassified failure'), 'runtime', 'RST-RUN-001', 'unknown']
   ];
   for (const [error, stage, expectedCode, expectedCategory] of cases) {
     const result = classifyScheduledError(error, stage);
@@ -736,8 +736,8 @@ test('unknown scheduled failures are not blindly retried or logged with arbitrar
     logger: { info() {}, error(entry) { logged.push(entry); } }
   });
   const result = await handler(tick(), {});
-  assert.equal(result.errorCode, 'RST-UNK-001');
-  assert.equal(logged[0].errorCode, 'RST-UNK-001');
+  assert.equal(result.errorCode, 'RST-RUN-001');
+  assert.equal(logged[0].errorCode, 'RST-RUN-001');
   assert.equal(logged[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
   assert.equal(logged[0].sourceErrorCode, undefined);
   assert.equal(JSON.stringify(logged[0]).includes('token-do-not-log'), false);
