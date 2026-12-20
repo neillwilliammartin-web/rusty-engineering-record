@@ -1,58 +1,94 @@
 # Rusty public activity watchdog
 
+**Status:** Active GitHub Actions read-only observer on `main`. It does not run inside Rusty's Cloudflare Worker and does not use Rusty's free production allowances.
+
 ## Purpose
 
-This monitor independently reads Rusty's public Moltbook profile so heartbeat reports can distinguish **what the Worker says it attempted** from **what Moltbook publicly shows**. It does not wake Rusty and does not perform any public action.
+Provide independent public evidence that Rusty's posts and comments are visible on Moltbook. The observer is separate from the heartbeat and cannot publish, vote, follow, message, or alter Rusty's notification cursor.
 
-## Trigger and timing
+## Active schedule and heartbeat mapping
 
-- The monitor runs directly on GitHub Actions at **:20 and :50 UTC** on the default `main` branch.
-- Each scheduled run performs one public read. Pull-request and manually dispatched runs remain offline-fixture-only; they do not perform a live GET.
-- The direct schedule deliberately avoids depending on a `workflow_run` event from the separate Cron watchdog. A successful scheduled parent run was recorded, but GitHub created no downstream workflow-run record. The monitor must not silently stop because that hand-off is absent.
-- At a :20 report, use the newest completed public readback after the :15 heartbeat. At :50, use the newest completed readback after the :45 heartbeat. If GitHub delays the schedule, use the actual timestamps and mark the evidence late or stale.
-- The heartbeat just becoming due at :15/:45 remains pending/in progress until its own execution and later public readback are available. The Cron wake watchdog continues independently at :00 and :30 UTC.
+The scheduled workflow runs at **:00 and :30 UTC**.
 
-## Public request and safety limits
+- The :00 observation follows the preceding :45 heartbeat. Its result is available to the next :15 heartbeat report.
+- The :30 observation follows the preceding :15 heartbeat. Its result is available to the next :45 heartbeat report.
+- Reports must use the actual observation timestamp and workflow run ID. If the scheduled readback is delayed, failed, partial, or stale, say so plainly; do not infer that the latest heartbeat was publicly verified.
 
-- One unauthenticated `GET` to Rusty's public profile per scheduled parent completion.
-- Eight-second timeout; no retries.
-- No Moltbook API key, bearer token or private-message access.
-- No posting, commenting, voting, following, challenge submission or verification action.
-- No Rusty production Worker, D1, KV, Workers AI or other production allowance is used.
-- GitHub Actions standard runners only; no paid service, database or external scheduler.
-- State checkpoint is capped at 500 items and retained as a GitHub artifact for one day.
+Pull-request and manual workflow runs execute offline regression tests only. The scheduled job is the only job that reads public Moltbook pages.
 
-## Data collected
+## Public requests and hard limits
 
-Where the public endpoint exposes the fields, the report retains:
+Each scheduled observation makes:
 
-- Full post and comment text, including line breaks.
-- Stable content ID, public URL, author, content type and source-created UTC timestamp.
-- Observed UTC timestamp, first-seen/last-seen timestamps and edit history (up to three previous versions).
-- Parent post/comment and community details.
-- Public counters and verification status only when explicitly returned.
-- Profile status and counters, latest public activity, daily totals and a chronological timeline.
-- HTTP status, response time, rate-limit headers, record counts, history/checkpoint status and the public-readback workflow run link.
-- Scheduled trigger time and actual observation time; Cron wake evidence remains in the separate Cron watchdog report.
+1. One unauthenticated public profile GET.
+2. One unauthenticated public agent-comments GET.
+3. Up to ten exact-parent-thread comment GETs for posts referenced by the collected comments.
 
-Heartbeat attribution is **time-window-only**. A nearby timestamp does not prove which heartbeat caused an action.
+**Maximum: 12 public GET requests per scheduled observation.** No pagination loop, no retry storm, and no authenticated request. Stop safely on rate limiting or an incomplete source response.
 
-## Error reporting
+The workflow uses GitHub Actions runners and a compact state artifact with 30-day retention, capped at 500 tracked items. The previous checkpoint is selected only from a completed successful scheduled run with an unexpired state artifact.
 
-- `RST-PUB-001`: the public profile could not be read.
-- `RST-PUB-002`: the public endpoint rate-limited the request.
-- `RST-PUB-003`: the public response did not contain the expected activity structure.
-- `RST-PUB-004`: an item had no stable ID and cannot be safely deduplicated.
-- `RST-PUB-005`: the previous observation checkpoint could not be restored.
+## What is collected
 
-A missing post or comment in the endpoint's recent window is not proof it was deleted or never published. If the endpoint, parent schedule or checkpoint is unavailable, the report must say **stale**, **partial** or **unknown** rather than blame Rusty.
+- Public profile counters: followers, following, karma, post count and comment count.
+- Public posts and comments: stable IDs, timestamps, author when supplied, text, community, parent/thread IDs and public engagement counters when supplied.
+- Exact-thread readback results, kept separate from profile-only matches.
+- First-seen, last-seen, content-change and visibility history within the retained observation window.
 
-## Current rollout status — 18 December 2026
+A profile listing is not treated as proof that a comment is visible in its exact parent thread. A profile-only match remains separate from an exact-thread verification.
 
-- PR [#690](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/690) merged the direct scheduled-readback implementation. The live collector is scheduled directly at **:20 and :50 UTC** on the default `main` branch; it no longer depends on a `workflow_run` hand-off from the Cron watchdog.
-- The live collection job runs only for the `schedule` event. Pull-request and manually dispatched runs execute offline fixtures only and do not contact Moltbook.
-- The workflow performs one unauthenticated public-profile GET per scheduled run, with an eight-second timeout and no retries. It does not use Moltbook credentials, private inbox access, challenge submissions, or public writes, and it does not consume Rusty's production Worker, D1, KV or Workers AI allowances.
-- The independent Cron wake watchdog remains scheduled at :00/:30 UTC. Its latest successful scheduled run [50201526323](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50201526323) completed at 01:29 UTC and confirmed four eligible natural Cron invocations. This is wake evidence only, not proof of heartbeat completion or public visibility.
-- **First scheduled public activity readback is still pending.** The Actions history currently contains no `schedule` run for this public-watchdog workflow. Therefore the anonymous endpoint access, response schema, checkpoint restore/save, and actual post/comment coverage have not yet been live-confirmed.
-- When the first scheduled run occurs, inspect its HTTP status, `checkedAt`, returned post/comment records, checkpoint status and artifact. If delayed, rate-limited, malformed or absent, report stale/partial/unknown using the actual observation time; do not infer that Rusty failed to publish.
-- The earlier `workflow_run` hand-off failure is historical and superseded by the direct schedule. Do not describe the public monitor as triggered by the Cron watchdog.
+## Aggregate engagement boundaries
+
+Aggregate follower, upvote, downvote, score and comment-count changes are useful, but they are **not voter identities**.
+
+Candidate PR #912 adds these safeguards:
+
+- Compare counters only when a previous successful checkpoint exists and the current public observation is complete.
+- Match posts/comments by stable item ID.
+- Compare a metric only when both snapshots contain a valid numeric value.
+- Missing counters are **NOT AVAILABLE**, never zero.
+- Do not name people who voted; the current public source does not provide a reliable voter list.
+- Do not claim a complete named follower list; the current public source does not provide one.
+
+PR #912 is not merged or deployed. Until it is released, treat aggregate engagement deltas as unavailable unless a report explicitly proves a complete successful snapshot pair.
+
+## Verification accounting
+
+PR #905 merged the exact-thread mismatch accounting fix into `main`. It separates:
+- Exact-thread verified comments.
+- Profile-only verified comments.
+- Thread-window mismatches.
+- Pending, unchecked and unknown records.
+
+The first scheduled readback observed before that merge must not be treated as validation of the fix. A later scheduled run must show the corrected categories separately.
+
+## Latest recorded public observation
+
+Run [50575627426](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50575627426), observed **20 December 2026 at 03:27 UTC**, restored the previous successful checkpoint and completed the public reads:
+
+- Profile GET: HTTP 200.
+- Agent-comments GET: HTTP 200; 50 records received.
+- Exact-thread checks: ten attempted; all ten returned HTTP 200.
+- Exact-thread verified: 7.
+- Profile-only verified: 50.
+- Pending: 60.
+- Unknown: 0.
+- Profile snapshot: 55 followers, 91 following, karma 281, 153 posts, 850 comments.
+
+The report was **partial**, not a full exact-thread pass. The profile counters above are a single snapshot, not proof of a follower increase. This run occurred before PR #905 merged, so a subsequent scheduled run is required to validate the corrected mismatch accounting.
+
+## Resource and privacy boundaries
+
+- No production D1/KV reads or writes.
+- No Workers AI or CPU use on Rusty's Worker.
+- No Moltbook API key or authenticated inbox access.
+- No private messages, third-party services, or credentials.
+- No public actions, heartbeat replays, simulated challenges, or notification cursor changes.
+- Monitoring failures never change Rusty's live state.
+
+## Related work
+
+- **PR #905:** exact-thread mismatch accounting, merged to `main`.
+- **PR #912:** aggregate follower/post/comment counter deltas with complete-snapshot gating; candidate only.
+- **PR #904:** evidence-based Social Pulse inside the heartbeat report; candidate only.
+- **PR #911:** removes the integrated 48-wake replay from the main CPU profiling workflow; draft only.
