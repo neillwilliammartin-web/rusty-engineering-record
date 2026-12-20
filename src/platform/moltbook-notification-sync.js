@@ -681,7 +681,7 @@ export function createMoltbookNotificationSynchronizer({
           }
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
-          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
             // The local lane refused this GET before fetch. This is safe work
             // deferral, not evidence that Moltbook or Cloudflare is unavailable.
             notificationInboxReadDeferredForBudget = true;
@@ -939,6 +939,8 @@ export function createMoltbookNotificationSynchronizer({
         homeActivityReadErrorStatus: homeReadError?.status ?? null,
         homeActivityReadFailureCategory: homeReadError?.failureCategory ?? null,
         homeActivityReadErrorEndpoint: homeReadError?.endpoint ?? null,
+        homeActivityReadPlatformError: homeReadError?.platformError ?? null,
+        homeActivityReadPlatformHint: homeReadError?.platformHint ?? null,
         homeActivityPlatformError: homeReadError?.platformError ?? null,
         homeActivityPlatformHint: homeReadError?.platformHint ?? null,
         homeActivityResponseBodyKind: homeReadError?.responseBodyKind ?? null,
@@ -959,11 +961,6 @@ export function createMoltbookNotificationSynchronizer({
         fallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
         errorCode: notificationInboxReadError?.code ?? null,
         errorStatus: notificationInboxReadError?.status ?? null,
-        failureCategory: notificationInboxReadError?.failureCategory ?? null,
-        errorEndpoint: notificationInboxReadError?.endpoint ?? null,
-        platformError: notificationInboxReadError?.platformError ?? null,
-        platformHint: notificationInboxReadError?.platformHint ?? null,
-        responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
         failureCategory: notificationInboxReadError?.failureCategory ?? null,
         errorEndpoint: notificationInboxReadError?.endpoint ?? null,
         transportErrorName: notificationInboxReadError?.transportErrorName ?? null,
