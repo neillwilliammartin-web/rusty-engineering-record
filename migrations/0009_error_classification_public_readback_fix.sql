@@ -41,7 +41,7 @@ SET error_code = CASE
           AND event.record_id = rusty_error_classifications.event_record_id
           AND json_extract(event.payload_json, '$.details.reason') = 'invalid job state transition'
       ) THEN 'Rusty tried to move a job into a step that was not allowed.'
-      ELSE 'Rusty\'s scheduled work stopped before it could finish.'
+      ELSE 'Rusty''s scheduled work stopped before it could finish.'
     END
 WHERE record_type = 'heartbeat_event'
   AND EXISTS (
@@ -65,7 +65,7 @@ WHERE record_type = 'heartbeat_event'
 
 UPDATE rusty_error_classifications
 SET error_code = 'RST-AI-002',
-    error_description = 'The AI service rejected Rusty\'s draft request.',
+    error_description = 'The AI service rejected Rusty''s draft request.',
     error_category = 'provider'
 WHERE record_type = 'heartbeat_event'
   AND EXISTS (
