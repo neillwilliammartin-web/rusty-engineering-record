@@ -78,6 +78,25 @@ test('nested error causes preserve only catalogue-approved source codes', () => 
   assert.equal(safeErrorSourceCode('RST-FAKE-999'), null);
 });
 
+test('canonical RST source codes found in nested causes retain their catalogue classification', () => {
+  const error = Object.assign(new Error('outer failure'), {
+    cause: Object.assign(new Error('network failure'), { code: 'RST-NET-005' })
+  });
+  const sourceErrorCode = safeErrorSourceCodeFromError(error);
+  assert.equal(sourceErrorCode, 'RST-NET-005');
+  const event = createHeartbeatEvent({
+    id: 'canonical-nested-source',
+    heartbeatId: 'hb-canonical-nested-source',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'worker-step-failed',
+    description: 'A scheduled step failed.',
+    details: { error: true, sourceErrorCode }
+  });
+  assert.equal(event.details.errorCode, 'RST-NET-005');
+  assert.equal(event.details.errorCategory, 'network');
+  assert.match(event.details.errorDescription, /stopped answering/u);
+});
+
 test('an unrecognised error source remains explicitly unclassified', () => {
   const event = createHeartbeatEvent({
     id: 'unlisted-error-source',
