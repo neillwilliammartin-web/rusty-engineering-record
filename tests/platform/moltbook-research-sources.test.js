@@ -791,3 +791,65 @@ test('discussion and community feeds fall back to public reads after authenticat
     source.fallbackUsed === true && source.fallbackErrorCode === 'FORBIDDEN'
   ));
 });
+
+
+test('failed public feed fallback records both errors and never retries explicit account restrictions', async () => {
+  let used = 0;
+  let publicCalls = 0;
+  const client = {
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 4, used, remaining: 4 - used };
+    },
+    async getPosts(options) {
+      used += 1;
+      if (options.sort === 'hot') {
+        throw Object.assign(new Error('Authenticated feed permission denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission'
+        });
+      }
+      return { posts: [] };
+    },
+    async getPublicPosts() {
+      used += 1;
+      publicCalls += 1;
+      throw Object.assign(new Error('Public feed also refused the request'), {
+        code: 'FORBIDDEN', status: 403, failureCategory: 'forbidden'
+      });
+    },
+    async search() { used += 1; return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({
+    limit: 10, now: '2026-12-14T22:30:00.000Z'
+  });
+  const hot = candidates.diagnostics.sources.find(source => source.source === 'posts:hot');
+  assert.equal(publicCalls, 1);
+  assert.equal(hot.status, 'unavailable');
+  assert.equal(hot.fallbackAttempted, true);
+  assert.equal(hot.primaryErrorCode, 'FORBIDDEN');
+  assert.equal(hot.primaryErrorStatus, 403);
+  assert.equal(hot.primaryFailureCategory, 'endpoint_permission');
+  assert.equal(hot.fallbackErrorCode, 'FORBIDDEN');
+
+  let restrictedPublicCalls = 0;
+  const restrictedClient = {
+    async getPosts() {
+      throw Object.assign(new Error('The account is restricted'), {
+        code: 'FORBIDDEN', status: 403, failureCategory: 'account_restricted'
+      });
+    },
+    async getPublicPosts() { restrictedPublicCalls += 1; return { posts: [] }; },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; }
+  };
+  const restrictedSources = createMoltbookResearchSources({ client: restrictedClient, interests: ['coffee'] });
+  const restrictedCandidates = await restrictedSources.listDiscussions({
+    limit: 10, now: '2026-12-14T22:30:00.000Z'
+  });
+  assert.equal(restrictedPublicCalls, 0,
+    'an explicit account restriction must never be routed around with another endpoint');
+  assert.ok(restrictedCandidates.diagnostics.sources.every(source => source.fallbackUsed !== true));
+});
