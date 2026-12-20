@@ -8,7 +8,7 @@ const publicWorkflow = readFileSync(new URL('../.github/workflows/rusty-public-a
 test('live Cron analytics and public activity readback use independent, durable scheduled workflows', () => {
   assert.match(cronWorkflow, /- cron: '0,30 \* \* \* \*'/u);
   assert.match(cronWorkflow, /check-live-cron:/u);
-  assert.match(cronWorkflow, /vars\\.RUSTY_WATCHDOGS_ENABLED == 'true'/u);
+  assert.match(cronWorkflow, /vars\.RUSTY_WATCHDOGS_ENABLED == 'true'/u);
   assert.match(cronWorkflow, /group: rusty-independent-cron-wake-watchdog-\$\{\{ github\.ref \}\}/u);
   assert.doesNotMatch(cronWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
   assert.doesNotMatch(cronWorkflow, /collect-public-activity:/u);
@@ -16,7 +16,7 @@ test('live Cron analytics and public activity readback use independent, durable 
 
   assert.match(publicWorkflow, /- cron: '20,50 \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /- cron: '0,30 \* \* \* \*'/u);
-  assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
+  assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);\n  assert.match(publicWorkflow, /vars\.RUSTY_WATCHDOGS_ENABLED == 'true'/u);
   assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '20,50 \* \* \* \*'/su);
   assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 1);
   assert.match(publicWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/runs\/\$candidate\/artifacts"/u);
