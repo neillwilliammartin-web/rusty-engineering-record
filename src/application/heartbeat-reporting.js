@@ -393,6 +393,7 @@ function buildScheduledWakeSummaries(events) {
         publicActionsConfirmed: 0,
         publicActionsHeld: 0,
         publicActionsPendingVerification: 0,
+        publicActionEvidence: new Map(),
         errors: 0
       };
       bySlot.set(slot, wake);
@@ -421,25 +422,39 @@ function buildScheduledWakeSummaries(events) {
     }
     if (event.type === 'notification-seen') wake.notificationsSeen += 1;
     if (['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type)) {
-      if (event.details?.attempted === true || event.type !== 'public-action-held') wake.publicActionsAttempted += 1;
-      if (publicVisible(event)) wake.publicActionsVisible += 1;
-      if (confirmed(event)) wake.publicActionsConfirmed += 1;
-      if (event.type === 'public-action-held' && !publicVisible(event)) wake.publicActionsHeld += 1;
-      if (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event)) {
-        wake.publicActionsPendingVerification += 1;
-      }
+      const details = event.details ?? {};
+      const actionId = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+      const actionKey = typeof actionId === 'string' && actionId.trim()
+        ? 'action:' + actionId.trim() : 'event:' + String(event.id ?? wake.publicActionEvidence.size);
+      const evidence = wake.publicActionEvidence.get(actionKey) ?? {
+        attempted: false, visible: false, confirmed: false, held: false
+      };
+      evidence.attempted ||= details.attempted === true || event.type !== 'public-action-held';
+      evidence.visible ||= publicVisible(event);
+      evidence.confirmed ||= confirmed(event);
+      evidence.held ||= event.type === 'public-action-held' && !publicVisible(event);
+      wake.publicActionEvidence.set(actionKey, evidence);
     }
     if (event.type === 'error-detected' || event.details?.error === true) wake.errors += 1;
   }
   return [...bySlot.values()]
     .sort((left, right) => Date.parse(left.wakeSlot) - Date.parse(right.wakeSlot))
-    .map(wake => ({
-      ...wake,
-      workerRunIds: [...wake.workerRunIds],
-      researchProfiles: [...wake.researchProfiles],
-      internalActionBudgets: [...wake.internalActionBudgets],
-      notificationReplyBudgets: [...wake.notificationReplyBudgets]
-    }));
+    .map(wake => {
+      const actionEvidence = [...wake.publicActionEvidence.values()];
+      const { publicActionEvidence, ...summary } = wake;
+      return {
+        ...summary,
+        publicActionsAttempted: actionEvidence.filter(item => item.attempted).length,
+        publicActionsVisible: actionEvidence.filter(item => item.visible).length,
+        publicActionsConfirmed: actionEvidence.filter(item => item.confirmed).length,
+        publicActionsHeld: actionEvidence.filter(item => item.held && !item.visible).length,
+        publicActionsPendingVerification: actionEvidence.filter(item => item.visible && !item.confirmed).length,
+        workerRunIds: [...wake.workerRunIds],
+        researchProfiles: [...wake.researchProfiles],
+        internalActionBudgets: [...wake.internalActionBudgets],
+        notificationReplyBudgets: [...wake.notificationReplyBudgets]
+      };
+    });
 }
 
 export const ERROR_CODE_CATALOGUE = Object.freeze({
