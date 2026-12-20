@@ -777,6 +777,53 @@ test('runtime wires due conversation returns through live thread reads and the N
 });
 
 
+test('scheduled-post job-specific QA lessons survive the shared creative-context merge', async () => {
+  const now = '2026-12-20T23:00:00.000Z';
+  const aiCalls = [];
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: 'The office kettle has appointed itself treasurer; tea bags now need expense approval.', usage: { neurons: 23 } };
+  } } }), { clock: { now: () => now } });
+
+  await runtime.writing.draftPost({
+    purpose: 'scheduled-post',
+    maxOutputTokens: 512,
+    compactPrompt: 'scheduled-post',
+    subject: 'An office kettle takes over the expense process',
+    context: 'Write one original post from this approved comic premise.',
+    sourceText: JSON.stringify({
+      ideaPremise: 'The office kettle has appointed itself treasurer.',
+      ideaSeed: 'Tea bags now need expense approval.',
+      jokeMechanism: 'absurd status inversion'
+    }),
+    sharedCreativeContext: {
+      writingFeedbackRules: ['SHARED_CONTEXT_LESSON: keep the observation grounded and fresh.'],
+      inspiration: [],
+      research: [],
+      cockneyVocabulary: [],
+      ideaPromptPool: [],
+      recentHistory: [],
+      successfulExamples: []
+    },
+    writingBrief: {
+      version: 'scheduled-post-feedback-merge-test',
+      kind: 'post',
+      instruction: 'Write one original post in Rusty voice.',
+      writingFeedbackRules: [
+        'JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view, not stock slang.',
+        'JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff.'
+      ],
+      rules: []
+    }
+  });
+
+  assert.equal(aiCalls.length, 1);
+  const prompt = aiCalls[0].input.messages.map(message => message.content).join('\\n');
+  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view/u);
+  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff/u);
+  assert.match(prompt, /SHARED_CONTEXT_LESSON: keep the observation grounded and fresh/u);
+});
+
 // End-to-end publishing proof: persist intent, submit once, then require public readback.
 test('real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation', async () => {
   const now = '2026-12-08T09:00:00.000Z';
