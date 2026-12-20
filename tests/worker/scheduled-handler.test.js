@@ -354,13 +354,13 @@ test('unexpected runtime startup failures are returned and logged with a stable 
   const result = await handler(tick(), {});
   assert.equal(result.heartbeatStatus, 'failed');
   assert.equal(result.errorCode, 'RST-UNK-001');
-  assert.equal(result.errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
+  assert.equal(result.errorDescription, 'Something went wrong, but the cause is not known yet.');
   assert.equal(errors.length, 1);
   assert.equal(errors[0].event, 'rusty-error-detected');
   assert.equal(errors[0].stage, 'runtime-start');
-  assert.equal(errors[0].errorCode, 'RST-RUN-001');
+  assert.equal(errors[0].errorCode, 'RST-UNK-001');
   assert.equal(errors[0].affectedTask, 'runtime-start');
-  assert.equal(errors[0].nextStep, 'Rusty will stop this step and try again at the next safe heartbeat.');
+  assert.equal(errors[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
   assert.equal(errors[0].resolutionStatus, 'open');
 });
 
@@ -387,7 +387,7 @@ test('unexpected heartbeat step failures are logged and stop the current wake sa
   assert.equal(result.stepBatch.stepCount, 1);
   assert.equal(errors.length, 1);
   assert.equal(errors[0].stage, 'heartbeat-step');
-  assert.equal(errors[0].errorDescription, "Rusty's scheduled work stopped because part of the Worker failed.");
+  assert.equal(errors[0].errorDescription, 'Something went wrong, but the cause is not known yet.');
 });
 
 test('a confirmed D1 daily read limit is reported as resource exhaustion, not a software fault', async () => {
@@ -737,8 +737,8 @@ test('unknown scheduled failures are not blindly retried or logged with arbitrar
   });
   const result = await handler(tick(), {});
   assert.equal(result.errorCode, 'RST-UNK-001');
-  assert.equal(logged[0].errorCode, 'RST-RUN-001');
-  assert.equal(logged[0].nextStep, 'Rusty will stop this step and try again at the next safe heartbeat.');
+  assert.equal(logged[0].errorCode, 'RST-UNK-001');
+  assert.equal(logged[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
   assert.equal(logged[0].sourceErrorCode, undefined);
   assert.equal(JSON.stringify(logged[0]).includes('token-do-not-log'), false);
 });
