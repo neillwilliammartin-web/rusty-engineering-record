@@ -1295,11 +1295,9 @@ export function formatHeartbeatReport(report) {
       const inboxPlatformError = item.platformError ? `; platform response: ${item.platformError}` : '';
       const inboxPlatformHint = item.platformHint ? `; platform hint: ${item.platformHint}` : '';
       const inboxSourceError = item.sourceErrorCode && item.sourceErrorCode !== item.errorCode
-        ? ` [${item.sourceErrorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]`
+        ? ` (${item.sourceErrorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''})`
         : item.errorStatus ? ` / HTTP ${item.errorStatus}` : '';
-      const inboxErrorCode = item.sourceErrorCode && item.sourceErrorCode !== item.errorCode
-        ? inboxSourceError + (item.errorCode ? ` [${item.errorCode}]` : '')
-        : item.errorCode ? ` [${item.errorCode}${inboxSourceError}]` : '';
+      const inboxErrorCode = item.errorCode ? ` [${item.errorCode}]${inboxSourceError}` : '';
       const homeError = item.homeActivityReadErrorCode
         ? `; /home error: ${item.homeActivityReadErrorCode}${item.homeActivityReadErrorStatus ? ' / HTTP ' + item.homeActivityReadErrorStatus : ''}${item.homeActivityReadErrorEndpoint ? ' at ' + item.homeActivityReadErrorEndpoint : ''}${item.homeActivityReadPlatformError ? ': ' + item.homeActivityReadPlatformError : ''}${item.homeActivityReadPlatformHint ? ' (hint: ' + item.homeActivityReadPlatformHint + ')' : ''}`
         : '';
