@@ -75,6 +75,24 @@ test('profile-only verified badges are not counted without exact public thread c
   assert.match(formatSummary(report), /profile-only verified \(not counted\)/u);
 });
 
+test('thread-window mismatches are not counted as profile-only verified badges', async () => {
+  const comment = { ...FIXTURE.recentComments[0], verification_status: 'verified' };
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [comment] });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({ success: true, comments: [] });
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.comments[0].verificationStatus, 'verified');
+  assert.equal(report.comments[0].verificationStatusSource, 'thread_window_mismatch');
+  assert.equal(report.comments[0].threadReadbackStatus, 'not_found_in_thread_window');
+  assert.equal(report.verificationSummary.profileOnlyVerified, 0);
+  assert.equal(report.verificationSummary.threadWindowMismatch, 1);
+  assert.equal(report.verificationSummary.unknown, 0);
+  assert.equal(report.coverage.complete, false);
+  assert.match(formatSummary(report), /1 thread-window mismatches/u);
+});
+ 
 test('comments endpoint HTTP 429 stops before any thread reads', async () => {
   const urls = [];
   const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
