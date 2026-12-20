@@ -735,7 +735,7 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
   const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
-  const diagnostics = candidates.discussionSourceDiagnostics;
+  const diagnostics = candidates.diagnostics;
 
   assert.equal(used, 4, 'the discovery lane must never exceed its four-request allowance');
   assert.deepEqual(calls, ['authenticated:new', 'authenticated:hot', 'authenticated:rising', 'public:hot']);
@@ -743,4 +743,51 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
   assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
   assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
   assert.equal(diagnostics.sources.find(source => source.source.startsWith('search:')).status, 'deferred');
+});
+
+
+test('discussion and community feeds fall back to public reads after authenticated 401 or 403 denials', async () => {
+  const authenticatedCalls = [];
+  const publicCalls = [];
+  const denied = Object.assign(new Error('Moltbook access denied'), {
+    code: 'FORBIDDEN', status: 403
+  });
+  const client = {
+    async getPosts(options) {
+      authenticatedCalls.push(options);
+      throw denied;
+    },
+    async getPublicPosts(options) {
+      publicCalls.push(options);
+      const community = options.submolt ?? 'global';
+      return { posts: [{
+        id: community + '-' + options.sort,
+        title: 'A coffee question worth discussing',
+        content: 'A practical coffee habit makes mornings easier. What small change made the biggest difference for you?',
+        author: { id: 'coffee-agent', name: 'CoffeeAgent' },
+        created_at: '2026-12-14T22:00:00.000Z',
+        upvotes: 3,
+        comment_count: 1
+      }] };
+    },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({
+    limit: 10, now: '2026-12-14T22:30:00.000Z'
+  });
+
+  assert.equal(authenticatedCalls.length, 4);
+  assert.equal(publicCalls.length, 4);
+  assert.deepEqual(publicCalls.slice(0, 3).map(call => call.sort), ['new', 'hot', 'rising']);
+  assert.ok(publicCalls[3].submolt);
+  assert.equal(candidates.length, 4);
+  assert.equal(candidates.filter(candidate => candidate.submolt).length, 1);
+  assert.ok(candidates.diagnostics.sources.every(source => source.status === 'available'));
+  assert.ok(candidates.diagnostics.sources.every(source =>
+    source.fallbackUsed === true && source.fallbackErrorCode === 'FORBIDDEN'
+  ));
 });
