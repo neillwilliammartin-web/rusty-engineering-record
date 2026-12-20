@@ -1045,6 +1045,18 @@ export function formatHeartbeatReport(report) {
         `Profile ${String(item.profile ?? '?').toUpperCase()} ${item.outcome ?? 'unknown'}`
       );
       lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s); ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen; ${wake.publicActionsAttempted ?? 0} public action(s) attempted, ${wake.publicActionsConfirmed ?? 0} confirmed, ${wake.publicActionsHeld ?? 0} held.`);
+      for (const budget of wake.internalActionBudgets ?? []) {
+        const shared = budget.sharedBudget;
+        if (shared) {
+          lines.push(`  Action budget: ${budget.actionKind ?? 'unknown'}; ${budget.reservationReason ?? 'no limit reason'}; combined ${shared.committed ?? 'unknown'}/${shared.limit ?? 'unknown'} (joined discussions ${shared.joinedDiscussionCommitted ?? 'unknown'}, other comments/replies ${shared.sharedLedgerCommitted ?? 'unknown'}).`);
+        } else {
+          lines.push(`  Action budget: ${budget.actionKind ?? 'unknown'}; ${budget.reservationReason ?? 'no limit reason'}; limiting bucket(s): ${(budget.limitingBuckets ?? []).join(', ') || 'not supplied'}.`);
+        }
+      }
+      for (const budget of wake.notificationReplyBudgets ?? []) {
+        const lane = budget.actionBudget;
+        lines.push(`  Notification-reply allowance: ${lane?.committed ?? 'unknown'}/${lane?.limit ?? 'unknown'} used; ${budget.reservationReason ?? 'no limit reason'}.`);
+      }
     }
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
