@@ -396,13 +396,14 @@ test('unavailable checkpoint creates RST-PUB-005 and marks the report partial', 
   assert.ok(report.errors.some(error => error.code === 'RST-PUB-005'));
 });
 
-test('report adds profile changes, retained daily totals and a precise coverage window', async () => {
+test('report retains daily totals and coverage window without a complete comparable snapshot', async () => {
   const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'restored',
     previousState: { checkedAt: '2026-12-17T23:45:00.000Z', profile: { name: 'rustybollocks', karma: 20 }, items: [] },
     fetchImpl: async () => response(FIXTURE) });
   assert.equal(report.coverage.windowStart, '2026-12-17T23:45:00.000Z');
   assert.equal(report.coverage.windowEnd, report.checkedAt);
-  assert.ok(report.profileChanges.some(change => change.field === 'karma'));
+  assert.equal(report.profileComparisonStatus, 'current_snapshot_partial');
+  assert.deepEqual(report.profileChanges, []);
   assert.equal(report.dailyTotals[0].posts, 1);
   assert.equal(report.dailyTotals[0].comments, 1);
   assert.equal(report.lastPublicActivity, '2026-12-18T00:12:00.000Z');
