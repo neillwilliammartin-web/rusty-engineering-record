@@ -1261,7 +1261,7 @@ test('notification daily action exhaustion is identified as Rusty internal budge
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.reason, 'resource-exhausted');
+  assert.equal(result.job.reason, 'notification-reply-daily-limit');
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
@@ -1269,10 +1269,9 @@ test('notification daily action exhaustion is identified as Rusty internal budge
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget, null,
+    'the notification-only limit must not carry a shared-budget snapshot');
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget, null);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
@@ -3970,7 +3969,7 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   }, h.ports);
 
   assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'resource-temporarily-held');
+  assert.equal(result.job.reason, 'parent-storage-contention');
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
   assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.status, 'temporarily-held');
@@ -3978,13 +3977,11 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'temporarily-held');
-  assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'available');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined,
+    'a shared parent hold must never be persisted as a notification-only hold');
 
-  // A later wake must recognise the persisted parent hold even though the
-  // notification-specific child bucket itself remains available.
+  // A later wake reads the same shared parent hold independently; it must not
+  // manufacture a notification-only hold while the notification bucket is available.
   h.clock.set('2026-12-19T20:20:00.000Z');
   const laterNotification = job('notification-during-persisted-parent-hold', 'notification-reply', 3,
     h.clock.now(), h.clock.now());
@@ -3999,8 +3996,7 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   assert.equal(laterNotification.state, 'queued');
   assert.equal(later.resourceBudgetDiagnostics, undefined,
     'a persisted notification hold is not the current action result when no notification job runs');
-  assert.equal(later.notificationReplyBudgetHold.limitingBuckets[0], 'commentReplyAttempts');
-  assert.equal(later.notificationReplyBudgetHold.sharedBudget.parentStatus, 'temporarily-held');
-  assert.equal(later.notificationReplyBudgetHold.resetAt, retryAt);
+  assert.equal(later.notificationReplyBudgetHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
   assert.equal(h.platform.writes.length, 0);
 });

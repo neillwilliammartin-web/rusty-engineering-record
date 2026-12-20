@@ -50,17 +50,17 @@ function normalizeDailyActivity(value, updatedAt) {
       Number.isFinite(Number(visibleValue)) ? Math.max(0, Math.floor(Number(visibleValue))) : null;
     const unverifiedValue = item.unverified;
     const unverified = unverifiedValue !== undefined && unverifiedValue !== null &&
-      Number.isFinite(Number(unverifiedValue)) ? Math.max(0, Math.floor(Number(unverifiedValue))) : 0;
+      Number.isFinite(Number(unverifiedValue)) ? Math.max(0, Math.floor(Number(unverifiedValue))) : null;
     const heldOrInvisibleValue = item.heldOrInvisible;
     const heldOrInvisible = heldOrInvisibleValue !== undefined && heldOrInvisibleValue !== null &&
-      Number.isFinite(Number(heldOrInvisibleValue)) ? Math.max(0, Math.floor(Number(heldOrInvisibleValue))) : 0;
+      Number.isFinite(Number(heldOrInvisibleValue)) ? Math.max(0, Math.floor(Number(heldOrInvisibleValue))) : null;
     return {
       used: wholeUsed,
       limit: wholeLimit,
       remaining,
       ...(publiclyVisible !== null ? { publiclyVisible } : {}),
-      unverified,
-      heldOrInvisible
+      ...(unverified !== null ? { unverified } : {}),
+      ...(heldOrInvisible !== null ? { heldOrInvisible } : {})
     };
   };
   const activity = {
@@ -344,10 +344,13 @@ function buildScheduledWakeSummaries(events) {
     .includes(event.details?.actionKind ?? event.details?.jobKind);
   const requiresPublicVerification = (event) => event.details?.actionKind === 'post' ||
     event.details?.jobKind === 'post' || isCommentAction(event);
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
-    ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
-    event.details?.visible === true || event.details?.confirmed === true ||
-    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
+  const publicVisible = (event) =>
+    ['public-action-confirmed', 'public-action-held'].includes(event.type) && (
+      event.details?.publicReadbackVisible === true ||
+      ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
+      event.details?.visible === true || event.details?.confirmed === true ||
+      event.details?.resolution === 'visible' || event.type === 'public-action-confirmed'
+    );
   const verificationConfirmed = (event) =>
     event.details?.publicVerificationStatus === 'verified';
   const confirmed = (event) => publicVisible(event) &&
@@ -415,13 +418,17 @@ function buildScheduledWakeSummaries(events) {
   }
   return [...bySlot.values()]
     .sort((left, right) => Date.parse(left.wakeSlot) - Date.parse(right.wakeSlot))
-    .map(wake => ({
-      ...wake,
-      workerRunIds: [...wake.workerRunIds],
-      researchProfiles: [...wake.researchProfiles],
-      internalActionBudgets: [...wake.internalActionBudgets],
-      notificationReplyBudgets: [...wake.notificationReplyBudgets]
-    }));
+    .map(wake => {
+      const { publicActionsPendingVerification, ...summary } = wake;
+      return {
+        ...summary,
+        ...(publicActionsPendingVerification > 0 ? { publicActionsPendingVerification } : {}),
+        workerRunIds: [...wake.workerRunIds],
+        researchProfiles: [...wake.researchProfiles],
+        internalActionBudgets: [...wake.internalActionBudgets],
+        notificationReplyBudgets: [...wake.notificationReplyBudgets]
+      };
+    });
 }
 
 export const ERROR_CODE_CATALOGUE = Object.freeze({
@@ -623,10 +630,13 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
-    ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
-    event.details?.visible === true || event.details?.confirmed === true ||
-    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
+  const publicVisible = (event) =>
+    ['public-action-confirmed', 'public-action-held'].includes(event.type) && (
+      event.details?.publicReadbackVisible === true ||
+      ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
+      event.details?.visible === true || event.details?.confirmed === true ||
+      event.details?.resolution === 'visible' || event.type === 'public-action-confirmed'
+    );
   const attempted = (event) => event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
   const actionKind = (kind) => (event) => event.details?.actionKind === kind ||
@@ -931,11 +941,14 @@ export function buildHeartbeatReport({
             !Array.isArray(event.details?.followPlanning ?? summary.followPlanning)
             ? event.details?.followPlanning ?? summary.followPlanning : null,
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0,
-          requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets ?? null),
-          discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics ?? null),
-          discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources ?? []),
-          feedScanDetails: Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans)
-            ? structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).slice(0, 20)) : []
+          ...((event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets) != null
+            ? { requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets) } : {}),
+          ...((event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics) != null
+            ? { discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics) } : {}),
+          ...((event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources) != null
+            ? { discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources) } : {}),
+          ...(Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails)
+            ? { feedScanDetails: structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails).slice(0, 20)) } : {})
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
@@ -1027,7 +1040,7 @@ export function buildHeartbeatReport({
       })),
     resourceUsage: resourceSnapshot,
     dailyActivity: activitySnapshot,
-    dailyCommentCapacity,
+    ...(dailyCommentCapacity && dailyCommentCapacity.status !== 'NOT EXHAUSTED' ? { dailyCommentCapacity } : {}),
     profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
     proof
   };

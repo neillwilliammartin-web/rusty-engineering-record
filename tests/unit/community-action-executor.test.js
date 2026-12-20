@@ -556,7 +556,7 @@ test('reused uncertain action stays held when public readback finds it visible b
   assert.equal(budget.buckets.ordinary_comment.used, 1,
     'reconciled public visibility settles the allowance without changing the pending verification state');
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 53);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
 });
 
 

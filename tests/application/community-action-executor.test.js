@@ -257,8 +257,8 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(submitCalls, 0);
   assert.equal(readbackCalls, 1);
-  assert.equal(uncertainCalls, 1);
-  assert.equal(settleCalls, 0);
+  assert.equal(uncertainCalls, 0, 'public visibility settles capacity usage while verification remains pending');
+  assert.equal(settleCalls, 1);
   assert.equal(outcomes.length, 1);
   assert.equal(updatedJobs.at(-1).state, 'held');
 });

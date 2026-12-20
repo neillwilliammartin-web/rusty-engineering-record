@@ -582,11 +582,11 @@ test('heartbeat report clearly counts exhausted daily post and community-comment
   });
 
   assert.deepEqual(report.dailyActivity, {
-    originalPosts: { used: 5, limit: 5, remaining: 0, unverified: 0, heldOrInvisible: 0 },
-    communityComments: { used: 30, limit: 45, remaining: 15, unverified: 0, heldOrInvisible: 0 },
-    joinedDiscussionComments: { used: 12, limit: 45, remaining: 33, unverified: 0, heldOrInvisible: 0 },
-    notificationReplies: { used: 3, limit: 15, remaining: 12, unverified: 0, heldOrInvisible: 0 },
-    combinedCommentReplies: { used: 45, limit: 45, remaining: 0, unverified: 0, heldOrInvisible: 0 },
+    originalPosts: { used: 5, limit: 5, remaining: 0 },
+    communityComments: { used: 30, limit: 45, remaining: 15 },
+    joinedDiscussionComments: { used: 12, limit: 45, remaining: 33 },
+    notificationReplies: { used: 3, limit: 15, remaining: 12 },
+    combinedCommentReplies: { used: 45, limit: 45, remaining: 0 },
     resetAt: '2026-12-13T00:00:00.000Z'
   });
   assert.match(report.plainEnglish, /used all 5 original post slots for today/i);
