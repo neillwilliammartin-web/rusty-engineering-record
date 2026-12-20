@@ -155,6 +155,76 @@ function sumNotificationDiagnosticDetail(events, key) {
   }, 0);
 }
 
+function buildSocialPulse(events) {
+  const inboxChecks = events.filter(event => event.type === 'notification-inbox-checked');
+  const inboxUnavailable = events.some(event => event.type === 'notification-inbox-unavailable');
+  const incomplete = inboxChecks.some(event =>
+    event.details?.available === false ||
+    event.details?.notificationPagesRemaining === true ||
+    event.details?.postsRemainingInPage === true ||
+    event.details?.commentPagesRemaining === true ||
+    event.details?.paginationCursorUnavailable === true
+  );
+  const status = inboxUnavailable ? 'unavailable'
+    : inboxChecks.length === 0 ? 'not-checked'
+      : incomplete ? 'partial' : 'checked';
+  const confirmedReplies = new Set(events
+    .filter(event => event.type === 'notification-reply-confirmed')
+    .map(event => event.details?.notificationId)
+    .filter(value => typeof value === 'string'));
+  const replyAttempts = new Map();
+  for (const event of events) {
+    if (!['public-action-attempted', 'public-action-held'].includes(event.type) ||
+        event.details?.actionKind !== 'notification-reply' ||
+        typeof event.details?.notificationId !== 'string') continue;
+    replyAttempts.set(event.details.notificationId,
+      event.type === 'public-action-held' ? 'Reply held; public visibility was not confirmed.'
+        : 'Reply attempted; public visibility was not confirmed.');
+  }
+  const socialEvents = events
+    .filter(event => ['notification-seen', 'notification-retired'].includes(event.type))
+    .map(event => {
+      const details = event.details ?? {};
+      const notificationId = typeof details.notificationId === 'string' ? details.notificationId : null;
+      const retired = event.type === 'notification-retired';
+      const category = typeof details.category === 'string' ? details.category : null;
+      const type = retired && category === 'follow' ? 'new follower'
+        : retired && category === 'reaction' ? 'reaction'
+          : typeof details.eventType === 'string' ? details.eventType
+            : category ?? 'comment/reply';
+      const replyStatus = retired ? 'No reply was needed.'
+        : notificationId && confirmedReplies.has(notificationId) ? 'Reply confirmed visible on Moltbook.'
+          : notificationId && replyAttempts.has(notificationId) ? replyAttempts.get(notificationId)
+            : 'No confirmed reply recorded in this heartbeat.';
+      return {
+        eventId: event.id,
+        at: event.at,
+        type,
+        category,
+        notificationId,
+        authorName: typeof details.authorName === 'string' ? details.authorName : null,
+        content: typeof details.content === 'string' ? details.content : null,
+        receivedAt: typeof details.receivedAt === 'string' ? details.receivedAt : event.at,
+        postId: typeof details.postId === 'string' ? details.postId : null,
+        commentId: typeof details.commentId === 'string' ? details.commentId : null,
+        parentCommentId: typeof details.parentCommentId === 'string' ? details.parentCommentId : null,
+        replyStatus,
+        evidence: 'saved public Moltbook notification'
+      };
+    });
+  return {
+    status,
+    inboxChecks: inboxChecks.length,
+    events: socialEvents,
+    unavailable: [
+      'Who upvoted Rusty’s posts or comments: voter identities are not supplied by the current public readback.',
+      'A complete named follower list: the current public readback does not provide one.',
+      'Follower and upvote count changes: this heartbeat has no paired independent public-watchdog snapshot.'
+    ],
+    relationshipNote: 'Repeat relationships are only reported when multiple direct, identity-backed interactions have been observed.'
+  };
+}
+
 function buildScheduledWakeSummaries(events) {
   const bySlot = new Map();
   const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
@@ -655,8 +725,10 @@ export function buildHeartbeatReport({
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
+  const socialPulse = buildSocialPulse(normalizedEvents);
   const report = {
     heartbeatId: heartbeatId.trim(),
+    socialPulse,
     startedAt: start,
     updatedAt: updated,
     finishedAt: finish,
@@ -758,6 +830,31 @@ export function formatHeartbeatReport(report) {
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
+  lines.push('', 'SOCIAL PULSE');
+  const socialPulse = report.socialPulse ?? { status: 'not-checked', events: [], unavailable: [] };
+  const socialStatus = socialPulse.status === 'checked' ? 'inbox checked'
+    : socialPulse.status === 'partial' ? 'inbox partly checked'
+      : socialPulse.status === 'unavailable' ? 'inbox unavailable'
+        : 'no inbox check recorded';
+  lines.push(`- Status: ${socialStatus}.`);
+  const socialEvents = Array.isArray(socialPulse.events) ? socialPulse.events : [];
+  if (socialEvents.length) {
+    for (const item of socialEvents) {
+      const sender = item.authorName ? '@' + item.authorName : 'account not identified by the source';
+      lines.push(`- ${item.receivedAt ?? item.at}: ${item.type} from ${sender}.`);
+      lines.push(`  Message: ${item.content ?? 'The source did not supply message text.'}`);
+      if (item.postId || item.commentId) {
+        lines.push(`  Public thread: post ${item.postId ?? 'not supplied'}; comment ${item.commentId ?? 'not supplied'}.`);
+      }
+      lines.push(`  Reply: ${item.replyStatus}.`);
+    }
+  } else if (socialPulse.status === 'checked') {
+    lines.push('- No new public social notifications were recorded in this heartbeat.');
+  } else {
+    lines.push('- No verified social activity can be reported from this heartbeat.');
+  }
+  for (const item of socialPulse.unavailable ?? []) lines.push(`- Not available: ${item}`);
+  if (socialPulse.relationshipNote) lines.push(`- Relationship history: ${socialPulse.relationshipNote}`);
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
