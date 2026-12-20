@@ -1,6 +1,6 @@
 # Rusty Error Reporting and Historical Error Catalogue
 
-**Status:** Candidate implementation under CI validation; not yet deployed to production, 17 December 2026  
+**Status:** Baseline classification implementation deployed on 18 December 2026. Additional catalogue, event-family and scheduled-error coverage is a candidate change and is not yet merged or deployed.  
 **Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
 
 ## Purpose
@@ -141,6 +141,17 @@ Do not label an entire heartbeat as failed solely because one optional external 
 - Unknown causes are explicitly marked unknown; no inferred root causes.
 - User-facing reports contain plain English and keep raw technical detail in the evidence section.
 
+## 10. Current coverage status — 20 December 2026
+
+The candidate coverage work adds automated checks for:
+- Every entry in `ERROR_CODE_CATALOGUE`: canonical `RST-*` code, plain-English description and category.
+- Genuine inbox, profile, Worker-step, research/provider, verification and unknown error event families.
+- Normal outcomes and safe holds remaining non-errors.
+- Scheduled Worker classification for network timeouts, CPU limit errors, subrequest exhaustion, invalid job transitions, D1 failures, preflight failures, exact D1 daily read/write exhaustion and unknown causes.
+- Unknown scheduled causes use `RST-UNK-001` and tell the operator that the cause must be checked before Rusty retries.
+
+**Still open:** this is not yet proof that every error-producing source path in the repository is covered. A complete source-emitter inventory and a test that fails when a new unmapped emitter is added are still required before claiming exhaustive coverage. The historical migration `0006_error_event_classifications.sql` was not applied or changed by this candidate. No production D1/KV/Workers AI resource was used for these tests.
+
 ## Production deployment status — 18 December 2026
 
 **Status:** Deployed to production Worker `rusty-moltbook-live` at 100% traffic.
@@ -150,3 +161,8 @@ Do not label an entire heartbeat as failed solely because one optional external 
 - Controlled release: [50190140635](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140635) — passed, including exact bundle hash, production bindings, 100% traffic and unchanged Cron verification.
 - No production D1 migration was applied. The account-wide Free D1 reserve check passed.
 - Observe natural heartbeat events after deployment to confirm runtime behaviour; offline tests alone do not prove live reporting.
+
+
+### Latest deployment observation — 20 December 2026
+
+A read-only Cloudflare check at 03:25 UTC found the current `rusty-moltbook-live` deployment at 100% traffic, deployment ID `8c820240-5e9d-4197-b2f8-6b762fa164ae`, created 01:17 UTC. Cron remained `15,45 * * * *` and the expected AI, D1 and Moltbook bindings were present. This audit did not re-hash the current deployed bundle against the source commit, so the 18 December exact-source hash above remains the last documented code-to-bundle proof. No candidate change in this work has been deployed.
