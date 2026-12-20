@@ -5,21 +5,25 @@ import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-c
 function fakeD1() {
   const rows = new Map();
   const calls = [];
+  let sharedCommitted = 0;
   const committed = (dayUtc, bucket) => [...rows.values()]
     .filter(row => row.day_utc === dayUtc && row.bucket === bucket && ['pending', 'uncertain', 'settled'].includes(row.status))
     .reduce((total, row) => total + row.amount, 0);
   return {
     rows,
     calls,
+    setSharedCommitted(value) { sharedCommitted = value; },
     prepare(sql) {
       return { bind(...values) {
         calls.push({ sql, values });
         return {
           async first() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
+            if (sql.includes('FROM rusty_usage_reservations')) return { committed: sharedCommitted };
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
-              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey] = values;
-              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit) return null;
+              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
+              const sharedWouldOverflow = sharedBucket === 'ordinary_comment' && sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
+              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit || sharedWouldOverflow) return null;
               const row = { idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType, amount: 1, status: 'pending', created_at: createdAt, updated_at: updatedAt, settled_at: null };
               rows.set(key, row);
               return row;
@@ -82,16 +86,33 @@ test('D1 adapter reserves capacity with one conditional INSERT statement', async
   assert.match(insert.sql, /RETURNING \*/u);
 });
 
-test('D1 adapter allows up to 45 joined discussion reservations', async () => {
+test('D1 adapter allows up to 55 joined discussion reservations', async () => {
   const repository = createD1CommunityActionBudgetRepository(fakeD1());
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 55; i++) {
     const result = await repository.reserveCommunityAction({ idempotencyKey: 'joined-' + i, actionType: 'thread-participation', now });
     assert.equal(result.ok, true);
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'joined-overflow', actionType: 'thread-participation', now });
   assert.equal(blocked.ok, false);
-  assert.equal(blocked.limit, 45);
+  assert.equal(blocked.limit, 55);
 });
+
+
+test('D1 adapter enforces 55 across 15 notification replies and 40 joined comments', async () => {
+  const db = fakeD1();
+  db.setSharedCommitted(15);
+  const repository = createD1CommunityActionBudgetRepository(db);
+  for (let i = 0; i < 40; i++) {
+    const reserved = await repository.reserveCommunityAction({ idempotencyKey: 'mixed-' + i, actionType: 'thread-participation', now });
+    assert.equal(reserved.ok, true);
+  }
+  const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'mixed-overflow', actionType: 'thread-participation', now });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 55);
+  assert.equal(blocked.committed, 55);
+  assert.equal(blocked.remaining, 0);
+});
+
 
 test('D1 adapter preserves pending and uncertain charges and only releases on confirmed absence', async () => {
   const repository = createD1CommunityActionBudgetRepository(fakeD1());
