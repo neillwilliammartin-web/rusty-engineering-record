@@ -1987,3 +1987,42 @@ test('publicly visible but verification-pending comments consume capacity withou
   assert.equal(report.outcome, 'NOT VERIFIED');
   assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
 });
+
+test('heartbeat evidence reports notification cursor and pending-work continuity explicitly', () => {
+  const events = [createHeartbeatEvent({
+    id: 'notification-continuity-evidence',
+    heartbeatId: 'notification-continuity-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'worker-step-finished',
+    description: 'Notification page scan completed with durable continuation state.',
+    details: {
+      notificationContinuity: {
+        pendingWorkCount: 4,
+        postsRemainingInPage: true,
+        pageCursorPersisted: false,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: true,
+        durableBacklogAvailable: true,
+        inboxReadFailed: true,
+        inboxReadDeferredForBudget: false,
+        postScanBlocked: true,
+        postScanDeferredForBudget: false
+      }
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'notification-continuity-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: {}
+  });
+
+  assert.equal(report.proof.notificationContinuity.length, 1);
+  assert.equal(report.proof.notificationContinuity[0].pendingWorkCount, 4);
+  assert.equal(report.proof.notificationContinuity[0].pageCursorPersisted, false);
+  assert.match(formatHeartbeatReport(report), /Inbox checkpoint: 4 pending item\(s\).*page cursor persisted: no.*cursor advanced: no/u);
+});
