@@ -239,6 +239,7 @@ function buildSocialPulse(events) {
   const inboxUnavailable = events.some(event => event.type === 'notification-inbox-unavailable');
   const incomplete = inboxChecks.some(event =>
     event.details?.available === false ||
+    event.details?.notificationInboxReadFailed === true ||
     event.details?.notificationPagesRemaining === true ||
     event.details?.postsRemainingInPage === true ||
     event.details?.commentPagesRemaining === true ||
@@ -909,6 +910,13 @@ export function buildHeartbeatReport({
         postsRemainingInPage: event.details?.postsRemainingInPage === true,
         commentsChecked: event.details?.commentsChecked ?? 0,
         homeActivityCommentsReported: event.details?.homeActivityCommentsReported ?? 0,
+        homeActivityReadStatus: event.details?.homeActivityReadStatus ?? 'not-recorded',
+        homeActivityPostsAvailable: event.details?.homeActivityPostsAvailable ?? null,
+        notificationInboxReadFailed: event.details?.notificationInboxReadFailed === true,
+        notificationInboxErrorCode: event.details?.errorCode ?? null,
+        notificationInboxErrorStatus: event.details?.errorStatus ?? null,
+        notificationInboxFailureCategory: event.details?.failureCategory ?? null,
+        notificationInboxErrorEndpoint: event.details?.errorEndpoint ?? null,
         commentsRecoveredFromHomeActivity: event.details?.commentsRecoveredFromHomeActivity ?? 0,
         homeActivityPostDiagnostics: structuredClone(event.details?.homeActivityPostDiagnostics ?? []),
         pendingNotificationRecordsLoaded: event.details?.pendingNotificationRecordsLoaded ?? 0,
@@ -926,6 +934,22 @@ export function buildHeartbeatReport({
         alreadyHandled: event.details?.alreadyHandled ?? 0,
         pendingWork: event.details?.pendingWork ?? 0,
         warnings: event.details?.warnings ?? 0
+      })),
+    notificationInboxDiagnostics: normalizedEvents
+      .filter(event => event.type === 'notification-inbox-checked')
+      .slice(-3)
+      .map(event => ({
+        at: event.at,
+        available: event.details?.available === true,
+        inboxReadFailed: event.details?.notificationInboxReadFailed === true,
+        errorCode: event.details?.errorCode ?? null,
+        errorStatus: event.details?.errorStatus ?? null,
+        failureCategory: event.details?.failureCategory ?? null,
+        errorEndpoint: event.details?.errorEndpoint ?? null,
+        homeActivityReadStatus: event.details?.homeActivityReadStatus ?? 'not-recorded',
+        homeActivityPostsAvailable: Number.isSafeInteger(event.details?.homeActivityPostsAvailable)
+          ? event.details.homeActivityPostsAvailable : null,
+        pageCursorAdvanced: event.details?.notificationPageCursorAdvanced === true
       })),
     researchProfiles: researchProfileEvents
       .map((event) => {
@@ -1205,6 +1229,14 @@ export function formatHeartbeatReport(report) {
   lines.push(...(notificationWarnings.length
     ? notificationWarnings.map(item => `- ${item.description}`)
     : ['- No notification-check warnings recorded.']));
+  const inboxDiagnostics = Array.isArray(report.proof?.notificationInboxDiagnostics)
+    ? report.proof.notificationInboxDiagnostics : [];
+  if (inboxDiagnostics.length) {
+    lines.push('', 'NOTIFICATION ROUTE DIAGNOSTICS');
+    for (const item of inboxDiagnostics) {
+      lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.errorCode ? ` [${item.errorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]` : ''}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}; /home activity ${item.homeActivityReadStatus}${item.homeActivityPostsAvailable !== null ? ` (${item.homeActivityPostsAvailable} posts)` : ''}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
+    }
+  }
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
