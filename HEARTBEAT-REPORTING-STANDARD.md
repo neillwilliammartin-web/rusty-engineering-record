@@ -30,6 +30,17 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 1. **Heartbeat snapshot** — time, profile, live version, result, completion and public confirmation.
 2. **Rusty out in the wild** — comments, original post, discovery, notifications, replies, votes/follows and post timing.
+
+   **Social Pulse subsection (inside this existing section; not a new top-level section):**
+   - Show each current-heartbeat public notification with its timestamp, sender name, stable account ID when supplied, message text, exact post/comment/thread IDs and reply status. A reply is confirmed only by the existing public readback event.
+   - Show follow and reaction notifications as Moltbook-reported events. If no stable account ID is supplied, show the display name but do not claim a verified identity.
+   - Count repeat interactions only when the same stable public account ID appears more than once in the heartbeat. Repeated display names without IDs are labelled unverified, not treated as the same person.
+   - Show the number of saved pending notifications. Older pending message text is not expanded in this phase; do not describe a pending item as answered without public confirmation.
+   - Show the count and raw type names for unclassified notifications, and state that they were held. Never guess that an unknown type means a follow, upvote or reaction.
+   - The existing `rusty-worker-step-batch-finished` Observability event carries a bounded, redacted summary of up to five recent interactions for on-demand reporting without a production D1 query. The saved heartbeat report retains the current-heartbeat notification details.
+   - Named voter identities and a complete named follower list are unavailable from the current public sources. Follower and vote-score changes may be reported only as aggregate deltas between two successful public snapshots; missing counters or baselines are **NOT AVAILABLE**, not zero.
+   - No new production D1/KV reads or writes, event rows, Workers AI calls, public actions, private messages, third-party credentials or paid services are added.
+
 3. **Verification and challenge learning** — challenges encountered, pass/fail, green badge, failed types, causes and saved solutions.
 4. **Research, ideas and self-improvement** — research, Rusty's ideas for improving himself, owner suggestions and research used in writing.
 5. **What's powering the personality?** — RSS, comedy stock material, Cockney material, current events, proof of use and relevance.
