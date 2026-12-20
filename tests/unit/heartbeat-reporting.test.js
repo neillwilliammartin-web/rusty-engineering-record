@@ -1831,3 +1831,94 @@ test('an unrelated held public action still fails even when the daily comment al
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.outcome, 'FAIL');
 });
+
+test('heartbeat proof keeps the notification sublimit separate from the combined discussion ceiling', () => {
+  const events = [createHeartbeatEvent({
+    id: 'budget-step-proof',
+    heartbeatId: 'budget-proof-hb',
+    at: '2026-12-20T20:47:00.000Z',
+    type: 'worker-step-finished',
+    description: 'The discussion step reached the combined comment ceiling.',
+    details: {
+      wakeSlot: '2026-12-20T20:45:00.000Z',
+      workerRunId: 'worker-budget-proof',
+      status: 'deferred',
+      reason: 'shared-comment-reply-daily-limit',
+      internalActionBudget: {
+        actionKind: 'thread-participation',
+        reservationBucket: 'joinedDiscussionComments',
+        reservationReason: 'shared-comment-reply-daily-limit',
+        limitingBuckets: ['commentReplyAttempts'],
+        sharedBudget: {
+          committed: 55, sharedLedgerCommitted: 15,
+          joinedDiscussionCommitted: 40, limit: 55, remaining: 0
+        }
+      },
+      notificationReplyBudget: {
+        actionKind: 'notification-reply',
+        reservationBucket: 'notificationReplies',
+        reservationReason: 'notification-reply-daily-limit',
+        actionBudget: { committed: 15, limit: 15, remaining: 0 }
+      }
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'budget-proof-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity()
+  });
+  const wake = report.scheduledWakes[0];
+  assert.equal(wake.internalActionBudgets[0].actionKind, 'thread-participation');
+  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 55);
+  assert.equal(wake.notificationReplyBudgets[0].actionBudget.committed, 15);
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /combined 55\/55/u);
+  assert.match(formatted, /Notification-reply allowance: 15\/15 used/u);
+});
+
+test('heartbeat proof records Profile B request lanes and deferred source details', () => {
+  const events = [createHeartbeatEvent({
+    id: 'profile-b-request-proof',
+    heartbeatId: 'profile-b-proof-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'research-profile-completed',
+    description: 'Profile B research completed with one deferred RSS feed.',
+    details: {
+      workProfile: 'b',
+      status: 'completed',
+      summary: {
+        requestBudgets: {
+          optionalResearch: { name: 'research-optional', limit: 4, used: 4, remaining: 0 },
+          discussionDiscovery: { name: 'research-discovery', limit: 4, used: 4, remaining: 0 },
+          freshThreadReads: { name: 'research-thread-reads', limit: 3, used: 3, remaining: 0 }
+        },
+        discussionSourceDiagnostics: {
+          sources: [{ source: 'posts:hot', status: 'available', itemCount: 8, fallbackUsed: true, fallbackErrorCode: 'HTTP_ERROR' }]
+        },
+        feedScans: [{ feedId: 'openai-news', status: 'deferred', itemCount: 0, errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }]
+      }
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'profile-b-proof-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed',
+    events,
+    pendingWork: [],
+    problems: []
+  });
+  const profile = report.proof.researchProfiles[0];
+  assert.equal(profile.requestBudgets.discussionDiscovery.used, 4);
+  assert.equal(profile.requestBudgets.freshThreadReads.limit, 3);
+  assert.equal(profile.discussionSourceDiagnostics.sources[0].fallbackUsed, true);
+  assert.equal(profile.feedScanDetails[0].feedId, 'openai-news');
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /discussion discovery 4\/4; fresh thread reads 3\/3/u);
+  assert.match(formatted, /openai-news: deferred/u);
+});
