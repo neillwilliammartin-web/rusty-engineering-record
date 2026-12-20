@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildHeartbeatReport,
   createHeartbeatEvent,
+  formatHeartbeatReport,
   ERROR_CODE_CATALOGUE,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
@@ -44,19 +45,19 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.equal(report.counts.initialCommentsFirstPassFailures, null);
   assert.equal(report.counts.initialCommentsRepairedAccepted, null);
   assert.equal(report.counts.initialCommentsFirstPassAcceptancePercent, null);
-  assert.match(report.plainEnglish, /initial comments first pass accepted: not available/i);
+  assert.match(formatHeartbeatReport(report), /initial comments first pass accepted: not available/i);
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
     agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
     initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: null, initialCommentsFirstPassFailures: null, initialCommentsRepairedAccepted: null, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {}, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
   }]);
-  assert.match(report.plainEnglish, /Rusty completed research Profile A/);
-  assert.match(report.plainEnglish, /not finished yet/i);
-  assert.match(report.plainEnglish, /Two comments are still waiting/);
-  assert.match(report.plainEnglish, /AI neurons: used 120; left 880/);
-  assert.match(report.plainEnglish, /post-1/);
-  assert.match(report.plainEnglish, /Latest public post: 2026-12-08T21:05:00.000Z \(ID public-post-1\)/);
-  assert.match(report.plainEnglish, /Latest public comment: 2026-12-08T21:20:00.000Z \(ID public-comment-2\)/);
+  assert.match(formatHeartbeatReport(report), /Rusty completed research Profile A/);
+  assert.match(formatHeartbeatReport(report), /not finished yet/i);
+  assert.match(formatHeartbeatReport(report), /Two comments are still waiting/);
+  assert.match(formatHeartbeatReport(report), /AI neurons: used 120; left 880/);
+  assert.match(formatHeartbeatReport(report), /post-1/);
+  assert.match(formatHeartbeatReport(report), /Latest public post: 2026-12-08T21:05:00.000Z \(ID public-post-1\)/);
+  assert.match(formatHeartbeatReport(report), /Latest public comment: 2026-12-08T21:20:00.000Z \(ID public-comment-2\)/);
 });
 
 test('report refuses to call in-progress work completed and records no evidence as unknown', () => {
@@ -263,8 +264,8 @@ test('heartbeat report exposes unread inbox backlog, durable continuation and re
   assert.equal(report.proof.notificationInbox[0].pendingNotificationRecordsLoaded, 4);
   assert.equal(report.proof.notificationInbox[0].draftingPausedByBacklog, true);
   assert.equal(report.proof.notificationInbox[0].homeActivityPostDiagnostics[0].commentPageCursorAvailable, true);
-  assert.match(report.plainEnglish, /unread notifications reported: 50/);
-  assert.match(report.plainEnglish, /notification posts checked: 1/);
+  assert.match(formatHeartbeatReport(report), /unread notifications reported: 50/);
+  assert.match(formatHeartbeatReport(report), /notification posts checked: 1/);
 });
 
 
@@ -313,10 +314,10 @@ test('heartbeat report distinguishes no-reply retirement from reply acknowledgem
   assert.deepEqual(report.counts.notificationsRetiredByCategory, { reaction: 1, follow: 1 });
   assert.equal(report.counts.unclassifiedNotificationsHeld, 1);
   assert.equal(report.counts.notificationRetirementFailures, 0);
-  assert.match(report.plainEnglish, /Notifications safely retired without a reply: 2/i);
-  assert.match(report.plainEnglish, /Reactions — no reply needed: 1/i);
-  assert.match(report.plainEnglish, /New followers — no reply needed: 1/i);
-  assert.match(report.plainEnglish, /Notifications held because their type was not recognised: 1/i);
+  assert.match(formatHeartbeatReport(report), /Notifications safely retired without a reply: 2/i);
+  assert.match(formatHeartbeatReport(report), /Reactions — no reply needed: 1/i);
+  assert.match(formatHeartbeatReport(report), /New followers — no reply needed: 1/i);
+  assert.match(formatHeartbeatReport(report), /Notifications held because their type was not recognised: 1/i);
 });
 
 test('logical heartbeat report separates each scheduled wake and its profile activity', () => {
@@ -379,10 +380,10 @@ test('logical heartbeat report separates each scheduled wake and its profile act
   assert.equal(report.scheduledWakes[1].wakeSlot, '2026-12-12T14:15:00.000Z');
   assert.deepEqual(report.scheduledWakes[1].researchProfiles, [{ profile: 'a', outcome: 'completed' }]);
   assert.equal(report.scheduledWakes[1].publicActionsHeld, 1);
-  assert.match(report.plainEnglish, /2026-12-12T13:45:00.000Z: 1 worker step/);
-  assert.match(report.plainEnglish, /Profile B completed/);
-  assert.match(report.plainEnglish, /2026-12-12T14:15:00.000Z: 1 worker step/);
-  assert.match(report.plainEnglish, /Profile A completed/);
+  assert.match(formatHeartbeatReport(report), /2026-12-12T13:45:00.000Z: 1 worker step/);
+  assert.match(formatHeartbeatReport(report), /Profile B completed/);
+  assert.match(formatHeartbeatReport(report), /2026-12-12T14:15:00.000Z: 1 worker step/);
+  assert.match(formatHeartbeatReport(report), /Profile A completed/);
 });
 
 
@@ -436,7 +437,7 @@ test('allowance-exhausted heartbeat report is a short, clear UTC resource lock n
     resetAt: '2026-12-13T00:00:00.000Z'
   });
   assert.equal(report.statusText, 'Rusty has run out of a Cloudflare Free daily resource allowance. It resets at 00:00 UTC.');
-  assert.equal(report.plainEnglish, [
+  assert.equal(formatHeartbeatReport(report), [
     "RUSTY'S HEARTBEAT REPORT",
     'Result: FAIL',
     'Rusty has run out of his Cloudflare Workers AI free daily allowance.',
@@ -469,15 +470,15 @@ test('heartbeat report clearly counts exhausted daily post and community-comment
     combinedCommentReplies: { used: 45, limit: 45, remaining: 0 },
     resetAt: '2026-12-13T00:00:00.000Z'
   });
-  assert.match(report.plainEnglish, /used all 5 original post slots for today/i);
-  assert.match(report.plainEnglish, /Original post slots: 5\/5 used/);
-  assert.match(report.plainEnglish, /Ordinary community comments: 30\/45 used/);
-  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/45 used/);
-  assert.match(report.plainEnglish, /Notification replies: 3\/15 used/);
-  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 45\/45 used/);
-  assert.match(report.plainEnglish, /shared daily ceiling of 45 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
-  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
-  assert.match(report.plainEnglish, /not a Cloudflare outage/i);
+  assert.match(formatHeartbeatReport(report), /used all 5 original post slots for today/i);
+  assert.match(formatHeartbeatReport(report), /Original post slots: 5\/5 used/);
+  assert.match(formatHeartbeatReport(report), /Ordinary community comments: 30\/45 used/);
+  assert.match(formatHeartbeatReport(report), /Joined-discussion comments: 12\/45 used/);
+  assert.match(formatHeartbeatReport(report), /Notification replies: 3\/15 used/);
+  assert.match(formatHeartbeatReport(report), /Shared comment\/reply allowance: 45\/45 used/);
+  assert.match(formatHeartbeatReport(report), /shared daily ceiling of 45 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
+  assert.match(formatHeartbeatReport(report), /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+  assert.match(formatHeartbeatReport(report), /not a Cloudflare outage/i);
 });
 
 
@@ -530,10 +531,10 @@ test('heartbeat report names the ordinary community-comment cap when post slots 
     }
   });
 
-  assert.match(report.plainEnglish, /used all 30 ordinary community-comment slots for today/i);
-  assert.match(report.plainEnglish, /Original post slots: 2\/5 used/);
-  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/30 used/);
-  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+  assert.match(formatHeartbeatReport(report), /used all 30 ordinary community-comment slots for today/i);
+  assert.match(formatHeartbeatReport(report), /Original post slots: 2\/5 used/);
+  assert.match(formatHeartbeatReport(report), /Joined-discussion comments: 12\/30 used/);
+  assert.match(formatHeartbeatReport(report), /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
 });
 
 
@@ -691,9 +692,9 @@ test('plain-English report lists genuine errors with stable codes separately fro
   });
   assert.equal(report.errorDetails.length, 1);
   assert.equal(report.errorDetails[0].errorCode, 'RST-NET-001');
-  assert.match(report.plainEnglish, /GENUINE ERRORS[\s\S]*RST-NET-001: Rusty could not connect to Moltbook/);
-  assert.match(report.plainEnglish, /NOTES AND ITEMS NEEDING ATTENTION[\s\S]*safely held/);
-  assert.doesNotMatch(report.plainEnglish, /RST-PUB-001/);
+  assert.match(formatHeartbeatReport(report), /GENUINE ERRORS[\s\S]*RST-NET-001: Rusty could not connect to Moltbook/);
+  assert.match(formatHeartbeatReport(report), /NOTES AND ITEMS NEEDING ATTENTION[\s\S]*safely held/);
+  assert.doesNotMatch(formatHeartbeatReport(report), /RST-PUB-001/);
 });
 
 
@@ -807,10 +808,10 @@ test('heartbeat report preserves first-pass discussion failure reasons and QA ca
     personality: 2,
     'wit-edge': 1
   });
-  assert.match(report.plainEnglish, /Initial discussion draft failure reasons: editorial-quality-rejected 2, comment-self-check-failed 1/u);
-  assert.match(report.plainEnglish, /Initial discussion QA checks failed: reader-value 2, specificity 1, personality 2, wit-edge 1/u);
-  assert.match(report.plainEnglish, /initial comment draft failure reasons: editorial-quality-rejected 2, comment-self-check-failed 1/u);
-  assert.doesNotMatch(report.plainEnglish, /\[object Object\]/u);
+  assert.match(formatHeartbeatReport(report), /Initial discussion draft failure reasons: editorial-quality-rejected 2, comment-self-check-failed 1/u);
+  assert.match(formatHeartbeatReport(report), /Initial discussion QA checks failed: reader-value 2, specificity 1, personality 2, wit-edge 1/u);
+  assert.match(formatHeartbeatReport(report), /initial comment draft failure reasons: editorial-quality-rejected 2, comment-self-check-failed 1/u);
+  assert.doesNotMatch(formatHeartbeatReport(report), /\[object Object\]/u);
 });
 
 test('completed-with-holds reports FAIL even if the held-job event was omitted', () => {
@@ -1375,6 +1376,7 @@ test('Social Pulse reports public notification text, sender, thread and confirme
           category: 'reply-to-rusty-post',
           eventType: 'comment',
           authorName: 'MatesRates',
+          authorId: 'agent-matesrates',
           content: 'That is a cracking point, Rusty.',
           receivedAt: '2026-12-20T03:14:00.000Z',
           postId: 'post-social',
@@ -1399,10 +1401,10 @@ test('Social Pulse reports public notification text, sender, thread and confirme
   assert.equal(report.socialPulse.notifications[0].postId, 'post-social');
   assert.equal(report.socialPulse.notifications[0].replyStatus, 'publicly-confirmed');
   assert.equal(report.socialPulse.twoWayInteractions.length, 1);
-  assert.match(report.plainEnglish, /SOCIAL PULSE/u);
-  assert.match(report.plainEnglish, /MatesRates/u);
-  assert.match(report.plainEnglish, /That is a cracking point, Rusty/u);
-  assert.match(report.plainEnglish, /publicly confirmed/u);
+  assert.match(formatHeartbeatReport(report), /SOCIAL PULSE/u);
+  assert.match(formatHeartbeatReport(report), /MatesRates/u);
+  assert.match(formatHeartbeatReport(report), /That is a cracking point, Rusty/u);
+  assert.match(formatHeartbeatReport(report), /publicly confirmed/u);
 });
 
 test('unclassified public notification events are reported as held, not as followers or replies', () => {
@@ -1436,7 +1438,7 @@ test('unclassified public notification events are reported as held, not as follo
   assert.equal(report.socialPulse.notifications[0].category, 'unclassified');
   assert.equal(report.socialPulse.notifications[0].replyStatus, 'held-unclassified');
   assert.equal(report.socialPulse.twoWayInteractions.length, 0);
-  assert.match(report.plainEnglish, /Held because the notification type is not recognised/u);
+  assert.match(formatHeartbeatReport(report), /Held because the notification type is not recognised/u);
 });
 
 test('every error catalogue entry has a stable code, plain-English description and category', () => {
@@ -1468,4 +1470,39 @@ test('every error catalogue entry has a stable code, plain-English description a
   });
   assert.equal(unknown.details.errorCode, 'RST-UNK-001');
   assert.equal(unknown.details.errorCategory, 'unknown');
+});
+
+
+test('repeat interactions require a stable account ID, not just a matching display name', () => {
+  const heartbeatId = 'hb-social-repeat';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-20T03:15:00.000Z',
+    updatedAt: '2026-12-20T03:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      {
+        id: 'notification-seen-repeat-one', heartbeatId, at: '2026-12-20T03:15:10.000Z',
+        type: 'notification-seen', description: 'Public comment recorded.',
+        details: { notificationId: 'comment-repeat-one', authorName: 'SameName', authorId: 'agent-stable-1', content: 'First comment.' }
+      },
+      {
+        id: 'notification-seen-repeat-two', heartbeatId, at: '2026-12-20T03:15:20.000Z',
+        type: 'notification-seen', description: 'Public comment recorded.',
+        details: { notificationId: 'comment-repeat-two', authorName: 'SameName', authorId: 'agent-stable-1', content: 'Second comment.' }
+      },
+      {
+        id: 'notification-seen-display-only', heartbeatId, at: '2026-12-20T03:15:30.000Z',
+        type: 'notification-seen', description: 'Public comment recorded.',
+        details: { notificationId: 'comment-display-only', authorName: 'SameName', content: 'Another account with the same display name.' }
+      }
+    ]
+  });
+  assert.equal(report.socialPulse.repeatedSenders.length, 1);
+  assert.equal(report.socialPulse.repeatedSenders[0].authorId, 'agent-stable-1');
+  assert.equal(report.socialPulse.repeatedSenders[0].notifications, 2);
+  assert.equal(report.socialPulse.repeatedDisplayNames.length, 1);
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /Repeated sender in this heartbeat or saved pending inbox/u);
+  assert.match(formatted, /not counted as a verified repeat relationship/u);
 });
