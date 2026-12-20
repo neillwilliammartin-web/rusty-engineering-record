@@ -1053,7 +1053,8 @@ test('a visible comment with an unresolved challenge is visible but not verified
       at: '2026-12-17T19:16:00.000Z', type: 'public-action-held',
       description: 'The comment is publicly visible, but its verification badge is not confirmed; it remains held.',
       details: {
-        actionKind: 'thread-participation', attempted: true, confirmed: true, visible: false,
+        actionKind: 'thread-participation', actionId: 'thread-comment-1',
+        attempted: true, confirmed: true, visible: false,
         publicReadbackVisible: true, publicReadbackStatus: 'visible-unverified',
         resolution: 'visible', verificationRequired: true,
         verificationStatus: 'quarantined', publicVerificationStatus: 'pending',
@@ -1067,6 +1068,10 @@ test('a visible comment with an unresolved challenge is visible but not verified
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 1);
+  assert.equal(report.heldPublicActions.length, 0, 'visible comments must not be reported as invisible held work');
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.equal(report.visibleButUnverifiedActions[0].actionId, 'thread-comment-1');
+  assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED/u);
   assert.match(formatHeartbeatReport(report), /comments verified: 0/u);
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
