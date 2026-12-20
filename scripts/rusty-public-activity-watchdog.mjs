@@ -473,6 +473,45 @@ function compareProfile(previous, current) {
   }
   return changes;
 }
+
+function numericCounter(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+export function compareEngagement(previousItems, currentItems) {
+  const previousById = new Map((Array.isArray(previousItems) ? previousItems : [])
+    .filter(item => item && typeof item.id === 'string' && item.id)
+    .map(item => [item.type + ':' + item.id, item]));
+  const changes = [];
+  let comparableCounters = 0;
+  const metrics = ['upvotes', 'downvotes', 'score', 'commentCount'];
+  for (const current of Array.isArray(currentItems) ? currentItems : []) {
+    if (!current || typeof current.id !== 'string' || !current.id) continue;
+    const previous = previousById.get(current.type + ':' + current.id);
+    if (!previous) continue;
+    for (const metric of metrics) {
+      const before = numericCounter(previous.metadata?.[metric]);
+      const after = numericCounter(current.metadata?.[metric]);
+      if (before === null || after === null) continue;
+      comparableCounters += 1;
+      if (before !== after) {
+        changes.push({
+          type: current.type,
+          id: current.id,
+          author: current.author ?? null,
+          title: current.title ?? null,
+          metric,
+          previous: before,
+          current: after,
+          delta: after - before
+        });
+      }
+    }
+  }
+  return { changes, comparableCounters };
+}
 function summarizeDailyActivity(items) {
   const days = new Map();
   for (const item of items) {
@@ -609,11 +648,34 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action'
   })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
-  const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
+  const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
+  const profileChanges = resolvedHistoryStatus === 'restored'
+    ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
+  const engagementComparison = resolvedHistoryStatus === 'restored'
+    ? compareEngagement(previousState.items ?? [], [...extracted.posts, ...extracted.comments])
+    : { changes: [], comparableCounters: 0 };
+  const previousFollowers = numericCounter(previousState.profile?.followers);
+  const currentFollowers = numericCounter(extracted.profile.followers);
+  const followerComparisonAvailable = resolvedHistoryStatus === 'restored' &&
+    previousFollowers !== null && currentFollowers !== null;
+  const socialPulse = {
+    historyStatus: resolvedHistoryStatus,
+    followerCount: followerComparisonAvailable
+      ? { status: 'compared', previous: previousFollowers, current: currentFollowers, delta: currentFollowers - previousFollowers }
+      : { status: resolvedHistoryStatus === 'restored' ? 'unavailable' : 'no-baseline',
+        previous: previousFollowers, current: currentFollowers, delta: null },
+    engagementStatus: resolvedHistoryStatus !== 'restored' ? 'no-baseline'
+      : engagementComparison.comparableCounters === 0 ? 'counters-unavailable'
+        : engagementComparison.changes.length ? 'changes-observed' : 'no-change-observed',
+    comparableCounters: engagementComparison.comparableCounters,
+    engagementChanges: engagementComparison.changes,
+    voterIdentities: { status: 'unavailable', reason: 'Public post and comment readbacks expose aggregate counters, not the identities of voters.' },
+    followerIdentities: { status: 'unavailable', reason: 'The verified public profile exposes a follower count, not a complete follower identity list.' },
+    repeatRelationships: { status: 'not-inferred', reason: 'Aggregate counters cannot prove repeat interactions or two-way relationships.' }
+  };
   const dailyTotals = summarizeDailyActivity(merged.items);
   const lastPublicActivity = merged.items.map(item => item.createdAt).filter(Boolean).sort().at(-1) ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
-  const resolvedHistoryStatus = historyStatus ?? ((previousState.items?.length ?? 0) > 0 ? 'restored' : 'first-run');
   if (resolvedHistoryStatus === 'unavailable') errors.push({ ...WATCHDOG_ERRORS.CHECKPOINT_UNAVAILABLE, detail: 'A previous scheduled run exists, but its observation checkpoint could not be restored. Current public activity is still refreshed; first-seen history before this run is incomplete.' });
   if (missingIds) errors.push({ ...WATCHDOG_ERRORS.MISSING_CONTENT_ID, detail: missingIds + ' public item(s) had no stable ID and cannot be safely matched to history.' });
   if (!extracted.coverage.postsFieldExposed || !commentsFieldExposed) {
@@ -659,7 +721,18 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     postReadbacks: postResult.postReadbacks,
     verificationSummary,
     postVerificationSummary,
-    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
+    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges,
+    socialPulse,
+    requestCounts: {
+      profileGets: 1,
+      commentsGets: commentsEndpoint ? 1 : 0,
+      postDetailGets: postResult.postReadbacks.filter(item => item.status === 'checked').length,
+      exactThreadGets: threadResult.threadReadbacks.filter(item => item.status === 'checked').length,
+      totalPublicGets: 1 + (commentsEndpoint ? 1 : 0) +
+        postResult.postReadbacks.filter(item => item.status === 'checked').length +
+        threadResult.threadReadbacks.filter(item => item.status === 'checked').length
+    },
+    dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: {
       ...extracted.coverage,
@@ -741,6 +814,39 @@ export function formatSummary(report) {
     for (const change of report.profileChanges) lines.push('- ' + change.field + ': ' + JSON.stringify(change.previous) + ' → ' + JSON.stringify(change.current));
     lines.push('');
   }
+  lines.push('## Social Pulse');
+  const socialPulse = report.socialPulse ?? {};
+  const followers = socialPulse.followerCount ?? {};
+  if (followers.status === 'compared') {
+    const sign = followers.delta > 0 ? '+' : '';
+    lines.push('- Follower count: ' + followers.previous + ' → ' + followers.current + ' (' + sign + followers.delta + '). Names of new followers are not exposed.');
+  } else if (followers.status === 'no-baseline') {
+    lines.push('- Follower count change: unavailable because there is no previous successful snapshot.');
+  } else {
+    lines.push('- Follower count change: unavailable because a comparable count was not supplied by both successful snapshots.');
+  }
+  const engagementChanges = Array.isArray(socialPulse.engagementChanges) ? socialPulse.engagementChanges : [];
+  if (engagementChanges.length) {
+    for (const change of engagementChanges) {
+      const sign = change.delta > 0 ? '+' : '';
+      lines.push('- ' + change.type + ' ' + change.id + ': ' + change.metric + ' ' + change.previous + ' → ' + change.current + ' (' + sign + change.delta + ').');
+    }
+  } else if (socialPulse.engagementStatus === 'no-change-observed') {
+    lines.push('- No aggregate vote or comment-count changes were observed in the comparable items.');
+  } else if (socialPulse.engagementStatus === 'no-baseline') {
+    lines.push('- Aggregate engagement changes: unavailable until two successful snapshots exist.');
+  } else {
+    lines.push('- Aggregate engagement changes: unavailable because comparable counters were not exposed for the same items.');
+  }
+  lines.push('- Voter identities: not exposed; vote totals are aggregate only.');
+  lines.push('- Follower identities: no complete public follower list is exposed.');
+  lines.push('- Repeat interactions and two-way relationships: not inferred from aggregate counters.');
+  if (report.requestCounts) {
+    lines.push('**Public GET count:** ' + report.requestCounts.totalPublicGets + ' total (' +
+      report.requestCounts.profileGets + ' profile, ' + report.requestCounts.commentsGets + ' agent-comments, ' +
+      report.requestCounts.postDetailGets + ' exact post-detail, ' + report.requestCounts.exactThreadGets + ' exact-thread).');
+  }
+  lines.push('');
   if (report.dailyTotals?.length) {
     lines.push('## Daily totals (retained observed items only)');
     for (const day of report.dailyTotals) lines.push('- ' + day.date + ': ' + day.posts + ' posts, ' + day.comments + ' comments; last: ' + (day.lastActivityAt ?? 'unknown'));
@@ -756,7 +862,10 @@ export function formatSummary(report) {
     '- Posts come from the public profile; comments come from the dedicated public agent-comments endpoint. Both cover recent public windows, not the full archive.',
     '- A comment missing from one thread window is not proof it was never published. Its verification status remains unknown unless a public endpoint explicitly exposes it.',
     '- Private inbox, unpublished drafts, model reasoning, internal hold reasons and AI usage are not visible.',
-    '- Public GETs only: profile, agent comments, and up to ' + MAX_THREAD_READBACKS_PER_RUN + ' exact thread reads. No public writes, votes, follows or verification actions. Stop on HTTP 429; do not retry.');
+    '- Public GETs only: one profile read, one agent-comments read, up to ' + MAX_POST_READBACKS_PER_RUN +
+      ' exact post-detail reads and up to ' + MAX_THREAD_READBACKS_PER_RUN +
+      ' exact thread reads (maximum ' + (2 + MAX_POST_READBACKS_PER_RUN + MAX_THREAD_READBACKS_PER_RUN) +
+      ' GETs in a fully populated run). No public writes, votes, follows or verification actions. Stop on HTTP 429; do not retry.');
   return lines.join('\n');
 }
 
