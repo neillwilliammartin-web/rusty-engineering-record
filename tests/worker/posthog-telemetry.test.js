@@ -25,6 +25,7 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(event.distinct_id, 'rusty-moltbook-agent');
   assert.equal(event.timestamp, '2026-12-20T17:45:00.000Z');
   assert.equal(event.properties.status, 'completed-with-holds');
+  assert.equal(event.properties.operation_mode, 'online');
   assert.equal(event.properties.public_writes, 2);
   assert.equal(event.properties.ordinary_comments_sent, 2);
   assert.equal(event.properties.research_comments_queued, 3);
@@ -34,6 +35,13 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(event.properties.profile_b_attempted, true);
   assert.equal(JSON.stringify(event).includes('PRIVATE'), false);
   assert.equal(JSON.stringify(event).includes('body'), false);
+});
+
+test('unknown operation mode stays unknown instead of being reported as online', () => {
+  const event = buildPostHogHeartbeatEvent({
+    result: { heartbeatStatus: 'failed', operationMode: 'indeterminate' }
+  });
+  assert.equal(event.properties.operation_mode, 'unknown');
 });
 
 test('reporter does not make a request without the PostHog project secret', async () => {
@@ -56,7 +64,7 @@ test('reporter sends one event to the EU capture endpoint and never retries', as
   assert.equal(await reporter({
     env: { POSTHOG_PROJECT_API_KEY: 'test-project-token' },
     scheduledTime: Date.parse('2026-12-20T17:45:00.000Z'),
-    result: { heartbeatStatus: 'completed', stepBatch: { stepCount: 1, publicWrites: 0 }, steps: [] }
+    result: { heartbeatStatus: 'completed', operationMode: 'online', stepBatch: { stepCount: 1, publicWrites: 0 }, steps: [] }
   }), true);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url, 'https://eu.i.posthog.com/capture/');
