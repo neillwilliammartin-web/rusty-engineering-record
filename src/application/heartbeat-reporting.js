@@ -872,6 +872,13 @@ export function buildHeartbeatReport({
         retryAttempts: Number.isSafeInteger(event.details?.retryAttempts) && event.details.retryAttempts >= 0
           ? event.details.retryAttempts : null
       })),
+    notificationContinuity: normalizedEvents
+      .filter(event => event.details?.notificationContinuity && typeof event.details.notificationContinuity === 'object')
+      .map(event => ({
+        at: event.at,
+        wakeSlot: event.details?.wakeSlot ?? null,
+        ...structuredClone(event.details.notificationContinuity)
+      })),
     notificationInbox: normalizedEvents
       .filter((event) => event.type === 'notification-inbox-checked')
       .map((event) => ({
@@ -1091,6 +1098,13 @@ export function formatHeartbeatReport(report) {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
   lines.push('', 'DEFERRED WORK');
+  const notificationContinuity = report.proof?.notificationContinuity?.at(-1);
+  if (notificationContinuity) {
+    const yesNo = value => value === true ? 'yes' : value === false ? 'no' : 'not recorded';
+    lines.push(`- Inbox checkpoint: ${notificationContinuity.pendingWorkCount ?? 'unknown'} pending item(s); current page remains open: ${yesNo(notificationContinuity.postsRemainingInPage)}; page cursor persisted: ${yesNo(notificationContinuity.pageCursorPersisted)}; cursor advanced: ${yesNo(notificationContinuity.pageCursorAdvanced)}; more pages: ${yesNo(notificationContinuity.pageCursorHasMore)}; durable backlog: ${yesNo(notificationContinuity.durableBacklogAvailable)}; inbox read failed: ${yesNo(notificationContinuity.inboxReadFailed)}.`);
+  } else {
+    lines.push('- Inbox cursor and pending-work checkpoint: NOT VERIFIED from this heartbeat evidence.');
+  }
   const deferredWork = Array.isArray(report.deferredWork) ? report.deferredWork : [];
   lines.push(...(deferredWork.length
     ? deferredWork.map(item => `- ${item.description ?? 'Work was deferred.'} (reason code: ${item.reason ?? 'unspecified'})${item.jobId ? ` (job ${item.jobId})` : ''}`)
