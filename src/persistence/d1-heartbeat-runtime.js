@@ -31,7 +31,7 @@ function safeStepBudgetDiagnostic(value) {
         ? { sharedLedgerCommitted: number(snapshot.sharedLedgerCommitted) } : {}),
       ...(number(snapshot.joinedDiscussionCommitted) !== null
         ? { joinedDiscussionCommitted: number(snapshot.joinedDiscussionCommitted) } : {}),
-      ...(typeof snapshot.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(snapshot.dayUtc)
+      ...(typeof snapshot.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(snapshot.dayUtc)
         ? { dayUtc: snapshot.dayUtc } : {})
     };
   };
