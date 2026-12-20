@@ -402,7 +402,7 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
   assert.match(report.plainEnglish, /new follower from @NewAgent/u);
   assert.match(report.plainEnglish, /voter identities are not supplied/u);
   assert.match(report.plainEnglish, /Repeat interactions from the same verified account.*@MatesRates \[account ID agent-matesrates\] \(2\)/u);
-  assert.match(report.plainEnglish, /cross-heartbeat relationship history is not yet available/u);
+  assert.match(report.plainEnglish, /Cross-heartbeat relationship history is not yet available/u);
 });
 
 test('Social Pulse marks incomplete inbox coverage and does not invent missing identities or text', () => {
