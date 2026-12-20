@@ -121,7 +121,7 @@ SELECT
       THEN 'runtime'
     WHEN json_extract(payload_json,'$.type')='worker-step-finished'
       THEN 'provider'
-    ELSE 'network'
+    ELSE 'unknown'
   END,
   CASE
     WHEN json_extract(payload_json,'$.details.failureCategory') IN ('geo_blocked','forbidden')
