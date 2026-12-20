@@ -26,6 +26,18 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
+
+function isNotificationOnlyBudgetDiagnostics(diagnostics) {
+  if (diagnostics?.actionKind !== 'notification-reply' || diagnostics.sharedBudget) return false;
+  const buckets = Array.isArray(diagnostics.limitingBuckets) ? diagnostics.limitingBuckets : [];
+  return buckets.length > 0 && buckets.every(bucket => bucket === 'notificationReplies');
+}
+
+function hasSharedCommentReplyBudgetEvidence(diagnostics) {
+  return Boolean(diagnostics?.sharedBudget) ||
+    (Array.isArray(diagnostics?.limitingBuckets) && diagnostics.limitingBuckets.includes('commentReplyAttempts'));
+}
+
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
 
 export function postDraftQaRules(feedback) {
@@ -1294,7 +1306,7 @@ export async function runHeartbeat(input, ports) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
-      if (input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+      if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
         input.resourceBudgetDiagnostics = null;
       }
       return;
@@ -1322,7 +1334,7 @@ export async function runHeartbeat(input, ports) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
-      if (input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+      if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
         input.resourceBudgetDiagnostics = null;
       }
       return;
@@ -1366,7 +1378,9 @@ export async function runHeartbeat(input, ports) {
       sharedBudget: null,
       resetAt
     };
-    input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
+    if (!hasSharedCommentReplyBudgetEvidence(input.resourceBudgetDiagnostics)) {
+      input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
+    }
   };
 
   const selectRunnableJob = () => {
@@ -1414,10 +1428,11 @@ export async function runHeartbeat(input, ports) {
     // its diagnostics to an unrelated thread-participation or ordinary-comment
     // step; those actions perform their own fresh combined-budget check.
     if (selected && selected.kind !== 'notification-reply' &&
-        input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+        isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
       input.resourceBudgetDiagnostics = null;
     }
-    if (selected?.kind === 'notification-reply' && input.notificationReplyBudgetDiagnostics) {
+    if (selected?.kind === 'notification-reply' && input.notificationReplyBudgetDiagnostics &&
+        !hasSharedCommentReplyBudgetEvidence(input.resourceBudgetDiagnostics)) {
       input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
     }
     return selected;
