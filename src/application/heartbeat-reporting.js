@@ -604,7 +604,7 @@ export function buildHeartbeatReport({
       actorName,
       actorId,
       content: safeContent?.slice(0, 1000) ?? null,
-      contentTruncated: details.contentTruncated === true || (safeContent?.length ?? 0) > 1000,
+      contentTruncated: details.contentTruncated === true || (rawContent?.length ?? 0) > 1000,
       postId: details.postId ?? null,
       commentId: details.commentId ?? null,
       parentCommentId: details.parentCommentId ?? null,
@@ -657,19 +657,28 @@ export function buildHeartbeatReport({
       socialActorCounts.set(item.actorId, current);
     } else if (item.actorName) {
       const key = item.actorName.toLocaleLowerCase('en-GB');
-      displayNameCounts.set(key, (displayNameCounts.get(key) ?? 0) + 1);
+      const current = displayNameCounts.get(key) ?? { actor: item.actorName, interactions: 0 };
+      current.interactions += 1;
+      displayNameCounts.set(key, current);
     }
   }
   const inboxChecks = normalizedEvents.filter(event => event.type === 'notification-inbox-checked');
   const inboxReadFailed = inboxChecks.some(event => event.details?.notificationInboxReadFailed === true);
   const inboxDeferred = inboxChecks.some(event => event.details?.notificationInboxReadDeferredForBudget === true);
+  const inboxPaginationIncomplete = inboxChecks.some(event =>
+    event.details?.notificationPagesRemaining === true ||
+    event.details?.postsRemainingInPage === true ||
+    event.details?.paginationCursorUnavailable === true);
   const socialPulse = {
-    status: inboxReadFailed ? 'partial' : inboxDeferred ? 'deferred' : inboxChecks.length ? 'checked' : 'not-recorded',
+    status: inboxReadFailed || inboxPaginationIncomplete ? 'partial' : inboxDeferred ? 'deferred' : inboxChecks.length ? 'checked' : 'not-recorded',
+    inboxReadFailed,
+    inboxDeferred,
+    inboxPaginationIncomplete,
     interactions: socialInteractions,
     repeatActorsThisHeartbeat: [...socialActorCounts.values()].filter(item => item.interactions > 1),
-    repeatedDisplayNamesUnverified: [...displayNameCounts.entries()]
-      .filter(([, interactions]) => interactions > 1)
-      .map(([actor, interactions]) => ({ actor, interactions, identityVerified: false })),
+    repeatedDisplayNamesUnverified: [...displayNameCounts.values()]
+      .filter(item => item.interactions > 1)
+      .map(item => ({ ...item, identityVerified: false })),
     newFollowers: socialInteractions.filter(item => item.kind === 'follow' && item.actorName)
       .map(item => ({
         actorName: item.actorName, actorId: item.actorId,
@@ -878,8 +887,11 @@ export function formatHeartbeatReport(report) {
   lines.push('', '  SOCIAL PULSE — WHO ENGAGED WITH RUSTY');
   const socialPulse = report.proof?.socialPulse;
   const socialInteractions = Array.isArray(socialPulse?.interactions) ? socialPulse.interactions : [];
-  if (socialPulse?.status === 'partial') lines.push('  - Inbox coverage is partial: the live inbox read failed. Saved pending items are shown where available.');
-  else if (socialPulse?.status === 'deferred') lines.push('  - Inbox read was deferred because the protected request allowance was unavailable; saved pending items are shown where available.');
+  if (socialPulse?.status === 'partial') {
+    if (socialPulse.inboxReadFailed) lines.push('  - Inbox coverage is partial: the live inbox read failed. Saved pending items are shown where available.');
+    else if (socialPulse.inboxPaginationIncomplete) lines.push('  - Inbox coverage is partial: Moltbook pagination or a source page was incomplete. The cursor is not treated as fully caught up.');
+    else lines.push('  - Inbox coverage is partial; saved pending items are shown where available.');
+  } else if (socialPulse?.status === 'deferred') lines.push('  - Inbox read was deferred because the protected request allowance was unavailable; saved pending items are shown where available.');
   else if (socialPulse?.status === 'not-recorded') lines.push('  - No inbox check was recorded for this heartbeat.');
   if (socialInteractions.length) {
     for (const item of socialInteractions) {
