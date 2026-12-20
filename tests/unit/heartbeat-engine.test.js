@@ -1261,7 +1261,7 @@ test('notification daily action exhaustion is identified as Rusty internal budge
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.reason, 'resource-exhausted');
+  assert.equal(result.job.reason, 'notification-reply-daily-limit');
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
