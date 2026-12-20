@@ -347,9 +347,32 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         reason: 'shared-comment-reply-daily-limit',
         nextAttemptAt: nextMidnight(observedAt)
       });
+      const resourceBudgetDiagnostics = {
+        scope: 'rusty-internal-daily-action-budget',
+        resourceClass: 'application-policy',
+        actionKind: 'thread-participation',
+        reservationBucket: 'joinedDiscussionComments',
+        parentBucket: 'commentReplyAttempts',
+        reservationReason: 'shared-comment-reply-daily-limit',
+        limitingBuckets: ['commentReplyAttempts'],
+        attributionStatus: 'identified',
+        actionBudget: null,
+        sharedBudget: {
+          status: 'exhausted',
+          committed: sharedBudget.committed,
+          sharedLedgerCommitted: sharedBudget.sharedCommitted,
+          joinedDiscussionCommitted: sharedBudget.joinedCommitted,
+          dailyLimit: sharedBudget.limit,
+          workingLimit: sharedBudget.limit,
+          remaining: sharedBudget.remaining,
+          dayUtc: observedAt.slice(0, 10)
+        },
+        resetAt: deferred.nextAttemptAt
+      };
       await saveJob(deferred, storage, jobs);
       return { status: 'deferred', job: deferred, reason: deferred.reason,
-        nextAttemptAt: deferred.nextAttemptAt, publicWrites: 0, ordinaryCommentsSent: 0 };
+        nextAttemptAt: deferred.nextAttemptAt, resourceBudgetDiagnostics,
+        publicWrites: 0, ordinaryCommentsSent: 0 };
     }
   }
 
