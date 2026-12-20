@@ -4009,13 +4009,14 @@ test('parent comment-reply temporary hold stays separate from the notification-o
     jobs: [laterNotification],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.notEqual(later.job?.kind, 'notification-reply');
-  assert.equal(laterNotification.state, 'queued');
-  assert.equal(later.resourceBudgetDiagnostics, undefined,
-    'a persisted notification hold is not the current action result when no notification job runs');
-  assert.equal(later.notificationReplyBudgetHold.limitingBuckets[0], 'commentReplyAttempts');
-  assert.equal(later.notificationReplyBudgetHold.sharedBudget.parentStatus, 'temporarily-held');
-  assert.equal(later.notificationReplyBudgetHold.resetAt, retryAt);
+  assert.equal(later.job?.kind, 'notification-reply');
+  assert.equal(later.job?.state, 'deferred');
+  assert.equal(later.job?.reason, 'resource-temporarily-held');
+  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(later.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(later.notificationReplyBudgetHold, undefined,
+    'the shared parent hold must not be relabelled as a notification-only sublimit hold');
   assert.equal(h.platform.writes.length, 0);
 });
 
