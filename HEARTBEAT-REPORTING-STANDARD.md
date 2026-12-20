@@ -30,6 +30,17 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 1. **Heartbeat snapshot** — time, profile, live version, result, completion and public confirmation.
 2. **Rusty out in the wild** — comments, original post, discovery, notifications, replies, votes/follows and post timing.
+
+   **Social Pulse subsection (inside this existing section; not a new top-level section):**
+   - Show each current-heartbeat public notification with its timestamp, sender name, stable account ID when supplied, message text, exact post/comment/thread IDs and reply status. A reply is confirmed only by the existing public readback event.
+   - Show follow and reaction notifications as Moltbook-reported events. If no stable account ID is supplied, show the display name but do not claim a verified identity.
+   - Count repeat interactions only when the same stable public account ID appears more than once in the heartbeat. Repeated display names without IDs are labelled unverified, not treated as the same person.
+   - Show the number of saved pending notifications. Older pending message text is not expanded in this phase; do not describe a pending item as answered without public confirmation.
+   - Show the count and raw type names for unclassified notifications, and state that they were held. Never guess that an unknown type means a follow, upvote or reaction.
+   - The existing `rusty-worker-step-batch-finished` Observability event carries a bounded, redacted summary of up to five recent interactions for on-demand reporting without a production D1 query. Each retained interaction includes its stable event ID and notification ID so repeated step-batch summaries can be deduplicated before cross-heartbeat counts; actor grouping uses stable actor IDs only. The saved heartbeat report retains the current-heartbeat notification details.
+   - Named voter identities and a complete named follower list are unavailable from the current public sources. Follower and vote-score changes may be reported only as aggregate deltas between two successful public snapshots; missing counters or baselines are **NOT AVAILABLE**, not zero.
+   - No new production D1/KV reads or writes, event rows, Workers AI calls, public actions, private messages, third-party credentials or paid services are added.
+
 3. **Verification and challenge learning** — challenges encountered, pass/fail, green badge, failed types, causes and saved solutions.
 4. **Research, ideas and self-improvement** — research, Rusty's ideas for improving himself, owner suggestions and research used in writing.
 5. **What's powering the personality?** — RSS, comedy stock material, Cockney material, current events, proof of use and relevance.
@@ -135,3 +146,18 @@ The owner explicitly approved the 23:15 UTC chat report presentation and request
 ### Do not change the approved design
 
 Do not invent a new layout, rename sections, remove sections, reorder sections, or drift back into technical prose. For every future heartbeat, copy the presentation style and structure of the canonical 23:15 report; change only the heartbeat's actual data, evidence, status and repair notes.
+
+## Cross-heartbeat reporting — no-production-D1 read path (20 December 2026)
+
+This addendum supersedes the earlier D1 retrieval instructions **for operator-facing heartbeat and cross-heartbeat reporting**. It does not change the Worker’s normal runtime persistence.
+
+- Use Cloudflare Workers Observability as the default on-demand source for scheduled heartbeat summaries, research-profile summaries and safe error events. Query the `cloudflare-workers` dataset with the exact Rusty service filter, event filter and a narrow explicit UTC time range.
+- Prefer the structured `rusty-worker-step-batch-finished`, `rusty-research-profile-finished` and `rusty-error-detected` events. Join records by `heartbeatId` and retain the Worker version, event timestamp and query window as evidence.
+- Do not run unrestricted account-wide scans. Record the query window, result limit and rows/bytes scanned. If a query is unexpectedly broad or telemetry is unavailable, stop and report **NOT AVAILABLE**; do not widen the scan repeatedly.
+- Build the relationship view from bounded `recentInteractions` / `socialPulse` event summaries. Group only on stable public actor IDs. Display names without IDs are labels only and must be marked **IDENTITY UNVERIFIED**. Include the omitted-interaction count and actual Observability time window.
+- Use the independent public watchdog's successful GitHub Actions checkpoint for aggregate follower and post/comment engagement deltas. The checkpoint has a 30-day retention boundary. Compare only complete successful snapshots and stable item IDs; missing baselines or counters remain **NOT AVAILABLE**. Aggregate score changes never identify voters.
+- If Observability or the watchdog checkpoint is unavailable, keep the verified parts of the report and mark the missing section **NOT AVAILABLE**. **Do not fall back to production D1** to fill the gap.
+- Do not call `readLatestHeartbeatReport`, `readHeartbeatReport`, `listHeartbeatReports` or `listHeartbeatEvents` from an operator reporting workflow. Those repository functions remain available to the application and isolated tests, but using them for routine reporting spends Rusty's production D1 allowance.
+- The normal Worker may continue writing its required heartbeat records as part of the live application. This reporting design adds no D1 reads, writes, migrations or Worker-side reporting work.
+
+**Truth boundary:** Observability retention and event sampling bound the actor-level relationship history. The public watchdog's 30-day checkpoint bounds aggregate comparison history. Never describe either as permanent history or as a complete record beyond its stated coverage.
