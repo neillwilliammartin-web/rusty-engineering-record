@@ -575,35 +575,111 @@ export function buildHeartbeatReport({
     const notificationId = event.details?.notificationId;
     if (typeof notificationId === 'string' && notificationId) confirmedNotificationReplies.set(notificationId, event);
   }
+  const socialInteractionsById = new Map();
+  const addSocialInteraction = (event, details, kind) => {
+    const notificationId = typeof details.notificationId === 'string' ? details.notificationId
+      : typeof details.id === 'string' ? details.id : null;
+    const actorName = cleanLine(details.actorName ?? details.authorName);
+    const actorIdValue = details.actorId ?? details.authorId;
+    const actorId = actorIdValue === null || actorIdValue === undefined ? null : String(actorIdValue).slice(0, 160);
+    const replyConfirmed = typeof notificationId === 'string' && confirmedNotificationReplies.has(notificationId);
+    const jobState = cleanLine(details.replyJobState)?.toLowerCase() ?? null;
+    const replyStatus = kind === 'unclassified' ? 'held-unclassified'
+      : kind === 'follow' || kind === 'reaction' ? 'no-reply-needed'
+        : replyConfirmed ? 'public-reply-confirmed'
+          : kind === 'pending' ? (jobState === 'held' ? 'held'
+            : ['pending', 'queued', 'running', 'ready'].includes(jobState) ? 'reply-job-pending'
+              : 'no-public-reply-confirmed-in-this-heartbeat')
+            : 'no-public-reply-confirmed-in-this-heartbeat';
+    const item = {
+      at: event.at,
+      notificationId,
+      kind,
+      category: details.category ?? null,
+      eventType: details.eventType ?? null,
+      actorName,
+      actorId,
+      content: typeof details.content === 'string' ? cleanLine(details.content)?.slice(0, 1000) ?? null : null,
+      contentTruncated: details.contentTruncated === true,
+      postId: details.postId ?? null,
+      commentId: details.commentId ?? null,
+      parentCommentId: details.parentCommentId ?? null,
+      receivedAt: details.receivedAt ?? event.at,
+      isNew: typeof details.isNew === 'boolean' ? details.isNew : null,
+      replyJobId: details.replyJobId ?? null,
+      replyJobState: jobState,
+      replyStatus,
+      replyEventId: replyConfirmed ? confirmedNotificationReplies.get(notificationId).id : null
+    };
+    const key = notificationId ?? event.id + ':' + kind + ':' + String(details.eventType ?? '');
+    const previous = socialInteractionsById.get(key);
+    if (!previous) socialInteractionsById.set(key, item);
+    else {
+      const merged = { ...previous };
+      for (const [field, value] of Object.entries(item)) {
+        if (value !== null && value !== undefined && value !== '') merged[field] = value;
+      }
+      if (previous.isNew === false) merged.isNew = false;
+      if (previous.replyStatus === 'public-reply-confirmed' || previous.replyStatus === 'no-reply-needed') {
+        merged.replyStatus = previous.replyStatus;
+      } else if (item.replyStatus === 'public-reply-confirmed' || item.replyStatus === 'no-reply-needed') {
+        merged.replyStatus = item.replyStatus;
+      } else if (previous.replyStatus === 'reply-job-pending' && item.replyStatus === 'no-public-reply-confirmed-in-this-heartbeat') {
+        merged.replyStatus = previous.replyStatus;
+      }
+      socialInteractionsById.set(key, merged);
+    }
+  };
+  for (const event of normalizedEvents) {
+    const details = event.details ?? {};
+    if (event.type === 'notification-seen') addSocialInteraction(event, details, 'comment');
+    else if (event.type === 'notification-retired') addSocialInteraction(event, details, details.category ?? 'no-reply');
+    else if (event.type === 'notification-inbox-checked') {
+      for (const item of Array.isArray(details.unclassifiedNotificationDetails) ? details.unclassifiedNotificationDetails : []) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) addSocialInteraction(event, item, 'unclassified');
+      }
+      for (const item of Array.isArray(details.pendingNotificationDetails) ? details.pendingNotificationDetails : []) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) addSocialInteraction(event, item, 'pending');
+      }
+    }
+  }
+  const socialInteractions = [...socialInteractionsById.values()];
   const socialActorCounts = new Map();
-  const socialInteractions = normalizedEvents
-    .filter(event => ['notification-seen', 'notification-retired'].includes(event.type))
-    .map(event => {
-      const details = event.details ?? {};
-      const actorName = cleanLine(details.actorName);
-      const replyConfirmed = typeof details.notificationId === 'string' && confirmedNotificationReplies.has(details.notificationId);
-      const actorKey = actorName?.toLocaleLowerCase('en-GB') ?? null;
-      if (actorKey) socialActorCounts.set(actorKey, (socialActorCounts.get(actorKey) ?? 0) + 1);
-      return {
-        at: event.at, notificationId: details.notificationId ?? null,
-        kind: event.type === 'notification-retired' ? details.category ?? 'no-reply' : 'comment',
-        category: details.category ?? null,
-        eventType: details.eventType ?? null, actorName,
-        content: typeof details.content === 'string' ? cleanLine(details.content)?.slice(0, 280) ?? null : null,
-        postId: details.postId ?? null, commentId: details.commentId ?? null,
-        parentCommentId: details.parentCommentId ?? null, receivedAt: details.receivedAt ?? event.at,
-        replyStatus: replyConfirmed ? 'public-reply-confirmed' : 'no-public-reply-confirmed-in-this-heartbeat',
-        replyEventId: replyConfirmed ? confirmedNotificationReplies.get(details.notificationId).id : null
-      };
-    });
+  const displayNameCounts = new Map();
+  for (const item of socialInteractions) {
+    if (item.actorId) {
+      const current = socialActorCounts.get(item.actorId) ?? { actor: item.actorName ?? item.actorId, actorId: item.actorId, interactions: 0 };
+      current.interactions += 1;
+      socialActorCounts.set(item.actorId, current);
+    } else if (item.actorName) {
+      const key = item.actorName.toLocaleLowerCase('en-GB');
+      displayNameCounts.set(key, (displayNameCounts.get(key) ?? 0) + 1);
+    }
+  }
+  const inboxChecks = normalizedEvents.filter(event => event.type === 'notification-inbox-checked');
+  const inboxReadFailed = inboxChecks.some(event => event.details?.notificationInboxReadFailed === true);
+  const inboxDeferred = inboxChecks.some(event => event.details?.notificationInboxReadDeferredForBudget === true);
   const socialPulse = {
+    status: inboxReadFailed ? 'partial' : inboxDeferred ? 'deferred' : inboxChecks.length ? 'checked' : 'not-recorded',
     interactions: socialInteractions,
-    repeatActorsThisHeartbeat: [...socialActorCounts.entries()]
-      .filter(([, count]) => count > 1).map(([actor, count]) => ({ actor, interactions: count })),
+    repeatActorsThisHeartbeat: [...socialActorCounts.values()].filter(item => item.interactions > 1),
+    repeatedDisplayNamesUnverified: [...displayNameCounts.entries()]
+      .filter(([, interactions]) => interactions > 1)
+      .map(([actor, interactions]) => ({ actor, interactions, identityVerified: false })),
     newFollowers: socialInteractions.filter(item => item.kind === 'follow' && item.actorName)
-      .map(item => ({ actorName: item.actorName, at: item.at, notificationId: item.notificationId })),
+      .map(item => ({
+        actorName: item.actorName, actorId: item.actorId,
+        identityVerified: Boolean(item.actorId), at: item.receivedAt,
+        notificationId: item.notificationId
+      })),
+    unclassifiedNotifications: socialInteractions.filter(item => item.kind === 'unclassified'),
+    pendingNotifications: socialInteractions.filter(item => item.kind === 'pending'),
+    notYetConfirmed: socialInteractions.filter(item =>
+      ['no-public-reply-confirmed-in-this-heartbeat', 'reply-job-pending', 'held'].includes(item.replyStatus)),
+    pendingDetailsOmitted: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingNotificationDetailsOmitted'),
     namedVoterIdentities: 'not-supported-by-current-public-source',
-    crossHeartbeatRelationshipHistory: 'not-yet-implemented'
+    followerIdentityCoverage: 'notification-only-if-explicit; no-complete-public-list',
+    crossHeartbeatRelationshipHistory: 'saved-pending-notifications-only'
   };
   const proof = {
     heartbeatId: heartbeatId.trim(),
