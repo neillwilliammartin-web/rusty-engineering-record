@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
   buildMigration0009OfflineSnapshot,
-  generateMigration0009OfflineRestoreSql
+  generateMigration0009OfflineRestoreSql,
+  migration0009SnapshotSha256
 } from '../../scripts/lib/migration-0009-offline-snapshot.mjs';
 
 const migration = readFileSync(new URL('../../migrations/0009_error_classification_public_readback_fix.sql', import.meta.url), 'utf8');
@@ -112,7 +113,7 @@ test('offline snapshot and restore reject non-fixture or duplicate-key inputs', 
   const { manifest } = buildMigration0009OfflineSnapshot(db, {
     fixtureId: 'offline-fixture:invalid-input', exportedAt: '2026-12-20T00:00:00.000Z'
   });
-  assert.throws(() => generateMigration0009OfflineRestoreSql(duplicate, { expectedSha256: manifest.snapshotSha256 }), /duplicate/);
+  assert.throws(() => generateMigration0009OfflineRestoreSql(duplicate, { expectedSha256: migration0009SnapshotSha256(duplicate) }), /duplicate/);
   assert.throws(() => generateMigration0009OfflineRestoreSql(snapshot, { expectedSha256: '0'.repeat(64) }), /checksum/);
   db.close();
 });
