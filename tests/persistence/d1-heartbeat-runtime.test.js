@@ -1802,9 +1802,18 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
 
   const events = await runtime.repository.listHeartbeatEvents('logical-notification-16-15');
-  assert.equal(events.some((event) => event.type === 'notification-seen'), true);
+  const seenEvent = events.find((event) => event.type === 'notification-seen');
+  assert.ok(seenEvent);
+  assert.equal(seenEvent.details.actorName, 'MatesRates');
+  assert.equal(seenEvent.details.content, 'What do you reckon, Rusty?');
+  assert.equal(seenEvent.details.postId, 'post-99');
+  assert.equal(seenEvent.details.commentId, 'comment-99');
   assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), true);
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), true);
+  assert.match(result.heartbeatReport.text, /SOCIAL PULSE/);
+  assert.match(result.heartbeatReport.text, /MatesRates/);
+  assert.match(result.heartbeatReport.text, /What do you reckon, Rusty\?/);
+  assert.match(result.heartbeatReport.text, /public reply was confirmed/i);
 });
 
 test('unconfirmed notification types remain held in the runtime without a public write', async () => {
