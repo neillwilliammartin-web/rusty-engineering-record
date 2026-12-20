@@ -1,6 +1,8 @@
 # Rusty Error Reporting and Historical Error Catalogue
 
-**Status:** Baseline classification was deployed on 18 December 2026. Distinct source-code mapping and exhaustive scheduled-error coverage are included in combined candidate PR #904; not yet merged or deployed.  
+**Status:** Core RST catalogue and heartbeat-report classification are present in the current production-release source; end-to-end failure-path coverage remains OPEN under issue #481 (20 December 2026). This status does not claim every genuine failure is mapped, persisted or consistently reported.
+
+**Candidate additions:** RST-NET-005/006/007 and RST-DB-003/004 are implemented and tested in draft PR #904, but are not part of the deployed Worker until that PR passes the release gates and is promoted.  
 **Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
 
 ## Purpose
@@ -45,7 +47,7 @@ Do not store credentials, tokens, raw prompts, full provider exception messages,
 
 ## 3. Stable error-code catalogue
 
-Codes describe the actual failure, not merely the component that noticed it. Add a new code when a materially different cause is identified; do not reuse a code with a different meaning. Multiple source keys may share a code only when they are true aliases for the same underlying failure; the allowed alias groups are explicitly regression-tested.
+Codes describe the actual failure, not merely the component that noticed it. Add a new code when a materially different cause is identified; do not reuse a code with a different meaning.
 
 | Code | Plain-English description | Category |
 |---|---|---|
@@ -155,19 +157,3 @@ Do not label an entire heartbeat as failed solely because one optional external 
 - Controlled release: [50190140635](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50190140635) — passed, including exact bundle hash, production bindings, 100% traffic and unchanged Cron verification.
 - No production D1 migration was applied. The account-wide Free D1 reserve check passed.
 - Observe natural heartbeat events after deployment to confirm runtime behaviour; offline tests alone do not prove live reporting.
-
-
-## 10. Scheduled error classifier coverage — 20 December 2026
-
-The scheduled Worker boundary uses the same allow-listed source-code catalogue as heartbeat events. It preserves distinct network causes:
-- `CONNECTION_FAILED` → `RST-NET-001`
-- `HTTP_ERROR` → `RST-NET-002`
-- `ETIMEDOUT` → `RST-NET-003`
-- `ECONNRESET` → `RST-NET-005`
-- `EAI_AGAIN` → `RST-NET-006`
-
-Cloudflare CPU limit `1102` maps to `RST-RES-003`; exhausted subrequest budget maps to `RST-RES-002`; exact D1 daily row-read/write exhaustion maps to `RST-RES-001` / `RST-RES-004`. Generic D1 error 7500 remains a storage error, not proof of daily allowance exhaustion.
-
-Unknown scheduled causes map to `RST-UNK-001`. They are not blindly retried, and arbitrary unknown source-code strings are not copied into telemetry. The cause must be checked before Rusty retries the work.
-
-Candidate tests cover every scheduled classifier branch, nested allow-listed causes, safe source-code logging, and exact D1 allowance detection. The change remains unmerged and undeployed; migration `0006_error_event_classifications.sql` remains unapplied.
