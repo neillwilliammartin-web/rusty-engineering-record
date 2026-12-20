@@ -406,7 +406,7 @@ function buildScheduledWakeSummaries(events) {
       if (event.details?.attempted === true || event.type !== 'public-action-held') wake.publicActionsAttempted += 1;
       if (publicVisible(event)) wake.publicActionsVisible += 1;
       if (confirmed(event)) wake.publicActionsConfirmed += 1;
-      if (event.type === 'public-action-held' && !publicVisible(event)) wake.publicActionsHeld += 1;
+      if (event.type === 'public-action-held') wake.publicActionsHeld += 1;
       if (publicVisible(event) && requiresPublicVerification(event) && !verificationConfirmed(event)) {
         wake.publicActionsPendingVerification += 1;
       }
@@ -961,7 +961,7 @@ export function buildHeartbeatReport({
       jobId: cleanLine(event.details?.jobId)
     }));
   const heldPublicActions = normalizedEvents
-    .filter(event => event.type === 'public-action-held' && !publicVisible(event))
+    .filter(event => event.type === 'public-action-held')
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for verification.',
