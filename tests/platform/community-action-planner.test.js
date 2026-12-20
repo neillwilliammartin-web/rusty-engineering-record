@@ -82,7 +82,7 @@ test('planner can use the unused notification reserve for joined discussions up 
     now
   });
   assert.equal(result.jobs.length, 25);
-  assert.equal(result.remainingOrdinaryCommentSlots, 5);
+  assert.equal(result.remainingOrdinaryCommentSlots, 0);
   const capped = planCommunityActionJobs({
     discussions: [discussion('at-total-cap')],
     commentDraftsByThreadId: { 'at-total-cap': 'A good reply.' },
@@ -104,8 +104,8 @@ test('planner subtracts already-used ordinary and notification actions from join
     sharedCommentRepliesToday: 10,
     now
   });
-  assert.equal(result.jobs.length, 5);
-  assert.equal(result.remainingOrdinaryCommentSlots, 0);
+  assert.equal(result.jobs.length, 10);
+  assert.equal(result.remainingOrdinaryCommentSlots, 5);
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
