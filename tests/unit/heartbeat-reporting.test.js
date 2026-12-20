@@ -1354,7 +1354,7 @@ test('latest heartbeat report returns null when no saved report exists', async (
 });
 
 
-test('runtime source error codes are classified without exposing arbitrary exception text', () => {
+test('structured source error codes are classified without exposing arbitrary exception text', () => {
   const known = createHeartbeatEvent({
     id: 'runtime-known-code', heartbeatId: 'hb-runtime-error',
     at: '2026-12-20T11:00:00.000Z', type: 'error-detected',
