@@ -247,6 +247,7 @@ export const ERROR_CODE_CATALOGUE = Object.freeze({
   'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile details did not match the Rusty account.', errorCategory: 'configuration' },
   'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: "Rusty's public profile did not show his posts.", errorCategory: 'public-readback' },
   'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a step that was not allowed.', errorCategory: 'runtime' },
+  'unclassified-runtime-error': { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.", errorCategory: 'runtime' },
   'D1_ERROR': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not read or save his saved work.", errorCategory: 'storage' },
   'heartbeat-event-save-failed': { errorCode: 'RST-DB-003', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
   'heartbeat-report-save-failed': { errorCode: 'RST-DB-004', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
@@ -361,7 +362,7 @@ export function classifyErrorDetails(type, details) {
         : type === 'profile-check-unavailable'
           ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not check his public profile.', errorCategory: 'public-readback' }
           : type === 'worker-step-failed'
-            ? { errorCode: 'RST-UNK-001', errorDescription: 'Something went wrong, but we do not know why yet.', errorCategory: 'unknown' }
+            ? ERROR_CODE_CATALOGUE['unclassified-runtime-error']
             : (['research-profile-failed', 'research-profile-execution-failed'].includes(type) || (type === 'research-profile-execution' && (details.status === 'failed' || details.completed === false || details.outcome === 'failed')))
               ? { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime' }
               : null);
