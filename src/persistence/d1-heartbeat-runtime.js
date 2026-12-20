@@ -436,8 +436,9 @@ export function createD1HeartbeatRuntime({
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const failedAt = clock.now();
-        const sourceErrorCode = typeof error?.code === 'string' &&
-          /^[A-Z][A-Z0-9_]{1,79}$/u.test(error.code) ? error.code : null;
+        const candidateSourceErrorCode = error?.code ?? error?.cause?.code ?? error?.transportErrorCode;
+        const sourceErrorCode = typeof candidateSourceErrorCode === 'string' &&
+          /^[A-Z][A-Z0-9_]{1,79}$/u.test(candidateSourceErrorCode) ? candidateSourceErrorCode : null;
         const failureEvent = {
           id: `${runId}:error`,
           heartbeatId: logicalHeartbeatId,
