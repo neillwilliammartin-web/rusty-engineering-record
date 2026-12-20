@@ -1812,8 +1812,8 @@ test('notification route diagnostics show platform hints, saved backlog and curs
   });
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('NOTIFICATION ROUTE DIAGNOSTICS'));
-  assert.ok(formatted.includes('[FORBIDDEN / HTTP 403] [RST-PLAT-001]'),
-    'show the original platform refusal and the stable owner-report code separately');
+  assert.ok(formatted.includes('[RST-PLAT-001] (FORBIDDEN / HTTP 403)'),
+    'show the stable owner-report code and original platform refusal together');
   assert.ok(formatted.includes('(endpoint_permission)'));
   assert.ok(formatted.includes('platform response: Inbox endpoint permission denied'));
   assert.ok(formatted.includes('platform hint: Check the agent API key permissions.'));
