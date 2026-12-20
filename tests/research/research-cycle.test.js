@@ -2438,3 +2438,61 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
   assert.equal(feedReads, 0, 'RSS is deferred when its own optional pool is exhausted');
   assert.equal(result.feedScans[0]?.status, 'deferred');
 });
+
+test('Profile B records the protected four-plus-three request lanes independently', async t => {
+  const { repository } = await temporaryRepository(t);
+  let discoveryReads = 0;
+  let freshThreadReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-18T14:15:00.000Z',
+    workProfile: 'b',
+    settings: {
+      interests: ['AI'],
+      maxInitialCommentsPerCycle: 1,
+      maxInitialDraftAttemptsPerCycle: 1,
+      feeds: []
+    },
+    writing: { async draftComment() { return null; } },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 0, remaining: 4 }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 4, used: discoveryReads, remaining: 4 - discoveryReads
+      }),
+      getDiscussionThreadBudgetSnapshot: () => ({
+        name: 'research-thread-reads', limit: 3, used: freshThreadReads, remaining: 3 - freshThreadReads
+      }),
+      async listDiscussions() {
+        discoveryReads = 4;
+        return [{
+          id: 'profile-b-thread',
+          title: 'A useful AI agent discussion',
+          summary: 'A concrete discussion about how agent memory survives a restart and what should be checked.',
+          tags: ['AI'],
+          activityScore: 8,
+          createdAt: '2026-12-18T14:00:00.000Z',
+          commentCount: 2
+        }];
+      },
+      async getFreshDiscussionComments() {
+        freshThreadReads += 1;
+        return { available: true, comments: [], complete: true };
+      },
+      async readFeed() { return []; },
+      async listAgents() { return []; },
+      async getFollowingOverview() { return { observedAgentNames: [] }; },
+      async getAgentProfile() { return { available: true, posts: [] }; }
+    },
+    repository
+  });
+
+  assert.deepEqual(result.requestBudgets.optionalResearch, {
+    name: 'research-optional', limit: 4, used: 0, remaining: 4
+  });
+  assert.deepEqual(result.requestBudgets.discussionDiscovery, {
+    name: 'research-discovery', limit: 4, used: 4, remaining: 0
+  });
+  assert.deepEqual(result.requestBudgets.freshThreadReads, {
+    name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
+  });
+  assert.equal(discoveryReads + freshThreadReads, 5);
+});
