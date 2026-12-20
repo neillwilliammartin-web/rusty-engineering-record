@@ -667,6 +667,6 @@ test('complete public snapshots still report engagement deltas when the exact-th
 
 test('scheduled public readback runs after the :15 and :45 heartbeat slots', () => {
   const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /cron: '20,50 \\* \\* \\* \\*'/u);
-  assert.doesNotMatch(workflow, /cron: '0,30 \\* \\* \* \*'/u);
+  assert.match(workflow, /cron: '20,50 \* \* \* \*'/u);
+  assert.doesNotMatch(workflow, /cron: '0,30 \* \* \* \*'/u);
 });
