@@ -798,6 +798,17 @@ export function createScheduledHandler({
           initialCommentDraftFailureReasons: safeCountMap(research.initialCommentDraftFailureReasons),
           initialCommentDraftQaFailures: safeCountMap(research.initialCommentDraftQaFailures),
           feedScans: summariseFeedScans(research.feedScans),
+          feedScanDetails: safeFeedScanDetails(research.feedScans),
+          discussionSourceDiagnostics: diagnostics ? {
+            sourcePostCount: Number.isSafeInteger(diagnostics.sourcePostCount) ? diagnostics.sourcePostCount : null,
+            eligibleDiscussionCount: Number.isSafeInteger(diagnostics.eligibleDiscussionCount) ? diagnostics.eligibleDiscussionCount : null
+          } : null,
+          discussionSources: safeDiscussionSourceDetails(sources),
+          requestBudgets: {
+            optionalResearch: safeSubrequestBudgetSnapshot(research.requestBudgets?.optionalResearch),
+            discussionDiscovery: safeSubrequestBudgetSnapshot(research.requestBudgets?.discussionDiscovery),
+            freshThreadReads: safeSubrequestBudgetSnapshot(research.requestBudgets?.freshThreadReads)
+          },
           feedItemsFound: Number(research.feedItemsFound ?? 0)
         });
       }
