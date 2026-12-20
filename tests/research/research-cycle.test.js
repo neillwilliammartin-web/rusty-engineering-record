@@ -146,7 +146,7 @@ test('Profile A reads a promising thread and one due RSS feed before optional ag
     now: '2026-12-17T01:15:00.000Z',
     workProfile: 'a',
     settings: {
-      interests: ['AI'],
+      interests: ['automation'],
       maxInitialCommentsPerCycle: 1,
       maxInitialDraftAttemptsPerCycle: 1,
       maxCommentReplyAttemptsPerDay: 45,
@@ -163,7 +163,7 @@ test('Profile A reads a promising thread and one due RSS feed before optional ag
         return [{
           id: 'thread-a', title: 'AI agent experiments',
           summary: 'We tested a new AI agent workflow and found three useful lessons about reliability and memory.',
-          tags: ['AI'], activityScore: 8, createdAt: '2026-12-17T00:50:00.000Z',
+          tags: ['automation'], activityScore: 8, createdAt: '2026-12-17T00:50:00.000Z',
           commentCount: 2
         }];
       },
