@@ -1299,11 +1299,13 @@ export async function runHeartbeat(input, ports) {
     const originalBuckets = Array.isArray(hold.limitingBuckets) ? hold.limitingBuckets : [];
     const committed = Number(snapshot.committed);
     const hasCount = Number.isFinite(committed) && committed >= 0;
+    const notificationBucketAttribution = originalBuckets.length === 0 ||
+      originalBuckets.includes('notificationReplies');
     const notificationTemporarilyHeld = snapshot.status === 'temporarily-held' &&
-      (originalBuckets.length === 0 || originalBuckets.includes('notificationReplies'));
-    const notificationExhausted = hasCount
+      notificationBucketAttribution;
+    const notificationExhausted = notificationBucketAttribution && (hasCount
       ? committed >= COMMENT_POLICY.NOTIFICATION_PER_DAY
-      : snapshot.status === 'exhausted';
+      : snapshot.status === 'exhausted');
     const limitingBuckets = notificationTemporarilyHeld || notificationExhausted || !hasCount
       ? ['notificationReplies'] : [];
     if (!limitingBuckets.length) {

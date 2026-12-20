@@ -3960,6 +3960,14 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   const now = '2026-12-19T20:15:00.000Z';
   const retryAt = '2026-12-19T20:30:00.000Z';
   const h = createHarness({ now });
+  h.heartbeatState.notificationReplyDailyLimitHold = {
+    status: 'temporarily-held',
+    reason: 'resource-temporarily-held',
+    resetAt: retryAt,
+    limitingBuckets: ['commentReplyAttempts'],
+    snapshot: { status: 'exhausted', committed: 55, remaining: 0, dailyLimit: 55 },
+    sharedBudget: { status: 'temporarily-held', committed: 55, dailyLimit: 55, remaining: 0 }
+  };
   setTemporaryBudgetHold(h.ledger, 'commentReplyAttempts', retryAt, 'parent-storage-contention');
 
   const notification = job('notification-under-parent-temporary-hold', 'notification-reply', 3, now);
