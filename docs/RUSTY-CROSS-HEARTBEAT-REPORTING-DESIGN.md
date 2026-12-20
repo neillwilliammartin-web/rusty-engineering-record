@@ -91,7 +91,7 @@ Filter the `cloudflare-workers` dataset by service `rusty-moltbook-live`, event 
 
 A prior broad seven-day verification query returned five matching heartbeat events after reading over 21 million rows. It did not touch D1, but broad repeated scans are not acceptable for routine reporting. Routine public counter deltas belong in the independent GitHub artifact. Actor-level relationship history requires a low-scan incremental source; the current Observability poller is not scheduled.
 
-The authoritative live Worker inventory identifies the production script as `rusty-moltbook-live` (not the older `rusty-balls-v1-staging-readonly` label). On 20 December 2026, a 42-minute dry-run filtered to that service and the exact `rusty-worker-step-batch-finished` event returned one row. Its `source` object contained `heartbeatId` and `stepSummaries`, but the step summaries did not contain `socialPulse` or `recentInteractions`. The query scanned 505,810 rows (19,646,137 bytes). A separate keys check showed no Social Pulse fields in the live event schema. This confirms the current production telemetry does not yet provide actor-level interaction records. The query was stopped; no wider or recurring scan was run because even this narrow filter scans too much data for routine reporting. Until the candidate telemetry is deployed through the authorised release gates and a natural heartbeat exposes the expected fields, actor-level cross-heartbeat history is **NOT AVAILABLE**. These checks did not read or write D1.
+The authoritative live Worker inventory identifies the production script as `rusty-moltbook-live` (not the older `rusty-balls-v1-staging-readonly` label). On 20 December 2026, a 42-minute dry-run filtered to that service and the exact `rusty-worker-step-batch-finished` event returned one row. Its `source` object contained `heartbeatId` and `stepSummaries`, but the step summaries did not contain `socialPulse` or `recentInteractions`. The query scanned 505,810 rows (19,646,137 bytes). The `$metadata.service` value `rusty-moltbook-live` is an Observability label only; the live Worker script remains `rusty-balls-v1-staging-readonly`. A separate query using the Worker script name as the service filter was mis-targeted and is not evidence of missing events. A separate keys check showed no Social Pulse fields in the live event schema. This confirms the current production telemetry does not yet provide actor-level interaction records. The query was stopped; no wider or recurring scan was run because even this narrow filter scans too much data for routine reporting. Until the candidate telemetry is deployed through the authorised release gates and a natural heartbeat exposes the expected fields, actor-level cross-heartbeat history is **NOT AVAILABLE**. These checks did not read or write D1.
 
 If Observability is unavailable, report relationship history NOT AVAILABLE. Never fall back to production D1.
 
@@ -132,16 +132,16 @@ A nearby timestamp is not proof that a particular heartbeat caused a public acti
 
 | Candidate | Responsibility | Release condition |
 |---|---|---|
-| PR #904 | Per-heartbeat Social Pulse telemetry | Exact source CI, safe-field tests, release integration, then natural live heartbeat and Observability readback |
-| PR #912 | Public profile/item engagement deltas | Exact-head offline tests plus a complete successful scheduled snapshot pair |
-| PR #908 | Error classification and emitter coverage | Exact source CI, fast feedback and isolated CPU profile all green |
+| PR #913 | Social Pulse telemetry, public deltas, actor aggregator and error classification | Exact-head source CI, isolated runtime/restart, migration review and independent readback |
+| PR #912 | Default-branch activation for read-only public/Cron watchdogs | Exact-head offline tests; live collection remains schedule-gated |
+
 | PR #911 | Isolated CPU profiling | Exact offline profile green; no heartbeat replay |
 
 No PR is production-ready solely because offline tests pass. Final release still requires isolated runtime, restart/persistence, migration and independent Cloudflare readback gates. Migration `0006_error_event_classifications.sql` remains unapplied unless separately authorised through those gates.
 
 ## Current conclusion
 
-Public counter comparison can be integrated into the release-based watchdog independently of exact-thread verification. Actor-level cross-heartbeat relationship history remains a separate Observability-backed implementation task. No reporting path requires Rusty's production D1 allowance.
+Public counter comparison is integrated into the release-based watchdog independently of exact-thread verification. The offline Observability row normalizer, cross-heartbeat actor aggregator and bounded query adapter are implemented and tested. The query adapter is **not scheduled**: the correct service-filtered live check found an event but no Social Pulse/recentInteractions fields and scanned 505,810 rows. Do not repeat or widen this scan. Actor-level relationship history remains **NOT AVAILABLE** until a natural heartbeat after the authorised release exposes those fields and a selective query can be demonstrated. No reporting path requires Rusty's production D1 allowance.
 
 
 ## Latest offline checks
