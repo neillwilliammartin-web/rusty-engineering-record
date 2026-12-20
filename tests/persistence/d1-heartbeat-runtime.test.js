@@ -1773,7 +1773,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
           data: { comments: [{
             id: 'comment-99',
             content: 'What do you reckon, Rusty?',
-            author: { name: 'MatesRates' },
+            author: { id: 'agent-matesrates', name: 'MatesRates' },
             created_at: '2026-12-07T16:14:00.000Z'
           }] }
         };
@@ -1805,9 +1805,14 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   const seenEvent = events.find((event) => event.type === 'notification-seen');
   assert.ok(seenEvent);
   assert.equal(seenEvent.details.actorName, 'MatesRates');
+  assert.equal(seenEvent.details.actorId, 'agent-matesrates');
   assert.equal(seenEvent.details.content, 'What do you reckon, Rusty?');
   assert.equal(seenEvent.details.postId, 'post-99');
   assert.equal(seenEvent.details.commentId, 'comment-99');
+  const inboxEvent = events.find(event => event.type === 'notification-inbox-checked');
+  assert.ok(inboxEvent);
+  assert.ok(Array.isArray(inboxEvent.details.pendingNotificationDetails));
+  assert.ok(Array.isArray(inboxEvent.details.unclassifiedNotificationDetails));
   assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), true);
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), true);
   assert.match(result.heartbeatReport.text, /SOCIAL PULSE/);
@@ -1860,6 +1865,8 @@ test('unconfirmed notification types remain held in the runtime without a public
   assert.equal(platform.writes.length, 0);
   const inboxEvent = events.find(event => event.type === 'notification-inbox-checked');
   assert.equal(inboxEvent?.details?.unclassifiedNotificationsHeld, 1);
+  assert.equal(inboxEvent?.details?.unclassifiedNotificationDetails?.[0]?.eventType, 'upvote');
+  assert.equal(inboxEvent?.details?.unclassifiedNotificationDetails?.[0]?.postId, 'rusty-post-runtime');
   assert.equal(inboxEvent?.details?.postsRemainingInPage, true);
   assert.equal(events.some(event => event.type === 'notification-retired'), false);
 });
