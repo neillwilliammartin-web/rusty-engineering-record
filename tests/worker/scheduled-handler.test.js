@@ -585,11 +585,13 @@ test('scheduled telemetry labels internal notification caps separately from Clou
             socialPulse: {
               status: 'checked',
               events: [{
+                eventId: 'hb-1:notification-seen:notification-1', notificationId: 'notification-1',
                 type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
-                receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1',
+                receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1', parentCommentId: 'parent-1',
                 replyStatus: 'Reply confirmed visible on Moltbook.',
                 content: 'Hello Bearer supersecret123 and moltbook_12345678901234567890'
               }, {
+                eventId: 'hb-1:retired:notification-2', notificationId: 'notification-2',
                 type: 'new follower', authorName: 'NewAgent', actorId: 'agent-new-agent',
                 receivedAt: '2026-12-20T10:01:00.000Z', replyStatus: 'No reply was needed.'
               }],
@@ -651,6 +653,9 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].socialPulse.pendingCount, 3);
   assert.equal(batch.stepSummaries[0].socialPulse.unclassifiedNotificationsHeld, 2);
   assert.deepEqual(batch.stepSummaries[0].socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].eventId, 'hb-1:notification-seen:notification-1');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].notificationId, 'notification-1');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].parentCommentId, 'parent-1');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].actorId, 'agent-matesrates');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].contentPreview,
     'Hello Bearer [redacted] and [redacted-token]');
