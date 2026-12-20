@@ -989,6 +989,13 @@ export function buildHeartbeatReport({
       .map((event) => {
         const summary = event.details?.summary && typeof event.details.summary === 'object' &&
           !Array.isArray(event.details.summary) ? event.details.summary : {};
+        const requestBudgets = event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets;
+        const discussionSourceDiagnostics = event.details?.discussionSourceDiagnostics ??
+          event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics;
+        const discussionSources = event.details?.discussionSources ??
+          event.details?.research?.discussionSources ?? summary.discussionSources;
+        const feedScanDetails = event.details?.feedScanDetails ??
+          event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans;
         return {
           profile: event.details?.profile ?? event.details?.workProfile ?? null,
           outcome: event.details?.outcome ?? event.details?.status ?? (event.type === 'research-profile-execution-failed' ? 'failed' : event.type === 'research-profile-execution' ? 'completed' : event.type),
@@ -1013,11 +1020,15 @@ export function buildHeartbeatReport({
             !Array.isArray(event.details?.followPlanning ?? summary.followPlanning)
             ? event.details?.followPlanning ?? summary.followPlanning : null,
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0,
-          requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets ?? null),
-          discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics ?? null),
-          discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources ?? []),
-          feedScanDetails: Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans)
-            ? structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).slice(0, 20)) : []
+          ...(requestBudgets && typeof requestBudgets === 'object' && !Array.isArray(requestBudgets)
+            ? { requestBudgets: structuredClone(requestBudgets) } : {}),
+          ...(discussionSourceDiagnostics && typeof discussionSourceDiagnostics === 'object' &&
+            !Array.isArray(discussionSourceDiagnostics)
+            ? { discussionSourceDiagnostics: structuredClone(discussionSourceDiagnostics) } : {}),
+          ...(Array.isArray(discussionSources) && discussionSources.length > 0
+            ? { discussionSources: structuredClone(discussionSources.slice(0, 20)) } : {}),
+          ...(Array.isArray(feedScanDetails) && feedScanDetails.length > 0
+            ? { feedScanDetails: structuredClone(feedScanDetails.slice(0, 20)) } : {})
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
