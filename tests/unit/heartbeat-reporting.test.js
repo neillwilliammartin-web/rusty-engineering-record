@@ -1716,7 +1716,9 @@ test('report exposes notification warning text and exact deferred worker reasons
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
   }]);
-  assert.deepEqual(report.heldPublicActions, [{
+  assert.deepEqual(report.heldPublicActions, [],
+    'visible actions must not be described as invisible or awaiting public readback');
+  assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
     description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
     actionKind: 'post',
@@ -1727,6 +1729,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
+  assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*visible on Moltbook/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   assert.match(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
 });
