@@ -1365,8 +1365,7 @@ test('notification replies require public badge evidence even when submission ve
       })
     ]
   });
-  assert.equal(report.outcome, 'FAIL', 'an explicit quarantined challenge remains a genuine verification failure');
-  assert.equal(report.heldPublicActions.length, 2);
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.publicActionsVisible, 3);
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 1);
@@ -1375,7 +1374,6 @@ test('notification replies require public badge evidence even when submission ve
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
-  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 2);
 });
 
 test('heartbeat reports scheduled-post QA categories, editorial scores and the resolved writer model', () => {
@@ -1718,7 +1716,9 @@ test('report exposes notification warning text and exact deferred worker reasons
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
   }]);
-  assert.deepEqual(report.heldPublicActions, [{
+  assert.deepEqual(report.heldPublicActions, [],
+    'visible actions must not be described as invisible or awaiting public readback');
+  assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
     description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
     actionKind: 'post',
@@ -1729,8 +1729,9 @@ test('report exposes notification warning text and exact deferred worker reasons
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
+  assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*visible on Moltbook/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
-  assert.match(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
+  assert.doesNotMatch(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
 });
 
 function fullCommentCapacityActivity(overrides = {}) {
@@ -1988,4 +1989,43 @@ test('publicly visible but verification-pending comments consume capacity withou
   assert.equal(report.dailyCommentCapacity.status, 'PASS');
   assert.equal(report.outcome, 'NOT VERIFIED');
   assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
+});
+
+test('heartbeat evidence reports notification cursor and pending-work continuity explicitly', () => {
+  const events = [createHeartbeatEvent({
+    id: 'notification-continuity-evidence',
+    heartbeatId: 'notification-continuity-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'worker-step-finished',
+    description: 'Notification page scan completed with durable continuation state.',
+    details: {
+      notificationContinuity: {
+        pendingWorkCount: 4,
+        postsRemainingInPage: true,
+        pageCursorPersisted: false,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: true,
+        durableBacklogAvailable: true,
+        inboxReadFailed: true,
+        inboxReadDeferredForBudget: false,
+        postScanBlocked: true,
+        postScanDeferredForBudget: false
+      }
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'notification-continuity-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: {}
+  });
+
+  assert.equal(report.proof.notificationContinuity.length, 1);
+  assert.equal(report.proof.notificationContinuity[0].pendingWorkCount, 4);
+  assert.equal(report.proof.notificationContinuity[0].pageCursorPersisted, false);
+  assert.match(formatHeartbeatReport(report), /Inbox checkpoint: 4 pending item\(s\).*page cursor persisted: no.*cursor advanced: no/u);
 });

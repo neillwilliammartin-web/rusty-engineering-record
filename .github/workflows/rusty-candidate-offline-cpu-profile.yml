@@ -1,6 +1,7 @@
 name: Rusty candidate offline CPU profile
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - 'rusty-one-release-candidate-*'

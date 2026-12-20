@@ -177,7 +177,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
           readback = null;
         }
   const state = publicReadbackState(readback);
-  const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
+  const running = job.state === 'running'
+    ? job
+    : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
   const priorTransport = previousOutcome?.transportOutcome ?? 'unknown-before-recovery';
   const safeToRetry = ['not-sent', 'rejected'].includes(priorTransport) &&
     previousOutcome?.resolution?.state === 'not-visible' &&
@@ -312,6 +314,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   if (readbackOnly && job.kind === 'thread-participation' && job.state === 'held') {
     job = transitionJob(job, 'queued', { reason: 'readback-only-recovery-requeued' });
     await saveJob(job, storage, jobs);
+  } else if (readbackOnly && job.kind === 'thread-participation' && job.state === 'completed') {
+    // A completed queue record can still have an uncertain public outcome.
+    // Reopen it only inside this explicit GET-only recovery path; the submit
+    // method is never called while readbackOnly is true.
+    job = createJob({ ...job, state: 'running', reason: 'readback-only-recovery-requeued', nextAttemptAt: null });
+    await saveJob(job, storage, jobs);
   }
   if (job.kind === 'thread-participation') {
     const proposedReservationKey = reservationKey(job, observedAt);
@@ -364,6 +372,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           committed: sharedBudget.committed,
           sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
           joinedDiscussionCommitted: sharedBudget.joinedCommitted ?? null,
+          sharedLedgerUsed: sharedBudget.sharedUsed ?? null,
+          sharedLedgerPending: sharedBudget.sharedPending ?? null,
+          sharedLedgerUncertain: sharedBudget.sharedUncertain ?? null,
+          joinedDiscussionUsed: sharedBudget.joinedUsed ?? null,
+          joinedDiscussionPending: sharedBudget.joinedPending ?? null,
+          joinedDiscussionUncertain: sharedBudget.joinedUncertain ?? null,
           dailyLimit: sharedBudget.limit,
           workingLimit: sharedBudget.limit,
           remaining: sharedBudget.remaining,
@@ -373,10 +387,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       };
       await saveJob(deferred, storage, jobs);
       return { status: 'deferred', job: deferred, reason: deferred.reason,
-        nextAttemptAt: deferred.nextAttemptAt,
-        resourceBudgetDiagnostics,
+        nextAttemptAt: deferred.nextAttemptAt, resourceBudgetDiagnostics,
         sharedCommentReplyBudget: {
-          status: 'exhausted', committed: sharedBudget.committed,
+          status: 'exhausted',
+          committed: sharedBudget.committed,
           sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
           joinedDiscussionCommitted: sharedBudget.joinedCommitted ?? null,
           sharedLedgerUsed: sharedBudget.sharedUsed,
@@ -385,7 +399,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           joinedDiscussionUsed: sharedBudget.joinedUsed,
           joinedDiscussionPending: sharedBudget.joinedPending,
           joinedDiscussionUncertain: sharedBudget.joinedUncertain,
-          dailyLimit: sharedBudget.limit, remaining: sharedBudget.remaining
+          dailyLimit: sharedBudget.limit,
+          remaining: sharedBudget.remaining
         },
         publicWrites: 0, ordinaryCommentsSent: 0 };
     }

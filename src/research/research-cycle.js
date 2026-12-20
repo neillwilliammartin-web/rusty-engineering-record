@@ -654,8 +654,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
   // planner without ever posting from a summary or stale snapshot.
-  const joinedConversationReader = sources.getJoinedConversationThread ?? sources.getDiscussionThread;
-  if (workProfile !== 'a' && typeof joinedConversationReader === 'function') {
+  if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
       const hasDueConversationQuery = typeof repository.listDueJoinedConversations === 'function';
       let conversations;
@@ -712,7 +711,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (conversationChecksThisCycle >= maxConversationChecksPerCycle) continue;
         conversationChecksThisCycle += 1;
         try {
-          const snapshot = await joinedConversationReader(conversation.threadId ?? conversation.subjectId);
+          const snapshot = await sources.getDiscussionThread(conversation.threadId ?? conversation.subjectId);
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) {
             summary.warnings.push(`conversation-check-unavailable:${conversation.threadId ?? conversation.subjectId}`);
             continue;
@@ -1110,25 +1109,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
         if (!sharedBudget.ok) {
           dailyCommentSlots = 0;
-          summary.sharedCommentReplyBudget = { status: 'unknown', reason: sharedBudget.reason ?? 'budget-unavailable' };
           summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
         } else {
           dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
-          summary.sharedCommentReplyBudget = {
-            status: sharedBudget.remaining === 0 ? 'exhausted' : 'available',
-            committed: sharedBudget.committed,
-            sharedLedgerCommitted: sharedBudget.sharedCommitted,
-            joinedDiscussionCommitted: sharedBudget.joinedCommitted,
-            sharedLedgerUsed: sharedBudget.sharedUsed,
-            sharedLedgerPending: sharedBudget.sharedPending,
-            sharedLedgerUncertain: sharedBudget.sharedUncertain,
-            joinedDiscussionUsed: sharedBudget.joinedUsed,
-            joinedDiscussionPending: sharedBudget.joinedPending,
-            joinedDiscussionUncertain: sharedBudget.joinedUncertain,
-            dailyLimit: sharedBudget.limit,
-            remaining: sharedBudget.remaining
-          };
-          if (sharedBudget.remaining === 0) summary.initialThreadsDeferredForSharedDailyCap = ranked.length;
         }
       }
       let discussionCreativeHistory = null;
@@ -1548,10 +1531,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       if (nextFeedId) {
-        summary.feedCursor = {
-          nextFeedId, lastScannedFeedId, budgetDeferred: feedBudgetExhausted, persisted: false
-        };
-        const savedFeedCursor = await repository.saveResearchRecord({
+        await repository.saveResearchRecord({
           id: cursorId,
           kind: 'feed-scan-cursor',
           lane: workProfile === 'a' ? 'rusty_self' : 'owner_other',
@@ -1565,7 +1545,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary: 'Next RSS feed: ' + nextFeedId,
           evidence: { nextFeedId, lastScannedFeedId, feedBudgetExhausted }
         });
-        summary.feedCursor.persisted = savedFeedCursor !== false;
       }
       await schedule(feedScheduleKey, feedBudgetExhausted
         ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
@@ -1842,22 +1821,23 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  const requestBudgetSnapshot = getter => {
-    if (typeof getter !== 'function') return null;
-    const value = getter();
-    if (!value || !Number.isFinite(value.limit) || !Number.isFinite(value.used) ||
-        !Number.isFinite(value.remaining)) return null;
+  // Capture each request lane after the cycle. Profile B's protected
+  // seven-request discovery allowance is four source reads plus three fresh
+  // thread-comment reads; optional conversation/RSS work must remain separate.
+  const safeSubrequestBudget = snapshot => {
+    if (!snapshot || typeof snapshot !== 'object') return null;
+    const numeric = value => Number.isFinite(Number(value)) ? Number(value) : null;
     return {
-      name: typeof value.name === 'string' ? value.name : null,
-      limit: Math.max(0, Math.floor(value.limit)),
-      used: Math.max(0, Math.floor(value.used)),
-      remaining: Math.max(0, Math.floor(value.remaining))
+      name: typeof snapshot.name === 'string' ? snapshot.name.slice(0, 64) : null,
+      limit: numeric(snapshot.limit),
+      used: numeric(snapshot.used),
+      remaining: numeric(snapshot.remaining)
     };
   };
   summary.requestBudgets = {
-    optionalResearch: requestBudgetSnapshot(sources.getBudgetSnapshot),
-    discussionDiscovery: requestBudgetSnapshot(sources.getDiscussionDiscoveryBudgetSnapshot),
-    discussionThreadReads: requestBudgetSnapshot(sources.getDiscussionThreadBudgetSnapshot)
+    optionalResearch: safeSubrequestBudget(sources.getBudgetSnapshot?.()),
+    discussionDiscovery: safeSubrequestBudget(sources.getDiscussionDiscoveryBudgetSnapshot?.()),
+    freshThreadReads: safeSubrequestBudget(sources.getDiscussionThreadBudgetSnapshot?.())
   };
 
   // Keep source-level discovery failures and warning details durable. The
@@ -1882,11 +1862,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           workProfile,
           warnings: summary.warnings.slice(0, 50).map(item => String(item).slice(0, 240)),
           discussionSourceDiagnostics: summary.discussionSourceDiagnostics ?? null,
-          requestBudgets: summary.requestBudgets,
-          sharedCommentReplyBudget: summary.sharedCommentReplyBudget ?? null,
-          initialThreadsDeferredForBudget: summary.initialThreadsDeferredForBudget ?? 0,
-          initialThreadsDeferredForSharedDailyCap: summary.initialThreadsDeferredForSharedDailyCap ?? 0,
-          feedCursor: summary.feedCursor ?? null,
+          requestBudgets: summary.requestBudgets ?? null,
           followPlanning: summary.followPlanning ?? null,
           feedScans: Array.isArray(summary.feedScans) ? summary.feedScans.slice(0, 20) : []
         }

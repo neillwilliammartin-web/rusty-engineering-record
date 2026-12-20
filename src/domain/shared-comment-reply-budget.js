@@ -12,6 +12,38 @@ export async function getSharedCommentReplyBudget(storage, now) {
     return { ok: false, reason: 'shared-comment-reply-budget-store-unavailable' };
   }
   try {
+    const countOrNull = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+    if (typeof storage.getSharedCommentReplyBudgetSnapshot === 'function') {
+      const [combined, shared] = await Promise.all([
+        storage.getSharedCommentReplyBudgetSnapshot(now),
+        storage.getBudgetSnapshot('commentReplyAttempts', now)
+      ]);
+      const sharedCommitted = Number(combined?.sharedCommitted);
+      const joinedCommitted = Number(combined?.joinedCommitted);
+      const committed = Number(combined?.committed);
+      if (![sharedCommitted, joinedCommitted, committed].every(value => Number.isFinite(value) && value >= 0) ||
+          Number(combined?.limit) !== COMMENT_POLICY.PER_DAY) {
+        return { ok: false, reason: 'shared-comment-reply-budget-snapshot-incomplete' };
+      }
+      return {
+        ok: true,
+        committed,
+        sharedCommitted,
+        joinedCommitted,
+        sharedUsed: countOrNull(combined.sharedUsed),
+        sharedPending: countOrNull(combined.sharedPending),
+        sharedUncertain: countOrNull(combined.sharedUncertain),
+        joinedUsed: countOrNull(combined.joinedUsed),
+        joinedPending: countOrNull(combined.joinedPending),
+        joinedUncertain: countOrNull(combined.joinedUncertain),
+        limit: COMMENT_POLICY.PER_DAY,
+        remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed),
+        parentStatus: typeof shared?.status === 'string' ? shared.status : null,
+        parentReason: typeof shared?.reason === 'string' ? shared.reason : null,
+        parentRetryAt: typeof shared?.retryAt === 'string' ? shared.retryAt : null,
+        snapshotAt: typeof combined.snapshotAt === 'string' ? combined.snapshotAt : null
+      };
+    }
     const [shared, community] = await Promise.all([
       storage.getBudgetSnapshot('commentReplyAttempts', now),
       storage.getCommunityActionBudgetSnapshot(now)
@@ -27,7 +59,6 @@ export async function getSharedCommentReplyBudget(storage, now) {
       return { ok: false, reason: 'shared-comment-reply-budget-snapshot-incomplete' };
     }
     const committed = sharedCommitted + joinedCommitted;
-    const countOrNull = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
     return {
       ok: true,
       committed,
@@ -41,8 +72,6 @@ export async function getSharedCommentReplyBudget(storage, now) {
       joinedUncertain: countOrNull(community?.buckets?.ordinary_comment?.uncertain),
       limit: COMMENT_POLICY.PER_DAY,
       remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed),
-      // Preserve the parent ledger decision from this same read. A child
-      // action bucket can be available while its parent is temporarily held.
       parentStatus: typeof shared?.status === 'string' ? shared.status : null,
       parentReason: typeof shared?.reason === 'string' ? shared.reason : null,
       parentRetryAt: typeof shared?.retryAt === 'string' ? shared.retryAt : null

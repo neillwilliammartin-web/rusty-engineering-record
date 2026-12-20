@@ -3115,6 +3115,38 @@ test('exhausted notification request lane defers comment GET without failure mar
 });
 
 
+test('one remaining notification request is reserved for /home before deferring the detailed inbox', async () => {
+  const repository = makeRepository();
+  let used = 0;
+  const calls = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    readClient: {
+      getBudgetSnapshot() { return { name: 'notifications', limit: 5, used, remaining: 1 - used }; },
+      async getHome() {
+        calls.push('home');
+        used += 1;
+        return { activity_on_your_posts: [] };
+      },
+      async getNotifications() {
+        calls.push('inbox');
+        throw new Error('the exhausted lane must not send the detailed inbox request');
+      }
+    },
+    async draftReply() { throw new Error('no draft expected'); }
+  });
+
+  const result = await sync.sync();
+  assert.deepEqual(calls, ['home']);
+  assert.equal(result.homeActivityReadStatus, 'available');
+  assert.equal(result.notificationInboxReadDeferredForBudget, true);
+  assert.equal(result.notificationInboxReadFailed, false);
+  assert.equal(result.notificationPagesRead, 0);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
 test('an unsent inbox budget error is deferred rather than reported as a read failure', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
@@ -3143,7 +3175,7 @@ test('an unsent inbox budget error is deferred rather than reported as a read fa
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
 
-test('bounded notification page scan checks four posts and defers /home while the inbox is busy', async () => {
+test('bounded notification page scan checks /home first, then the inbox and available comment pages', async () => {
   const repository = makeRepository();
   const posts = Array.from({ length: 6 }, (_, index) => ({
     id: 'notification-' + index,
@@ -3151,6 +3183,7 @@ test('bounded notification page scan checks four posts and defers /home while th
     comment_id: 'comment-' + index
   }));
   const visited = [];
+  const readOrder = [];
   let budgetUsed = 0;
   let homeReads = 0;
   const sync = createMoltbookNotificationSynchronizer({
@@ -3163,20 +3196,21 @@ test('bounded notification page scan checks four posts and defers /home while th
     maxPendingReplyJobs: 6,
     readClient: {
       getBudgetSnapshot() { return { name: 'notifications', limit: 5, used: budgetUsed, remaining: 5 - budgetUsed }; },
-      async getHome() { homeReads += 1; budgetUsed += 1; return { activity_on_your_posts: [] }; },
-      async getNotifications() { budgetUsed += 1; return { notifications: posts }; },
+      async getHome() { readOrder.push('home'); homeReads += 1; budgetUsed += 1; return { activity_on_your_posts: [] }; },
+      async getNotifications() { readOrder.push('inbox'); budgetUsed += 1; return { notifications: posts }; },
       async getPostComments(postId) { budgetUsed += 1; visited.push(postId); return { comments: [] }; }
     },
     async draftReply() { throw new Error('no reply draft expected for empty comment pages'); }
   });
 
   const result = await sync.sync();
+  assert.deepEqual(readOrder, ['home', 'inbox']);
   assert.equal(result.notificationPagesRead, 1);
-  assert.equal(result.postsChecked, 4);
-  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2', 'post-3']);
+  assert.equal(result.postsChecked, 3);
+  assert.deepEqual(visited, ['post-0', 'post-1', 'post-2']);
   assert.equal(result.postsRemainingInPage, true);
-  assert.equal(homeReads, 0, 'the supplementary /home read must not consume capacity while inbox posts remain');
-  assert.equal(budgetUsed, 5, 'one inbox page and four post-comment pages fit the protected lane');
+  assert.equal(homeReads, 1, '/home must be the first protected notification read');
+  assert.equal(budgetUsed, 5, 'home, inbox and three post-comment reads fit the protected lane');
 });
 
 test('an exhausted notification lane safely defers inbox and comment reads without warnings or cursor loss', async () => {
@@ -3264,4 +3298,99 @@ test('reply notification type hyphens and spaces normalize while targetless even
   assert.equal(result.postsRemainingInPage, true);
   assert.equal(result.replyJobsCreated, 0);
   assert.ok(result.pendingWork.some(item => item.includes('need their post details checked')));
+});
+
+
+test('a denied detailed inbox keeps public /home activity available and preserves the inbox cursor', async () => {
+  const repository = makeRepository();
+  let inboxReads = 0;
+  let homeReads = 0;
+  const readOrder = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    draftReply: async () => ({ accepted: false, reason: 'not-used-in-this-read-only-test' }),
+    readClient: {
+      async getNotifications() {
+        readOrder.push('inbox');
+        inboxReads += 1;
+        throw Object.assign(new Error('Moltbook access denied'), {
+          code: 'FORBIDDEN',
+          status: 403,
+          endpoint: '/api/v1/notifications',
+          platformError: 'forbidden',
+          platformHint: 'Use the documented home check-in route.'
+        });
+      },
+      async getHome() {
+        readOrder.push('home');
+        homeReads += 1;
+        return {
+          your_account: { name: 'Rusty', unread_notification_count: 0 },
+          activity_on_your_posts: []
+        };
+      },
+      async getPostComments() {
+        throw new Error('no post activity should require a comments read');
+      }
+    }
+  });
+
+  const result = await sync.sync();
+
+  assert.deepEqual(readOrder, ['home', 'inbox']);
+  assert.equal(inboxReads, 1);
+  assert.equal(homeReads, 1);
+  assert.equal(result.available, true, 'the documented public home route is a usable fallback');
+  assert.equal(result.notificationInboxReadFailed, true, 'the detailed inbox failure remains visible');
+  assert.equal(result.notificationInboxReadErrorCode, 'FORBIDDEN');
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.errorEndpoint, '/api/v1/notifications');
+  assert.equal(result.homeActivityReadStatus, 'available');
+  assert.equal(result.homeActivityPostsAvailable, 0);
+  assert.equal(result.notificationPageCursorAdvanced, false);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
+
+test('a denied public home fallback records its own safe error without moving the inbox cursor', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('keep-this-cursor');
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    draftReply: async () => null,
+    readClient: {
+      async getNotifications() {
+        throw Object.assign(new Error('Detailed inbox permission denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission',
+          endpoint: '/api/v1/notifications', platformError: 'forbidden',
+          platformHint: 'The notification route is unavailable.'
+        });
+      },
+      async getHome() {
+        throw Object.assign(new Error('Public home route denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'forbidden',
+          endpoint: '/api/v1/home', platformError: 'forbidden',
+          platformHint: 'The public home route is unavailable.'
+        });
+      },
+      async getPostComments() { throw new Error('No post comments should be read.'); }
+    }
+  });
+  const result = await sync.sync();
+  assert.equal(result.available, false);
+  assert.equal(result.notificationInboxReadFailed, true);
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.errorEndpoint, '/api/v1/notifications');
+  assert.equal(result.homeActivityReadStatus, 'failed');
+  assert.equal(result.homeActivityReadErrorCode, 'FORBIDDEN');
+  assert.equal(result.homeActivityReadErrorStatus, 403);
+  assert.equal(result.homeActivityFailureCategory, 'forbidden');
+  assert.equal(result.homeActivityErrorEndpoint, '/api/v1/home');
+  assert.equal(result.homeActivityPlatformError, 'forbidden');
+  assert.equal(await repository.getNotificationPageCursor(), 'keep-this-cursor');
+  assert.equal(result.notificationPageCursorAdvanced, false);
 });

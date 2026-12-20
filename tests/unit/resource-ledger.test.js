@@ -65,6 +65,8 @@ test('uncertain comment usage is not counted as successful until public readback
   ledger.settleUsage(state, reservation.reservation.id, 1, { usageSource: 'measured' });
   decision = ledger.getBudgetDecision(state, 'commentReplyAttempts');
   assert.equal(decision.used, 1);
+  assert.equal(decision.publiclyVisible, 1);
+  assert.equal(decision.unverified, 0);
   assert.equal(decision.uncertain, 0);
   assert.equal(decision.committed, 1);
   assert.doesNotThrow(() => ledger.settleUsage(state, reservation.reservation.id, 1),

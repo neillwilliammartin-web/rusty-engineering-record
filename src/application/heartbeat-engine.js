@@ -807,12 +807,8 @@ async function finish(input, ports, now, status, details = {}) {
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...(Array.isArray(input.readbackRecoveries) && input.readbackRecoveries.length
       ? { readbackRecoveries: input.readbackRecoveries } : {}),
-    ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics &&
-        details.job?.kind === input.resourceBudgetDiagnostics.actionKind
+    ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics
       ? { resourceBudgetDiagnostics: input.resourceBudgetDiagnostics } : {}),
-    ...(input.notificationReplyBudgetDiagnostics &&
-        details.job?.kind !== 'notification-reply'
-      ? { notificationReplyBudgetHold: input.notificationReplyBudgetDiagnostics } : {}),
     ...(input.notificationReplyBudgetDiagnostics && !details.notificationReplyBudgetDiagnostics
       ? { notificationReplyBudgetDiagnostics: input.notificationReplyBudgetDiagnostics } : {}),
     ...details,
@@ -1082,7 +1078,7 @@ export async function runHeartbeat(input, ports) {
     const candidates = sortWorkByPriority(input.jobs.filter(candidate =>
       candidate.kind === 'thread-participation' &&
       isReadbackRecoveryJob(candidate) &&
-      ['queued', 'deferred', 'held'].includes(candidate.state) &&
+      ['queued', 'deferred', 'held', 'completed'].includes(candidate.state) &&
       isDue({ ...candidate, state: 'queued' }, nowMs)
     ));
     let processed = 0;
@@ -1238,6 +1234,8 @@ export async function runHeartbeat(input, ports) {
             workerRunId: input.runId,
             wakeSlot: input.wakeSlot ?? null,
             reason: notificationSync.reason ?? 'unknown',
+            available: false,
+            notificationInboxReadFailed: notificationSync.notificationInboxReadFailed === true,
             errorCode: notificationSync.errorCode ?? null,
             errorMessage: notificationSync.errorMessage ?? null,
             errorStatus: notificationSync.errorStatus ?? null,
@@ -1247,6 +1245,18 @@ export async function runHeartbeat(input, ports) {
             platformHint: notificationSync.platformHint ?? null,
             responseBodyKind: notificationSync.responseBodyKind ?? null,
             responsePreview: notificationSync.responsePreview ?? null,
+            homeActivityReadStatus: notificationSync.homeActivityReadStatus ?? null,
+            homeActivityReadErrorCode: notificationSync.homeActivityReadErrorCode ?? null,
+            homeActivityReadErrorStatus: notificationSync.homeActivityReadErrorStatus ?? null,
+            homeActivityReadFailureCategory: notificationSync.homeActivityReadFailureCategory ?? null,
+            homeActivityReadErrorEndpoint: notificationSync.homeActivityReadErrorEndpoint ?? null,
+            homeActivityReadPlatformError: notificationSync.homeActivityReadPlatformError ?? null,
+            homeActivityReadPlatformHint: notificationSync.homeActivityReadPlatformHint ?? null,
+            pendingNotificationRecordsLoaded: notificationSync.pendingNotificationRecordsLoaded ?? null,
+            pendingNotificationReplyJobs: notificationSync.pendingNotificationReplyJobs ?? null,
+            notificationPageCursorPersisted: notificationSync.notificationPageCursorPersisted ?? null,
+            notificationPageCursorAdvanced: notificationSync.notificationPageCursorAdvanced ?? null,
+            notificationPageCursorHasMore: notificationSync.notificationPageCursorHasMore ?? null,
             retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
               ? notificationSync.retryAttempts : null,
             fallbackHostTried: notificationSync.fallbackHostTried === true,
@@ -1790,7 +1800,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post with the length and structure the approved premise deserves, from a sharp one-line observation to a developed multi-paragraph story or argument; never pad or truncate useful detail. Sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour when it fits. Choose a natural form—an observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific comic payoff; let the joke arise from the detail rather than forcing a formula. Generic "as if" comparisons, formal complaints and "on strike" wording are weak shortcuts, not punchlines. Use a premise-specific surprise or status inversion; if no real payoff fits, choose another approved seed or hold the draft. Use the approved premise or seed as your starting point and include a distinctive detail naturally, without mechanically cramming in two details or repeating the seed. Entertainment, recognition and a memorable point count as reader value; do not bolt on a practical lesson, forced consequence or generic question. Avoid stock punchline formulas, forced slang, fake personal experiences, repeated openings and recycled joke structures. The independent editor checks originality, specificity, personality, reader value, wit and premise alignment—not a fixed sentence count. No invented facts or copied examples.' +
+        instruction: 'Write one original post from the approved premise in a cheeky London voice. Use British English, an occasional natural East End idiom and a varied opening. Choose the length and structure the approved premise deserves; include a distinctive detail naturally and take a clear point of view. Give readers recognition, a sharp observation or an amusing truth; do not bolt on a lesson or a generic question. Build a specific comic payoff through a visible turn that changes the meaning or stakes—reversal, escalation, self-own, personification, absurd status or mock authority. The final sentence must deliver the payoff, not explain it. The joke must be a concrete event or consequence, not merely a funny adjective, generic comparison or rhetorical question. Vary the comic mechanism; avoid stock catchphrases, forced slang, fake phonetic accent and invented facts. If the premise cannot support a genuine payoff, choose another approved seed or hold.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
@@ -2252,8 +2262,10 @@ export async function runHeartbeat(input, ports) {
           dailyLimit: sharedBudget.limit,
           workingLimit: sharedBudget.limit,
           remaining: sharedBudget.remaining,
-          dayUtc: now.slice(0, 10)
+          dayUtc: now.slice(0, 10),
+          snapshotAt: sharedBudget.snapshotAt ?? null
         },
+        sharedBudgetSnapshotAt: sharedBudget.snapshotAt ?? null,
         resetAt: deferred.nextAttemptAt
       };
       await replaceAndSave(input, ports, job, deferred);
@@ -2316,46 +2328,21 @@ export async function runHeartbeat(input, ports) {
         : temporarilyHeld ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
           : exhausted ? nextMidnight(now) : null;
       if (notificationBucketExhausted && nextAttemptAt) {
-        const notificationCommitted = Number(decision.committed);
-        const notificationHasCount = Number.isFinite(notificationCommitted) && notificationCommitted >= 0;
-        const notificationActionBudget = {
-          ...decision,
-          status: 'exhausted',
-          dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
-          workingLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
-          remaining: 0
-        };
         input.heartbeatState.notificationReplyDailyLimitHold = {
           status: 'exhausted',
           resetAt: nextAttemptAt,
           reason: 'notification-reply-daily-limit',
           limitingBuckets: ['notificationReplies'],
-          snapshot: notificationActionBudget,
+          snapshot: decision,
           sharedBudget: null,
           recordedAt: now
-        };
-        input.notificationReplyBudgetHold = true;
-        input.notificationReplyBudgetHoldUntil = nextAttemptAt;
-        input.notificationReplyBudgetSnapshot = notificationActionBudget;
-        input.notificationReplyBudgetDiagnostics = {
-          scope: 'rusty-internal-daily-action-budget',
-          resourceClass: 'application-policy',
-          actionKind: 'notification-reply',
-          reservationBucket: 'notificationReplies',
-          parentBucket,
-          reservationReason: 'notification-reply-daily-limit',
-          limitingBuckets: ['notificationReplies'],
-          attributionStatus: notificationHasCount ? 'identified' : 'unconfirmed',
-          actionBudget: notificationActionBudget,
-          sharedBudget: null,
-          resetAt: nextAttemptAt
         };
       }
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
       const base = job.state === 'deferred' && nextState === 'deferred'
         ? transitionJob(job, 'queued') : job;
       const actionReason = parentTemporarilyHeld
-        ? sharedCommentReplyBudget?.parentReason ?? 'shared-comment-reply-temporarily-held'
+        ? 'resource-temporarily-held'
         : notificationBucketExhausted ? 'notification-reply-daily-limit'
           : parentExhausted ? 'shared-comment-reply-daily-limit' : `resource-${reserved.reason}`;
       const updated = transitionJob(base, nextState, {
