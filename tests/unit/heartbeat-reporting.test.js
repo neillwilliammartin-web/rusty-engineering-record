@@ -1443,7 +1443,7 @@ test('every error catalogue entry has a stable code, plain-English description a
   const entries = Object.entries(ERROR_CODE_CATALOGUE);
   assert.ok(entries.length > 0);
   for (const [sourceCode, expected] of entries) {
-    assert.match(expected.errorCode, /^RST-[A-Z]+-\\d{3}$/u, sourceCode);
+    assert.match(expected.errorCode, /^RST-[A-Z]+-\d{3}$/u, sourceCode);
     assert.ok(typeof expected.errorDescription === 'string' && expected.errorDescription.trim(), sourceCode);
     assert.ok(typeof expected.errorCategory === 'string' && expected.errorCategory.trim(), sourceCode);
     const event = createHeartbeatEvent({
