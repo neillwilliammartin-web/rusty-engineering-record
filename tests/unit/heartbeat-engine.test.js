@@ -1349,12 +1349,14 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(second.job.kind, 'thread-participation');
   assert.equal(second.job.state, 'completed');
   assert.equal(waitingNotification.state, 'queued', 'the capped notification stays queued for the next UTC day');
-  assert.equal(second.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
-  assert.equal(second.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
-  assert.deepEqual(second.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
-  assert.equal(second.resourceBudgetDiagnostics.actionBudget.committed, 15);
-  assert.equal(second.resourceBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(second.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(second.resourceBudgetDiagnostics, undefined,
+    'a notification-reply cap must not be attached to the unrelated joined-discussion action');
+  assert.equal(second.notificationReplyBudgetHold.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(second.notificationReplyBudgetHold.reservationBucket, 'notificationReplies');
+  assert.deepEqual(second.notificationReplyBudgetHold.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.notificationReplyBudgetHold.actionBudget.committed, 15);
+  assert.equal(second.notificationReplyBudgetHold.actionBudget.remaining, 0);
+  assert.equal(second.notificationReplyBudgetHold.resetAt, '2026-12-20T00:00:00.000Z');
 
   h.clock.set('2026-12-20T00:15:00.000Z');
   const afterMidnight = createJob({
