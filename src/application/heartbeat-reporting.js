@@ -968,6 +968,12 @@ export function buildHeartbeatReport({
         failureCategory: event.details?.failureCategory ?? null,
         errorEndpoint: event.details?.errorEndpoint ?? null,
         homeActivityReadStatus: event.details?.homeActivityReadStatus ?? 'not-recorded',
+        homeActivityReadErrorCode: event.details?.homeActivityReadErrorCode ?? null,
+        homeActivityReadErrorStatus: event.details?.homeActivityReadErrorStatus ?? null,
+        homeActivityReadFailureCategory: event.details?.homeActivityReadFailureCategory ?? null,
+        homeActivityReadErrorEndpoint: event.details?.homeActivityReadErrorEndpoint ?? null,
+        homeActivityReadPlatformError: event.details?.homeActivityReadPlatformError ?? null,
+        homeActivityReadPlatformHint: event.details?.homeActivityReadPlatformHint ?? null,
         homeActivityPostsAvailable: Number.isSafeInteger(event.details?.homeActivityPostsAvailable)
           ? event.details.homeActivityPostsAvailable : null,
         pageCursorAdvanced: event.details?.notificationPageCursorAdvanced === true
