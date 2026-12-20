@@ -820,11 +820,17 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   const second = await restartedRuntime.run({ runId: 'persist-cap-after-restart', leaseMs: 60000 });
   assert.equal(second.job.kind, 'thread-participation');
   assert.equal(second.job.state, 'completed');
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.dailyLimit, 55);
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.workingLimit, 55);
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.committed, 35);
-  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.remaining, 20);
-  assert.deepEqual(second.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.resourceBudgetDiagnostics, undefined,
+    'the successful joined-discussion result must not inherit the notification hold');
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null);
+  const persistedAfterRestart = await restartedRuntime.repository.getHeartbeatState();
+  assert.equal(persistedAfterRestart.notificationReplyDailyLimitHold.sharedBudget.dailyLimit, 55);
+  assert.equal(persistedAfterRestart.notificationReplyDailyLimitHold.sharedBudget.workingLimit, 55);
+  assert.equal(persistedAfterRestart.notificationReplyDailyLimitHold.sharedBudget.committed, 35);
+  assert.equal(persistedAfterRestart.notificationReplyDailyLimitHold.sharedBudget.remaining, 20);
+  assert.deepEqual(persistedAfterRestart.notificationReplyDailyLimitHold.limitingBuckets, ['notificationReplies']);
   assert.deepEqual(communityWrites, ['thread-participation']);
   assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
   assert.equal((await restartedRuntime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.resetAt,
