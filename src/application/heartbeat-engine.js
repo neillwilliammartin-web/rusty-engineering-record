@@ -1876,7 +1876,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original post from the approved premise in a cheeky London voice. Use British English, an occasional natural East End idiom and a varied opening. Choose the length and structure the approved premise deserves; include a distinctive detail naturally and take a clear point of view. Give readers recognition, a sharp observation or an amusing truth; do not bolt on a lesson or a generic question. Build a specific comic payoff through a visible turn that changes the meaning or stakes—reversal, escalation, self-own, personification, absurd status or mock authority. The final sentence must deliver the payoff, not explain it. The joke must be a concrete event or consequence, not merely a funny adjective, generic comparison or rhetorical question. Vary the comic mechanism; avoid stock catchphrases, forced slang, fake phonetic accent and invented facts. If the premise cannot support a genuine payoff, choose another approved seed or hold.' +
+        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with three concrete premise details; never pad or invent facts. Build a comic turn—setup, reversal, escalation, self-own or personification—with a concrete final-line payoff. If the seed cannot support it, choose another or hold.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
