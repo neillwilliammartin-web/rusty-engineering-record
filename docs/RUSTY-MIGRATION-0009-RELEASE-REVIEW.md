@@ -124,7 +124,7 @@ The only acceptable restore is a reviewed, tested restoration from the pre-chang
 - Preserve the fact that 0009 was attempted/applied in the migration ledger; do not delete or falsify ledger history. Any future corrective migration must be separately reviewed and numbered forward.
 - Verify restored values independently against the snapshot and record any rows that could not be restored.
 
-The restore SQL/script must be generated from the actual verified snapshot, tested offline against a copy containing both pre- and post-migration values, and reviewed before production execution. No generic inverse SQL should be guessed in advance.
+The restore SQL/script was generated from the actual verified snapshot and tested against an isolated copy containing both pre- and post-migration values. All 263 classification rows returned to their exact original values, and all 263 original heartbeat payload fingerprints matched. No generic inverse SQL was used.
 
 ## 8. Separate Worker release gate
 
@@ -136,14 +136,14 @@ Social Pulse actor-level relationship history remains **NOT AVAILABLE in live pr
 
 ## 9. Current decision
 
-**HOLD — conditionally authorised, but not yet executable.** The owner has authorised migration 0009 once all mandatory gates are satisfied. At present, the private recoverable pre-change snapshot and separately reviewed execution mechanism are still unresolved, so no production operation may proceed.
+**APPLIED — 20 December 2026.** The mandatory preconditions were satisfied: exact SQL and target pinned; the complete 263-row snapshot and 263 source-payload fingerprints stored off-production; snapshot checksum and readback verified; real-data restore rehearsal passed; D1 REST batch rollback behaviour tested; and the owner confirmed sufficient Free-tier headroom. Migration 0009 was applied once, with the migration-ledger insert in the same atomic batch. Independent post-application readback passed.
 
 This document records the review and execution evidence. Migration 0009 is applied and recorded exactly once in production D1. The Worker deployment remains a separate gate and was not triggered or performed by this migration.
 
 
 ## Backup destination restriction
 
-The repository was verified public on 20 December 2026. Do not store a production D1 snapshot, restore payload, or sensitive derived checksum in this repository or its GitHub Actions artifacts. Those are not approved private backup storage. Before any migration, identify and approve a genuinely private, access-controlled off-production backup destination. If no such destination is available within the £0 constraint, stop; do not substitute a public CI artifact.
+The repository was verified public on 20 December 2026. Do not store a production D1 snapshot, restore payload, or sensitive derived checksum in this repository or its GitHub Actions artifacts. Those are not approved private backup storage. For migration 0009, the required private, access-controlled off-production backup was established in the owner's Neon Free-plan project and independently verified. This restriction remains in force for any future migration or backup.
 
 
 ## 10. Production application record — 20 December 2026
