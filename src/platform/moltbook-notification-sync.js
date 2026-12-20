@@ -796,6 +796,7 @@ export function createMoltbookNotificationSynchronizer({
           const postId = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
           const commentId = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
           const actorName = authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null;
+          const actorId = item?.actor?.id ?? item?.agent?.id ?? item?.author?.id ?? item?.author_id ?? null;
           const content = typeof item?.content === 'string' ? item.content : null;
           let saved = await repository.getNotification(recordId);
           if (!saved) {
@@ -809,6 +810,7 @@ export function createMoltbookNotificationSynchronizer({
               postId,
               commentId,
               authorName: actorName,
+              authorId: actorId,
               content
             });
           }
@@ -830,6 +832,7 @@ export function createMoltbookNotificationSynchronizer({
             category,
             eventType: normalizedNotificationType(item),
             authorName: saved.authorName ?? actorName,
+            authorId: saved.authorId ?? actorId,
             receivedAt: saved.receivedAt ?? receivedAt,
             postId: saved.postId ?? postId,
             commentId: saved.commentId ?? commentId,
@@ -906,6 +909,10 @@ export function createMoltbookNotificationSynchronizer({
         notificationsRetiredByCategory,
         notificationRetirementFailures,
         unclassifiedNotificationsHeld: unclassifiedTypedNotifications.length,
+        unclassifiedNotificationTypes: [...new Set(unclassifiedTypedNotifications
+          .map(item => normalizedNotificationType(item)).filter(value => typeof value === 'string' && value))].slice(0, 10),
+        unclassifiedNotificationTypesOmitted: Math.max(0, new Set(unclassifiedTypedNotifications
+          .map(item => normalizedNotificationType(item)).filter(value => typeof value === 'string' && value)).size - 10),
         homeActivityPostsExpired,
         staleCommentPageStatesCleared: 0,
         notificationPagesRead,
@@ -1540,6 +1547,7 @@ export function createMoltbookNotificationSynchronizer({
               commentId: id,
               parentCommentId,
               authorName: author,
+              authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
               content: content.trim(),
               category,
               eventType
@@ -1552,6 +1560,7 @@ export function createMoltbookNotificationSynchronizer({
             category,
             eventType,
             authorName: author,
+            authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
             receivedAt,
             postId: currentPostId,
             commentId: id,
