@@ -88,7 +88,12 @@ export function reserveUsage(ledger, name, estimate, jobId, suppliedNow) {
 export function settleUsage(ledger, id, actual) {
   if (!Number.isFinite(actual) || actual < 0) throw new TypeError('actual usage must be non-negative');
   const record = ledger.reservations.get(id);
-  if (!record || !['pending', 'unknown'].includes(record.status)) throw new Error('reservation not open');
+  if (!record) throw new Error('reservation not open');
+  if (record.status === 'settled') {
+    if (record.actual === actual) return Object.freeze({ ...record, chain: [...record.chain] });
+    throw new Error('reservation already settled with different actual');
+  }
+  if (!['pending', 'unknown'].includes(record.status)) throw new Error('reservation not open');
   const day = ledger.days.get(record.dayUtc);
   for (const name of record.chain) {
     const state = day.buckets[name];

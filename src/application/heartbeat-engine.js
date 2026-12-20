@@ -5,7 +5,7 @@ import { saveResearchRecordWithTransientRetry } from '../persistence/research-re
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { canPublishPost, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
-import { getBudgetDecision, reserveUsage, settleUsage } from '../domain/resource-ledger.js';
+import { getBudgetDecision, reserveUsage, settleUsage, holdUnknownUsage } from '../domain/resource-ledger.js';
 import { getLondonDate } from '../domain/time.js';
 import { sortWorkByPriority } from './priority.js';
 import { reserveIdeaForPost } from '../content/idea-service.js';
@@ -423,6 +423,18 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   } catch (error) {
     if (isD1DailyResourceLimitError(error)) throw error;
     outcomeSaved = false;
+  }
+
+  const usageReservationId = previousOutcome.submissionEvidence?.usageReservationId;
+  const recoveredUsageActual = ['visible', 'visible-unverified'].includes(publicReadback) ? 1
+    : resolution.state === 'not-visible' ? 0 : null;
+  if (outcomeSaved && typeof usageReservationId === 'string' &&
+      ['ordinary-comment', 'notification-reply'].includes(job.kind) && recoveredUsageActual !== null) {
+    if (typeof ports.storage.settleUsage === 'function') {
+      await ports.storage.settleUsage(usageReservationId, recoveredUsageActual);
+    } else if (ports.ledger) {
+      settleUsage(ports.ledger, usageReservationId, recoveredUsageActual);
+    }
   }
 
   const writingQualityExampleSaved = outcomeSaved && resolution.state === 'visible'
@@ -2515,6 +2527,7 @@ export async function runHeartbeat(input, ports) {
       verificationAttemptCount: Number.isInteger(submissionResult?.verificationAttemptCount)
         ? submissionResult.verificationAttemptCount : 0,
       verificationAnswerWasSubmitted: submissionResult?.answerSubmissionAttempted === true,
+      ...(reservation?.id ? { usageReservationId: reservation.id } : {}),
       verificationFeedback: submissionResult?.verificationFeedback &&
         typeof submissionResult.verificationFeedback === 'object'
         ? submissionResult.verificationFeedback : null,
@@ -2574,8 +2587,22 @@ export async function runHeartbeat(input, ports) {
   const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
   if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
   if (reservation) {
-    if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, attempted ? 1 : 0);
-    else settleUsage(ports.ledger, reservation.id, attempted ? 1 : 0);
+    const publiclyVisible = publicReadback === 'visible' || publicReadback === 'visible-unverified';
+    if (publiclyVisible) {
+      if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 1);
+      else settleUsage(ports.ledger, reservation.id, 1);
+    } else if (resolution.state === 'not-visible') {
+      if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 0);
+      else settleUsage(ports.ledger, reservation.id, 0);
+    } else if (resolution.state === 'uncertain') {
+      // Keep ambiguous accepted writes charged as uncertain, not successful.
+      // The idempotent action is reconciled by GET-only readback; never resend it.
+      if (typeof ports.storage.markUsageUncertain === 'function') {
+        await ports.storage.markUsageUncertain(reservation.id);
+      } else {
+        holdUnknownUsage(ports.ledger, reservation.id);
+      }
+    }
   }
   if (attempted) input.heartbeatState.lastPublicWriteAt = now;
   if (job.kind === 'post' && attempted) {
