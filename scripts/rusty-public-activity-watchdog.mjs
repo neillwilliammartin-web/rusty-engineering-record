@@ -818,6 +818,32 @@ export function formatSummary(report) {
       '; matched comments: ' + (item.matchedCommentIds?.join(', ') || 'none') + '.');
     lines.push('');
   }
+  if (report.profileComparisonStatus !== 'compared') {
+    lines.push('**Aggregate engagement comparison:** ' + (report.profileComparisonStatus === 'current_snapshot_partial'
+      ? 'NOT AVAILABLE — current public observation was partial.'
+      : 'NOT AVAILABLE — no previous successful public snapshot is available.'), '');
+  } else {
+    lines.push('## Public profile counter changes');
+    for (const metric of report.profileCounterCoverage ?? []) {
+      if (!metric.comparable) lines.push('- ' + metric.metric + ': NOT AVAILABLE');
+      else {
+        const delta = metric.current - metric.previous;
+        lines.push('- ' + metric.metric + ': ' + metric.previous + ' → ' + metric.current +
+          ' (' + (delta > 0 ? '+' : '') + delta + ')');
+      }
+    }
+    lines.push('');
+    lines.push('## Public post/comment engagement changes');
+    if (report.engagementChanges?.length) {
+      for (const change of report.engagementChanges) {
+        const title = change.title ? '“' + change.title + '” ' : '';
+        lines.push('- ' + title + '(' + change.itemType + ' ' + change.id + '), ' + change.metric +
+          ': ' + change.previous + ' → ' + change.current + ' (' + (change.delta > 0 ? '+' : '') + change.delta + ')');
+      }
+    } else lines.push('- No comparable public counter changes were observed.');
+    lines.push('- These are aggregate counter changes, not voter identities.');
+    lines.push('');
+  }
   if (report.profileChanges?.length) {
     lines.push('## Public profile changes');
     for (const change of report.profileChanges) lines.push('- ' + change.field + ': ' + JSON.stringify(change.previous) + ' → ' + JSON.stringify(change.current));
