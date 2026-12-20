@@ -1459,3 +1459,32 @@ test('display-name repeats without stable account IDs are not counted as repeat 
   assert.equal(report.proof.socialPulse.repeatedDisplayNamesUnverified[0].identityVerified, false);
   assert.match(report.plainEnglish, /not treated as the same person/u);
 });
+
+
+test('incomplete notification pagination is labelled partial rather than fully checked', () => {
+  const heartbeatId = 'hb-social-partial';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-20T10:15:00.000Z',
+    updatedAt: '2026-12-20T10:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [{
+      id: 'inbox-partial',
+      heartbeatId,
+      at: '2026-12-20T10:15:10.000Z',
+      type: 'notification-inbox-checked',
+      description: 'Only part of the inbox was read.',
+      details: {
+        notificationInboxReadFailed: false,
+        notificationInboxReadDeferredForBudget: false,
+        notificationPagesRemaining: true,
+        commentPagesRemaining: false,
+        postsRemainingInPage: false,
+        paginationCursorUnavailable: false
+      }
+    }]
+  });
+  assert.equal(report.proof.socialPulse.status, 'partial');
+  assert.equal(report.proof.socialPulse.inboxPaginationIncomplete, true);
+  assert.match(report.plainEnglish, /does not claim full inbox coverage/u);
+});
