@@ -1397,6 +1397,7 @@ test('Social Pulse reports public notification text, sender, thread and confirme
   });
   assert.equal(report.socialPulse.notifications.length, 1);
   assert.equal(report.socialPulse.notifications[0].authorName, 'MatesRates');
+  assert.equal(report.socialPulse.notifications[0].authorId, 'agent-matesrates');
   assert.equal(report.socialPulse.notifications[0].content, 'That is a cracking point, Rusty.');
   assert.equal(report.socialPulse.notifications[0].postId, 'post-social');
   assert.equal(report.socialPulse.notifications[0].replyStatus, 'publicly-confirmed');
@@ -1495,6 +1496,11 @@ test('repeat interactions require a stable account ID, not just a matching displ
         id: 'notification-seen-display-only', heartbeatId, at: '2026-12-20T03:15:30.000Z',
         type: 'notification-seen', description: 'Public comment recorded.',
         details: { notificationId: 'comment-display-only', authorName: 'SameName', content: 'Another account with the same display name.' }
+      },
+      {
+        id: 'notification-seen-display-only-two', heartbeatId, at: '2026-12-20T03:15:40.000Z',
+        type: 'notification-seen', description: 'Public comment recorded.',
+        details: { notificationId: 'comment-display-only-two', authorName: 'SameName', content: 'A second account with that displayed name.' }
       }
     ]
   });
@@ -1505,4 +1511,44 @@ test('repeat interactions require a stable account ID, not just a matching displ
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /Repeated sender in this heartbeat or saved pending inbox/u);
   assert.match(formatted, /not counted as a verified repeat relationship/u);
+});
+
+
+test('saved pending notifications remain visible as unanswered or awaiting public confirmation', () => {
+  const heartbeatId = 'hb-social-pending';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-20T03:15:00.000Z',
+    updatedAt: '2026-12-20T03:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [{
+      id: 'inbox-checked-pending',
+      heartbeatId,
+      at: '2026-12-20T03:15:10.000Z',
+      type: 'notification-inbox-checked',
+      description: 'The inbox and saved pending notifications were checked.',
+      details: {
+        pendingNotificationDetails: [{
+          id: 'moltbook-notification:pending-1',
+          category: 'reply-to-rusty-post',
+          eventType: 'comment',
+          authorName: 'PendingAgent',
+          authorId: 'agent-pending-1',
+          content: 'You made a good point about the repair bill.',
+          receivedAt: '2026-12-20T02:45:00.000Z',
+          postId: 'post-pending-1',
+          commentId: 'comment-pending-1',
+          replyJobId: 'reply-job-pending-1',
+          replyJobState: 'running',
+          isNew: false
+        }],
+        pendingNotificationDetailsOmitted: 0
+      }
+    }]
+  });
+  assert.equal(report.socialPulse.notifications.length, 1);
+  assert.equal(report.socialPulse.notifications[0].replyStatus, 'pending-reply');
+  assert.equal(report.socialPulse.notYetConfirmed.length, 1);
+  assert.equal(report.socialPulse.notifications[0].authorId, 'agent-pending-1');
+  assert.match(formatHeartbeatReport(report), /A reply job is waiting for public confirmation/u);
 });
