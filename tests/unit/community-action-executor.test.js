@@ -930,3 +930,54 @@ test('reused accepted reservation passes saved submission evidence, not the late
   assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
   assert.equal(calls.submits.length, 0);
 });
+
+
+test('shared daily-cap holds on joined discussions report the exact combined bucket', async () => {
+  const h = createHarness({ now });
+  const { ports, calls } = communityPorts(h);
+  for (let index = 0; index < 55; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-shared-action-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+  h.heartbeatState.notificationReplyDailyLimitHold = {
+    status: 'exhausted',
+    reason: 'notification-reply-daily-limit-reached',
+    resetAt: '2026-12-08T00:00:00.000Z',
+    limitingBuckets: ['notificationReplies'],
+    snapshot: {
+      status: 'exhausted', committed: 15, used: 15, pending: 0, uncertain: 0,
+      dailyLimit: 15, workingLimit: 15, remaining: 0, dayUtc: '2026-12-07'
+    },
+    // Deliberately stale persisted counters reproduce the reporting defect.
+    sharedBudget: {
+      status: 'available', committed: 35, sharedLedgerCommitted: 15,
+      joinedDiscussionCommitted: 20, dailyLimit: 55, workingLimit: 55,
+      remaining: 20, dayUtc: '2026-12-07'
+    }
+  };
+  ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+  const thread = makeJob('thread-participation', 'shared-cap-thread', 2);
+
+  const result = await runHeartbeat({
+    runId: 'joined-discussion-shared-cap-diagnostic',
+    logicalHeartbeatId: 'joined-discussion-shared-cap-diagnostic-hb',
+    leaseMs: 60_000,
+    jobs: [thread],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(result.job.kind, 'thread-participation');
+  assert.equal(result.resourceBudgetDiagnostics.actionKind, 'thread-participation');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'joinedDiscussionComments');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.dailyLimit, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
+  assert.equal(result.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget, null);
+  assert.equal(calls.submits.length, 0);
+  assert.equal(calls.readbacks.length, 0);
+});
