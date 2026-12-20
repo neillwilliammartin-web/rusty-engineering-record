@@ -805,6 +805,7 @@ export function createMoltbookNotificationSynchronizer({
               postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
               commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
               authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+            authorId: item?.actor?.id ?? item?.agent?.id ?? item?.author?.id ?? item?.author_id ?? null,
               content: null
             });
           }
@@ -826,6 +827,7 @@ export function createMoltbookNotificationSynchronizer({
             category,
             eventType: normalizedNotificationType(item),
             authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+            authorId: item?.actor?.id ?? item?.agent?.id ?? item?.author?.id ?? item?.author_id ?? null,
             receivedAt: saved.receivedAt ?? null,
             reason: category === 'reaction'
               ? 'A reaction was read and recorded; no reply was needed.'
@@ -958,6 +960,38 @@ export function createMoltbookNotificationSynchronizer({
         publicCommentFallbacks: 0,
         notificationsSeen: 0,
         notificationDetails: [],
+        pendingNotificationDetails: pendingNotificationRecords.slice(0, 50).map(item => ({
+          id: item.id,
+          category: item.category ?? null,
+          eventType: item.eventType ?? null,
+          authorName: item.authorName ?? null,
+          authorId: item.authorId ?? null,
+          content: typeof item.content === 'string' ? item.content.slice(0, 1500) : null,
+          contentTruncated: typeof item.content === 'string' && item.content.length > 1500,
+          receivedAt: item.receivedAt ?? null,
+          postId: item.postId ?? null,
+          commentId: item.commentId ?? null,
+          parentCommentId: item.parentCommentId ?? null,
+          replyJobId: item.replyJobId ?? null,
+          replyJobState: item.linkedReplyJob?.state ?? null,
+          isNew: false
+        })),
+        pendingNotificationDetailsOmitted: Math.max(0, pendingNotificationRecords.length - 50),
+        unclassifiedNotificationDetails: unclassifiedTypedNotifications.map(item => ({
+          id: item?.id ?? item?.notification_id ?? item?.notificationId ?? null,
+          eventType: normalizedNotificationType(item),
+          authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+          authorId: item?.actor?.id ?? item?.agent?.id ?? item?.author?.id ?? item?.author_id ?? null,
+          receivedAt: iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
+          postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
+          commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
+          content: typeof item?.content === 'string' ? item.content.slice(0, 1500)
+            : typeof item?.text === 'string' ? item.text.slice(0, 1500) : null,
+          contentTruncated: typeof item?.content === 'string' ? item.content.length > 1500
+            : typeof item?.text === 'string' && item.text.length > 1500
+        })),
+        notificationInboxReadFailed,
+        notificationInboxReadDeferredForBudget,
         notificationCategoryCounts: {},
         replyJobsCreated: 0,
         replyJobsResumed: 0,
