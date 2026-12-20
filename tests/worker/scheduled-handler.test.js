@@ -543,8 +543,13 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.deepEqual(event.feedScans, {
     attempted: 2,
     checked: 1,
-    unavailable: 1,
-    deferred: 0
+    unavailable: 0,
+    deferred: 1,
+    items: [
+      { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
+      { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'deferred', itemCount: 0,
+        errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }
+    ]
   });
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
