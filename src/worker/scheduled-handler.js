@@ -354,6 +354,10 @@ function safeFeedScanDetails(value) {
     itemCount: Number.isSafeInteger(scan?.itemCount ?? scan?.itemsFound) &&
       (scan.itemCount ?? scan.itemsFound) >= 0 ? (scan.itemCount ?? scan.itemsFound) : 0,
     ...(safeStepReasonCode(scan?.errorCode) ? { errorCode: safeStepReasonCode(scan.errorCode) } : {}),
+    ...(safeStepReasonCode(scan?.budgetName) ? { budgetName: safeStepReasonCode(scan.budgetName) } : {}),
+    ...(Number.isSafeInteger(scan?.budgetLimit) && scan.budgetLimit >= 0 ? { budgetLimit: scan.budgetLimit } : {}),
+    ...(Number.isSafeInteger(scan?.budgetUsed) && scan.budgetUsed >= 0 ? { budgetUsed: scan.budgetUsed } : {}),
+    ...(typeof scan?.requestSent === 'boolean' ? { requestSent: scan.requestSent } : {}),
     ...(safeStepReasonCode(scan?.reason) ? { reason: safeStepReasonCode(scan.reason) } : {})
   }));
 }
