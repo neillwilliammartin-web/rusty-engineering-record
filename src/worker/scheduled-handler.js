@@ -443,7 +443,7 @@ function summariseScheduledStep(step, index) {
       unclassifiedNotificationTypes: Array.isArray(report.socialPulse.unclassifiedNotificationTypes)
         ? report.socialPulse.unclassifiedNotificationTypes.slice(0, 10).map(safeStepReasonCode).filter(Boolean) : [],
       recentInteractions: Array.isArray(report.socialPulse.events)
-        ? report.socialPulse.events.slice(0, 5).map(item => ({
+        ? report.socialPulse.events.slice(-5).map(item => ({
           eventId: typeof item.eventId === 'string' ? item.eventId.slice(0, 200) : null,
           heartbeatId: typeof item.heartbeatId === 'string' ? item.heartbeatId.slice(0, 160) : null,
           observedAt: typeof item.observedAt === 'string' ? item.observedAt : null,
