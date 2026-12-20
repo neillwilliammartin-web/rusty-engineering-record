@@ -49,9 +49,10 @@ Deduplication and identity rules:
 - Use `actorId` as the identity key when present and stable.
 - Display names are labels, never proof that two accounts are the same.
 - Group repeats only by stable actor ID across heartbeat IDs.
-- Show first/last observed interaction, interaction types, post/comment references and whether Rusty's reply was publicly confirmed.
+- Show first/last contact from the source interaction's `receivedAt`, separately from first/last Observability observation time.
+- Show interaction types, post/comment references and whether Rusty's reply was publicly confirmed.
 - Mark missing actor IDs as IDENTITY UNVERIFIED. Never merge accounts based only on display name.
-- Surface unanswered interactions only when source evidence explicitly says they remain unanswered.
+- Group unanswered public conversations by stable actor ID and public thread reference only when the source explicitly marks an interaction unanswered/awaiting a reply. A missing confirmed-reply record is not proof that a conversation is unanswered.
 
 History is limited by the actual Observability retention window and the five-interaction-per-step cap. The exact retention for the selected dataset must be verified before presenting a historical coverage claim. Every report must state the query window and omitted-interaction count. Aggregate vote changes cannot identify named voters.
 
@@ -64,10 +65,13 @@ The scheduled telemetry now carries `heartbeatId` and `observedAt` alongside eac
 - counts missing-key records as non-deduplicable rather than inventing an identity;
 - groups repeats only by stable `actorId`;
 - flags conflicting actor IDs for the same interaction instead of merging them;
-- preserves first/last observed timestamps, heartbeat IDs, post/comment references and strongest explicit reply status;
+- calculates first/last contact from `receivedAt` and separately preserves first/last Observability observation timestamps;
+- groups explicitly unanswered conversations by verified actor and public thread, without merging display-name-only identities;
+- does not treat 'no confirmed reply recorded in this heartbeat' as proof of an unanswered conversation;
+- allows a later publicly confirmed reply to clear an earlier unanswered status;
 - reports duplicate, omitted and non-deduplicable counts, plus query truncation/history-limit flags.
 
-Six offline regression tests cover these rules. The public-watchdog offline workflow runs these tests alongside the public counter tests.
+Eleven offline regression tests cover these rules. The public-watchdog offline workflow runs these tests alongside the public counter tests.
 
 **Still not implemented:** extraction of the Cloudflare Observability query response into the aggregator's normalised input shape, the bounded live query itself, and the final combined heartbeat/social relationship report. Until that adapter is independently validated, the live report must continue to say cross-heartbeat actor history is unavailable.
 
@@ -81,7 +85,7 @@ Filter the `cloudflare-workers` dataset by service `rusty-balls-v1-staging-reado
 
 A prior broad seven-day verification query returned five matching heartbeat events after reading over 21 million rows. It did not touch D1, but broad repeated scans are not acceptable for routine reporting. Routine public counter deltas belong in the independent GitHub artifact. Actor-level relationship history requires narrowly bounded Observability queries only when requested.
 
-A later 24-hour dry-run using the authoritative live Worker service name and a message filter for `rusty-worker-step-batch-finished` returned no matching events after scanning 218,235 rows (1,879,667 bytes). The keys lookup for the same service/window exposed only standard `$metadata.*` fields, not the expected structured event fields. The query was stopped; no wider or repeated scan was run. Until the event field/schema and a selective filter are independently verified, actor-level cross-heartbeat history is **NOT AVAILABLE**. This did not read or write D1.
+A later 24-hour dry-run using the authoritative live Worker service name and a message filter for `rusty-worker-step-batch-finished` returned no matching events after scanning 218,235 rows (1,879,667 bytes). The keys lookup for the same service/window exposed only standard `$metadata.*` fields, not the expected structured event fields. On 20 December 2026, a further narrow 66-minute keys/values check for that service and event name again exposed only standard `$metadata.*` keys; the `$metadata.message` values lookup returned no values. The query was stopped; no wider or repeated scan was run. Until the event field/schema and a selective filter are independently verified, actor-level cross-heartbeat history is **NOT AVAILABLE**. These checks did not read or write D1.
 
 If Observability is unavailable, report relationship history NOT AVAILABLE. Never fall back to production D1.
 
