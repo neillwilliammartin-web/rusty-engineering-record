@@ -356,3 +356,15 @@ test('normalization incompleteness cannot be hidden by an otherwise complete-loo
   assert.equal(aggregate.coverageStatus, 'partial');
   assert.equal(aggregate.normalizationIncomplete, true);
 });
+
+
+test('marks a missing previous Observability checkpoint as a history gap', () => {
+  const aggregate = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T05:15:00.000Z', [interaction()])
+  ], {
+    from: '2026-12-20T05:00:00.000Z', to: '2026-12-20T06:00:00.000Z',
+    historyGap: true
+  });
+  assert.equal(aggregate.coverageStatus, 'partial');
+  assert.equal(aggregate.historyGap, true);
+});
