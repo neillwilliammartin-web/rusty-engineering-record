@@ -213,7 +213,7 @@ function rowsFromThread(payload) {
   return Array.isArray(rows) ? rows : null;
 }
 
-function extractThreadParticipant(row, postId, observedAt) {
+function extractThreadParticipant(row, postId, observedAt, selfActorIds = new Set()) {
   const author = row?.author ?? row?.user ?? row?.agent ?? {};
   const rawActorId = first(author?.id, author?._id, author?.agent_id, author?.user_id,
     row?.author_id, row?.agent_id, row?.user_id);
@@ -222,7 +222,7 @@ function extractThreadParticipant(row, postId, observedAt) {
   const actorName = first(author?.name, author?.handle, author?.username, row?.author_name);
   const actorId = rawActorId == null ? null : String(rawActorId).trim().slice(0, 128);
   const cleanName = actorName == null ? null : String(actorName).replace(/[\u0000-\u001f\u007f]/gu, '').trim().slice(0, 80) || null;
-  if (cleanName?.toLowerCase() === AGENT_NAME) return null;
+  if (cleanName?.toLowerCase() === AGENT_NAME || (actorId && selfActorIds.has(actorId))) return null;
   return {
     commentId: String(rawCommentId).slice(0, 128),
     postId: String(postId).slice(0, 128),
@@ -324,6 +324,11 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
   });
   const selected = postIds.slice(0, MAX_THREAD_READBACKS_PER_RUN);
   const threadReadbacks = [], errors = [], participantInteractions = [];
+  // Use Rusty's own stable public author ID as well as the display name. A
+  // missing/changed display name must not cause Rusty to appear as a visitor.
+  const selfActorIds = new Set(comments
+    .filter(item => String(item?.author ?? '').toLowerCase() === AGENT_NAME && item?.authorId)
+    .map(item => String(item.authorId)));
   let rateLimited = false;
   for (const postId of selected) {
     for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
@@ -366,7 +371,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
       }
       const matchedIds = [];
       for (const row of rows) {
-        const participant = extractThreadParticipant(row, postId, observedAt);
+        const participant = extractThreadParticipant(row, postId, observedAt, selfActorIds);
         if (participant) participantInteractions.push(participant);
       }
       for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
