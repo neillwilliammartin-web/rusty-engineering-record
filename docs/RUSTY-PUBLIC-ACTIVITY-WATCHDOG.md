@@ -8,10 +8,10 @@ Provide independent public evidence that Rusty's posts and comments are visible 
 
 ## Active schedule and heartbeat mapping
 
-The scheduled workflow runs at **:00 and :30 UTC**.
+The candidate workflow schedule is **:20 and :50 UTC**. The currently deployed default-branch workflow remains at :00/:30 until this PR is merged.
 
-- The :00 observation follows the preceding :45 heartbeat. Its result is available to the next :15 heartbeat report.
-- The :30 observation follows the preceding :15 heartbeat. Its result is available to the next :45 heartbeat report.
+- The :20 observation follows the preceding :15 heartbeat. Its result is available to the next :45 heartbeat report.
+- The :50 observation follows the preceding :45 heartbeat. Its result is available to the next :15 heartbeat report.
 - Reports must use the actual observation timestamp and workflow run ID. If the scheduled readback is delayed, failed, partial, or stale, say so plainly; do not infer that the latest heartbeat was publicly verified.
 
 Pull-request and manual workflow runs execute offline regression tests only. The scheduled job is the only job that reads public Moltbook pages.
