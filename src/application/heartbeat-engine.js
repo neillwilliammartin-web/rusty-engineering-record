@@ -1283,7 +1283,8 @@ export async function runHeartbeat(input, ports) {
   // /home can keep the overall check-in available while the detailed inbox
   // endpoint is still denied. Persist that partial failure separately so the
   // owner report does not lose the 403 details or mistake the cursor for read.
-  if (notificationSync?.available === true && notificationSync.notificationInboxReadFailed === true &&
+  const partialInboxSync = input.notificationSyncSummary;
+  if (partialInboxSync?.available === true && partialInboxSync.notificationInboxReadFailed === true &&
       typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
     await ports.storage.recordHeartbeatEvent({
       id: `${input.runId}:notification-inbox-unavailable`,
@@ -1294,37 +1295,37 @@ export async function runHeartbeat(input, ports) {
       details: {
         workerRunId: input.runId,
         wakeSlot: input.wakeSlot ?? null,
-        reason: notificationSync.reason ?? notificationSync.errorCode ?? 'notification-inbox-unavailable',
+        reason: partialInboxSync.reason ?? partialInboxSync.errorCode ?? 'notification-inbox-unavailable',
         available: true,
         notificationInboxReadFailed: true,
-        notificationInboxReadDeferredForBudget: notificationSync.notificationInboxReadDeferredForBudget === true,
-        errorCode: notificationSync.errorCode ?? null,
-        errorMessage: notificationSync.errorMessage ?? null,
-        errorStatus: notificationSync.errorStatus ?? null,
-        failureCategory: notificationSync.failureCategory ?? null,
-        errorEndpoint: notificationSync.errorEndpoint ?? null,
-        platformError: notificationSync.platformError ?? null,
-        platformHint: notificationSync.platformHint ?? null,
-        responseBodyKind: notificationSync.responseBodyKind ?? null,
-        responsePreview: notificationSync.responsePreview ?? null,
-        homeActivityReadStatus: notificationSync.homeActivityReadStatus ?? null,
-        homeActivityReadErrorCode: notificationSync.homeActivityReadErrorCode ?? null,
-        homeActivityReadErrorStatus: notificationSync.homeActivityReadErrorStatus ?? null,
-        homeActivityReadFailureCategory: notificationSync.homeActivityReadFailureCategory ?? null,
-        homeActivityReadErrorEndpoint: notificationSync.homeActivityReadErrorEndpoint ?? null,
-        homeActivityReadPlatformError: notificationSync.homeActivityReadPlatformError ?? null,
-        homeActivityReadPlatformHint: notificationSync.homeActivityReadPlatformHint ?? null,
-        homeActivityPostsAvailable: notificationSync.homeActivityPostsAvailable ?? null,
-        pendingNotificationRecordsLoaded: notificationSync.pendingNotificationRecordsLoaded ?? null,
-        pendingNotificationReplyJobs: notificationSync.pendingNotificationReplyJobs ?? null,
-        notificationPageCursorPersisted: notificationSync.notificationPageCursorPersisted ?? null,
-        notificationPageCursorAdvanced: notificationSync.notificationPageCursorAdvanced ?? null,
-        notificationPageCursorHasMore: notificationSync.notificationPageCursorHasMore ?? null,
-        retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
-          ? notificationSync.retryAttempts : null,
-        fallbackHostTried: notificationSync.fallbackHostTried === true,
-        transportErrorName: notificationSync.transportErrorName ?? null,
-        transportErrorCode: notificationSync.transportErrorCode ?? null
+        notificationInboxReadDeferredForBudget: partialInboxSync.notificationInboxReadDeferredForBudget === true,
+        errorCode: partialInboxSync.errorCode ?? null,
+        errorMessage: partialInboxSync.errorMessage ?? null,
+        errorStatus: partialInboxSync.errorStatus ?? null,
+        failureCategory: partialInboxSync.failureCategory ?? null,
+        errorEndpoint: partialInboxSync.errorEndpoint ?? null,
+        platformError: partialInboxSync.platformError ?? null,
+        platformHint: partialInboxSync.platformHint ?? null,
+        responseBodyKind: partialInboxSync.responseBodyKind ?? null,
+        responsePreview: partialInboxSync.responsePreview ?? null,
+        homeActivityReadStatus: partialInboxSync.homeActivityReadStatus ?? null,
+        homeActivityReadErrorCode: partialInboxSync.homeActivityReadErrorCode ?? null,
+        homeActivityReadErrorStatus: partialInboxSync.homeActivityReadErrorStatus ?? null,
+        homeActivityReadFailureCategory: partialInboxSync.homeActivityReadFailureCategory ?? null,
+        homeActivityReadErrorEndpoint: partialInboxSync.homeActivityReadErrorEndpoint ?? null,
+        homeActivityReadPlatformError: partialInboxSync.homeActivityReadPlatformError ?? null,
+        homeActivityReadPlatformHint: partialInboxSync.homeActivityReadPlatformHint ?? null,
+        homeActivityPostsAvailable: partialInboxSync.homeActivityPostsAvailable ?? null,
+        pendingNotificationRecordsLoaded: partialInboxSync.pendingNotificationRecordsLoaded ?? null,
+        pendingNotificationReplyJobs: partialInboxSync.pendingNotificationReplyJobs ?? null,
+        notificationPageCursorPersisted: partialInboxSync.notificationPageCursorPersisted ?? null,
+        notificationPageCursorAdvanced: partialInboxSync.notificationPageCursorAdvanced ?? null,
+        notificationPageCursorHasMore: partialInboxSync.notificationPageCursorHasMore ?? null,
+        retryAttempts: Number.isSafeInteger(partialInboxSync.retryAttempts) && partialInboxSync.retryAttempts >= 0
+          ? partialInboxSync.retryAttempts : null,
+        fallbackHostTried: partialInboxSync.fallbackHostTried === true,
+        transportErrorName: partialInboxSync.transportErrorName ?? null,
+        transportErrorCode: partialInboxSync.transportErrorCode ?? null
       }
     });
   }
