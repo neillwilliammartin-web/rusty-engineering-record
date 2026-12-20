@@ -581,6 +581,7 @@ export function createMoltbookNotificationSynchronizer({
       if (!checkedAt) throw new TypeError('valid notification check time is required');
       let homeActivityRows = [];
       let homeReadStatus = typeof readClient.getHome === 'function' ? 'deferred' : 'not-supported';
+      let homeReadError = null;
       let homeActivityPostsExpired = 0;
       const notifications = [];
       const noReplyNotifications = [];
@@ -604,6 +605,32 @@ export function createMoltbookNotificationSynchronizer({
       let notificationInboxReadError = null;
       let notificationInboxRecoveryRetries = 0;
       let notificationInboxItemCount = 0;
+      // Moltbook's current heartbeat contract says /home is the first
+      // check-in call. It gives the account-level activity summary before
+      // Rusty spends any of the remaining protected notification reads.
+      const homeRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
+      if (typeof readClient.getHome === 'function' &&
+          (!Number.isFinite(homeRequestBudget?.remaining) || homeRequestBudget.remaining > 0)) {
+        try {
+          homeActivityRows = publicHomeActivity(await readClient.getHome());
+          homeReadStatus = 'available';
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          homeReadStatus = 'failed';
+          homeReadError = {
+            code: error?.code ?? error?.name ?? 'unknown',
+            status: Number.isInteger(error?.status) ? error.status : null,
+            failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
+            endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+            platformError: typeof error?.platformError === 'string' ? error.platformError.slice(0, 160) : null,
+            platformHint: typeof error?.platformHint === 'string' ? error.platformHint.slice(0, 200) : null,
+            responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
+          };
+        }
+      } else if (typeof readClient.getHome === 'function') {
+        homeReadStatus = 'deferred';
+      }
       const inboxRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
         ? readClient.getBudgetSnapshot() : null;
       if (Number.isFinite(inboxRequestBudget?.remaining) && inboxRequestBudget.remaining < 1) {
@@ -654,7 +681,7 @@ export function createMoltbookNotificationSynchronizer({
           }
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
-          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
             // The local lane refused this GET before fetch. This is safe work
             // deferral, not evidence that Moltbook or Cloudflare is unavailable.
             notificationInboxReadDeferredForBudget = true;
@@ -683,27 +710,8 @@ export function createMoltbookNotificationSynchronizer({
         }
       }
 
-      // The notifications endpoint is the primary inbox. When it has work,
-      // reserve every remaining notification request for comment-page progress.
-      // /home is a supplementary recovery source and is checked only after the
-      // inbox page is empty (or when no budgeted client is supplied by a test adapter).
-      const notificationBudget = typeof readClient.getBudgetSnapshot === 'function'
-        ? readClient.getBudgetSnapshot() : null;
-      const homeReadDeferredForBudget = notificationBudget &&
-        Number.isFinite(notificationBudget.remaining) &&
-        (notificationInboxReadDeferredForBudget || notificationBudget.remaining < 1 ||
-          notificationInboxItemCount > 0 || notificationPagesRemaining);
-      if (typeof readClient.getHome === 'function' && !homeReadDeferredForBudget) {
-        try {
-          homeActivityRows = publicHomeActivity(await readClient.getHome());
-          homeReadStatus = 'available';
-        } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          homeReadStatus = 'failed';
-        }
-      } else if (typeof readClient.getHome === 'function') {
-        homeReadStatus = 'deferred';
-      }
+      // /home has already been checked first; keep its account-level activity
+      // independent of whether the detailed notifications page is available.
       // Home activity older than the 72-hour reply window is terminally
       // expired work. It must not keep a per-post retry marker pinning a newer
       // notification API page indefinitely.
@@ -898,8 +906,11 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const summary = {
-        // A budget deferral is not an inbox outage; saved work remains available.
-        available: !notificationInboxReadFailed,
+        // /home is Moltbook's documented check-in surface. A successful
+        // /home read keeps public activity available; saved notification
+        // replies are runnable only when the previously saved D1 backlog was
+        // read successfully, and the detailed-page cursor remains unchanged.
+        available: !notificationInboxReadFailed || homeReadStatus === 'available',
         checkedAt,
         unreadNotificationCount: publicInboxNotifications.length,
         noReplyNotificationsSeen: noReplyNotifications.length,
@@ -923,6 +934,18 @@ export function createMoltbookNotificationSynchronizer({
         notificationPageCursorHasMore: notificationPagesRemaining,
         notificationInboxReadFailed,
         notificationInboxReadDeferredForBudget,
+        durableBacklogAvailable: pendingNotificationRecords.length > 0 && pendingNotificationReadFailed !== true,
+        homeActivityReadStatus: homeReadStatus,
+        homeActivityReadErrorCode: homeReadError?.code ?? null,
+        homeActivityReadErrorStatus: homeReadError?.status ?? null,
+        homeActivityReadFailureCategory: homeReadError?.failureCategory ?? null,
+        homeActivityReadErrorEndpoint: homeReadError?.endpoint ?? null,
+        homeActivityReadPlatformError: homeReadError?.platformError ?? null,
+        homeActivityReadPlatformHint: homeReadError?.platformHint ?? null,
+        homeActivityPlatformError: homeReadError?.platformError ?? null,
+        homeActivityPlatformHint: homeReadError?.platformHint ?? null,
+        homeActivityResponseBodyKind: homeReadError?.responseBodyKind ?? null,
+        homeActivityPostsAvailable: homeActivityRows.length,
         notificationInboxRecoveryRetries,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
@@ -983,7 +1006,9 @@ export function createMoltbookNotificationSynchronizer({
         notificationIds: [],
         replyJobIds: [],
         pendingWork: notificationInboxReadFailed
-          ? ['The inbox page could not be refreshed; durable saved notifications are still being processed and the inbox cursor is retained.'] : [],
+          ? [pendingNotificationRecords.length > 0 && pendingNotificationReadFailed !== true
+            ? 'The inbox page could not be refreshed; only the previously saved, verified notification replies remain runnable, and the inbox cursor is retained.'
+            : 'The inbox page could not be refreshed; saved notification replies remain queued until a safe inbox read or verified backlog is available, and the inbox cursor is retained.'] : [],
         ...(unclassifiedTypedNotifications.length ? {
           unclassifiedNotificationsHeld: unclassifiedTypedNotifications.length
         } : {}),
@@ -2152,8 +2177,10 @@ export function createMoltbookNotificationSynchronizer({
       // A failed live inbox page can still leave a durable, safely recovered
       // backlog. Permit only already-persisted reply jobs while retaining the
       // exact saved inbox cursor for the next successful page read.
-      summary.durableBacklogAvailable = notificationInboxReadFailed &&
-        pendingNotificationRecords.length > 0;
+      summary.durableBacklogAvailable =
+        (notificationInboxReadFailed || notificationInboxReadDeferredForBudget) &&
+        pendingNotificationRecords.length > 0 &&
+        pendingNotificationReadFailed !== true;
       summary.pendingWorkCount = Array.isArray(summary.pendingWork) ? summary.pendingWork.length : 0;
       return summary;
     }

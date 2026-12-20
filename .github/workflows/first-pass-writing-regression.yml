@@ -1,6 +1,7 @@
 name: First-pass writing regression
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - rusty-production-release-20261211

@@ -953,6 +953,41 @@ test('paused final heartbeat cannot receive PASS when held-event details are mis
   assert.ok(report.problems.some(problem => /Held work remains unfinished/u.test(problem)));
 });
 
+test('public action events with the same stable action ID are counted once', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-duplicate-public-action-events',
+    startedAt: '2026-12-20T10:00:00.000Z',
+    updatedAt: '2026-12-20T10:01:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'action-attempted', heartbeatId: 'hb-duplicate-public-action-events',
+        at: '2026-12-20T10:00:10.000Z', type: 'public-action-attempted',
+        description: 'A joined-discussion comment was submitted.',
+        details: { actionKind: 'thread-participation', actionId: 'joined-comment-42', attempted: true }
+      }),
+      createHeartbeatEvent({
+        id: 'action-visible', heartbeatId: 'hb-duplicate-public-action-events',
+        at: '2026-12-20T10:00:20.000Z', type: 'public-action-held',
+        description: 'The same comment is visible but verification is pending.',
+        details: {
+          actionKind: 'thread-participation', actionId: 'joined-comment-42',
+          attempted: true, publicReadbackVisible: true,
+          publicReadbackStatus: 'visible-unverified',
+          publicVerificationStatus: 'pending'
+        }
+      })
+    ]
+  });
+  assert.equal(report.counts.publicActionsAttempted, 1);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.commentActionsAttempted, 1);
+  assert.equal(report.counts.commentActionsVisible, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.heldPublicActions.length, 0);
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
+});
+
 test('duplicate held events for the same job count once and cannot receive PASS', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-duplicate-holds', startedAt: '2026-12-19T10:00:00.000Z',
@@ -1053,7 +1088,8 @@ test('a visible comment with an unresolved challenge is visible but not verified
       at: '2026-12-17T19:16:00.000Z', type: 'public-action-held',
       description: 'The comment is publicly visible, but its verification badge is not confirmed; it remains held.',
       details: {
-        actionKind: 'thread-participation', attempted: true, confirmed: true, visible: false,
+        actionKind: 'thread-participation', actionId: 'thread-comment-1',
+        attempted: true, confirmed: true, visible: false,
         publicReadbackVisible: true, publicReadbackStatus: 'visible-unverified',
         resolution: 'visible', verificationRequired: true,
         verificationStatus: 'quarantined', publicVerificationStatus: 'pending',
@@ -1067,6 +1103,10 @@ test('a visible comment with an unresolved challenge is visible but not verified
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 1);
+  assert.equal(report.heldPublicActions.length, 0, 'visible comments must not be reported as invisible held work');
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.equal(report.visibleButUnverifiedActions[0].actionId, 'thread-comment-1');
+  assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED/u);
   assert.match(formatHeartbeatReport(report), /comments verified: 0/u);
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
@@ -1365,8 +1405,7 @@ test('notification replies require public badge evidence even when submission ve
       })
     ]
   });
-  assert.equal(report.outcome, 'FAIL', 'an explicit quarantined challenge remains a genuine verification failure');
-  assert.equal(report.heldPublicActions.length, 2);
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.publicActionsVisible, 3);
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 1);
@@ -1374,8 +1413,8 @@ test('notification replies require public badge evidence even when submission ve
   assert.equal(report.counts.commentActionsNotVerified, 2);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
-  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 0,
+    'visible-but-unverified replies are reported separately, not as invisible held actions');
 });
 
 test('heartbeat reports scheduled-post QA categories, editorial scores and the resolved writer model', () => {
@@ -1682,7 +1721,7 @@ test('report exposes notification warning text and exact deferred worker reasons
       heartbeatId: 'hb-visible-holds',
       at: '2026-12-20T14:46:08.000Z',
       type: 'public-action-held',
-      description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
+      description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
       details: {
         actionKind: 'post',
         actionId: 'scheduled-post:2026-12-20:interesting-discovery',
@@ -1718,9 +1757,11 @@ test('report exposes notification warning text and exact deferred worker reasons
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
   }]);
-  assert.deepEqual(report.heldPublicActions, [{
+  assert.deepEqual(report.heldPublicActions, [],
+    'visible actions must not be described as invisible or awaiting public readback');
+  assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
+    description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
@@ -1729,8 +1770,54 @@ test('report exposes notification warning text and exact deferred worker reasons
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
+  assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*visible on Moltbook/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
-  assert.match(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
+  const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
+    ?.split('PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED')[0] ?? '';
+  assert.doesNotMatch(heldSection, /visible-unverified/u);
+});
+
+test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
+  const event = createHeartbeatEvent({
+    id: 'partial-inbox-denial',
+    heartbeatId: 'partial-inbox-hb',
+    at: '2026-12-20T21:45:46.000Z',
+    type: 'notification-inbox-unavailable',
+    description: 'The detailed inbox failed while the /home check-in remained available.',
+    details: {
+      available: true,
+      notificationInboxReadFailed: true,
+      durableBacklogAvailable: true,
+      notificationReplyProcessingHeld: false,
+      errorCode: 'FORBIDDEN',
+      errorStatus: 403,
+      failureCategory: 'endpoint_permission',
+      errorEndpoint: '/api/v1/notifications',
+      platformError: 'Inbox endpoint permission denied',
+      platformHint: 'Check the agent API key permissions.',
+      homeActivityReadStatus: 'available',
+      homeActivityPostsAvailable: 2,
+      pendingNotificationReplyJobs: 3,
+      notificationPageCursorAdvanced: false,
+      notificationPageCursorHasMore: true
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'partial-inbox-hb',
+    startedAt: '2026-12-20T21:45:00.000Z',
+    updatedAt: '2026-12-20T21:46:00.000Z',
+    finishedAt: '2026-12-20T21:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+  const formatted = formatHeartbeatReport(report);
+  assert.ok(formatted.includes('NOTIFICATION ROUTE DIAGNOSTICS'));
+  assert.ok(formatted.includes('[RST-PLAT-001] (FORBIDDEN / HTTP 403)'),
+    'show the stable owner-report code and original platform refusal together');
+  assert.ok(formatted.includes('(endpoint_permission)'));
+  assert.ok(formatted.includes('platform response: Inbox endpoint permission denied'));
+  assert.ok(formatted.includes('platform hint: Check the agent API key permissions.'));
+  assert.ok(formatted.includes('saved replies pending: 3; durable backlog: verified; reply processing: runnable; cursor advanced: no'));
 });
 
 function fullCommentCapacityActivity(overrides = {}) {
@@ -1988,4 +2075,43 @@ test('publicly visible but verification-pending comments consume capacity withou
   assert.equal(report.dailyCommentCapacity.status, 'PASS');
   assert.equal(report.outcome, 'NOT VERIFIED');
   assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
+});
+
+test('heartbeat evidence reports notification cursor and pending-work continuity explicitly', () => {
+  const events = [createHeartbeatEvent({
+    id: 'notification-continuity-evidence',
+    heartbeatId: 'notification-continuity-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'worker-step-finished',
+    description: 'Notification page scan completed with durable continuation state.',
+    details: {
+      notificationContinuity: {
+        pendingWorkCount: 4,
+        postsRemainingInPage: true,
+        pageCursorPersisted: false,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: true,
+        durableBacklogAvailable: true,
+        inboxReadFailed: true,
+        inboxReadDeferredForBudget: false,
+        postScanBlocked: true,
+        postScanDeferredForBudget: false
+      }
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'notification-continuity-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: {}
+  });
+
+  assert.equal(report.proof.notificationContinuity.length, 1);
+  assert.equal(report.proof.notificationContinuity[0].pendingWorkCount, 4);
+  assert.equal(report.proof.notificationContinuity[0].pageCursorPersisted, false);
+  assert.match(formatHeartbeatReport(report), /Inbox checkpoint: 4 pending item\(s\).*page cursor persisted: no.*cursor advanced: no/u);
 });

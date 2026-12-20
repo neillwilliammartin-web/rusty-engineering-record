@@ -125,6 +125,11 @@ test('scheduled runtime checks and records the notification inbox once on each C
         scans.push(now);
         return {
           available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [],
+          notificationInboxReadFailed: true, notificationInboxReadDeferredForBudget: false,
+          errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'forbidden',
+          errorEndpoint: '/api/v1/notifications', platformError: 'forbidden',
+          platformHint: 'Use the documented home check-in route.',
+          homeActivityReadStatus: 'available', homeActivityPostsAvailable: 0,
           unreadNotificationCount: 20, notificationPagesRead: 1, notificationPagesRemaining: true,
           postsAvailableInPage: 7, postsSelected: 5, postsRemainingInPage: true,
           postsChecked: 5, commentsChecked: 20, homeActivityCommentsReported: 12,
@@ -153,6 +158,19 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(firstEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
   const firstInboxEvent = firstEvents.find(event => event.type === 'notification-inbox-checked');
   assert.equal(firstInboxEvent.details.notificationPagesRead, 1);
+  assert.equal(firstInboxEvent.details.inboxReadFailed, true);
+  assert.equal(firstInboxEvent.details.errorCode, 'FORBIDDEN');
+  assert.equal(firstInboxEvent.details.errorStatus, 403);
+  assert.equal(firstInboxEvent.details.failureCategory, 'forbidden');
+  assert.equal(firstInboxEvent.details.errorEndpoint, '/api/v1/notifications');
+  assert.equal(firstInboxEvent.details.platformError, 'forbidden');
+  assert.equal(firstInboxEvent.details.homeActivityReadStatus, 'available');
+  assert.equal(firstInboxEvent.details.homeActivityPostsAvailable, 0);
+  const inboxFailureEvent = firstEvents.find(event => event.type === 'notification-inbox-unavailable');
+  assert.ok(inboxFailureEvent);
+  assert.equal(inboxFailureEvent.details.errorCode, 'FORBIDDEN');
+  assert.equal(inboxFailureEvent.details.errorStatus, 403);
+  assert.equal(inboxFailureEvent.details.recoveredByHome, true);
   assert.equal(firstInboxEvent.details.postsAvailableInPage, 7);
   assert.equal(firstInboxEvent.details.postsSelected, 5);
   assert.equal(firstInboxEvent.details.postsRemainingInPage, true);
@@ -785,9 +803,9 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   assert.equal(savedState.notificationReplyDailyLimitHold.snapshot.committed, 15);
   assert.equal(savedState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
 
-  // Simulate an old persisted notification hold carrying a stale 35/45 shared
-  // snapshot. The new runtime must discard that unrelated shared-budget data
-  // while preserving the independently exhausted 15/day notification cap.
+  // Simulate a persisted notification hold written under the former 45/day
+  // shared cap. The new runtime must refresh its diagnostic snapshot to 55/day
+  // without releasing the still-exhausted 15/day notification sub-limit.
   savedState.notificationReplyDailyLimitHold.sharedBudget = {
     status: 'available',
     parentStatus: 'available',
@@ -841,11 +859,14 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   assert.equal(second.job.state, 'completed');
   assert.equal(second.resourceBudgetDiagnostics, undefined,
     'the notification hold is not the budget result for the joined-discussion action');
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget, null,
-    'the notification-only diagnostic must not carry the stale shared 35/45 snapshot');
-  assert.equal(second.notificationReplyBudgetHold.actionBudget.committed, 15);
-  assert.equal(second.notificationReplyBudgetHold.actionBudget.remaining, 0);
-  assert.deepEqual(second.notificationReplyBudgetHold.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null,
+    'a persisted notification-only hold must not carry a stale combined-budget snapshot');
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.dailyLimit, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.workingLimit, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
+  assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  const refreshedHold = await restartedRuntime.repository.getHeartbeatState();
+  assert.equal(refreshedHold.notificationReplyDailyLimitHold.sharedBudget, null);
   assert.deepEqual(communityWrites, ['thread-participation']);
   assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
   assert.equal((await restartedRuntime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.resetAt,
@@ -2950,13 +2971,14 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   assert.equal(result.heartbeatReport.status, 'completed');
   const report = await runtime.repository.getHeartbeatReport('heartbeat-report-joined-discussion-use');
   assert.equal(report.dailyActivity.joinedDiscussionComments.used, 0,
-    'a reservation without public readback is not reported as a successful visible comment');
-  assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
+    'a reservation is not successful use until public readback confirms visibility');
   assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 55);
   assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 54);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
-  assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
+  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 54);
+  assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
 });
 
 
@@ -3084,4 +3106,101 @@ test('unexpected heartbeat failures persist safe classified evidence without raw
   assert.doesNotMatch(JSON.stringify(errorEvent), /Bearer|moltbook_private_token|socket reset/u);
   assert.doesNotMatch(readback.text, /Bearer|moltbook_private_token|socket reset/u);
   assert.equal(readback.report.errorDetails[0].errorCode, 'RST-NET-005');
+});
+
+test('heartbeat queue loads completed uncertain joined-discussion jobs for public readback only', async () => {
+  const now = '2026-12-20T22:30:00.000Z';
+  const clock = createFakeClock(now);
+  const db = createD1();
+  const platform = createFakePlatform();
+  const id = 'completed-uncertain-thread-from-d1';
+  const idempotencyKey = 'moltbook:' + id;
+  const communityReservationKey = 'community-reservation:' + id;
+  const payload = {
+    threadId: 'thread-24',
+    commentText: 'The exact comment already submitted; only public visibility needs checking.',
+    communityReservationKey,
+    threadTitle: 'A useful discussion',
+    threadAuthorId: 'author-24',
+    threadAuthorName: 'Author Twenty Four',
+    threadUrl: 'https://www.moltbook.com/post/thread-24',
+    submolt: 'general',
+    budgetClass: 'ordinary-comment'
+  };
+  const intentPayload = { ...payload };
+  delete intentPayload.communityReservationKey;
+  const job = createJob({
+    id, idempotencyKey, priority: 2, state: 'completed',
+    reason: 'public-readback-outcome-save-not-confirmed',
+    kind: 'thread-participation', sourceId: 'thread-24',
+    createdAt: now, scheduledAt: now, payload
+  });
+  let readbacks = 0;
+  let submissions = 0;
+  const runtime = createD1HeartbeatRuntime({
+    db,
+    limits: limits(),
+    clock,
+    platform,
+    communityActions: {
+      async submit() {
+        submissions += 1;
+        throw new Error('readback recovery must never resubmit the public comment');
+      },
+      async readback(savedIntent, submission, options) {
+        readbacks += 1;
+        assert.equal(savedIntent.id, id);
+        assert.equal(submission.remoteId, 'remote-thread-comment');
+        assert.equal(options.recovery, true);
+        return {
+          available: true,
+          authoritative: true,
+          visible: true,
+          verified: true,
+          verificationStatus: 'verified',
+          remoteId: 'remote-thread-comment',
+          threadListed: true,
+          threadReadbackSource: 'public-thread-comments'
+        };
+      }
+    }
+  });
+
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id, idempotencyKey, kind: 'thread-participation',
+    sourceId: 'thread-24', payload: intentPayload,
+    createdAt: now, state: 'intent-saved'
+  }, id, 1);
+  await runtime.repository.recordPublicOutcome(id, {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'remote-thread-comment', submittedAt: now },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const communityBudget = createD1CommunityActionBudgetRepository(db);
+  await communityBudget.reserveCommunityAction({
+    idempotencyKey: communityReservationKey,
+    actionType: 'thread-participation',
+    now
+  });
+
+  assert.ok((await runtime.repository.listOpenJobs(50)).some(candidate => candidate.id === id),
+    'completed uncertain thread work must be loaded into the real heartbeat queue');
+
+  const result = await runtime.run({
+    runId: 'completed-uncertain-thread-d1-readback',
+    logicalHeartbeatId: 'completed-uncertain-thread-d1-readback-hb',
+    leaseMs: 60_000
+  });
+
+  assert.equal(readbacks, 1);
+  assert.equal(submissions, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(platform.writes.length, 0);
+  assert.equal((await runtime.repository.getJob(id)).state, 'completed');
+  assert.equal((await runtime.repository.getPublicOutcome(id)).resolution.state, 'visible');
+  assert.equal((await communityBudget.getCommunityActionReservation(communityReservationKey)).status, 'settled');
 });

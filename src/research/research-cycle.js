@@ -654,8 +654,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
   // planner without ever posting from a summary or stale snapshot.
-  const joinedConversationReader = sources.getJoinedConversationThread ?? sources.getDiscussionThread;
-  if (workProfile !== 'a' && typeof joinedConversationReader === 'function') {
+  if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
       const hasDueConversationQuery = typeof repository.listDueJoinedConversations === 'function';
       let conversations;
@@ -712,7 +711,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (conversationChecksThisCycle >= maxConversationChecksPerCycle) continue;
         conversationChecksThisCycle += 1;
         try {
-          const snapshot = await joinedConversationReader(conversation.threadId ?? conversation.subjectId);
+          const snapshot = await sources.getDiscussionThread(conversation.threadId ?? conversation.subjectId);
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) {
             summary.warnings.push(`conversation-check-unavailable:${conversation.threadId ?? conversation.subjectId}`);
             continue;
@@ -987,12 +986,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  const discussionsDue = Boolean(sources.listDiscussions) && await due('discussions');
+  // Once the AI allowance is exhausted, keep checking already-joined
+  // conversations so unseen human replies are preserved, but stop lower-
+  // priority discovery until the next daily reset.
+  const discussionsDue = !aiBudgetUnavailable && Boolean(sources.listDiscussions) && await due('discussions');
   const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
     : typeof sources.getBudgetSnapshot === 'function'
       ? sources.getBudgetSnapshot() : null;
-  if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
+  if (discussionsDue && aiBudgetUnavailable) {
+    // Once the free AI allowance is exhausted, preserve unseen human replies
+    // and stop lower-priority new-thread discovery until the UTC reset.
+    summary.warnings.push('discussion-discovery-deferred-ai-neuron-quota');
+  } else if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
       discussionBudget.remaining < 4) {
     summary.warnings.push('discussion-discovery-deferred-to-preserve-four-source-scan');
   } else if (discussionsDue) {
@@ -1110,25 +1116,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
         if (!sharedBudget.ok) {
           dailyCommentSlots = 0;
-          summary.sharedCommentReplyBudget = { status: 'unknown', reason: sharedBudget.reason ?? 'budget-unavailable' };
           summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
         } else {
           dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
-          summary.sharedCommentReplyBudget = {
-            status: sharedBudget.remaining === 0 ? 'exhausted' : 'available',
-            committed: sharedBudget.committed,
-            sharedLedgerCommitted: sharedBudget.sharedCommitted,
-            joinedDiscussionCommitted: sharedBudget.joinedCommitted,
-            sharedLedgerUsed: sharedBudget.sharedUsed,
-            sharedLedgerPending: sharedBudget.sharedPending,
-            sharedLedgerUncertain: sharedBudget.sharedUncertain,
-            joinedDiscussionUsed: sharedBudget.joinedUsed,
-            joinedDiscussionPending: sharedBudget.joinedPending,
-            joinedDiscussionUncertain: sharedBudget.joinedUncertain,
-            dailyLimit: sharedBudget.limit,
-            remaining: sharedBudget.remaining
-          };
-          if (sharedBudget.remaining === 0) summary.initialThreadsDeferredForSharedDailyCap = ranked.length;
         }
       }
       let discussionCreativeHistory = null;
@@ -1136,7 +1126,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const recentDraftHistory = [];
       for (const item of ranked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
-        if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
+        if (summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = Number(priorCandidate?.draftQaAttemptCount ?? 0);
         const priorDraftAttemptCount = Number(priorCandidate?.draftAttemptCount ?? 0);
@@ -1162,7 +1152,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           typeof sources.getDiscussionComments === 'function';
         const discussionReader = sources.getFreshDiscussionComments ??
           (commentsOnlyReader ? sources.getDiscussionComments : sources.getDiscussionThread);
-        if (typeof discussionReader !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
+        if (typeof discussionReader !== 'function') continue;
         // Discovery already supplied the post body and author. One fresh
         // comments-list read builds context; the queued action still performs
         // its own authoritative post + comments read before any public write.
@@ -1232,6 +1222,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             instruction: 'Rusty: answer the thread’s actual question or strongest claim. Anchor the reply in one precise detail from sourceText, then add one useful observation, reasoned stance or fair challenge. Light topics may take a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. Use natural British/Cockney voice without stock markers. Vary openings and angles; don’t reuse recent jokes. Choose the length the subject needs; finish the thought. No fixed word target, forced joke or invented facts.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
+          // Protected fresh-thread reads remain useful even when the optional
+          // research/AI drafting pool is exhausted. Read the thread, record the
+          // evidence, and skip only the draft step.
+          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots ||
+              !writing || typeof writing.draftComment !== 'function' ||
+              typeof repository.saveJob !== 'function') continue;
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
@@ -1548,10 +1544,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       if (nextFeedId) {
-        summary.feedCursor = {
-          nextFeedId, lastScannedFeedId, budgetDeferred: feedBudgetExhausted, persisted: false
-        };
-        const savedFeedCursor = await repository.saveResearchRecord({
+        await repository.saveResearchRecord({
           id: cursorId,
           kind: 'feed-scan-cursor',
           lane: workProfile === 'a' ? 'rusty_self' : 'owner_other',
@@ -1565,7 +1558,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary: 'Next RSS feed: ' + nextFeedId,
           evidence: { nextFeedId, lastScannedFeedId, feedBudgetExhausted }
         });
-        summary.feedCursor.persisted = savedFeedCursor !== false;
       }
       await schedule(feedScheduleKey, feedBudgetExhausted
         ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
@@ -1842,22 +1834,23 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  const requestBudgetSnapshot = getter => {
-    if (typeof getter !== 'function') return null;
-    const value = getter();
-    if (!value || !Number.isFinite(value.limit) || !Number.isFinite(value.used) ||
-        !Number.isFinite(value.remaining)) return null;
+  // Capture each request lane after the cycle. Profile B's protected
+  // seven-request discovery allowance is four source reads plus three fresh
+  // thread-comment reads; optional conversation/RSS work must remain separate.
+  const safeSubrequestBudget = snapshot => {
+    if (!snapshot || typeof snapshot !== 'object') return null;
+    const numeric = value => Number.isFinite(Number(value)) ? Number(value) : null;
     return {
-      name: typeof value.name === 'string' ? value.name : null,
-      limit: Math.max(0, Math.floor(value.limit)),
-      used: Math.max(0, Math.floor(value.used)),
-      remaining: Math.max(0, Math.floor(value.remaining))
+      name: typeof snapshot.name === 'string' ? snapshot.name.slice(0, 64) : null,
+      limit: numeric(snapshot.limit),
+      used: numeric(snapshot.used),
+      remaining: numeric(snapshot.remaining)
     };
   };
   summary.requestBudgets = {
-    optionalResearch: requestBudgetSnapshot(sources.getBudgetSnapshot),
-    discussionDiscovery: requestBudgetSnapshot(sources.getDiscussionDiscoveryBudgetSnapshot),
-    discussionThreadReads: requestBudgetSnapshot(sources.getDiscussionThreadBudgetSnapshot)
+    optionalResearch: safeSubrequestBudget(sources.getBudgetSnapshot?.()),
+    discussionDiscovery: safeSubrequestBudget(sources.getDiscussionDiscoveryBudgetSnapshot?.()),
+    freshThreadReads: safeSubrequestBudget(sources.getDiscussionThreadBudgetSnapshot?.())
   };
 
   // Keep source-level discovery failures and warning details durable. The
@@ -1882,11 +1875,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           workProfile,
           warnings: summary.warnings.slice(0, 50).map(item => String(item).slice(0, 240)),
           discussionSourceDiagnostics: summary.discussionSourceDiagnostics ?? null,
-          requestBudgets: summary.requestBudgets,
-          sharedCommentReplyBudget: summary.sharedCommentReplyBudget ?? null,
-          initialThreadsDeferredForBudget: summary.initialThreadsDeferredForBudget ?? 0,
-          initialThreadsDeferredForSharedDailyCap: summary.initialThreadsDeferredForSharedDailyCap ?? 0,
-          feedCursor: summary.feedCursor ?? null,
+          requestBudgets: summary.requestBudgets ?? null,
           followPlanning: summary.followPlanning ?? null,
           feedScans: Array.isArray(summary.feedScans) ? summary.feedScans.slice(0, 20) : []
         }

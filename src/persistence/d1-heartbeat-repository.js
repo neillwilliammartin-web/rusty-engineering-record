@@ -299,6 +299,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 )
             )
           )
+          OR (
+            job.state='completed'
+            AND json_extract(job.payload_json,'$.kind')='thread-participation'
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              JOIN rusty_runtime_records AS outcome
+                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+          )
         )
         -- A readback-only retry is observational recovery, not fresh public work.
         -- Keep held recovery behind unrelated jobs in the same priority band.
@@ -556,7 +569,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                   )
               )
             )
-          )))
+          )) OR (
+            job.state='completed'
+            AND json_extract(job.payload_json,'$.kind')='thread-participation'
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              JOIN rusty_runtime_records AS outcome
+                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+          ))
         AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
         -- A post is tied to its scheduled UTC slot day. Neither a deferred job nor
         -- a held readback-recovery job may revive yesterday's missed post slot.
@@ -569,6 +594,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         -- Initial discussion comments have a 24-hour freshness window; following
         -- actions use the same six-hour evidence freshness enforced by the executor.
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
+          (job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation') OR
           datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?))
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
           datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
@@ -1668,7 +1694,85 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     markCommunityActionUncertain: community.markCommunityActionUncertain,
     settleCommunityAction: community.settleCommunityAction,
     releaseCommunityAction: community.releaseCommunityAction,
-    getCommunityActionBudgetSnapshot: community.getCommunityActionBudgetSnapshot
+    getCommunityActionBudgetSnapshot: community.getCommunityActionBudgetSnapshot,
+    async getSharedCommentReplyBudgetSnapshot(at) {
+      const timestamp = iso(at ?? now(), 'now');
+      const day = timestamp.slice(0, 10);
+      // Read both durable ledgers in one D1 statement. Separate snapshots can
+      // straddle a reservation settlement and produce contradictory 35/55
+      // versus 55/55 reports for the same heartbeat.
+      const row = await first(`SELECT
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'settled' THEN actual
+            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_committed,
+        COALESCE((
+          SELECT SUM(amount) FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+            AND status IN ('pending', 'uncertain', 'settled')
+        ), 0) AS joined_committed,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'settled' THEN actual ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_used,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'pending' THEN estimate ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_pending,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'unknown' THEN estimate ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_uncertain,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'settled' THEN amount ELSE 0 END)
+          FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+        ), 0) AS joined_used,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END)
+          FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+        ), 0) AS joined_pending,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'uncertain' THEN amount ELSE 0 END)
+          FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+        ), 0) AS joined_uncertain`,
+        day, day, day, day, day, day, day, day
+      );
+      const sharedCommitted = Number(row?.shared_committed ?? 0);
+      const joinedCommitted = Number(row?.joined_committed ?? 0);
+      const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 55);
+      const committed = sharedCommitted + joinedCommitted;
+      return {
+        dayUtc: day,
+        snapshotAt: timestamp,
+        sharedCommitted,
+        joinedCommitted,
+        committed,
+        sharedUsed: Number(row?.shared_used ?? 0),
+        sharedPending: Number(row?.shared_pending ?? 0),
+        sharedUncertain: Number(row?.shared_uncertain ?? 0),
+        joinedUsed: Number(row?.joined_used ?? 0),
+        joinedPending: Number(row?.joined_pending ?? 0),
+        joinedUncertain: Number(row?.joined_uncertain ?? 0),
+        limit,
+        remaining: Math.max(0, limit - committed)
+      };
+    }
   });
 }
 

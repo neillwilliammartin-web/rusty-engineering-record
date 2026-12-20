@@ -26,6 +26,18 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
+
+function isNotificationOnlyBudgetDiagnostics(diagnostics) {
+  if (diagnostics?.actionKind !== 'notification-reply' || diagnostics.sharedBudget) return false;
+  const buckets = Array.isArray(diagnostics.limitingBuckets) ? diagnostics.limitingBuckets : [];
+  return buckets.length > 0 && buckets.every(bucket => bucket === 'notificationReplies');
+}
+
+function hasSharedCommentReplyBudgetEvidence(diagnostics) {
+  return Boolean(diagnostics?.sharedBudget) ||
+    (Array.isArray(diagnostics?.limitingBuckets) && diagnostics.limitingBuckets.includes('commentReplyAttempts'));
+}
+
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
 
 export function postDraftQaRules(feedback) {
@@ -810,9 +822,6 @@ async function finish(input, ports, now, status, details = {}) {
     ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics &&
         details.job?.kind === input.resourceBudgetDiagnostics.actionKind
       ? { resourceBudgetDiagnostics: input.resourceBudgetDiagnostics } : {}),
-    ...(input.notificationReplyBudgetDiagnostics &&
-        details.job?.kind !== 'notification-reply'
-      ? { notificationReplyBudgetHold: input.notificationReplyBudgetDiagnostics } : {}),
     ...(input.notificationReplyBudgetDiagnostics && !details.notificationReplyBudgetDiagnostics
       ? { notificationReplyBudgetDiagnostics: input.notificationReplyBudgetDiagnostics } : {}),
     ...details,
@@ -1082,7 +1091,7 @@ export async function runHeartbeat(input, ports) {
     const candidates = sortWorkByPriority(input.jobs.filter(candidate =>
       candidate.kind === 'thread-participation' &&
       isReadbackRecoveryJob(candidate) &&
-      ['queued', 'deferred', 'held'].includes(candidate.state) &&
+      ['queued', 'deferred', 'held', 'completed'].includes(candidate.state) &&
       isDue({ ...candidate, state: 'queued' }, nowMs)
     ));
     let processed = 0;
@@ -1166,8 +1175,8 @@ export async function runHeartbeat(input, ports) {
   const shouldCheckInbox = typeof input.wakeSlot === 'string'
     ? !inboxCheckedThisWake || (input.isContinuation === true && inboxHasSafeContinuation)
     : input.isContinuation !== true;
+  let notificationSync = null;
   if (typeof ports.notifications?.sync === 'function' && shouldCheckInbox) {
-    let notificationSync;
     try {
       notificationSync = await ports.notifications.sync({ now });
     } catch (error) {
@@ -1196,7 +1205,10 @@ export async function runHeartbeat(input, ports) {
     }
     input.notificationSyncSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
     input.notificationSyncThisStep = input.notificationSyncSummary;
-    const durableNotificationBacklogAvailable = notificationSync.available !== true &&
+    const notificationInboxUnavailable = notificationSync.available !== true ||
+      notificationSync.notificationInboxReadFailed === true ||
+      notificationSync.notificationInboxReadDeferredForBudget === true;
+    const durableNotificationBacklogAvailable = notificationInboxUnavailable &&
       (notificationSync.durableBacklogAvailable === true ||
         notificationSync.pendingNotificationRecordsLoaded > 0 ||
         notificationSync.replyJobsCreated > 0 || notificationSync.replyJobsResumed > 0);
@@ -1238,6 +1250,10 @@ export async function runHeartbeat(input, ports) {
             workerRunId: input.runId,
             wakeSlot: input.wakeSlot ?? null,
             reason: notificationSync.reason ?? 'unknown',
+            available: false,
+            notificationInboxReadFailed: notificationSync.notificationInboxReadFailed === true,
+            durableBacklogAvailable: durableNotificationBacklogAvailable,
+            notificationReplyProcessingHeld: !durableNotificationBacklogAvailable,
             errorCode: notificationSync.errorCode ?? null,
             errorMessage: notificationSync.errorMessage ?? null,
             errorStatus: notificationSync.errorStatus ?? null,
@@ -1247,6 +1263,18 @@ export async function runHeartbeat(input, ports) {
             platformHint: notificationSync.platformHint ?? null,
             responseBodyKind: notificationSync.responseBodyKind ?? null,
             responsePreview: notificationSync.responsePreview ?? null,
+            homeActivityReadStatus: notificationSync.homeActivityReadStatus ?? null,
+            homeActivityReadErrorCode: notificationSync.homeActivityReadErrorCode ?? null,
+            homeActivityReadErrorStatus: notificationSync.homeActivityReadErrorStatus ?? null,
+            homeActivityReadFailureCategory: notificationSync.homeActivityReadFailureCategory ?? null,
+            homeActivityReadErrorEndpoint: notificationSync.homeActivityReadErrorEndpoint ?? null,
+            homeActivityReadPlatformError: notificationSync.homeActivityReadPlatformError ?? null,
+            homeActivityReadPlatformHint: notificationSync.homeActivityReadPlatformHint ?? null,
+            pendingNotificationRecordsLoaded: notificationSync.pendingNotificationRecordsLoaded ?? null,
+            pendingNotificationReplyJobs: notificationSync.pendingNotificationReplyJobs ?? null,
+            notificationPageCursorPersisted: notificationSync.notificationPageCursorPersisted ?? null,
+            notificationPageCursorAdvanced: notificationSync.notificationPageCursorAdvanced ?? null,
+            notificationPageCursorHasMore: notificationSync.notificationPageCursorHasMore ?? null,
             retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
               ? notificationSync.retryAttempts : null,
             fallbackHostTried: notificationSync.fallbackHostTried === true,
@@ -1256,6 +1284,60 @@ export async function runHeartbeat(input, ports) {
         });
       }
     }
+  }
+
+  // /home can keep the overall check-in available while the detailed inbox
+  // endpoint is still denied. Persist that partial failure separately so the
+  // owner report does not lose the 403 details or mistake the cursor for read.
+  const partialInboxSync = input.notificationSyncSummary;
+  if (partialInboxSync?.available === true && partialInboxSync.notificationInboxReadFailed === true &&
+      typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
+    await ports.storage.recordHeartbeatEvent({
+      id: `${input.runId}:notification-inbox-unavailable`,
+      heartbeatId: input.logicalHeartbeatId,
+      at: now,
+      type: 'notification-inbox-unavailable',
+      description: partialInboxSync.durableBacklogAvailable === true
+        ? 'The detailed notification inbox could not be refreshed, but the /home check-in succeeded and the previously saved notification backlog is verified. Public activity and those saved replies remain available; the inbox cursor was retained.'
+        : 'The detailed notification inbox could not be refreshed, but the /home check-in succeeded. Public activity remains available; saved replies stay queued until the inbox or a verified backlog is available; the inbox cursor was retained.',
+      details: {
+        workerRunId: input.runId,
+        wakeSlot: input.wakeSlot ?? null,
+        reason: partialInboxSync.reason ?? partialInboxSync.errorCode ?? 'notification-inbox-unavailable',
+        available: true,
+        notificationInboxReadFailed: true,
+        durableBacklogAvailable: partialInboxSync.durableBacklogAvailable === true,
+        notificationReplyProcessingHeld: partialInboxSync.durableBacklogAvailable !== true,
+        notificationInboxReadDeferredForBudget: partialInboxSync.notificationInboxReadDeferredForBudget === true,
+        errorCode: partialInboxSync.errorCode ?? null,
+        errorMessage: partialInboxSync.errorMessage ?? null,
+        errorStatus: partialInboxSync.errorStatus ?? null,
+        failureCategory: partialInboxSync.failureCategory ?? null,
+        errorEndpoint: partialInboxSync.errorEndpoint ?? null,
+        platformError: partialInboxSync.platformError ?? null,
+        platformHint: partialInboxSync.platformHint ?? null,
+        responseBodyKind: partialInboxSync.responseBodyKind ?? null,
+        responsePreview: partialInboxSync.responsePreview ?? null,
+        homeActivityReadStatus: partialInboxSync.homeActivityReadStatus ?? null,
+        homeActivityReadErrorCode: partialInboxSync.homeActivityReadErrorCode ?? null,
+        homeActivityReadErrorStatus: partialInboxSync.homeActivityReadErrorStatus ?? null,
+        homeActivityReadFailureCategory: partialInboxSync.homeActivityReadFailureCategory ?? null,
+        homeActivityReadErrorEndpoint: partialInboxSync.homeActivityReadErrorEndpoint ?? null,
+        homeActivityReadPlatformError: partialInboxSync.homeActivityReadPlatformError ?? null,
+        homeActivityReadPlatformHint: partialInboxSync.homeActivityReadPlatformHint ?? null,
+        homeActivityPostsAvailable: partialInboxSync.homeActivityPostsAvailable ?? null,
+        pendingNotificationRecordsLoaded: partialInboxSync.pendingNotificationRecordsLoaded ?? null,
+        pendingNotificationReplyJobs: partialInboxSync.pendingNotificationReplyJobs ?? null,
+        notificationPageCursorPersisted: partialInboxSync.notificationPageCursorPersisted ?? null,
+        notificationPageCursorAdvanced: partialInboxSync.notificationPageCursorAdvanced ?? null,
+        notificationPageCursorHasMore: partialInboxSync.notificationPageCursorHasMore ?? null,
+        retryAttempts: Number.isSafeInteger(partialInboxSync.retryAttempts) && partialInboxSync.retryAttempts >= 0
+          ? partialInboxSync.retryAttempts : null,
+        fallbackHostTried: partialInboxSync.fallbackHostTried === true,
+        transportErrorName: partialInboxSync.transportErrorName ?? null,
+        transportErrorCode: partialInboxSync.transportErrorCode ?? null
+      }
+    });
   }
 
   // A saved reply can run while inbox sync is unavailable only when the
@@ -1272,7 +1354,9 @@ export async function runHeartbeat(input, ports) {
       !isReadbackRecoveryJob(candidate) &&
       (input.notificationReplyBudgetHold === true ||
         (typeof ports.notifications?.sync === 'function' &&
-         input.notificationSyncSummary?.available === false &&
+         (input.notificationSyncSummary?.available === false ||
+          input.notificationSyncSummary?.notificationInboxReadFailed === true ||
+          input.notificationSyncSummary?.notificationInboxReadDeferredForBudget === true) &&
          input.notificationSyncSummary?.durableBacklogAvailable !== true)));
   const applyPersistedNotificationReplyBudgetHold = () => {
     const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
@@ -1284,7 +1368,7 @@ export async function runHeartbeat(input, ports) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
-      if (input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+      if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
         input.resourceBudgetDiagnostics = null;
       }
       return;
@@ -1312,7 +1396,7 @@ export async function runHeartbeat(input, ports) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
-      if (input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+      if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
         input.resourceBudgetDiagnostics = null;
       }
       return;
@@ -1356,7 +1440,9 @@ export async function runHeartbeat(input, ports) {
       sharedBudget: null,
       resetAt
     };
-    input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
+    if (!hasSharedCommentReplyBudgetEvidence(input.resourceBudgetDiagnostics)) {
+      input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
+    }
   };
 
   const selectRunnableJob = () => {
@@ -1404,10 +1490,11 @@ export async function runHeartbeat(input, ports) {
     // its diagnostics to an unrelated thread-participation or ordinary-comment
     // step; those actions perform their own fresh combined-budget check.
     if (selected && selected.kind !== 'notification-reply' &&
-        input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+        isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
       input.resourceBudgetDiagnostics = null;
     }
-    if (selected?.kind === 'notification-reply' && input.notificationReplyBudgetDiagnostics) {
+    if (selected?.kind === 'notification-reply' && input.notificationReplyBudgetDiagnostics &&
+        !hasSharedCommentReplyBudgetEvidence(input.resourceBudgetDiagnostics)) {
       input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
     }
     return selected;
@@ -1790,7 +1877,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post with the length and structure the approved premise deserves, from a sharp one-line observation to a developed multi-paragraph story or argument; never pad or truncate useful detail. Sound like a recognisable Cockney London geezer: cheeky, curious, opinionated, mischievous and conversational, with natural East End rhythm and adult humour when it fits. Choose a natural form—an observation, opinion, short story, mini-rant, list, mock review or comic scene. Build one clear idea to a specific comic payoff; let the joke arise from the detail rather than forcing a formula. Generic "as if" comparisons, formal complaints and "on strike" wording are weak shortcuts, not punchlines. Use a premise-specific surprise or status inversion; if no real payoff fits, choose another approved seed or hold the draft. Use the approved premise or seed as your starting point and include a distinctive detail naturally, without mechanically cramming in two details or repeating the seed. Entertainment, recognition and a memorable point count as reader value; do not bolt on a practical lesson, forced consequence or generic question. Avoid stock punchline formulas, forced slang, fake personal experiences, repeated openings and recycled joke structures. The independent editor checks originality, specificity, personality, reader value, wit and premise alignment—not a fixed sentence count. No invented facts or copied examples.' +
+        instruction: 'Write one original post from the approved premise in a cheeky London voice. Use British English, an occasional natural East End idiom and a varied opening. Choose the length and structure the approved premise deserves; include a distinctive detail naturally and take a clear point of view. Give readers recognition, a sharp observation or an amusing truth; do not bolt on a lesson or a generic question. Build a specific comic payoff through a visible turn that changes the meaning or stakes—reversal, escalation, self-own, personification, absurd status or mock authority. The final sentence must deliver the payoff, not explain it. The joke must be a concrete event or consequence, not merely a funny adjective, generic comparison or rhetorical question. Vary the comic mechanism; avoid stock catchphrases, forced slang, fake phonetic accent and invented facts. If the premise cannot support a genuine payoff, choose another approved seed or hold.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
@@ -2252,8 +2339,10 @@ export async function runHeartbeat(input, ports) {
           dailyLimit: sharedBudget.limit,
           workingLimit: sharedBudget.limit,
           remaining: sharedBudget.remaining,
-          dayUtc: now.slice(0, 10)
+          dayUtc: now.slice(0, 10),
+          snapshotAt: sharedBudget.snapshotAt ?? null
         },
+        sharedBudgetSnapshotAt: sharedBudget.snapshotAt ?? null,
         resetAt: deferred.nextAttemptAt
       };
       await replaceAndSave(input, ports, job, deferred);
@@ -2316,46 +2405,21 @@ export async function runHeartbeat(input, ports) {
         : temporarilyHeld ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
           : exhausted ? nextMidnight(now) : null;
       if (notificationBucketExhausted && nextAttemptAt) {
-        const notificationCommitted = Number(decision.committed);
-        const notificationHasCount = Number.isFinite(notificationCommitted) && notificationCommitted >= 0;
-        const notificationActionBudget = {
-          ...decision,
-          status: 'exhausted',
-          dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
-          workingLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
-          remaining: 0
-        };
         input.heartbeatState.notificationReplyDailyLimitHold = {
           status: 'exhausted',
           resetAt: nextAttemptAt,
           reason: 'notification-reply-daily-limit',
           limitingBuckets: ['notificationReplies'],
-          snapshot: notificationActionBudget,
+          snapshot: decision,
           sharedBudget: null,
           recordedAt: now
-        };
-        input.notificationReplyBudgetHold = true;
-        input.notificationReplyBudgetHoldUntil = nextAttemptAt;
-        input.notificationReplyBudgetSnapshot = notificationActionBudget;
-        input.notificationReplyBudgetDiagnostics = {
-          scope: 'rusty-internal-daily-action-budget',
-          resourceClass: 'application-policy',
-          actionKind: 'notification-reply',
-          reservationBucket: 'notificationReplies',
-          parentBucket,
-          reservationReason: 'notification-reply-daily-limit',
-          limitingBuckets: ['notificationReplies'],
-          attributionStatus: notificationHasCount ? 'identified' : 'unconfirmed',
-          actionBudget: notificationActionBudget,
-          sharedBudget: null,
-          resetAt: nextAttemptAt
         };
       }
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
       const base = job.state === 'deferred' && nextState === 'deferred'
         ? transitionJob(job, 'queued') : job;
       const actionReason = parentTemporarilyHeld
-        ? sharedCommentReplyBudget?.parentReason ?? 'shared-comment-reply-temporarily-held'
+        ? 'resource-temporarily-held'
         : notificationBucketExhausted ? 'notification-reply-daily-limit'
           : parentExhausted ? 'shared-comment-reply-daily-limit' : `resource-${reserved.reason}`;
       const updated = transitionJob(base, nextState, {

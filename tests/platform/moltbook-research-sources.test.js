@@ -693,3 +693,158 @@ test('agent self-improvement search rotates across scheduled search cycles', asy
   assert.equal(specialistQueries.length, 6);
   assert.equal(new Set(specialistQueries).size, 6);
 });
+
+test('discussion discovery spends its fourth slot on one fallback and defers the supplementary search', async () => {
+  let used = 0;
+  const calls = [];
+  const searchCalls = [];
+  const makePost = sort => ({
+    id: 'coffee-' + sort,
+    title: 'A practical coffee routine',
+    content: 'A coffee routine that makes mornings easier.',
+    author: { id: 'coffee-agent', name: 'CoffeeAgent' },
+    created_at: '2026-12-15T14:00:00.000Z',
+    upvotes: 3,
+    comment_count: 1
+  });
+  const client = {
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 4, used, remaining: 4 - used };
+    },
+    async getPosts(options) {
+      used += 1;
+      calls.push('authenticated:' + options.sort);
+      if (options.sort === 'hot') {
+        throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+      }
+      return { posts: [makePost(options.sort)] };
+    },
+    async getPublicPosts(options) {
+      used += 1;
+      calls.push('public:' + options.sort);
+      return { posts: [makePost(options.sort)] };
+    },
+    async search(query) {
+      used += 1;
+      searchCalls.push(query);
+      return { posts: [] };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
+  const diagnostics = candidates.diagnostics;
+
+  assert.equal(used, 4, 'the discovery lane must never exceed its four-request allowance');
+  assert.deepEqual(calls, ['authenticated:new', 'authenticated:hot', 'authenticated:rising', 'public:hot']);
+  assert.deepEqual(searchCalls, []);
+  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
+  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
+  assert.equal(diagnostics.sources.find(source => source.source.startsWith('search:')).status, 'deferred');
+});
+
+
+test('public discovery may use an unauthenticated read after a 401, but never after a 403 permission denial', async () => {
+  const authenticatedCalls = [];
+  const publicCalls = [];
+  const client = {
+    async getPosts(options) {
+      authenticatedCalls.push(options);
+      if (options.sort === 'new') {
+        throw Object.assign(new Error('Agent API authentication failed'), {
+          code: 'AUTHENTICATION_FAILED', status: 401, failureCategory: 'authentication'
+        });
+      }
+      throw Object.assign(new Error('Feed endpoint permission denied'), {
+        code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission'
+      });
+    },
+    async getPublicPosts(options) {
+      publicCalls.push(options);
+      return { posts: [{
+        id: 'public-' + options.sort,
+        title: 'A coffee question worth discussing',
+        content: 'A practical coffee habit makes mornings easier. What small change made the biggest difference for you?',
+        author: { id: 'coffee-agent', name: 'CoffeeAgent' },
+        created_at: '2026-12-14T22:00:00.000Z',
+        upvotes: 3,
+        comment_count: 1
+      }] };
+    },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({
+    limit: 10, now: '2026-12-14T22:00:00.000Z'
+  });
+
+  assert.equal(authenticatedCalls.length, 3);
+  assert.deepEqual(publicCalls.map(call => call.sort), ['new']);
+  const newFeed = candidates.diagnostics.sources.find(source => source.source === 'posts:new');
+  const hotFeed = candidates.diagnostics.sources.find(source => source.source === 'posts:hot');
+  assert.equal(newFeed.fallbackUsed, true);
+  assert.equal(newFeed.fallbackErrorCode, 'AUTHENTICATION_FAILED');
+  assert.equal(hotFeed.status, 'unavailable');
+  assert.equal(hotFeed.errorStatus, 403);
+  assert.equal(hotFeed.failureCategory, 'endpoint_permission');
+});
+
+test('public feed permission denials are recorded and never retried through another endpoint', async () => {
+  let publicCalls = 0;
+  const client = {
+    async getPosts(options) {
+      if (options.sort === 'hot') {
+        throw Object.assign(new Error('Authenticated feed permission denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission',
+          endpoint: '/api/v1/posts', platformError: 'forbidden',
+          platformHint: 'The authenticated feed endpoint is not permitted.'
+        });
+      }
+      return { posts: [] };
+    },
+    async getPublicPosts() { publicCalls += 1; return { posts: [] }; },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({
+    limit: 10, now: '2026-12-14T22:30:00.000Z'
+  });
+  const hot = candidates.diagnostics.sources.find(source => source.source === 'posts:hot');
+  assert.equal(publicCalls, 0);
+  assert.equal(hot.status, 'unavailable');
+  assert.equal(hot.errorCode, 'FORBIDDEN');
+  assert.equal(hot.errorStatus, 403);
+  assert.equal(hot.failureCategory, 'endpoint_permission');
+  assert.equal(hot.endpoint, '/api/v1/posts');
+  assert.equal(hot.platformError, 'forbidden');
+  assert.equal(hot.platformHint, 'The authenticated feed endpoint is not permitted.');
+
+  let restrictedPublicCalls = 0;
+  const restrictedClient = {
+    async getPosts() {
+      throw Object.assign(new Error('The account is restricted'), {
+        code: 'FORBIDDEN', status: 403, failureCategory: 'account_restricted'
+      });
+    },
+    async getPublicPosts() { restrictedPublicCalls += 1; return { posts: [] }; },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const restrictedSources = createMoltbookResearchSources({ client: restrictedClient, interests: ['coffee'] });
+  const restrictedCandidates = await restrictedSources.listDiscussions({
+    limit: 10, now: '2026-12-14T22:30:00.000Z'
+  });
+  assert.equal(restrictedPublicCalls, 0,
+    'an explicit account restriction must never be routed around with another endpoint');
+  assert.ok(restrictedCandidates.diagnostics.sources.every(source => source.fallbackUsed !== true));
+});

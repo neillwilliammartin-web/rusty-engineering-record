@@ -1269,12 +1269,10 @@ test('notification daily action exhaustion is identified as Rusty internal budge
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15,
-    'the current action may show its fresh shared-budget snapshot separately');
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.dailyLimit, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
-  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget, null,
-    'the notification-only diagnostic must not carry a shared-budget snapshot');
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
@@ -1415,17 +1413,14 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(waitingNotification.state, 'queued', 'the capped notification stays queued for the next UTC day');
   assert.equal(second.resourceBudgetDiagnostics, undefined,
     'a notification-reply cap must not be attached to the unrelated joined-discussion action');
-  assert.equal(second.notificationReplyBudgetHold.scope, 'rusty-internal-daily-action-budget');
-  assert.equal(second.notificationReplyBudgetHold.reservationBucket, 'notificationReplies');
-  assert.deepEqual(second.notificationReplyBudgetHold.limitingBuckets, ['notificationReplies']);
-  assert.equal(second.notificationReplyBudgetHold.actionBudget.committed, 15);
-  assert.equal(second.notificationReplyBudgetHold.actionBudget.remaining, 0);
-  assert.equal(second.notificationReplyBudgetHold.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(second.notificationReplyBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(second.notificationReplyBudgetDiagnostics.actionKind, 'notification-reply');
   assert.equal(second.notificationReplyBudgetDiagnostics.reservationBucket, 'notificationReplies');
   assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
   assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.remaining, 0);
   assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null);
+  assert.equal(second.notificationReplyBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
 
   h.clock.set('2026-12-20T00:15:00.000Z');
   const afterMidnight = createJob({
@@ -1865,7 +1860,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
     runId: 'worker-notification-failed-read',
     logicalHeartbeatId: 'rusty-normal-20261209081500000',
     isContinuation: true,
-    notificationSyncSummary: { available: false },
+    notificationSyncSummary: { available: true, notificationInboxReadFailed: true },
     leaseMs: 60_000,
     jobs: [unread],
     heartbeatState: blocked.heartbeatState,
@@ -1885,7 +1880,8 @@ test('durable saved notification replies remain runnable during a live inbox out
     async sync() {
       syncCalls += 1;
       return {
-        available: false,
+        available: true,
+        notificationInboxReadFailed: true,
         durableBacklogAvailable: true,
         pendingNotificationRecordsLoaded: 2,
         replyJobsResumed: 1,
@@ -3955,20 +3951,31 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
 });
 
-test('parent comment-reply temporary hold is attributed from the existing shared snapshot', async () => {
+test('parent comment-reply temporary hold stays separate from the notification-only sublimit', async () => {
   const { setTemporaryBudgetHold } = await import('../../src/domain/resource-ledger.js');
   const now = '2026-12-19T20:15:00.000Z';
   const retryAt = '2026-12-19T20:30:00.000Z';
   const h = createHarness({ now });
-  h.heartbeatState.notificationReplyDailyLimitHold = {
-    status: 'temporarily-held',
-    reason: 'resource-temporarily-held',
-    resetAt: retryAt,
-    limitingBuckets: ['commentReplyAttempts'],
-    snapshot: { status: 'exhausted', committed: 55, remaining: 0, dailyLimit: 55 },
-    sharedBudget: { status: 'temporarily-held', committed: 55, dailyLimit: 55, remaining: 0 }
-  };
   setTemporaryBudgetHold(h.ledger, 'commentReplyAttempts', retryAt, 'parent-storage-contention');
+  h.ports.storage.getBudgetSnapshot = async bucket => bucket === 'commentReplyAttempts'
+    ? {
+      status: 'temporarily-held', reason: 'parent-storage-contention', retryAt,
+      used: 0, pending: 0, uncertain: 0, committed: 0,
+      dailyLimit: 55, workingLimit: 55, remaining: 55
+    }
+    : {
+      status: 'available', used: 0, pending: 0, uncertain: 0, committed: 0,
+      dailyLimit: 15, workingLimit: 15, remaining: 15
+    };
+  h.ports.storage.getCommunityActionBudgetSnapshot = async () => ({
+    status: 'available', available: true,
+    buckets: {
+      ordinary_comment: {
+        used: 0, pending: 0, uncertain: 0, committed: 0,
+        dailyLimit: 45, workingLimit: 45, remaining: 45
+      }
+    }
+  });
 
   const notification = job('notification-under-parent-temporary-hold', 'notification-reply', 3, now);
   const result = await engine.runHeartbeat({
@@ -3980,7 +3987,7 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   }, h.ports);
 
   assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'parent-storage-contention');
+  assert.equal(result.job.reason, 'resource-temporarily-held');
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
   assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.status, 'temporarily-held');
@@ -3989,10 +3996,10 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined,
-    'a shared parent hold must never be persisted as a notification-only hold');
+    'a shared parent hold must not be persisted as the notification-only daily sublimit');
 
-  // A later wake reads the same shared parent hold independently; it must not
-  // manufacture a notification-only hold while the notification bucket is available.
+  // A later wake re-reads the shared parent budget. It must not reuse an old
+  // shared snapshot as a notification-only hold.
   h.clock.set('2026-12-19T20:20:00.000Z');
   const laterNotification = job('notification-during-persisted-parent-hold', 'notification-reply', 3,
     h.clock.now(), h.clock.now());
@@ -4005,12 +4012,153 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   }, h.ports);
   assert.equal(later.job?.kind, 'notification-reply');
   assert.equal(later.job?.state, 'deferred');
-  assert.equal(later.job?.reason, 'parent-storage-contention');
-  assert.equal(later.resourceBudgetDiagnostics.actionKind, 'notification-reply');
-  assert.deepEqual(later.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(later.job?.reason, 'resource-temporarily-held');
+  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
   assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(later.resourceBudgetDiagnostics.resetAt, retryAt);
   assert.equal(later.notificationReplyBudgetHold, undefined,
-    'the parent shared hold must not be exposed as a notification-only hold');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+    'the shared parent hold must not be relabelled as a notification-only sublimit hold');
   assert.equal(h.platform.writes.length, 0);
+});
+
+
+
+test('a shared comment budget snapshot is not attached to an unrelated original-post result', async () => {
+  const now = '2026-12-20T22:45:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-after-comment-cap'] });
+  const post = job('post-after-comment-cap', 'post', 1, now, now);
+  const staleDiscussionBudget = {
+    scope: 'rusty-internal-daily-action-budget',
+    resourceClass: 'application-policy',
+    actionKind: 'thread-participation',
+    reservationBucket: 'joinedDiscussionComments',
+    parentBucket: 'commentReplyAttempts',
+    reservationReason: 'shared-comment-reply-daily-limit',
+    limitingBuckets: ['commentReplyAttempts'],
+    attributionStatus: 'identified',
+    actionBudget: null,
+    sharedBudget: {
+      status: 'exhausted',
+      committed: 55,
+      sharedLedgerCommitted: 35,
+      joinedDiscussionCommitted: 20,
+      dailyLimit: 55,
+      remaining: 0
+    }
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'stale-discussion-budget-must-not-cross-to-post',
+    leaseMs: 60_000,
+    jobs: [post],
+    heartbeatState: h.heartbeatState,
+    resourceBudgetDiagnostics: staleDiscussionBudget,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.kind, 'post');
+  assert.equal(result.resourceBudgetDiagnostics, undefined,
+    'a thread-participation budget snapshot must not be reported as the post action budget');
+  assert.equal(h.platform.writes.length, 1);
+});
+
+
+test('completed uncertain joined-discussion jobs are reconciled by public readback only', async () => {
+  const now = '2026-12-20T22:30:00.000Z';
+  const h = createHarness({ now });
+  const id = 'completed-uncertain-thread';
+  const idempotencyKey = 'moltbook:' + id;
+  const communityReservationKey = 'community-reservation:' + id;
+  const payload = {
+    threadId: 'thread-24',
+    commentText: 'The exact comment already submitted; only public visibility needs checking.',
+    communityReservationKey,
+    threadTitle: 'A useful discussion',
+    threadAuthorId: 'author-24',
+    threadAuthorName: 'Author Twenty Four',
+    threadUrl: 'https://www.moltbook.com/post/thread-24',
+    submolt: 'general',
+    budgetClass: 'ordinary-comment'
+  };
+  const intentPayload = { ...payload };
+  delete intentPayload.communityReservationKey;
+  const intent = createPublicActionIntent({
+    id, idempotencyKey, kind: 'thread-participation',
+    sourceId: 'thread-24', payload: intentPayload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'remote-thread-comment', submittedAt: now },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const reservation = {
+    idempotencyKey: communityReservationKey,
+    actionType: 'thread-participation',
+    status: 'pending',
+    amount: 1
+  };
+  let readbacks = 0;
+  let submissions = 0;
+  let settlements = 0;
+  const researchRecords = [];
+  h.storage.getCommunityActionReservation = async key =>
+    key === communityReservationKey ? reservation : null;
+  h.storage.reserveCommunityAction = async () => ({ ok: true, reservation, reused: true });
+  h.storage.markCommunityActionUncertain = async () => true;
+  h.storage.settleCommunityAction = async () => { settlements += 1; return true; };
+  h.storage.releaseCommunityAction = async () => true;
+  h.storage.saveResearchRecord = async record => { researchRecords.push(record); return true; };
+  h.ports.communityActions = {
+    async submit() {
+      submissions += 1;
+      throw new Error('readback recovery must never resubmit the public comment');
+    },
+    async readback(savedIntent, submission, options) {
+      readbacks += 1;
+      assert.equal(savedIntent.id, id);
+      assert.equal(submission.remoteId, 'remote-thread-comment');
+      assert.equal(options.recovery, true);
+      return {
+        available: true,
+        authoritative: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        remoteId: 'remote-thread-comment',
+        threadListed: true,
+        threadReadbackSource: 'public-thread-comments'
+      };
+    }
+  };
+  const completed = createJob({
+    id, idempotencyKey, priority: 2, state: 'completed',
+    reason: 'public-readback-outcome-save-not-confirmed',
+    kind: 'thread-participation', sourceId: 'thread-24',
+    createdAt: now, scheduledAt: now, payload
+  });
+  const jobs = [completed];
+
+  const result = await engine.runHeartbeat({
+    runId: 'completed-uncertain-thread-readback-only',
+    logicalHeartbeatId: 'completed-uncertain-thread-readback-only-id',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(readbacks, 1, 'the completed uncertain action must enter the recovery lane');
+  assert.equal(submissions, 0, 'recovery must never send a second public comment');
+  assert.equal(settlements, 1, 'authoritative public visibility settles the reservation');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackRecoveries.length, 1);
+  assert.equal(result.readbackRecoveries[0].jobId, id);
+  assert.equal(result.readbackRecoveries[0].publicReadback, 'visible');
+  assert.equal(result.readbackRecoveries[0].publicWrites, 0);
+  assert.equal(jobs[0].state, 'completed');
+  assert.equal(researchRecords.length, 1, 'the confirmed joined conversation is persisted once');
 });

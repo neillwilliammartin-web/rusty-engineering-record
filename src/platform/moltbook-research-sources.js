@@ -103,24 +103,81 @@ function activity(post) {
   return Math.max(0, Math.min(10, upvotes * 0.2 + comments * 0.5));
 }
 
+function isPublicFeedFallbackEligible(error) {
+  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+  const category = String(error?.failureCategory ?? '').toLowerCase();
+  // A public fallback is not a way around an explicit account, claim or
+  // geography restriction. It is only for a failed authenticated read of
+  // content that is public independently of Rusty's account.
+  if (status === 403 || error?.code === 'FORBIDDEN' ||
+      ['account_restricted', 'account_claim_required', 'geo_blocked', 'endpoint_permission', 'forbidden'].includes(category)) {
+    return false;
+  }
+  // Feed posts are public. A 401 or transient/upstream failure may use the
+  // unauthenticated read-only feed endpoint; a 403 is always an explicit
+  // permission denial and must not be routed around.
+  return ['CONNECTION_FAILED', 'TIMEOUT', 'AUTHENTICATION_FAILED'].includes(error?.code) ||
+    [401, 500, 502, 503, 504].includes(status);
+}
+
 function isTransientPublicReadFailure(error) {
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
   return ['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
     [500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsAfterTransientFailure(client, options) {
+async function readPublicPostsWithFallback(client, options) {
   try {
     return await client.getPosts(options);
-  } catch (error) {
-    if (!isTransientPublicReadFailure(error) || typeof client.getPublicPosts !== 'function') throw error;
-    // Keep one first attempt available for each of the seven independent
-    // discussion sources. A fallback host is useful only when it cannot
-    // starve the remaining feeds in the same Worker invocation.
+  } catch (primaryError) {
+    if (!isPublicFeedFallbackEligible(primaryError) || typeof client.getPublicPosts !== 'function') throw primaryError;
+    // The three primary feeds are attempted first. A public fallback is used
+    // only for an eligible read failure and consumes the same protected slot;
+    // the rotating supplementary source is then explicitly deferred.
     const budget = typeof client.getBudgetSnapshot === 'function'
       ? client.getBudgetSnapshot() : null;
-    if (budget && Number.isFinite(budget.remaining) && budget.remaining <= 7) throw error;
-    return client.getPublicPosts(options);
+    if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
+    let response;
+    try {
+      response = await client.getPublicPosts(options);
+    } catch (fallbackError) {
+      const wrapped = new Error('The unauthenticated public feed fallback also failed.', { cause: fallbackError });
+      Object.assign(wrapped, {
+        code: fallbackError?.code ?? fallbackError?.name ?? 'public-fallback-failed',
+        status: Number.isInteger(fallbackError?.status) ? fallbackError.status : null,
+        failureCategory: fallbackError?.failureCategory ?? null,
+        endpoint: fallbackError?.endpoint ?? null,
+        platformError: fallbackError?.platformError ?? null,
+        platformHint: fallbackError?.platformHint ?? null,
+        responseBodyKind: fallbackError?.responseBodyKind ?? null,
+        notSent: fallbackError?.notSent === true,
+        budgetName: fallbackError?.budgetName ?? null,
+        budgetLimit: fallbackError?.budgetLimit ?? null,
+        budgetUsed: fallbackError?.budgetUsed ?? null,
+        publicFallbackAttempted: true,
+        primaryErrorCode: primaryError?.code ?? primaryError?.name ?? 'primary-read-failed',
+        primaryErrorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
+        primaryFailureCategory: primaryError?.failureCategory ?? null,
+        fallbackErrorCode: fallbackError?.code ?? fallbackError?.name ?? 'fallback-read-failed'
+      });
+      throw wrapped;
+    }
+    const fallbackMetadata = {
+      errorCode: primaryError?.code ?? primaryError?.name ?? 'public-feed-fallback',
+      errorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
+      failureCategory: primaryError?.failureCategory ?? null,
+      fallbackAttempted: true
+    };
+    if (response && typeof response === 'object') {
+      try {
+        Object.defineProperty(response, '__rustyPublicFallback', {
+          enumerable: false, configurable: true, value: fallbackMetadata
+        });
+      } catch {
+        return { ...response, __rustyPublicFallback: fallbackMetadata };
+      }
+    }
+    return response;
   }
 }
 
@@ -209,7 +266,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const sort = ['new', 'hot', 'rising'][((scanWindow % 3) + 3) % 3];
       let availableFeeds;
       try {
-        availableFeeds = [await readPublicPostsAfterTransientFailure(client, { sort, limit })];
+        availableFeeds = [await readPublicPostsWithFallback(client, { sort, limit })];
       } catch {
         throw new Error('agent-discovery-feed-unavailable:' + sort);
       }
@@ -270,20 +327,42 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // one rotating supplementary source. The four feed-discovery calls and
       // three fresh-thread reads use separate protected request pools.
       const baseFeedResults = await Promise.allSettled([
-        readPublicPostsAfterTransientFailure(client, { sort: 'new', limit }),
-        readPublicPostsAfterTransientFailure(client, { sort: 'hot', limit }),
-        readPublicPostsAfterTransientFailure(client, { sort: 'rising', limit })
+        readPublicPostsWithFallback(client, { sort: 'new', limit }),
+        readPublicPostsWithFallback(client, { sort: 'hot', limit }),
+        readPublicPostsWithFallback(client, { sort: 'rising', limit })
       ]);
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
         .map(result => result.value);
-      const sourceDiagnostics = baseFeedResults.map((result, index) => ({
-        source: 'posts:' + ['new', 'hot', 'rising'][index],
-        status: result.status === 'fulfilled' ? 'available' : 'unavailable',
-        itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
-        ...(result.status === 'rejected'
-          ? { errorCode: result.reason?.code ?? result.reason?.name ?? 'read-failed' } : {})
-      }));
+      const sourceDiagnostics = baseFeedResults.map((result, index) => {
+        const fallback = result.status === 'fulfilled'
+          ? result.value?.__rustyPublicFallback ?? null : null;
+        const errorCode = result.status === 'rejected'
+          ? result.reason?.code ?? result.reason?.name ?? 'read-failed' : null;
+        const failure = result.status === 'rejected' ? result.reason : null;
+        return {
+          source: 'posts:' + ['new', 'hot', 'rising'][index],
+          status: result.status === 'fulfilled' ? 'available'
+            : errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
+          itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
+          ...(errorCode ? { errorCode } : {}),
+          ...(failure && Number.isInteger(failure.status) ? { errorStatus: failure.status } : {}),
+          ...(failure && typeof failure.failureCategory === 'string' ? { failureCategory: failure.failureCategory } : {}),
+          ...(failure && typeof failure.endpoint === 'string' ? { endpoint: failure.endpoint } : {}),
+          ...(failure && typeof failure.platformError === 'string' ? { platformError: failure.platformError } : {}),
+          ...(failure && typeof failure.platformHint === 'string' ? { platformHint: failure.platformHint } : {}),
+          ...(failure && typeof failure.responseBodyKind === 'string' ? { responseBodyKind: failure.responseBodyKind } : {}),
+          ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode,
+            primaryErrorStatus: fallback.errorStatus, primaryFailureCategory: fallback.failureCategory } : {}),
+          ...(failure?.publicFallbackAttempted === true ? {
+            fallbackAttempted: true,
+            primaryErrorCode: failure.primaryErrorCode ?? null,
+            primaryErrorStatus: failure.primaryErrorStatus ?? null,
+            primaryFailureCategory: failure.primaryFailureCategory ?? null,
+            fallbackErrorCode: failure.fallbackErrorCode ?? errorCode
+          } : {})
+        };
+      });
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
       const discoveryCycle = Number.isFinite(searchTimeMs)
         ? Math.floor(searchTimeMs / (30 * 60_000)) : 0;
@@ -296,20 +375,35 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ];
       const useCommunitySource = discoveryCycle % 2 === 1;
       const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
-      const searchResults = !useCommunitySource && typeof client.search === 'function'
+      const discoveryBudget = typeof client.getBudgetSnapshot === 'function'
+        ? client.getBudgetSnapshot() : null;
+      const supplementaryRequestAvailable = !discoveryBudget ||
+        !Number.isFinite(discoveryBudget.remaining) || discoveryBudget.remaining > 0;
+      const searchResults = !useCommunitySource && typeof client.search === 'function' &&
+          supplementaryRequestAvailable
         ? await Promise.all([searchTerm].map(async query => {
             try {
               return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
             } catch (error) {
-              return { query, response: null, errorCode: error?.code ?? error?.name ?? 'read-failed' };
+              const errorCode = error?.code ?? error?.name ?? 'read-failed';
+              return { query, response: null, errorCode,
+                deferred: errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' };
             }
           }))
         : [];
+      if (!useCommunitySource && typeof client.search === 'function' && !supplementaryRequestAvailable) {
+        sourceDiagnostics.push({
+          source: 'search:' + searchTerm.slice(0, 36),
+          status: 'deferred',
+          itemCount: 0,
+          reason: 'discovery-request-budget-exhausted'
+        });
+      }
       const searchResponses = searchResults.map(item => item.response);
       for (const item of searchResults) {
         sourceDiagnostics.push({
           source: 'search:' + item.query.slice(0, 36),
-          status: item.response ? 'available' : 'unavailable',
+          status: item.deferred ? 'deferred' : item.response ? 'available' : 'unavailable',
           itemCount: postsFrom(item.response).length,
           ...(item.errorCode ? { errorCode: item.errorCode } : {})
         });
@@ -330,8 +424,19 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         ? [DISCUSSION_COMMUNITY_ROTATION[communityStart]]
         : [];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
+        const currentBudget = typeof client.getBudgetSnapshot === 'function'
+          ? client.getBudgetSnapshot() : null;
+        if (currentBudget && Number.isFinite(currentBudget.remaining) && currentBudget.remaining < 1) {
+          sourceDiagnostics.push({
+            source: 'submolt:' + submolt,
+            status: 'deferred',
+            itemCount: 0,
+            reason: 'discovery-request-budget-exhausted'
+          });
+          return { posts: [] };
+        }
         try {
-          const response = await readPublicPostsAfterTransientFailure(client, {
+          const response = await readPublicPostsWithFallback(client, {
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
           // Preserve the verified community when feed responses omit it.
@@ -339,14 +444,34 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
             ...post,
             submolt_name: submoltNameFrom(post) ?? submolt
           }));
-          sourceDiagnostics.push({ source: 'submolt:' + submolt, status: 'available', itemCount: posts.length });
+          const fallback = response?.__rustyPublicFallback ?? null;
+          sourceDiagnostics.push({
+            source: 'submolt:' + submolt,
+            status: 'available',
+            itemCount: posts.length,
+            ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode } : {})
+          });
           return { posts };
         } catch (error) {
           sourceDiagnostics.push({
             source: 'submolt:' + submolt,
-            status: 'unavailable',
+            status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true
+              ? 'deferred' : 'unavailable',
             itemCount: 0,
-            errorCode: error?.code ?? error?.name ?? 'read-failed'
+            errorCode: error?.code ?? error?.name ?? 'read-failed',
+            ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
+            ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
+            ...(typeof error?.endpoint === 'string' ? { endpoint: error.endpoint } : {}),
+            ...(typeof error?.platformError === 'string' ? { platformError: error.platformError } : {}),
+            ...(typeof error?.platformHint === 'string' ? { platformHint: error.platformHint } : {}),
+            ...(typeof error?.responseBodyKind === 'string' ? { responseBodyKind: error.responseBodyKind } : {}),
+            ...(error?.publicFallbackAttempted === true ? {
+              fallbackAttempted: true,
+              primaryErrorCode: error.primaryErrorCode ?? null,
+              primaryErrorStatus: error.primaryErrorStatus ?? null,
+              primaryFailureCategory: error.primaryFailureCategory ?? null,
+              fallbackErrorCode: error.fallbackErrorCode ?? error?.code ?? null
+            } : {})
           });
           return { posts: [] };
         }

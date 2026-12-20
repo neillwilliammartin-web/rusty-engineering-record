@@ -536,12 +536,12 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     attempted: 2,
     checked: 1,
     unavailable: 1,
-    deferred: 0,
-    feeds: [
-      { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', errorCode: null },
-      { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', errorCode: null }
-    ]
+    deferred: 0
   });
+  assert.deepEqual(event.feedScanDetails, [
+    { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
+    { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', itemCount: 0 }
+  ]);
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
     'ai-request-failed': 1
@@ -563,12 +563,12 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     attempted: 2,
     checked: 1,
     unavailable: 1,
-    deferred: 0,
-    feeds: [
-      { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', errorCode: null },
-      { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', errorCode: null }
-    ]
+    deferred: 0
   });
+  assert.deepEqual(batch.stepSummaries[0].research.feedScanDetails, [
+    { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
+    { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', itemCount: 0 }
+  ]);
   assert.deepEqual(batch.stepSummaries[0].scheduledPost, {
     models: ['@cf/google/gemma-4-26b-a4b-it'],
     qaFailures: { personality: 1 },
@@ -700,7 +700,27 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
             status: 'exhausted', committed: 55, sharedLedgerCommitted: 35,
             joinedDiscussionCommitted: 20, dailyLimit: 55, remaining: 0
           },
-          notificationReplyBudgetHold: notificationHold
+          notificationReplyBudgetDiagnostics: notificationHold,
+          notificationSync: {
+            pendingWorkCount: 4,
+            postsRemainingInPage: true,
+            notificationPageCursorPersisted: false,
+            notificationPageCursorAdvanced: false,
+            notificationPageCursorHasMore: true,
+            durableBacklogAvailable: true,
+            notificationInboxReadFailed: true,
+            notificationInboxReadDeferredForBudget: false,
+            errorCode: 'FORBIDDEN',
+            errorStatus: 403,
+            failureCategory: 'forbidden',
+            errorEndpoint: '/api/v1/notifications',
+            platformError: 'forbidden',
+            platformHint: 'Use the documented home check-in route.',
+            homeActivityReadStatus: 'available',
+            homeActivityPostsAvailable: 0,
+            postScanBlocked: true,
+            postScanDeferredForBudget: false
+          }
         };
       }
     }),
@@ -716,8 +736,41 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
   assert.equal(batch.stepSummaries[0].internalActionBudget, undefined);
   assert.equal(batch.stepSummaries[0].sharedCommentReplyBudget.committed, 55);
   assert.equal(batch.stepSummaries[0].sharedCommentReplyBudget.remaining, 0);
-  assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.actionBudget.committed, 15);
-  assert.equal(batch.stepSummaries[0].notificationReplyBudgetHold.sharedBudget.remaining, 20);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.actionBudget.committed, 15);
+  assert.equal(batch.stepSummaries[0].notificationReplyBudget.sharedBudget.remaining, 20);
+  assert.deepEqual(batch.stepSummaries[0].notifications, {
+    available: false,
+    replyJobsCreated: null,
+    replyJobsResumed: null,
+    draftAttempts: null,
+    draftAccepted: null,
+    draftFailures: null,
+    draftFailureReasons: {},
+    pendingWork: 4,
+    postsRemainingInPage: true,
+    pageCursorPersisted: false,
+    pageCursorAdvanced: false,
+    pageCursorHasMore: true,
+    durableBacklogAvailable: true,
+    inboxReadFailed: true,
+    inboxReadDeferredForBudget: false,
+    inboxErrorCode: 'FORBIDDEN',
+    inboxErrorStatus: 403,
+    inboxFailureCategory: 'forbidden',
+    inboxErrorEndpoint: '/api/v1/notifications',
+    inboxPlatformError: 'forbidden',
+    inboxPlatformHint: 'Use the documented home check-in route.',
+    homeActivityReadStatus: 'available',
+    homeActivityPostsAvailable: 0,
+    homeActivityErrorCode: null,
+    homeActivityErrorStatus: null,
+    homeActivityFailureCategory: null,
+    homeActivityErrorEndpoint: null,
+    homeActivityPlatformError: null,
+    homeActivityPlatformHint: null,
+    postScanBlocked: true,
+    postScanDeferredForBudget: false
+  });
 });
 
 test('Social Pulse telemetry retains the newest five interactions and reports older omissions', async () => {

@@ -128,6 +128,58 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [legacyVisibleUnverifiedHeld, dueHeld, visibleUnverifiedHeld]);
 });
 
+test('completed uncertain joined-discussion jobs load for readback-only recovery after the thread freshness window', async () => {
+  const { repository } = fixture();
+  const uncertain = createJob({
+    ...job('completed-uncertain-thread', 'thread-participation', 2),
+    state: 'completed',
+    reason: 'public-readback-outcome-save-not-confirmed',
+    nextAttemptAt: null
+  });
+  const visible = createJob({
+    ...job('completed-visible-thread', 'thread-participation', 2),
+    state: 'completed',
+    reason: 'public-action-confirmed',
+    nextAttemptAt: null
+  });
+  const noIntent = createJob({
+    ...job('completed-thread-without-intent', 'thread-participation', 2),
+    state: 'completed',
+    reason: 'completed',
+    nextAttemptAt: null
+  });
+  for (const item of [uncertain, visible, noIntent]) await repository.saveJob(item);
+
+  for (const item of [uncertain, visible]) {
+    await repository.saveIntent({
+      id: item.id,
+      idempotencyKey: item.idempotencyKey,
+      kind: item.kind,
+      sourceId: item.sourceId,
+      payload: item.payload,
+      createdAt: item.createdAt
+    });
+  }
+  await repository.recordOutcome({
+    actionId: uncertain.id,
+    idempotencyKey: uncertain.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  await repository.recordOutcome({
+    actionId: visible.id,
+    idempotencyKey: visible.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+
+  const due = await repository.listDueJobs('2026-12-20T22:30:00.000Z', 10);
+  assert.deepEqual(due.map(item => item.id), [uncertain.id],
+    'only a completed thread job with a saved uncertain outcome enters the GET-only recovery lane');
+});
+
 test('intent-conflict holds are loaded for readback-only recovery, not public resubmission', async () => {
   const f = fixture();
   const held = createJob({
@@ -750,6 +802,58 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   const repeated = await repository.settleUsage(a.reservation.id, 27);
   assert.equal(repeated.status, 'settled', 'repeating the same confirmed readback is idempotent');
   await assert.rejects(repository.settleUsage(a.reservation.id, 26), /different actual/);
+});
+
+test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
+  const db = sqliteD1();
+  const limits = createLimitTable({
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 55 }
+  });
+  const repository = createD1HeartbeatRepository(db, {
+    limits, clock: () => '2026-12-20T22:45:00.000Z'
+  });
+  const at = '2026-12-20T22:45:00.000Z';
+  const notification = await repository.reserveUsage(
+    'notificationReplies', 15, 'notification-replies-used', at
+  );
+  assert.equal(notification.ok, true);
+  await repository.settleUsage(notification.reservation.id, 15, { usageSource: 'measured' });
+
+  for (let index = 0; index < 24; index += 1) {
+    const key = 'uncertain-joined-comment-' + index;
+    const reserved = await repository.reserveCommunityAction({
+      idempotencyKey: key, actionType: 'thread-participation', now: at
+    });
+    assert.equal(reserved.ok, true);
+    await repository.markCommunityActionUncertain(key, at);
+  }
+
+  let snapshot = await repository.getSharedCommentReplyBudgetSnapshot(at);
+  assert.equal(snapshot.snapshotAt, at);
+  assert.equal(snapshot.sharedCommitted, 15);
+  assert.equal(snapshot.joinedCommitted, 24);
+  assert.equal(snapshot.committed, 39);
+  assert.equal(snapshot.sharedUsed, 15);
+  assert.equal(snapshot.joinedUsed, 0,
+    'uncertain joined comments consume capacity but are not successful public comments');
+  assert.equal(snapshot.joinedUncertain, 24);
+  assert.equal(snapshot.remaining, 16);
+
+  for (let index = 24; index < 40; index += 1) {
+    const reserved = await repository.reserveCommunityAction({
+      idempotencyKey: 'pending-joined-comment-' + index,
+      actionType: 'thread-participation', now: at
+    });
+    assert.equal(reserved.ok, true);
+  }
+  snapshot = await repository.getSharedCommentReplyBudgetSnapshot(at);
+  assert.equal(snapshot.committed, 55);
+  assert.equal(snapshot.remaining, 0);
+  assert.equal(snapshot.joinedUncertain, 24);
+  assert.equal(snapshot.joinedPending, 16);
+  assert.equal(snapshot.joinedUsed, 0);
 });
 
 test('community writing pool accounts for same-day reservations created before the pool existed', async () => {

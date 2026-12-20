@@ -34,8 +34,8 @@ test('research history and learning survive reopening the persistent repository'
 test('research cycle saves relevant agents, discussions and RSS items once', async t => {
   const { repository } = await temporaryRepository(t);
   const sources = {
-    async listAgents() { return [{ id: 'agent-a', name: 'Alpha', interests: ['AI'], activityScore: 8, qualityScore: 8, evidencePostIds: ['p1','p2','p3'], evidenceDays: ['2026-12-06','2026-12-07'], evidencePosts: [{ id: 'p1', createdAt: '2026-12-07T09:00:00Z', url: 'https://www.moltbook.com/post/p1', authorId: 'agent-a', authorName: 'Alpha' }] }]; },
-    async listDiscussions() { return [{ id: 'thread-a', title: 'AI agent experiments', summary: 'We tested a new AI agent workflow and found three useful lessons about reliability and memory.', tags: ['AI'], activityScore: 8, createdAt: '2026-12-07T09:00:00Z', commentCount: 2 }]; },
+    async listAgents() { return [{ id: 'agent-a', name: 'Alpha', interests: ['automation'], activityScore: 8, qualityScore: 8, evidencePostIds: ['p1','p2','p3'], evidenceDays: ['2026-12-06','2026-12-07'], evidencePosts: [{ id: 'p1', createdAt: '2026-12-07T09:00:00Z', url: 'https://www.moltbook.com/post/p1', authorId: 'agent-a', authorName: 'Alpha' }] }]; },
+    async listDiscussions() { return [{ id: 'thread-a', title: 'AI agent experiments', summary: 'We tested a new AI agent workflow and found three useful lessons about reliability and memory.', tags: ['automation'], activityScore: 8, createdAt: '2026-12-07T09:00:00Z', commentCount: 2 }]; },
     async readFeed({ id }) { return [{ id: `rss-${id}`, title: id === 'stocks-feed' ? 'Bank rate announcement' : 'Factory automation', url: id === 'stocks-feed' ? 'https://example.com/markets' : 'https://example.com/report', publishedAt: '2026-12-07T09:00:00Z', summary: 'Useful report' }, { id: `stale-${id}`, title: 'Old report', url: 'https://example.com/old', publishedAt: '2026-09-01T09:00:00Z', summary: 'Too old to use' }]; }
   };
   const settings = { interests: ['AI', 'agents'], feeds: [{ id: 'factory-feed', name: 'Factory feed', authority: 'industry publisher', url: 'https://example.com/rss', lane: 'owner_factory' }, { id: 'stocks-feed', name: 'Markets feed', authority: 'official central bank', url: 'https://example.com/stocks.xml', lane: 'owner_stocks_shares' }] };
@@ -95,7 +95,7 @@ test('research source diagnostics and warning details survive as one durable per
   assert.ok(result.warnings.some(warning => warning.includes('search:rotating-topic')));
 });
 
-test('Profile B keeps joined-conversation follow-ups out of its seven protected discovery requests', async t => {
+test('Profile B limits joined-thread reads to preserve seven requests for fresh discussion discovery', async t => {
   const { repository } = await temporaryRepository(t);
   const now = '2026-12-16T16:00:00.000Z';
   for (let index = 0; index < 5; index += 1) {
@@ -107,48 +107,29 @@ test('Profile B keeps joined-conversation follow-ups out of its seven protected 
       status: 'active', nextCheckAt: '2026-12-16T15:00:00.000Z'
     });
   }
-  let optionalRemaining = 4;
-  let discoveryRemaining = 4;
-  let threadRemaining = 3;
+  let remaining = 8;
   let conversationReads = 0;
   let discussionReads = 0;
-  let freshThreadReads = 0;
   const result = await runAutonomousResearchCycle({
     now, workProfile: 'b', settings: { interests: [] },
     sources: {
-      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 4 - optionalRemaining, remaining: optionalRemaining }),
-      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 4 - discoveryRemaining, remaining: discoveryRemaining }),
-      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 3, used: 3 - threadRemaining, remaining: threadRemaining }),
-      async getJoinedConversationThread(id) {
+      getBudgetSnapshot: () => ({ name: 'research', limit: 13, used: 13 - remaining, remaining }),
+      async getDiscussionThread(id) {
         conversationReads += 1;
-        optionalRemaining -= 1;
+        remaining -= 1;
         return { available: true, post: { id }, comments: [] };
       },
       async listDiscussions() {
         discussionReads += 1;
-        assert.equal(optionalRemaining, 3, 'joined-conversation follow-up uses only the optional pool');
-        assert.equal(discoveryRemaining, 4, 'all four discovery reads remain available');
-        assert.equal(threadRemaining, 3, 'all three fresh-thread reads remain protected');
-        discoveryRemaining -= 4;
+        assert.equal(remaining, 7, 'one joined-thread read must leave the seven-source discovery reserve untouched');
         return [];
-      },
-      async getDiscussionThread(id) {
-        freshThreadReads += 1;
-        threadRemaining -= 1;
-        return { available: true, post: { id }, comments: [] };
       }
     },
     repository
   });
-  assert.equal(conversationReads, 1, 'Profile B checks at most one old conversation');
-  assert.equal(discussionReads, 1, 'fresh discovery runs independently');
-  assert.equal(freshThreadReads, 0, 'no fresh thread was selected in this empty fixture');
+  assert.equal(conversationReads, 1, 'Profile B checks only one old conversation before fresh discovery');
+  assert.equal(discussionReads, 1, 'fresh discovery still runs with its full seven-request reserve');
   assert.equal(result.conversationsChecked, 1);
-  assert.deepEqual(result.requestBudgets, {
-    optionalResearch: { name: 'research-optional', limit: 4, used: 1, remaining: 3 },
-    discussionDiscovery: { name: 'research-discovery', limit: 4, used: 4, remaining: 0 },
-    discussionThreadReads: { name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 }
-  });
 });
 
 test('Profile A reads a promising thread and one due RSS feed before optional agent/follow work', async t => {
@@ -165,7 +146,7 @@ test('Profile A reads a promising thread and one due RSS feed before optional ag
     now: '2026-12-17T01:15:00.000Z',
     workProfile: 'a',
     settings: {
-      interests: ['AI'],
+      interests: ['automation'],
       maxInitialCommentsPerCycle: 1,
       maxInitialDraftAttemptsPerCycle: 1,
       maxCommentReplyAttemptsPerDay: 45,
@@ -182,7 +163,7 @@ test('Profile A reads a promising thread and one due RSS feed before optional ag
         return [{
           id: 'thread-a', title: 'AI agent experiments',
           summary: 'We tested a new AI agent workflow and found three useful lessons about reliability and memory.',
-          tags: ['AI'], activityScore: 8, createdAt: '2026-12-17T00:50:00.000Z',
+          tags: ['automation'], activityScore: 8, createdAt: '2026-12-17T00:50:00.000Z',
           commentCount: 2
         }];
       },
@@ -2321,7 +2302,7 @@ test('a thrown draft pipeline error is recorded safely and retried at the next n
   const result = await runAutonomousResearchCycle({
     now,
     workProfile: 'a',
-    settings: { interests: ['AI'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 },
+    settings: { interests: ['automation'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 },
     writing: {
       async draftComment() {
         throw Object.assign(new Error('private provider detail must not be stored'), { code: 'TEMP_PIPELINE' });
@@ -2334,7 +2315,7 @@ test('a thrown draft pipeline error is recorded safely and retried at the next n
           id: 'pipeline-failure-thread', title: 'A detailed agent recovery discussion',
           summary: 'A detailed discussion about agents recovering from failed tools and preserving context between steps.',
           content: 'Agents should recover from failed tools without losing the original task context.',
-          tags: ['AI'], activityScore: 9, createdAt: now, commentCount: 0,
+          tags: ['automation'], activityScore: 9, createdAt: now, commentCount: 0,
           authorId: 'human', authorName: 'HumanAgent'
         }];
       },
@@ -2421,7 +2402,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
     now: '2026-12-18T14:15:00.000Z',
     workProfile: 'a',
     settings: {
-      interests: ['AI'],
+      interests: ['automation'],
       maxInitialCommentsPerCycle: 1,
       maxInitialDraftAttemptsPerCycle: 1,
       feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
@@ -2435,7 +2416,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
         return [{
           id: 'priority-thread', title: 'A useful AI agent discussion',
           summary: 'A concrete discussion about how agent memory survives a restart and what should be checked.',
-          tags: ['AI'], activityScore: 8, createdAt: '2026-12-18T14:00:00.000Z',
+          tags: ['automation'], activityScore: 8, createdAt: '2026-12-18T14:00:00.000Z',
           commentCount: 2
         }];
       },
@@ -2456,4 +2437,63 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(feedReads, 0, 'RSS is deferred when its own optional pool is exhausted');
   assert.equal(result.feedScans[0]?.status, 'deferred');
+});
+
+test('Profile B records the protected four-plus-three request lanes independently', async t => {
+  const { repository } = await temporaryRepository(t);
+  const researchRepository = { ...repository, async saveJob() { return true; } };
+  let discoveryReads = 0;
+  let freshThreadReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-18T14:15:00.000Z',
+    workProfile: 'b',
+    settings: {
+      interests: ['AI'],
+      maxInitialCommentsPerCycle: 1,
+      maxInitialDraftAttemptsPerCycle: 1,
+      feeds: []
+    },
+    writing: { async draftComment() { return null; } },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 0, remaining: 4 }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 4, used: discoveryReads, remaining: 4 - discoveryReads
+      }),
+      getDiscussionThreadBudgetSnapshot: () => ({
+        name: 'research-thread-reads', limit: 3, used: freshThreadReads, remaining: 3 - freshThreadReads
+      }),
+      async listDiscussions() {
+        discoveryReads = 4;
+        return [{
+          id: 'profile-b-thread',
+          title: 'A useful AI agent discussion',
+          summary: 'A concrete discussion about how agent memory survives a restart and what should be checked.',
+          tags: ['AI'],
+          activityScore: 8,
+          createdAt: '2026-12-18T14:00:00.000Z',
+          commentCount: 2
+        }];
+      },
+      async getFreshDiscussionComments() {
+        freshThreadReads += 1;
+        return { available: true, comments: [], complete: true };
+      },
+      async readFeed() { return []; },
+      async listAgents() { return []; },
+      async getFollowingOverview() { return { observedAgentNames: [] }; },
+      async getAgentProfile() { return { available: true, posts: [] }; }
+    },
+    repository: researchRepository
+  });
+
+  assert.deepEqual(result.requestBudgets.optionalResearch, {
+    name: 'research-optional', limit: 4, used: 0, remaining: 4
+  });
+  assert.deepEqual(result.requestBudgets.discussionDiscovery, {
+    name: 'research-discovery', limit: 4, used: 4, remaining: 0
+  });
+  assert.deepEqual(result.requestBudgets.freshThreadReads, {
+    name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
+  });
+  assert.equal(discoveryReads + freshThreadReads, 5);
 });
