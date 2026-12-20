@@ -16,7 +16,8 @@ test('live Cron analytics and public activity readback use independent, durable 
 
   assert.match(publicWorkflow, /- cron: '20,50 \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /- cron: '0,30 \* \* \* \*'/u);
-  assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);\n  assert.match(publicWorkflow, /vars\.RUSTY_WATCHDOGS_ENABLED == 'true'/u);
+  assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
+  assert.match(publicWorkflow, /vars\.RUSTY_WATCHDOGS_ENABLED == 'true'/u);
   assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '20,50 \* \* \* \*'/su);
   assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 1);
   assert.match(publicWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/runs\/\$candidate\/artifacts"/u);
