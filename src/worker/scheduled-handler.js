@@ -425,6 +425,7 @@ function summariseScheduledStep(step, index) {
       sourcePosts: count(diagnostics?.sourcePostCount),
       eligibleDiscussions: count(diagnostics?.eligibleDiscussionCount),
       unavailableSources: sources.filter(source => source?.status === 'unavailable').length,
+      discussionSources,
       threadsChecked: count(research.initialThreadsChecked),
       commentsQueued: count(research.initialCommentsQueued),
       commentsSkipped: count(research.initialCommentsSkipped),
