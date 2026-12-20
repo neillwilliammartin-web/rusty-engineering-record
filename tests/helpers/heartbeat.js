@@ -47,7 +47,7 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
     commentReplyAttempts: { dailyLimit: 55 }
   });
   const ledger = createResourceLedger(limits, { clock });
-  // The heartbeat now checks the durable shared 45-action budget before any
+  // The heartbeat now checks the durable shared 55-action budget before any
   // comment/reply. Unit harnesses model the ordinary/notification ledger and
   // an empty joined-discussion reservation bucket unless a test overrides it.
   storage.getBudgetSnapshot = async (bucket, at) => getBudgetDecision(ledger, bucket, at);
