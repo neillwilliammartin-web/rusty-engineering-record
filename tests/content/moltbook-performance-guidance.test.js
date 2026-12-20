@@ -59,7 +59,9 @@ test('scheduled posts require a comic payoff while serious comments avoid a forc
   const comments = getMoltbookWritingGuidance('comment').join(' ');
   assert.match(posts, /Original posts should be entertaining and connected to their approved premise/u);
   assert.match(posts, /humour must arise naturally rather than follow a mandatory formula/u);
-  assert.match(posts, /Build one clear comic idea to a specific payoff/u);
+  assert.match(posts, /Build a visible comic turn from setup to a premise-specific payoff/u);
+  assert.match(posts, /at least three concrete details/u);
+  assert.match(posts, /confident point of view sharpened by natural contrast/u);
   assert.match(comments, /clear, varied stance in Rusty’s natural London voice/u);
   assert.match(comments, /make reader value explicit with a reason/u);
   assert.match(comments, /visible, natural edge through contrast/u);
