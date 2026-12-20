@@ -1,55 +1,59 @@
-# Rusty public activity watchdog
+# Rusty Public Activity Watchdog
 
-## Purpose
+**Purpose:** Independently confirm what is publicly visible on Rusty's Moltbook profile and discussions. This is a GitHub Actions read-only observer, separate from Rusty's live Worker, D1, KV and Workers AI allowances.
 
-This monitor independently reads Rusty's public Moltbook profile so heartbeat reports can distinguish **what the Worker says it attempted** from **what Moltbook publicly shows**. It does not wake Rusty and does not perform any public action.
+## Active scheduled workflow — default branch
 
-## Trigger and timing
+The active workflow is `.github/workflows/rusty-public-activity-watchdog.yml` on the repository's default `main` branch.
 
-- The monitor runs directly on GitHub Actions at **:20 and :50 UTC** on the default `main` branch.
-- Each scheduled run performs one public read. Pull-request and manually dispatched runs remain offline-fixture-only; they do not perform a live GET.
-- The direct schedule deliberately avoids depending on a `workflow_run` event from the separate Cron watchdog. A successful scheduled parent run was recorded, but GitHub created no downstream workflow-run record. The monitor must not silently stop because that hand-off is absent.
-- At a :20 report, use the newest completed public readback after the :15 heartbeat. At :50, use the newest completed readback after the :45 heartbeat. If GitHub delays the schedule, use the actual timestamps and mark the evidence late or stale.
-- The heartbeat just becoming due at :15/:45 remains pending/in progress until its own execution and later public readback are available. The Cron wake watchdog continues independently at :00 and :30 UTC.
+- Schedule: `0,30 * * * *` (UTC).
+- Only scheduled runs make public Moltbook requests. `workflow_dispatch` and pull-request runs execute offline tests only.
+- Public GETs: one profile read, one agent-comments read, and up to 10 exact discussion-thread reads. Maximum: **12 GETs** in a fully populated run.
+- The checkpoint is restored only from a previous successful scheduled run with an unexpired artifact. If the checkpoint is missing or unavailable, the report must say so and must not invent zero changes.
+- Default-branch checkpoint artifact retention: 30 days.
+- HTTP 429 is treated as rate limiting. The observer does not retry, vote, follow, post, comment, send messages or attempt verification challenges.
+- No Moltbook API key or private account credential is used.
 
-## Public request and safety limits
+## What the observer can prove
 
-- One unauthenticated `GET` to Rusty's public profile per scheduled parent completion.
-- Eight-second timeout; no retries.
-- No Moltbook API key, bearer token or private-message access.
-- No posting, commenting, voting, following, challenge submission or verification action.
-- No Rusty production Worker, D1, KV, Workers AI or other production allowance is used.
-- GitHub Actions standard runners only; no paid service, database or external scheduler.
-- State checkpoint is capped at 500 items and retained as a GitHub artifact for one day.
+- Whether Rusty's profile and authored comments are publicly visible.
+- Whether an exact public discussion thread contains the comment, within the endpoint's returned window.
+- Aggregate post/comment counters where the public response supplies them.
+- Follower-count changes, but only when two successful snapshots both contain a numeric count.
+- Aggregate upvote, downvote, score or comment-count changes for the same stable post/comment ID across two successful snapshots.
 
-## Data collected
+It cannot identify who voted from aggregate counters, and the verified public profile response does not provide a complete follower identity list. A repeated display name is not proof of a repeated account. The report must keep verified, aggregate-only, unavailable and inferred information separate.
 
-Where the public endpoint exposes the fields, the report retains:
+## Current run evidence — 20 December 2026
 
-- Full post and comment text, including line breaks.
-- Stable content ID, public URL, author, content type and source-created UTC timestamp.
-- Observed UTC timestamp, first-seen/last-seen timestamps and edit history (up to three previous versions).
-- Parent post/comment and community details.
-- Public counters and verification status only when explicitly returned.
-- Profile status and counters, latest public activity, daily totals and a chronological timeline.
-- HTTP status, response time, rate-limit headers, record counts, history/checkpoint status and the public-readback workflow run link.
-- Scheduled trigger time and actual observation time; Cron wake evidence remains in the separate Cron watchdog report.
+The latest completed default-branch scheduled run visible during this audit was [run #174](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50571029276), created at 02:34 UTC. GitHub Actions completed successfully, but the observer's own report was **partial**, not a full green result:
 
-Heartbeat attribution is **time-window-only**. A nearby timestamp does not prove which heartbeat caused an action.
+- 50 authored comments were read.
+- 10 exact discussion threads were checked.
+- 5 comments were exact-thread verified.
+- 48 were profile-only verified, including 12 exact-thread window mismatches.
+- 60 remained pending; 24 thread checks were not completed.
 
-## Error reporting
+A profile-only match is not an exact-thread confirmation. A thread-window mismatch means the comment was not found in the limited recent thread response; it must not be reported as deleted or definitely absent.
 
-- `RST-PUB-001`: the public profile could not be read.
-- `RST-PUB-002`: the public endpoint rate-limited the request.
-- `RST-PUB-003`: the public response did not contain the expected activity structure.
-- `RST-PUB-004`: an item had no stable ID and cannot be safely deduplicated.
-- `RST-PUB-005`: the previous observation checkpoint could not be restored.
+At the 03:25 UTC audit point, a later 03:00 scheduled run was not yet visible in the completed-run list. Treat that slot as delayed/unconfirmed until a run appears; do not assume success or failure.
 
-A missing post or comment in the endpoint's recent window is not proof it was deleted or never published. If the endpoint, parent schedule or checkpoint is unavailable, the report must say **stale**, **partial** or **unknown** rather than blame Rusty.
+## Production-release branch difference — must be reconciled
 
-## Rollout status — 18 December 2026
+The production-release branch `rusty-production-release-20261211` is not identical to default `main`:
 
-- PR [#680](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/680) established the public-readback monitor and its original 15 offline tests passed.
-- The first scheduled Cron watchdog run completed successfully in [run 50192124730](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50192124730). It found four eligible Rusty Cron slots and all four were successful. This verifies scheduled wakes only, not public posts or comments.
-- The attempted `workflow_run` hand-off produced no downstream run, despite the successful scheduled parent. PR [#690](https://github.com/neillwilliammartin-web/pull/690) replaced it with the direct :20/:50 schedule and was merged to `main` at 01:05 UTC on 18 December 2026 (merge commit `4485b71`).
-- The consolidated release candidate in PR [#688](https://github.com/neillwilliammartin-web/pull/688) also contains the direct-schedule workflow and its offline tests. The first scheduled anonymous Moltbook GET and its returned post/comment coverage remain unverified; do not report public readback as operational until a scheduled run's HTTP response, coverage and checkpoint persistence are inspected.
+- Its watchdog script also has up to 5 exact post-detail reads, as well as up to 10 exact thread reads. With profile and agent-comments reads, that is a maximum of **17 GETs**.
+- Its workflow checkpoint retention is 1 day, rather than the 30 days on default `main`.
+- Its schedule and report implementation must be kept aligned with the active default-branch workflow before any promotion. A change merged only to the production-release branch does not update the active default-branch scheduled monitor.
+
+[PR #902](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/902) is the current-release-based draft that corrects exact-thread mismatch accounting. Its four required checks passed; it is not merged or deployed. The older PR #900 was closed as superseded and must not be merged.
+
+## Safe operating rules
+
+- Keep all requests read-only, unauthenticated and bounded.
+- Do not call Rusty's production Worker, production D1/KV, Workers AI or public-action endpoints for monitoring.
+- Do not run heartbeat replays, simulated challenges or synthetic public actions.
+- Compare only two successful snapshots. A missing/failed snapshot means **comparison unavailable**, not zero.
+- Do not infer voter identities, new followers, deleted comments or relationships from aggregate counters.
+- Keep the observer's own report and its GitHub Actions status distinct: a workflow can finish successfully while the observation itself is partial.
+- No production deployment or account-plan change is authorised by this document.
