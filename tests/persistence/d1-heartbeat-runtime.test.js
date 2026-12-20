@@ -766,6 +766,26 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   assert.equal(savedState.notificationReplyDailyLimitHold.snapshot.committed, 15);
   assert.equal(savedState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
 
+  // Simulate a persisted notification hold written under the former 45/day
+  // shared cap. The new runtime must refresh its diagnostic snapshot to 55/day
+  // without releasing the still-exhausted 15/day notification sub-limit.
+  savedState.notificationReplyDailyLimitHold.sharedBudget = {
+    status: 'available',
+    parentStatus: 'available',
+    parentReason: null,
+    parentRetryAt: null,
+    committed: 35,
+    sharedLedgerCommitted: 15,
+    joinedDiscussionCommitted: 20,
+    dailyLimit: 45,
+    workingLimit: 45,
+    remaining: 10,
+    dayUtc: '2026-12-19'
+  };
+  await db.prepare(
+    'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?'
+  ).bind(JSON.stringify(savedState), 'heartbeat_state', 'singleton').run();
+
   clock.advanceBy(30 * 60_000);
   const communityWrites = [];
   const restartedRuntime = createD1HeartbeatRuntime({
@@ -800,6 +820,11 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   const second = await restartedRuntime.run({ runId: 'persist-cap-after-restart', leaseMs: 60000 });
   assert.equal(second.job.kind, 'thread-participation');
   assert.equal(second.job.state, 'completed');
+  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.dailyLimit, 55);
+  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.workingLimit, 55);
+  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.committed, 35);
+  assert.equal(second.resourceBudgetDiagnostics.sharedBudget.remaining, 20);
+  assert.deepEqual(second.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
   assert.deepEqual(communityWrites, ['thread-participation']);
   assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
   assert.equal((await restartedRuntime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.resetAt,
