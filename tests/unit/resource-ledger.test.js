@@ -52,6 +52,27 @@ test('unknown usage remains reserved conservatively', () => {
   assert.equal(decision.status, 'exhausted');
 });
 
+test('uncertain comment usage is not counted as successful until public readback confirms visibility', () => {
+  const state = ledger.createResourceLedger(table(), { clock: createFakeClock('2026-12-07T11:00:00.000Z') });
+  const reservation = ledger.reserveUsage(state, 'ordinaryComments', 1, 'comment-readback-job');
+  ledger.holdUnknownUsage(state, reservation.reservation.id);
+  let decision = ledger.getBudgetDecision(state, 'commentReplyAttempts');
+  assert.equal(decision.used, 0);
+  assert.equal(decision.pending, 0);
+  assert.equal(decision.uncertain, 1);
+  assert.equal(decision.committed, 1);
+
+  ledger.settleUsage(state, reservation.reservation.id, 1);
+  decision = ledger.getBudgetDecision(state, 'commentReplyAttempts');
+  assert.equal(decision.used, 1);
+  assert.equal(decision.uncertain, 0);
+  assert.equal(decision.committed, 1);
+  assert.doesNotThrow(() => ledger.settleUsage(state, reservation.reservation.id, 1),
+    'recovery may confirm the same visible action more than once');
+  assert.throws(() => ledger.settleUsage(state, reservation.reservation.id, 0),
+    /different actual/u);
+});
+
 test('daily counters reset at 00:00 UTC without changing yesterday', () => {
   const clock = createFakeClock('2026-12-07T23:59:00.000Z');
   const state = ledger.createResourceLedger(table(), { clock });
