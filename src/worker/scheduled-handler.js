@@ -36,7 +36,7 @@ function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   };
 }
 
-function classifyScheduledError(error, stage) {
+export function classifyScheduledError(error, stage) {
   const name = String(error?.name ?? 'Error').slice(0, 80);
   const sourceCode = typeof error?.code === 'string' || typeof error?.code === 'number' ? String(error.code).slice(0, 100) : null;
   const message = String(error?.message ?? error ?? '').slice(0, 300);
@@ -109,9 +109,9 @@ function classifyScheduledError(error, stage) {
     };
   }
   return {
-    errorCode: 'RST-RUN-001',
-    errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.",
-    errorCategory: 'runtime',
+    errorCode: 'RST-UNK-001',
+    errorDescription: "Rusty hit a problem, but the exact cause is not yet known.",
+    errorCategory: 'unknown',
     severity: 'error',
     retryable: false
   };
@@ -125,9 +125,11 @@ function recordScheduledError(logger, error, stage, context = {}) {
       ? 'Rusty will try again at his next heartbeat.'
     : classified.errorCategory === 'storage'
       ? 'Rusty will try again when his saved work can be read or saved.'
-      : stage === 'preflight'
-        ? 'Rusty will continue only through the normal safety checks.'
-        : 'Rusty will stop this step and try again at the next safe heartbeat.';
+      : classified.errorCategory === 'unknown'
+        ? 'The cause needs checking before Rusty tries this work again.'
+        : stage === 'preflight'
+          ? 'Rusty will continue only through the normal safety checks.'
+          : 'Rusty will stop this step and try again at the next safe heartbeat.';
   const details = {
     ...classified,
     affectedTask: context.task ?? stage,
