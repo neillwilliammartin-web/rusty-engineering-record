@@ -65,6 +65,8 @@ Filter the `cloudflare-workers` dataset by service `rusty-balls-v1-staging-reado
 
 A prior broad seven-day verification query returned five matching heartbeat events after reading over 21 million rows. It did not touch D1, but broad repeated scans are not acceptable for routine reporting. Routine public counter deltas belong in the independent GitHub artifact. Actor-level relationship history requires narrowly bounded Observability queries only when requested.
 
+A later 24-hour dry-run using the authoritative live Worker service name and a message filter for `rusty-worker-step-batch-finished` returned no matching events after scanning 218,235 rows (1,879,667 bytes). The keys lookup for the same service/window exposed only standard `$metadata.*` fields, not the expected structured event fields. The query was stopped; no wider or repeated scan was run. Until the event field/schema and a selective filter are independently verified, actor-level cross-heartbeat history is **NOT AVAILABLE**. This did not read or write D1.
+
 If Observability is unavailable, report relationship history NOT AVAILABLE. Never fall back to production D1.
 
 ## Report sections and truth labels
