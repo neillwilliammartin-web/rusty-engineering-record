@@ -4,6 +4,8 @@ const timestamp = value => {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 };
 const dateOrder = value => value ? Date.parse(value) : Number.POSITIVE_INFINITY;
+const earlier = (a, b) => !a ? b : !b ? a : dateOrder(a) <= dateOrder(b) ? a : b;
+const later = (a, b) => !a ? b : !b ? a : dateOrder(a) >= dateOrder(b) ? a : b;
 
 function interactionKey(item) {
   const notificationId = text(item?.notificationId);
@@ -18,8 +20,19 @@ function replyRank(value) {
   if (/confirmed visible|publicly confirmed|reply confirmed/u.test(status)) return 4;
   if (/attempted/u.test(status)) return 3;
   if (/held/u.test(status)) return 2;
-  if (/unanswered/u.test(status)) return 1;
+  if (/unanswered|awaiting reply|reply pending/u.test(status)) return 1;
   return 0;
+}
+
+function explicitlyUnanswered(item) {
+  if (item?.unanswered === true || item?.awaitingReply === true) return true;
+  const status = (text(item?.replyStatus) ?? '').toLowerCase();
+  return /(^|[^a-z])(unanswered|awaiting reply|reply pending)([^a-z]|$)/u.test(status);
+}
+
+function conversationReference(item) {
+  const id = text(item?.parentCommentId) ?? text(item?.commentId) ?? text(item?.postId);
+  return id ? { type: 'public-thread', id } : { type: 'interaction', id: item.key };
 }
 
 /**
@@ -28,6 +41,7 @@ function replyRank(value) {
  *
  * Each heartbeat input is { heartbeatId, observedAt, recentInteractions,
  * recentInteractionsOmitted }. observedAt must come from the Observability row timestamp.
+ * Contact dates come only from receivedAt; observation dates remain separate.
  */
 export function aggregateObservabilitySocialPulse(heartbeats, {
   from = null, to = null, queryTruncated = false, historyLimitReached = false
@@ -69,6 +83,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
         commentId: text(item?.commentId),
         parentCommentId: text(item?.parentCommentId),
         replyStatus: text(item?.replyStatus),
+        unanswered: explicitlyUnanswered(item),
         contentPreview: text(item?.contentPreview)?.slice(0, 500) ?? null,
         heartbeatId
       };
@@ -76,6 +91,8 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
       if (!existing) {
         deduplicated.set(key, {
           ...observed,
+          firstContactAt: receivedAt,
+          lastContactAt: receivedAt,
           firstObservedAt: observedAt,
           lastObservedAt: observedAt,
           heartbeatIds: heartbeatId ? [heartbeatId] : [],
@@ -91,7 +108,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
       if (knownActorIds.size > 1) {
         existing.actorIdentityConflict = true;
         existing.actorId = null;
-      } else if (!existing.actorId && observed.actorId) {
+      } else if (!existing.actorId && observed.actorId && !existing.actorIdentityConflict) {
         existing.actorId = observed.actorId;
       }
       if (!existing.actorName && observed.actorName) existing.actorName = observed.actorName;
@@ -99,44 +116,95 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
       if (!existing.commentId && observed.commentId) existing.commentId = observed.commentId;
       if (!existing.parentCommentId && observed.parentCommentId) existing.parentCommentId = observed.parentCommentId;
       if (!existing.contentPreview && observed.contentPreview) existing.contentPreview = observed.contentPreview;
-      if (replyRank(observed.replyStatus) > replyRank(existing.replyStatus)) existing.replyStatus = observed.replyStatus;
-      if (observed.observedAt && (!existing.firstObservedAt || dateOrder(observed.observedAt) < dateOrder(existing.firstObservedAt))) {
-        existing.firstObservedAt = observed.observedAt;
+      if (replyRank(observed.replyStatus) > replyRank(existing.replyStatus)) {
+        existing.replyStatus = observed.replyStatus;
+        existing.unanswered = observed.unanswered;
+      } else if (observed.unanswered && replyRank(existing.replyStatus) <= 1) {
+        existing.unanswered = true;
       }
-      if (observed.observedAt && (!existing.lastObservedAt || dateOrder(observed.observedAt) > dateOrder(existing.lastObservedAt))) {
-        existing.lastObservedAt = observed.observedAt;
-      }
+      existing.firstContactAt = earlier(existing.firstContactAt, receivedAt);
+      existing.lastContactAt = later(existing.lastContactAt, receivedAt);
+      existing.firstObservedAt = earlier(existing.firstObservedAt, observedAt);
+      existing.lastObservedAt = later(existing.lastObservedAt, observedAt);
     }
   }
 
   const interactions = [...deduplicated.values()].sort((a, b) =>
-    dateOrder(a.firstObservedAt) - dateOrder(b.firstObservedAt) || a.key.localeCompare(b.key));
+    dateOrder(a.firstContactAt ?? a.firstObservedAt) - dateOrder(b.firstContactAt ?? b.firstObservedAt) ||
+    a.key.localeCompare(b.key));
   const byActor = new Map();
   for (const item of interactions) {
     if (!item.actorId || item.actorIdentityConflict) continue;
     const actor = byActor.get(item.actorId) ?? {
-      actorId: item.actorId, actorName: item.actorName ?? item.actorId,
-      interactions: 0, firstObservedAt: item.firstObservedAt, lastObservedAt: item.lastObservedAt,
-      heartbeatIds: new Set(), interactionKeys: []
+      actorId: item.actorId,
+      actorName: item.actorName ?? item.actorId,
+      interactions: 0,
+      firstContactAt: null,
+      lastContactAt: null,
+      firstObservedAt: null,
+      lastObservedAt: null,
+      heartbeatIds: new Set(),
+      interactionKeys: [],
+      unansweredConversations: []
     };
     actor.interactions += 1;
-    if (item.firstObservedAt && (!actor.firstObservedAt || dateOrder(item.firstObservedAt) < dateOrder(actor.firstObservedAt))) actor.firstObservedAt = item.firstObservedAt;
-    if (item.lastObservedAt && (!actor.lastObservedAt || dateOrder(item.lastObservedAt) > dateOrder(actor.lastObservedAt))) actor.lastObservedAt = item.lastObservedAt;
+    actor.firstContactAt = earlier(actor.firstContactAt, item.firstContactAt);
+    actor.lastContactAt = later(actor.lastContactAt, item.lastContactAt);
+    actor.firstObservedAt = earlier(actor.firstObservedAt, item.firstObservedAt);
+    actor.lastObservedAt = later(actor.lastObservedAt, item.lastObservedAt);
     for (const id of item.heartbeatIds) actor.heartbeatIds.add(id);
     actor.interactionKeys.push(item.key);
     if (item.actorName) actor.actorName = item.actorName;
     byActor.set(item.actorId, actor);
   }
 
+  const unansweredConversations = new Map();
+  for (const item of interactions.filter(explicitlyUnanswered)) {
+    const reference = conversationReference(item);
+    const identityKey = item.actorId && !item.actorIdentityConflict
+      ? 'actor:' + item.actorId : 'unverified:' + item.key;
+    const key = identityKey + ':' + reference.type + ':' + reference.id;
+    const conversation = unansweredConversations.get(key) ?? {
+      actorId: item.actorIdentityConflict ? null : item.actorId,
+      actorName: item.actorName,
+      identityStatus: item.actorIdentityConflict ? 'conflicting_actor_ids' : item.actorId ? 'verified' : 'identity_unverified',
+      threadType: reference.type,
+      threadId: reference.id,
+      interactionCount: 0,
+      firstContactAt: null,
+      lastContactAt: null,
+      interactionKeys: []
+    };
+    conversation.interactionCount += 1;
+    conversation.firstContactAt = earlier(conversation.firstContactAt, item.firstContactAt);
+    conversation.lastContactAt = later(conversation.lastContactAt, item.lastContactAt);
+    conversation.interactionKeys.push(item.key);
+    if (item.actorName && !conversation.actorName) conversation.actorName = item.actorName;
+    unansweredConversations.set(key, conversation);
+  }
+
+  const unanswered = [...unansweredConversations.values()].sort((a, b) =>
+    dateOrder(a.lastContactAt) - dateOrder(b.lastContactAt) ||
+    String(a.actorId ?? a.actorName ?? '').localeCompare(String(b.actorId ?? b.actorName ?? '')));
   const actors = [...byActor.values()]
-    .map(actor => ({ ...actor, heartbeatIds: [...actor.heartbeatIds].sort() }))
+    .map(actor => {
+      actor.heartbeatIds = [...actor.heartbeatIds].sort();
+      actor.unansweredConversations = unanswered.filter(item => item.actorId === actor.actorId);
+      actor.unansweredConversationCount = actor.unansweredConversations.length;
+      return actor;
+    })
     .sort((a, b) => b.interactions - a.interactions || a.actorId.localeCompare(b.actorId));
   const identityUnverifiedInteractions = interactions
     .filter(item => !item.actorId || item.actorIdentityConflict)
     .map(item => ({
-      eventId: item.eventId, notificationId: item.notificationId,
-      actorName: item.actorName, identityStatus: item.actorIdentityConflict ? 'conflicting_actor_ids' : 'actor_id_not_supplied',
-      firstObservedAt: item.firstObservedAt, lastObservedAt: item.lastObservedAt
+      eventId: item.eventId,
+      notificationId: item.notificationId,
+      actorName: item.actorName,
+      identityStatus: item.actorIdentityConflict ? 'conflicting_actor_ids' : 'actor_id_not_supplied',
+      firstContactAt: item.firstContactAt,
+      lastContactAt: item.lastContactAt,
+      firstObservedAt: item.firstObservedAt,
+      lastObservedAt: item.lastObservedAt
     }));
   const coverageStatus = queryTruncated || historyLimitReached || omittedInteractions > 0 ||
     nonDeduplicableRecords > 0 || identityUnverifiedInteractions.some(item => item.identityStatus === 'conflicting_actor_ids')
@@ -158,8 +226,11 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     interactions,
     actors,
     repeatActors: actors.filter(actor => actor.interactions > 1),
+    unansweredConversations: unanswered,
     identityUnverifiedInteractions,
     identityRule: 'Accounts are grouped only by stable actorId. Display names are labels and are never used to merge identities.',
+    contactTimeRule: 'First/last contact uses receivedAt from the source interaction. First/last observed uses the Observability row timestamp. Missing contact times remain null.',
+    unansweredRule: 'A conversation is listed as unanswered only when the source explicitly marks it unanswered or awaiting a reply; lack of confirmed reply alone is not proof.',
     limitation: 'The result covers only the supplied bounded Observability query window and the interactions emitted in each heartbeat event; it is not a complete lifetime history.'
   };
 }
