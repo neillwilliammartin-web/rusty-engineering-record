@@ -342,6 +342,7 @@ export function safeErrorSourceCodeFromError(error) {
 export function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
   const sourceCode = safeErrorSourceCode(details.errorCode);
+  const safeSourceErrorCodeInput = safeErrorSourceCode(details.sourceErrorCode);
   const reason = typeof details.reason === 'string' ? details.reason : null;
   const blocked = ['geo_blocked', 'forbidden'].includes(details.failureCategory) ||
     (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
@@ -351,7 +352,9 @@ export function classifyErrorDetails(type, details) {
       ? { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' }
       : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
       ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
-      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
+      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ??
+      Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === safeSourceErrorCodeInput) ??
+      ERROR_CODE_CATALOGUE[details.providerCode] ??
       ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
       (type === 'notification-inbox-unavailable'
         ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not open the Moltbook notification inbox.', errorCategory: 'network' }
