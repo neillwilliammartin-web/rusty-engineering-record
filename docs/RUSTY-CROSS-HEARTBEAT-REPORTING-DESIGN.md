@@ -149,3 +149,27 @@ Public counter comparison is integrated into the release-based watchdog independ
 ## Latest offline checks
 
 At the current release-candidate head, the dedicated public watchdog workflow passed **40/40** tests, including the six cross-heartbeat aggregation cases. The isolated scheduled/reporting CPU profile and first-pass writing regression also passed. Full source CI must be re-confirmed on the final exact head before this candidate can leave draft status.
+
+
+## Incremental actor-history delivery-path review — 20 December 2026
+
+A documentation review of Cloudflare's current Workers observability delivery options was completed before considering any implementation or production change.
+
+| Candidate | Documented availability / behaviour | Decision for the £0 complete-history requirement |
+|---|---|---|
+| Tail Workers | Cloudflare documents Tail Workers as available on Workers Paid and Enterprise. They receive producer invocation events and can forward them to HTTP endpoints. | **REJECTED** — requires a paid plan, which is prohibited. |
+| Workers Trace Events Logpush | Cloudflare documents Workers Trace Events Logpush as available on the Workers Paid plan. | **REJECTED** — requires a paid plan, which is prohibited. |
+| OpenTelemetry export | Workers can export logs and traces to a configured external OTLP destination. `persist: false` avoids retaining a Cloudflare-stored copy, but a separately configured OTLP receiver is still required. | **NOT PROVEN** — no existing approved zero-cost receiver and retention destination has been established. Do not add credentials, a service or a subscription by assumption. |
+| Workers Logs Monitors / alert webhooks | Monitors evaluate scheduled SQL queries and send alerts when configured conditions are met. Cloudflare webhook destinations are available on Free. This is alerting from a query, not a documented complete per-event delivery stream. | **NOT AN AUTHORITATIVE HISTORY SOURCE** — useful for threshold alerts, but not proof that every actor interaction was delivered and retained. |
+| Observability telemetry query API | Provides query access to stored events, but the project's measured narrow queries scanned hundreds of thousands of rows. A returned-row cap does not cap the scan incurred before results are returned. | **DISABLED** — no recurring or heartbeat-by-heartbeat polling until a genuinely low-scan incremental path is demonstrated. |
+
+Official Cloudflare documentation reviewed:
+- [Tail Workers](https://developers.cloudflare.com/workers/observability/logs/tail-workers/)
+- [Workers Trace Events Logpush](https://developers.cloudflare.com/workers/observability/logs/logpush/)
+- [Workers OpenTelemetry export](https://developers.cloudflare.com/workers/observability/opentelemetry-export/)
+- [Workers Logs and alerting](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+- [Cloudflare notification destinations](https://developers.cloudflare.com/notifications/get-started/configure-webhooks/)
+
+**Outcome:** no currently verified option satisfies all four requirements simultaneously: (1) £0 with no paid tier or overage, (2) complete non-sampling actor-level events, (3) incremental delivery without expensive account-wide scans, and (4) retention outside Rusty's live production D1/KV/Workers AI allowance. No production configuration, Worker, schedule, destination, credential or data was changed during this review.
+
+Do not substitute a sampled analytics dataset, a threshold alert, an unapproved external receiver or a repeated Observability scan and describe it as complete history. Keep actor-level cross-heartbeat relationship history **NOT AVAILABLE** until a candidate passes all four requirements with independently verifiable delivery and retention.
