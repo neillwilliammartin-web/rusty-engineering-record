@@ -1656,3 +1656,53 @@ test('generic failed heartbeat steps use the runtime code while unknown error de
   assert.equal(unknownFailure.details.errorCode, 'RST-UNK-001');
   assert.equal(unknownFailure.details.errorCategory, 'unknown');
 });
+
+
+test('report exposes notification warning text and exact deferred worker reasons', () => {
+  const wakeSlot = '2026-12-20T15:45:00.000Z';
+  const events = [
+    createHeartbeatEvent({
+      id: 'deferred-thread-step',
+      heartbeatId: 'hb-visible-holds',
+      at: '2026-12-20T15:45:55.000Z',
+      type: 'worker-step-finished',
+      description: 'Rusty saved this step with the result: deferred.',
+      details: {
+        workerRunId: 'worker-step-1',
+        wakeSlot,
+        status: 'deferred',
+        reason: 'shared-comment-reply-daily-limit',
+        jobId: 'thread-example'
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'notification-draft-warning',
+      heartbeatId: 'hb-visible-holds',
+      at: '2026-12-20T15:45:52.000Z',
+      type: 'research-warning',
+      description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.',
+      details: { warning: true, wakeSlot }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-visible-holds',
+    startedAt: wakeSlot,
+    updatedAt: '2026-12-20T15:46:00.000Z',
+    finishedAt: '2026-12-20T15:46:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+
+  assert.deepEqual(report.deferredWork, [{
+    at: '2026-12-20T15:45:55.000Z',
+    reason: 'shared-comment-reply-daily-limit',
+    jobId: 'thread-example'
+  }]);
+  assert.deepEqual(report.notificationWarnings, [{
+    at: '2026-12-20T15:45:52.000Z',
+    description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
+  }]);
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /DEFERRED WORK[\\s\\S]*shared-comment-reply-daily-limit/u);
+  assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\\s\\S]*notification-reply-incomplete-or-too-long/u);
+});
