@@ -68,11 +68,11 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
   assert.equal(result.jobs.length, 2);
   assert.deepEqual(result.jobs.map(job => job.kind), ['follow-agent', 'thread-participation']);
   assert.equal(result.remainingFollowSlots, 0);
-  assert.equal(result.remainingOrdinaryCommentSlots, 15);
+  assert.equal(result.remainingOrdinaryCommentSlots, 25);
 });
 
-test('planner can use the unused notification reserve for joined discussions up to the 45-action ceiling', () => {
-  const discussions = Array.from({ length: 15 }, (_, index) => discussion('borrowed-' + index));
+test('planner can use the unused notification reserve for joined discussions up to the 55-action ceiling', () => {
+  const discussions = Array.from({ length: 25 }, (_, index) => discussion('borrowed-' + index));
   const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
   const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
   const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
@@ -81,12 +81,12 @@ test('planner can use the unused notification reserve for joined discussions up 
     ordinaryCommentsToday: 30,
     now
   });
-  assert.equal(result.jobs.length, 15);
-  assert.equal(result.remainingOrdinaryCommentSlots, 0);
+  assert.equal(result.jobs.length, 25);
+  assert.equal(result.remainingOrdinaryCommentSlots, 5);
   const capped = planCommunityActionJobs({
     discussions: [discussion('at-total-cap')],
     commentDraftsByThreadId: { 'at-total-cap': 'A good reply.' },
-    ordinaryCommentsToday: 45,
+    ordinaryCommentsToday: 55,
     now
   });
   assert.equal(capped.jobs.length, 0);
