@@ -272,3 +272,53 @@ test('counts a checked empty inbox as a Social Pulse heartbeat without inventing
   assert.equal(aggregate.uniqueInteractionCount, 0);
   assert.equal(aggregate.coverageStatus, 'bounded-query-complete');
 });
+
+
+test('normalizes bounded Observability event rows and preserves heartbeat, timestamp and omission metadata', () => {
+  const source = {
+    event: 'rusty-worker-step-batch-finished',
+    heartbeatId: 'hb-normalized',
+    stepSummaries: [{
+      socialPulse: {
+        recentInteractions: [interaction({ notificationId: 'n-normalized', eventId: 'e-normalized' })],
+        recentInteractionsOmitted: 2
+      }
+    }, {
+      socialPulse: {
+        recentInteractions: [interaction({ notificationId: 'n-second', eventId: 'e-second' })],
+        recentInteractionsOmitted: 1
+      }
+    }]
+  };
+  const result = normalizeObservabilitySocialPulseRows([{
+    timestamp: Date.parse('2026-12-20T05:30:00.000Z'),
+    source: JSON.stringify(source)
+  }]);
+  assert.equal(result.stats.inputRows, 1);
+  assert.equal(result.stats.normalisedHeartbeats, 1);
+  assert.equal(result.heartbeats[0].heartbeatId, 'hb-normalized');
+  assert.equal(result.heartbeats[0].observedAt, '2026-12-20T05:30:00.000Z');
+  assert.equal(result.heartbeats[0].recentInteractions.length, 2);
+  assert.equal(result.heartbeats[0].recentInteractionsOmitted, 3);
+});
+
+test('normalizer ignores unrelated events and reports rows without Social Pulse telemetry', () => {
+  const result = normalizeObservabilitySocialPulseRows([
+    { timestamp: Date.now(), source: { event: 'some-other-event' } },
+    { timestamp: Date.now(), source: { event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-empty', stepSummaries: [] } }
+  ]);
+  assert.equal(result.heartbeats.length, 0);
+  assert.equal(result.stats.ignoredRows, 1);
+  assert.equal(result.stats.rowsWithoutSocialPulse, 1);
+  assert.equal(result.stats.invalidSourceRows, 0);
+});
+
+test('normalizer marks malformed source JSON instead of silently inventing heartbeat data', () => {
+  const result = normalizeObservabilitySocialPulseRows([
+    { timestamp: Date.now(), source: '{not-json' },
+    { timestamp: Date.now(), source: null }
+  ]);
+  assert.equal(result.heartbeats.length, 0);
+  assert.equal(result.stats.invalidSourceRows, 1);
+  assert.equal(result.stats.ignoredRows, 1);
+});
