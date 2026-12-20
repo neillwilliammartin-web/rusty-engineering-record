@@ -39,7 +39,7 @@ function fixture() {
   `);
   for (const [id, event, code, category] of cases) {
     const payload = JSON.stringify({ id, heartbeatId: 'hb-fixture', ...event,
-      details: { ...(event.details || {}), errorCode: 'Bearer secret', reason: 'token=unsafe' } });
+      details: { ...(event.details || {}), errorCode: 'Bearer secret', reason: event.details?.reason ?? 'token=unsafe' } });
     insertEvent.run('heartbeat_event', id, payload);
     insertClass.run(id, code, "Owner's original description", category, 'Bearer secret', 'token=unsafe');
   }
