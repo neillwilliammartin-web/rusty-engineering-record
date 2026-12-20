@@ -13,6 +13,48 @@ import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
+
+function safeStepBudgetDiagnostic(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const actionKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
+  const buckets = new Set(['ordinaryComments', 'notificationReplies', 'joinedDiscussionComments', 'commentReplyAttempts']);
+  const number = candidate => Number.isFinite(Number(candidate)) ? Math.max(0, Number(candidate)) : null;
+  const safeSnapshot = snapshot => {
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+    const limit = number(snapshot.dailyLimit ?? snapshot.workingLimit ?? snapshot.limit);
+    return {
+      ...(typeof snapshot.status === 'string' ? { status: snapshot.status.slice(0, 40) } : {}),
+      committed: number(snapshot.committed),
+      ...(limit !== null ? { limit } : {}),
+      remaining: number(snapshot.remaining),
+      ...(number(snapshot.sharedLedgerCommitted) !== null
+        ? { sharedLedgerCommitted: number(snapshot.sharedLedgerCommitted) } : {}),
+      ...(number(snapshot.joinedDiscussionCommitted) !== null
+        ? { joinedDiscussionCommitted: number(snapshot.joinedDiscussionCommitted) } : {}),
+      ...(typeof snapshot.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(snapshot.dayUtc)
+        ? { dayUtc: snapshot.dayUtc } : {})
+    };
+  };
+  const actionKind = actionKinds.has(value.actionKind) ? value.actionKind : null;
+  const reservationBucket = buckets.has(value.reservationBucket) ? value.reservationBucket : null;
+  const parentBucket = buckets.has(value.parentBucket) ? value.parentBucket : null;
+  if (!actionKind || !reservationBucket) return null;
+  return {
+    actionKind,
+    reservationBucket,
+    ...(parentBucket ? { parentBucket } : {}),
+    ...(typeof value.reservationReason === 'string' ? { reservationReason: value.reservationReason.slice(0, 80) } : {}),
+    limitingBuckets: Array.isArray(value.limitingBuckets)
+      ? value.limitingBuckets.filter(bucket => buckets.has(bucket)).slice(0, 4) : [],
+    attributionStatus: ['identified', 'unconfirmed'].includes(value.attributionStatus)
+      ? value.attributionStatus : 'unconfirmed',
+    actionBudget: safeSnapshot(value.actionBudget),
+    sharedBudget: safeSnapshot(value.sharedBudget),
+    ...(typeof value.sharedBudgetSnapshotAt === 'string' ? { sharedBudgetSnapshotAt: value.sharedBudgetSnapshotAt } : {}),
+    ...(typeof value.resetAt === 'string' ? { resetAt: value.resetAt } : {})
+  };
+}
+
 function safeErrorName(error) {
   const name = typeof error?.name === 'string' ? error.name : 'Error';
   return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(name) ? name : 'Error';
@@ -683,6 +725,10 @@ export function createD1HeartbeatRuntime({
         details: {
           workerRunId: runId, wakeSlot: input.wakeSlot ?? null, status: result.status,
           reason: result.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null,
+          ...(safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics)
+            ? { internalActionBudget: safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics) } : {}),
+          ...(safeStepBudgetDiagnostic(result.notificationReplyBudgetDiagnostics)
+            ? { notificationReplyBudget: safeStepBudgetDiagnostic(result.notificationReplyBudgetDiagnostics) } : {}),
           ...(Object.keys(scheduledPostQaFailures).length ? { scheduledPostQaFailures } : {}),
           ...(Object.keys(scheduledPostFailedCategories).length ? { scheduledPostFailedCategories } : {}),
           ...(scheduledPostScores ? { scheduledPostEditorialScores: scheduledPostScores } : {}),
