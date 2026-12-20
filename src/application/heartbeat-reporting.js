@@ -670,6 +670,7 @@ export function buildHeartbeatReport({
     return event.details?.notificationPagesRemaining === true ||
       (Number.isFinite(remainingPages) && remainingPages > 0) ||
       event.details?.postsRemainingInPage === true ||
+      event.details?.commentPagesRemaining === true ||
       event.details?.paginationCursorUnavailable === true;
   });
   const socialPulse = {
@@ -682,9 +683,9 @@ export function buildHeartbeatReport({
     repeatedDisplayNamesUnverified: [...displayNameCounts.values()]
       .filter(item => item.interactions > 1)
       .map(item => ({ ...item, identityVerified: false })),
-    newFollowers: socialInteractions.filter(item => item.kind === 'follow' && item.actorName)
+    newFollowers: socialInteractions.filter(item => item.kind === 'follow' && (item.actorName || item.actorId))
       .map(item => ({
-        actorName: item.actorName, actorId: item.actorId,
+        actorName: item.actorName ?? null, actorId: item.actorId,
         identityVerified: Boolean(item.actorId), at: item.receivedAt,
         notificationId: item.notificationId
       })),
@@ -898,7 +899,7 @@ export function formatHeartbeatReport(report) {
   else if (socialPulse?.status === 'not-recorded') lines.push('  - No inbox check was recorded for this heartbeat.');
   if (socialInteractions.length) {
     for (const item of socialInteractions) {
-      const who = item.actorName ?? 'An account we could not identify';
+      const who = item.actorName ?? (item.actorId ? 'Account ' + item.actorId : 'An account we could not identify');
       const identity = item.actorId ? ' [account ID ' + item.actorId + ']' : ' [stable account ID not supplied]';
       const what = item.kind === 'follow' ? 'sent a follow notification'
         : item.kind === 'reaction' ? 'sent a reaction notification'
@@ -929,7 +930,7 @@ export function formatHeartbeatReport(report) {
   }
   if (socialPulse?.newFollowers?.length) {
     lines.push('  - Follow notifications: ' + socialPulse.newFollowers.map(item =>
-      item.actorName + (item.identityVerified ? ' (account ID ' + item.actorId + ')' : ' (display name only; account ID unavailable)')
+      (item.actorName ?? 'Name not supplied') + (item.identityVerified ? ' (account ID ' + item.actorId + ')' : ' (display name only; account ID unavailable)')
     ).join(', ') + '.');
   } else lines.push('  - No follow notifications were recorded in this heartbeat.');
   if (socialPulse?.unclassifiedNotifications?.length) {
