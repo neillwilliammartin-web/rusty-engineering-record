@@ -1336,9 +1336,10 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(first.job.reason, 'resource-exhausted');
+  assert.equal(first.job.reason, 'notification-reply-daily-limit');
   assert.equal(first.job.state, 'deferred');
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'exhausted');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
 
   h.clock.set('2026-12-19T20:45:00.000Z');
@@ -1412,12 +1413,14 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(waitingNotification.state, 'queued', 'the capped notification stays queued for the next UTC day');
   assert.equal(second.resourceBudgetDiagnostics, undefined,
     'a notification-reply cap must not be attached to the unrelated joined-discussion action');
-  assert.equal(second.notificationReplyBudgetHold.scope, 'rusty-internal-daily-action-budget');
-  assert.equal(second.notificationReplyBudgetHold.reservationBucket, 'notificationReplies');
-  assert.deepEqual(second.notificationReplyBudgetHold.limitingBuckets, ['notificationReplies']);
-  assert.equal(second.notificationReplyBudgetHold.actionBudget.committed, 15);
-  assert.equal(second.notificationReplyBudgetHold.actionBudget.remaining, 0);
-  assert.equal(second.notificationReplyBudgetHold.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(second.notificationReplyBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionKind, 'notification-reply');
+  assert.equal(second.notificationReplyBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null);
+  assert.equal(second.notificationReplyBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
 
   h.clock.set('2026-12-20T00:15:00.000Z');
   const afterMidnight = createJob({
@@ -1436,6 +1439,7 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(third.notificationReplyBudgetDiagnostics, undefined);
   assert.equal(third.job.state, 'completed');
   assert.equal(third.publicWrites, 1);
 });
