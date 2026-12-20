@@ -109,12 +109,17 @@ SELECT
       OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
           AND json_extract(payload_json,'$.details.errorStatus')=403)
       THEN 'platform-access'
-    WHEN json_extract(payload_json,'$.details.reason') LIKE '%profile-%'
-      OR json_extract(payload_json,'$.details.reason') LIKE '%identity%'
-      THEN 'configuration'
+    WHEN json_extract(payload_json,'$.details.reason') IN (
+      'profile-name-does-not-match-configured-rusty-account',
+      'rendered-profile-identity-mismatch',
+      'public-profile-identity-metadata-mismatch'
+    ) THEN 'configuration'
     WHEN json_extract(payload_json,'$.type')='profile-check-unavailable'
       OR json_extract(payload_json,'$.details.reason')='rendered-profile-posts-tab-missing'
       THEN 'public-readback'
+    WHEN json_extract(payload_json,'$.details.reason') LIKE '%profile-%'
+      OR json_extract(payload_json,'$.details.reason') LIKE '%identity%'
+      THEN 'configuration'
     WHEN json_extract(payload_json,'$.type') IN ('research-profile-failed','research-profile-execution-failed')
       THEN 'runtime'
     WHEN json_extract(payload_json,'$.type')='worker-step-failed'
