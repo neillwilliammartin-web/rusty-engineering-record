@@ -108,7 +108,7 @@ test('every registered unconditional error event type has a complete stable clas
     'research-profile-failed',
     'worker-step-failed'
   ]);
-  for (const [index, type] of GENUINE_ERROR_EVENT_TYPES.entries()) {
+  for (const type of GENUINE_ERROR_EVENT_TYPES) {
     const classified = classifyErrorDetails(type, {
       error: true,
       reason: 'unexpected-runtime-failure',
