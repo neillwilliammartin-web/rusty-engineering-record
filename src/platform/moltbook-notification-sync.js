@@ -825,6 +825,8 @@ export function createMoltbookNotificationSynchronizer({
             id: recordId,
             category,
             eventType: normalizedNotificationType(item),
+            authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+            receivedAt: saved.receivedAt ?? null,
             reason: category === 'reaction'
               ? 'A reaction was read and recorded; no reply was needed.'
               : 'A new follower was read and recorded; no reply was needed.'
@@ -1538,7 +1540,7 @@ export function createMoltbookNotificationSynchronizer({
           }
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
-          summary.notificationDetails.push({ id: notificationId, category, authorName: author });
+          summary.notificationDetails.push({ id: notificationId, category, authorName: author, content: content.trim(), postId: currentPostId, commentId: id, parentCommentId, receivedAt, eventType });
           summary.notificationCategoryCounts[category] = (summary.notificationCategoryCounts[category] ?? 0) + 1;
 
           // A pending notification may also appear in the current inbox page.
