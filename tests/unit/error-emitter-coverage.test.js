@@ -114,7 +114,7 @@ test('every registered unconditional error event type has a complete stable clas
       reason: 'unexpected-runtime-failure',
       affectedTask: 'registered emitter coverage'
     });
-    assert.match(classified.errorCode, /^RST-[A-Z]+-\\d{3}$/u, type);
+    assert.match(classified.errorCode, /^RST-[A-Z]+-\d{3}$/u, type);
     assert.ok(classified.errorDescription?.trim(), type);
     assert.ok(classified.errorCategory?.trim(), type);
     assert.ok(classified.affectedTask?.trim(), type);
@@ -132,7 +132,7 @@ test('every registered conditional error event type has a positive and normal-ou
   };
   for (const type of CONDITIONAL_ERROR_EVENT_TYPES) {
     const failure = classifyErrorDetails(type, failingDetails[type]);
-    assert.match(failure.errorCode, /^RST-[A-Z]+-\\d{3}$/u, type);
+    assert.match(failure.errorCode, /^RST-[A-Z]+-\d{3}$/u, type);
     assert.ok(failure.errorDescription?.trim(), type);
     assert.ok(failure.errorCategory?.trim(), type);
     assert.ok(failure.affectedTask?.trim(), type);
