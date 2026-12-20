@@ -82,6 +82,7 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.equal(request.body.parameters.filters[1].value, RUSTY_HEARTBEAT_EVENT);
   assert.equal(request.body.limit, MAX_QUERY_EVENTS);
   assert.equal(request.body.dry, true);
+  assert.equal(result.ok, true, 'a successful partial query should still save its checkpoint');
   assert.equal(result.status, 'partial');
   assert.equal(result.aggregate.historyGap, true);
   assert.equal(result.aggregate.uniqueInteractionCount, 2);
@@ -96,6 +97,7 @@ test('restored checkpoint uses a small overlap and reports a complete bounded wi
   const previousState = {
     version: 1,
     lastQueriedTo: '2026-12-20T05:30:00.000Z',
+    historyGapSince: null,
     heartbeats: [{
       eventId: 'old-row', heartbeatId: 'heartbeat-old',
       observedAt: '2026-12-20T05:29:00.000Z', hasSocialPulse: true,
@@ -180,4 +182,45 @@ test('marks a result beyond the three-page safety cap as truncated and partial',
   assert.equal(calls, 3);
   assert.equal(result.aggregate.queryTruncated, true);
   assert.equal(result.status, 'partial');
+});
+
+
+test('retains a known history gap for 30 days, then clears it after a complete rolling window', async () => {
+  const firstGap = Date.parse('2026-12-20T05:00:00.000Z');
+  const now = new Date(firstGap + 30 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000);
+  const previousState = {
+    version: 1,
+    lastQueriedTo: new Date(now.getTime() - 30 * 60 * 1000).toISOString(),
+    historyGapSince: new Date(firstGap).toISOString(),
+    heartbeats: [{
+      eventId: 'old-history-row', heartbeatId: 'old-history-heartbeat',
+      observedAt: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString(),
+      hasSocialPulse: true, recentInteractions: [interaction('history-old')],
+      recentInteractionsOmitted: 0
+    }]
+  };
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now, previousState, historyStatus: 'restored',
+    fetchImpl: async () => response([
+      row('history-new', 'history-new-heartbeat', new Date(now.getTime() - 2 * 60 * 1000).toISOString(), [interaction('history-new')])
+    ])
+  });
+  assert.equal(result.aggregate.historyGap, false);
+  assert.equal(result.nextState.historyGapSince, null);
+  assert.equal(result.ok, true);
+});
+
+test('successful but partial evidence advances the query checkpoint while preserving the coverage warning', async () => {
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now: NOW, historyStatus: 'first-run',
+    fetchImpl: async () => response([{
+      timestamp: Date.parse('2026-12-20T05:50:00.000Z'),
+      $metadata: { id: 'old-worker-row' },
+      source: { event: RUSTY_HEARTBEAT_EVENT, heartbeatId: 'old-worker', stepSummaries: [] }
+    }])
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'partial');
+  assert.ok(result.nextState.lastQueriedTo);
+  assert.ok(result.nextState.historyGapSince);
 });
