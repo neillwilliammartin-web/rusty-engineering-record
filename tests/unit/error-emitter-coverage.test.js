@@ -149,6 +149,25 @@ test('every registered conditional error event type has a positive and normal-ou
   }
 });
 
+test('conditional emitters distinguish genuine failures from normal unavailable or completed outcomes', () => {
+  const benignCases = [
+    ['notification-inbox-unavailable', { reason: 'offline-no-network' }],
+    ['notification-inbox-unavailable', { reason: 'isolated-no-network' }],
+    ['profile-check-unavailable', { reason: 'test-no-network' }],
+    ['research-profile-execution', { status: 'completed', completed: true }],
+    ['worker-step-finished', { reason: 'completed' }]
+  ];
+  for (const [type, details] of benignCases) {
+    assert.equal(classifyErrorDetails(type, details).errorCode, undefined, type);
+  }
+
+  const writingPipelineFailure = classifyErrorDetails('worker-step-finished', {
+    reason: 'ai-post-ai-writing-pipeline-error'
+  });
+  assert.equal(writingPipelineFailure.errorCode, 'RST-WRITE-001');
+  assert.equal(writingPipelineFailure.errorCategory, 'writing-pipeline');
+});
+
 test('conditional failure emitters also produce complete, stable classifications', () => {
   const cases = [
     ['notification-inbox-unavailable', { error: true, errorCode: 'CONNECTION_FAILED' }, 'RST-NET-001'],
