@@ -481,3 +481,21 @@ test('nested Moltbook post objects provide IDs for exact public thread readback'
   assert.equal(report.comments[0].verificationStatus, 'verified');
   assert.equal(report.verificationSummary.verified, 1);
 });
+
+test('thread-window mismatches are reported separately from profile-only verified badges', async () => {
+  const comment = { ...FIXTURE.recentComments[0], id: 'window-mismatch-1', verification_status: 'verified' };
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [comment] });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({ success: true, comments: [] });
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.comments[0].verificationStatus, 'verified');
+  assert.equal(report.comments[0].verificationStatusSource, 'thread_window_mismatch');
+  assert.equal(report.comments[0].threadReadbackStatus, 'not_found_in_thread_window');
+  assert.equal(report.verificationSummary.profileOnlyVerified, 0);
+  assert.equal(report.verificationSummary.threadWindowMismatch, 1);
+  assert.equal(report.verificationSummary.unknown, 0);
+  assert.equal(report.coverage.complete, false);
+  assert.match(formatSummary(report), /1 thread-window mismatches/u);
+});
