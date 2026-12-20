@@ -506,7 +506,7 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
             },
             feedScans: [
               { feedId: 'feed-one', lane: 'owner_factory', itemCount: 2, status: 'checked' },
-              { feedId: 'feed-two', lane: 'owner_stocks_shares', itemCount: 0, status: 'unavailable' }
+              { feedId: 'feed-two', lane: 'owner_stocks_shares', itemCount: 0, status: 'deferred', errorCode: 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED', budgetName: 'research-optional', budgetLimit: 4, budgetUsed: 4, requestSent: false }
             ],
             feedItemsFound: 4,
               rejectedDraftText: 'must never be logged'
@@ -540,7 +540,7 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   });
   assert.deepEqual(event.feedScanDetails, [
     { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
-    { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', itemCount: 0 }
+    { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'deferred', itemCount: 0, errorCode: 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED', budgetName: 'research-optional', budgetLimit: 4, budgetUsed: 4, requestSent: false }
   ]);
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
@@ -567,7 +567,7 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   });
   assert.deepEqual(batch.stepSummaries[0].research.feedScanDetails, [
     { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
-    { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', itemCount: 0 }
+    { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'deferred', itemCount: 0, errorCode: 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED', budgetName: 'research-optional', budgetLimit: 4, budgetUsed: 4, requestSent: false }
   ]);
   assert.deepEqual(batch.stepSummaries[0].scheduledPost, {
     models: ['@cf/google/gemma-4-26b-a4b-it'],
