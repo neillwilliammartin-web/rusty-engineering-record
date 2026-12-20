@@ -2315,7 +2315,7 @@ test('a thrown draft pipeline error is recorded safely and retried at the next n
           id: 'pipeline-failure-thread', title: 'A detailed agent recovery discussion',
           summary: 'A detailed discussion about agents recovering from failed tools and preserving context between steps.',
           content: 'Agents should recover from failed tools without losing the original task context.',
-          tags: ['AI'], activityScore: 9, createdAt: now, commentCount: 0,
+          tags: ['automation'], activityScore: 9, createdAt: now, commentCount: 0,
           authorId: 'human', authorName: 'HumanAgent'
         }];
       },
@@ -2402,7 +2402,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
     now: '2026-12-18T14:15:00.000Z',
     workProfile: 'a',
     settings: {
-      interests: ['AI'],
+      interests: ['automation'],
       maxInitialCommentsPerCycle: 1,
       maxInitialDraftAttemptsPerCycle: 1,
       feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
