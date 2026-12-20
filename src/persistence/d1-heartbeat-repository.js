@@ -1254,13 +1254,32 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!Number.isFinite(actual)||actual<0) throw new TypeError('actual usage must be non-negative');
       if(usageSource!==null&&!['measured','estimated'].includes(usageSource)) throw new TypeError('usageSource must be measured or estimated');
       const row=await first('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
-      if(!row || !['pending','unknown'].includes(row.status)) throw new Error('reservation not open');
+      if(!row) throw new Error('reservation not open');
+      if(row.status==='settled') {
+        if(Number(row.actual)!==actual) throw new Error('reservation already settled with different actual');
+        return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
+          actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource:row.usage_source??null};
+      }
+      if(!['pending','unknown'].includes(row.status)) throw new Error('reservation not open');
       const timestamp=now();
       const result=await run(`UPDATE rusty_usage_reservations SET status='settled',actual=?,usage_source=?,updated_at=?
         WHERE id=? AND status IN ('pending','unknown')`,actual,usageSource,timestamp,id);
       if(!(result.meta?.changes??result.changes??0)) throw new Error('reservation state changed');
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource};
+    },
+    async markUsageUncertain(reservationId) {
+      const id=text(reservationId,'reservationId');
+      const row=await first('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
+      if(!row) throw new Error('reservation not found');
+      if(row.status==='unknown') return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),
+        estimate:row.estimate,actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,status:'unknown'};
+      if(row.status!=='pending') throw new Error('reservation is not pending');
+      const timestamp=now();
+      const result=await run("UPDATE rusty_usage_reservations SET status='unknown',updated_at=? WHERE id=? AND status='pending'",timestamp,id);
+      if(!(result.meta?.changes??result.changes??0)) throw new Error('reservation state changed');
+      return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
+        actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,status:'unknown'};
     },
     async getBudgetSnapshots(at) {
       const timestamp = iso(at ?? now(), 'now');
