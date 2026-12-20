@@ -440,6 +440,7 @@ function summariseScheduledStep(step, index) {
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
     ...(internalActionBudget ? { internalActionBudget } : {}),
+    ...(notificationReplyBudget ? { notificationReplyBudget } : {}),
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),
