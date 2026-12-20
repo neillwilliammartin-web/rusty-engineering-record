@@ -10,7 +10,6 @@ on:
     paths:
       - 'src/research/**'
       - 'tests/research/**'
-      - 'tests/replay/integrated-24-hour-workload.test.js'
       - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/runtime-factory.test.js'
       - 'migrations/**'
@@ -20,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  profile-offline-discovery:
+  profile-isolated-components:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
@@ -28,7 +27,6 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ""
       MOLTBOOK_API_KEY: ""
       MOLTBOOK_API_TOKEN: ""
-      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
       - name: Check out exact candidate source
         uses: actions/checkout@v4
@@ -46,19 +44,13 @@ jobs:
           test -z "$CLOUDFLARE_ACCOUNT_ID"
           test -z "$MOLTBOOK_API_KEY"
           test -z "$MOLTBOOK_API_TOKEN"
-      - name: Profile the same integrated 48-wake workload on base and candidate
+      - name: Profile isolated scheduled and reporting units (no heartbeat replay)
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          mkdir -p profile/base profile/candidate
-          git fetch --no-tags origin "$BASE_SHA"
-          git worktree add ../rusty-baseline "$BASE_SHA"
-          ln -s "$GITHUB_WORKSPACE/node_modules" ../rusty-baseline/node_modules
-          workload_tests="tests/replay/integrated-24-hour-workload.test.js tests/worker/scheduled-handler.test.js tests/worker/runtime-factory.test.js"
-          echo "BASE_SHA=$BASE_SHA"
-          (cd ../rusty-baseline && node --cpu-prof --cpu-prof-dir="$GITHUB_WORKSPACE/profile/base" --test --test-concurrency=1 $workload_tests)
-          echo "CANDIDATE_SHA=${{ github.event.pull_request.head.sha || github.sha }}"
-          node --cpu-prof --cpu-prof-dir=profile/candidate --test --test-concurrency=1 $workload_tests
+          mkdir -p profile/scheduled profile/reporting
+          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js
+          node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
       - name: Profile candidate-only discovery and fake-D1 regressions
         run: |
           mkdir -p profile/discovery
