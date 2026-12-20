@@ -6,7 +6,8 @@ import {
   MAX_QUERY_WINDOW_MS,
   OBSERVABILITY_DATASET,
   RUSTY_HEARTBEAT_EVENT,
-  RUSTY_WORKER_NAME,
+  RUSTY_OBSERVABILITY_SERVICE,
+  RUSTY_WORKER_SCRIPT_NAME,
   WATCHDOG_ERRORS,
   runObservabilitySocialPulseWatchdog
 } from '../scripts/rusty-observability-social-pulse-watchdog.mjs';
@@ -80,8 +81,9 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.equal(request.url, 'https://api.cloudflare.com/client/v4/accounts/' + ACCOUNT_ID + '/workers/observability/telemetry/query');
   assert.equal(request.options.headers.authorization, 'Bearer offline-observability-token');
   assert.equal(request.body.parameters.datasets[0], OBSERVABILITY_DATASET);
-  assert.equal(request.body.parameters.filters[0].value, RUSTY_WORKER_NAME);
+  assert.equal(request.body.parameters.filters[0].value, RUSTY_OBSERVABILITY_SERVICE);
   assert.equal(request.body.parameters.filters[1].value, RUSTY_HEARTBEAT_EVENT);
+  assert.equal(RUSTY_WORKER_SCRIPT_NAME, 'rusty-balls-v1-staging-readonly');
   assert.equal(request.body.limit, MAX_QUERY_EVENTS);
   assert.equal(request.body.dry, true);
   assert.equal(result.ok, true, 'a successful partial query should still save its checkpoint');
