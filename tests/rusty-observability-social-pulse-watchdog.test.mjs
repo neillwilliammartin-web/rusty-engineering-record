@@ -83,7 +83,7 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.equal(request.body.parameters.datasets[0], OBSERVABILITY_DATASET);
   assert.equal(request.body.parameters.filters[0].value, RUSTY_OBSERVABILITY_SERVICE);
   assert.equal(request.body.parameters.filters[1].value, RUSTY_HEARTBEAT_EVENT);
-  assert.equal(RUSTY_WORKER_SCRIPT_NAME, 'rusty-balls-v1-staging-readonly');
+  assert.equal(RUSTY_WORKER_SCRIPT_NAME, 'rusty-moltbook-live');
   assert.equal(request.body.limit, MAX_QUERY_EVENTS);
   assert.equal(request.body.dry, true);
   assert.equal(result.ok, true, 'a successful partial query should still save its checkpoint');
