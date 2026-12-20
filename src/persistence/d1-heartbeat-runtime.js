@@ -802,25 +802,53 @@ export function createD1HeartbeatRuntime({
         if (isD1DailyResourceLimitError(error)) throw error;
         communityBudgetSnapshot = null;
       }
-      const activityCounter = (snapshot, fallbackLimit) => {
+      const activityCounter = (snapshot, fallbackLimit, { settledIsVisible = false } = {}) => {
         if (!snapshot || typeof snapshot !== 'object') return null;
-        const used = Number(snapshot.committed ?? snapshot.used);
+        const used = Number(snapshot.used ?? snapshot.committed);
         const limit = Number(snapshot.dailyLimit ?? snapshot.workingLimit ?? fallbackLimit);
-        return Number.isFinite(used) && Number.isFinite(limit) && limit > 0
-          ? { used, limit } : null;
+        const pending = Number(snapshot.pending ?? snapshot.reserved ?? 0);
+        const uncertain = Number(snapshot.uncertain ?? 0);
+        const committed = Number(snapshot.committed ?? (used + pending + uncertain));
+        const publiclyVisible = Number(snapshot.publiclyVisible ??
+          (settledIsVisible ? used : 0));
+        const unverified = Number(snapshot.unverified ??
+          (settledIsVisible ? 0 : Math.max(0, used - publiclyVisible)));
+        const remaining = Number.isFinite(Number(snapshot.remaining))
+          ? Math.max(0, Number(snapshot.remaining))
+          : Math.max(0, limit - committed);
+        if (![used, limit, pending, uncertain, committed, publiclyVisible, unverified, remaining]
+          .every(Number.isFinite) || limit <= 0) return null;
+        return {
+          used: Math.max(0, used),
+          limit,
+          remaining,
+          publiclyVisible: Math.max(0, publiclyVisible),
+          unverified: Math.max(0, unverified),
+          heldOrInvisible: Math.max(0, pending + uncertain),
+          committed: Math.max(0, committed)
+        };
       };
       const utcDay = finishedAt.slice(0, 10);
       const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
+      const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
       const dailyActivity = {
         originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
         communityComments: activityCounter(resources.ordinaryComments, 45),
-        joinedDiscussionComments: activityCounter(communityBudgetSnapshot?.buckets?.ordinary_comment, 45),
+        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true }),
         notificationReplies: activityCounter(resources.notificationReplies, 15),
         combinedCommentReplies: (() => {
-          const shared = activityCounter(resources.commentReplyAttempts, 45);
-          const joined = communityBudgetSnapshot?.buckets?.ordinary_comment;
-          if (!shared || !joined || !Number.isFinite(Number(joined.committed))) return null;
-          return { ...shared, used: shared.used + Number(joined.committed) };
+          const shared = activityCounter(resources.commentReplyAttempts, 55);
+          const joined = activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true });
+          if (!shared || !joined) return null;
+          const committed = shared.committed + joined.committed;
+          return {
+            used: shared.used + joined.used,
+            limit: shared.limit,
+            remaining: Math.max(0, shared.limit - committed),
+            publiclyVisible: shared.publiclyVisible + joined.publiclyVisible,
+            unverified: shared.unverified + joined.unverified,
+            heldOrInvisible: shared.heldOrInvisible + joined.heldOrInvisible
+          };
         })()
       };
       const exhaustedBuckets = Object.entries(resources)
