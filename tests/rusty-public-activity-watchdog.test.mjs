@@ -434,18 +434,19 @@ test('items outside the recent profile window are retained historically, not dec
 });
 
 
-test('public readback runs in its own scheduled workflow; manual dispatch stays offline', () => {
+test('public readback observer remains offline/manual only; scheduled collection is disabled', () => {
   const publicWorkflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
   const cronWorkflow = readFileSync(new URL('../.github/workflows/rusty-cron-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(publicWorkflow, /schedule:\s*\n\s*- cron: '20,50 \* \* \* \*'/u);
-  assert.match(publicWorkflow, /collect-public-activity:[\s\S]*?github\.event_name == 'schedule'/u);
-  assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
-  assert.match(publicWorkflow, /gh run list --repo .* --workflow rusty-public-activity-watchdog\.yml/u);
-  assert.match(publicWorkflow, /actions\/download-artifact@v4/u);
-  assert.match(publicWorkflow, /retention-days: 30/u);
-  assert.doesNotMatch(cronWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
-  assert.match(cronWorkflow, /check-live-cron:/u);
-  assert.match(publicWorkflow, /offline-tests:[\s\S]*?github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/u);
+  for (const workflow of [publicWorkflow, cronWorkflow]) {
+    assert.match(workflow, /workflow_dispatch:/u);
+    assert.match(workflow, /pull_request:/u);
+    assert.match(workflow, /offline-tests:/u);
+    assert.doesNotMatch(workflow, /schedule:/u);
+  }
+  assert.doesNotMatch(publicWorkflow, /collect-public-activity:/u);
+  assert.doesNotMatch(publicWorkflow, /node scripts\/rusty-public-activity-watchdog\.mjs/u);
+  assert.doesNotMatch(cronWorkflow, /check-live-cron:/u);
+  assert.doesNotMatch(cronWorkflow, /CLOUDFLARE_ANALYTICS_API_TOKEN/u);
 });
 
 test('summary can include a parent run when one is supplied', () => {
@@ -749,8 +750,8 @@ test('complete public snapshots still report engagement deltas when the exact-th
 });
 
 
-test('scheduled public readback runs after the :15 and :45 heartbeat slots', () => {
+test('scheduled public readback is not activated by this release candidate', () => {
   const workflow = readFileSync(new URL('../.github/workflows/rusty-public-activity-watchdog.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /cron: '20,50 \* \* \* \*'/u);
-  assert.doesNotMatch(workflow, /cron: '0,30 \* \* \* \*'/u);
+  assert.doesNotMatch(workflow, /schedule:/u);
+  assert.match(workflow, /offline-tests:/u);
 });
