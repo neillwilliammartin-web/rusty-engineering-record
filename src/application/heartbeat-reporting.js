@@ -41,7 +41,19 @@ function normalizeDailyActivity(value, updatedAt) {
     if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
     const wholeUsed = Math.floor(used);
     const wholeLimit = Math.floor(limit);
-    return { used: wholeUsed, limit: wholeLimit, remaining: Math.max(0, wholeLimit - wholeUsed) };
+    const publiclyVerifiedValue = item.publiclyVerified;
+    const heldOrInvisibleValue = item.heldOrInvisible;
+    const publiclyVerified = publiclyVerifiedValue !== undefined && publiclyVerifiedValue !== null &&
+      Number.isFinite(Number(publiclyVerifiedValue)) ? Math.max(0, Math.floor(Number(publiclyVerifiedValue))) : null;
+    const heldOrInvisible = heldOrInvisibleValue !== undefined && heldOrInvisibleValue !== null &&
+      Number.isFinite(Number(heldOrInvisibleValue)) ? Math.max(0, Math.floor(Number(heldOrInvisibleValue))) : 0;
+    return {
+      used: wholeUsed,
+      limit: wholeLimit,
+      remaining: Math.max(0, wholeLimit - wholeUsed),
+      ...(publiclyVerified !== null ? { publiclyVerified } : {}),
+      heldOrInvisible
+    };
   };
   const activity = {
     originalPosts: normalize(value.originalPosts),
@@ -57,6 +69,32 @@ function normalizeDailyActivity(value, updatedAt) {
     ...(exhausted ? {
       resetAt: value.resetAt ? validTime(value.resetAt, 'daily activity reset time') : nextUtcMidnight(updatedAt)
     } : {})
+  };
+}
+
+function summarizeDailyCommentCapacity(activity) {
+  if (!activity) return null;
+  const buckets = ['communityComments', 'joinedDiscussionComments', 'notificationReplies', 'combinedCommentReplies'];
+  const exhaustedBuckets = buckets.filter(key => activity[key]?.remaining === 0);
+  if (!exhaustedBuckets.length) return { status: 'NOT EXHAUSTED', exhaustedBuckets: [], note: 'No daily comment/reply allowance was exhausted.' };
+  const verificationBuckets = activity.combinedCommentReplies?.remaining === 0
+    ? ['combinedCommentReplies']
+    : exhaustedBuckets.filter(key => key !== 'combinedCommentReplies');
+  const hasHeldOrInvisible = verificationBuckets.some(key =>
+    (activity[key]?.heldOrInvisible ?? 0) > 0 ||
+    (activity[key]?.publiclyVerified !== undefined && activity[key].publiclyVerified < activity[key].used)
+  );
+  const allPubliclyVerified = verificationBuckets.length > 0 && verificationBuckets.every(key =>
+    activity[key]?.publiclyVerified !== undefined && activity[key].publiclyVerified >= activity[key].used &&
+    (activity[key].heldOrInvisible ?? 0) === 0
+  );
+  const verifiedCount = verificationBuckets.every(key => activity[key]?.publiclyVerified !== undefined)
+    ? verificationBuckets.reduce((total, key) => total + activity[key].publiclyVerified, 0) : null;
+  const heldOrInvisible = verificationBuckets.reduce((total, key) => total + (activity[key]?.heldOrInvisible ?? 0), 0);
+  return {
+    status: hasHeldOrInvisible ? 'FAIL' : allPubliclyVerified ? 'PASS' : 'NOT VERIFIED',
+    exhaustedBuckets, verificationBuckets, verifiedCount, heldOrInvisible,
+    note: 'A full daily allowance is normal capacity use, not a failure by itself. It only counts as a failure when the allowance was spent on held or publicly unverified actions.'
   };
 }
 
@@ -91,7 +129,7 @@ function dailyActivityLines(report) {
   if (anyFull) {
     const resetAt = activity.resetAt ? validTime(activity.resetAt, 'daily activity reset time') : nextUtcMidnight(report.updatedAt);
     lines.push(`These daily limits reset at ${resetAt.slice(11, 16)} UTC (in ${remainingTimeText(resetAt, report.updatedAt)}).`);
-    lines.push('This is normal daily capacity being used up, not a Cloudflare outage. Other work can continue where its own allowance permits.');
+    lines.push('This is normal daily capacity being used up, not a Cloudflare outage or a failure by itself. It only counts as a failure if the allowance was spent on held or publicly unverified actions. Other work can continue where its own allowance permits.');
   }
   return lines;
 }
@@ -124,7 +162,9 @@ function countHeldItems(events, status) {
       ('anonymous-held-' + heldKeys.size);
     heldKeys.add(String(key));
   }
-  const statusImpliesHold = status === 'completed-with-holds' || status === 'held' || status === 'paused';
+  // A completed-with-holds status can describe normal daily capacity use.
+  // Count explicit held work here; capacity holds are evaluated separately.
+  const statusImpliesHold = status === 'held' || status === 'paused';
   return Math.max(heldKeys.size, statusImpliesHold ? 1 : 0);
 }
 
@@ -731,6 +771,12 @@ export function buildHeartbeatReport({
   if (counts.heldItems > 0) {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
+  if (counts.unclassifiedNotificationsHeld > 0) {
+    cleanProblems.push(counts.unclassifiedNotificationsHeld + ' unfamiliar notification(s) were held for safe classification; no reply or retirement was attempted.');
+  }
+  if (counts.notificationPageContinuations > 0 || counts.notificationPostContinuations > 0) {
+    cleanProblems.push('Notification scanning is incomplete; the current page or post must be completed before advancing the saved cursor.');
+  }
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
   const resourceLock = status === 'allowance-exhausted' ? {
     resource: cleanLine(resourceLockInput?.resource) ?? 'Cloudflare Free daily resource allowance',
@@ -740,19 +786,38 @@ export function buildHeartbeatReport({
     ...(cleanLine(resourceLockInput?.reason) ? { reason: cleanLine(resourceLockInput.reason) } : {})
   } : null;
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
+  const dailyCommentCapacity = summarizeDailyCommentCapacity(activitySnapshot);
+  const socialPulse = buildSocialPulse(normalizedEvents);
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
-  // Draft rejection is a safe no-write decision, not a failed public action.
-  // Held work is different: a held heartbeat or held item must never be reported PASS.
+  // Reaching a daily comment cap is normal capacity use, not a failure by
+  // itself. It is a failure only when the allowance was spent on held or
+  // publicly unverified actions.
   const deferredByDailyAiExhaustion = normalizedEvents.some(event =>
     /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
-  const failedOutcome = status === 'failed' || status === 'allowance-exhausted' ||
-    status === 'completed-with-holds' || status === 'held' || status === 'paused' || counts.heldItems > 0 ||
-    counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 || deferredByDailyAiExhaustion || counts.errors > 0 ||
+  const hasNonCapacityDeferredWork = normalizedEvents.some(event =>
+    event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
+    !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit'].includes(event.details?.reason));
+  const onlyDailyCapacityPending = ['NOT VERIFIED', 'PASS'].includes(dailyCommentCapacity?.status) &&
+    counts.heldItems === 0 && counts.unclassifiedNotificationsHeld === 0 && counts.notificationRetirementFailures === 0 &&
+    !['partial', 'unavailable'].includes(socialPulse.status) &&
+    counts.initialCommentsDraftFailures === 0 && counts.notificationDraftFailures === 0 &&
+    !deferredByDailyAiExhaustion && counts.errors === 0 &&
+    counts.publicActionsAttempted === counts.publicActionsConfirmed &&
+    counts.commentActionsNotVisible === 0 && counts.commentActionsNotVerified === 0 &&
+    counts.verificationChallengeFailures === 0 && !hasNonCapacityDeferredWork;
+  const failedOutcome = status === 'failed' || status === 'allowance-exhausted' || status === 'held' || status === 'paused' ||
+    counts.heldItems > 0 || counts.unclassifiedNotificationsHeld > 0 || counts.notificationRetirementFailures > 0 ||
+    ['partial', 'unavailable'].includes(socialPulse.status) ||
+    counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
+    deferredByDailyAiExhaustion || counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsConfirmed ||
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
-    counts.verificationChallengeFailures > 0;
-  const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
+    counts.verificationChallengeFailures > 0 || dailyCommentCapacity?.status === 'FAIL' ||
+    hasNonCapacityDeferredWork || (status === 'completed-with-holds' && !onlyDailyCapacityPending);
+  const outcome = heartbeatIsFinal
+    ? failedOutcome ? 'FAIL' : dailyCommentCapacity?.status === 'NOT VERIFIED' ? 'NOT VERIFIED' : 'PASS'
+    : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
@@ -829,7 +894,11 @@ export function buildHeartbeatReport({
             typeof (event.details?.followPlanning ?? summary.followPlanning) === 'object' &&
             !Array.isArray(event.details?.followPlanning ?? summary.followPlanning)
             ? event.details?.followPlanning ?? summary.followPlanning : null,
-          warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0
+          warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0,
+          requestBudgets: structuredClone(event.details?.requestBudgets ?? summary.requestBudgets ?? null),
+          discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics ?? null),
+          feedScanDetails: Array.isArray(event.details?.feedScanDetails ?? summary.feedScans)
+            ? structuredClone((event.details?.feedScanDetails ?? summary.feedScans).slice(0, 20)) : []
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
@@ -839,7 +908,6 @@ export function buildHeartbeatReport({
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
-  const socialPulse = buildSocialPulse(normalizedEvents);
   const notificationWarnings = normalizedEvents
     .filter(isNotificationWarningEvent)
     .map(event => ({
@@ -922,6 +990,7 @@ export function buildHeartbeatReport({
       })),
     resourceUsage: resourceSnapshot,
     dailyActivity: activitySnapshot,
+    dailyCommentCapacity,
     profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
     proof
   };
@@ -1084,6 +1153,12 @@ export function formatHeartbeatReport(report) {
     }
   }
   lines.push(...dailyActivityLines(report));
+  if (report.dailyCommentCapacity && report.dailyCommentCapacity.status !== 'NOT EXHAUSTED') {
+    lines.push('', 'COMMENT CAPACITY');
+    lines.push('- ' + report.dailyCommentCapacity.status + ': ' +
+      (report.dailyCommentCapacity.exhaustedBuckets.join(', ') || 'daily comment/reply allowance') + ' reached.');
+    lines.push('- ' + report.dailyCommentCapacity.note);
+  }
   lines.push('', 'PROOF YOU CAN CHECK');
   lines.push(`- Saved heartbeat record: ${report.heartbeatId}`);
   lines.push(`- Profile checks attempted: ${report.counts?.profileChecks ?? 0}`);
