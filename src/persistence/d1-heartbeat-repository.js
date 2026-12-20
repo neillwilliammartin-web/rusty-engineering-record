@@ -556,7 +556,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                   )
               )
             )
-          )))
+          ))) OR (
+            job.state='completed'
+            AND json_extract(job.payload_json,'$.kind')='thread-participation'
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              JOIN rusty_runtime_records AS outcome
+                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+          ))
         AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
         -- A post is tied to its scheduled UTC slot day. Neither a deferred job nor
         -- a held readback-recovery job may revive yesterday's missed post slot.
@@ -569,6 +581,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         -- Initial discussion comments have a 24-hour freshness window; following
         -- actions use the same six-hour evidence freshness enforced by the executor.
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
+          (job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation') OR
           datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?))
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
           datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
