@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const RUSTY_WORKER_NAME = 'rusty-balls-v1-staging-readonly';
+export const RUSTY_WORKER_NAME = 'rusty-moltbook-live';
 export const RUSTY_CRON = '15,45 * * * *';
 export const RUSTY_ENVIRONMENT = 'production';
 export const FREE_PLAN_CRON_CPU_LIMIT_US = 10_000;
