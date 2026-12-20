@@ -8,10 +8,28 @@ import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_H
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
-import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
+import { classifyErrorDetails, safeErrorSourceCode, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
+
+function safeErrorName(error) {
+  const name = typeof error?.name === 'string' ? error.name : 'Error';
+  return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(name) ? name : 'Error';
+}
+
+function safeHeartbeatFailureDetails(error) {
+  const sourceCodes = [error?.code, error?.cause?.code];
+  const sourceErrorCode = sourceCodes.some(code => Number(code) === 7500)
+    ? 'D1_ERROR'
+    : sourceCodes.map(safeErrorSourceCode).find(Boolean) ?? null;
+  return classifyErrorDetails('error-detected', {
+    error: true,
+    errorName: safeErrorName(error),
+    affectedTask: 'heartbeat-step',
+    ...(sourceErrorCode ? { sourceErrorCode } : {})
+  });
+}
 
 function publicActionDescription({ confirmed, visibleUnverified, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -436,19 +454,20 @@ export function createD1HeartbeatRuntime({
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const failedAt = clock.now();
+        const safeFailure = safeHeartbeatFailureDetails(error);
         const failureEvent = {
           id: `${runId}:error`,
           heartbeatId: logicalHeartbeatId,
           at: failedAt,
           type: 'error-detected',
-          description: `Rusty could not finish this step: ${error?.message ?? 'unknown error'}`,
-          details: { workerRunId: runId, error: true, errorName: error?.name ?? 'Error' }
+          description: safeFailure.errorDescription,
+          details: { workerRunId: runId, ...safeFailure }
         };
         await saveHeartbeatProgress(repository, {
           heartbeatId: logicalHeartbeatId, startedAt, at: failedAt,
           status: 'failed', scheduledSlot, event: failureEvent,
           pendingWork: describePending(dueJobs(await repository.listOpenJobs(maxJobs), failedAt)),
-          problems: [error?.message ?? 'Unknown heartbeat error'],
+          problems: [safeFailure.errorDescription],
           resourceUsage: await resourceSnapshot(failedAt)
         });
         throw error;
