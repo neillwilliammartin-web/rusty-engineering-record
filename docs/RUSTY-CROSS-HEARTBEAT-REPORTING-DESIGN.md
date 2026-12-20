@@ -55,6 +55,22 @@ Deduplication and identity rules:
 
 History is limited by the actual Observability retention window and the five-interaction-per-step cap. The exact retention for the selected dataset must be verified before presenting a historical coverage claim. Every report must state the query window and omitted-interaction count. Aggregate vote changes cannot identify named voters.
 
+## Implemented aggregation core
+
+The pure offline module `scripts/rusty-observability-social-pulse.mjs` now implements the cross-heartbeat aggregation rules for already-normalised Observability records. It performs no network calls and does not access D1/KV.
+
+The scheduled telemetry now carries `heartbeatId` and `observedAt` alongside each bounded recent interaction, so an Observability extraction adapter can preserve the source heartbeat and row timestamp. The aggregator:
+- deduplicates on `notificationId`, falling back to `eventId`;
+- counts missing-key records as non-deduplicable rather than inventing an identity;
+- groups repeats only by stable `actorId`;
+- flags conflicting actor IDs for the same interaction instead of merging them;
+- preserves first/last observed timestamps, heartbeat IDs, post/comment references and strongest explicit reply status;
+- reports duplicate, omitted and non-deduplicable counts, plus query truncation/history-limit flags.
+
+Six offline regression tests cover these rules. The public-watchdog offline workflow runs these tests alongside the public counter tests.
+
+**Still not implemented:** extraction of the Cloudflare Observability query response into the aggregator's normalised input shape, the bounded live query itself, and the final combined heartbeat/social relationship report. Until that adapter is independently validated, the live report must continue to say cross-heartbeat actor history is unavailable.
+
 ## Query boundary and resource controls
 
 Use Cloudflare Workers Observability's telemetry query endpoint:
