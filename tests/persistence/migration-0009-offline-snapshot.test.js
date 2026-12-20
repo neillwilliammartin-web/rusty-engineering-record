@@ -1,49 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
   buildMigration0009OfflineSnapshot,
   generateMigration0009OfflineRestoreSql
 } from '../../scripts/lib/migration-0009-offline-snapshot.mjs';
 
-const migration = `
-UPDATE rusty_error_classifications
-SET error_category = 'public-readback'
-WHERE record_type = 'heartbeat_event' AND error_category = 'configuration'
-  AND EXISTS (SELECT 1 FROM rusty_runtime_records e
-    WHERE e.record_type = 'heartbeat_event' AND e.record_id = event_record_id
-      AND json_extract(e.payload_json, '$.type') = 'profile-check-unavailable');
-UPDATE rusty_error_classifications
-SET error_code = 'RST-RUN-003', error_description = 'Corrected runtime failure'
-WHERE record_type = 'heartbeat_event'
-  AND EXISTS (SELECT 1 FROM rusty_runtime_records e
-    WHERE e.record_type = 'heartbeat_event' AND e.record_id = event_record_id
-      AND json_extract(e.payload_json, '$.type') = 'worker-step-failed');
-UPDATE rusty_error_classifications
-SET error_code = 'RST-RUN-004', error_category = 'runtime'
-WHERE record_type = 'heartbeat_event'
-  AND EXISTS (SELECT 1 FROM rusty_runtime_records e
-    WHERE e.record_type = 'heartbeat_event' AND e.record_id = event_record_id
-      AND json_extract(e.payload_json, '$.type') = 'research-profile-failed');
-UPDATE rusty_error_classifications
-SET error_code = 'RST-AI-002', error_category = 'provider'
-WHERE record_type = 'heartbeat_event'
-  AND EXISTS (SELECT 1 FROM rusty_runtime_records e
-    WHERE e.record_type = 'heartbeat_event' AND e.record_id = event_record_id
-      AND json_extract(e.payload_json, '$.type') = 'worker-step-finished'
-      AND json_extract(e.payload_json, '$.details.reason') = 'ai-post-ai-provider-error');
-UPDATE rusty_error_classifications
-SET error_category = 'unknown', error_description = 'Insufficient evidence'
-WHERE record_type = 'heartbeat_event' AND error_code = 'RST-UNK-001'
-  AND EXISTS (SELECT 1 FROM rusty_runtime_records e
-    WHERE e.record_type = 'heartbeat_event' AND e.record_id = event_record_id
-      AND json_extract(e.payload_json, '$.type') = 'error-detected');
-UPDATE rusty_error_classifications
-SET source_error_code = NULL, source_reason = NULL
-WHERE record_type = 'heartbeat_event'
-  AND EXISTS (SELECT 1 FROM rusty_runtime_records e
-    WHERE e.record_type = 'heartbeat_event' AND e.record_id = event_record_id);
-`;
+const migration = readFileSync(new URL('../../migrations/0009_error_classification_public_readback_fix.sql', import.meta.url), 'utf8');
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
