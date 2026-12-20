@@ -188,7 +188,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'visible-unverified') {
     resolution = { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' };
-    await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
+    // The comment is publicly visible; only the separate challenge result is
+    // pending. Count the public action, but keep its verification state open.
+    await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
     await storage.releaseCommunityAction(reservation.idempotencyKey, { now, verifiedNotVisible: true });
@@ -347,9 +349,32 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         reason: 'shared-comment-reply-daily-limit',
         nextAttemptAt: nextMidnight(observedAt)
       });
+      const resourceBudgetDiagnostics = {
+        scope: 'rusty-internal-daily-action-budget',
+        resourceClass: 'application-policy',
+        actionKind: 'thread-participation',
+        reservationBucket: 'joinedDiscussionComments',
+        parentBucket: 'commentReplyAttempts',
+        reservationReason: 'shared-comment-reply-daily-limit',
+        limitingBuckets: ['commentReplyAttempts'],
+        attributionStatus: 'identified',
+        actionBudget: null,
+        sharedBudget: {
+          status: 'exhausted',
+          committed: sharedBudget.committed,
+          sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
+          joinedDiscussionCommitted: sharedBudget.joinedCommitted ?? null,
+          dailyLimit: sharedBudget.limit,
+          workingLimit: sharedBudget.limit,
+          remaining: sharedBudget.remaining,
+          dayUtc: observedAt.slice(0, 10)
+        },
+        resetAt: deferred.nextAttemptAt
+      };
       await saveJob(deferred, storage, jobs);
       return { status: 'deferred', job: deferred, reason: deferred.reason,
         nextAttemptAt: deferred.nextAttemptAt,
+        resourceBudgetDiagnostics,
         sharedCommentReplyBudget: {
           status: 'exhausted', committed: sharedBudget.committed,
           sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
@@ -546,7 +571,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       // The endpoint has positively confirmed that no new follow was made.
       // Release this attempt's reservation rather than charging the daily follow cap.
       await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
-    } else if (resolution.state === 'visible') {
+    } else if (publicReadback === 'visible' || publicReadback === 'visible-unverified') {
+      // Public visibility consumes the daily comment allowance even when a
+      // separate verification challenge is still pending.
       await storage.settleCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedVisible: true });
     } else if (resolution.state === 'not-visible') {
       await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });

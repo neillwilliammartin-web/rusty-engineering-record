@@ -277,7 +277,14 @@ test('publicly visible comments remain held until platform verification is green
       verificationStatus: 'pending',
       evidence: 'matching-public-comment-visible-but-verification-not-confirmed'
     })
-  });
+  })
+  assert.equal(result.resourceBudgetDiagnostics.actionKind, 'thread-participation');
+  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'joinedDiscussionComments');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 40);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);;
   const job = makeJob('thread-participation', 'community-pending-verification');
   const result = await runHeartbeat({
     runId: 'visible-pending-verification',
@@ -293,9 +300,10 @@ test('publicly visible comments remain held until platform verification is green
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.used, 0);
-  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
+  assert.equal(snapshot.buckets.ordinary_comment.used, 1,
+    'a public-visible comment consumes the daily allowance even while its challenge is pending');
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 53);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
@@ -545,9 +553,10 @@ test('reused uncertain action stays held when public readback finds it visible b
   assert.equal(calls.submits.length, 0, 'a visible item is never submitted again');
   assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible-unverified');
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(budget.buckets.ordinary_comment.used, 0);
-  assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
+  assert.equal(budget.buckets.ordinary_comment.used, 1,
+    'reconciled public visibility settles the allowance without changing the pending verification state');
+  assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 53);
 });
 
 
@@ -598,6 +607,9 @@ test('unknown-before-recovery thread participation is reconciled by readback onl
   assert.equal(result.publicWrites, 0);
   assert.equal(ports.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
   assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible-unverified');
+  const visibleBudget = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(visibleBudget.buckets.ordinary_comment.used, 1);
+  assert.equal(visibleBudget.buckets.ordinary_comment.uncertain, 0);
 });
 
 test('uncertain public writes preserve safe transport error diagnostics without retrying', async () => {

@@ -278,8 +278,8 @@ function safeBudgetSnapshot(value) {
 function safeResourceBudgetDiagnostics(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       value.scope !== 'rusty-internal-daily-action-budget') return null;
-  const allowedBuckets = new Set(['ordinaryComments', 'notificationReplies', 'commentReplyAttempts']);
-  const allowedKinds = new Set(['ordinary-comment', 'notification-reply']);
+  const allowedBuckets = new Set(['ordinaryComments', 'notificationReplies', 'joinedDiscussionComments', 'commentReplyAttempts']);
+  const allowedKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
   const limitingBuckets = Array.isArray(value.limitingBuckets)
     ? [...new Set(value.limitingBuckets.filter(bucket => allowedBuckets.has(bucket)))].slice(0, 2)
     : [];
@@ -328,6 +328,62 @@ function summariseFeedScans(value) {
       errorCode: safeStepReasonCode(scan?.errorCode)
     }))
   };}
+
+function safeScoreMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key, score]) => /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/u.test(key) && Number.isFinite(score))
+    .slice(0, 8)
+    .map(([key, score]) => [key, Number(score)]));
+}
+
+function safeSubrequestBudgetSnapshot(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const number = candidate => Number.isSafeInteger(candidate) && candidate >= 0 ? candidate : null;
+  return {
+    name: safeStepReasonCode(value.name) ?? 'unknown',
+    limit: number(value.limit),
+    used: number(value.used),
+    remaining: number(value.remaining)
+  };
+}
+
+function safeDiscussionSourceDetails(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 8).map(source => ({
+    source: typeof source?.source === 'string' ? source.source.slice(0, 100) : 'unknown',
+    status: ['available', 'unavailable', 'deferred'].includes(source?.status) ? source.status : 'unknown',
+    itemCount: Number.isSafeInteger(source?.itemCount) && source.itemCount >= 0 ? source.itemCount : 0,
+    ...(safeStepReasonCode(source?.errorCode) ? { errorCode: safeStepReasonCode(source.errorCode) } : {}),
+    ...(safeStepReasonCode(source?.reason) ? { reason: safeStepReasonCode(source.reason) } : {}),
+    ...(source?.fallbackUsed === true ? {
+      fallbackUsed: true,
+      fallbackErrorCode: safeStepReasonCode(source.fallbackErrorCode) ?? 'transient-read-failed'
+    } : {})
+  }));
+}
+
+function safeFeedScanDetails(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 10).map(scan => ({
+    feedId: safeStepReasonCode(scan?.feedId ?? scan?.id) ?? 'unknown',
+    status: ['checked', 'unavailable', 'deferred'].includes(scan?.status) ? scan.status : 'unknown',
+    itemCount: Number.isSafeInteger(scan?.itemCount ?? scan?.itemsFound) &&
+      (scan.itemCount ?? scan.itemsFound) >= 0 ? (scan.itemCount ?? scan.itemsFound) : 0,
+    ...(safeStepReasonCode(scan?.errorCode) ? { errorCode: safeStepReasonCode(scan.errorCode) } : {}),
+    ...(safeStepReasonCode(scan?.reason) ? { reason: safeStepReasonCode(scan.reason) } : {})
+  }));
+}
+
+function summariseFeedScans(value) {
+  if (!Array.isArray(value)) return null;
+  return {
+    attempted: value.length,
+    checked: value.filter(scan => scan?.status === 'checked').length,
+    unavailable: value.filter(scan => scan?.status === 'unavailable').length,
+    deferred: value.filter(scan => scan?.status === 'deferred').length
+  };
+}
 
 function safeScoreMap(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -388,6 +444,9 @@ function summariseScheduledStep(step, index) {
   );
   const sharedCommentReplyBudget = safeBudgetSnapshot(
     result?.sharedCommentReplyBudget ?? step?.sharedCommentReplyBudget
+  );
+  const notificationReplyBudget = safeResourceBudgetDiagnostics(
+    result?.notificationReplyBudgetDiagnostics ?? step?.notificationReplyBudgetDiagnostics
   );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const report = step?.heartbeatReport ?? result?.heartbeatReport;
@@ -469,11 +528,19 @@ function summariseScheduledStep(step, index) {
       qaFailures: safeCountMap(research.initialCommentDraftQaFailures),
       editorialScores: safeEditorialScoreSummary(research.initialCommentDraftEditorialScores),
       feedScans: summariseFeedScans(research.feedScans),
+      feedScanDetails: safeFeedScanDetails(research.feedScans),
+      discussionSources: safeDiscussionSourceDetails(sources),
+      requestBudgets: {
+        optionalResearch: safeSubrequestBudgetSnapshot(research.requestBudgets?.optionalResearch),
+        discussionDiscovery: safeSubrequestBudgetSnapshot(research.requestBudgets?.discussionDiscovery),
+        freshThreadReads: safeSubrequestBudgetSnapshot(research.requestBudgets?.freshThreadReads)
+      },
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
     ...(internalActionBudget ? { internalActionBudget } : {}),
     ...(notificationReplyBudgetHold ? { notificationReplyBudgetHold } : {}),
     ...(sharedCommentReplyBudget ? { sharedCommentReplyBudget } : {}),
+    ...(notificationReplyBudget ? { notificationReplyBudget } : {}),
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),

@@ -13,6 +13,48 @@ import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
+
+function safeStepBudgetDiagnostic(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const actionKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
+  const buckets = new Set(['ordinaryComments', 'notificationReplies', 'joinedDiscussionComments', 'commentReplyAttempts']);
+  const number = candidate => candidate !== null && candidate !== undefined && Number.isFinite(Number(candidate)) ? Math.max(0, Number(candidate)) : null;
+  const safeSnapshot = snapshot => {
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+    const limit = number(snapshot.dailyLimit ?? snapshot.workingLimit ?? snapshot.limit);
+    return {
+      ...(typeof snapshot.status === 'string' ? { status: snapshot.status.slice(0, 40) } : {}),
+      committed: number(snapshot.committed),
+      ...(limit !== null ? { limit } : {}),
+      remaining: number(snapshot.remaining),
+      ...(number(snapshot.sharedLedgerCommitted) !== null
+        ? { sharedLedgerCommitted: number(snapshot.sharedLedgerCommitted) } : {}),
+      ...(number(snapshot.joinedDiscussionCommitted) !== null
+        ? { joinedDiscussionCommitted: number(snapshot.joinedDiscussionCommitted) } : {}),
+      ...(typeof snapshot.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(snapshot.dayUtc)
+        ? { dayUtc: snapshot.dayUtc } : {})
+    };
+  };
+  const actionKind = actionKinds.has(value.actionKind) ? value.actionKind : null;
+  const reservationBucket = buckets.has(value.reservationBucket) ? value.reservationBucket : null;
+  const parentBucket = buckets.has(value.parentBucket) ? value.parentBucket : null;
+  if (!actionKind || !reservationBucket) return null;
+  return {
+    actionKind,
+    reservationBucket,
+    ...(parentBucket ? { parentBucket } : {}),
+    ...(typeof value.reservationReason === 'string' ? { reservationReason: value.reservationReason.slice(0, 80) } : {}),
+    limitingBuckets: Array.isArray(value.limitingBuckets)
+      ? value.limitingBuckets.filter(bucket => buckets.has(bucket)).slice(0, 4) : [],
+    attributionStatus: ['identified', 'unconfirmed'].includes(value.attributionStatus)
+      ? value.attributionStatus : 'unconfirmed',
+    actionBudget: safeSnapshot(value.actionBudget),
+    sharedBudget: safeSnapshot(value.sharedBudget),
+    ...(typeof value.sharedBudgetSnapshotAt === 'string' ? { sharedBudgetSnapshotAt: value.sharedBudgetSnapshotAt } : {}),
+    ...(typeof value.resetAt === 'string' ? { resetAt: value.resetAt } : {})
+  };
+}
+
 function safeErrorName(error) {
   const name = typeof error?.name === 'string' ? error.name : 'Error';
   return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(name) ? name : 'Error';
@@ -682,7 +724,18 @@ export function createD1HeartbeatRuntime({
         description: workerDescription,
         details: {
           workerRunId: runId, wakeSlot: input.wakeSlot ?? null, status: result.status,
-          reason: result.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null,
+          reason: result.reason ?? result.job?.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null,
+          ...(result.job?.kind ? { actionKind: result.job.kind } : {}),
+          ...(typeof result.publicReadback === 'string' ? {
+            publicReadbackStatus: result.publicReadback,
+            publicReadbackVisible: ['visible', 'visible-unverified'].includes(result.publicReadback)
+          } : {}),
+          ...(result.resolution?.state ? { resolutionState: result.resolution.state } : {}),
+          ...(result.resolution?.reason ? { resolutionReason: String(result.resolution.reason).slice(0, 80) } : {}),
+          ...(safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics)
+            ? { internalActionBudget: safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics) } : {}),
+          ...(safeStepBudgetDiagnostic(result.notificationReplyBudgetDiagnostics)
+            ? { notificationReplyBudget: safeStepBudgetDiagnostic(result.notificationReplyBudgetDiagnostics) } : {}),
           ...(Object.keys(scheduledPostQaFailures).length ? { scheduledPostQaFailures } : {}),
           ...(Object.keys(scheduledPostFailedCategories).length ? { scheduledPostFailedCategories } : {}),
           ...(scheduledPostScores ? { scheduledPostEditorialScores: scheduledPostScores } : {}),
@@ -756,25 +809,53 @@ export function createD1HeartbeatRuntime({
         if (isD1DailyResourceLimitError(error)) throw error;
         communityBudgetSnapshot = null;
       }
-      const activityCounter = (snapshot, fallbackLimit) => {
+      const activityCounter = (snapshot, fallbackLimit, { settledIsVisible = false } = {}) => {
         if (!snapshot || typeof snapshot !== 'object') return null;
-        const used = Number(snapshot.committed ?? snapshot.used);
+        const used = Number(snapshot.used ?? snapshot.committed);
         const limit = Number(snapshot.dailyLimit ?? snapshot.workingLimit ?? fallbackLimit);
-        return Number.isFinite(used) && Number.isFinite(limit) && limit > 0
-          ? { used, limit } : null;
+        const pending = Number(snapshot.pending ?? snapshot.reserved ?? 0);
+        const uncertain = Number(snapshot.uncertain ?? 0);
+        const committed = Number(snapshot.committed ?? (used + pending + uncertain));
+        const publiclyVisible = Number(snapshot.publiclyVisible ??
+          (settledIsVisible ? used : 0));
+        const unverified = Number(snapshot.unverified ??
+          (settledIsVisible ? 0 : Math.max(0, used - publiclyVisible)));
+        const remaining = Number.isFinite(Number(snapshot.remaining))
+          ? Math.max(0, Number(snapshot.remaining))
+          : Math.max(0, limit - committed);
+        if (![used, limit, pending, uncertain, committed, publiclyVisible, unverified, remaining]
+          .every(Number.isFinite) || limit <= 0) return null;
+        return {
+          used: Math.max(0, used),
+          limit,
+          remaining,
+          publiclyVisible: Math.max(0, publiclyVisible),
+          unverified: Math.max(0, unverified),
+          heldOrInvisible: Math.max(0, pending + uncertain),
+          committed: Math.max(0, committed)
+        };
       };
       const utcDay = finishedAt.slice(0, 10);
       const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
+      const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
       const dailyActivity = {
         originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
         communityComments: activityCounter(resources.ordinaryComments, 45),
-        joinedDiscussionComments: activityCounter(communityBudgetSnapshot?.buckets?.ordinary_comment, 45),
+        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true }),
         notificationReplies: activityCounter(resources.notificationReplies, 15),
         combinedCommentReplies: (() => {
-          const shared = activityCounter(resources.commentReplyAttempts, 45);
-          const joined = communityBudgetSnapshot?.buckets?.ordinary_comment;
-          if (!shared || !joined || !Number.isFinite(Number(joined.committed))) return null;
-          return { ...shared, used: shared.used + Number(joined.committed) };
+          const shared = activityCounter(resources.commentReplyAttempts, 55);
+          const joined = activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true });
+          if (!shared || !joined) return null;
+          const committed = shared.committed + joined.committed;
+          return {
+            used: shared.used + joined.used,
+            limit: shared.limit,
+            remaining: Math.max(0, shared.limit - committed),
+            publiclyVisible: shared.publiclyVisible + joined.publiclyVisible,
+            unverified: shared.unverified + joined.unverified,
+            heldOrInvisible: shared.heldOrInvisible + joined.heldOrInvisible
+          };
         })()
       };
       const exhaustedBuckets = Object.entries(resources)

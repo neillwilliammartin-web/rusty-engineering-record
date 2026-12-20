@@ -12,7 +12,7 @@ function requireBucket(ledger, name) {
 function dayState(ledger, dayUtc) {
   if (!ledger.days.has(dayUtc)) {
     const buckets = {};
-    for (const name of Object.keys(ledger.limits)) buckets[name] = { used: 0, pending: 0, uncertain: 0 };
+    for (const name of Object.keys(ledger.limits)) buckets[name] = { used: 0, pending: 0, uncertain: 0, publiclyVisible: 0, unverified: 0 };
     ledger.days.set(dayUtc, { dayUtc, buckets });
   }
   return ledger.days.get(dayUtc);
@@ -42,7 +42,8 @@ export function getBudgetDecision(ledger, name, suppliedNow) {
   const committed = state.used + state.pending + state.uncertain;
   const base = {
     bucket: name, dayUtc, used: state.used, pending: state.pending,
-    uncertain: state.uncertain, committed, dailyLimit: limit.dailyLimit,
+    uncertain: state.uncertain, publiclyVisible: state.publiclyVisible, unverified: state.unverified,
+    committed, dailyLimit: limit.dailyLimit,
     workingLimit: limit.workingLimit,
     remaining: limit.workingLimit === null ? null : Math.max(0, limit.workingLimit - committed)
   };
@@ -85,7 +86,7 @@ export function reserveUsage(ledger, name, estimate, jobId, suppliedNow) {
   return { ok: true, reservation: Object.freeze({ ...record, chain: [...chain] }) };
 }
 
-export function settleUsage(ledger, id, actual) {
+export function settleUsage(ledger, id, actual, { usageSource = null } = {}) {
   if (!Number.isFinite(actual) || actual < 0) throw new TypeError('actual usage must be non-negative');
   const record = ledger.reservations.get(id);
   if (!record) throw new Error('reservation not open');
@@ -100,8 +101,11 @@ export function settleUsage(ledger, id, actual) {
     if (record.status === 'pending') state.pending = Math.max(0, state.pending - record.estimate);
     else state.uncertain = Math.max(0, state.uncertain - record.estimate);
     state.used += actual;
+    if (usageSource === 'measured') state.publiclyVisible += actual;
+    else if (actual > 0) state.unverified += actual;
   }
   record.status = 'settled';
+  record.usageSource = usageSource === 'measured' ? 'measured' : usageSource === 'estimated' ? 'estimated' : null;
   record.actual = actual;
   return Object.freeze({ ...record, chain: [...record.chain] });
 }
