@@ -452,6 +452,7 @@ export function safeErrorSourceCode(value) {
     ? code : null;
 }
 
+// Traverse only a short, cycle-safe cause chain and return allow-listed codes; never persist raw exception messages.
 export function safeErrorSourceCodeFromError(error) {
   const seen = new Set();
   let current = error;
