@@ -374,7 +374,65 @@ function summariseScheduledStep(step, index) {
       draftFailures: count(notification.draftFailures),
       draftFailureReasons: safeCountMap(notification.draftFailureReasons),
       pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
-        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
+        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0,
+      notificationDetails: Array.isArray(notification.notificationDetails)
+        ? notification.notificationDetails.slice(0, 20).map(item => ({
+          id: typeof item.id === 'string' ? item.id.slice(0, 160) : null,
+          category: safeStepReasonCode(item.category),
+          eventType: safeStepReasonCode(item.eventType),
+          actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          actorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
+          contentPreview: typeof item.content === 'string'
+            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+          contentTruncated: typeof item.content === 'string' && item.content.length > 500,
+          receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
+          postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
+          commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          parentCommentId: typeof item.parentCommentId === 'string' ? item.parentCommentId.slice(0, 120) : null,
+          isNew: typeof item.isNew === 'boolean' ? item.isNew : null
+        })) : [],
+      notificationDetailsOmitted: Math.max(0, (notification.notificationDetails?.length ?? 0) - 20),
+      unclassifiedDetails: Array.isArray(notification.unclassifiedNotificationDetails)
+        ? notification.unclassifiedNotificationDetails.slice(0, 20).map(item => ({
+          eventType: safeStepReasonCode(item.eventType),
+          actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          actorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
+          receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
+          postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
+          commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          contentPreview: typeof item.content === 'string'
+            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null
+        })) : [],
+      unclassifiedDetailsOmitted: Math.max(0, (notification.unclassifiedNotificationDetails?.length ?? 0) - 20),
+      pendingDetails: Array.isArray(notification.pendingNotificationDetails)
+        ? notification.pendingNotificationDetails.slice(0, 20).map(item => ({
+          id: typeof item.id === 'string' ? item.id.slice(0, 160) : null,
+          category: safeStepReasonCode(item.category),
+          eventType: safeStepReasonCode(item.eventType),
+          actorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          actorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
+          contentPreview: typeof item.content === 'string'
+            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+          contentTruncated: typeof item.content === 'string' && item.content.length > 500,
+          receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
+          postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
+          commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          parentCommentId: typeof item.parentCommentId === 'string' ? item.parentCommentId.slice(0, 120) : null,
+          replyJobId: typeof item.replyJobId === 'string' ? item.replyJobId.slice(0, 160) : null,
+          replyJobState: safeStepReasonCode(item.replyJobState)
+        })) : [],
+      pendingDetailsOmitted: count(notification.pendingNotificationDetailsOmitted) ?? 0
+    } : null,
+    socialPulse: report?.proof?.socialPulse ? {
+      status: safeStepReasonCode(report.proof.socialPulse.status),
+      interactions: count(report.proof.socialPulse.interactions?.length),
+      repeatActors: count(report.proof.socialPulse.repeatActorsThisHeartbeat?.length),
+      repeatedDisplayNamesUnverified: count(report.proof.socialPulse.repeatedDisplayNamesUnverified?.length),
+      newFollowers: count(report.proof.socialPulse.newFollowers?.length),
+      pendingNotifications: count(report.proof.socialPulse.pendingNotifications?.length),
+      unclassifiedNotifications: count(report.proof.socialPulse.unclassifiedNotifications?.length),
+      notYetConfirmed: count(report.proof.socialPulse.notYetConfirmed?.length),
+      namedVoterIdentities: 'unavailable'
     } : null,
     scheduledPost: hasScheduledPostDiagnostics ? {
       models: scheduledPostModels,
