@@ -294,15 +294,32 @@ function safeResourceBudgetDiagnostics(value) {
   return result;
 }
 
+function safeResearchRequestBudget(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const allowedNames = new Set(['research-optional', 'research-discovery', 'research-thread-reads']);
+  if (!Number.isSafeInteger(value.limit) || value.limit < 0 ||
+      !Number.isSafeInteger(value.used) || value.used < 0 ||
+      !Number.isSafeInteger(value.remaining) || value.remaining < 0) return null;
+  return {
+    name: allowedNames.has(value.name) ? value.name : 'unknown',
+    limit: value.limit, used: value.used, remaining: value.remaining
+  };
+}
+
 function summariseFeedScans(value) {
   if (!Array.isArray(value)) return null;
   return {
     attempted: value.length,
     checked: value.filter(scan => scan?.status === 'checked').length,
     unavailable: value.filter(scan => scan?.status === 'unavailable').length,
-    deferred: value.filter(scan => scan?.status === 'deferred').length
-  };
-}
+    deferred: value.filter(scan => scan?.status === 'deferred').length,
+    feeds: value.slice(0, 20).map(scan => ({
+      feedId: typeof scan?.feedId === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(scan.feedId) ? scan.feedId : 'unknown',
+      lane: ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(scan?.lane) ? scan.lane : 'unknown',
+      status: ['checked', 'unavailable', 'deferred'].includes(scan?.status) ? scan.status : 'unknown',
+      errorCode: safeStepReasonCode(scan?.errorCode)
+    }))
+  };}
 
 function safeScoreMap(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -358,6 +375,9 @@ function summariseScheduledStep(step, index) {
   const internalActionBudget = safeResourceBudgetDiagnostics(
     result?.resourceBudgetDiagnostics ?? step?.resourceBudgetDiagnostics
   );
+  const notificationReplyBudgetHold = safeResourceBudgetDiagnostics(
+    result?.notificationReplyBudgetHold ?? step?.notificationReplyBudgetHold
+  );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const report = step?.heartbeatReport ?? result?.heartbeatReport;
   const reportCounts = report?.counts && typeof report.counts === 'object' && !Array.isArray(report.counts)
@@ -407,6 +427,26 @@ function summariseScheduledStep(step, index) {
       sourcePosts: count(diagnostics?.sourcePostCount),
       eligibleDiscussions: count(diagnostics?.eligibleDiscussionCount),
       unavailableSources: sources.filter(source => source?.status === 'unavailable').length,
+      discussionSources: sources.slice(0, 8).map(source => ({
+        source: typeof source?.source === 'string' && /^[a-z0-9:_-]{1,64}$/iu.test(source.source) ? source.source : 'unknown',
+        status: ['available', 'unavailable'].includes(source?.status) ? source.status : 'unknown',
+        itemCount: count(source?.itemCount) ?? 0,
+        errorCode: safeStepReasonCode(source?.errorCode)
+      })),
+      requestBudgets: research.requestBudgets ? {
+        optionalResearch: safeResearchRequestBudget(research.requestBudgets.optionalResearch),
+        discussionDiscovery: safeResearchRequestBudget(research.requestBudgets.discussionDiscovery),
+        discussionThreadReads: safeResearchRequestBudget(research.requestBudgets.discussionThreadReads)
+      } : null,
+      sharedCommentReplyBudget: safeBudgetSnapshot(research.sharedCommentReplyBudget),
+      initialThreadsDeferredForBudget: count(research.initialThreadsDeferredForBudget) ?? 0,
+      initialThreadsDeferredForSharedDailyCap: count(research.initialThreadsDeferredForSharedDailyCap) ?? 0,
+      feedCursor: research.feedCursor && typeof research.feedCursor === 'object' ? {
+        nextFeedId: typeof research.feedCursor.nextFeedId === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(research.feedCursor.nextFeedId) ? research.feedCursor.nextFeedId : null,
+        lastScannedFeedId: typeof research.feedCursor.lastScannedFeedId === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(research.feedCursor.lastScannedFeedId) ? research.feedCursor.lastScannedFeedId : null,
+        budgetDeferred: research.feedCursor.budgetDeferred === true,
+        persisted: research.feedCursor.persisted === true
+      } : null,
       threadsChecked: count(research.initialThreadsChecked),
       commentsQueued: count(research.initialCommentsQueued),
       commentsSkipped: count(research.initialCommentsSkipped),
@@ -421,6 +461,7 @@ function summariseScheduledStep(step, index) {
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
     ...(internalActionBudget ? { internalActionBudget } : {}),
+    ...(notificationReplyBudgetHold ? { notificationReplyBudgetHold } : {}),
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),
@@ -430,7 +471,14 @@ function summariseScheduledStep(step, index) {
       draftFailures: count(notification.draftFailures),
       draftFailureReasons: safeCountMap(notification.draftFailureReasons),
       pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
-        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
+        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0,
+      pendingWorkCount: count(notification.pendingWorkCount),
+      pendingNotificationRecordsLoaded: count(notification.pendingNotificationRecordsLoaded),
+      notificationPageCursorAtStartPresent: notification.notificationPageCursorAtStartPresent === true,
+      notificationPageCursorPersisted: typeof notification.notificationPageCursorPersisted === 'boolean'
+        ? notification.notificationPageCursorPersisted : null,
+      notificationPageCursorAdvanced: notification.notificationPageCursorAdvanced === true,
+      notificationPageCursorHasMore: notification.notificationPageCursorHasMore === true
     } : null,
     socialPulse: report?.socialPulse ? {
       status: safeStepReasonCode(report.socialPulse.status),
