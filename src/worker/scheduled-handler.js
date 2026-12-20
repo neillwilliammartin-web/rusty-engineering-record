@@ -401,7 +401,24 @@ function summariseScheduledStep(step, index) {
           commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
           contentPreview: typeof item.content === 'string'
             ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null
-        })) : []
+        })) : [],
+      pendingDetails: Array.isArray(notification.pendingNotificationDetails)
+        ? notification.pendingNotificationDetails.slice(0, 20).map(item => ({
+          id: typeof item.id === 'string' ? item.id.slice(0, 160) : null,
+          eventType: safeStepReasonCode(item.eventType),
+          category: safeStepReasonCode(item.category),
+          authorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          contentPreview: typeof item.content === 'string'
+            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+          contentTruncated: typeof item.content === 'string' && item.content.length > 500,
+          receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
+          postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
+          commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
+          parentCommentId: typeof item.parentCommentId === 'string' ? item.parentCommentId.slice(0, 120) : null,
+          replyJobId: typeof item.replyJobId === 'string' ? item.replyJobId.slice(0, 160) : null,
+          replyJobState: safeStepReasonCode(item.replyJobState)
+        })) : [],
+      pendingDetailsOmitted: count(notification.pendingNotificationDetailsOmitted) ?? 0
     } : null,
     socialPulse: report?.socialPulse ? {
       status: safeStepReasonCode(report.socialPulse.status),
