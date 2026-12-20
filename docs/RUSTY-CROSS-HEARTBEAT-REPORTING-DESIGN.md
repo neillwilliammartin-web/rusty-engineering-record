@@ -31,7 +31,7 @@ The public activity watchdog uses unauthenticated public GET requests only. It c
 - post/comment counters: upvotes, downvotes, score and comment count;
 - items matched by stable public item ID.
 
-The previous state is a bounded GitHub Actions artifact. This observer does not use Rusty's Worker, D1, KV, Workers AI, private inbox, public writes or notification cursor. The artifact is retained for one day and stores at most 500 public items; if a successful checkpoint cannot be restored, or the gap exceeds the artifact lifetime, aggregate deltas are **NOT AVAILABLE**. This is not a fixed 30-day history.
+The previous state is a bounded GitHub Actions artifact. This observer does not use Rusty's Worker, D1, KV, Workers AI, private inbox, public writes or notification cursor. The artifact is retained for 30 days and stores at most 500 public items; if a successful checkpoint cannot be restored, or the gap exceeds the 30-day artifact lifetime, aggregate deltas are **NOT AVAILABLE**. This is not a fixed 30-day history.
 
 A delta is valid only when a previous successful checkpoint was restored, the current profile and dedicated comments snapshot is complete, the item/profile identity matches, and both metric values are valid numbers. Missing values are NOT AVAILABLE, never zero.
 
