@@ -412,7 +412,7 @@ test('aggregate follower, post and comment engagement deltas require two complet
     change.itemType === 'comment' && change.metric === 'upvotes' && change.previous === 1 && change.current === 2 && change.delta === 1));
   const summary = formatSummary(report);
   assert.match(summary, /followers: 55 → 56 \(\+1\)/u);
-  assert.match(summary, /upvotes: 3 → 5 \(\+2\)/u);
+  assert.match(summary, /“A proper test” \(post post-1\): 3 → 5 \(\+2\)/u);
   assert.match(summary, /not voter identities/u);
 });
 
