@@ -337,12 +337,52 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
   return { comments: enriched, threadReadbacks, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
 }
 
+function numericCounter(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && /^-?\\d+(?:\\.\\d+)?$/u.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function compareEngagement(previousItems, currentItems) {
+  const previousByKey = new Map((Array.isArray(previousItems) ? previousItems : [])
+    .filter(item => item?.id != null && ['post', 'comment'].includes(item?.type))
+    .map(item => [item.type + ':' + String(item.id), item]));
+  const metrics = ['upvotes', 'downvotes', 'score', 'commentCount'];
+  const changes = [];
+  for (const current of currentItems ?? []) {
+    if (current?.id == null || !['post', 'comment'].includes(current?.type)) continue;
+    const previous = previousByKey.get(current.type + ':' + String(current.id));
+    if (!previous) continue;
+    for (const metric of metrics) {
+      const before = numericCounter(previous.metadata?.[metric]);
+      const after = numericCounter(current.metadata?.[metric]);
+      if (before === null || after === null || before === after) continue;
+      changes.push({
+        itemType: current.type,
+        id: String(current.id),
+        title: typeof current.title === 'string' ? current.title.slice(0, 160) : null,
+        metric,
+        previous: before,
+        current: after,
+        delta: after - before,
+        observedAt: current.observedAt ?? null
+      });
+    }
+  }
+  return changes;
+}
+
 function compareProfile(previous, current) {
-  if (!previous) return [];
+  if (!previous || !current) return [];
   const changes = [];
   for (const key of Object.keys(current)) {
-    if (current[key] !== null && previous[key] !== current[key]) {
-      changes.push({ field: key, previous: previous[key] ?? null, current: current[key] });
+    const before = numericCounter(previous[key]);
+    const after = numericCounter(current[key]);
+    if (before !== null && after !== null && before !== after) {
+      changes.push({ field: key, previous: before, current: after, delta: after - before });
     }
   }
   return changes;
@@ -471,7 +511,6 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     heartbeatAttribution: 'time-window-only; not proof that this heartbeat caused the action'
   })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scheduledPostSlots = buildScheduledPostSlots(now, extracted.posts);
-  const profileChanges = compareProfile(previousState.profile ?? null, extracted.profile);
   const dailyTotals = summarizeDailyActivity(merged.items);
   const lastPublicActivity = merged.items.map(item => item.createdAt).filter(Boolean).sort().at(-1) ?? null;
   const missingIds = merged.changes.filter(change => change.type === 'unmatchable').length;
@@ -503,6 +542,12 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
     verificationSummary.threadWindowMismatch === 0 && verificationSummary.profileOnlyVerified === 0 &&
     threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
+  const profileComparisonStatus = resolvedHistoryStatus !== 'restored' ? 'baseline_unavailable'
+    : !coverageComplete ? 'current_snapshot_partial' : 'compared';
+  const profileChanges = profileComparisonStatus === 'compared'
+    ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
+  const engagementChanges = profileComparisonStatus === 'compared'
+    ? compareEngagement(previousState.items ?? [], [...extracted.posts, ...extracted.comments]) : [];
   return {
     ok: errors.length === 0, status: errors.length ? 'partial' : 'passed',
     startedAt, checkedAt, finishedAt: checkedAt, durationMs: Date.now() - startedMs,
@@ -511,7 +556,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     commentsEndpointStatus,
     threadReadbacks: threadResult.threadReadbacks,
     verificationSummary,
-    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots, profileChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
+    profile: extracted.profile, posts, comments, timeline, scheduledPostSlots,
+    profileComparisonStatus, profileChanges, engagementChanges, dailyTotals, lastPublicActivity, changes: merged.changes,
     history: { status: resolvedHistoryStatus, previousItemsAvailable: (previousState.items?.length ?? 0) > 0 },
     coverage: {
       ...extracted.coverage,
