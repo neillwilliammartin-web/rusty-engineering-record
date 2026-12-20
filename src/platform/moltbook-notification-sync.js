@@ -910,7 +910,7 @@ export function createMoltbookNotificationSynchronizer({
         // notifications route is denied but /home succeeds, keep public
         // activity and saved reply work runnable while reporting partial
         // inbox coverage and preserving the detailed-page cursor unchanged.
-        available: !notificationInboxReadFailed && !notificationInboxReadDeferredForBudget,
+        available: !notificationInboxReadFailed || homeReadStatus === 'available',
         checkedAt,
         unreadNotificationCount: publicInboxNotifications.length,
         noReplyNotificationsSeen: noReplyNotifications.length,
