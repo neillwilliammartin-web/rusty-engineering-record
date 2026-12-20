@@ -1944,3 +1944,46 @@ test('legacy settled comments without a public-readback source remain not verifi
   assert.equal(report.dailyCommentCapacity.unverified, 5);
   assert.equal(report.outcome, 'NOT VERIFIED');
 });
+
+test('publicly visible but verification-pending comments consume capacity without being called held failures', () => {
+  const events = [createHeartbeatEvent({
+    id: 'visible-pending-verification-report',
+    heartbeatId: 'visible-pending-verification-report-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'public-action-held',
+    description: 'A comment is visible but its verification challenge is still pending.',
+    details: {
+      wakeSlot: '2026-12-20T20:45:00.000Z',
+      attempted: true,
+      actionKind: 'thread-participation',
+      actionId: 'visible-pending-comment-1',
+      publicReadbackStatus: 'visible-unverified',
+      publicReadbackVisible: true,
+      verificationRequired: true,
+      publicVerificationStatus: 'pending'
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'visible-pending-verification-report-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVisible: 55, unverified: 0, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.dailyCommentCapacity.status, 'PASS');
+  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
+});
