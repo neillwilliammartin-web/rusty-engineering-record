@@ -297,7 +297,7 @@ export async function runObservabilitySocialPulseWatchdog({
     historyGap,
     normalizationIncomplete
   });
-  const canAdvanceCheckpoint = !queryTruncated && !queryBudgetExceeded && !normalizationIncomplete;
+  const canAdvanceCheckpoint = !queryTruncated && !queryBudgetExceeded;
   const query = {
     pages, matchedCount, rowsReturned: rows.length,
     rowsRead, bytesRead, elapsedSeconds: Number(elapsedSeconds.toFixed(3)), queryBudgetExceeded
