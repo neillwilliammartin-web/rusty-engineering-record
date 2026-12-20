@@ -4,6 +4,7 @@ import {
   buildHeartbeatReport,
   createHeartbeatEvent,
   ERROR_CODE_CATALOGUE,
+  safeErrorSourceCode,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
@@ -30,6 +31,28 @@ test('every catalogue source key has a stable code, plain-English description an
     assert.equal(event.details.errorDescription, expected.errorDescription, sourceCode);
     assert.equal(event.details.errorCategory, expected.errorCategory, sourceCode);
   }
+});
+
+test('only documented aliases share codes and safe source-code lookup accepts numeric allow-list keys', () => {
+  const byCode = new Map();
+  for (const [sourceCode, entry] of Object.entries(ERROR_CODE_CATALOGUE)) {
+    const keys = byCode.get(entry.errorCode) ?? [];
+    keys.push(sourceCode);
+    byCode.set(entry.errorCode, keys);
+  }
+  const duplicates = [...byCode.entries()]
+    .filter(([, keys]) => keys.length > 1)
+    .map(([code, keys]) => [code, keys.sort()])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  const expectedAliases = [
+    ['RST-CFG-003', ['public-profile-identity-metadata-mismatch', 'rendered-profile-identity-mismatch']],
+    ['RST-RES-005', ['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted']],
+    ['RST-WRITE-001', ['ai-post-ai-writing-pipeline-error', 'ai-writing-pipeline-error']]
+  ].sort((a, b) => a[0].localeCompare(b[0]));
+  assert.deepEqual(duplicates, expectedAliases);
+  assert.equal(safeErrorSourceCode(1102), '1102');
+  assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
+  assert.equal(safeErrorSourceCode('Bearer secret text'), null);
 });
 
 test('an unrecognised error source remains explicitly unclassified', () => {
