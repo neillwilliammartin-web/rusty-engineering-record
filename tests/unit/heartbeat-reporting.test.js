@@ -55,6 +55,7 @@ test('only documented aliases share codes and safe source-code lookup accepts nu
   assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
   assert.equal(safeErrorSourceCode('Bearer secret text'), null);
   assert.equal(safeErrorSourceCode('RST-FAKE-999'), null);
+  assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('symbol code'), { code: Symbol('unsafe') })), null);
   assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
   assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('outer'), {
     code: 'untrusted-token',
