@@ -254,8 +254,16 @@ function safeBudgetSnapshot(value) {
   if (allowedStatuses.has(value.status)) result.status = value.status;
   const reason = safeStepReasonCode(value.reason);
   if (reason) result.reason = reason;
-  for (const key of ['used', 'pending', 'uncertain', 'committed', 'sharedLedgerCommitted', 'joinedDiscussionCommitted', 'dailyLimit', 'workingLimit', 'remaining']) {
-    if (value[key] === null && ['dailyLimit', 'workingLimit', 'remaining'].includes(key)) {
+  const nullableCounts = [
+    'sharedLedgerUsed', 'sharedLedgerPending', 'sharedLedgerUncertain',
+    'joinedDiscussionUsed', 'joinedDiscussionPending', 'joinedDiscussionUncertain'
+  ];
+  const numericFields = [
+    'used', 'pending', 'uncertain', 'committed', 'sharedLedgerCommitted',
+    'joinedDiscussionCommitted', ...nullableCounts, 'dailyLimit', 'workingLimit', 'remaining'
+  ];
+  for (const key of numericFields) {
+    if (value[key] === null && (['dailyLimit', 'workingLimit', 'remaining'].includes(key) || nullableCounts.includes(key))) {
       result[key] = null;
     } else if (Number.isFinite(value[key]) && value[key] >= 0) {
       result[key] = Number(value[key]);
