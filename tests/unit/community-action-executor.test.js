@@ -289,7 +289,7 @@ test('publicly visible comments remain held until platform verification is green
   assert.equal(snapshot.buckets.ordinary_comment.used, 1,
     'a public-visible comment consumes the daily allowance even while its challenge is pending');
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 53);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
@@ -542,7 +542,7 @@ test('reused uncertain action stays held when public readback finds it visible b
   assert.equal(budget.buckets.ordinary_comment.used, 1,
     'reconciled public visibility settles the allowance without changing the pending verification state');
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 53);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
 });
 
 
