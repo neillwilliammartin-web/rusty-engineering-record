@@ -1709,6 +1709,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.deepEqual(report.deferredWork, [{
     at: '2026-12-20T15:45:55.000Z',
     reason: 'shared-comment-reply-daily-limit',
+    description: 'The shared daily comment/reply allowance has been used up.',
     jobId: 'thread-example'
   }]);
   assert.deepEqual(report.notificationWarnings, [{
