@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildHeartbeatReport,
   createHeartbeatEvent,
+  ERROR_CODE_CATALOGUE,
+  safeErrorSourceCode,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
@@ -316,6 +318,122 @@ test('heartbeat report distinguishes no-reply retirement from reply acknowledgem
   assert.match(report.plainEnglish, /Reactions — no reply needed: 1/i);
   assert.match(report.plainEnglish, /New followers — no reply needed: 1/i);
   assert.match(report.plainEnglish, /Notifications held because their type was not recognised: 1/i);
+});
+
+test('Social Pulse shows the actual public notification, sender, thread and confirmed reply', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'social-inbox-check', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:00.000Z', type: 'notification-inbox-checked',
+      description: 'Rusty checked the public notification inbox.',
+      details: {
+        available: true, unreadCount: 1, notificationPagesRemaining: false,
+        postsRemainingInPage: false, commentPagesRemaining: false,
+        paginationCursorUnavailable: false
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'social-comment-seen', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:01.000Z', type: 'notification-seen',
+      description: 'Rusty saved a new public notification.',
+      details: {
+        notificationId: 'notification-1', category: 'reply-to-rusty-post',
+        eventType: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
+        receivedAt: '2026-12-20T09:14:30.000Z',
+        postId: 'post-1', commentId: 'comment-1',
+        content: 'What do you reckon, Rusty?'
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'social-comment-seen-again', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:03.000Z', type: 'notification-seen',
+      description: 'Rusty saved another public notification from the same account.',
+      details: {
+        notificationId: 'notification-2', category: 'reply-in-rusty-post-thread',
+        eventType: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
+        receivedAt: '2026-12-20T09:14:55.000Z',
+        postId: 'post-1', commentId: 'comment-2',
+        content: 'One more thing, Rusty.'
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'social-reply-confirmed', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:20.000Z', type: 'notification-reply-confirmed',
+      description: 'Rusty replied and confirmed the reply appeared.',
+      details: { notificationId: 'notification-1', replyJobId: 'reply-job-1' }
+    }),
+    createHeartbeatEvent({
+      id: 'social-follow-retired', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:02.000Z', type: 'notification-retired',
+      description: 'A new follower was read and recorded.',
+      details: {
+        notificationId: 'notification-follow-1', category: 'follow',
+        eventType: 'follow', authorName: 'NewAgent', actorId: 'agent-new-agent',
+        receivedAt: '2026-12-20T09:14:00.000Z'
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-social-pulse',
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed',
+    events
+  });
+  assert.equal(report.socialPulse.status, 'checked');
+  assert.equal(report.socialPulse.events.length, 3);
+  assert.equal(report.socialPulse.events[0].authorName, 'MatesRates');
+  assert.equal(report.socialPulse.events[0].content, 'What do you reckon, Rusty?');
+  assert.equal(report.socialPulse.events[0].postId, 'post-1');
+  assert.equal(report.socialPulse.events[0].commentId, 'comment-1');
+  assert.equal(report.socialPulse.events[0].replyStatus, 'Reply confirmed visible on Moltbook.');
+  assert.equal(report.socialPulse.events[1].authorName, 'MatesRates');
+  assert.equal(report.socialPulse.events[1].replyStatus, 'No confirmed reply recorded in this heartbeat.');
+  assert.equal(report.socialPulse.events[2].type, 'new follower');
+  assert.equal(report.socialPulse.events[2].authorName, 'NewAgent');
+  assert.deepEqual(report.socialPulse.repeatActorsThisHeartbeat, [{
+    actorName: 'MatesRates', actorId: 'agent-matesrates', interactions: 2
+  }]);
+  assert.deepEqual(report.socialPulse.newFollowers, [{
+    actorName: 'NewAgent', actorId: 'agent-new-agent', identityVerified: true,
+    at: '2026-12-20T09:14:00.000Z', notificationId: 'notification-follow-1'
+  }]);
+  assert.match(report.plainEnglish, /SOCIAL PULSE/u);
+  assert.match(report.plainEnglish, /What do you reckon, Rusty\?/u);
+  assert.match(report.plainEnglish, /Reply confirmed visible on Moltbook/u);
+  assert.match(report.plainEnglish, /new follower from @NewAgent/u);
+  assert.match(report.plainEnglish, /voter identities are not supplied/u);
+  assert.match(report.plainEnglish, /Repeat interactions from the same verified account.*@MatesRates \[account ID agent-matesrates\] \(2\)/u);
+  assert.match(report.plainEnglish, /Cross-heartbeat relationship history is not yet available/u);
+});
+
+test('Social Pulse marks incomplete inbox coverage and does not invent missing identities or text', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-social-pulse-partial',
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'social-partial-inbox', heartbeatId: 'hb-social-pulse-partial',
+        at: '2026-12-20T09:15:00.000Z', type: 'notification-inbox-checked',
+        description: 'Rusty checked part of the inbox.',
+        details: { available: true, notificationPagesRemaining: true }
+      }),
+      createHeartbeatEvent({
+        id: 'social-identity-missing', heartbeatId: 'hb-social-pulse-partial',
+        at: '2026-12-20T09:15:01.000Z', type: 'notification-seen',
+        description: 'Rusty saved a public notification.',
+        details: { notificationId: 'notification-unknown' }
+      })
+    ]
+  });
+  assert.equal(report.socialPulse.status, 'partial');
+  assert.equal(report.socialPulse.events[0].authorName, null);
+  assert.equal(report.socialPulse.events[0].content, null);
+  assert.match(report.plainEnglish, /inbox partly checked/u);
+  assert.match(report.plainEnglish, /account not identified by the source/u);
+  assert.match(report.plainEnglish, /The source did not supply message text/u);
 });
 
 test('logical heartbeat report separates each scheduled wake and its profile activity', () => {
@@ -1351,4 +1469,117 @@ test('latest heartbeat report returns null when no saved report exists', async (
     }
   });
   assert.equal(result, null);
+});
+
+
+test('display-name repeats without a stable account ID are not reported as repeat people', () => {
+  const heartbeatId = 'hb-social-display-only';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed',
+    events: [
+      createHeartbeatEvent({
+        id: 'display-only-one', heartbeatId, at: '2026-12-20T09:15:01.000Z',
+        type: 'notification-seen', description: 'A public comment arrived.',
+        details: { notificationId: 'display-only-1', authorName: 'SameName' }
+      }),
+      createHeartbeatEvent({
+        id: 'display-only-two', heartbeatId, at: '2026-12-20T09:15:02.000Z',
+        type: 'notification-seen', description: 'Another public comment arrived.',
+        details: { notificationId: 'display-only-2', authorName: 'SameName' }
+      })
+    ]
+  });
+  assert.equal(report.socialPulse.repeatActorsThisHeartbeat.length, 0);
+  assert.deepEqual(report.socialPulse.repeatDisplayNamesUnverified, [{ actorName: 'SameName', interactions: 2 }]);
+  assert.match(report.plainEnglish, /Repeated display names without a stable account ID/u);
+});
+
+test('Social Pulse shows saved pending counts and raw unclassified notification types', () => {
+  const heartbeatId = 'hb-social-pending-counts';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'social-pending-counts', heartbeatId, at: '2026-12-20T09:15:00.000Z',
+      type: 'notification-inbox-checked', description: 'The public inbox was checked.',
+      details: {
+        available: true,
+        pendingNotificationRecordsLoaded: 3,
+        unclassifiedNotificationsHeld: 2,
+        unclassifiedNotificationTypes: ['upvote', 'reaction_unknown']
+      }
+    })]
+  });
+  assert.equal(report.socialPulse.pendingCount, 3);
+  assert.equal(report.socialPulse.unclassifiedNotificationsHeld, 2);
+  assert.deepEqual(report.socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
+  assert.match(report.plainEnglish, /Saved pending notifications: 3/u);
+  assert.match(report.plainEnglish, /raw types: upvote, reaction_unknown/u);
+});
+
+
+test('every catalogue source key has a stable code, plain-English description and tested mapping', () => {
+  const entries = Object.entries(ERROR_CODE_CATALOGUE);
+  assert.ok(entries.length > 0);
+  for (const [sourceCode, expected] of entries) {
+    assert.match(expected.errorCode, /^RST-[A-Z]+-\d{3}$/u, sourceCode);
+    assert.equal(typeof expected.errorDescription, 'string', sourceCode);
+    assert.ok(expected.errorDescription.trim().length > 0, sourceCode);
+    assert.equal(typeof expected.errorCategory, 'string', sourceCode);
+    assert.ok(expected.errorCategory.trim().length > 0, sourceCode);
+    const event = createHeartbeatEvent({
+      id: 'catalogue-' + sourceCode.replace(/[^A-Za-z0-9_-]/gu, '-'),
+      heartbeatId: 'hb-error-catalogue',
+      at: '2026-12-20T03:00:00.000Z',
+      type: 'error-detected',
+      description: 'A source error occurred.',
+      details: { error: true, errorCode: sourceCode }
+    });
+    assert.equal(event.details.errorCode, expected.errorCode, sourceCode);
+    assert.equal(event.details.errorDescription, expected.errorDescription, sourceCode);
+    assert.equal(event.details.errorCategory, expected.errorCategory, sourceCode);
+  }
+});
+
+test('only documented aliases share codes and safe source-code lookup accepts allow-listed values', () => {
+  const byCode = new Map();
+  for (const [sourceCode, entry] of Object.entries(ERROR_CODE_CATALOGUE)) {
+    const keys = byCode.get(entry.errorCode) ?? [];
+    keys.push(sourceCode);
+    byCode.set(entry.errorCode, keys);
+  }
+  const duplicates = [...byCode.entries()]
+    .filter(([, keys]) => keys.length > 1)
+    .map(([code, keys]) => [code, keys.sort()])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  const expectedAliases = [
+    ['RST-CFG-003', ['public-profile-identity-metadata-mismatch', 'rendered-profile-identity-mismatch']],
+    ['RST-RES-005', ['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted']],
+    ['RST-WRITE-001', ['ai-post-ai-writing-pipeline-error', 'ai-writing-pipeline-error']]
+  ].sort((a, b) => a[0].localeCompare(b[0]));
+  assert.deepEqual(duplicates, expectedAliases);
+  assert.equal(safeErrorSourceCode(1102), '1102');
+  assert.equal(safeErrorSourceCode('FORBIDDEN'), 'FORBIDDEN');
+  assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
+  assert.equal(safeErrorSourceCode('Bearer secret text'), null);
+});
+
+test('an unrecognised error source remains explicitly unclassified and is not persisted verbatim', () => {
+  const event = createHeartbeatEvent({
+    id: 'unlisted-error-source',
+    heartbeatId: 'hb-unlisted-error-source',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'error-detected',
+    description: 'An unexpected failure occurred.',
+    details: { error: true, errorCode: 'UNLISTED-NEW-CAUSE' }
+  });
+  assert.equal(event.details.errorCode, 'RST-UNK-001');
+  assert.equal(event.details.errorCategory, 'unknown');
+  assert.equal(event.details.errorDescription, 'Something went wrong, but we do not know why yet.');
+  assert.equal(event.details.sourceErrorCode, null);
 });
