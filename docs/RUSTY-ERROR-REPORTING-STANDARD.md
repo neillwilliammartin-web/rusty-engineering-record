@@ -1,6 +1,6 @@
 # Rusty Error Reporting and Historical Error Catalogue
 
-**Status:** Candidate implementation under CI validation; not yet deployed to production, 17 December 2026  
+**Status:** Core RST catalogue and heartbeat-report classification are present in the current production-release source; end-to-end failure-path coverage remains OPEN under issue #481 (20 December 2026). This status does not claim every genuine failure is mapped, persisted or consistently reported.  
 **Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
 
 ## Purpose
