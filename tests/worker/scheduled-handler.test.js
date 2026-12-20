@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
+import { createScheduledHandler, classifyScheduledError } from '../../src/worker/scheduled-handler.js';
 
 function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
   return { cron: '15,45 * * * *', scheduledTime };
@@ -649,4 +649,34 @@ test('a completed-with-holds heartbeat is marked finished without being called a
   const batch = logs.find(entry => entry.event === 'rusty-worker-step-batch-finished');
   assert.equal(batch.finished, true);
   assert.equal(batch.status, 'completed-with-holds');
+});
+
+
+test('scheduled error classifier gives known failures stable codes and unknown causes RST-UNK-001', () => {
+  const cases = [
+    [Object.assign(new Error('connection timed out'), { code: 'ETIMEDOUT' }), 'runtime', 'RST-NET-003', 'network'],
+    [Object.assign(new Error('CPU time limit exceeded'), { code: '1102' }), 'runtime', 'RST-RES-003', 'resource'],
+    [Object.assign(new Error('subrequest budget exhausted'), { code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }), 'runtime', 'RST-RES-002', 'resource'],
+    [new Error('invalid job state transition'), 'runtime', 'RST-RUN-003', 'runtime'],
+    [new Error('D1 query failed'), 'runtime', 'RST-DB-001', 'storage'],
+    [new Error('preflight could not complete'), 'preflight', 'RST-RUN-005', 'runtime'],
+    [new Error('unexpected unclassified failure'), 'runtime', 'RST-UNK-001', 'unknown']
+  ];
+  for (const [error, stage, expectedCode, expectedCategory] of cases) {
+    const result = classifyScheduledError(error, stage);
+    assert.equal(result.errorCode, expectedCode, error.message);
+    assert.equal(result.errorCategory, expectedCategory, error.message);
+    assert.ok(result.errorDescription.trim(), error.message);
+    assert.ok(['warning', 'error', 'critical'].includes(result.severity), error.message);
+    assert.equal(typeof result.retryable, 'boolean', error.message);
+  }
+});
+
+test('scheduled error classifier preserves exact D1 daily read and write allowance causes', () => {
+  const read = new Error("Your account has exceeded D1's free tier daily row read limit.");
+  const write = new Error("Your account has exceeded D1's free tier daily row write limit.");
+  assert.equal(classifyScheduledError(read, 'runtime').errorCode, 'RST-RES-001');
+  assert.equal(classifyScheduledError(write, 'runtime').errorCode, 'RST-RES-004');
+  assert.equal(classifyScheduledError(read, 'runtime').retryable, false);
+  assert.equal(classifyScheduledError(write, 'runtime').retryable, false);
 });
