@@ -47,6 +47,11 @@ test('accepted and challenge-verified public writes are not held by unavailable 
   assert.equal(first.publicWrites, 1);
   assert.equal(submissions, 1);
   assert.equal(h.storage.outcomes.at(-1).submissionEvidence.verified, true, JSON.stringify(h.storage.outcomes.at(-1)));
+  assert.equal(typeof h.storage.outcomes.at(-1).submissionEvidence.usageReservationId, 'string');
+  const firstBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
+  assert.equal(firstBudget.used, 0, 'an accepted action without public readback is not successful usage');
+  assert.equal(firstBudget.pending, 0);
+  assert.equal(firstBudget.uncertain, 1);
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, false);
 
   h.clock.set('2026-12-07T12:30:00.000Z');
@@ -63,6 +68,9 @@ test('accepted and challenge-verified public writes are not held by unavailable 
   assert.equal(second.publicWrites, 0);
   assert.equal(submissions, 1, 'readback recovery must never resubmit an accepted action');
   assert.equal(readbacks, 2);
+  const secondBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
+  assert.equal(secondBudget.used, 0);
+  assert.equal(secondBudget.uncertain, 1, 'a second unavailable readback keeps the reservation uncertain');
 });
 
 
@@ -110,6 +118,9 @@ test('readback-only recovery returns public verification status separately from 
   assert.equal(second.publicVerificationStatus, 'verified');
   assert.equal(second.publicWrites, 0);
   assert.equal(submissions, 1, 'readback recovery must never resubmit the public action');
+  const recoveredBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
+  assert.equal(recoveredBudget.used, 1, 'authoritative public visibility settles the usage reservation');
+  assert.equal(recoveredBudget.uncertain, 0);
 });
 
 test('visible but unverified public activity remains uncertain until the green badge is read back', () => {
@@ -126,6 +137,56 @@ test('visible but unverified public activity remains uncertain until the green b
   }
 });
 
+
+test('a publicly visible but unverified comment counts as visible usage while verification recovery continues', async () => {
+  const now = '2026-12-07T12:05:00.000Z';
+  const h = createHarness({ now });
+  h.ports.platform.submit = async intent => ({
+    accepted: true, status: 201, remoteId: 'visible-pending-badge',
+    verificationRequired: true, verificationStatus: 'pending', verified: false,
+    submittedAt: now, actionId: intent.id
+  });
+  h.ports.platform.readPublic = async () => ({
+    available: true, visible: true, verified: false,
+    verificationStatus: 'pending', threadListed: true,
+    readbackSource: 'authenticated-thread-comments',
+    evidence: 'comment-is-public-but-badge-is-pending'
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'visible-pending-badge', leaseMs: 60_000,
+    jobs: [job('visible-pending-badge', 'ordinary-comment', 2, now)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'deferred');
+  const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
+  assert.equal(budget.used, 1, 'public visibility counts as use even while verification remains pending');
+  assert.equal(budget.uncertain, 0);
+});
+
+test('a rejected and publicly absent comment releases its reservation instead of consuming daily usage', async () => {
+  const now = '2026-12-07T12:06:00.000Z';
+  const h = createHarness({ now });
+  h.ports.platform.submit = async () => ({ accepted: false, status: 422, reason: 'rejected' });
+  h.ports.platform.readPublic = async () => ({
+    available: true, visible: false, verified: false,
+    verificationStatus: 'unknown', threadListed: false,
+    readbackSource: 'authenticated-thread-comments',
+    evidence: 'rejected-comment-not-visible'
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'rejected-comment-not-visible', leaseMs: 60_000,
+    jobs: [job('rejected-comment-not-visible', 'ordinary-comment', 2, now)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.transportOutcome, 'rejected');
+  assert.equal(result.resolution.state, 'not-visible');
+  const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
+  assert.equal(budget.used, 0);
+  assert.equal(budget.pending, 0);
+  assert.equal(budget.uncertain, 0);
+});
 
 test('prioritises a due original post and saves intent before submit and public readback', async () => {
   assert.equal(typeof engine.runHeartbeat, 'function');
@@ -1351,7 +1412,7 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(second.job.state, 'completed');
   assert.equal(waitingNotification.state, 'queued', 'the capped notification stays queued for the next UTC day');
   assert.equal(second.resourceBudgetDiagnostics, undefined,
-    'a notification hold must not be attributed to a successfully selected joined-discussion step');
+    'a notification-reply cap must not be attached to the unrelated joined-discussion action');
   assert.equal(second.notificationReplyBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(second.notificationReplyBudgetDiagnostics.actionKind, 'notification-reply');
   assert.equal(second.notificationReplyBudgetDiagnostics.reservationBucket, 'notificationReplies');
@@ -3933,8 +3994,10 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   }, h.ports);
   assert.notEqual(later.job?.kind, 'notification-reply');
   assert.equal(laterNotification.state, 'queued');
-  assert.equal(later.resourceBudgetDiagnostics.limitingBuckets[0], 'commentReplyAttempts');
-  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentStatus, 'temporarily-held');
-  assert.equal(later.resourceBudgetDiagnostics.resetAt, retryAt);
+  assert.equal(later.resourceBudgetDiagnostics, undefined,
+    'a persisted notification hold is not the current action result when no notification job runs');
+  assert.equal(later.notificationReplyBudgetHold.limitingBuckets[0], 'commentReplyAttempts');
+  assert.equal(later.notificationReplyBudgetHold.sharedBudget.parentStatus, 'temporarily-held');
+  assert.equal(later.notificationReplyBudgetHold.resetAt, retryAt);
   assert.equal(h.platform.writes.length, 0);
 });
