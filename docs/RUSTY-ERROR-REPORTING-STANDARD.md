@@ -179,7 +179,7 @@ The source audit identifies three literal genuine-error event emitters:
 - `worker-step-failed` — scheduled heartbeat step failure boundary.
 - `research-profile-failed` — research profile completion boundary.
 
-A source-scanning regression test now inventories literal failure/error event types across `src/**/*.js`. A new literal emitter must be registered in `GENUINE_ERROR_EVENT_TYPES` and must produce a stable code, description, category, affected task and next step, or the test fails.
+A source-scanning regression test now inventories literal failure/error event types across `src/**/*.js`. A new unconditional emitter must be registered in `GENUINE_ERROR_EVENT_TYPES`; conditional emitters must be registered in `CONDITIONAL_ERROR_EVENT_TYPES`. Each path must produce a stable code, description, category, affected task and next step when genuine, while normal unavailable/completed outcomes must remain unclassified. The test covers the three unconditional emitters (`error-detected`, `worker-step-failed`, `research-profile-failed`) and the conditional `notification-inbox-unavailable`, `profile-check-unavailable`, `research-profile-execution` and `worker-step-finished` paths, plus verification rejection reasons.
 
 Error-source extraction follows at most four nested causes and accepts only catalogue keys or known canonical Rusty codes. A generic D1 code 7500 is normalised to the general database error; only the exact daily row-read/row-write allowance evidence produces the resource lock codes. Unknown source codes and forged `RST-...` values are rejected. Unknown worker-step failures use `RST-UNK-001`.
 
