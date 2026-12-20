@@ -406,6 +406,7 @@ function failedReport(errorType, startedAt, detail, response = null, startedMs =
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(response, startedMs),
     errors: [{ ...errorType, detail, nextStep: errorType.code === 'RST-PUB-002' ? 'Wait for the next scheduled check; do not retry now.' : 'Keep the result unknown and inspect the public endpoint before changing Rusty.' }],
     profile: null, posts: [], comments: [], timeline: [], changes: [],
+    profileComparisonStatus: 'current_snapshot_partial', profileChanges: [], engagementChanges: [],
     coverage: { complete: false, windowStart: null, windowEnd: checkedAt, reason: 'Public readback was not available; previous data must not be presented as current.' } };
 }
 
@@ -437,6 +438,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     ok: false, status: 'failed', startedAt, checkedAt: observedAt, finishedAt: observedAt,
     durationMs: Date.now() - startedMs, endpoint: endpointEvidence(profileResponse, profileStartedMs),
     errors: [profileExtracted.error], profile: null, posts: [], comments: [], timeline: [], changes: [],
+    profileComparisonStatus: 'current_snapshot_partial', profileChanges: [], engagementChanges: [],
     coverage: { complete: false, reason: 'The profile response could not be safely interpreted.' }
   };
 
@@ -542,7 +544,9 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     !extracted.coverage.truncated && verificationSummary.unknown === 0 &&
     verificationSummary.threadWindowMismatch === 0 && verificationSummary.profileOnlyVerified === 0 &&
     threadResult.postIdsSkipped === 0 && threadReadbacksComplete && errors.length === 0;
-  const profileComparisonStatus = resolvedHistoryStatus !== 'restored' ? 'baseline_unavailable'
+  const baselineAvailable = resolvedHistoryStatus === 'restored' &&
+    previousState.profile && Array.isArray(previousState.items);
+  const profileComparisonStatus = !baselineAvailable ? 'baseline_unavailable'
     : !coverageComplete ? 'current_snapshot_partial' : 'compared';
   const profileChanges = profileComparisonStatus === 'compared'
     ? compareProfile(previousState.profile ?? null, extracted.profile) : [];
