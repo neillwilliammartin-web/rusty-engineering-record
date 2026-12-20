@@ -348,8 +348,8 @@ test('partial remaining budget that cannot fit one action defers until UTC reset
   const clock = createFakeClock('2026-12-07T23:50:00.000Z');
   const platform = createFakePlatform();
   const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform });
-  const used = await runtime.repository.reserveUsage('ordinaryComments', 45, 'prior-day-work', clock.now());
-  await runtime.repository.settleUsage(used.reservation.id, 44.5);
+  const used = await runtime.repository.reserveUsage('ordinaryComments', 55, 'prior-day-work', clock.now());
+  await runtime.repository.settleUsage(used.reservation.id, 54.5);
   const queued = createJob({
     id: 'last-comment', idempotencyKey: 'last-comment-key', priority: 2,
     reason: 'one more comment', kind: 'ordinary-comment',
