@@ -112,9 +112,11 @@ function mergeHeartbeats(previous, current, nowMs) {
     if (!item || typeof item !== 'object') continue;
     const observedMs = parseIso(item.observedAt);
     if (observedMs === null || observedMs < nowMs - HISTORY_RETENTION_MS) continue;
-    const key = typeof item.heartbeatId === 'string' && item.heartbeatId
-      ? 'heartbeat:' + item.heartbeatId
-      : 'observation:' + item.observedAt;
+    const key = typeof item.eventId === 'string' && item.eventId
+      ? 'event:' + item.eventId
+      : typeof item.heartbeatId === 'string' && item.heartbeatId && item.observedAt
+        ? 'heartbeat-observation:' + item.heartbeatId + ':' + item.observedAt
+        : 'observation:' + item.observedAt;
     const existing = byKey.get(key);
     if (!existing || (item.recentInteractions?.length ?? 0) > (existing.recentInteractions?.length ?? 0)) {
       byKey.set(key, item);
