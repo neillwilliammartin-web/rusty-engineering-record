@@ -1731,7 +1731,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
   assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*visible on Moltbook/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
-  assert.match(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
+  assert.doesNotMatch(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
 });
 
 function fullCommentCapacityActivity(overrides = {}) {
