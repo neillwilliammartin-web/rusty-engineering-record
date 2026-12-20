@@ -312,6 +312,16 @@ function safeDiscussionSourceDetails(value) {
     status: ['available', 'unavailable', 'deferred'].includes(source?.status) ? source.status : 'unknown',
     itemCount: Number.isSafeInteger(source?.itemCount) && source.itemCount >= 0 ? source.itemCount : 0,
     ...(safeStepReasonCode(source?.errorCode) ? { errorCode: safeStepReasonCode(source.errorCode) } : {}),
+    ...(Number.isInteger(source?.errorStatus) ? { errorStatus: source.errorStatus } : {}),
+    ...(typeof source?.failureCategory === 'string' && /^[a-z0-9_-]{1,48}$/iu.test(source.failureCategory)
+      ? { failureCategory: source.failureCategory } : {}),
+    ...(typeof source?.platformError === 'string' ? {
+      platformError: source.platformError.replace(/Bearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]').slice(0, 160)
+    } : {}),
+    ...(typeof source?.platformHint === 'string' ? {
+      platformHint: source.platformHint.replace(/Bearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]').slice(0, 200)
+    } : {}),
+    ...(typeof source?.responseBodyKind === 'string' ? { responseBodyKind: source.responseBodyKind.slice(0, 40) } : {}),
     ...(safeStepReasonCode(source?.reason) ? { reason: safeStepReasonCode(source.reason) } : {}),
     ...(source?.fallbackUsed === true ? {
       fallbackUsed: true,
