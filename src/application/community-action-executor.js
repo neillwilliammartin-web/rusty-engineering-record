@@ -349,7 +349,14 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       });
       await saveJob(deferred, storage, jobs);
       return { status: 'deferred', job: deferred, reason: deferred.reason,
-        nextAttemptAt: deferred.nextAttemptAt, publicWrites: 0, ordinaryCommentsSent: 0 };
+        nextAttemptAt: deferred.nextAttemptAt,
+        sharedCommentReplyBudget: {
+          status: 'exhausted', committed: sharedBudget.committed,
+          sharedLedgerCommitted: sharedBudget.sharedCommitted ?? null,
+          joinedDiscussionCommitted: sharedBudget.joinedCommitted ?? null,
+          dailyLimit: sharedBudget.limit, remaining: sharedBudget.remaining
+        },
+        publicWrites: 0, ordinaryCommentsSent: 0 };
     }
   }
 
