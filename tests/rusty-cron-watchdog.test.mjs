@@ -66,7 +66,7 @@ test('expected slots follow the live UTC :15 and :45 schedule with a 15-minute g
 test('query uses the dedicated exact scheduled-invocation dataset and narrow filters', () => {
   const query = buildScheduledInvocationsQuery(ACCOUNT_ID, '2026-12-17T21:43:00Z', '2026-12-17T23:30:00Z').query;
   assert.match(query, /workersInvocationsScheduled/u);
-  assert.match(query, /scriptName: "rusty-balls-v1-staging-readonly"/u);
+  assert.match(query, /scriptName: "rusty-moltbook-live"/u);
   assert.match(query, /cron: "15,45 \* \* \* \*"/u);
   assert.match(query, /environmentName: "production"/u);
   assert.match(query, /scheduledDatetime_geq/u);
@@ -288,4 +288,7 @@ test('summary explains that a successful Cron wake does not prove internal heart
 
   assert.match(summary, /RST-WDG-001/u);
   assert.match(summary, /does not prove that every internal heartbeat task/u);
+});
+test('watchdog identity is pinned to the authoritative live Rusty Worker', () => {
+  assert.equal(RUSTY_WORKER_NAME, 'rusty-moltbook-live');
 });
