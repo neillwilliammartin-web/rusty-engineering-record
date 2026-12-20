@@ -287,6 +287,8 @@ test('the fifth Rusty RSS feed is deferred before fetch when the four-request op
   assert.deepEqual(feedCalls, [
     'workers-sdk-releases', 'technology-review-ai', 'the-verge-ai', 'arxiv-cs-ai'
   ]);
+  assert.equal(feedCalls.includes('huggingface-blog'), false,
+    'the exhausted local pool must defer the fifth feed without sending its HTTP request');
   const deferred = result.feedScans.find(scan => scan.feedId === 'huggingface-blog');
   assert.equal(deferred?.status, 'deferred');
   assert.equal(deferred?.errorCode, 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED');
