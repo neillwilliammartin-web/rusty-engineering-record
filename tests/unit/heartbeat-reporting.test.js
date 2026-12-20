@@ -6,6 +6,7 @@ import {
   ERROR_CODE_CATALOGUE,
   safeErrorSourceCode,
   safeErrorSourceCodeFromError,
+  safeErrorSourceCodeFromError,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
@@ -63,6 +64,19 @@ test('only documented aliases share codes and safe source-code lookup accepts nu
     })
   })), 'ECONNRESET');
   assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('D1 error'), { code: 7500 })), 'D1_ERROR');
+});
+
+test('nested error causes preserve only catalogue-approved source codes', () => {
+  const nested = Object.assign(new Error('outer bearer secret must never be logged'), {
+    code: 'Bearer secret-value',
+    cause: new Error('intermediate', {
+      cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+    })
+  });
+  assert.equal(safeErrorSourceCodeFromError(nested), 'ECONNRESET');
+  assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('D1'), { code: 7500 })), 'D1_ERROR');
+  assert.equal(safeErrorSourceCodeFromError(Object.assign(new Error('forged'), { code: 'RST-FAKE-999' })), null);
+  assert.equal(safeErrorSourceCode('RST-FAKE-999'), null);
 });
 
 test('an unrecognised error source remains explicitly unclassified', () => {
