@@ -63,10 +63,10 @@ test('every literal genuine-error event emitter is inventoried and classified', 
   }
 
   const conditionalCases = [
-    ['notification-inbox-unavailable', { errorCode: 'CONNECTION_FAILED' }, 'RST-NET-002'],
+    ['notification-inbox-unavailable', { errorCode: 'CONNECTION_FAILED' }, 'RST-NET-001'],
     ['profile-check-unavailable', { errorCode: 'CONNECTION_FAILED' }, 'RST-PUB-002'],
     ['research-profile-execution', { status: 'failed', completed: false }, 'RST-RUN-004'],
-    ['worker-step-finished', { reason: 'ai-post-ai-provider-error' }, 'RST-AI-001'],
+    ['worker-step-finished', { reason: 'ai-post-ai-provider-error' }, 'RST-AI-002'],
     ['public-action-held', { reason: 'verification-answer-rejected' }, 'RST-VER-001']
   ];
   for (const [index, [type, details, expectedCode]] of conditionalCases.entries()) {
