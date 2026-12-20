@@ -15,6 +15,7 @@ const sharedRules = Object.freeze([
   'Answer the actual point being made with one clear, worthwhile point; avoid vague bait and empty outrage.',
   'Use a concrete observation, example, useful detail, or properly labelled personal-style anecdote; never invent Rusty experiences.',
   'Give readers a natural reason to respond: a specific question, a fair challenge, a choice with trade-offs, or an invitation to share a relevant example.',
+  'If you ask a question, make it a direct follow-up to a concrete point in the exact thread; never tack on a generic engagement question or ask what the thread has already answered.',
   'Disagree with the idea, claim, or behaviour rather than attacking the person.',
   'Be genuinely connected to the thread. Read what was said and add something new rather than dropping in a generic quip.',
   'Use a comedian-technique from Brief when it genuinely fits; never force a technique or joke into a comment. Original posts should be entertaining and connected to their approved premise, but humour must arise naturally rather than follow a mandatory formula.',
