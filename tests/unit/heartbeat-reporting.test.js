@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildHeartbeatReport,
   createHeartbeatEvent,
+  ERROR_CODE_CATALOGUE,
+  safeErrorSourceCode,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
@@ -1518,4 +1520,66 @@ test('Social Pulse shows saved pending counts and raw unclassified notification 
   assert.deepEqual(report.socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
   assert.match(report.plainEnglish, /Saved pending notifications: 3/u);
   assert.match(report.plainEnglish, /raw types: upvote, reaction_unknown/u);
+});
+
+
+test('every catalogue source key has a stable code, plain-English description and tested mapping', () => {
+  const entries = Object.entries(ERROR_CODE_CATALOGUE);
+  assert.ok(entries.length > 0);
+  for (const [sourceCode, expected] of entries) {
+    assert.match(expected.errorCode, /^RST-[A-Z]+-\\d{3}$/u, sourceCode);
+    assert.equal(typeof expected.errorDescription, 'string', sourceCode);
+    assert.ok(expected.errorDescription.trim().length > 0, sourceCode);
+    assert.equal(typeof expected.errorCategory, 'string', sourceCode);
+    assert.ok(expected.errorCategory.trim().length > 0, sourceCode);
+    const event = createHeartbeatEvent({
+      id: 'catalogue-' + sourceCode.replace(/[^A-Za-z0-9_-]/gu, '-'),
+      heartbeatId: 'hb-error-catalogue',
+      at: '2026-12-20T03:00:00.000Z',
+      type: 'error-detected',
+      description: 'A source error occurred.',
+      details: { error: true, errorCode: sourceCode }
+    });
+    assert.equal(event.details.errorCode, expected.errorCode, sourceCode);
+    assert.equal(event.details.errorDescription, expected.errorDescription, sourceCode);
+    assert.equal(event.details.errorCategory, expected.errorCategory, sourceCode);
+  }
+});
+
+test('only documented aliases share codes and safe source-code lookup accepts allow-listed values', () => {
+  const byCode = new Map();
+  for (const [sourceCode, entry] of Object.entries(ERROR_CODE_CATALOGUE)) {
+    const keys = byCode.get(entry.errorCode) ?? [];
+    keys.push(sourceCode);
+    byCode.set(entry.errorCode, keys);
+  }
+  const duplicates = [...byCode.entries()]
+    .filter(([, keys]) => keys.length > 1)
+    .map(([code, keys]) => [code, keys.sort()])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  const expectedAliases = [
+    ['RST-CFG-003', ['public-profile-identity-metadata-mismatch', 'rendered-profile-identity-mismatch']],
+    ['RST-RES-005', ['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted']],
+    ['RST-WRITE-001', ['ai-post-ai-writing-pipeline-error', 'ai-writing-pipeline-error']]
+  ].sort((a, b) => a[0].localeCompare(b[0]));
+  assert.deepEqual(duplicates, expectedAliases);
+  assert.equal(safeErrorSourceCode(1102), '1102');
+  assert.equal(safeErrorSourceCode('FORBIDDEN'), 'FORBIDDEN');
+  assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
+  assert.equal(safeErrorSourceCode('Bearer secret text'), null);
+});
+
+test('an unrecognised error source remains explicitly unclassified and is not persisted verbatim', () => {
+  const event = createHeartbeatEvent({
+    id: 'unlisted-error-source',
+    heartbeatId: 'hb-unlisted-error-source',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'error-detected',
+    description: 'An unexpected failure occurred.',
+    details: { error: true, errorCode: 'UNLISTED-NEW-CAUSE' }
+  });
+  assert.equal(event.details.errorCode, 'RST-UNK-001');
+  assert.equal(event.details.errorCategory, 'unknown');
+  assert.equal(event.details.errorDescription, 'Something went wrong, but we do not know why yet.');
+  assert.equal(event.details.sourceErrorCode, null);
 });
