@@ -732,6 +732,31 @@ export function createD1HeartbeatRuntime({
           } : {}),
           ...(result.resolution?.state ? { resolutionState: result.resolution.state } : {}),
           ...(result.resolution?.reason ? { resolutionReason: String(result.resolution.reason).slice(0, 80) } : {}),
+          ...(result.notificationSync && typeof result.notificationSync === 'object' ? {
+            notificationContinuity: {
+              pendingWorkCount: Number.isSafeInteger(result.notificationSync.pendingWorkCount) &&
+                result.notificationSync.pendingWorkCount >= 0 ? result.notificationSync.pendingWorkCount
+                  : Array.isArray(result.notificationSync.pendingWork) ? result.notificationSync.pendingWork.length : null,
+              postsRemainingInPage: typeof result.notificationSync.postsRemainingInPage === 'boolean'
+                ? result.notificationSync.postsRemainingInPage : null,
+              pageCursorPersisted: typeof result.notificationSync.notificationPageCursorPersisted === 'boolean'
+                ? result.notificationSync.notificationPageCursorPersisted : null,
+              pageCursorAdvanced: typeof result.notificationSync.notificationPageCursorAdvanced === 'boolean'
+                ? result.notificationSync.notificationPageCursorAdvanced : null,
+              pageCursorHasMore: typeof result.notificationSync.notificationPageCursorHasMore === 'boolean'
+                ? result.notificationSync.notificationPageCursorHasMore : null,
+              durableBacklogAvailable: typeof result.notificationSync.durableBacklogAvailable === 'boolean'
+                ? result.notificationSync.durableBacklogAvailable : null,
+              inboxReadFailed: typeof result.notificationSync.notificationInboxReadFailed === 'boolean'
+                ? result.notificationSync.notificationInboxReadFailed : null,
+              inboxReadDeferredForBudget: typeof result.notificationSync.notificationInboxReadDeferredForBudget === 'boolean'
+                ? result.notificationSync.notificationInboxReadDeferredForBudget : null,
+              postScanBlocked: typeof result.notificationSync.postScanBlocked === 'boolean'
+                ? result.notificationSync.postScanBlocked : null,
+              postScanDeferredForBudget: typeof result.notificationSync.postScanDeferredForBudget === 'boolean'
+                ? result.notificationSync.postScanDeferredForBudget : null
+            }
+          } : {}),
           ...(safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics)
             ? { internalActionBudget: safeStepBudgetDiagnostic(result.resourceBudgetDiagnostics) } : {}),
           ...(safeStepBudgetDiagnostic(result.notificationReplyBudgetDiagnostics)
