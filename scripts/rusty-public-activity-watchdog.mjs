@@ -221,7 +221,7 @@ function extractThreadParticipant(row, postId, observedAt) {
   if (rawCommentId == null) return null;
   const actorName = first(author?.name, author?.handle, author?.username, row?.author_name);
   const actorId = rawActorId == null ? null : String(rawActorId).trim().slice(0, 128);
-  const cleanName = actorName == null ? null : String(actorName).replace(/[\\u0000-\\u001f\\u007f]/gu, '').trim().slice(0, 80) || null;
+  const cleanName = actorName == null ? null : String(actorName).replace(/[\u0000-\u001f\u007f]/gu, '').trim().slice(0, 80) || null;
   if (cleanName?.toLowerCase() === AGENT_NAME) return null;
   return {
     commentId: String(rawCommentId).slice(0, 128),
@@ -911,6 +911,25 @@ export function formatSummary(report) {
       ' — ' + (item.author ?? 'author unknown') + ' — ' + (item.url ?? 'public URL not supplied') +
       (item.type === 'comment' ? ' — badge: ' + (item.verificationStatus ?? 'unknown') + '; exact thread: ' + (item.threadReadbackStatus ?? 'not checked') : '') +
       ' — candidate heartbeat: ' + (item.candidateHeartbeatSlot ?? 'no close slot match') + ' (time window only)' + '\n\n  ' + String(item.content ?? '[content not exposed]'));
+    lines.push('');
+  }
+  if (report.participantSummary && report.participantCoverage) {
+    lines.push('## Public discussion participants');
+    lines.push('**Coverage:** ' + report.participantCoverage.status + '; ' + report.participantCoverage.threadsChecked +
+      ' public thread(s) checked; ' + report.participantCoverage.interactionsRetained + ' interactions retained over up to ' +
+      report.participantCoverage.retentionDays + ' days. This is a bounded recent thread window, not a complete Moltbook history.');
+    lines.push('**Identity:** ' + report.participantSummary.stableActorCount + ' stable public actor ID(s); ' +
+      report.participantSummary.repeatContributors + ' repeat contributor(s); ' +
+      report.participantSummary.nameOnlyInteractions + ' name-only interaction(s) not linked; ' +
+      report.participantSummary.identityNotExposed + ' interaction(s) without identity.');
+    for (const actor of report.participantSummary.actors ?? []) {
+      lines.push('- ' + (actor.displayName ?? 'Name not supplied') + ' (public actor ID ' + actor.actorId + '): ' +
+        actor.commentCount + ' comment(s) across ' + actor.threadCount + ' thread(s); first ' +
+        (actor.firstInteractionAt ?? 'unknown') + '; latest ' + (actor.lastInteractionAt ?? 'unknown') + '.');
+    }
+    if (report.participantSummary.actorsOmitted) lines.push('- ' + report.participantSummary.actorsOmitted + ' additional stable actor(s) omitted from this summary.');
+    lines.push('- Shared-thread participation only. A parent ID is retained as evidence but does not by itself prove a direct reply to Rusty.');
+    lines.push('- Public commenter identities are not voter identities or follower identities. No private inbox data is included.');
     lines.push('');
   }
   if (report.threadReadbacks?.length) {
