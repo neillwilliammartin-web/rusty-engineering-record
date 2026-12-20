@@ -825,6 +825,11 @@ export function createMoltbookNotificationSynchronizer({
             id: recordId,
             category,
             eventType: normalizedNotificationType(item),
+            authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+            receivedAt: iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
+            postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
+            commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
+            content: typeof item?.content === 'string' ? item.content : typeof item?.text === 'string' ? item.text : null,
             reason: category === 'reaction'
               ? 'A reaction was read and recorded; no reply was needed.'
               : 'A new follower was read and recorded; no reply was needed.'
@@ -956,6 +961,15 @@ export function createMoltbookNotificationSynchronizer({
         publicCommentFallbacks: 0,
         notificationsSeen: 0,
         notificationDetails: [],
+        unclassifiedNotificationDetails: unclassifiedTypedNotifications.map(item => ({
+          id: stableNotificationEventId(item) ?? null,
+          eventType: normalizedNotificationType(item),
+          authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+          receivedAt: iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
+          postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
+          commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
+          content: typeof item?.content === 'string' ? item.content : typeof item?.text === 'string' ? item.text : null
+        })),
         notificationCategoryCounts: {},
         replyJobsCreated: 0,
         replyJobsResumed: 0,
@@ -1522,6 +1536,7 @@ export function createMoltbookNotificationSynchronizer({
             ? existingNotificationsById.get(notificationId) ?? null
             : typeof repository.getNotification === 'function'
               ? await repository.getNotification(notificationId) : null;
+          const notificationWasPreviouslySaved = Boolean(notification);
           if (!notification) {
             notification = await repository.saveNotification({
               id: notificationId,
@@ -1538,7 +1553,19 @@ export function createMoltbookNotificationSynchronizer({
           }
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
-          summary.notificationDetails.push({ id: notificationId, category, authorName: author });
+          summary.notificationDetails.push({
+            id: notificationId,
+            category,
+            eventType,
+            authorName: author,
+            receivedAt,
+            postId: currentPostId,
+            commentId: id,
+            parentCommentId,
+            content: content.trim(),
+            isNew: !notificationWasPreviouslySaved,
+            source: 'public-post-comment'
+          });
           summary.notificationCategoryCounts[category] = (summary.notificationCategoryCounts[category] ?? 0) + 1;
 
           // A pending notification may also appear in the current inbox page.
