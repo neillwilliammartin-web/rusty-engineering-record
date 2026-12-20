@@ -105,6 +105,11 @@ function activity(post) {
 
 function isPublicFeedFallbackEligible(error) {
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+  const category = String(error?.failureCategory ?? '').toLowerCase();
+  // A public fallback is not a way around an explicit account, claim or
+  // geography restriction. It is only for a failed authenticated read of
+  // content that is public independently of Rusty's account.
+  if (['account_restricted', 'account_claim_required', 'geo_blocked'].includes(category)) return false;
   // Feed posts are public. If the authenticated read is denied, retry only
   // this read-only feed through the unauthenticated public endpoint; never
   // forward the agent key or broaden fallback to private/profile endpoints.
@@ -115,17 +120,44 @@ function isPublicFeedFallbackEligible(error) {
 async function readPublicPostsWithFallback(client, options) {
   try {
     return await client.getPosts(options);
-  } catch (error) {
-    if (!isPublicFeedFallbackEligible(error) || typeof client.getPublicPosts !== 'function') throw error;
+  } catch (primaryError) {
+    if (!isPublicFeedFallbackEligible(primaryError) || typeof client.getPublicPosts !== 'function') throw primaryError;
     // The three primary feeds are attempted first. A public fallback is used
     // only for an eligible read failure and consumes the same protected slot;
     // the rotating supplementary source is then explicitly deferred.
     const budget = typeof client.getBudgetSnapshot === 'function'
       ? client.getBudgetSnapshot() : null;
-    if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw error;
-    const response = await client.getPublicPosts(options);
+    if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
+    let response;
+    try {
+      response = await client.getPublicPosts(options);
+    } catch (fallbackError) {
+      const wrapped = new Error('The unauthenticated public feed fallback also failed.', { cause: fallbackError });
+      Object.assign(wrapped, {
+        code: fallbackError?.code ?? fallbackError?.name ?? 'public-fallback-failed',
+        status: Number.isInteger(fallbackError?.status) ? fallbackError.status : null,
+        failureCategory: fallbackError?.failureCategory ?? null,
+        endpoint: fallbackError?.endpoint ?? null,
+        platformError: fallbackError?.platformError ?? null,
+        platformHint: fallbackError?.platformHint ?? null,
+        responseBodyKind: fallbackError?.responseBodyKind ?? null,
+        notSent: fallbackError?.notSent === true,
+        budgetName: fallbackError?.budgetName ?? null,
+        budgetLimit: fallbackError?.budgetLimit ?? null,
+        budgetUsed: fallbackError?.budgetUsed ?? null,
+        publicFallbackAttempted: true,
+        primaryErrorCode: primaryError?.code ?? primaryError?.name ?? 'primary-read-failed',
+        primaryErrorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
+        primaryFailureCategory: primaryError?.failureCategory ?? null,
+        fallbackErrorCode: fallbackError?.code ?? fallbackError?.name ?? 'fallback-read-failed'
+      });
+      throw wrapped;
+    }
     const fallbackMetadata = {
-      errorCode: error?.code ?? error?.name ?? 'public-feed-fallback'
+      errorCode: primaryError?.code ?? primaryError?.name ?? 'public-feed-fallback',
+      errorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
+      failureCategory: primaryError?.failureCategory ?? null,
+      fallbackAttempted: true
     };
     if (response && typeof response === 'object') {
       try {
@@ -286,9 +318,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // one rotating supplementary source. The four feed-discovery calls and
       // three fresh-thread reads use separate protected request pools.
       const baseFeedResults = await Promise.allSettled([
-        readPublicPostsAfterTransientFailure(client, { sort: 'new', limit }),
-        readPublicPostsAfterTransientFailure(client, { sort: 'hot', limit }),
-        readPublicPostsAfterTransientFailure(client, { sort: 'rising', limit })
+        readPublicPostsWithFallback(client, { sort: 'new', limit }),
+        readPublicPostsWithFallback(client, { sort: 'hot', limit }),
+        readPublicPostsWithFallback(client, { sort: 'rising', limit })
       ]);
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
@@ -298,13 +330,22 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           ? result.value?.__rustyPublicFallback ?? null : null;
         const errorCode = result.status === 'rejected'
           ? result.reason?.code ?? result.reason?.name ?? 'read-failed' : null;
+        const failure = result.status === 'rejected' ? result.reason : null;
         return {
           source: 'posts:' + ['new', 'hot', 'rising'][index],
           status: result.status === 'fulfilled' ? 'available'
             : errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
           itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
           ...(errorCode ? { errorCode } : {}),
-          ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode } : {})
+          ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode,
+            primaryErrorStatus: fallback.errorStatus, primaryFailureCategory: fallback.failureCategory } : {}),
+          ...(failure?.publicFallbackAttempted === true ? {
+            fallbackAttempted: true,
+            primaryErrorCode: failure.primaryErrorCode ?? null,
+            primaryErrorStatus: failure.primaryErrorStatus ?? null,
+            primaryFailureCategory: failure.primaryFailureCategory ?? null,
+            fallbackErrorCode: failure.fallbackErrorCode ?? errorCode
+          } : {})
         };
       });
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
@@ -380,7 +421,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           return { posts: [] };
         }
         try {
-          const response = await readPublicPostsAfterTransientFailure(client, {
+          const response = await readPublicPostsWithFallback(client, {
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
           // Preserve the verified community when feed responses omit it.
@@ -399,9 +440,17 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         } catch (error) {
           sourceDiagnostics.push({
             source: 'submolt:' + submolt,
-            status: 'unavailable',
+            status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true
+              ? 'deferred' : 'unavailable',
             itemCount: 0,
-            errorCode: error?.code ?? error?.name ?? 'read-failed'
+            errorCode: error?.code ?? error?.name ?? 'read-failed',
+            ...(error?.publicFallbackAttempted === true ? {
+              fallbackAttempted: true,
+              primaryErrorCode: error.primaryErrorCode ?? null,
+              primaryErrorStatus: error.primaryErrorStatus ?? null,
+              primaryFailureCategory: error.primaryFailureCategory ?? null,
+              fallbackErrorCode: error.fallbackErrorCode ?? error?.code ?? null
+            } : {})
           });
           return { posts: [] };
         }
