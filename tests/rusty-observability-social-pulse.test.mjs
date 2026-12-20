@@ -154,3 +154,51 @@ test('does not merge unanswered conversations for display-name-only actors', () 
   assert.equal(result.unansweredConversations[0].identityStatus, 'identity_unverified');
   assert.equal(result.actors.length, 0);
 });
+
+
+test('redacts credential-like text from stored content previews before reporting', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T04:05:00.000Z', [interaction({
+      contentPreview: 'Bearer supersecret api_key=topsecret password:foo secret=bar moltbook_12345678901234567890'
+    })])
+  ], { from: '2026-12-20T04:00:00.000Z', to: '2026-12-20T05:00:00.000Z' });
+  assert.equal(
+    result.interactions[0].contentPreview,
+    'Bearer [redacted] api_key=[redacted] password=[redacted] secret=[redacted] [redacted-token]'
+  );
+});
+
+test('actor summaries expose interaction types, thread references and latest reply status', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T04:05:00.000Z', [
+      interaction({ notificationId: 'n-comment', eventId: 'e-comment', type: 'comment' }),
+      interaction({
+        notificationId: 'n-follow', eventId: 'e-follow', type: 'new follower',
+        receivedAt: '2026-12-20T04:10:00.000Z', postId: null, commentId: null,
+        parentCommentId: null, replyStatus: 'No reply was needed.'
+      })
+    ])
+  ], { from: '2026-12-20T04:00:00.000Z', to: '2026-12-20T05:00:00.000Z' });
+  assert.deepEqual(result.actors[0].interactionTypes, ['comment', 'new follower']);
+  assert.equal(result.actors[0].threadReferences.length, 2);
+  assert.equal(result.actors[0].lastReplyStatus, 'No reply was needed.');
+  assert.equal(result.actors[0].lastInteractionAt, '2026-12-20T04:10:00.000Z');
+});
+
+test('caps displayed actors and marks the relationship report partial when actors are omitted', () => {
+  const result = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T04:05:00.000Z', [
+      interaction({ notificationId: 'n-1', eventId: 'e-1', actorId: 'account-1' }),
+      interaction({ notificationId: 'n-2', eventId: 'e-2', actorId: 'account-2', actorName: 'Bob' })
+    ])
+  ], { from: '2026-12-20T04:00:00.000Z', to: '2026-12-20T05:00:00.000Z', maxActors: 1 });
+  assert.equal(result.actors.length, 1);
+  assert.equal(result.omittedActors, 1);
+  assert.equal(result.coverageStatus, 'partial');
+});
+
+test('rejects Observability history windows wider than seven days', () => {
+  assert.throws(() => aggregateObservabilitySocialPulse([], {
+    from: '2026-12-01T00:00:00.000Z', to: '2026-12-10T00:00:00.000Z'
+  }), /seven-day window/u);
+});
