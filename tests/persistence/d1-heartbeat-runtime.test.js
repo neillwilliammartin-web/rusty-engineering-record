@@ -1513,12 +1513,12 @@ test('unexpected heartbeat failures persist safe classified evidence without raw
   const errorEvent = readback.events.find(event => event.type === 'error-detected');
   assert.ok(errorEvent);
   assert.equal(errorEvent.details.sourceErrorCode, 'ECONNRESET');
-  assert.equal(errorEvent.details.errorCode, 'RST-NET-003');
+  assert.equal(errorEvent.details.errorCode, 'RST-NET-005');
   assert.equal(errorEvent.details.errorCategory, 'network');
-  assert.equal(errorEvent.description, 'Rusty could not connect to Moltbook.');
+  assert.equal(errorEvent.description, 'Moltbook stopped answering before Rusty was finished.');
   assert.doesNotMatch(JSON.stringify(errorEvent), /Bearer|moltbook_private_token|socket reset/u);
   assert.doesNotMatch(readback.text, /Bearer|moltbook_private_token|socket reset/u);
-  assert.equal(readback.report.errorDetails[0].errorCode, 'RST-NET-003');
+  assert.equal(readback.report.errorDetails[0].errorCode, 'RST-NET-005');
 });
 
 test('heartbeat events and plain-English reports survive a runtime restart and can be checked', async () => {
