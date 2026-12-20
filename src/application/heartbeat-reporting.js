@@ -967,8 +967,10 @@ export function buildHeartbeatReport({
         available: event.details?.available === true,
         inboxReadFailed: event.details?.notificationInboxReadFailed === true,
         inboxReadDeferredForBudget: event.details?.notificationInboxReadDeferredForBudget === true,
-        durableBacklogAvailable: event.details?.durableBacklogAvailable === true,
-        notificationReplyProcessingHeld: event.details?.notificationReplyProcessingHeld === true,
+        durableBacklogAvailable: typeof event.details?.durableBacklogAvailable === 'boolean'
+          ? event.details.durableBacklogAvailable : null,
+        notificationReplyProcessingHeld: typeof event.details?.notificationReplyProcessingHeld === 'boolean'
+          ? event.details.notificationReplyProcessingHeld : null,
         errorCode: event.details?.errorCode ?? null,
         errorStatus: event.details?.errorStatus ?? null,
         failureCategory: event.details?.failureCategory ?? null,
@@ -1283,8 +1285,10 @@ export function formatHeartbeatReport(report) {
   if (inboxDiagnostics.length) {
     lines.push('', 'NOTIFICATION ROUTE DIAGNOSTICS');
     for (const item of inboxDiagnostics) {
-      const backlog = item.durableBacklogAvailable ? 'verified' : 'not verified';
-      const replyState = item.notificationReplyProcessingHeld ? 'held' : 'runnable';
+      const backlog = item.durableBacklogAvailable === true ? 'verified'
+        : item.durableBacklogAvailable === false ? 'not verified' : 'not recorded';
+      const replyState = item.notificationReplyProcessingHeld === true ? 'held'
+        : item.notificationReplyProcessingHeld === false ? 'runnable' : 'not recorded';
       const pendingReplies = Number.isSafeInteger(item.pendingNotificationReplyJobs)
         ? item.pendingNotificationReplyJobs : 'unknown';
       lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.inboxReadDeferredForBudget ? ' (deferred by budget)' : ''}${item.errorCode ? ` [${item.errorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]` : ''}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}; /home activity ${item.homeActivityReadStatus}${item.homeActivityPostsAvailable !== null ? ` (${item.homeActivityPostsAvailable} posts)` : ''}; saved replies pending: ${pendingReplies}; durable backlog: ${backlog}; reply processing: ${replyState}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
