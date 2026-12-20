@@ -511,11 +511,16 @@ export function createD1HeartbeatRuntime({
               notificationsRetiredByCategory: notificationSync.notificationsRetiredByCategory ?? {},
               notificationRetirementFailures: notificationSync.notificationRetirementFailures ?? 0,
               unclassifiedNotificationsHeld: notificationSync.unclassifiedNotificationsHeld ?? 0,
+              unclassifiedNotificationDetails: Array.isArray(notificationSync.unclassifiedNotificationDetails)
+                ? notificationSync.unclassifiedNotificationDetails : [],
               pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
               warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
             }
           });
         }
+        const notificationDetailsById = new Map(
+          (notificationSync.notificationDetails ?? []).map(detail => [detail.id, detail])
+        );
         for (const notificationId of notificationSync.notificationIds ?? []) {
           const id = `${logicalHeartbeatId}:notification-seen:${notificationId}`;
           if (existingEvents.some(event => event.id === id)) continue;
@@ -525,7 +530,24 @@ export function createD1HeartbeatRuntime({
             at: notificationSync.checkedAt ?? finishedAt,
             type: 'notification-seen',
             description: 'Rusty saved a new notification from a comment on one of his posts.',
-            details: { notificationId, wakeSlot: wakeSlot ?? null, workerRunId: runId }
+            details: {
+              notificationId,
+              wakeSlot: wakeSlot ?? null,
+              workerRunId: runId,
+              ...(notificationDetailsById.get(notificationId) ? {
+                source: 'public-post-comment',
+                category: notificationDetailsById.get(notificationId).category ?? null,
+                eventType: notificationDetailsById.get(notificationId).eventType ?? null,
+                authorName: notificationDetailsById.get(notificationId).authorName ?? null,
+                content: notificationDetailsById.get(notificationId).content ?? null,
+                receivedAt: notificationDetailsById.get(notificationId).receivedAt ?? null,
+                postId: notificationDetailsById.get(notificationId).postId ?? null,
+                commentId: notificationDetailsById.get(notificationId).commentId ?? null,
+                parentCommentId: notificationDetailsById.get(notificationId).parentCommentId ?? null,
+                isNew: typeof notificationDetailsById.get(notificationId).isNew === 'boolean'
+                  ? notificationDetailsById.get(notificationId).isNew : null
+              } : {})
+            }
           });
         }
         for (const retired of notificationSync.retiredNotificationDetails ?? []) {
@@ -541,6 +563,11 @@ export function createD1HeartbeatRuntime({
               notificationId: retired.id,
               category: retired.category ?? 'no-reply-needed',
               eventType: retired.eventType ?? null,
+              authorName: retired.authorName ?? null,
+              content: retired.content ?? null,
+              receivedAt: retired.receivedAt ?? null,
+              postId: retired.postId ?? null,
+              commentId: retired.commentId ?? null,
               reason: retired.reason ?? 'No reply was needed.',
               wakeSlot: wakeSlot ?? null,
               workerRunId: runId
