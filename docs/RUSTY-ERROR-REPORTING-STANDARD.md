@@ -171,3 +171,18 @@ Cloudflare CPU limit `1102` maps to `RST-RES-003`; exhausted subrequest budget m
 Unknown scheduled causes map to `RST-UNK-001`. They are not blindly retried, and arbitrary unknown source-code strings are not copied into telemetry. The cause must be checked before Rusty retries the work.
 
 Candidate tests cover every scheduled classifier branch, nested allow-listed causes, safe source-code logging, and exact D1 allowance detection. The change remains unmerged and undeployed; migration `0006_error_event_classifications.sql` remains unapplied.
+
+### Source-emitter inventory and redaction guard — candidate PR #908
+
+The source audit identifies three literal genuine-error event emitters:
+- `error-detected` — D1 heartbeat runtime failure boundary.
+- `worker-step-failed` — scheduled heartbeat step failure boundary.
+- `research-profile-failed` — research profile completion boundary.
+
+A source-scanning regression test now inventories literal failure/error event types across `src/**/*.js`. A new literal emitter must be registered in `GENUINE_ERROR_EVENT_TYPES` and must produce a stable code, description, category, affected task and next step, or the test fails.
+
+Error-source extraction follows at most four nested causes and accepts only catalogue keys or known canonical Rusty codes. A generic D1 code 7500 is normalised to the general database error; only the exact daily row-read/row-write allowance evidence produces the resource lock codes. Unknown source codes and forged `RST-...` values are rejected. Unknown worker-step failures use `RST-UNK-001`.
+
+The scheduler no longer stores arbitrary exception messages in its error event. It keeps only a small set of known safe status phrases; otherwise it records `unclassified-runtime-error`. Nested source diagnostics are retained only when allow-listed. These changes are covered by regression tests for secret-bearing messages, forged codes, nested network causes and unknown failures.
+
+These are candidate-source changes only. They do not read or write Rusty's production D1 allowance, replay heartbeats, run simulated challenges, or perform public Moltbook actions.
