@@ -251,11 +251,15 @@ function buildSocialPulse(events) {
     const category = kind === 'unclassified' ? 'unclassified'
       : kind === 'retired' ? (raw.category ?? 'no-reply-needed')
         : raw.category ?? 'comment';
+    const pendingJobState = cleanLine(raw.replyJobState)?.toLowerCase() ?? null;
     const replyStatus = kind === 'unclassified' ? 'held-unclassified'
       : kind === 'retired' ? 'no-reply-needed'
         : repliedIds.has(notificationId) ? 'publicly-confirmed'
           : acknowledgedIds.has(notificationId) ? 'acknowledged'
-            : 'not-confirmed';
+            : kind === 'pending' ? (pendingJobState === 'held' ? 'held'
+              : ['pending', 'queued', 'running', 'ready'].includes(pendingJobState) ? 'pending-reply'
+                : 'not-confirmed')
+              : 'not-confirmed';
     const record = {
       notificationId,
       source: raw.source ?? (kind === 'unclassified' ? 'Moltbook notification inbox' : 'public comment readback'),
@@ -268,6 +272,8 @@ function buildSocialPulse(events) {
       postId: cleanLine(raw.postId),
       commentId: cleanLine(raw.commentId),
       parentCommentId: cleanLine(raw.parentCommentId),
+      replyJobId: cleanLine(raw.replyJobId),
+      replyJobState: pendingJobState,
       isNew: typeof raw.isNew === 'boolean' ? raw.isNew : null,
       replyStatus,
       eventId: sourceEvent?.id ?? null
@@ -284,12 +290,12 @@ function buildSocialPulse(events) {
       addRecord({ ...details, notificationId: details.notificationId }, event, 'seen');
     } else if (event.type === 'notification-retired') {
       addRecord({ ...details, notificationId: details.notificationId }, event, 'retired');
-    } else if (event.type === 'notification-inbox-checked' &&
-        Array.isArray(details.unclassifiedNotificationDetails)) {
-      for (const item of details.unclassifiedNotificationDetails) {
-        if (item && typeof item === 'object' && !Array.isArray(item)) {
-          addRecord(item, event, 'unclassified');
-        }
+    } else if (event.type === 'notification-inbox-checked') {
+      for (const item of Array.isArray(details.unclassifiedNotificationDetails) ? details.unclassifiedNotificationDetails : []) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) addRecord(item, event, 'unclassified');
+      }
+      for (const item of Array.isArray(details.pendingNotificationDetails) ? details.pendingNotificationDetails : []) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) addRecord(item, event, 'pending');
       }
     }
   }
@@ -316,14 +322,18 @@ function buildSocialPulse(events) {
     repeatedSenders,
     twoWayInteractions: notifications.filter(item =>
       item.replyStatus === 'publicly-confirmed' || item.replyStatus === 'acknowledged'),
-    notYetConfirmed: notifications.filter(item => item.replyStatus === 'not-confirmed'),
+    notYetConfirmed: notifications.filter(item =>
+      ['not-confirmed', 'pending-reply', 'held'].includes(item.replyStatus)),
+    pendingDetailsOmitted: events.reduce((total, event) =>
+      total + (event.type === 'notification-inbox-checked'
+        ? Number(event.details?.pendingNotificationDetailsOmitted ?? 0) : 0), 0),
     detailsMissing,
     voterIdentities: { status: 'unavailable', reason: 'The verified public sources provide aggregate counts, not a voter list.' },
     followerIdentities: { status: 'unavailable', reason: 'The verified public sources do not provide a complete follower identity list.' },
     relationshipHistory: {
-      scope: 'current-heartbeat',
-      crossHeartbeatAvailable: false,
-      reason: 'Longer-term relationships are not inferred without verified multi-heartbeat identity history.'
+      scope: 'current-heartbeat-and-saved-pending-notifications',
+      crossHeartbeatAvailable: 'pending-notifications-only',
+      reason: 'Repeated senders can be shown from current and still-pending saved notifications; completed historical interactions are not retained in this report.'
     }
   };
 }
@@ -875,7 +885,9 @@ export function formatHeartbeatReport(report) {
         ? "Rusty's reply was publicly confirmed."
         : item.replyStatus === 'no-reply-needed' ? 'No reply was needed.'
           : item.replyStatus === 'held-unclassified' ? 'Held because the notification type is not recognised.'
-            : 'No public reply confirmation is recorded yet.';
+            : item.replyStatus === 'pending-reply' ? 'A reply job is waiting for public confirmation.'
+              : item.replyStatus === 'held' ? 'The reply is held for checking.'
+                : 'No public reply confirmation is recorded yet.';
       const freshness = item.isNew === true ? 'new' : item.isNew === false ? 'previously saved' : 'newness unknown';
       lines.push(`- ${item.receivedAt ?? 'time not supplied'} — ${sender} — ${type} (${freshness}): ${message}${target ? `; thread: ${target}` : ''}${item.contentTruncated ? ' [message text truncated]' : ''}. ${reply}`);
     }
@@ -887,13 +899,16 @@ export function formatHeartbeatReport(report) {
   const repeatedSenders = Array.isArray(socialPulse.repeatedSenders) ? socialPulse.repeatedSenders : [];
   if (repeatedSenders.length) {
     for (const item of repeatedSenders) {
-      lines.push(`- Repeated sender this heartbeat: ${item.sender} (${item.notifications} notifications; ${item.confirmedReplies} publicly confirmed replies).`);
+      lines.push(`- Repeated sender in this heartbeat or saved pending inbox: ${item.sender} (${item.notifications} notifications; ${item.confirmedReplies} publicly confirmed replies).`);
     }
   } else if (socialNotifications.length) {
     lines.push('- No sender appeared more than once in this heartbeat.');
   }
   lines.push(`- Verified two-way interactions this heartbeat: ${Array.isArray(socialPulse.twoWayInteractions) ? socialPulse.twoWayInteractions.length : 0}.`);
   lines.push(`- Notifications without a publicly confirmed reply yet: ${Array.isArray(socialPulse.notYetConfirmed) ? socialPulse.notYetConfirmed.length : 0}.`);
+  if (socialPulse.pendingDetailsOmitted > 0) {
+    lines.push(`- Additional saved pending notifications not listed because of the safe report limit: ${socialPulse.pendingDetailsOmitted}.`);
+  }
   lines.push('- Named voters: unavailable from the verified public sources; vote totals are aggregate only.');
   lines.push('- New follower identities: unavailable unless a verified notification supplies the identity; no complete public follower list is exposed.');
   lines.push('- Longer-term relationships: not inferred from a single heartbeat.');
