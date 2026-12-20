@@ -3115,6 +3115,38 @@ test('exhausted notification request lane defers comment GET without failure mar
 });
 
 
+test('one remaining notification request is reserved for /home before deferring the detailed inbox', async () => {
+  const repository = makeRepository();
+  let used = 0;
+  const calls = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    readClient: {
+      getBudgetSnapshot() { return { name: 'notifications', limit: 5, used, remaining: 1 - used }; },
+      async getHome() {
+        calls.push('home');
+        used += 1;
+        return { activity_on_your_posts: [] };
+      },
+      async getNotifications() {
+        calls.push('inbox');
+        throw new Error('the exhausted lane must not send the detailed inbox request');
+      }
+    },
+    async draftReply() { throw new Error('no draft expected'); }
+  });
+
+  const result = await sync.sync();
+  assert.deepEqual(calls, ['home']);
+  assert.equal(result.homeActivityReadStatus, 'available');
+  assert.equal(result.notificationInboxReadDeferredForBudget, true);
+  assert.equal(result.notificationInboxReadFailed, false);
+  assert.equal(result.notificationPagesRead, 0);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
 test('an unsent inbox budget error is deferred rather than reported as a read failure', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
@@ -3151,6 +3183,7 @@ test('bounded notification page scan checks /home first, then the inbox and avai
     comment_id: 'comment-' + index
   }));
   const visited = [];
+  const readOrder = [];
   let budgetUsed = 0;
   let homeReads = 0;
   const sync = createMoltbookNotificationSynchronizer({
@@ -3163,14 +3196,15 @@ test('bounded notification page scan checks /home first, then the inbox and avai
     maxPendingReplyJobs: 6,
     readClient: {
       getBudgetSnapshot() { return { name: 'notifications', limit: 5, used: budgetUsed, remaining: 5 - budgetUsed }; },
-      async getHome() { homeReads += 1; budgetUsed += 1; return { activity_on_your_posts: [] }; },
-      async getNotifications() { budgetUsed += 1; return { notifications: posts }; },
+      async getHome() { readOrder.push('home'); homeReads += 1; budgetUsed += 1; return { activity_on_your_posts: [] }; },
+      async getNotifications() { readOrder.push('inbox'); budgetUsed += 1; return { notifications: posts }; },
       async getPostComments(postId) { budgetUsed += 1; visited.push(postId); return { comments: [] }; }
     },
     async draftReply() { throw new Error('no reply draft expected for empty comment pages'); }
   });
 
   const result = await sync.sync();
+  assert.deepEqual(readOrder, ['home', 'inbox']);
   assert.equal(result.notificationPagesRead, 1);
   assert.equal(result.postsChecked, 3);
   assert.deepEqual(visited, ['post-0', 'post-1', 'post-2']);
