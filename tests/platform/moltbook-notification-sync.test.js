@@ -3394,9 +3394,9 @@ test('a denied public home fallback records its own safe error without moving th
   assert.equal(result.homeActivityReadStatus, 'failed');
   assert.equal(result.homeActivityReadErrorCode, 'FORBIDDEN');
   assert.equal(result.homeActivityReadErrorStatus, 403);
-  assert.equal(result.homeActivityFailureCategory, 'forbidden');
-  assert.equal(result.homeActivityErrorEndpoint, '/api/v1/home');
-  assert.equal(result.homeActivityPlatformError, 'forbidden');
+  assert.equal(result.homeActivityReadFailureCategory, 'forbidden');
+  assert.equal(result.homeActivityReadErrorEndpoint, '/api/v1/home');
+  assert.equal(result.homeActivityReadPlatformError, 'forbidden');
   assert.equal(await repository.getNotificationPageCursor(), 'keep-this-cursor');
   assert.equal(result.notificationPageCursorAdvanced, false);
 });
