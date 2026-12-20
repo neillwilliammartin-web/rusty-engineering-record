@@ -26,11 +26,11 @@ export const WATCHDOG_ERRORS = Object.freeze({
   },
   CPU_ROLLOVER_WARNING: {
     code: 'RST-WDG-005',
-    description: 'Rusty completed its wake, but CPU time exceeded the Free-plan 10 ms allowance. Occasional rollover is possible; repeated overruns risk termination.'
+    description: 'Rusty completed its wake, but the recorded CPU time is above the 10 ms Free-plan reference limit. Cloudflare documents CPU rollover, so an above-limit reading with a successful invocation is a warning, not proof of a failed wake. Repeated readings should be checked against the account usage model and Worker CPU configuration.'
   },
   CPU_PERSISTENT_OVERRUN: {
     code: 'RST-WDG-006',
-    description: 'Several consecutive Rusty wakes exceeded the Free-plan 10 ms CPU allowance. Cloudflare recorded them as successful, but this repeated overrun needs urgent investigation because future wakes may be terminated.'
+    description: 'Several consecutive Rusty wakes have CPU readings above 10 ms, while Cloudflare recorded them as successful. CPU rollover can explain above-limit readings without an invocation error; verify the account usage model and Worker CPU configuration before treating this as a plan-limit breach.'
   }
 });
 
@@ -317,9 +317,9 @@ export async function runWatchdog({
     message: classified.errors.length > 0
       ? 'One or more Rusty scheduled wakes need checking. The cause is not guessed.'
       : classified.alerts.length > 0
-        ? 'Rusty completed the recorded wakes, but consecutive CPU overruns need urgent investigation.'
+        ? 'Rusty completed the recorded wakes, but repeated above-limit CPU readings need review. Cloudflare rollover can explain some successful readings; verify the account usage model and Worker CPU configuration before treating them as a breach.'
         : classified.warnings.length > 0
-          ? 'Cloudflare found every expected Rusty scheduled wake, but CPU time exceeded the Free-plan allowance on one or more wakes.'
+          ? 'Cloudflare found every expected Rusty scheduled wake, but recorded above-limit CPU readings. Rollover may explain successful invocations; verify the account usage model and Worker CPU configuration.'
           : 'Cloudflare found every expected Rusty scheduled wake in this check.'
   };
 }
@@ -328,7 +328,7 @@ export function formatSummary(report) {
   const lines = [
     '# Rusty Cron wake watchdog',
     '',
-    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'passed-with-warnings' ? 'PASS WITH CPU WARNING' : report.status === 'attention-required' ? 'ATTENTION REQUIRED — REPEATED CPU OVERRUN' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
+    `**Result:** ${report.status === 'passed' ? 'PASS' : report.status === 'passed-with-warnings' ? 'PASS WITH CPU WARNING' : report.status === 'attention-required' ? 'REPEATED CPU WARNING — CHECK CONFIGURATION' : report.status === 'not-due' ? 'NOT DUE' : 'FAIL'}`,
     report.checkedAt ? `**Checked:** ${report.checkedAt}` : '',
     report.message ?? '',
     ''
