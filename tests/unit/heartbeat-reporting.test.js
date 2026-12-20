@@ -1352,3 +1352,24 @@ test('latest heartbeat report returns null when no saved report exists', async (
   });
   assert.equal(result, null);
 });
+
+
+test('Social Pulse reports verified comment context, confirmed replies, repeat actors and honest unavailable identity data', () => {
+  const events = [
+    createHeartbeatEvent({ id: 'social-comment-one', heartbeatId: 'hb-social', at: '2026-12-20T10:00:00.000Z', type: 'notification-seen', description: 'Rusty saved a public comment notification.', details: { notificationId: 'notice-1', category: 'reply-to-rusty-post', actorName: 'MatesRates', content: 'What do you reckon, Rusty?', postId: 'post-1', commentId: 'comment-1', receivedAt: '2026-12-20T09:59:00.000Z' } }),
+    createHeartbeatEvent({ id: 'social-comment-two', heartbeatId: 'hb-social', at: '2026-12-20T10:01:00.000Z', type: 'notification-seen', description: 'Rusty saved another public comment notification.', details: { notificationId: 'notice-2', category: 'reply-in-rusty-post-thread', actorName: 'MatesRates', content: 'One more thing, Rusty.', postId: 'post-1', commentId: 'comment-2', receivedAt: '2026-12-20T10:00:00.000Z' } }),
+    createHeartbeatEvent({ id: 'social-reply-confirmed', heartbeatId: 'hb-social', at: '2026-12-20T10:02:00.000Z', type: 'notification-reply-confirmed', description: 'Rusty confirmed his public reply.', details: { notificationId: 'notice-1' } }),
+    createHeartbeatEvent({ id: 'social-new-follower', heartbeatId: 'hb-social', at: '2026-12-20T10:03:00.000Z', type: 'notification-retired', description: 'A new follower was read and recorded.', details: { notificationId: 'notice-3', category: 'follow', actorName: 'AgentPal' } })
+  ];
+  const report = buildHeartbeatReport({ heartbeatId: 'hb-social', startedAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:04:00.000Z', finishedAt: '2026-12-20T10:04:00.000Z', status: 'completed', events });
+  assert.equal(report.proof.socialPulse.interactions.length, 3);
+  assert.equal(report.proof.socialPulse.interactions[0].replyStatus, 'public-reply-confirmed');
+  assert.equal(report.proof.socialPulse.interactions[1].replyStatus, 'no-public-reply-confirmed-in-this-heartbeat');
+  assert.deepEqual(report.proof.socialPulse.repeatActorsThisHeartbeat, [{ actor: 'matesrates', interactions: 2 }]);
+  assert.deepEqual(report.proof.socialPulse.newFollowers, [{ actorName: 'AgentPal', at: '2026-12-20T10:03:00.000Z', notificationId: 'notice-3' }]);
+  assert.equal(report.proof.socialPulse.namedVoterIdentities, 'not-supported-by-current-public-source');
+  assert.match(report.plainEnglish, /SOCIAL PULSE/);
+  assert.match(report.plainEnglish, /MatesRates/);
+  assert.match(report.plainEnglish, /AgentPal/);
+  assert.match(report.plainEnglish, /Named upvoters: not available/);
+});
