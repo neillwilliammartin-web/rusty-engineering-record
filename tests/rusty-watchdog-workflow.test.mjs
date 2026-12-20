@@ -7,20 +7,20 @@ const publicWorkflow = readFileSync(new URL('../.github/workflows/rusty-public-a
 
 test('watchdog workflows remain offline/manual only until scheduled activation is separately approved', () => {
   for (const workflow of [cronWorkflow, publicWorkflow]) {
-    assert.match(workflow, /workflow_dispatch:/u);
-    assert.match(workflow, /pull_request:/u);
-    assert.match(workflow, /offline-tests:/u);
-    assert.doesNotMatch(workflow, /(^|\\n)\\s*schedule:/u);
-    assert.doesNotMatch(workflow, /check-live-cron:/u);
-    assert.doesNotMatch(workflow, /collect-public-activity:/u);
-    assert.doesNotMatch(workflow, /CLOUDFLARE_ANALYTICS_API_TOKEN/u);
-    assert.doesNotMatch(workflow, /RUSTY_WATCHDOGS_ENABLED/u);
+    assert.ok(workflow.includes('workflow_dispatch:'));
+    assert.ok(workflow.includes('pull_request:'));
+    assert.ok(workflow.includes('offline-tests:'));
+    assert.ok(!workflow.includes('schedule:'));
+    assert.ok(!workflow.includes('check-live-cron:'));
+    assert.ok(!workflow.includes('collect-public-activity:'));
+    assert.ok(!workflow.includes('CLOUDFLARE_ANALYTICS_API_TOKEN'));
+    assert.ok(!workflow.includes('RUSTY_WATCHDOGS_ENABLED'));
   }
-  assert.match(cronWorkflow, /node --test tests\\/rusty-cron-watchdog\\.test\\.mjs/u);
-  assert.match(publicWorkflow, /node --test tests\\/rusty-public-activity-watchdog\\.test\\.mjs/u);
+  assert.ok(cronWorkflow.includes('node --test tests/rusty-cron-watchdog.test.mjs'));
+  assert.ok(publicWorkflow.includes('node --test tests/rusty-public-activity-watchdog.test.mjs'));
 });
 
-test('watchdog offline tests do not perform live collection or Cloudflare analytics reads', () => {
-  assert.doesNotMatch(cronWorkflow, /scripts\\/rusty-cron-watchdog\\.mjs\\s*$/mu);
-  assert.doesNotMatch(publicWorkflow, /scripts\\/rusty-public-activity-watchdog\\.mjs\\s*$/mu);
+test('watchdog workflows do not invoke live collection scripts', () => {
+  assert.ok(!cronWorkflow.includes('node scripts/rusty-cron-watchdog.mjs'));
+  assert.ok(!publicWorkflow.includes('node scripts/rusty-public-activity-watchdog.mjs'));
 });
