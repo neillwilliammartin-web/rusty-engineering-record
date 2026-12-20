@@ -349,6 +349,7 @@ function safeFeedScanDetails(value) {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 10).map(scan => ({
     feedId: safeStepReasonCode(scan?.feedId ?? scan?.id) ?? 'unknown',
+    ...(safeStepReasonCode(scan?.lane) ? { lane: safeStepReasonCode(scan.lane) } : {}),
     status: ['checked', 'unavailable', 'deferred'].includes(scan?.status) ? scan.status : 'unknown',
     itemCount: Number.isSafeInteger(scan?.itemCount ?? scan?.itemsFound) &&
       (scan.itemCount ?? scan.itemsFound) >= 0 ? (scan.itemCount ?? scan.itemsFound) : 0,
