@@ -1821,6 +1821,25 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  // Capture each request lane after the cycle. Profile B's protected
+  // seven-request discovery allowance is four source reads plus three fresh
+  // thread-comment reads; optional conversation/RSS work must remain separate.
+  const safeSubrequestBudget = snapshot => {
+    if (!snapshot || typeof snapshot !== 'object') return null;
+    const numeric = value => Number.isFinite(Number(value)) ? Number(value) : null;
+    return {
+      name: typeof snapshot.name === 'string' ? snapshot.name.slice(0, 64) : null,
+      limit: numeric(snapshot.limit),
+      used: numeric(snapshot.used),
+      remaining: numeric(snapshot.remaining)
+    };
+  };
+  summary.requestBudgets = {
+    optionalResearch: safeSubrequestBudget(sources.getBudgetSnapshot?.()),
+    discussionDiscovery: safeSubrequestBudget(sources.getDiscussionDiscoveryBudgetSnapshot?.()),
+    freshThreadReads: safeSubrequestBudget(sources.getDiscussionThreadBudgetSnapshot?.())
+  };
+
   // Keep source-level discovery failures and warning details durable. The
   // heartbeat's compact status counters are not enough to diagnose a profile
   // that returns no usable discussions, especially after a Worker restart.
@@ -1843,6 +1862,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           workProfile,
           warnings: summary.warnings.slice(0, 50).map(item => String(item).slice(0, 240)),
           discussionSourceDiagnostics: summary.discussionSourceDiagnostics ?? null,
+          requestBudgets: summary.requestBudgets ?? null,
           followPlanning: summary.followPlanning ?? null,
           feedScans: Array.isArray(summary.feedScans) ? summary.feedScans.slice(0, 20) : []
         }
