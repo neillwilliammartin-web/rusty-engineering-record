@@ -331,7 +331,7 @@ export function safeErrorSourceCodeFromError(error) {
   for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
     seen.add(current);
     for (const candidate of [current.code, current.transportErrorCode]) {
-      if (Number(candidate) === 7500) return 'D1_ERROR';
+      if (candidate === 7500 || candidate === '7500') return 'D1_ERROR';
       const safe = safeErrorSourceCode(candidate);
       if (safe) return safe;
     }
