@@ -302,7 +302,14 @@ function summariseFeedScans(value) {
     attempted: value.length,
     checked: value.filter(scan => scan?.status === 'checked').length,
     unavailable: value.filter(scan => scan?.status === 'unavailable').length,
-    deferred: value.filter(scan => scan?.status === 'deferred').length
+    deferred: value.filter(scan => scan?.status === 'deferred').length,
+    items: value.slice(0, 12).map(scan => ({
+      ...(typeof scan?.feedId === 'string' ? { feedId: scan.feedId.slice(0, 80) } : {}),
+      ...(typeof scan?.lane === 'string' ? { lane: scan.lane.slice(0, 40) } : {}),
+      status: ['checked', 'unavailable', 'deferred'].includes(scan?.status) ? scan.status : 'unknown',
+      itemCount: Number.isSafeInteger(scan?.itemCount) && scan.itemCount >= 0 ? scan.itemCount : 0,
+      ...(typeof scan?.errorCode === 'string' ? { errorCode: safeStepReasonCode(scan.errorCode) } : {})
+    }))
   };
 }
 
