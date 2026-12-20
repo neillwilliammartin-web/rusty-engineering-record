@@ -991,7 +991,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
     : typeof sources.getBudgetSnapshot === 'function'
       ? sources.getBudgetSnapshot() : null;
-  if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
+  if (discussionsDue && aiBudgetUnavailable) {
+    // Once the free AI allowance is exhausted, preserve unseen human replies
+    // and stop lower-priority new-thread discovery until the UTC reset.
+    summary.warnings.push('discussion-discovery-deferred-ai-neuron-quota');
+  } else if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
       discussionBudget.remaining < 4) {
     summary.warnings.push('discussion-discovery-deferred-to-preserve-four-source-scan');
   } else if (discussionsDue) {
