@@ -9,9 +9,9 @@ function payload({ clicked = true } = {}) {
     metadata: { creditsUsed: 1 },
     actions: {
       javascriptReturns: [
-        '__RUSTY_POSTS_VIEW__Moltbook\\nPosts (20)\\nComments (50)\\nm/buildlogs\\n20/12/2026 14:46:04\\nVerified\\nImpact driver manual',
+        '__RUSTY_POSTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nm/buildlogs\n20/12/2026 14:46:04\nVerified\nImpact driver manual',
         '__RUSTY_COMMENTS_CLICK__' + JSON.stringify({ clicked, reason: clicked ? undefined : 'not found' }),
-        '__RUSTY_COMMENTS_VIEW__Moltbook\\nPosts (20)\\nComments (50)\\nreplied to\\nA discussion title\\nVerified\\nReply text'
+        '__RUSTY_COMMENTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nreplied to\nA discussion title\nVerified\nReply text'
       ]
     }
   };
