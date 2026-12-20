@@ -85,14 +85,14 @@
 - Consumes: independent Cloudflare scheduled-invocation telemetry and offline exact-source CPU profiles.
 - Produces: a demonstrated root cause and a bounded candidate optimization; only natural Cloudflare CPU telemetry can prove the live 10 ms Free limit is met.
 
-- [ ] Obtain an exact-current-source offline profile or equivalent isolated profile. The retained 01:14 profile used base `97ba239e...`, 14 commits behind current release head `73ec6af8...`, and its largest costs were the Node fake-D1 test harness, cloning, parsing and report formatting.
-- [ ] Identify the actual application-level hot path before changing code.
+- [x] Obtain an exact-current-source offline profile using profile-only PR #909 and the 48-wake workload. Exact base `73ec6af8abe120806b72feff4b42fdfe4e60fb4a`; integrated workload sampled 1,058.92 ms. Largest samples were fake D1 `all`/`run`/`first`, `structuredClone`, repository JSON parsing, garbage collection, report formatting, editorial scoring and notification sync. The profile is a Node test-harness profile, not live Cloudflare CPU attribution.
+- [ ] Identify the actual Cloudflare application-level hot path before changing code. The current offline profile does not explain the live 684–1,550 ms measurements.
 - [ ] Write a regression/performance test first and observe the expected failure or baseline.
 - [ ] Implement one bounded optimization and compare the same 48-wake workload.
 - [ ] Require all exact-source, restart/persistence and isolated gates.
 - [ ] Wait for natural Cron telemetry to prove the CPU trend; never use a production replay or extra live invocation.
 
-**Current evidence:** four consecutive successful invocations exceeded the Free 10 ms allowance: 1,550.295 ms, 898.854 ms, 683.871 ms and 1,142.741 ms. Watchdog alerts #677. The previous PR #869 Node profile improvement was about 30%, but it was not a Cloudflare CPU proof.
+**Current evidence:** the latest natural four-slot window (01:15–02:45 UTC) was 898.854 ms, 683.871 ms, 1,142.741 ms and 769.213 ms, all successful wakes above the Free 10 ms allowance. Watchdog alerts #677. PR #869's 30% Node profile improvement and the exact-current 48-wake profile are not Cloudflare CPU proofs. Cloudflare's on-demand production profiler can capture a CPU profile from a recently active isolate without invoking code, but it profiles a live isolate for 1–50 seconds and may add sampling overhead; obtain explicit owner approval before using it.
 
 ### Task 4: Error catalogue and durable failure evidence
 
@@ -107,13 +107,13 @@
 - Consumes: safe source error codes and nested transport causes.
 - Produces: a stable RST code, plain-English description, category, severity, affected task and next step, with no raw exception text.
 
-- [ ] Add an exhaustive catalogue mapping test and an unknown-code fallback test.
-- [ ] Add a failing durable-runtime test proving raw exception and nested-cause text are not persisted.
-- [ ] Classify only allow-listed top-level or nested source codes; map generic D1 error 7500 to storage, never to daily allowance exhaustion.
-- [ ] Persist the safe classification in the existing event/report path; do not add an extra event row or D1 read.
-- [ ] Add distinct stable codes for materially different transport and durable-storage failures.
-- [ ] Run the full offline suite and exact-source release proof.
-- [ ] Keep migration 0006 and historical backfill separate; do not run production D1 queries while the daily read allowance is exhausted.
+- [x] Add an exhaustive catalogue mapping test, explicit alias-group guard and unknown-code fallback test.
+- [x] Add a failing durable-runtime test proving raw exception and nested-cause text are not persisted.
+- [x] Classify only allow-listed top-level or nested source codes; map generic D1 error 7500 to storage, never to daily allowance exhaustion.
+- [x] Persist the safe classification in the existing event/report path; do not add an extra event row or D1 read.
+- [x] Add distinct stable codes for materially different transport and durable-storage failures.
+- [x] Run the full offline suite and exact-source release proof.
+- [x] Keep migration 0006 and historical backfill separate; no production D1 query or migration was run.
 
 **Current evidence:** draft PR #908 contains the failing tests and implementation candidate; exact-head CI must prove red-to-green before the issue can be closed.
 
