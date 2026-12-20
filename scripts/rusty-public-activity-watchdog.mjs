@@ -692,7 +692,7 @@ export function formatSummary(report) {
   if (report.commentsEndpoint) lines.push('**Comments endpoint:** GET ' + COMMENTS_ENDPOINT + '; HTTP ' + (report.commentsEndpoint.httpStatus ?? 'not available') +
     '; records: ' + (report.commentsEndpoint.recordsReceived ?? 'not available') + '; status: ' + (report.commentsEndpointStatus ?? 'unknown') + '.');
   if (report.verificationSummary) lines.push('**Public comment badges:** ' + report.verificationSummary.verified + ' verified by exact thread readback; ' +
-    report.verificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.verificationSummary.threadWindowMismatch + ' thread-window mismatches; ' + report.verificationSummary.pending + ' pending; '
+    report.verificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.verificationSummary.threadWindowMismatch + ' thread-window mismatches; ' + report.verificationSummary.pending + ' pending; ' +
     report.verificationSummary.notVerified + ' not verified; ' + report.verificationSummary.unknown + ' unknown.');
   if (report.postVerificationSummary) lines.push('**Public post badges:** ' + report.postVerificationSummary.verified + ' verified by exact post readback; ' +
     report.postVerificationSummary.profileOnlyVerified + ' profile-only verified (not counted); ' + report.postVerificationSummary.pending + ' pending; ' +
