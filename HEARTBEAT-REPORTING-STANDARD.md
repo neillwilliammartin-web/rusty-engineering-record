@@ -30,6 +30,15 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 1. **Heartbeat snapshot** — time, profile, live version, result, completion and public confirmation.
 2. **Rusty out in the wild** — comments, original post, discovery, notifications, replies, votes/follows and post timing.
+
+   **Social Pulse subsection (inside this existing section; it is not an eleventh section):**
+   - Show each public notification and saved pending notification when details are available: received time, raw event type/category, sender name, stable account ID if supplied, message text, exact post/comment/thread IDs, and whether Rusty's reply was publicly confirmed, is waiting/held, or has no confirmation yet.
+   - Show a two-way interaction only when the exact public reply was confirmed. Count repeat interactions as the same account only when Moltbook supplied the same stable public account ID. A repeated display name without an ID must be labelled unverified, not a relationship.
+   - Show pending/unanswered engagement with its known reply-job state. Do not describe a notification as answered merely because a draft or write was attempted. Private messages remain excluded.
+   - Show follower-count and post/comment vote-score changes only when comparing two successful public snapshots. These are aggregate changes: never invent voter identities or claim a named new follower without an explicit verified source. A missing baseline or missing counter is **NOT AVAILABLE**, not zero.
+   - Keep unclassified notification types visibly held and report their raw type only; do not guess that an unknown event means a follow, upvote or reaction.
+   - Reuse the normal inbox sync, existing event/report writes and the existing bounded public observer. Do not add production D1/KV queries or event rows, Workers AI calls, public actions, private messages, third-party credentials or paid services.
+
 3. **Verification and challenge learning** — challenges encountered, pass/fail, green badge, failed types, causes and saved solutions.
 4. **Research, ideas and self-improvement** — research, Rusty's ideas for improving himself, owner suggestions and research used in writing.
 5. **What's powering the personality?** — RSS, comedy stock material, Cockney material, current events, proof of use and relevance.
