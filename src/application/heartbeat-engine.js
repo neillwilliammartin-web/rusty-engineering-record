@@ -1262,6 +1262,7 @@ export async function runHeartbeat(input, ports) {
     // Keep this lane's persisted cap separate from the current job's live budget.
     // A stale notification snapshot must never be attached to a discussion result.
     input.notificationReplyBudgetDiagnostics = null;
+    input.resourceBudgetDiagnostics = null;
     const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
     if (!hold) return;
     const currentNowMs = Date.parse(now);
