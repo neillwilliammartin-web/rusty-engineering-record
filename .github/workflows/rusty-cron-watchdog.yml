@@ -15,7 +15,7 @@ on:
       - "tests/rusty-public-activity-watchdog.test.mjs"
       - "tests/rusty-watchdog-workflow.test.mjs"
       - "scripts/rusty-observability-social-pulse.mjs"
-      - "tests/rusty-observability-social-pulse.test.mjs tests/rusty-observability-social-pulse-watchdog.test.mjs"
+      - "tests/rusty-observability-social-pulse.test.mjs"
       - "scripts/rusty-observability-social-pulse-watchdog.mjs"
       - "tests/rusty-observability-social-pulse-watchdog.test.mjs"
 
@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: 24
       - name: Run offline watchdog tests
-        run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs tests/rusty-observability-social-pulse.test.mjs
+        run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs tests/rusty-observability-social-pulse.test.mjs tests/rusty-observability-social-pulse-watchdog.test.mjs
 
   check-live-cron:
     if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' }}
