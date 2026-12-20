@@ -2416,7 +2416,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
         return [{
           id: 'priority-thread', title: 'A useful AI agent discussion',
           summary: 'A concrete discussion about how agent memory survives a restart and what should be checked.',
-          tags: ['AI'], activityScore: 8, createdAt: '2026-12-18T14:00:00.000Z',
+          tags: ['automation'], activityScore: 8, createdAt: '2026-12-18T14:00:00.000Z',
           commentCount: 2
         }];
       },
