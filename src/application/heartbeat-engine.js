@@ -1350,7 +1350,7 @@ export async function runHeartbeat(input, ports) {
     input.notificationReplyBudgetHold = true;
     input.notificationReplyBudgetHoldUntil = resetAt;
     input.notificationReplyBudgetSnapshot = refreshedSnapshot;
-    input.resourceBudgetDiagnostics = {
+    input.notificationReplyBudgetDiagnostics = {
       scope: 'rusty-internal-daily-action-budget',
       resourceClass: 'application-policy',
       actionKind: 'notification-reply',
@@ -1360,7 +1360,9 @@ export async function runHeartbeat(input, ports) {
       limitingBuckets,
       attributionStatus: limitingBuckets.length > 0 ? 'identified' : 'unconfirmed',
       actionBudget: refreshedSnapshot,
-      sharedBudget: refreshedSharedBudget,
+      // The persisted parent snapshot is not a live read. Leave it out rather
+      // than presenting stale shared totals as the current action's allowance.
+      sharedBudget: null,
       resetAt
     };
   };
