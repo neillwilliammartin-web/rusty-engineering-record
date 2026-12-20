@@ -381,8 +381,9 @@ function summariseScheduledStep(step, index) {
           eventType: safeStepReasonCode(item.eventType),
           category: safeStepReasonCode(item.category),
           authorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          authorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
           contentPreview: typeof item.content === 'string'
-            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+            ? item.content.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
           contentTruncated: typeof item.content === 'string' && item.content.length > 500,
           receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
           postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
@@ -396,11 +397,12 @@ function summariseScheduledStep(step, index) {
           id: typeof item.id === 'string' ? item.id.slice(0, 160) : null,
           eventType: safeStepReasonCode(item.eventType),
           authorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          authorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
           receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
           postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
           commentId: typeof item.commentId === 'string' ? item.commentId.slice(0, 120) : null,
           contentPreview: typeof item.content === 'string'
-            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null
+            ? item.content.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null
         })) : [],
       pendingDetails: Array.isArray(notification.pendingNotificationDetails)
         ? notification.pendingNotificationDetails.slice(0, 20).map(item => ({
@@ -408,8 +410,9 @@ function summariseScheduledStep(step, index) {
           eventType: safeStepReasonCode(item.eventType),
           category: safeStepReasonCode(item.category),
           authorName: typeof item.authorName === 'string' ? item.authorName.slice(0, 100) : null,
+          authorId: item.authorId === null || item.authorId === undefined ? null : String(item.authorId).slice(0, 160),
           contentPreview: typeof item.content === 'string'
-            ? item.content.replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
+            ? item.content.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').slice(0, 500) : null,
           contentTruncated: typeof item.content === 'string' && item.content.length > 500,
           receivedAt: typeof item.receivedAt === 'string' ? item.receivedAt : null,
           postId: typeof item.postId === 'string' ? item.postId.slice(0, 120) : null,
