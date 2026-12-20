@@ -589,7 +589,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
                 type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
                 receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1', parentCommentId: 'parent-1',
                 replyStatus: 'Reply confirmed visible on Moltbook.',
-                content: 'Hello Bearer supersecret123 and moltbook_12345678901234567890'
+                content: 'Hello Bearer supersecret123 api_key=topsecret password:foo secret=bar and moltbook_12345678901234567890'
               }, {
                 eventId: 'hb-1:retired:notification-2', notificationId: 'notification-2',
                 type: 'new follower', authorName: 'NewAgent', actorId: 'agent-new-agent',
@@ -658,7 +658,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].parentCommentId, 'parent-1');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].actorId, 'agent-matesrates');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].contentPreview,
-    'Hello Bearer [redacted] and [redacted-token]');
+    'Hello Bearer [redacted] [redacted] [redacted] [redacted] and [redacted-token]');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractionsOmitted, 0);
 });
 
