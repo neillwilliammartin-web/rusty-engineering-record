@@ -920,9 +920,14 @@ function actionableWritingLessonReasons(reasons, contentType) {
       : await buildSharedWritingMaterials(input, lane, includeSharedBrief
         ? { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 }
         : {}, kind);
-    const writingFeedbackRules = (Array.isArray(sharedCreativeContext.writingFeedbackRules)
-      ? sharedCreativeContext.writingFeedbackRules
-      : buildWritingQualityFeedbackRules(sharedWritingLessons, kind)).slice(0, 6);
+    // Job-specific failed-category lessons must survive the shared-context merge.
+    // Put them first so a full feedback window cannot evict the repair target.
+    const writingFeedbackRules = [...new Set([
+      ...(Array.isArray(input.writingBrief?.writingFeedbackRules) ? input.writingBrief.writingFeedbackRules : []),
+      ...(Array.isArray(sharedCreativeContext.writingFeedbackRules)
+        ? sharedCreativeContext.writingFeedbackRules
+        : buildWritingQualityFeedbackRules(sharedWritingLessons, kind))
+    ].filter(rule => typeof rule === 'string' && rule.trim()))].slice(0, 6);
     const recentCommentHistoryForPrompt = kind === 'comment'
       ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
       : sharedCreativeContext.recentHistory;
