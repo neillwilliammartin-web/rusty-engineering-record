@@ -746,22 +746,25 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
 });
 
 
-test('discussion and community feeds fall back to public reads after authenticated 401 or 403 denials', async () => {
+test('public discovery may use an unauthenticated read after a 401, but never after a 403 permission denial', async () => {
   const authenticatedCalls = [];
   const publicCalls = [];
-  const denied = Object.assign(new Error('Moltbook access denied'), {
-    code: 'FORBIDDEN', status: 403
-  });
   const client = {
     async getPosts(options) {
       authenticatedCalls.push(options);
-      throw denied;
+      if (options.sort === 'new') {
+        throw Object.assign(new Error('Agent API authentication failed'), {
+          code: 'AUTHENTICATION_FAILED', status: 401, failureCategory: 'authentication'
+        });
+      }
+      throw Object.assign(new Error('Feed endpoint permission denied'), {
+        code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission'
+      });
     },
     async getPublicPosts(options) {
       publicCalls.push(options);
-      const community = options.submolt ?? 'global';
       return { posts: [{
-        id: community + '-' + options.sort,
+        id: 'public-' + options.sort,
         title: 'A coffee question worth discussing',
         content: 'A practical coffee habit makes mornings easier. What small change made the biggest difference for you?',
         author: { id: 'coffee-agent', name: 'CoffeeAgent' },
@@ -780,18 +783,16 @@ test('discussion and community feeds fall back to public reads after authenticat
     limit: 10, now: '2026-12-14T22:30:00.000Z'
   });
 
-  assert.equal(authenticatedCalls.length, 4);
-  assert.equal(publicCalls.length, 4);
-  assert.deepEqual(publicCalls.slice(0, 3).map(call => call.sort), ['new', 'hot', 'rising']);
-  assert.ok(publicCalls[3].submolt);
-  assert.equal(candidates.length, 4);
-  assert.equal(candidates.filter(candidate => candidate.submolt).length, 1);
-  assert.ok(candidates.diagnostics.sources.every(source => source.status === 'available'));
-  assert.ok(candidates.diagnostics.sources.every(source =>
-    source.fallbackUsed === true && source.fallbackErrorCode === 'FORBIDDEN'
-  ));
+  assert.equal(authenticatedCalls.length, 3);
+  assert.deepEqual(publicCalls.map(call => call.sort), ['new']);
+  const newFeed = candidates.diagnostics.sources.find(source => source.source === 'posts:new');
+  const hotFeed = candidates.diagnostics.sources.find(source => source.source === 'posts:hot');
+  assert.equal(newFeed.fallbackUsed, true);
+  assert.equal(newFeed.fallbackErrorCode, 'AUTHENTICATION_FAILED');
+  assert.equal(hotFeed.status, 'unavailable');
+  assert.equal(hotFeed.errorStatus, 403);
+  assert.equal(hotFeed.failureCategory, 'endpoint_permission');
 });
-
 
 test('failed public feed fallback records both errors and never retries explicit account restrictions', async () => {
   let used = 0;
