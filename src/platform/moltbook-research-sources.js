@@ -109,7 +109,7 @@ function isPublicFeedFallbackEligible(error) {
   // A public fallback is not a way around an explicit account, claim or
   // geography restriction. It is only for a failed authenticated read of
   // content that is public independently of Rusty's account.
-  if (['account_restricted', 'account_claim_required', 'geo_blocked'].includes(category)) return false;
+  if (['account_restricted', 'account_claim_required', 'geo_blocked', 'endpoint_permission', 'forbidden'].includes(category)) return false;
   // Feed posts are public. If the authenticated read is denied, retry only
   // this read-only feed through the unauthenticated public endpoint; never
   // forward the agent key or broaden fallback to private/profile endpoints.
@@ -337,6 +337,11 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
             : errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
           itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
           ...(errorCode ? { errorCode } : {}),
+          ...(failure && Number.isInteger(failure.status) ? { errorStatus: failure.status } : {}),
+          ...(failure && typeof failure.failureCategory === 'string' ? { failureCategory: failure.failureCategory } : {}),
+          ...(failure && typeof failure.platformError === 'string' ? { platformError: failure.platformError } : {}),
+          ...(failure && typeof failure.platformHint === 'string' ? { platformHint: failure.platformHint } : {}),
+          ...(failure && typeof failure.responseBodyKind === 'string' ? { responseBodyKind: failure.responseBodyKind } : {}),
           ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode,
             primaryErrorStatus: fallback.errorStatus, primaryFailureCategory: fallback.failureCategory } : {}),
           ...(failure?.publicFallbackAttempted === true ? {
