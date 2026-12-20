@@ -53,3 +53,12 @@ A missing post or comment in the endpoint's recent window is not proof it was de
 - The first scheduled Cron watchdog run completed successfully in [run 50192124730](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50192124730). It found four eligible Rusty Cron slots and all four were successful. This verifies scheduled wakes only, not public posts or comments.
 - The attempted `workflow_run` hand-off produced no downstream run, despite the successful scheduled parent. PR [#690](https://github.com/neillwilliammartin-web/pull/690) replaced it with the direct :20/:50 schedule and was merged to `main` at 01:05 UTC on 18 December 2026 (merge commit `4485b71`).
 - The consolidated release candidate in PR [#688](https://github.com/neillwilliammartin-web/pull/688) also contains the direct-schedule workflow and its offline tests. The first scheduled anonymous Moltbook GET and its returned post/comment coverage remain unverified; do not report public readback as operational until a scheduled run's HTTP response, coverage and checkpoint persistence are inspected.
+
+
+## Cross-snapshot aggregate engagement
+
+The release candidate now compares follower/following/karma/post/comment counters and per-item upvote/downvote/score/comment counters only when a previous successful checkpoint was restored and the current public profile plus dedicated agent-comments snapshot are complete.
+
+Public snapshot completeness is assessed separately from exact post/thread verification. Reaching the bounded post or thread readback limit, or an individual exact-thread check being unavailable, leaves verification coverage **PARTIAL** but does not by itself suppress valid aggregate counter comparisons. Exact verification remains separately labelled and is never inferred from aggregate counters.
+
+Missing metrics are **NOT AVAILABLE**, never zero. Aggregate vote changes are not voter identities. This feature remains a release candidate until exact-head checks and the normal release gates pass.
