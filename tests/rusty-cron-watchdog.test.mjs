@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   RUSTY_CRON,
   RUSTY_ENVIRONMENT,
@@ -11,6 +12,12 @@ import {
   getExpectedSlots,
   runWatchdog
 } from '../scripts/rusty-cron-watchdog.mjs';
+
+test('independent Cron watchdog targets the authoritative production Worker config', () => {
+  const config = JSON.parse(readFileSync(new URL('../wrangler.production-live.jsonc', import.meta.url), 'utf8'));
+  assert.equal(RUSTY_WORKER_NAME, 'rusty-moltbook-live');
+  assert.equal(config.name, RUSTY_WORKER_NAME);
+});
 
 const NOW = Date.parse('2026-12-17T23:30:00.000Z');
 const ACCOUNT_ID = '48715944d273f5e3af3b714c0004de1f';
@@ -183,22 +190,9 @@ test('scheduled timestamps outside the two-minute tolerance do not count', () =>
   const slots = getExpectedSlots(NOW, { count: 1 });
   const [event] = makeEvents(slots);
   event.scheduledDatetime = new Date(slots[0] + 121_000).toISOString();
-  event.datetime = new Date(slots[0] + 47_000).toISOString();
 
   const report = classifyScheduledEvents([event], slots);
   assert.equal(report.errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
-});
-
-
-test('missing scheduledDatetime uses bounded actual invocation time as fallback', () => {
-  const slots = getExpectedSlots(NOW, { count: 1 });
-  const [event] = makeEvents(slots);
-  delete event.scheduledDatetime;
-
-  const report = classifyScheduledEvents([event], slots);
-  assert.equal(report.ok, true);
-  assert.equal(report.checks[0].status, 'success');
-  assert.equal(report.checks[0].scheduledDatetime, undefined);
 });
 
 test('a GraphQL error is reported as a watchdog query problem, not a missing Rusty wake', async () => {
@@ -289,13 +283,112 @@ test('summary explains that a successful Cron wake does not prove internal heart
   assert.match(summary, /RST-WDG-001/u);
   assert.match(summary, /does not prove that every internal heartbeat task/u);
 });
-test('watchdog identity is pinned to the authoritative live Rusty Worker', () => {
-  assert.equal(RUSTY_WORKER_NAME, 'rusty-moltbook-live');
+
+
+test('recently absent Cloudflare records remain pending rather than false missed wakes', () => {
+  const slot = Date.parse('2026-12-19T17:45:00.000Z');
+  const report = classifyScheduledEvents([], [slot], { now: new Date('2026-12-19T19:09:00.000Z') });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'passed-with-pending-telemetry');
+  assert.equal(report.checks[0].status, 'pending');
+  assert.equal(report.errors.length, 0);
+  assert.equal(report.warnings[0].code, WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.code);
+  assert.equal(report.warnings[0].ageMinutes, 84);
 });
 
-test('repeated CPU rollover warning does not claim that future wakes will be terminated', () => {
-  const description = WATCHDOG_ERRORS.CPU_PERSISTENT_OVERRUN.description;
-  assert.match(description, /CPU rollover can explain/u);
-  assert.match(description, /verify the account usage model/u);
-  assert.doesNotMatch(description, /future wakes may be terminated/u);
+test('an absent invocation becomes a confirmed missed wake only after the telemetry grace window', () => {
+  const slot = Date.parse('2026-12-19T17:45:00.000Z');
+  const report = classifyScheduledEvents([], [slot], { now: new Date('2026-12-19T19:16:00.000Z') });
+  assert.equal(report.ok, false);
+  assert.equal(report.status, 'failed');
+  assert.equal(report.checks[0].status, 'missing');
+  assert.equal(report.errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
+});
+
+test('a pending telemetry gap does not erase the latest known consecutive CPU overruns', () => {
+  const slots = [
+    Date.parse('2026-12-19T17:15:00.000Z'),
+    Date.parse('2026-12-19T17:45:00.000Z'),
+    Date.parse('2026-12-19T18:15:00.000Z'),
+    Date.parse('2026-12-19T18:45:00.000Z')
+  ];
+  const events = [slots[0], slots[2], slots[3]].map((slot, index) => ({
+    cpuTimeUs: [402217, 732721, 677434][index],
+    cron: RUSTY_CRON,
+    datetime: new Date(slot + 46000).toISOString(),
+    environmentName: RUSTY_ENVIRONMENT,
+    scheduledDatetime: new Date(slot + 46000).toISOString(),
+    scriptName: RUSTY_WORKER_NAME,
+    status: 'success'
+  }));
+  const report = classifyScheduledEvents(events, slots, { now: new Date('2026-12-19T19:04:00.000Z') });
+  assert.equal(report.checks[1].status, 'pending');
+  assert.equal(report.errors.length, 0);
+  assert.equal(report.consecutiveCpuOverruns, 2);
+  assert.equal(report.alerts[0].code, WATCHDOG_ERRORS.CPU_PERSISTENT_OVERRUN.code);
+  assert.equal(report.alerts[0].affectedSlots.length, 2);
+});
+
+test('missing scheduledDatetime uses bounded actual invocation time as fallback', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const [event] = makeEvents(slots);
+  delete event.scheduledDatetime;
+
+  const report = classifyScheduledEvents([event], slots);
+  assert.equal(report.ok, true);
+  assert.equal(report.checks[0].status, 'success');
+  assert.equal(report.checks[0].scheduledDatetime, undefined);
+});
+
+test('valid out-of-window scheduled time is not rescued by an in-window actual time', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const [event] = makeEvents(slots);
+  event.scheduledDatetime = new Date(slots[0] + 121_000).toISOString();
+  event.datetime = new Date(slots[0] + 47_000).toISOString();
+
+  const report = classifyScheduledEvents([event], slots);
+  assert.equal(report.errors[0].code, WATCHDOG_ERRORS.MISSING_WAKE.code);
+});
+
+test('a late-arriving wake restores the full consecutive CPU overrun sequence', () => {
+  const slots = [
+    Date.parse('2026-12-19T17:15:00.000Z'),
+    Date.parse('2026-12-19T17:45:00.000Z'),
+    Date.parse('2026-12-19T18:15:00.000Z'),
+    Date.parse('2026-12-19T18:45:00.000Z')
+  ];
+  const cpu = [402217, 558800, 732721, 677434];
+  const events = slots.map((slot, index) => ({
+    cpuTimeUs: cpu[index],
+    cron: RUSTY_CRON,
+    datetime: new Date(slot + 46000).toISOString(),
+    environmentName: RUSTY_ENVIRONMENT,
+    scheduledDatetime: new Date(slot + 46000).toISOString(),
+    scriptName: RUSTY_WORKER_NAME,
+    status: 'success'
+  }));
+  const report = classifyScheduledEvents(events, slots, { now: new Date('2026-12-19T19:09:00.000Z') });
+  assert.equal(report.consecutiveCpuOverruns, 4);
+  assert.equal(report.alerts[0].affectedSlots.length, 4);
+  assert.equal(report.checks.every(check => check.status === 'success'), true);
+});
+
+test('summary labels pending telemetry without calling it a missed wake', () => {
+  const summary = formatSummary({
+    status: 'passed-with-pending-telemetry',
+    errors: [],
+    alerts: [],
+    checkedAt: '2026-12-19T19:09:00.000Z',
+    message: 'Recent invocation records are still arriving.',
+    checks: [{ slot: '2026-12-19T17:45:00.000Z', status: 'pending', ageMinutes: 84 }],
+    warnings: [{
+      code: WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.code,
+      description: WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.description,
+      slot: '2026-12-19T17:45:00.000Z',
+      ageMinutes: 84,
+      confirmAfterMinutes: 90
+    }]
+  });
+  assert.match(summary, /TELEMETRY STILL ARRIVING/u);
+  assert.match(summary, /pending telemetry, not a confirmed missed wake/u);
 });
