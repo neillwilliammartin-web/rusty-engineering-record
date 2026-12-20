@@ -248,12 +248,23 @@ test('missing activity fields produce a partial report, never a false PASS', asy
 
 
 
-test('unavailable checkpoint creates RST-PUB-005 and marks the report partial', async () => {
+test('unavailable checkpoint is reported but a complete fresh public snapshot can seed the next baseline', async () => {
   const report = await runPublicWatchdog({ now: new Date(NOW), historyStatus: 'unavailable',
-    fetchImpl: async () => response(FIXTURE) });
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: FIXTURE.recentComments });
+      if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({
+        success: true, comments: FIXTURE.recentComments.map(comment => ({ ...comment, verification_status: 'verified' }))
+      });
+      throw new Error('Unexpected URL ' + url);
+    } });
   assert.equal(report.status, 'partial');
   assert.equal(report.history.status, 'unavailable');
   assert.ok(report.errors.some(error => error.code === 'RST-PUB-005'));
+  assert.equal(report.profileComparisonStatus, 'baseline_unavailable');
+  assert.equal(report.coverage.publicSnapshotComplete, true);
+  assert.ok(report.nextState?.profile);
+  assert.equal(getWatchdogExitCode(report), 0);
 });
 
 test('report adds profile changes, retained daily totals and a precise coverage window', async () => {
