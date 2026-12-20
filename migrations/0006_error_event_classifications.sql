@@ -56,13 +56,8 @@ SELECT
       THEN 'RST-NET-002'
     WHEN json_extract(payload_json,'$.type')='profile-check-unavailable'
       THEN 'RST-PUB-002'
-    WHEN json_extract(payload_json,'$.type')='worker-step-finished'
-      AND json_extract(payload_json,'$.details.reason')='ai-post-ai-provider-error'
-      THEN 'RST-AI-002'
-    WHEN json_extract(payload_json,'$.type') IN ('research-profile-failed','research-profile-execution-failed')
-      THEN 'RST-RUN-004'
     WHEN json_extract(payload_json,'$.type')='worker-step-failed'
-      THEN 'RST-RUN-001'
+      THEN 'RST-RUN-003'
     ELSE 'RST-UNK-001'
   END,
   CASE
@@ -95,13 +90,8 @@ SELECT
       THEN 'Rusty could not read the Moltbook notification inbox.'
     WHEN json_extract(payload_json,'$.type')='profile-check-unavailable'
       THEN 'Rusty could not verify the public profile.'
-    WHEN json_extract(payload_json,'$.type')='worker-step-finished'
-      AND json_extract(payload_json,'$.details.reason')='ai-post-ai-provider-error'
-      THEN 'Rusty could not make the original post draft because his writing helper failed.'
-    WHEN json_extract(payload_json,'$.type') IN ('research-profile-failed','research-profile-execution-failed')
-      THEN 'Rusty could not finish this research task.'
     WHEN json_extract(payload_json,'$.type')='worker-step-failed'
-      THEN 'Rusty’s scheduled work stopped because part of the Worker failed.'
+      THEN 'A Rusty background task failed before it could finish.'
     ELSE 'A failure was recorded, but the historical event does not contain enough detail to identify its exact cause.'
   END,
   CASE
@@ -109,24 +99,17 @@ SELECT
       OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
           AND json_extract(payload_json,'$.details.errorStatus')=403)
       THEN 'platform-access'
-    WHEN json_extract(payload_json,'$.details.reason') IN (
-      'profile-name-does-not-match-configured-rusty-account',
-      'rendered-profile-identity-mismatch',
-      'public-profile-identity-metadata-mismatch'
-    ) THEN 'configuration'
-    WHEN json_extract(payload_json,'$.type')='profile-check-unavailable'
-      OR json_extract(payload_json,'$.details.reason')='rendered-profile-posts-tab-missing'
-      THEN 'public-readback'
     WHEN json_extract(payload_json,'$.details.reason') LIKE '%profile-%'
       OR json_extract(payload_json,'$.details.reason') LIKE '%identity%'
       THEN 'configuration'
-    WHEN json_extract(payload_json,'$.type') IN ('research-profile-failed','research-profile-execution-failed')
-      THEN 'runtime'
+    WHEN json_extract(payload_json,'$.type')='profile-check-unavailable'
+      OR json_extract(payload_json,'$.details.reason')='rendered-profile-posts-tab-missing'
+      THEN 'public-readback'
     WHEN json_extract(payload_json,'$.type')='worker-step-failed'
       THEN 'runtime'
     WHEN json_extract(payload_json,'$.type')='worker-step-finished'
       THEN 'provider'
-    ELSE 'unknown'
+    ELSE 'network'
   END,
   CASE
     WHEN json_extract(payload_json,'$.details.failureCategory') IN ('geo_blocked','forbidden')
@@ -136,52 +119,8 @@ SELECT
     ELSE 'error'
   END,
   0,
-  CASE
-    WHEN json_extract(payload_json,'$.details.sourceErrorCode') IN (
-      'CONNECTION_FAILED','HTTP_ERROR','ETIMEDOUT','ECONNRESET','EAI_AGAIN','FORBIDDEN',
-      'D1_ERROR','WORKER_SUBREQUEST_BUDGET_EXHAUSTED','1102','7500',
-      'ai-provider-error','upstream-unavailable','invalid-ai-response',
-      'ai-writing-pipeline-error','ai-post-ai-writing-pipeline-error','ai-post-ai-provider-error',
-      'ai-daily-neuron-quota-exhausted','ai-post-daily-neuron-quota-exhausted',
-      'verification-answer-rejected','verification-challenge-unreadable',
-      'heartbeat-event-save-failed','heartbeat-report-save-failed','heartbeat-state-read-failed',
-      'invalid job state transition'
-    ) THEN json_extract(payload_json,'$.details.sourceErrorCode')
-    WHEN json_extract(payload_json,'$.details.errorCode') IN (
-      'CONNECTION_FAILED','HTTP_ERROR','ETIMEDOUT','ECONNRESET','EAI_AGAIN','FORBIDDEN',
-      'D1_ERROR','WORKER_SUBREQUEST_BUDGET_EXHAUSTED','1102','7500',
-      'ai-provider-error','upstream-unavailable','invalid-ai-response',
-      'ai-writing-pipeline-error','ai-post-ai-writing-pipeline-error','ai-post-ai-provider-error',
-      'ai-daily-neuron-quota-exhausted','ai-post-daily-neuron-quota-exhausted',
-      'verification-answer-rejected','verification-challenge-unreadable',
-      'heartbeat-event-save-failed','heartbeat-report-save-failed','heartbeat-state-read-failed',
-      'invalid job state transition'
-    ) THEN CASE WHEN json_extract(payload_json,'$.details.errorCode') IN ('7500','D1_ERROR')
-      THEN 'D1_ERROR' ELSE json_extract(payload_json,'$.details.errorCode') END
-    WHEN json_extract(payload_json,'$.details.providerCode') IN (
-      'ai-provider-error','upstream-unavailable','invalid-ai-response'
-    ) THEN json_extract(payload_json,'$.details.providerCode')
-    ELSE NULL
-  END,
-  CASE
-    WHEN json_extract(payload_json,'$.details.reason') IN (
-      'moltbook-home-read-failed',
-      'moltbook-home-response-did-not-confirm-rusty-or-notification-list',
-      'profile-name-does-not-match-configured-rusty-account',
-      'rendered-profile-identity-mismatch',
-      'public-profile-identity-metadata-mismatch',
-      'rendered-profile-posts-tab-missing',
-      'ai-post-ai-provider-error',
-      'unclassified-runtime-error',
-      'invalid job state transition',
-      'verification-answer-rejected',
-      'verification-challenge-unreadable',
-      'heartbeat-event-save-failed',
-      'heartbeat-report-save-failed',
-      'heartbeat-state-read-failed'
-    ) THEN json_extract(payload_json,'$.details.reason')
-    ELSE NULL
-  END,
+  json_extract(payload_json,'$.details.errorCode'),
+  json_extract(payload_json,'$.details.reason'),
   COALESCE(json_extract(payload_json,'$.at'), json_extract(payload_json,'$.createdAt'), CURRENT_TIMESTAMP)
 FROM rusty_runtime_records
 WHERE record_type='heartbeat_event'
