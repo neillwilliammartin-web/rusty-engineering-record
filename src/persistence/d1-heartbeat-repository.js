@@ -1668,7 +1668,85 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     markCommunityActionUncertain: community.markCommunityActionUncertain,
     settleCommunityAction: community.settleCommunityAction,
     releaseCommunityAction: community.releaseCommunityAction,
-    getCommunityActionBudgetSnapshot: community.getCommunityActionBudgetSnapshot
+    getCommunityActionBudgetSnapshot: community.getCommunityActionBudgetSnapshot,
+    async getSharedCommentReplyBudgetSnapshot(at) {
+      const timestamp = iso(at ?? now(), 'now');
+      const day = timestamp.slice(0, 10);
+      // Read both durable ledgers in one D1 statement. Separate snapshots can
+      // straddle a reservation settlement and produce contradictory 35/55
+      // versus 55/55 reports for the same heartbeat.
+      const row = await first(`SELECT
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'settled' THEN actual
+            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_committed,
+        COALESCE((
+          SELECT SUM(amount) FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+            AND status IN ('pending', 'uncertain', 'settled')
+        ), 0) AS joined_committed,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'settled' THEN actual ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_used,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'pending' THEN estimate ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_pending,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'unknown' THEN estimate ELSE 0 END)
+          FROM rusty_usage_reservations AS r
+          WHERE day_utc = ? AND EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
+          )
+        ), 0) AS shared_uncertain,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'settled' THEN amount ELSE 0 END)
+          FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+        ), 0) AS joined_used,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END)
+          FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+        ), 0) AS joined_pending,
+        COALESCE((
+          SELECT SUM(CASE WHEN status = 'uncertain' THEN amount ELSE 0 END)
+          FROM rusty_community_action_reservations
+          WHERE day_utc = ? AND bucket = 'ordinary_comment'
+        ), 0) AS joined_uncertain`,
+        day, day, day, day, day, day, day, day
+      );
+      const sharedCommitted = Number(row?.shared_committed ?? 0);
+      const joinedCommitted = Number(row?.joined_committed ?? 0);
+      const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 55);
+      const committed = sharedCommitted + joinedCommitted;
+      return {
+        dayUtc: day,
+        snapshotAt: timestamp,
+        sharedCommitted,
+        joinedCommitted,
+        committed,
+        sharedUsed: Number(row?.shared_used ?? 0),
+        sharedPending: Number(row?.shared_pending ?? 0),
+        sharedUncertain: Number(row?.shared_uncertain ?? 0),
+        joinedUsed: Number(row?.joined_used ?? 0),
+        joinedPending: Number(row?.joined_pending ?? 0),
+        joinedUncertain: Number(row?.joined_uncertain ?? 0),
+        limit,
+        remaining: Math.max(0, limit - committed)
+      };
+    }
   });
 }
 
