@@ -986,7 +986,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  const discussionsDue = Boolean(sources.listDiscussions) && await due('discussions');
+  // Once the AI allowance is exhausted, keep checking already-joined
+  // conversations so unseen human replies are preserved, but stop lower-
+  // priority discovery until the next daily reset.
+  const discussionsDue = !aiBudgetUnavailable && Boolean(sources.listDiscussions) && await due('discussions');
   const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
     : typeof sources.getBudgetSnapshot === 'function'
@@ -1149,7 +1152,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           typeof sources.getDiscussionComments === 'function';
         const discussionReader = sources.getFreshDiscussionComments ??
           (commentsOnlyReader ? sources.getDiscussionComments : sources.getDiscussionThread);
-        if (typeof discussionReader !== 'function' || !writing || typeof writing.draftComment !== 'function' || typeof repository.saveJob !== 'function') continue;
+        if (typeof discussionReader !== 'function') continue;
         // Discovery already supplied the post body and author. One fresh
         // comments-list read builds context; the queued action still performs
         // its own authoritative post + comments read before any public write.
@@ -1222,7 +1225,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           // Protected fresh-thread reads remain useful even when the optional
           // research/AI drafting pool is exhausted. Read the thread, record the
           // evidence, and skip only the draft step.
-          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots) continue;
+          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots ||
+              !writing || typeof writing.draftComment !== 'function' ||
+              typeof repository.saveJob !== 'function') continue;
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
