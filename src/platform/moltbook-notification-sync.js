@@ -2174,7 +2174,8 @@ export function createMoltbookNotificationSynchronizer({
       // A failed live inbox page can still leave a durable, safely recovered
       // backlog. Permit only already-persisted reply jobs while retaining the
       // exact saved inbox cursor for the next successful page read.
-      summary.durableBacklogAvailable = notificationInboxReadFailed &&
+      summary.durableBacklogAvailable =
+        (notificationInboxReadFailed || notificationInboxReadDeferredForBudget) &&
         pendingNotificationRecords.length > 0;
       summary.pendingWorkCount = Array.isArray(summary.pendingWork) ? summary.pendingWork.length : 0;
       return summary;
