@@ -1365,7 +1365,7 @@ export async function runHeartbeat(input, ports) {
       actionBudget: refreshedSnapshot,
       // The persisted parent snapshot is not a live read. Leave it out rather
       // than presenting stale shared totals as the current action's allowance.
-      sharedBudget: null,
+      sharedBudget: (sharedTemporarilyHeld || sharedExhausted) ? refreshedSharedBudget : null,
       resetAt
     };
   };
