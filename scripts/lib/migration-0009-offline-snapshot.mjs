@@ -34,7 +34,7 @@ const GROUPS = {
       AND e.record_id = c.event_record_id AND json_extract(e.payload_json, '$.type') = 'error-detected')`,
   broadSourceMetadata: `c.record_type = 'heartbeat_event' AND (
     SELECT COUNT(*) FROM rusty_runtime_records e
-    WHERE e.record_type = 'heartbeat_event' AND e.record_id = c.event_record_id) = 1`
+    WHERE e.record_type = 'heartbeat_event' AND e.record_id = c.event_record_id) > 0`
 };
 
 function stableJson(value) {
