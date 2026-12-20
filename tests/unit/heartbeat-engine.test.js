@@ -1261,7 +1261,7 @@ test('notification daily action exhaustion is identified as Rusty internal budge
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.reason, 'resource-exhausted');
+  assert.equal(result.job.reason, 'notification-reply-daily-limit');
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
@@ -1269,10 +1269,12 @@ test('notification daily action exhaustion is identified as Rusty internal budge
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
   assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15,
+    'the current action may show its fresh shared-budget snapshot separately');
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.dailyLimit, 55);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
+  assert.equal(result.notificationReplyBudgetDiagnostics.sharedBudget, null,
+    'the notification-only diagnostic must not carry a shared-budget snapshot');
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
@@ -1336,9 +1338,10 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(first.job.reason, 'resource-exhausted');
+  assert.equal(first.job.reason, 'notification-reply-daily-limit');
   assert.equal(first.job.state, 'deferred');
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'exhausted');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
 
   h.clock.set('2026-12-19T20:45:00.000Z');
@@ -1418,6 +1421,11 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(second.notificationReplyBudgetHold.actionBudget.committed, 15);
   assert.equal(second.notificationReplyBudgetHold.actionBudget.remaining, 0);
   assert.equal(second.notificationReplyBudgetHold.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionKind, 'notification-reply');
+  assert.equal(second.notificationReplyBudgetDiagnostics.reservationBucket, 'notificationReplies');
+  assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
+  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null);
 
   h.clock.set('2026-12-20T00:15:00.000Z');
   const afterMidnight = createJob({
@@ -1436,6 +1444,7 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(third.notificationReplyBudgetDiagnostics, undefined);
   assert.equal(third.job.state, 'completed');
   assert.equal(third.publicWrites, 1);
 });
@@ -3951,6 +3960,14 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   const now = '2026-12-19T20:15:00.000Z';
   const retryAt = '2026-12-19T20:30:00.000Z';
   const h = createHarness({ now });
+  h.heartbeatState.notificationReplyDailyLimitHold = {
+    status: 'temporarily-held',
+    reason: 'resource-temporarily-held',
+    resetAt: retryAt,
+    limitingBuckets: ['commentReplyAttempts'],
+    snapshot: { status: 'exhausted', committed: 55, remaining: 0, dailyLimit: 55 },
+    sharedBudget: { status: 'temporarily-held', committed: 55, dailyLimit: 55, remaining: 0 }
+  };
   setTemporaryBudgetHold(h.ledger, 'commentReplyAttempts', retryAt, 'parent-storage-contention');
 
   const notification = job('notification-under-parent-temporary-hold', 'notification-reply', 3, now);
@@ -3963,7 +3980,7 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   }, h.ports);
 
   assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'resource-temporarily-held');
+  assert.equal(result.job.reason, 'parent-storage-contention');
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
   assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.status, 'temporarily-held');
@@ -3971,13 +3988,11 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'temporarily-held');
-  assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'available');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined,
+    'a shared parent hold must never be persisted as a notification-only hold');
 
-  // A later wake must recognise the persisted parent hold even though the
-  // notification-specific child bucket itself remains available.
+  // A later wake reads the same shared parent hold independently; it must not
+  // manufacture a notification-only hold while the notification bucket is available.
   h.clock.set('2026-12-19T20:20:00.000Z');
   const laterNotification = job('notification-during-persisted-parent-hold', 'notification-reply', 3,
     h.clock.now(), h.clock.now());
@@ -3988,12 +4003,14 @@ test('parent comment-reply temporary hold is attributed from the existing shared
     jobs: [laterNotification],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.notEqual(later.job?.kind, 'notification-reply');
-  assert.equal(laterNotification.state, 'queued');
-  assert.equal(later.resourceBudgetDiagnostics, undefined,
-    'a persisted notification hold is not the current action result when no notification job runs');
-  assert.equal(later.notificationReplyBudgetHold.limitingBuckets[0], 'commentReplyAttempts');
-  assert.equal(later.notificationReplyBudgetHold.sharedBudget.parentStatus, 'temporarily-held');
-  assert.equal(later.notificationReplyBudgetHold.resetAt, retryAt);
+  assert.equal(later.job?.kind, 'notification-reply');
+  assert.equal(later.job?.state, 'deferred');
+  assert.equal(later.job?.reason, 'parent-storage-contention');
+  assert.equal(later.resourceBudgetDiagnostics.actionKind, 'notification-reply');
+  assert.deepEqual(later.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(later.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
+  assert.equal(later.notificationReplyBudgetHold, undefined,
+    'the parent shared hold must not be exposed as a notification-only hold');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
   assert.equal(h.platform.writes.length, 0);
 });

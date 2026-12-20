@@ -62,7 +62,7 @@ test('uncertain comment usage is not counted as successful until public readback
   assert.equal(decision.uncertain, 1);
   assert.equal(decision.committed, 1);
 
-  ledger.settleUsage(state, reservation.reservation.id, 1);
+  ledger.settleUsage(state, reservation.reservation.id, 1, { usageSource: 'measured' });
   decision = ledger.getBudgetDecision(state, 'commentReplyAttempts');
   assert.equal(decision.used, 1);
   assert.equal(decision.uncertain, 0);
@@ -135,4 +135,15 @@ test('low balance warns, unreadable usage is unknown and temporary holds expire'
   assert.equal(ledger.getBudgetDecision(state, 'aiNeurons').status, 'temporarily-held');
   clock.set('2026-12-07T12:00:31.000Z');
   assert.equal(ledger.getBudgetDecision(state, 'aiNeurons').status, 'warning');
+});
+
+test('legacy settled usage remains separate from public-readback-confirmed usage', () => {
+  const state = ledger.createResourceLedger(table(), { clock: createFakeClock('2026-12-07T11:00:00.000Z') });
+  const reservation = ledger.reserveUsage(state, 'ordinaryComments', 1, 'legacy-comment-job');
+  ledger.settleUsage(state, reservation.reservation.id, 1);
+  const decision = ledger.getBudgetDecision(state, 'commentReplyAttempts');
+  assert.equal(decision.used, 1);
+  assert.equal(decision.publiclyVisible, 0);
+  assert.equal(decision.unverified, 1);
+  assert.equal(decision.remaining, 44);
 });

@@ -737,12 +737,15 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   assert.deepEqual(b, { ok: false, reason: 'exhausted' });
   const snapshot = await repository.getBudgetSnapshot('commentReplyAttempts', '2026-12-07T12:00:02.000Z');
   assert.equal(snapshot.pending, 30);
-  const settled = await repository.settleUsage(a.reservation.id, 27);
+  const settled = await repository.settleUsage(a.reservation.id, 27, { usageSource: 'measured' });
   assert.equal(settled.status, 'settled');
   assert.equal((await repository.getBudgetSnapshot('ordinaryComments', '2026-12-07T12:00:03.000Z')).used, 27);
   const snapshots = await repository.getBudgetSnapshots('2026-12-07T12:00:03.000Z');
   assert.equal(snapshots.commentReplyAttempts.used, 27);
+  assert.equal(snapshots.commentReplyAttempts.publiclyVisible, 27);
+  assert.equal(snapshots.commentReplyAttempts.unverified, 0);
   assert.equal(snapshots.ordinaryComments.used, 27);
+  assert.equal(snapshots.ordinaryComments.publiclyVisible, 27);
   assert.equal(snapshots.notificationReplies.used, 0);
   const repeated = await repository.settleUsage(a.reservation.id, 27);
   assert.equal(repeated.status, 'settled', 'repeating the same confirmed readback is idempotent');
@@ -1642,4 +1645,17 @@ test('bulk public action state lookup joins saved intents and outcomes for the r
   assert.equal(states[0].outcome.transportOutcome, 'timeout');
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
+});
+
+test('budget snapshots separate measured public visibility from legacy settled usage', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-10T01:00:00.000Z';
+  const reservation = await repository.reserveUsage('notificationReplies', 1, 'legacy-notification-reply', at);
+  assert.equal(reservation.ok, true);
+  await repository.settleUsage(reservation.reservation.id, 1);
+  const snapshot = (await repository.getBudgetSnapshots(at)).notificationReplies;
+  assert.equal(snapshot.used, 1);
+  assert.equal(snapshot.publiclyVisible, 0);
+  assert.equal(snapshot.unverified, 1);
+  assert.equal(snapshot.remaining, 14);
 });

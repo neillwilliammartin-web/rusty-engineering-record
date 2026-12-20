@@ -1365,7 +1365,8 @@ test('notification replies require public badge evidence even when submission ve
       })
     ]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'FAIL', 'an explicit quarantined challenge remains a genuine verification failure');
+  assert.equal(report.heldPublicActions.length, 2);
   assert.equal(report.counts.publicActionsVisible, 3);
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 1);
@@ -1374,6 +1375,7 @@ test('notification replies require public badge evidence even when submission ve
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 2);
 });
 
 test('heartbeat reports scheduled-post QA categories, editorial scores and the resolved writer model', () => {
@@ -1729,4 +1731,261 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   assert.match(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
+});
+
+function fullCommentCapacityActivity(overrides = {}) {
+  return {
+    communityComments: { used: 0, limit: 55, remaining: 55 },
+    joinedDiscussionComments: { used: 40, limit: 55, remaining: 15 },
+    notificationReplies: { used: 15, limit: 15, remaining: 0 },
+    combinedCommentReplies: { used: 55, limit: 55, remaining: 0 },
+    ...overrides
+  };
+}
+
+test('a full daily comment allowance is capacity use, not an automatic failure', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-only-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity()
+  });
+
+  assert.equal(report.counts.heldItems, 0,
+    'completed-with-holds alone must not fabricate a held item');
+  assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
+  assert.equal(report.outcome, 'NOT VERIFIED',
+    'without daily public readback, capacity use is pending verification rather than a failure');
+  assert.match(formatHeartbeatReport(report), /normal capacity use, not a failure by itself/u);
+});
+
+test('a full daily comment allowance passes only when every counted action is publicly visible', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-verified-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVisible: 55, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.dailyCommentCapacity.status, 'PASS');
+  assert.equal(report.outcome, 'PASS');
+});
+
+test('a full daily comment allowance fails when any counted action is held or not publicly visible', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-invisible-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVisible: 54, heldOrInvisible: 1
+      }
+    })
+  });
+
+  assert.equal(report.dailyCommentCapacity.status, 'FAIL');
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('an unrelated held public action still fails even when the daily comment allowance was verified', () => {
+  const events = [createHeartbeatEvent({
+    id: 'held-action-capacity-test',
+    heartbeatId: 'capacity-held-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'public-action-held',
+    description: 'A public action remains held for verification.',
+    details: { actionKind: 'comment', actionId: 'comment-held-1', publicReadbackStatus: 'not-visible' }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-held-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVisible: 55, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.counts.heldItems, 1);
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('heartbeat proof keeps the notification sublimit separate from the combined discussion ceiling', () => {
+  const events = [createHeartbeatEvent({
+    id: 'budget-step-proof',
+    heartbeatId: 'budget-proof-hb',
+    at: '2026-12-20T20:47:00.000Z',
+    type: 'worker-step-finished',
+    description: 'The discussion step reached the combined comment ceiling.',
+    details: {
+      wakeSlot: '2026-12-20T20:45:00.000Z',
+      workerRunId: 'worker-budget-proof',
+      status: 'deferred',
+      reason: 'shared-comment-reply-daily-limit',
+      internalActionBudget: {
+        actionKind: 'thread-participation',
+        reservationBucket: 'joinedDiscussionComments',
+        reservationReason: 'shared-comment-reply-daily-limit',
+        limitingBuckets: ['commentReplyAttempts'],
+        sharedBudget: {
+          committed: 55, sharedLedgerCommitted: 15,
+          joinedDiscussionCommitted: 40, limit: 55, remaining: 0
+        }
+      },
+      notificationReplyBudget: {
+        actionKind: 'notification-reply',
+        reservationBucket: 'notificationReplies',
+        reservationReason: 'notification-reply-daily-limit',
+        actionBudget: { committed: 15, limit: 15, remaining: 0 }
+      }
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'budget-proof-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity()
+  });
+  const wake = report.scheduledWakes[0];
+  assert.equal(wake.internalActionBudgets[0].actionKind, 'thread-participation');
+  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 55);
+  assert.equal(wake.notificationReplyBudgets[0].actionBudget.committed, 15);
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /combined 55\/55/u);
+  assert.match(formatted, /Notification-reply allowance: 15\/15 used/u);
+});
+
+test('heartbeat proof records Profile B request lanes and deferred source details', () => {
+  const events = [createHeartbeatEvent({
+    id: 'profile-b-request-proof',
+    heartbeatId: 'profile-b-proof-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'research-profile-completed',
+    description: 'Profile B research completed with one deferred RSS feed.',
+    details: {
+      workProfile: 'b',
+      status: 'completed',
+      summary: {
+        requestBudgets: {
+          optionalResearch: { name: 'research-optional', limit: 4, used: 4, remaining: 0 },
+          discussionDiscovery: { name: 'research-discovery', limit: 4, used: 4, remaining: 0 },
+          freshThreadReads: { name: 'research-thread-reads', limit: 3, used: 3, remaining: 0 }
+        },
+        discussionSourceDiagnostics: {
+          sources: [{ source: 'posts:hot', status: 'available', itemCount: 8, fallbackUsed: true, fallbackErrorCode: 'HTTP_ERROR' }]
+        },
+        feedScans: [{ feedId: 'openai-news', status: 'deferred', itemCount: 0, errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }]
+      }
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'profile-b-proof-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed',
+    events,
+    pendingWork: [],
+    problems: []
+  });
+  const profile = report.proof.researchProfiles[0];
+  assert.equal(profile.requestBudgets.discussionDiscovery.used, 4);
+  assert.equal(profile.requestBudgets.freshThreadReads.limit, 3);
+  assert.equal(profile.discussionSourceDiagnostics.sources[0].fallbackUsed, true);
+  assert.equal(profile.feedScanDetails[0].feedId, 'openai-news');
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /discussion discovery 4\/4; fresh thread reads 3\/3/u);
+  assert.match(formatted, /openai-news: deferred/u);
+});
+
+test('legacy settled comments without a public-readback source remain not verified', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'capacity-legacy-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events: [],
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVisible: 50, unverified: 5, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
+  assert.equal(report.dailyCommentCapacity.unverified, 5);
+  assert.equal(report.outcome, 'NOT VERIFIED');
+});
+
+test('publicly visible but verification-pending comments consume capacity without being called held failures', () => {
+  const events = [createHeartbeatEvent({
+    id: 'visible-pending-verification-report',
+    heartbeatId: 'visible-pending-verification-report-hb',
+    at: '2026-12-20T20:46:00.000Z',
+    type: 'public-action-held',
+    description: 'A comment is visible but its verification challenge is still pending.',
+    details: {
+      wakeSlot: '2026-12-20T20:45:00.000Z',
+      attempted: true,
+      actionKind: 'thread-participation',
+      actionId: 'visible-pending-comment-1',
+      publicReadbackStatus: 'visible-unverified',
+      publicReadbackVisible: true,
+      verificationRequired: true,
+      publicVerificationStatus: 'pending'
+    }
+  })];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'visible-pending-verification-report-hb',
+    startedAt: '2026-12-20T20:45:00.000Z',
+    updatedAt: '2026-12-20T20:47:10.000Z',
+    status: 'completed-with-holds',
+    events,
+    pendingWork: [],
+    problems: [],
+    dailyActivity: fullCommentCapacityActivity({
+      combinedCommentReplies: {
+        used: 55, limit: 55, remaining: 0,
+        publiclyVisible: 55, unverified: 0, heldOrInvisible: 0
+      }
+    })
+  });
+
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.dailyCommentCapacity.status, 'PASS');
+  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
 });

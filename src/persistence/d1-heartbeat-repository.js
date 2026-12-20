@@ -1288,7 +1288,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         ? `UNION ALL
           SELECT 'aiCommunityWriting' AS bucket,status,
             SUM(CASE WHEN status='settled' THEN actual
-              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount,
+            SUM(CASE WHEN status='settled' AND usage_source='measured' THEN actual ELSE 0 END) AS publicly_visible,
+            SUM(CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated')
+              THEN actual ELSE 0 END) AS unverified
           FROM rusty_usage_reservations r
           WHERE day_utc=? AND bucket IN (
             'aiCommunityComments','aiCommunityCommentRepairs',
@@ -1299,10 +1302,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           )
           GROUP BY status`
         : '';
-      const rowsForDay = await all(`SELECT bucket,status,SUM(amount) AS amount FROM (
+      const rowsForDay = await all(`SELECT bucket,status,SUM(amount) AS amount,
+        SUM(publicly_visible) AS publiclyVisible,SUM(unverified) AS unverified FROM (
         SELECT json_each.value AS bucket,status,
           CASE WHEN status='settled' THEN actual
-            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount,
+          CASE WHEN status='settled' AND usage_source='measured' THEN actual ELSE 0 END AS publicly_visible,
+          CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated')
+            THEN actual ELSE 0 END AS unverified
         FROM rusty_usage_reservations,json_each(chain_json)
         WHERE day_utc=?
         ${legacyCommunityRows}
@@ -1311,15 +1318,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // loop repeated the same scan for every budget bucket on each heartbeat.
       const totalsByBucket = new Map();
       for (const row of rowsForDay) {
-        const totals = totalsByBucket.get(row.bucket) ?? { used: 0, pending: 0, uncertain: 0 };
-        if (row.status === 'settled') totals.used += Number(row.amount ?? 0);
+        const totals = totalsByBucket.get(row.bucket) ??
+          { used: 0, pending: 0, uncertain: 0, publiclyVisible: 0, unverified: 0 };
+        if (row.status === 'settled') {
+          totals.used += Number(row.amount ?? 0);
+          totals.publiclyVisible += Number(row.publiclyVisible ?? 0);
+          totals.unverified += Number(row.unverified ?? 0);
+        }
         if (row.status === 'pending') totals.pending += Number(row.amount ?? 0);
         if (row.status === 'unknown') totals.uncertain += Number(row.amount ?? 0);
         totalsByBucket.set(row.bucket, totals);
       }
       const snapshots = {};
       for (const [bucket, limit] of Object.entries(limits)) {
-        const totals = totalsByBucket.get(bucket) ?? { used: 0, pending: 0, uncertain: 0 };
+        const totals = totalsByBucket.get(bucket) ??
+          { used: 0, pending: 0, uncertain: 0, publiclyVisible: 0, unverified: 0 };
         const committed = totals.used + totals.pending + totals.uncertain;
         const remaining = limit.workingLimit === null ? null : Math.max(0, limit.workingLimit - committed);
         const base = { bucket, dayUtc: day, ...totals, committed, dailyLimit: limit.dailyLimit,

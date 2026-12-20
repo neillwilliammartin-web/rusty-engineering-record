@@ -777,7 +777,7 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   await firstRuntime.repository.saveJob(firstNotification);
 
   const first = await firstRuntime.run({ runId: 'persist-cap-first-run', leaseMs: 60000 });
-  assert.equal(first.job.reason, 'resource-exhausted');
+  assert.equal(first.job.reason, 'notification-reply-daily-limit');
   assert.equal(first.job.state, 'deferred');
 
   const savedState = await firstRuntime.repository.getHeartbeatState();
@@ -785,9 +785,9 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   assert.equal(savedState.notificationReplyDailyLimitHold.snapshot.committed, 15);
   assert.equal(savedState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
 
-  // Simulate a persisted notification hold written under the former 45/day
-  // shared cap. The new runtime must refresh its diagnostic snapshot to 55/day
-  // without releasing the still-exhausted 15/day notification sub-limit.
+  // Simulate an old persisted notification hold carrying a stale 35/45 shared
+  // snapshot. The new runtime must discard that unrelated shared-budget data
+  // while preserving the independently exhausted 15/day notification cap.
   savedState.notificationReplyDailyLimitHold.sharedBudget = {
     status: 'available',
     parentStatus: 'available',
@@ -841,10 +841,10 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
   assert.equal(second.job.state, 'completed');
   assert.equal(second.resourceBudgetDiagnostics, undefined,
     'the notification hold is not the budget result for the joined-discussion action');
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.dailyLimit, 55);
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.workingLimit, 55);
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.committed, 35);
-  assert.equal(second.notificationReplyBudgetHold.sharedBudget.remaining, 20);
+  assert.equal(second.notificationReplyBudgetHold.sharedBudget, null,
+    'the notification-only diagnostic must not carry the stale shared 35/45 snapshot');
+  assert.equal(second.notificationReplyBudgetHold.actionBudget.committed, 15);
+  assert.equal(second.notificationReplyBudgetHold.actionBudget.remaining, 0);
   assert.deepEqual(second.notificationReplyBudgetHold.limitingBuckets, ['notificationReplies']);
   assert.deepEqual(communityWrites, ['thread-participation']);
   assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
@@ -2949,10 +2949,13 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   });
   assert.equal(result.heartbeatReport.status, 'completed');
   const report = await runtime.repository.getHeartbeatReport('heartbeat-report-joined-discussion-use');
-  assert.equal(report.dailyActivity.joinedDiscussionComments.used, 1);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.used, 0,
+    'a reservation without public readback is not reported as a successful visible comment');
+  assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 55);
   assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 54);
-  assert.equal(report.dailyActivity.combinedCommentReplies.used, 1);
+  assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
+  assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
 });
 
