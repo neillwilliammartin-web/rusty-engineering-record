@@ -1119,7 +1119,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const recentDraftHistory = [];
       for (const item of ranked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
-        if (summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
+        if (summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = Number(priorCandidate?.draftQaAttemptCount ?? 0);
         const priorDraftAttemptCount = Number(priorCandidate?.draftAttemptCount ?? 0);
@@ -1218,7 +1218,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           // Protected fresh-thread reads remain useful even when the optional
           // research/AI drafting pool is exhausted. Read the thread, record the
           // evidence, and skip only the draft step.
-          if (aiBudgetUnavailable) continue;
+          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots) continue;
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
