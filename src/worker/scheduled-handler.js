@@ -1,5 +1,5 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
-import { safeErrorSourceCode } from '../application/heartbeat-reporting.js';
+import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError } from '../application/heartbeat-reporting.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -39,7 +39,7 @@ function d1DailyResourceLimitResult(scheduledTime, resourceType) {
 
 export function classifyScheduledError(error, stage) {
   const name = String(error?.name ?? 'Error').slice(0, 80);
-  const sourceCode = safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode);
+  const sourceCode = safeErrorSourceCodeFromError(error);
   const message = String(error?.message ?? error ?? '').slice(0, 300);
   const d1ResourceType = getD1DailyResource(error);
   if (d1ResourceType) {
@@ -135,6 +135,18 @@ export function classifyScheduledError(error, stage) {
       retryable: false
     };
   }
+  if (typeof sourceCode === 'string' && sourceCode.startsWith('RST-')) {
+    const known = Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === sourceCode);
+    if (known) {
+      return {
+        errorCode: known.errorCode,
+        errorDescription: known.errorDescription,
+        errorCategory: known.errorCategory,
+        severity: known.severity ?? 'error',
+        retryable: known.retryable ?? false
+      };
+    }
+  }
   if (stage === 'preflight') {
     return {
       errorCode: 'RST-RUN-005',
@@ -179,8 +191,8 @@ function recordScheduledError(logger, error, stage, context = {}) {
       ...details,
       stage,
       sourceErrorName: String(error?.name ?? 'Error').slice(0, 80),
-      ...(safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode)
-        ? { sourceErrorCode: safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode) } : {}),
+      ...(safeErrorSourceCodeFromError(error)
+        ? { sourceErrorCode: safeErrorSourceCodeFromError(error) } : {}),
       ...context
     });
   }
