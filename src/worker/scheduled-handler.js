@@ -254,16 +254,8 @@ function safeBudgetSnapshot(value) {
   if (allowedStatuses.has(value.status)) result.status = value.status;
   const reason = safeStepReasonCode(value.reason);
   if (reason) result.reason = reason;
-  const nullableCounts = [
-    'sharedLedgerUsed', 'sharedLedgerPending', 'sharedLedgerUncertain',
-    'joinedDiscussionUsed', 'joinedDiscussionPending', 'joinedDiscussionUncertain'
-  ];
-  const numericFields = [
-    'used', 'pending', 'uncertain', 'committed', 'sharedLedgerCommitted',
-    'joinedDiscussionCommitted', ...nullableCounts, 'dailyLimit', 'workingLimit', 'remaining'
-  ];
-  for (const key of numericFields) {
-    if (value[key] === null && (['dailyLimit', 'workingLimit', 'remaining'].includes(key) || nullableCounts.includes(key))) {
+  for (const key of ['used', 'pending', 'uncertain', 'committed', 'sharedLedgerCommitted', 'joinedDiscussionCommitted', 'dailyLimit', 'workingLimit', 'remaining']) {
+    if (value[key] === null && ['dailyLimit', 'workingLimit', 'remaining'].includes(key)) {
       result[key] = null;
     } else if (Number.isFinite(value[key]) && value[key] >= 0) {
       result[key] = Number(value[key]);
@@ -278,8 +270,8 @@ function safeBudgetSnapshot(value) {
 function safeResourceBudgetDiagnostics(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       value.scope !== 'rusty-internal-daily-action-budget') return null;
-  const allowedBuckets = new Set(['ordinaryComments', 'notificationReplies', 'commentReplyAttempts']);
-  const allowedKinds = new Set(['ordinary-comment', 'notification-reply']);
+  const allowedBuckets = new Set(['ordinaryComments', 'notificationReplies', 'joinedDiscussionComments', 'commentReplyAttempts']);
+  const allowedKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
   const limitingBuckets = Array.isArray(value.limitingBuckets)
     ? [...new Set(value.limitingBuckets.filter(bucket => allowedBuckets.has(bucket)))].slice(0, 2)
     : [];
@@ -302,16 +294,42 @@ function safeResourceBudgetDiagnostics(value) {
   return result;
 }
 
-function safeResearchRequestBudget(value) {
+function safeSubrequestBudgetSnapshot(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const allowedNames = new Set(['research-optional', 'research-discovery', 'research-thread-reads']);
-  if (!Number.isSafeInteger(value.limit) || value.limit < 0 ||
-      !Number.isSafeInteger(value.used) || value.used < 0 ||
-      !Number.isSafeInteger(value.remaining) || value.remaining < 0) return null;
+  const number = candidate => Number.isSafeInteger(candidate) && candidate >= 0 ? candidate : null;
   return {
-    name: allowedNames.has(value.name) ? value.name : 'unknown',
-    limit: value.limit, used: value.used, remaining: value.remaining
+    name: safeStepReasonCode(value.name) ?? 'unknown',
+    limit: number(value.limit),
+    used: number(value.used),
+    remaining: number(value.remaining)
   };
+}
+
+function safeDiscussionSourceDetails(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 8).map(source => ({
+    source: typeof source?.source === 'string' ? source.source.slice(0, 100) : 'unknown',
+    status: ['available', 'unavailable', 'deferred'].includes(source?.status) ? source.status : 'unknown',
+    itemCount: Number.isSafeInteger(source?.itemCount) && source.itemCount >= 0 ? source.itemCount : 0,
+    ...(safeStepReasonCode(source?.errorCode) ? { errorCode: safeStepReasonCode(source.errorCode) } : {}),
+    ...(safeStepReasonCode(source?.reason) ? { reason: safeStepReasonCode(source.reason) } : {}),
+    ...(source?.fallbackUsed === true ? {
+      fallbackUsed: true,
+      fallbackErrorCode: safeStepReasonCode(source.fallbackErrorCode) ?? 'transient-read-failed'
+    } : {})
+  }));
+}
+
+function safeFeedScanDetails(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 10).map(scan => ({
+    feedId: safeStepReasonCode(scan?.feedId ?? scan?.id) ?? 'unknown',
+    status: ['checked', 'unavailable', 'deferred'].includes(scan?.status) ? scan.status : 'unknown',
+    itemCount: Number.isSafeInteger(scan?.itemCount ?? scan?.itemsFound) &&
+      (scan.itemCount ?? scan.itemsFound) >= 0 ? (scan.itemCount ?? scan.itemsFound) : 0,
+    ...(safeStepReasonCode(scan?.errorCode) ? { errorCode: safeStepReasonCode(scan.errorCode) } : {}),
+    ...(safeStepReasonCode(scan?.reason) ? { reason: safeStepReasonCode(scan.reason) } : {})
+  }));
 }
 
 function summariseFeedScans(value) {
@@ -320,14 +338,9 @@ function summariseFeedScans(value) {
     attempted: value.length,
     checked: value.filter(scan => scan?.status === 'checked').length,
     unavailable: value.filter(scan => scan?.status === 'unavailable').length,
-    deferred: value.filter(scan => scan?.status === 'deferred').length,
-    feeds: value.slice(0, 20).map(scan => ({
-      feedId: typeof scan?.feedId === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(scan.feedId) ? scan.feedId : 'unknown',
-      lane: ['rusty_self', 'owner_factory', 'owner_stocks_shares', 'owner_other'].includes(scan?.lane) ? scan.lane : 'unknown',
-      status: ['checked', 'unavailable', 'deferred'].includes(scan?.status) ? scan.status : 'unknown',
-      errorCode: safeStepReasonCode(scan?.errorCode)
-    }))
-  };}
+    deferred: value.filter(scan => scan?.status === 'deferred').length
+  };
+}
 
 function safeScoreMap(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -383,11 +396,8 @@ function summariseScheduledStep(step, index) {
   const internalActionBudget = safeResourceBudgetDiagnostics(
     result?.resourceBudgetDiagnostics ?? step?.resourceBudgetDiagnostics
   );
-  const notificationReplyBudgetHold = safeResourceBudgetDiagnostics(
-    result?.notificationReplyBudgetHold ?? step?.notificationReplyBudgetHold
-  );
-  const sharedCommentReplyBudget = safeBudgetSnapshot(
-    result?.sharedCommentReplyBudget ?? step?.sharedCommentReplyBudget
+  const notificationReplyBudget = safeResourceBudgetDiagnostics(
+    result?.notificationReplyBudgetDiagnostics ?? step?.notificationReplyBudgetDiagnostics
   );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const report = step?.heartbeatReport ?? result?.heartbeatReport;
@@ -438,26 +448,6 @@ function summariseScheduledStep(step, index) {
       sourcePosts: count(diagnostics?.sourcePostCount),
       eligibleDiscussions: count(diagnostics?.eligibleDiscussionCount),
       unavailableSources: sources.filter(source => source?.status === 'unavailable').length,
-      discussionSources: sources.slice(0, 8).map(source => ({
-        source: typeof source?.source === 'string' && /^[a-z0-9:_-]{1,64}$/iu.test(source.source) ? source.source : 'unknown',
-        status: ['available', 'unavailable'].includes(source?.status) ? source.status : 'unknown',
-        itemCount: count(source?.itemCount) ?? 0,
-        errorCode: safeStepReasonCode(source?.errorCode)
-      })),
-      requestBudgets: research.requestBudgets ? {
-        optionalResearch: safeResearchRequestBudget(research.requestBudgets.optionalResearch),
-        discussionDiscovery: safeResearchRequestBudget(research.requestBudgets.discussionDiscovery),
-        discussionThreadReads: safeResearchRequestBudget(research.requestBudgets.discussionThreadReads)
-      } : null,
-      sharedCommentReplyBudget: safeBudgetSnapshot(research.sharedCommentReplyBudget),
-      initialThreadsDeferredForBudget: count(research.initialThreadsDeferredForBudget) ?? 0,
-      initialThreadsDeferredForSharedDailyCap: count(research.initialThreadsDeferredForSharedDailyCap) ?? 0,
-      feedCursor: research.feedCursor && typeof research.feedCursor === 'object' ? {
-        nextFeedId: typeof research.feedCursor.nextFeedId === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(research.feedCursor.nextFeedId) ? research.feedCursor.nextFeedId : null,
-        lastScannedFeedId: typeof research.feedCursor.lastScannedFeedId === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(research.feedCursor.lastScannedFeedId) ? research.feedCursor.lastScannedFeedId : null,
-        budgetDeferred: research.feedCursor.budgetDeferred === true,
-        persisted: research.feedCursor.persisted === true
-      } : null,
       threadsChecked: count(research.initialThreadsChecked),
       commentsQueued: count(research.initialCommentsQueued),
       commentsSkipped: count(research.initialCommentsSkipped),
@@ -469,11 +459,17 @@ function summariseScheduledStep(step, index) {
       qaFailures: safeCountMap(research.initialCommentDraftQaFailures),
       editorialScores: safeEditorialScoreSummary(research.initialCommentDraftEditorialScores),
       feedScans: summariseFeedScans(research.feedScans),
+      feedScanDetails: safeFeedScanDetails(research.feedScans),
+      discussionSources: safeDiscussionSourceDetails(sources),
+      requestBudgets: {
+        optionalResearch: safeSubrequestBudgetSnapshot(research.requestBudgets?.optionalResearch),
+        discussionDiscovery: safeSubrequestBudgetSnapshot(research.requestBudgets?.discussionDiscovery),
+        freshThreadReads: safeSubrequestBudgetSnapshot(research.requestBudgets?.freshThreadReads)
+      },
       warningCodes: [...new Set(warnings.map(safeStepReasonCode).filter(Boolean))].slice(0, 6)
     } : null,
     ...(internalActionBudget ? { internalActionBudget } : {}),
-    ...(notificationReplyBudgetHold ? { notificationReplyBudgetHold } : {}),
-    ...(sharedCommentReplyBudget ? { sharedCommentReplyBudget } : {}),
+    ...(notificationReplyBudget ? { notificationReplyBudget } : {}),
     notifications: notification ? {
       available: notification.available === true,
       replyJobsCreated: count(notification.replyJobsCreated),
@@ -483,14 +479,7 @@ function summariseScheduledStep(step, index) {
       draftFailures: count(notification.draftFailures),
       draftFailureReasons: safeCountMap(notification.draftFailureReasons),
       pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
-        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0,
-      pendingWorkCount: count(notification.pendingWorkCount),
-      pendingNotificationRecordsLoaded: count(notification.pendingNotificationRecordsLoaded),
-      notificationPageCursorAtStartPresent: notification.notificationPageCursorAtStartPresent === true,
-      notificationPageCursorPersisted: typeof notification.notificationPageCursorPersisted === 'boolean'
-        ? notification.notificationPageCursorPersisted : null,
-      notificationPageCursorAdvanced: notification.notificationPageCursorAdvanced === true,
-      notificationPageCursorHasMore: notification.notificationPageCursorHasMore === true
+        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
     } : null,
     socialPulse: report?.socialPulse ? {
       status: safeStepReasonCode(report.socialPulse.status),
