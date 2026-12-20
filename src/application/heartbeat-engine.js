@@ -1280,6 +1280,55 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  // /home can keep the overall check-in available while the detailed inbox
+  // endpoint is still denied. Persist that partial failure separately so the
+  // owner report does not lose the 403 details or mistake the cursor for read.
+  if (notificationSync?.available === true && notificationSync.notificationInboxReadFailed === true &&
+      typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
+    await ports.storage.recordHeartbeatEvent({
+      id: `${input.runId}:notification-inbox-unavailable`,
+      heartbeatId: input.logicalHeartbeatId,
+      at: now,
+      type: 'notification-inbox-unavailable',
+      description: 'The detailed notification inbox could not be refreshed, but the /home check-in succeeded. Public activity and saved replies remain available; the inbox cursor was retained.',
+      details: {
+        workerRunId: input.runId,
+        wakeSlot: input.wakeSlot ?? null,
+        reason: notificationSync.reason ?? notificationSync.errorCode ?? 'notification-inbox-unavailable',
+        available: true,
+        notificationInboxReadFailed: true,
+        notificationInboxReadDeferredForBudget: notificationSync.notificationInboxReadDeferredForBudget === true,
+        errorCode: notificationSync.errorCode ?? null,
+        errorMessage: notificationSync.errorMessage ?? null,
+        errorStatus: notificationSync.errorStatus ?? null,
+        failureCategory: notificationSync.failureCategory ?? null,
+        errorEndpoint: notificationSync.errorEndpoint ?? null,
+        platformError: notificationSync.platformError ?? null,
+        platformHint: notificationSync.platformHint ?? null,
+        responseBodyKind: notificationSync.responseBodyKind ?? null,
+        responsePreview: notificationSync.responsePreview ?? null,
+        homeActivityReadStatus: notificationSync.homeActivityReadStatus ?? null,
+        homeActivityReadErrorCode: notificationSync.homeActivityReadErrorCode ?? null,
+        homeActivityReadErrorStatus: notificationSync.homeActivityReadErrorStatus ?? null,
+        homeActivityReadFailureCategory: notificationSync.homeActivityReadFailureCategory ?? null,
+        homeActivityReadErrorEndpoint: notificationSync.homeActivityReadErrorEndpoint ?? null,
+        homeActivityReadPlatformError: notificationSync.homeActivityReadPlatformError ?? null,
+        homeActivityReadPlatformHint: notificationSync.homeActivityReadPlatformHint ?? null,
+        homeActivityPostsAvailable: notificationSync.homeActivityPostsAvailable ?? null,
+        pendingNotificationRecordsLoaded: notificationSync.pendingNotificationRecordsLoaded ?? null,
+        pendingNotificationReplyJobs: notificationSync.pendingNotificationReplyJobs ?? null,
+        notificationPageCursorPersisted: notificationSync.notificationPageCursorPersisted ?? null,
+        notificationPageCursorAdvanced: notificationSync.notificationPageCursorAdvanced ?? null,
+        notificationPageCursorHasMore: notificationSync.notificationPageCursorHasMore ?? null,
+        retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
+          ? notificationSync.retryAttempts : null,
+        fallbackHostTried: notificationSync.fallbackHostTried === true,
+        transportErrorName: notificationSync.transportErrorName ?? null,
+        transportErrorCode: notificationSync.transportErrorCode ?? null
+      }
+    });
+  }
+
   // A saved reply can run while inbox sync is unavailable only when the
   // sync layer explicitly confirms that it came from a previously verified
   // durable backlog. A genuinely failed read must not send an unverified old
