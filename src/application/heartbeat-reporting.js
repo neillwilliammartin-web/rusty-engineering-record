@@ -846,11 +846,22 @@ export function buildHeartbeatReport({
       reason: cleanLine(event.details?.reason) ?? 'unspecified',
       jobId: cleanLine(event.details?.jobId)
     }));
+  const heldPublicActions = normalizedEvents
+    .filter(event => event.type === 'public-action-held')
+    .map(event => ({
+      at: event.at,
+      description: cleanLine(event.description) ?? 'A public action remains held for verification.',
+      actionKind: cleanLine(event.details?.actionKind),
+      actionId: cleanLine(event.details?.actionId),
+      publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
+      publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
+    }));
   const report = {
     heartbeatId: heartbeatId.trim(),
     socialPulse,
     notificationWarnings,
     deferredWork,
+    heldPublicActions,
     startedAt: start,
     updatedAt: updated,
     finishedAt: finish,
@@ -957,6 +968,11 @@ export function formatHeartbeatReport(report) {
   lines.push(...(deferredWork.length
     ? deferredWork.map(item => `- ${item.reason ?? 'unspecified'}${item.jobId ? ` (job ${item.jobId})` : ''}.`)
     : ['- No deferred worker steps recorded.']));
+  lines.push('', 'PUBLIC ACTIONS HELD FOR VERIFICATION');
+  const heldPublicActions = Array.isArray(report.heldPublicActions) ? report.heldPublicActions : [];
+  lines.push(...(heldPublicActions.length
+    ? heldPublicActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}${item.publicReadbackStatus ? `; public readback: ${item.publicReadbackStatus}` : ''}${item.publicVerificationStatus ? `; verification: ${item.publicVerificationStatus}` : ''}.`)
+    : ['- No public actions are currently held in this heartbeat.']));
   lines.push('', 'SOCIAL PULSE');
   const socialPulse = report.socialPulse ?? { status: 'not-checked', events: [], unavailable: [] };
   const socialStatus = socialPulse.status === 'checked' ? 'inbox checked'
