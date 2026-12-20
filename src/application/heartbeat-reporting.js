@@ -893,7 +893,7 @@ export function formatHeartbeatReport(report) {
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
-  lines.push('', 'SOCIAL PULSE');
+  lines.push('', '  SOCIAL PULSE — WHO ENGAGED WITH RUSTY');
   const socialPulse = report.socialPulse && typeof report.socialPulse === 'object'
     ? report.socialPulse : { status: 'details-unavailable', notifications: [], repeatedSenders: [], twoWayInteractions: [], notYetConfirmed: [] };
   const socialNotifications = Array.isArray(socialPulse.notifications) ? socialPulse.notifications : [];
