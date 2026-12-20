@@ -242,7 +242,8 @@ test('normalizes JSON-string sources and ignores unrelated or invalid rows expli
   assert.equal(normalized.heartbeats.length, 1);
   assert.deepEqual(normalized.stats, {
     inputRows: 4, normalisedHeartbeats: 1, ignoredRows: 1,
-    invalidSourceRows: 1, rowsWithoutSocialPulse: 1
+    invalidSourceRows: 1, rowsWithoutSocialPulse: 1, truncatedRows: 0,
+    normalizationIncomplete: true
   });
 });
 
@@ -323,4 +324,35 @@ test('normalizer marks malformed source JSON instead of silently inventing heart
   assert.equal(result.heartbeats.length, 0);
   assert.equal(result.stats.invalidSourceRows, 1);
   assert.equal(result.stats.ignoredRows, 1);
+});
+
+
+test('marks truncated Cloudflare event payloads as partial relationship evidence', () => {
+  const normalized = normalizeObservabilitySocialPulseRows([{
+    timestamp: Date.parse('2026-12-20T05:25:00.000Z'),
+    $workers: { truncated: true },
+    source: {
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-truncated',
+      stepSummaries: [{ socialPulse: { recentInteractions: [interaction()], recentInteractionsOmitted: 0 } }]
+    }
+  }]);
+  assert.equal(normalized.stats.truncatedRows, 1);
+  assert.equal(normalized.stats.normalizationIncomplete, true);
+  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats, {
+    from: '2026-12-20T05:00:00.000Z', to: '2026-12-20T06:00:00.000Z',
+    normalizationIncomplete: normalized.stats.normalizationIncomplete
+  });
+  assert.equal(aggregate.coverageStatus, 'partial');
+  assert.equal(aggregate.truncatedHeartbeats, 1);
+});
+
+test('normalization incompleteness cannot be hidden by an otherwise complete-looking snapshot', () => {
+  const aggregate = aggregateObservabilitySocialPulse([
+    heartbeat('hb-1', '2026-12-20T05:15:00.000Z', [interaction()])
+  ], {
+    from: '2026-12-20T05:00:00.000Z', to: '2026-12-20T06:00:00.000Z',
+    normalizationIncomplete: true
+  });
+  assert.equal(aggregate.coverageStatus, 'partial');
+  assert.equal(aggregate.normalizationIncomplete, true);
 });
