@@ -2109,3 +2109,47 @@ test('core profile check can complete all five required API reads within its pro
     '/api/v1/agents/rustybollocks/comments'
   ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
 });
+
+test('optional conversation reads cannot consume the protected three fresh-thread reads', async () => {
+  let capturedSources = null;
+  const requests = [];
+  const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    fetchImpl: async input => {
+      const url = typeof input === 'string' ? input : input.url;
+      requests.push(new URL(url).pathname);
+      return new Response(JSON.stringify({
+        success: true,
+        data: { post: { id: 'optional-thread', title: 'A useful discussion' }, comments: [] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+    researchCycle: async ({ sources }) => {
+      capturedSources = sources;
+      return { status: 'completed', warnings: [] };
+    }
+  });
+
+  await runtime.ports.research.runCycle({
+    now: '2026-12-20T21:30:00.000Z',
+    workProfile: 'b'
+  });
+
+  assert.ok(capturedSources);
+  assert.equal(capturedSources.getDiscussionDiscoveryBudgetSnapshot().used, 0);
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0);
+
+  await capturedSources.getDiscussionThread('optional-thread');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 2,
+    'optional joined-conversation reads must use the optional research pool');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0,
+    'optional reads must not consume the protected fresh-thread pool');
+
+  await capturedSources.getFreshDiscussionComments('fresh-thread');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
+    'fresh candidate comment reads must consume the protected thread-read pool');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 2);
+  assert.deepEqual(requests, [
+    '/api/v1/posts/optional-thread',
+    '/api/v1/posts/optional-thread/comments',
+    '/api/v1/posts/fresh-thread/comments'
+  ]);
+});
