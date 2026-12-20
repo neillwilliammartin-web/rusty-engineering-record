@@ -1294,13 +1294,17 @@ export async function runHeartbeat(input, ports) {
       heartbeatId: input.logicalHeartbeatId,
       at: now,
       type: 'notification-inbox-unavailable',
-      description: 'The detailed notification inbox could not be refreshed, but the /home check-in succeeded. Public activity and saved replies remain available; the inbox cursor was retained.',
+      description: partialInboxSync.durableBacklogAvailable === true
+        ? 'The detailed notification inbox could not be refreshed, but the /home check-in succeeded and the previously saved notification backlog is verified. Public activity and those saved replies remain available; the inbox cursor was retained.'
+        : 'The detailed notification inbox could not be refreshed, but the /home check-in succeeded. Public activity remains available; saved replies stay queued until the inbox or a verified backlog is available; the inbox cursor was retained.',
       details: {
         workerRunId: input.runId,
         wakeSlot: input.wakeSlot ?? null,
         reason: partialInboxSync.reason ?? partialInboxSync.errorCode ?? 'notification-inbox-unavailable',
         available: true,
         notificationInboxReadFailed: true,
+        durableBacklogAvailable: partialInboxSync.durableBacklogAvailable === true,
+        notificationReplyProcessingHeld: partialInboxSync.durableBacklogAvailable !== true,
         notificationInboxReadDeferredForBudget: partialInboxSync.notificationInboxReadDeferredForBudget === true,
         errorCode: partialInboxSync.errorCode ?? null,
         errorMessage: partialInboxSync.errorMessage ?? null,
