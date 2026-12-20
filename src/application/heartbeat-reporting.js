@@ -273,6 +273,7 @@ function buildSocialPulse(events) {
   };
 }
 
+
 function buildScheduledWakeSummaries(events) {
   const bySlot = new Map();
   const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
@@ -349,7 +350,6 @@ function buildScheduledWakeSummaries(events) {
 export const ERROR_CODE_CATALOGUE = Object.freeze({
   'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' },
   'HTTP_ERROR': { errorCode: 'RST-NET-002', errorDescription: 'Moltbook sent back an error when Rusty asked for a page.', errorCategory: 'network' },
-  'FORBIDDEN': { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' },
   'ETIMEDOUT': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook took too long to answer Rusty.', errorCategory: 'network' },
   'ECONNRESET': { errorCode: 'RST-NET-005', errorDescription: 'Moltbook stopped answering before Rusty was finished.', errorCategory: 'network' },
   'EAI_AGAIN': { errorCode: 'RST-NET-006', errorDescription: 'Rusty could not find Moltbook when he tried to connect.', errorCategory: 'network' },
@@ -366,6 +366,7 @@ export const ERROR_CODE_CATALOGUE = Object.freeze({
   'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile details did not match the Rusty account.', errorCategory: 'configuration' },
   'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: "Rusty's public profile did not show his posts.", errorCategory: 'public-readback' },
   'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a step that was not allowed.', errorCategory: 'runtime' },
+  'unclassified-runtime-error': { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.", errorCategory: 'runtime' },
   'D1_ERROR': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not read or save his saved work.", errorCategory: 'storage' },
   'heartbeat-event-save-failed': { errorCode: 'RST-DB-003', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
   'heartbeat-report-save-failed': { errorCode: 'RST-DB-004', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
@@ -378,12 +379,24 @@ export const ERROR_CODE_CATALOGUE = Object.freeze({
   'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
 });
 
+export const GENUINE_ERROR_EVENT_TYPES = Object.freeze([
+  'error-detected',
+  'worker-step-failed',
+  'research-profile-failed',
+  'research-profile-execution-failed'
+]);
+
+export const CONDITIONAL_ERROR_EVENT_TYPES = Object.freeze([
+  'notification-inbox-unavailable',
+  'profile-check-unavailable',
+  'research-profile-execution',
+  'worker-step-finished'
+]);
+
 function isGenuineErrorEvent(type, details) {
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
       details.challengeAnswerRejected === true) return true;
-  if (details.error === true || [
-    'error-detected', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'
-  ].includes(type)) return true;
+  if (details.error === true || GENUINE_ERROR_EVENT_TYPES.includes(type)) return true;
   const reason = typeof details.reason === 'string' ? details.reason : '';
   const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'isolated-network-disabled', 'test-no-network', 'offline-test']);
   const hasFaultEvidence = Boolean(details.errorCode || details.failureCategory ||
@@ -420,17 +433,36 @@ function nextStepForErrorCategory(category) {
   return 'The cause needs checking before Rusty tries this work again.';
 }
 
+const CANONICAL_ERROR_CODES = new Set(
+  Object.values(ERROR_CODE_CATALOGUE).map((entry) => entry.errorCode)
+);
+
 export function safeErrorSourceCode(value) {
   const code = typeof value === 'string' ? value.trim()
     : Number.isSafeInteger(value) ? String(value) : null;
   if (!code) return null;
-  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || /^RST-[A-Z]+-\d{3}$/u.test(code)
+  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || CANONICAL_ERROR_CODES.has(code)
     ? code : null;
 }
 
+export function safeErrorSourceCodeFromError(error) {
+  const seen = new Set();
+  let current = error;
+  for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
+    seen.add(current);
+    for (const candidate of [current.code, current.transportErrorCode]) {
+      if (candidate === 7500 || candidate === '7500') return 'D1_ERROR';
+      const safe = safeErrorSourceCode(candidate);
+      if (safe) return safe;
+    }
+    current = current.cause;
+  }
+  return null;
+}
 export function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
-  const sourceCode = typeof details.errorCode === 'string' ? details.errorCode : null;
+  const sourceCode = safeErrorSourceCode(details.errorCode);
+  const safeSourceErrorCodeInput = safeErrorSourceCode(details.sourceErrorCode);
   const reason = typeof details.reason === 'string' ? details.reason : null;
   const blocked = ['geo_blocked', 'forbidden'].includes(details.failureCategory) ||
     (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
@@ -440,22 +472,30 @@ export function classifyErrorDetails(type, details) {
       ? { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' }
       : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
       ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
-      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
+      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ??
+      Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === safeSourceErrorCodeInput) ??
+      ERROR_CODE_CATALOGUE[details.providerCode] ??
       ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
       (type === 'notification-inbox-unavailable'
         ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not open the Moltbook notification inbox.', errorCategory: 'network' }
         : type === 'profile-check-unavailable'
           ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not check his public profile.', errorCategory: 'public-readback' }
           : type === 'worker-step-failed'
-            ? { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped before it could finish.", errorCategory: 'runtime' }
+            ? ERROR_CODE_CATALOGUE['unclassified-runtime-error']
             : (['research-profile-failed', 'research-profile-execution-failed'].includes(type) || (type === 'research-profile-execution' && (details.status === 'failed' || details.completed === false || details.outcome === 'failed')))
               ? { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime' }
               : null);
+  const safeSourceErrorCode = safeErrorSourceCode(
+    details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null)
+  );
+  const safeProviderCode = safeErrorSourceCode(details.providerCode);
+  const safeDetails = { ...details };
+  delete safeDetails.providerCode;
   return {
-    ...details,
+    ...safeDetails,
+    ...(safeProviderCode ? { providerCode: safeProviderCode } : {}),
     errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
-    sourceErrorCode: safeErrorSourceCode(details.sourceErrorCode ??
-      (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null)),
+    sourceErrorCode: safeSourceErrorCode,
     errorDescription: known?.errorDescription ?? cleanLine(details.errorDescription) ??
       'Something went wrong, but we do not know why yet.',
     errorCategory: known?.errorCategory ?? details.errorCategory ?? 'unknown',
