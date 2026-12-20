@@ -1558,6 +1558,7 @@ export function createMoltbookNotificationSynchronizer({
             ? existingNotificationsById.get(notificationId) ?? null
             : typeof repository.getNotification === 'function'
               ? await repository.getNotification(notificationId) : null;
+          const notificationWasPreviouslySaved = Boolean(notification);
           if (!notification) {
             notification = await repository.saveNotification({
               id: notificationId,
@@ -1567,6 +1568,7 @@ export function createMoltbookNotificationSynchronizer({
               commentId: id,
               parentCommentId,
               authorName: author,
+              authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
               content: content.trim(),
               category,
               eventType
@@ -1574,7 +1576,12 @@ export function createMoltbookNotificationSynchronizer({
           }
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
-          summary.notificationDetails.push({ id: notificationId, category, authorName: author, content: content.trim(), postId: currentPostId, commentId: id, parentCommentId, receivedAt, eventType });
+          summary.notificationDetails.push({
+             id: notificationId, category, authorName: author,
+             authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
+             content: content.trim(), postId: currentPostId, commentId: id, parentCommentId, receivedAt, eventType,
+             isNew: !notificationWasPreviouslySaved, source: 'public-post-comment'
+           });
           summary.notificationCategoryCounts[category] = (summary.notificationCategoryCounts[category] ?? 0) + 1;
 
           // A pending notification may also appear in the current inbox page.
