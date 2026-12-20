@@ -212,16 +212,32 @@ function buildSocialPulse(events) {
         evidence: 'saved public Moltbook notification'
       };
     });
+  const repeatActorCounts = new Map();
+  for (const item of socialEvents) {
+    const actorName = typeof item.authorName === 'string' ? item.authorName.trim() : '';
+    if (!actorName) continue;
+    const key = actorName.toLowerCase();
+    const existing = repeatActorCounts.get(key) ?? { actorName, interactions: 0 };
+    existing.interactions += 1;
+    repeatActorCounts.set(key, existing);
+  }
+  const repeatActorsThisHeartbeat = [...repeatActorCounts.values()]
+    .filter(item => item.interactions > 1);
+  const newFollowers = socialEvents
+    .filter(item => item.type === 'new follower' && item.authorName)
+    .map(item => ({ actorName: item.authorName, at: item.receivedAt, notificationId: item.notificationId }));
   return {
     status,
     inboxChecks: inboxChecks.length,
     events: socialEvents,
+    repeatActorsThisHeartbeat,
+    newFollowers,
     unavailable: [
       'Who upvoted Rusty’s posts or comments: voter identities are not supplied by the current public readback.',
       'A complete named follower list: the current public readback does not provide one.',
       'Follower and upvote count changes: this heartbeat has no paired independent public-watchdog snapshot.'
     ],
-    relationshipNote: 'Repeat relationships are only reported when multiple direct, identity-backed interactions have been observed.'
+    relationshipNote: 'Repeat interactions shown here are within this heartbeat only; cross-heartbeat relationship history is not yet available.'
   };
 }
 
@@ -854,6 +870,12 @@ export function formatHeartbeatReport(report) {
     lines.push('- No verified social activity can be reported from this heartbeat.');
   }
   for (const item of socialPulse.unavailable ?? []) lines.push(`- Not available: ${item}`);
+  if (socialPulse.repeatActorsThisHeartbeat?.length) {
+    lines.push('- Repeat interactions in this heartbeat: ' + socialPulse.repeatActorsThisHeartbeat
+      .map(item => `@${item.actorName} (${item.interactions})`).join(', ') + '.');
+  } else {
+    lines.push('- Repeat interactions in this heartbeat: none verified.');
+  }
   if (socialPulse.relationshipNote) lines.push(`- Relationship history: ${socialPulse.relationshipNote}`);
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
