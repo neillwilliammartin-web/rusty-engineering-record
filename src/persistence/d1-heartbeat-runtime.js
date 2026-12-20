@@ -406,6 +406,7 @@ export function createD1HeartbeatRuntime({
         await ensureDailyPostJobs({ repository, at: now, liveStartedAt });
       }
       const initialJobs = await repository.listOpenJobs(maxJobs);
+      const scheduledPostRecoveryJobs = [];
       if (typeof repository.listHeldJobs === 'function') {
         const recoverableKinds = new Set(RECOVERABLE_HELD_JOB_KINDS);
         const recoverableReasons = new Set(RECOVERABLE_HELD_JOB_REASONS);
@@ -415,6 +416,15 @@ export function createD1HeartbeatRuntime({
         for (const heldJob of held) {
           if (!recoverableKinds.has(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
           if (heldJob.nextAttemptAt && Date.parse(heldJob.nextAttemptAt) > Date.parse(now)) continue;
+          if (heldJob.kind === 'post' && [
+            'ai-post-ai-provider-error', 'ai-post-ai-response-output-limited', 'scheduled-post-slot-expired'
+          ].includes(heldJob.reason)) {
+            // Keep technical post failures held until the bounded post-recovery
+            // gate handles them. Do not relabel them as readback-only work.
+            scheduledPostRecoveryJobs.push(heldJob);
+            initialJobs.push(heldJob);
+            continue;
+          }
           if (heldJob.reason === 'public-action-intent-conflict') {
             // Keep the original held state and reason until heartbeat-engine
             // proves the saved intent and uncertain outcome permit readback-only
@@ -491,7 +501,8 @@ export function createD1HeartbeatRuntime({
           runId,
           leaseMs,
           jobs,
-          heartbeatState
+          heartbeatState,
+          scheduledPostRecoveryJobs
         }, ports);
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
