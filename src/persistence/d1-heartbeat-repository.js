@@ -299,6 +299,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 )
             )
           )
+          OR (
+            job.state='completed'
+            AND json_extract(job.payload_json,'$.kind')='thread-participation'
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              JOIN rusty_runtime_records AS outcome
+                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+          )
         )
         -- A readback-only retry is observational recovery, not fresh public work.
         -- Keep held recovery behind unrelated jobs in the same priority band.
