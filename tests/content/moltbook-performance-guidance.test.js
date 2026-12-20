@@ -90,5 +90,7 @@ test('ordinary community comment guidance leaves length and sentence count to th
   assert.match(rules, /practical consequence with “so” alone may not add much by itself/u);
   assert.match(rules, /reason, distinction, risk, trade-off, benefit or genuine question/u);
   assert.match(rules, /visible, natural edge/u);
+  assert.match(rules, /direct follow-up to a concrete point in the exact thread/u);
+  assert.match(rules, /never tack on a generic engagement question/u);
   assert.doesNotMatch(rules, /mandatory.*but\/yet\/instead\/however contrast/iu);
 });
