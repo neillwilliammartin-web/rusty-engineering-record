@@ -996,3 +996,23 @@ test('generic D1 error 7500 is recorded as a database fault and does not take Ru
   assert.equal(store.events.at(-1).type, 'worker-step-failed');
   assert.equal(store.events.at(-1).details.errorCode, 'RST-DB-001');
 });
+
+
+test('unexpected nested errors are classified safely without persisting exception secrets', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const nested = Object.assign(new Error('Bearer live-secret-token'), {
+    code: 'Bearer live-secret-token',
+    cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw nested; }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.reason, 'unclassified-runtime-error');
+  assert.equal(failure.details.sourceErrorCode, 'ECONNRESET');
+  assert.equal(failure.details.errorCode, 'RST-NET-005');
+  assert.doesNotMatch(JSON.stringify(failure), /live-secret-token|Bearer/);
+});
