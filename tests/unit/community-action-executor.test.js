@@ -199,6 +199,20 @@ test('joined discussions borrow unused notification capacity but cannot exceed 5
   }, ports);
   assert.equal(result.status, 'deferred');
   assert.equal(result.reason, 'shared-comment-reply-daily-limit');
+  assert.deepEqual(result.sharedCommentReplyBudget, {
+    status: 'exhausted',
+    committed: 55,
+    sharedLedgerCommitted: 15,
+    joinedDiscussionCommitted: 40,
+    sharedLedgerUsed: 15,
+    sharedLedgerPending: 0,
+    sharedLedgerUncertain: 0,
+    joinedDiscussionUsed: 40,
+    joinedDiscussionPending: 0,
+    joinedDiscussionUncertain: 0,
+    dailyLimit: 55,
+    remaining: 0
+  }, 'the full shared cap is made up of settled allowance, not held or uncertain reservations');
   assert.equal(calls.submits.length, 0);
 });
 
