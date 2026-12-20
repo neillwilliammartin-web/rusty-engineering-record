@@ -25,3 +25,7 @@ test('live Cron analytics and public activity readback use independent, durable 
   assert.match(publicWorkflow, /group: rusty-public-activity-watchdog-\$\{\{ github\.ref \}\}/u);
   assert.match(publicWorkflow, /offline-tests:/u);
 });
+test('checkpoint lookup passes the current run ID to every jq expression that uses it', () => {
+  assert.ok(publicWorkflow.includes('any_previous="$(jq --arg current "$GITHUB_RUN_ID"'));
+  assert.ok(publicWorkflow.includes('(.databaseId | tostring) != $current'));
+});
