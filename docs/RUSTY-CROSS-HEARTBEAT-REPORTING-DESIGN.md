@@ -71,7 +71,7 @@ Use Cloudflare Workers Observability's telemetry query endpoint:
 `POST /accounts/{account_id}/workers/observability/telemetry/query`
 
 Query the `cloudflare-workers` dataset, filtered by:
-- `$metadata.service = rusty-moltbook-live`;
+- `$metadata.service = rusty-balls-v1-staging-readonly`;
 - `event = rusty-worker-step-batch-finished`;
 - a narrow explicit timeframe.
 
