@@ -449,6 +449,12 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
               ? 'deferred' : 'unavailable',
             itemCount: 0,
             errorCode: error?.code ?? error?.name ?? 'read-failed',
+            ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
+            ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
+            ...(typeof error?.endpoint === 'string' ? { endpoint: error.endpoint } : {}),
+            ...(typeof error?.platformError === 'string' ? { platformError: error.platformError } : {}),
+            ...(typeof error?.platformHint === 'string' ? { platformHint: error.platformHint } : {}),
+            ...(typeof error?.responseBodyKind === 'string' ? { responseBodyKind: error.responseBodyKind } : {}),
             ...(error?.publicFallbackAttempted === true ? {
               fallbackAttempted: true,
               primaryErrorCode: error.primaryErrorCode ?? null,
