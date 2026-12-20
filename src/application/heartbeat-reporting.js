@@ -228,7 +228,107 @@ function buildScheduledWakeSummaries(events) {
     }));
 }
 
-const ERROR_CODE_CATALOGUE = Object.freeze({
+function safeSocialText(value, maxLength = 2000) {
+  if (typeof value !== 'string' || !value.trim()) return { content: null, contentTruncated: false };
+  const redacted = value.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]').trim();
+  return { content: redacted.slice(0, maxLength), contentTruncated: redacted.length > maxLength };
+}
+
+function buildSocialPulse(events) {
+  const repliedIds = new Set(events
+    .filter(event => event.type === 'notification-reply-confirmed')
+    .map(event => event.details?.notificationId).filter(value => typeof value === 'string'));
+  const acknowledgedIds = new Set(events
+    .filter(event => event.type === 'notification-acknowledged')
+    .map(event => event.details?.notificationId).filter(value => typeof value === 'string'));
+  const records = new Map();
+  const addRecord = (raw, sourceEvent, kind) => {
+    const notificationId = typeof raw.notificationId === 'string' ? raw.notificationId
+      : typeof raw.id === 'string' ? raw.id : null;
+    const key = notificationId ? 'id:' + notificationId
+      : 'event:' + String(sourceEvent?.id ?? kind) + ':' + String(raw.eventType ?? '');
+    const text = safeSocialText(raw.content);
+    const category = kind === 'unclassified' ? 'unclassified'
+      : kind === 'retired' ? (raw.category ?? 'no-reply-needed')
+        : raw.category ?? 'comment';
+    const replyStatus = kind === 'unclassified' ? 'held-unclassified'
+      : kind === 'retired' ? 'no-reply-needed'
+        : repliedIds.has(notificationId) ? 'publicly-confirmed'
+          : acknowledgedIds.has(notificationId) ? 'acknowledged'
+            : 'not-confirmed';
+    const record = {
+      notificationId,
+      source: raw.source ?? (kind === 'unclassified' ? 'Moltbook notification inbox' : 'public comment readback'),
+      eventType: cleanLine(raw.eventType) ?? category,
+      category,
+      authorName: cleanLine(raw.authorName)?.slice(0, 100) ?? null,
+      content: text.content,
+      contentTruncated: text.contentTruncated,
+      receivedAt: cleanLine(raw.receivedAt) ?? sourceEvent?.at ?? null,
+      postId: cleanLine(raw.postId),
+      commentId: cleanLine(raw.commentId),
+      parentCommentId: cleanLine(raw.parentCommentId),
+      isNew: typeof raw.isNew === 'boolean' ? raw.isNew : null,
+      replyStatus,
+      eventId: sourceEvent?.id ?? null
+    };
+    const previous = records.get(key);
+    if (!previous || (!previous.content && record.content) || (!previous.authorName && record.authorName)) {
+      records.set(key, record);
+    }
+  };
+
+  for (const event of events) {
+    const details = event.details ?? {};
+    if (event.type === 'notification-seen' && typeof details.notificationId === 'string') {
+      addRecord({ ...details, notificationId: details.notificationId }, event, 'seen');
+    } else if (event.type === 'notification-retired') {
+      addRecord({ ...details, notificationId: details.notificationId }, event, 'retired');
+    } else if (event.type === 'notification-inbox-checked' &&
+        Array.isArray(details.unclassifiedNotificationDetails)) {
+      for (const item of details.unclassifiedNotificationDetails) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          addRecord(item, event, 'unclassified');
+        }
+      }
+    }
+  }
+
+  const notifications = [...records.values()].sort((left, right) =>
+    String(left.receivedAt ?? '').localeCompare(String(right.receivedAt ?? '')));
+  const senderCounts = new Map();
+  for (const item of notifications) {
+    if (!item.authorName) continue;
+    const key = item.authorName.toLocaleLowerCase('en-GB');
+    const current = senderCounts.get(key) ?? { sender: item.authorName, notifications: 0, confirmedReplies: 0 };
+    current.notifications += 1;
+    if (item.replyStatus === 'publicly-confirmed' || item.replyStatus === 'acknowledged') {
+      current.confirmedReplies += 1;
+    }
+    senderCounts.set(key, current);
+  }
+  const repeatedSenders = [...senderCounts.values()].filter(item => item.notifications > 1);
+  const seenEvents = events.filter(event => event.type === 'notification-seen');
+  const detailsMissing = notifications.filter(item => !item.authorName || !item.content).length;
+  return {
+    status: notifications.length ? 'available' : seenEvents.length ? 'details-unavailable' : 'no-notifications-recorded',
+    notifications,
+    repeatedSenders,
+    twoWayInteractions: notifications.filter(item =>
+      item.replyStatus === 'publicly-confirmed' || item.replyStatus === 'acknowledged'),
+    notYetConfirmed: notifications.filter(item => item.replyStatus === 'not-confirmed'),
+    detailsMissing,
+    voterIdentities: { status: 'unavailable', reason: 'The verified public sources provide aggregate counts, not a voter list.' },
+    followerIdentities: { status: 'unavailable', reason: 'The verified public sources do not provide a complete follower identity list.' },
+    relationshipHistory: {
+      scope: 'current-heartbeat',
+      crossHeartbeatAvailable: false,
+      reason: 'Longer-term relationships are not inferred without verified multi-heartbeat identity history.'
+    }
+  };
+}
+
+export const ERROR_CODE_CATALOGUE = Object.freeze({
   'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' },
   'HTTP_ERROR': { errorCode: 'RST-NET-002', errorDescription: 'Moltbook sent back an error when Rusty asked for a page.', errorCategory: 'network' },
   'ETIMEDOUT': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook took too long to answer Rusty.', errorCategory: 'network' },
@@ -709,6 +809,7 @@ export function buildHeartbeatReport({
     resourceUsage: resourceSnapshot,
     dailyActivity: activitySnapshot,
     profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
+    socialPulse: buildSocialPulse(normalizedEvents),
     proof
   };
   report.plainEnglish = formatHeartbeatReport(report);
@@ -758,6 +859,45 @@ export function formatHeartbeatReport(report) {
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
+  lines.push('', 'SOCIAL PULSE');
+  const socialPulse = report.socialPulse && typeof report.socialPulse === 'object'
+    ? report.socialPulse : { status: 'details-unavailable', notifications: [], repeatedSenders: [], twoWayInteractions: [], notYetConfirmed: [] };
+  const socialNotifications = Array.isArray(socialPulse.notifications) ? socialPulse.notifications : [];
+  if (socialNotifications.length) {
+    for (const item of socialNotifications) {
+      const sender = item.authorName ?? 'sender not supplied by Moltbook';
+      const type = item.eventType ?? item.category ?? 'notification';
+      const message = item.content ? `“${item.content}”` : '[Moltbook did not supply message text]';
+      const target = [item.postId ? 'post ' + item.postId : null,
+        item.commentId ? 'comment ' + item.commentId : null,
+        item.parentCommentId ? 'reply to ' + item.parentCommentId : null].filter(Boolean).join(', ');
+      const reply = item.replyStatus === 'publicly-confirmed' || item.replyStatus === 'acknowledged'
+        ? "Rusty's reply was publicly confirmed."
+        : item.replyStatus === 'no-reply-needed' ? 'No reply was needed.'
+          : item.replyStatus === 'held-unclassified' ? 'Held because the notification type is not recognised.'
+            : 'No public reply confirmation is recorded yet.';
+      const freshness = item.isNew === true ? 'new' : item.isNew === false ? 'previously saved' : 'newness unknown';
+      lines.push(`- ${item.receivedAt ?? 'time not supplied'} — ${sender} — ${type} (${freshness}): ${message}${target ? `; thread: ${target}` : ''}${item.contentTruncated ? ' [message text truncated]' : ''}. ${reply}`);
+    }
+  } else if (socialPulse.status === 'details-unavailable') {
+    lines.push('- Notification events were counted, but their sender and message details were not available in the saved event records.');
+  } else {
+    lines.push('- No public notification events were recorded in this heartbeat.');
+  }
+  const repeatedSenders = Array.isArray(socialPulse.repeatedSenders) ? socialPulse.repeatedSenders : [];
+  if (repeatedSenders.length) {
+    for (const item of repeatedSenders) {
+      lines.push(`- Repeated sender this heartbeat: ${item.sender} (${item.notifications} notifications; ${item.confirmedReplies} publicly confirmed replies).`);
+    }
+  } else if (socialNotifications.length) {
+    lines.push('- No sender appeared more than once in this heartbeat.');
+  }
+  lines.push(`- Verified two-way interactions this heartbeat: ${Array.isArray(socialPulse.twoWayInteractions) ? socialPulse.twoWayInteractions.length : 0}.`);
+  lines.push(`- Notifications without a publicly confirmed reply yet: ${Array.isArray(socialPulse.notYetConfirmed) ? socialPulse.notYetConfirmed.length : 0}.`);
+  lines.push('- Named voters: unavailable from the verified public sources; vote totals are aggregate only.');
+  lines.push('- New follower identities: unavailable unless a verified notification supplies the identity; no complete public follower list is exposed.');
+  lines.push('- Longer-term relationships: not inferred from a single heartbeat.');
+
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
