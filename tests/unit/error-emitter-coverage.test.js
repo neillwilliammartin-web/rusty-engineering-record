@@ -15,9 +15,9 @@ const sourceRoot = resolve(repositoryRoot, 'src');
 
 function eventTypeLiterals(line) {
   const value = line.slice(line.indexOf('type:') + 'type:'.length).trim();
-  const direct = value.match(/^(['"])([a-z][a-z0-9-]+)\\1/u);
+  const direct = value.match(/^(['"])([a-z][a-z0-9-]+)\1/u);
   if (direct) return [direct[2]];
-  const conditional = value.match(/\\?\\s*(['"])([a-z][a-z0-9-]+)\\1\\s*:\\s*(['"])([a-z][a-z0-9-]+)\\3/u);
+  const conditional = value.match(/\?\s*(['"])([a-z][a-z0-9-]+)\1\s*:\s*(['"])([a-z][a-z0-9-]+)\3/u);
   return conditional ? [conditional[2], conditional[4]] : [];
 }
 
