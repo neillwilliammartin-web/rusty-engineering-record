@@ -5,11 +5,13 @@ on:
     - cron: '20,50 * * * *'
   workflow_dispatch:
   pull_request:
-    branches: [main, rusty-production-release-20261211]
+    branches: [main]
     paths:
       - ".github/workflows/rusty-public-activity-watchdog.yml"
+      - ".github/workflows/rusty-cron-watchdog.yml"
       - "scripts/rusty-public-activity-watchdog.mjs"
       - "tests/rusty-public-activity-watchdog.test.mjs"
+      - "tests/rusty-watchdog-workflow.test.mjs"
       - "scripts/rusty-observability-social-pulse.mjs"
       - "tests/rusty-observability-social-pulse.test.mjs"
 
@@ -28,21 +30,25 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
       - name: Run offline public watchdog tests
-        run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-observability-social-pulse.test.mjs
+        run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-observability-social-pulse.test.mjs tests/rusty-watchdog-workflow.test.mjs
 
   collect-public-activity:
-    if: ${{ github.event_name == 'schedule' }}
+    if: ${{ github.event_name == 'schedule' && github.event.schedule == '20,50 * * * *' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
       - name: Find the latest scheduled public activity checkpoint
         id: previous
         env:
@@ -52,17 +58,34 @@ jobs:
           echo "run_id=" >> "$GITHUB_OUTPUT"
           echo "run_status=lookup_failed" >> "$GITHUB_OUTPUT"
           echo "run_conclusion=lookup_failed" >> "$GITHUB_OUTPUT"
-          if ! runs_json="$(gh run list --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event)"; then
+          if ! runs_json="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog.yml --limit 100 --json databaseId,status,conclusion,event)"; then
             echo "::warning::Could not read previous scheduled watchdog runs; current public read will continue with incomplete history."
             exit 0
           fi
-          if ! previous_run="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)][0] // {}' <<< "$runs_json")"; then
-            echo "::warning::Could not parse previous scheduled watchdog run data; current public read will continue with incomplete history."
+          previous_runs="$(jq -c --arg current "$GITHUB_RUN_ID" '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current and .status == "completed" and .conclusion == "success") | .databaseId]' <<< "$runs_json")"
+          if [ "$(jq 'length' <<< "$previous_runs")" -eq 0 ]; then
+            any_previous="$(jq '[.[] | select(.event == "schedule" and (.databaseId | tostring) != $current)] | length' <<< "$runs_json")"
+            if [ "$any_previous" -eq 0 ]; then
+              echo "run_status=first-run" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_status=checkpoint_missing" >> "$GITHUB_OUTPUT"
+              echo "::warning::No previous successful scheduled run with a checkpoint candidate was found."
+            fi
             exit 0
           fi
-          echo "run_id=$(echo "$previous_run" | jq -r '.databaseId // empty')" >> "$GITHUB_OUTPUT"
-          echo "run_status=$(echo "$previous_run" | jq -r '.status // empty')" >> "$GITHUB_OUTPUT"
-          echo "run_conclusion=$(echo "$previous_run" | jq -r '.conclusion // empty')" >> "$GITHUB_OUTPUT"
+          while IFS= read -r candidate; do
+            [ -n "$candidate" ] || continue
+            artifacts_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts" 2>/dev/null || true)"
+            if jq -e '.artifacts[]? | select(.name == "rusty-public-activity-state" and .expired == false)' <<< "$artifacts_json" >/dev/null 2>&1; then
+              echo "run_id=$candidate" >> "$GITHUB_OUTPUT"
+              echo "run_status=completed" >> "$GITHUB_OUTPUT"
+              echo "run_conclusion=success" >> "$GITHUB_OUTPUT"
+              echo "Restoring checkpoint artifact from successful run $candidate."
+              exit 0
+            fi
+          done < <(jq -r '.[]' <<< "$previous_runs")
+          echo "run_status=checkpoint_missing" >> "$GITHUB_OUTPUT"
+          echo "::warning::Previous scheduled runs exist, but none of the latest 100 successful runs contains an unexpired checkpoint artifact."
       - name: Restore the previous observation checkpoint
         if: ${{ steps.previous.outputs.run_id != '' }}
         continue-on-error: true
@@ -79,9 +102,9 @@ jobs:
           PREVIOUS_RUN_STATUS: ${{ steps.previous.outputs.run_status }}
           PREVIOUS_RUN_CONCLUSION: ${{ steps.previous.outputs.run_conclusion }}
         run: |
-          if [ "$PREVIOUS_RUN_STATUS" = "lookup_failed" ]; then
+          if [ "$PREVIOUS_RUN_STATUS" = "lookup_failed" ] || [ "$PREVIOUS_RUN_STATUS" = "checkpoint_missing" ]; then
             echo "status=unavailable" >> "$GITHUB_OUTPUT"
-          elif [ -z "$PREVIOUS_RUN_ID" ]; then
+          elif [ "$PREVIOUS_RUN_STATUS" = "first-run" ] || [ -z "$PREVIOUS_RUN_ID" ]; then
             echo "status=first-run" >> "$GITHUB_OUTPUT"
           elif [ "$PREVIOUS_RUN_STATUS" != "completed" ] || [ "$PREVIOUS_RUN_CONCLUSION" != "success" ]; then
             echo "status=unavailable" >> "$GITHUB_OUTPUT"
@@ -90,7 +113,7 @@ jobs:
           else
             echo "status=unavailable" >> "$GITHUB_OUTPUT"
           fi
-      - name: Read Rusty's public profile and recent activity
+      - name: Read public profile, agent comments and exact discussion threads
         env:
           RUSTY_WATCHDOG_STATE: previous-state/next-state.json
           RUSTY_WATCHDOG_HISTORY_STATUS: ${{ steps.checkpoint.outputs.status }}
@@ -102,5 +125,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rusty-public-activity-state
-          path: state/*.json
-          retention-days: 1
+          path: state/next-state.json
+          retention-days: 30
