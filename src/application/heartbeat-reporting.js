@@ -569,10 +569,46 @@ export function buildHeartbeatReport({
     counts.commentActionsNotVisible > 0 || counts.commentActionsNotVerified > 0 ||
     counts.verificationChallengeFailures > 0;
   const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
+  const confirmedNotificationReplies = new Map();
+  for (const event of normalizedEvents) {
+    if (!['notification-reply-confirmed', 'notification-acknowledged'].includes(event.type)) continue;
+    const notificationId = event.details?.notificationId;
+    if (typeof notificationId === 'string' && notificationId) confirmedNotificationReplies.set(notificationId, event);
+  }
+  const socialActorCounts = new Map();
+  const socialInteractions = normalizedEvents
+    .filter(event => ['notification-seen', 'notification-retired'].includes(event.type))
+    .map(event => {
+      const details = event.details ?? {};
+      const actorName = cleanLine(details.actorName);
+      const replyConfirmed = typeof details.notificationId === 'string' && confirmedNotificationReplies.has(details.notificationId);
+      const actorKey = actorName?.toLocaleLowerCase('en-GB') ?? null;
+      if (actorKey) socialActorCounts.set(actorKey, (socialActorCounts.get(actorKey) ?? 0) + 1);
+      return {
+        at: event.at, notificationId: details.notificationId ?? null,
+        kind: event.type === 'notification-retired' ? details.category ?? 'no-reply' : 'comment',
+        eventType: details.eventType ?? null, actorName,
+        content: typeof details.content === 'string' ? cleanLine(details.content)?.slice(0, 280) ?? null : null,
+        postId: details.postId ?? null, commentId: details.commentId ?? null,
+        parentCommentId: details.parentCommentId ?? null, receivedAt: details.receivedAt ?? event.at,
+        replyStatus: replyConfirmed ? 'public-reply-confirmed' : 'no-public-reply-confirmed-in-this-heartbeat',
+        replyEventId: replyConfirmed ? confirmedNotificationReplies.get(details.notificationId).id : null
+      };
+    });
+  const socialPulse = {
+    interactions: socialInteractions,
+    repeatActorsThisHeartbeat: [...socialActorCounts.entries()]
+      .filter(([, count]) => count > 1).map(([actor, count]) => ({ actor, interactions: count })),
+    newFollowers: socialInteractions.filter(item => item.kind === 'follow' && item.actorName)
+      .map(item => ({ actorName: item.actorName, at: item.at, notificationId: item.notificationId })),
+    namedVoterIdentities: 'not-supported-by-current-public-source',
+    crossHeartbeatRelationshipHistory: 'not-yet-implemented'
+  };
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
     notificationIds: normalizedEvents.map((event) => event.details?.notificationId).filter(Boolean),
+    socialPulse,
     researchSourceIds: normalizedEvents.map((event) => event.details?.sourceId).filter(Boolean),
     notificationReadFailures: normalizedEvents
       .filter((event) => event.type === 'notification-inbox-unavailable')
@@ -758,7 +794,28 @@ export function formatHeartbeatReport(report) {
   } else {
     lines.push('- No separate scheduled-wake details were recorded.');
   }
-  lines.push('', 'STILL WAITING');
+  lines.push('', 'SOCIAL PULSE');
+  const socialPulse = report.proof?.socialPulse;
+  const socialInteractions = Array.isArray(socialPulse?.interactions) ? socialPulse.interactions : [];
+  if (socialInteractions.length) {
+    for (const item of socialInteractions) {
+      const who = item.actorName ?? 'An account we could not identify';
+      const what = item.kind === 'follow' ? 'followed Rusty' : item.kind === 'reaction' ? 'reacted to Rusty' : 'commented on Rusty’s post';
+      lines.push(`- ${who} ${what} (${item.receivedAt ?? item.at}).`);
+      if (item.content) lines.push(`  “${item.content}”`);
+      if (item.postId) lines.push(`  Related post: ${item.postId}`);
+      if (item.replyStatus === 'public-reply-confirmed') lines.push('  Rusty replied and the public reply was confirmed.');
+      else if (item.kind === 'comment') lines.push('  No public reply was confirmed in this heartbeat; this does not prove the conversation is unanswered overall.');
+    }
+  } else lines.push('- No event-level social interactions were recorded in this heartbeat.');
+  if (socialPulse?.repeatActorsThisHeartbeat?.length) {
+    lines.push('- Repeat interactions in this heartbeat: ' + socialPulse.repeatActorsThisHeartbeat.map(item => `${item.actor} (${item.interactions})`).join(', ') + '.');
+  }
+  if (socialPulse?.newFollowers?.length) lines.push('- New followers confirmed by inbox events: ' + socialPulse.newFollowers.map(item => item.actorName).join(', ') + '.');
+  else lines.push('- New follower identities: not confirmed in this heartbeat.');
+  lines.push('- Named upvoters: not available from the current public source; aggregate vote counts must be reported separately when a verified snapshot supplies them.');
+  lines.push('- Relationship history across earlier heartbeats: not yet available in this report.');
+    lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
   lines.push('', 'GENUINE ERRORS');
