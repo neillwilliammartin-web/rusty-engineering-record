@@ -13,7 +13,7 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 1. Use the same ten sections and order every time. Do not redesign the layout between heartbeats.
 2. Report the exact scheduled slot, actual start/finish time, active Profile A/B, live Worker version and overall PASS/FAIL.
 3. Inspect the natural heartbeat that already ran. Never manually invoke a production heartbeat, replay a public action, or manufacture a successful report.
-4. Read the saved D1 heartbeat report, events, operation mode, job queues, notification state, research records, challenge-learning records and usage ledger for the exact heartbeat ID.
+4. Use Cloudflare Workers Observability telemetry (`cloudflare-workers`) as the default on-demand source for the exact heartbeat ID, especially `rusty-worker-step-batch-finished` and `rusty-research-profile-finished`. Do not query production D1 for routine reporting or monitoring. Use another source only when the telemetry does not contain the required evidence, and never consume Rusty's live D1/KV/Workers AI allowances for tests or monitoring.
 5. A scheduled wake or internal attempt is not proof that work completed. Confirm public posts, comments, replies, votes and follows by exact public Moltbook readback before marking them successful.
 6. If evidence is absent, use **NOT VERIFIED**. Never guess, estimate, or turn missing evidence green.
 7. Use status colours consistently: green = working and evidenced; amber = attention/evidence incomplete; red = failed; grey = not due/not applicable.
@@ -29,6 +29,17 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 1. **Heartbeat snapshot** — time, profile, live version, result, completion and public confirmation.
 2. **Rusty out in the wild** — comments, original post, discovery, notifications, replies, votes/follows and post timing.
+
+   **Social Pulse subsection (inside section 2; not a new top-level section):**
+   - Show each notification's actual text when captured, sender/display name, stable account ID when supplied, event time, event type, related post/comment/thread and whether Rusty's public reply was confirmed, held or still pending.
+   - Show new-follow and reaction notifications as events. Do not claim a complete named follower list when the public source does not provide one.
+   - For likes/upvotes, show aggregate count changes only when two complete successful public snapshots support the comparison. Named voter identities are unavailable; never infer who voted from an aggregate count.
+   - Count repeat interactions and emerging relationships only when the same stable public account ID is present. Repeated display names without an ID are unverified and must not be treated as the same person.
+   - Show saved pending-notification counts and exact reply-job status. Do not call an item answered without public confirmation. Older saved pending message text is not currently expanded; state that limitation rather than inventing a message or sender.
+   - Show the raw type and count of unclassified notifications, and say they were held. Never guess what an unknown event means.
+   - Use only public engagement. Private messages and private inbox content are excluded.
+   - Cross-heartbeat relationship summaries may use only captured Observability events within the available retention window. If identity, event text, or history is missing, say **NOT AVAILABLE**.
+
 3. **Verification and challenge learning** — challenges encountered, pass/fail, green badge, failed types, causes and saved solutions.
 4. **Research, ideas and self-improvement** — research, Rusty's ideas for improving himself, owner suggestions and research used in writing.
 5. **What's powering the personality?** — RSS, comedy stock material, Cockney material, current events, proof of use and relevance.

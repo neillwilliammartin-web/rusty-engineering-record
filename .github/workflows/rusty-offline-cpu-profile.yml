@@ -2,6 +2,16 @@ name: Rusty offline CPU profile
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rusty-offline-cpu-profile.yml'
+      - 'tests/worker/scheduled-handler.test.js'
+      - 'tests/unit/heartbeat-reporting.test.js'
+      - 'tests/research/discussion-discovery-performance.test.js'
+      - 'tests/research/d1-repository.test.js'
+      - 'tests/research/due-joined-conversations.test.js'
+      - 'tests/research/discussion-discovery-context.test.js'
   push:
     branches: [main]
     paths:
@@ -15,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  profile-offline-workload:
+  profile-isolated-components:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -32,7 +42,10 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+
+      - name: Install locked dependencies
+        run: npm ci
 
       - name: Confirm no live credentials are available
         run: |
@@ -41,15 +54,18 @@ jobs:
           test -z "$MOLTBOOK_API_KEY"
           test -z "$MOLTBOOK_API_TOKEN"
 
-      - name: Profile the isolated 48-wake workload
+      - name: Profile isolated units only (no heartbeat replay)
         run: |
-          mkdir -p profile
-          node --cpu-prof --cpu-prof-dir=profile --test --test-concurrency=1 tests/replay/integrated-24-hour-workload.test.js
+          set -euo pipefail
+          mkdir -p profile/scheduled profile/reporting profile/research
+          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js
+          node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
+          node --cpu-prof --cpu-prof-dir=profile/research --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js
 
-      - name: Upload local CPU profile
+      - name: Upload local isolated-function CPU profiles
         uses: actions/upload-artifact@v4
         with:
-          name: rusty-offline-cpu-profile-${{ github.sha }}
-          path: profile/*.cpuprofile
+          name: rusty-isolated-cpu-profile-${{ github.sha }}
+          path: profile/**/*.cpuprofile
           if-no-files-found: error
           retention-days: 3
