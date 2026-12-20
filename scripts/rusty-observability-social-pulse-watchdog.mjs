@@ -32,6 +32,10 @@ export const WATCHDOG_ERRORS = Object.freeze({
   RESPONSE_INVALID: {
     code: 'RST-OBS-003',
     description: 'Cloudflare returned an unexpected Observability response.'
+  },
+  SCAN_BUDGET_LOCKOUT: {
+    code: 'RST-OBS-004',
+    description: 'A previous Observability query exceeded the scan budget. No repeat query was attempted.'
   }
 });
 
@@ -222,6 +226,15 @@ export async function runObservabilitySocialPulseWatchdog({
     const error = { ...WATCHDOG_ERRORS.CONFIGURATION, detail: 'This runner has no HTTP request function.', retryable: false };
     return { ok: false, status: 'unavailable', errors: [error], nextState: previousState };
   }
+  if (previousState?.queryBudgetLockout === true && env.RUSTY_OBSERVABILITY_FORCE_QUERY !== 'true') {
+    const error = { ...WATCHDOG_ERRORS.SCAN_BUDGET_LOCKOUT, retryable: false };
+    return {
+      ok: false, status: 'unavailable', errors: [error],
+      queryWindow: { from: null, to: iso(toMs) },
+      query: { pages: 0, rowsReturned: 0, rowsRead: 0, bytesRead: 0, elapsedSeconds: 0, queryBudgetExceeded: true },
+      nextState: previousState
+    };
+  }
 
   const previousLastQueried = parseIso(previousState?.lastQueriedTo);
   let historyGapSince = parseIso(previousState?.historyGapSince);
@@ -316,6 +329,7 @@ export async function runObservabilitySocialPulseWatchdog({
     lastQueriedTo: canAdvanceCheckpoint ? to : (previousState?.lastQueriedTo ?? null),
     updatedAt: current.toISOString(),
     historyGapSince: historyGapSince === null ? null : iso(historyGapSince),
+    queryBudgetLockout: queryBudgetExceeded,
     heartbeats: merged.heartbeats
   };
   return { ...result, summary: formatSocialPulseSummary(result), nextState };
