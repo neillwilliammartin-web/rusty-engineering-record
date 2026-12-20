@@ -299,6 +299,13 @@ function safeResourceBudgetDiagnostics(value) {
   return result;
 }
 
+function safeSharedCommentReplyBudget(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value.scope === 'rusty-internal-daily-action-budget'
+    ? safeResourceBudgetDiagnostics(value)
+    : safeBudgetSnapshot(value);
+}
+
 function safeSubrequestBudgetSnapshot(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const number = candidate => Number.isSafeInteger(candidate) && candidate >= 0 ? candidate : null;
@@ -417,7 +424,7 @@ function summariseScheduledStep(step, index) {
   const notificationReplyBudget = safeResourceBudgetDiagnostics(
     result?.notificationReplyBudgetDiagnostics ?? step?.notificationReplyBudgetDiagnostics
   );
-  const sharedCommentReplyBudget = safeResourceBudgetDiagnostics(
+  const sharedCommentReplyBudget = safeSharedCommentReplyBudget(
     result?.sharedCommentReplyBudget ?? step?.sharedCommentReplyBudget
   );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -823,6 +830,10 @@ export function createScheduledHandler({
         (['a', 'b'].includes(heartbeatResult?.researchProfileCompleted) ? heartbeatResult.researchProfileCompleted : null);
       if (['a', 'b'].includes(researchProfile) && typeof logger?.info === 'function') {
         const research = heartbeatResult.research ?? {};
+        const diagnostics = research.discussionSourceDiagnostics &&
+          typeof research.discussionSourceDiagnostics === 'object'
+          ? research.discussionSourceDiagnostics : null;
+        const sources = Array.isArray(diagnostics?.sources) ? diagnostics.sources : [];
         logger.info({
           event: 'rusty-research-profile-finished',
           heartbeatId: result.logicalHeartbeatId ?? heartbeatResult.logicalHeartbeatId ?? null,
