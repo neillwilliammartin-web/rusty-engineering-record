@@ -536,7 +536,11 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     attempted: 2,
     checked: 1,
     unavailable: 1,
-    deferred: 0
+    deferred: 0,
+    feeds: [
+      { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', errorCode: null },
+      { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', errorCode: null }
+    ]
   });
   assert.deepEqual(event.initialCommentDraftFailureReasons, {
     'writing-quality-rejected': 2,
@@ -559,7 +563,11 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
     attempted: 2,
     checked: 1,
     unavailable: 1,
-    deferred: 0
+    deferred: 0,
+    feeds: [
+      { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', errorCode: null },
+      { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'unavailable', errorCode: null }
+    ]
   });
   assert.deepEqual(batch.stepSummaries[0].scheduledPost, {
     models: ['@cf/google/gemma-4-26b-a4b-it'],
