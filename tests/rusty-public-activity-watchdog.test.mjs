@@ -545,8 +545,8 @@ test('complete public snapshots still report engagement deltas when the exact-th
       throw new Error('Unexpected URL ' + url);
     }
   });
-  assert.equal(report.publicSnapshotComplete, true);
-  assert.equal(report.verificationCoverageComplete, false);
+  assert.equal(report.coverage.publicSnapshotComplete, true);
+  assert.equal(report.coverage.verificationCoverageComplete, false);
   assert.equal(report.coverage.complete, false);
   assert.equal(report.profileComparisonStatus, 'compared');
   assert.equal(report.profileChanges.find(change => change.field === 'followers').delta, 1);
