@@ -360,7 +360,7 @@ test('unexpected runtime startup failures are returned and logged with a stable 
   assert.equal(errors[0].stage, 'runtime-start');
   assert.equal(errors[0].errorCode, 'RST-RUN-001');
   assert.equal(errors[0].affectedTask, 'runtime-start');
-  assert.equal(errors[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
+  assert.equal(errors[0].nextStep, 'Rusty will stop this step and try again at the next safe heartbeat.');
   assert.equal(errors[0].resolutionStatus, 'open');
 });
 
@@ -738,7 +738,7 @@ test('unknown scheduled failures are not blindly retried or logged with arbitrar
   const result = await handler(tick(), {});
   assert.equal(result.errorCode, 'RST-RUN-001');
   assert.equal(logged[0].errorCode, 'RST-RUN-001');
-  assert.equal(logged[0].nextStep, 'The cause needs checking before Rusty tries this work again.');
+  assert.equal(logged[0].nextStep, 'Rusty will stop this step and try again at the next safe heartbeat.');
   assert.equal(logged[0].sourceErrorCode, undefined);
   assert.equal(JSON.stringify(logged[0]).includes('token-do-not-log'), false);
 });
