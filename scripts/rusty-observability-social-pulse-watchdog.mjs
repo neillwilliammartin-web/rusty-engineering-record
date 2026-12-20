@@ -75,7 +75,7 @@ function queryBody(accountId, from, to, offset = null) {
       datasets: [OBSERVABILITY_DATASET],
       filterCombination: 'and',
       filters: [
-        { key: '$metadata.service', operation: 'eq', type: 'string', value: RUSTY_WORKER_NAME },
+        { key: '$metadata.service', operation: 'eq', type: 'string', value: RUSTY_OBSERVABILITY_SERVICE },
         { key: 'event', operation: 'eq', type: 'string', value: RUSTY_HEARTBEAT_EVENT }
       ]
     }
