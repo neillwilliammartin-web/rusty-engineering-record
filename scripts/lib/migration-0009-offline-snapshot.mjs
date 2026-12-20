@@ -170,7 +170,7 @@ export function generateMigration0009OfflineRestoreSql(snapshot, { expectedSha25
     );
   }
   statements.push('DROP TABLE migration_0009_restore_guard;', 'COMMIT;');
-  return statements.join('\\n');
+  return statements.join('\n');
 }
 
 export function migration0009SnapshotSha256(snapshot) {
