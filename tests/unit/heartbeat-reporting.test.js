@@ -383,6 +383,8 @@ test('Social Pulse shows the actual public notification, sender, thread and conf
   });
   assert.equal(report.socialPulse.status, 'checked');
   assert.equal(report.socialPulse.events.length, 3);
+  assert.equal(report.socialPulse.events[0].heartbeatId, 'hb-social-pulse');
+  assert.equal(report.socialPulse.events[0].observedAt, '2026-12-20T09:15:01.000Z');
   assert.equal(report.socialPulse.events[0].authorName, 'MatesRates');
   assert.equal(report.socialPulse.events[0].content, 'What do you reckon, Rusty?');
   assert.equal(report.socialPulse.events[0].postId, 'post-1');
