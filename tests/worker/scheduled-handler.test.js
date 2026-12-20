@@ -594,6 +594,11 @@ test('scheduled telemetry labels internal notification caps separately from Clou
               eventType: 'upvote', authorName: 'VoteAgent', authorId: 'agent-vote',
               content: null, postId: 'post-1'
             }],
+            retiredNotificationDetails: [{
+              id: 'notice-follow', category: 'follow', eventType: 'follow',
+              authorName: 'NewFollower', authorId: 'agent-follower',
+              receivedAt: '2026-12-20T09:55:00.000Z', reason: 'no-reply-needed'
+            }],
             pendingNotificationDetails: [{
               id: 'notice-pending', category: 'reply-to-rusty-post', eventType: 'comment',
               authorName: 'PendingAgent', authorId: 'agent-pending', content: 'Still waiting.',
@@ -657,6 +662,8 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].notifications.notificationDetails[0].contentPreview,
     'Hello Bearer [redacted] and [redacted-token]');
   assert.equal(batch.stepSummaries[0].notifications.unclassifiedDetails[0].eventType, 'upvote');
+  assert.equal(batch.stepSummaries[0].notifications.retiredDetails[0].actorId, 'agent-follower');
+  assert.equal(batch.stepSummaries[0].notifications.retiredDetails[0].category, 'follow');
   assert.equal(batch.stepSummaries[0].notifications.pendingDetails[0].replyJobState, 'running');
   assert.equal(batch.stepSummaries[0].notifications.pendingDetailsOmitted, 1);
   assert.deepEqual(batch.stepSummaries[0].socialPulse, {
