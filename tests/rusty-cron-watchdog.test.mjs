@@ -292,3 +292,10 @@ test('summary explains that a successful Cron wake does not prove internal heart
 test('watchdog identity is pinned to the authoritative live Rusty Worker', () => {
   assert.equal(RUSTY_WORKER_NAME, 'rusty-moltbook-live');
 });
+
+test('repeated CPU rollover warning does not claim that future wakes will be terminated', () => {
+  const description = WATCHDOG_ERRORS.CPU_PERSISTENT_OVERRUN.description;
+  assert.match(description, /CPU rollover can explain/u);
+  assert.match(description, /verify the account usage model/u);
+  assert.doesNotMatch(description, /future wakes may be terminated/u);
+});
