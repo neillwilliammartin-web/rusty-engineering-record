@@ -17,7 +17,7 @@ async function listSourceFiles(directory) {
   for (const entry of entries) {
     const fullPath = resolve(directory, entry.name);
     if (entry.isDirectory()) files.push(...await listSourceFiles(fullPath));
-    else if (entry.isFile() && /\\.m?js$/u.test(entry.name)) files.push(fullPath);
+    else if (entry.isFile() && /\.m?js$/u.test(entry.name)) files.push(fullPath);
   }
   return files;
 }
@@ -26,8 +26,8 @@ test('every literal genuine-error event emitter is inventoried and classified', 
   const emittedTypes = new Set();
   for (const path of await listSourceFiles(sourceRoot)) {
     const source = await readFile(path, 'utf8');
-    for (const line of source.split('\\n')) {
-      if (!/\\btype\\s*:/u.test(line)) continue;
+    for (const line of source.split('\n')) {
+      if (!/\btype\s*:/u.test(line)) continue;
       for (const match of line.matchAll(/['"]([a-z][a-z0-9-]+)['"]/giu)) {
         const eventType = match[1];
         if (!/(?:error|failed)/iu.test(eventType)) continue;
@@ -54,7 +54,7 @@ test('every literal genuine-error event emitter is inventoried and classified', 
       description: 'A genuine failure occurred.',
       details: { error: true, status: 'failed', completed: false }
     });
-    assert.match(event.details.errorCode, /^RST-[A-Z]+-\\d{3}$/u, type);
+    assert.match(event.details.errorCode, /^RST-[A-Z]+-\d{3}$/u, type);
     assert.ok(event.details.errorDescription.trim().length > 0, type);
     assert.ok(event.details.errorCategory.trim().length > 0, type);
     assert.ok(event.details.affectedTask.trim().length > 0, type);
