@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   MAX_QUERY_EVENTS,
   MAX_QUERY_ROWS_READ,
@@ -52,6 +53,13 @@ function response(events, count = events.length, statistics = {}) {
   };
 }
 
+test('Social Pulse watchdog identity matches the checked-in production Worker config and Observability service', () => {
+  const config = JSON.parse(readFileSync(new URL('../wrangler.production-live.jsonc', import.meta.url), 'utf8'));
+  assert.equal(config.name, 'rusty-moltbook-live');
+  assert.equal(RUSTY_WORKER_SCRIPT_NAME, config.name);
+  assert.equal(RUSTY_OBSERVABILITY_SERVICE, config.name);
+});
+
 test('missing credentials fail closed without making a request or advancing the checkpoint', async () => {
   let called = false;
   const previousState = { version: 1, lastQueriedTo: '2026-12-20T05:30:00.000Z', heartbeats: [] };
@@ -83,7 +91,7 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.equal(request.body.parameters.datasets[0], OBSERVABILITY_DATASET);
   assert.equal(request.body.parameters.filters[0].value, RUSTY_OBSERVABILITY_SERVICE);
   assert.equal(request.body.parameters.filters[1].value, RUSTY_HEARTBEAT_EVENT);
-  assert.equal(RUSTY_WORKER_SCRIPT_NAME, 'rusty-balls-v1-staging-readonly');
+  assert.equal(RUSTY_WORKER_SCRIPT_NAME, 'rusty-moltbook-live');
   assert.equal(request.body.limit, MAX_QUERY_EVENTS);
   assert.equal(request.body.dry, true);
   assert.equal(result.ok, true, 'a successful partial query should still save its checkpoint');
