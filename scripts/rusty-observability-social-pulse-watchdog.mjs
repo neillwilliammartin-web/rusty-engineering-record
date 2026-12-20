@@ -7,10 +7,12 @@ import {
 
 export const OBSERVABILITY_ENDPOINT = 'https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/observability/telemetry/query';
 export const OBSERVABILITY_DATASET = 'cloudflare-workers';
-export const RUSTY_WORKER_NAME = 'rusty-moltbook-live';
+export const RUSTY_WORKER_NAME = 'rusty-balls-v1-staging-readonly';
 export const RUSTY_HEARTBEAT_EVENT = 'rusty-worker-step-batch-finished';
 export const MAX_QUERY_EVENTS = 2_000;
 export const MAX_QUERY_PAGES = 3;
+export const MAX_QUERY_ROWS_READ = 100_000;
+export const MAX_QUERY_BYTES_READ = 10_000_000;
 export const MAX_HISTORY_HEARTBEATS = 2_000;
 export const HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
 export const API_MAX_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1_000;
@@ -180,6 +182,7 @@ export function formatSocialPulseSummary(result) {
   lines.push('- Normalization incomplete: ' + (aggregate.normalizationIncomplete ? 'YES' : 'NO'));
   lines.push('- Query pages: ' + result.query.pages + '; rows returned: ' + result.query.rowsReturned);
   lines.push('- Rows scanned: ' + result.query.rowsRead + '; bytes scanned: ' + result.query.bytesRead);
+  lines.push('- Query budget exceeded: ' + (result.query.queryBudgetExceeded ? 'YES' : 'NO'));
   lines.push('- Cloudflare query elapsed: ' + result.query.elapsedSeconds + ' seconds');
   lines.push('- ' + aggregate.identityRule);
   lines.push('- ' + aggregate.contactTimeRule);
@@ -234,7 +237,7 @@ export async function runObservabilitySocialPulseWatchdog({
 
   let rows = [];
   let pages = 0, rowsRead = 0, bytesRead = 0, elapsedSeconds = 0;
-  let matchedCount = 0, offset = null, queryTruncated = false;
+  let matchedCount = 0, offset = null, queryTruncated = false, queryBudgetExceeded = false;
   try {
     while (pages < MAX_QUERY_PAGES) {
       const payload = await queryPage({ fetchImpl, accountId, token, from: fromMs, to: toMs, offset });
@@ -247,6 +250,11 @@ export async function runObservabilitySocialPulseWatchdog({
       elapsedSeconds += Number(result.statistics?.elapsed) || 0;
       pages += 1;
 
+      if (rowsRead > MAX_QUERY_ROWS_READ || bytesRead > MAX_QUERY_BYTES_READ) {
+        queryBudgetExceeded = true;
+        queryTruncated = true;
+        break;
+      }
       if (rows.length >= matchedCount || pageRows.length < MAX_QUERY_EVENTS) break;
       const lastId = pageRows.at(-1)?.$metadata?.id;
       if (!lastId || pages >= MAX_QUERY_PAGES) {
@@ -261,7 +269,7 @@ export async function runObservabilitySocialPulseWatchdog({
     return {
       ok: false, status: 'unavailable', errors: [classified],
       queryWindow: { from, to },
-      query: { pages, rowsReturned: rows.length, rowsRead, bytesRead, elapsedSeconds },
+      query: { pages, rowsReturned: rows.length, rowsRead, bytesRead, elapsedSeconds, queryBudgetExceeded },
       nextState: previousState ?? { version: 1, lastQueriedTo: null, heartbeats: [] }
     };
   }
@@ -286,9 +294,10 @@ export async function runObservabilitySocialPulseWatchdog({
     historyGap,
     normalizationIncomplete
   });
+  const canAdvanceCheckpoint = !queryTruncated && !queryBudgetExceeded && !normalizationIncomplete;
   const query = {
     pages, matchedCount, rowsReturned: rows.length,
-    rowsRead, bytesRead, elapsedSeconds: Number(elapsedSeconds.toFixed(3))
+    rowsRead, bytesRead, elapsedSeconds: Number(elapsedSeconds.toFixed(3)), queryBudgetExceeded
   };
   const result = {
     ok: true,
@@ -301,7 +310,7 @@ export async function runObservabilitySocialPulseWatchdog({
   };
   const nextState = {
     version: 1,
-    lastQueriedTo: to,
+    lastQueriedTo: canAdvanceCheckpoint ? to : (previousState?.lastQueriedTo ?? null),
     updatedAt: current.toISOString(),
     historyGapSince: historyGapSince === null ? null : iso(historyGapSince),
     heartbeats: merged.heartbeats
@@ -329,7 +338,7 @@ async function main() {
   } else {
     process.stdout.write(JSON.stringify(result, null, 2) + '\n');
   }
-  if (!result.ok) process.exitCode = 1;
+  if (result.status === 'unavailable') process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
