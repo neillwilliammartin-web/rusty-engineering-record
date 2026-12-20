@@ -9,7 +9,7 @@ export const MAX_CAPTURE_CHARS = 60_000;
 const POSTS_CAPTURE = String.raw`(() => "__RUSTY_POSTS_VIEW__" + (document.body?.innerText ?? ""))()`;
 const COMMENTS_CLICK = String.raw`(() => {
   const candidates = Array.from(document.querySelectorAll('button,[role="tab"],a,[data-state]'));
-  const target = candidates.find((element) => /^Comments(?:\s*\\(\\d+\\))?$/i.test((element.innerText || element.textContent || '').trim()));
+  const target = candidates.find((element) => /^Comments(?:\s*\(\d+\))?$/i.test((element.innerText || element.textContent || '').trim()));
   if (!target) return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: false, reason: "Comments tab control not found" });
   target.click();
   return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: true, label: (target.innerText || target.textContent || '').trim() });
@@ -48,7 +48,7 @@ function captureAfterMarker(values, marker) {
 }
 
 function countLabel(text, label) {
-  const match = text.match(new RegExp(label + String.raw`\s*\\(\s*(\\d+)\s*\\)`, 'i'));
+  const match = text.match(new RegExp(label + String.raw`\s*\(\s*(\d+)\s*\)`, 'i'));
   return match ? Number(match[1]) : null;
 }
 
