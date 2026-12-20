@@ -34,7 +34,7 @@ The public activity watchdog runs separately from Rusty's Worker. PR #912 compar
 - post/comment counters: upvotes, downvotes, score and comment count;
 - items matched by stable public item ID.
 
-The previous state is a GitHub Actions artifact with 30-day retention and a 500-item cap. The scheduled observer uses unauthenticated public GETs only. It does not read the private inbox, publish, vote, follow, or modify Rusty's state.
+The previous state is a GitHub Actions artifact with one-day retention and a 500-item cap. The scheduled observer uses unauthenticated public GETs only. It does not read the private inbox, publish, vote, follow, or modify Rusty's state.
 
 A delta is valid only when:
 1. the previous successful checkpoint was restored;
