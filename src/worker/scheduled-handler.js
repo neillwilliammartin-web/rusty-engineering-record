@@ -1,10 +1,15 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
-import { safeErrorSourceCode } from '../application/heartbeat-reporting.js';
+import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError } from '../application/heartbeat-reporting.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
 const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
+
+function safeErrorName(error) {
+  const value = String(error?.name ?? 'Error');
+  return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(value) ? value : 'Error';
+}
 
 
 function d1DailyResourceLimitResult(scheduledTime, resourceType) {
@@ -38,8 +43,8 @@ function d1DailyResourceLimitResult(scheduledTime, resourceType) {
 }
 
 export function classifyScheduledError(error, stage) {
-  const name = String(error?.name ?? 'Error').slice(0, 80);
-  const sourceCode = safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode);
+  const name = safeErrorName(error);
+  const sourceCode = safeErrorSourceCodeFromError(error);
   const message = String(error?.message ?? error ?? '').slice(0, 300);
   const d1ResourceType = getD1DailyResource(error);
   if (d1ResourceType) {
@@ -135,6 +140,18 @@ export function classifyScheduledError(error, stage) {
       retryable: false
     };
   }
+  if (typeof sourceCode === 'string' && sourceCode.startsWith('RST-')) {
+    const known = Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === sourceCode);
+    if (known) {
+      return {
+        errorCode: known.errorCode,
+        errorDescription: known.errorDescription,
+        errorCategory: known.errorCategory,
+        severity: known.severity ?? 'error',
+        retryable: known.retryable ?? false
+      };
+    }
+  }
   if (stage === 'preflight') {
     return {
       errorCode: 'RST-RUN-005',
@@ -145,9 +162,9 @@ export function classifyScheduledError(error, stage) {
     };
   }
   return {
-    errorCode: 'RST-UNK-001',
-    errorDescription: 'Rusty hit a problem, but the exact cause is not yet known.',
-    errorCategory: 'unknown',
+    errorCode: 'RST-RUN-001',
+    errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.",
+    errorCategory: 'runtime',
     severity: 'error',
     retryable: false
   };
@@ -178,9 +195,9 @@ function recordScheduledError(logger, error, stage, context = {}) {
       event: 'rusty-error-detected',
       ...details,
       stage,
-      sourceErrorName: String(error?.name ?? 'Error').slice(0, 80),
-      ...(safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode)
-        ? { sourceErrorCode: safeErrorSourceCode(error?.code ?? error?.cause?.code ?? error?.transportErrorCode) } : {}),
+      sourceErrorName: safeErrorName(error),
+      ...(safeErrorSourceCodeFromError(error)
+        ? { sourceErrorCode: safeErrorSourceCodeFromError(error) } : {}),
       ...context
     });
   }
