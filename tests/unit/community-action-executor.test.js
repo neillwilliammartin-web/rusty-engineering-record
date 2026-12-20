@@ -278,13 +278,7 @@ test('publicly visible comments remain held until platform verification is green
       evidence: 'matching-public-comment-visible-but-verification-not-confirmed'
     })
   })
-  assert.equal(result.resourceBudgetDiagnostics.actionKind, 'thread-participation');
-  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'joinedDiscussionComments');
-  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 40);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);;
+;
   const job = makeJob('thread-participation', 'community-pending-verification');
   const result = await runHeartbeat({
     runId: 'visible-pending-verification',

@@ -2314,14 +2314,39 @@ export async function runHeartbeat(input, ports) {
         : temporarilyHeld ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
           : exhausted ? nextMidnight(now) : null;
       if (notificationBucketExhausted && nextAttemptAt) {
+        const notificationCommitted = Number(decision.committed);
+        const notificationHasCount = Number.isFinite(notificationCommitted) && notificationCommitted >= 0;
+        const notificationActionBudget = {
+          ...decision,
+          status: 'exhausted',
+          dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
+          workingLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
+          remaining: 0
+        };
         input.heartbeatState.notificationReplyDailyLimitHold = {
           status: 'exhausted',
           resetAt: nextAttemptAt,
           reason: 'notification-reply-daily-limit',
           limitingBuckets: ['notificationReplies'],
-          snapshot: decision,
+          snapshot: notificationActionBudget,
           sharedBudget: null,
           recordedAt: now
+        };
+        input.notificationReplyBudgetHold = true;
+        input.notificationReplyBudgetHoldUntil = nextAttemptAt;
+        input.notificationReplyBudgetSnapshot = notificationActionBudget;
+        input.notificationReplyBudgetDiagnostics = {
+          scope: 'rusty-internal-daily-action-budget',
+          resourceClass: 'application-policy',
+          actionKind: 'notification-reply',
+          reservationBucket: 'notificationReplies',
+          parentBucket,
+          reservationReason: 'notification-reply-daily-limit',
+          limitingBuckets: ['notificationReplies'],
+          attributionStatus: notificationHasCount ? 'identified' : 'unconfirmed',
+          actionBudget: notificationActionBudget,
+          sharedBudget: null,
+          resetAt: nextAttemptAt
         };
       }
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
