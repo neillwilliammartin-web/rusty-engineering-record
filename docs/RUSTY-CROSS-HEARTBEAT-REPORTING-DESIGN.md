@@ -34,7 +34,7 @@ The public activity watchdog runs separately from Rusty's Worker. PR #912 compar
 - post/comment counters: upvotes, downvotes, score and comment count;
 - items matched by stable public item ID.
 
-The previous state is a GitHub Actions artifact with one-day retention and a 500-item cap. The scheduled observer uses unauthenticated public GETs only. It does not read the private inbox, publish, vote, follow, or modify Rusty's state.
+The intended previous state is a bounded GitHub Actions artifact. The public watchdog workflow in this candidate is offline/manual-only: its scheduled triggers and live collection jobs have been removed. It does not currently produce public observations or deltas. A future scheduled observer would require separate approval and would use unauthenticated public GETs only; it must not read the private inbox, publish, vote, follow, or modify Rusty's state.
 
 A delta is valid only when:
 1. the previous successful checkpoint was restored;
@@ -62,7 +62,7 @@ If `actorId` is missing, repeated display names are marked **IDENTITY UNVERIFIED
 
 **Retention and completeness boundary:** relationship history is limited to the Observability retention window and to the five interactions retained per step by PR #904. The current API trace documentation describes a seven-day retention window; the exact retention of the selected telemetry dataset must be confirmed before presenting a longer historical claim. The report must show the actual query window and omitted-interaction count. It must not claim a complete or permanent relationship history.
 
-The public watchdog's aggregate counter deltas complement this view but cannot fill missing voter identities. No public counter change may be attributed to a named account.
+If a separately approved public watchdog is activated in future, its aggregate counter deltas may complement this view but cannot fill missing voter identities. No public counter change may be attributed to a named account. Until then, public counter deltas from this candidate are NOT AVAILABLE.
 
 ## 3. Query boundary and resource controls
 
@@ -123,7 +123,7 @@ This design must not:
 - access private messages through the public watchdog;
 - add paid services, subscriptions, or Cloudflare plan upgrades.
 
-The external watchdog and on-demand Observability query are read-only evidence sources. Any future automated query must have a bounded time range, service/event filters, result limit and explicit failure handling.
+The candidate watchdog is dormant and offline/manual-only. The on-demand Observability query remains a separate read-only evidence source. Any future automated query must have a bounded time range, service/event filters, result limit, explicit failure handling and separate approval.
 
 ## 7. Release dependencies and acceptance
 
