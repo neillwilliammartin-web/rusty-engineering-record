@@ -1,6 +1,6 @@
 # Rusty migration 0009 — separate release and rollback review
 
-Status: **REVIEW REQUIRED — NOT AUTHORISED — NOT APPLIED**
+Status: **CONDITIONALLY AUTHORISED BY OWNER — RELEASE GATES NOT YET SATISFIED — NOT APPLIED**
 
 Candidate: `migrations/0009_error_classification_public_readback_fix.sql`
 Candidate Git blob SHA-1 (exact committed file identity): `2fd54607d18432303b0560c77a30ec5664e9481b`.
@@ -28,7 +28,7 @@ It does not insert new classification rows. It updates existing rows only. A sec
 
 Before any production execution:
 
-- The owner has explicitly authorised this exact migration checksum, target database, execution window, and named execution method. Approval of PR #913 or a Worker deployment is not migration approval.
+- The owner has conditionally authorised migration 0009, subject to every safety and release gate in this runbook. This is authorisation to apply it once those gates are genuinely satisfied, not permission to bypass them or execute it now. No second approval is required once the documented gates are complete. Record the exact raw-file SHA-256, target database identity, reviewed execution method, and execution window in the execution evidence; if the migration SQL changes from the pinned candidate, stop and obtain fresh authorisation. Approval of PR #913 or a Worker deployment is not migration approval.
 - Independently confirm that migration 0006 is recorded as applied in the target D1 migration ledger. Never re-run or edit 0006.
 - Confirm that the target is the Rusty production D1 database, not another project/database.
 - Confirm account-wide D1 free-tier headroom and preserve the required reserve. If trustworthy headroom cannot be established, stop.
@@ -124,9 +124,9 @@ Social Pulse actor-level relationship history remains **NOT AVAILABLE in live pr
 
 ## 9. Current decision
 
-**HOLD — no production operation authorised.**
+**HOLD — conditionally authorised, but not yet executable.** The owner has authorised migration 0009 once all mandatory gates are satisfied. At present, the private recoverable pre-change snapshot and separately reviewed execution mechanism are still unresolved, so no production operation may proceed.
 
-This document is a review plan only. It does not execute SQL, create a workflow, access production D1, change Cloudflare resources, or grant approval. Migration 0009 remains unapplied; Worker deployment remains a separate gate.
+This document is a review plan only. It does not execute SQL, create a workflow, access production D1, or change Cloudflare resources. The owner's conditional authorisation is recorded above; it does not waive any gate. Migration 0009 remains unapplied; Worker deployment remains a separate gate.
 
 
 ## Backup destination restriction
