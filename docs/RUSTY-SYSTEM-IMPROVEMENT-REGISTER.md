@@ -1,5 +1,7 @@
 ## Latest coordinated reliability checkpoint — 20 December 2026, 03:28 UTC
 
+Coordinated execution plan: [2026-12-20 Rusty Reliability Programme](superpowers/plans/2026-12-20-rusty-reliability-programme.md).
+
 - **Current release source:** `rusty-production-release-20261211` head `73ec6af8abe120806b72feff4b42fdfe4e60fb4a` (01:16 UTC). The last saved operational handover recorded Worker v316 at 01:17 UTC; this audit did not independently refresh the live Worker version, so do not treat the source branch SHA as fresh deployment proof.
 - **Cron CPU risk — OPEN / HIGH PRIORITY:** independent watchdog run [50570749707](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50570749707) checked four consecutive successful scheduled invocations: 00:45 = 1,550.295 ms; 01:15 = 898.854 ms; 01:45 = 683.871 ms; 02:15 = 1,142.741 ms. All were successful wakes, but each exceeded the Workers Free 10 ms Cron CPU allowance. The watchdog raised `RST-WDG-005` and `RST-WDG-006`. The independent monitor is functioning; the repeated CPU overrun is not fixed. No paid upgrade or quota increase.
 - **Public activity — PARTIAL:** scheduled run [50571029276](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50571029276) at 02:34 UTC received HTTP 200 from the public profile and agent-comments endpoints and completed 10 exact-thread reads. It confirmed 5 comments by exact-thread evidence; 48 remained profile-only badge claims (not counted), and 60 remained pending. The run is PARTIAL, not PASS.
