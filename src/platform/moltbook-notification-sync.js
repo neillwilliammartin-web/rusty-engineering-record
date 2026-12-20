@@ -792,13 +792,13 @@ export function createMoltbookNotificationSynchronizer({
         }
         const recordId = deterministicId('moltbook-inbox-notification', eventId);
         try {
+          const receivedAt = iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt) ?? checkedAt;
+          const postId = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
+          const commentId = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
+          const actorName = authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null;
+          const content = typeof item?.content === 'string' ? item.content : null;
           let saved = await repository.getNotification(recordId);
           if (!saved) {
-            const receivedAt = iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt) ?? checkedAt;
-            const postId = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
-            const commentId = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
-            const actorName = authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null;
-            const content = typeof item?.content === 'string' ? item.content : null;
             saved = await repository.saveNotification({
               id: recordId,
               receivedAt,
