@@ -1565,7 +1565,7 @@ test('only documented aliases share codes and safe source-code lookup accepts al
   ].sort((a, b) => a[0].localeCompare(b[0]));
   assert.deepEqual(duplicates, expectedAliases);
   assert.equal(safeErrorSourceCode(1102), '1102');
-  assert.equal(safeErrorSourceCode('FORBIDDEN'), 'FORBIDDEN');
+  assert.equal(safeErrorSourceCode('FORBIDDEN'), null);
   assert.equal(safeErrorSourceCode('RST-NET-005'), 'RST-NET-005');
   assert.equal(safeErrorSourceCode('Bearer secret text'), null);
 });
