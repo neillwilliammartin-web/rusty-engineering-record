@@ -921,7 +921,6 @@ export function createMoltbookNotificationSynchronizer({
         notificationPageCursorPersisted: null,
         notificationPageCursorAdvanced: false,
         notificationPageCursorHasMore: notificationPagesRemaining,
-        pendingNotificationRecordsLoaded: pendingNotificationRecords.length,
         notificationInboxReadFailed,
         notificationInboxReadDeferredForBudget,
         notificationInboxRecoveryRetries,
