@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, POST_DETAIL_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, MAX_POST_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, mergeParticipantHistory, summarizeParticipantHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
@@ -483,6 +483,67 @@ test('nested Moltbook post objects provide IDs for exact public thread readback'
   assert.equal(report.verificationSummary.verified, 1);
 });
 
+
+
+test('public thread participant history groups only stable actor IDs and never claims direct replies', async () => {
+  const rustyComment = {
+    id: 'rusty-thread-comment', content: 'Rusty is present in this thread.',
+    post_id: 'participant-post', created_at: '2026-12-18T00:12:00.000Z',
+    author: { id: 'rusty-account', name: 'rustybollocks' }, verification_status: 'verified'
+  };
+  const threadRows = [
+    rustyComment,
+    { id: 'alice-comment-1', content: 'First contribution', post_id: 'participant-post',
+      created_at: '2026-12-18T00:13:00.000Z', parent_id: 'rusty-thread-comment',
+      author: { id: 'actor-alice', name: 'Alice' } },
+    { id: 'alice-comment-2', content: 'Second contribution', post_id: 'participant-post',
+      created_at: '2026-12-18T00:14:00.000Z', parent_id: 'alice-comment-1',
+      author: { id: 'actor-alice', name: 'Alice Updated' } },
+    { id: 'name-only-comment', content: 'Name only', post_id: 'participant-post',
+      created_at: '2026-12-18T00:14:30.000Z', author: { name: 'NoStableId' } }
+  ];
+  const report = await runPublicWatchdog({
+    now: new Date(NOW),
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response({ ...FIXTURE, recentPosts: [], recentComments: [] });
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [rustyComment] });
+      if (url === THREAD_COMMENTS_ENDPOINT('participant-post')) return response({ success: true, comments: threadRows });
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.equal(report.participantCoverage.threadsChecked, 1);
+  assert.equal(report.participantCoverage.interactionsRetained, 3);
+  assert.equal(report.participantSummary.stableActorCount, 1);
+  assert.equal(report.participantSummary.repeatContributors, 1);
+  assert.equal(report.participantSummary.nameOnlyInteractions, 1);
+  assert.equal(report.participantSummary.actors[0].actorId, 'actor-alice');
+  assert.equal(report.participantSummary.actors[0].commentCount, 2);
+  assert.equal(report.participantSummary.actors[0].threadCount, 1);
+  assert.deepEqual(report.participantSummary.actors[0].observedNames, ['Alice', 'Alice Updated']);
+  assert.ok(report.nextState.participantInteractions.every(item => item.relationshipEvidence === 'same_public_thread_participation_only'));
+  assert.ok(report.nextState.participantInteractions.every(item => item.actorId !== 'rusty-account'));
+  assert.equal(report.nextState.participantInteractions.find(item => item.commentId === 'alice-comment-1').parentId, 'rusty-thread-comment');
+  assert.match(formatSummary(report), /Shared-thread participation only/u);
+  assert.match(formatSummary(report), /not voter identities or follower identities/u);
+});
+
+test('participant history deduplicates by public comment ID and expires records beyond 30 days', () => {
+  const current = [{
+    commentId: 'same-comment', postId: 'post-1', actorId: 'actor-1', actorName: 'Alice',
+    identityStatus: 'stable_id', createdAt: '2026-12-19T00:00:00.000Z', observedAt: '2026-12-20T00:00:00.000Z'
+  }];
+  const previousState = { participantInteractions: [
+    { ...current[0], actorName: 'Old Alice', observedAt: '2026-12-19T00:00:00.000Z' },
+    { commentId: 'expired-comment', postId: 'post-2', actorId: 'actor-2', actorName: 'Bob',
+      identityStatus: 'stable_id', createdAt: '2026-11-01T00:00:00.000Z', observedAt: '2026-11-01T00:00:00.000Z' }
+  ] };
+  const merged = mergeParticipantHistory(current, previousState, '2026-12-20T00:00:00.000Z');
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].commentId, 'same-comment');
+  assert.equal(merged[0].actorName, 'Alice');
+  assert.equal(merged[0].firstObservedAt, '2026-12-19T00:00:00.000Z');
+  assert.equal(summarizeParticipantHistory(merged).stableActorCount, 1);
+});
 
 test('aggregate follower, post and comment engagement deltas require two complete successful snapshots', async () => {
   const currentComment = {
