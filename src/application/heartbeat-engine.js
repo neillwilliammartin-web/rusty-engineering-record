@@ -1798,7 +1798,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original post from the approved premise in a cheeky London voice. Use British English, vary the opening, and include a concrete detail and clear stance. Build to a comic turn—reversal, escalation, self-own, personification or mock authority—and land it. Avoid stock formulas, forced slang, generic questions or invented facts. If no payoff fits, choose another seed or hold.' +
+        instruction: 'Write one original post from the approved premise in a cheeky London voice. Use British English, an occasional natural East End idiom, a varied opening, one concrete detail and a clear point of view. Give readers recognition, a sharp observation or an amusing truth; do not bolt on a lesson or a generic question. Build a visible comic turn that changes the meaning or stakes—reversal, escalation, self-own, personification, absurd status or mock authority. The final sentence must deliver the payoff, not explain it. The joke must be a concrete event or consequence, not merely a funny adjective, generic comparison or rhetorical question. Vary the comic mechanism; avoid stock catchphrases, forced slang, fake phonetic accent and invented facts. If the premise cannot support a genuine payoff, choose another approved seed or hold.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
