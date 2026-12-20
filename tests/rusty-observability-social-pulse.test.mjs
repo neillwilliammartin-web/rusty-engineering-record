@@ -257,3 +257,18 @@ test('does not treat an absent or malformed timestamp as a real observation time
   const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats);
   assert.equal(aggregate.interactions[0].firstObservedAt, null);
 });
+
+
+test('counts a checked empty inbox as a Social Pulse heartbeat without inventing interactions', () => {
+  const normalized = normalizeObservabilitySocialPulseRows([{
+    timestamp: Date.parse('2026-12-20T05:20:00.000Z'),
+    source: {
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-empty',
+      stepSummaries: [{ socialPulse: { status: 'checked', recentInteractions: [], recentInteractionsOmitted: 0 } }]
+    }
+  }]);
+  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats);
+  assert.equal(aggregate.heartbeatsWithSocialPulse, 1);
+  assert.equal(aggregate.uniqueInteractionCount, 0);
+  assert.equal(aggregate.coverageStatus, 'bounded-query-complete');
+});
