@@ -1,3 +1,5 @@
+// Deterministic offline 48-wake workload used by the candidate CPU profiler.
+// Keep its fixtures local: this must never call the live Worker, D1, KV or Moltbook.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
