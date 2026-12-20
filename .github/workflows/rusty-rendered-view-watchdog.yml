@@ -1,0 +1,69 @@
+name: Rusty rendered public-view observer
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/rusty-rendered-view-watchdog.yml"
+      - "scripts/rusty-rendered-view-watchdog.mjs"
+      - "tests/rusty-rendered-view-watchdog.test.mjs"
+      - "docs/FIRECRAWL-RENDERED-VIEW-OBSERVER.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-rendered-public-view-observer
+  cancel-in-progress: false
+
+jobs:
+  offline-tests:
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Run offline observer tests
+        run: node --test tests/rusty-rendered-view-watchdog.test.mjs
+
+  rendered-readback:
+    if: ${{ github.event_name == 'schedule' && github.event.schedule == '17 * * * *' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check Firecrawl secret is configured
+        shell: bash
+        run: |
+          if [ -z "$FIRECRAWL_API_KEY" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+              echo "::warning::Observer skipped: FIRECRAWL_API_KEY is not configured. No external request was made."
+              exit 0
+            fi
+            echo "::error::Add FIRECRAWL_API_KEY as a repository Actions secret before manual execution."
+            exit 1
+          fi
+      - name: Capture both rendered profile tabs in one Firecrawl scrape
+        run: node scripts/rusty-rendered-view-watchdog.mjs
+      - name: Retain compact rendered-view evidence
+        if: ${{ always() && hashFiles('state/rendered-view.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-rendered-public-view-${{ github.run_id }}
+          path: state/rendered-view.json
+          retention-days: 30
