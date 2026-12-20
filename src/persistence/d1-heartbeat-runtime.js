@@ -18,7 +18,7 @@ function safeStepBudgetDiagnostic(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const actionKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
   const buckets = new Set(['ordinaryComments', 'notificationReplies', 'joinedDiscussionComments', 'commentReplyAttempts']);
-  const number = candidate => Number.isFinite(Number(candidate)) ? Math.max(0, Number(candidate)) : null;
+  const number = candidate => candidate !== null && candidate !== undefined && Number.isFinite(Number(candidate)) ? Math.max(0, Number(candidate)) : null;
   const safeSnapshot = snapshot => {
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
     const limit = number(snapshot.dailyLimit ?? snapshot.workingLimit ?? snapshot.limit);
