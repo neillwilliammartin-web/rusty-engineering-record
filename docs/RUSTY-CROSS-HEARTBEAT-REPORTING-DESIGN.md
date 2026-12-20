@@ -61,7 +61,7 @@ Use Cloudflare Workers Observability's telemetry query endpoint:
 
 `POST /accounts/{account_id}/workers/observability/telemetry/query`
 
-Filter the `cloudflare-workers` dataset by service `rusty-moltbook-live`, event `rusty-worker-step-batch-finished`, and a narrow explicit timeframe. Use event view, bounded result limits, and dry-run previews. Paginate only when the requested report requires it.
+Filter the `cloudflare-workers` dataset by service `rusty-balls-v1-staging-readonly`, event `rusty-worker-step-batch-finished`, and a narrow explicit timeframe. Use event view, bounded result limits, and dry-run previews. Paginate only when the requested report requires it.
 
 A prior broad seven-day verification query returned five matching heartbeat events after reading over 21 million rows. It did not touch D1, but broad repeated scans are not acceptable for routine reporting. Routine public counter deltas belong in the independent GitHub artifact. Actor-level relationship history requires narrowly bounded Observability queries only when requested.
 
