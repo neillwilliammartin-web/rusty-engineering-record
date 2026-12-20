@@ -339,7 +339,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
 
 function numericCounter(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string' && /^-?\\d+(?:\\.\\d+)?$/u.test(value.trim())) {
+  if (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/u.test(value.trim())) {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
