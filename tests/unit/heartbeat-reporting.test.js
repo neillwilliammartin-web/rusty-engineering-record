@@ -98,6 +98,21 @@ test('canonical RST source codes found in nested causes retain their catalogue c
   assert.match(event.details.errorDescription, /stopped answering/u);
 });
 
+test('nested error-source traversal is bounded and cycle-safe', () => {
+  const cyclic = Object.assign(new Error('cycle'), { code: 'UNKNOWN' });
+  cyclic.cause = cyclic;
+  assert.equal(safeErrorSourceCodeFromError(cyclic), null);
+
+  const tooDeep = Object.assign(new Error('outer'), { code: 'UNKNOWN' });
+  let cursor = tooDeep;
+  for (let depth = 0; depth < 5; depth += 1) {
+    cursor.cause = Object.assign(new Error('nested'), { code: 'UNKNOWN' });
+    cursor = cursor.cause;
+  }
+  cursor.cause = Object.assign(new Error('deep approved code'), { code: 'ECONNRESET' });
+  assert.equal(safeErrorSourceCodeFromError(tooDeep), null);
+});
+
 test('an unrecognised error source remains explicitly unclassified', () => {
   const event = createHeartbeatEvent({
     id: 'unlisted-error-source',
