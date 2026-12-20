@@ -585,7 +585,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
             socialPulse: {
               status: 'checked',
               events: [{
-                eventId: 'hb-1:notification-seen:notification-1', notificationId: 'notification-1',
+                eventId: 'hb-1:notification-seen:notification-1', heartbeatId: 'hb-1', observedAt: '2026-12-20T09:15:01.000Z', notificationId: 'notification-1',
                 type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
                 receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1', parentCommentId: 'parent-1',
                 replyStatus: 'Reply confirmed visible on Moltbook.',
