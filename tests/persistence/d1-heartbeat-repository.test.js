@@ -804,6 +804,58 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   await assert.rejects(repository.settleUsage(a.reservation.id, 26), /different actual/);
 });
 
+test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
+  const db = sqliteD1();
+  const limits = createLimitTable({
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 55 }
+  });
+  const repository = createD1HeartbeatRepository(db, {
+    limits, clock: () => '2026-12-20T22:45:00.000Z'
+  });
+  const at = '2026-12-20T22:45:00.000Z';
+  const notification = await repository.reserveUsage(
+    'notificationReplies', 15, 'notification-replies-used', at
+  );
+  assert.equal(notification.ok, true);
+  await repository.settleUsage(notification.reservation.id, 15, { usageSource: 'measured' });
+
+  for (let index = 0; index < 24; index += 1) {
+    const key = 'uncertain-joined-comment-' + index;
+    const reserved = await repository.reserveCommunityAction({
+      idempotencyKey: key, actionType: 'thread-participation', now: at
+    });
+    assert.equal(reserved.ok, true);
+    await repository.markCommunityActionUncertain(key, at);
+  }
+
+  let snapshot = await repository.getSharedCommentReplyBudgetSnapshot(at);
+  assert.equal(snapshot.snapshotAt, at);
+  assert.equal(snapshot.sharedCommitted, 15);
+  assert.equal(snapshot.joinedCommitted, 24);
+  assert.equal(snapshot.committed, 39);
+  assert.equal(snapshot.sharedUsed, 15);
+  assert.equal(snapshot.joinedUsed, 0,
+    'uncertain joined comments consume capacity but are not successful public comments');
+  assert.equal(snapshot.joinedUncertain, 24);
+  assert.equal(snapshot.remaining, 16);
+
+  for (let index = 24; index < 40; index += 1) {
+    const reserved = await repository.reserveCommunityAction({
+      idempotencyKey: 'pending-joined-comment-' + index,
+      actionType: 'thread-participation', now: at
+    });
+    assert.equal(reserved.ok, true);
+  }
+  snapshot = await repository.getSharedCommentReplyBudgetSnapshot(at);
+  assert.equal(snapshot.committed, 55);
+  assert.equal(snapshot.remaining, 0);
+  assert.equal(snapshot.joinedUncertain, 24);
+  assert.equal(snapshot.joinedPending, 16);
+  assert.equal(snapshot.joinedUsed, 0);
+});
+
 test('community writing pool accounts for same-day reservations created before the pool existed', async () => {
   const f = fixture();
   const legacyLimits = createLimitTable({
