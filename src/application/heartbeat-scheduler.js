@@ -1,4 +1,4 @@
-import { buildHeartbeatReport, classifyErrorDetails } from './heartbeat-reporting.js';
+import { buildHeartbeatReport, classifyErrorDetails, safeErrorSourceCodeFromError } from './heartbeat-reporting.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import {
   decideWorkerSchedule,
@@ -394,16 +394,14 @@ export async function runScheduledHeartbeatStep({
     }
     // An unexpected step failure must be visible in the durable heartbeat
     // history. Keep the raw exception message out of the user-facing record.
-    const safeReason = String(error?.message ?? 'worker-step-failed')
-      .replace(/[\r\n\t]+/gu, ' ')
-      .replace(/(?:Bearer|token|api[_ -]?key|password|secret|authorization)\s*[:=]?\s*[^\s,;]+/giu, '[hidden]')
-      .replace(/https?:\/\/[^\s]+/giu, '[link hidden]')
-      .slice(0, 240);
-    const classifiedSourceCode = /D1_ERROR/iu.test(safeReason)
-      ? 'D1_ERROR'
-      : typeof error?.code === 'string' || typeof error?.code === 'number'
-        ? String(error.code).slice(0, 100)
-        : null;
+    const safeReason = [
+      'Profile check failed.',
+      'Profile check failed',
+      'Moltbook public profile could not be checked'
+    ].includes(String(error?.message ?? ''))
+      ? String(error.message)
+      : 'unclassified-runtime-error';
+    const classifiedSourceCode = safeErrorSourceCodeFromError(error);
     const classified = classifyErrorDetails('worker-step-failed', {
       error: true,
       reason: safeReason,
