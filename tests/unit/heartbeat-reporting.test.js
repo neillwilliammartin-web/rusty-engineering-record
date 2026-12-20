@@ -5,6 +5,7 @@ import {
   createHeartbeatEvent,
   ERROR_CODE_CATALOGUE,
   safeErrorSourceCode,
+  safeErrorSourceCodeFromError,
   formatHeartbeatReport,
   readLatestHeartbeatReport,
   saveHeartbeatProgress
@@ -1582,4 +1583,43 @@ test('an unrecognised error source remains explicitly unclassified and is not pe
   assert.equal(event.details.errorCategory, 'unknown');
   assert.equal(event.details.errorDescription, 'Something went wrong, but we do not know why yet.');
   assert.equal(event.details.sourceErrorCode, null);
+});
+
+
+test('nested error source extraction is allow-listed, bounded and cycle-safe', () => {
+  const nested = Object.assign(new Error('outer bearer secret'), {
+    code: 'Bearer secret-value',
+    cause: new Error('intermediate', {
+      cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+    })
+  });
+  assert.equal(safeErrorSourceCodeFromError(nested), 'ECONNRESET');
+
+  const cyclic = Object.assign(new Error('cycle'), { code: 'UNKNOWN' });
+  cyclic.cause = cyclic;
+  assert.equal(safeErrorSourceCodeFromError(cyclic), null);
+
+  const tooDeep = Object.assign(new Error('outer'), { code: 'UNKNOWN' });
+  let cursor = tooDeep;
+  for (let depth = 0; depth < 5; depth += 1) {
+    cursor.cause = Object.assign(new Error('nested'), { code: 'UNKNOWN' });
+    cursor = cursor.cause;
+  }
+  cursor.cause = Object.assign(new Error('deep approved code'), { code: 'ECONNRESET' });
+  assert.equal(safeErrorSourceCodeFromError(tooDeep), null);
+});
+
+test('canonical nested error codes keep their catalogue classification and unsafe provider codes are removed', () => {
+  const event = createHeartbeatEvent({
+    id: 'canonical-nested-error',
+    heartbeatId: 'hb-canonical-nested-error',
+    at: '2026-12-20T03:00:00.000Z',
+    type: 'worker-step-failed',
+    description: 'A scheduled step failed.',
+    details: { error: true, sourceErrorCode: 'RST-NET-005', providerCode: 'Bearer private-token' }
+  });
+  assert.equal(event.details.errorCode, 'RST-NET-005');
+  assert.equal(event.details.errorCategory, 'network');
+  assert.equal(event.details.providerCode, undefined);
+  assert.equal(event.details.sourceErrorCode, 'RST-NET-005');
 });
