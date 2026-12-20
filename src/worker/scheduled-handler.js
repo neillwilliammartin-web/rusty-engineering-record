@@ -478,8 +478,27 @@ function summariseScheduledStep(step, index) {
       draftAccepted: count(notification.draftAccepted),
       draftFailures: count(notification.draftFailures),
       draftFailureReasons: safeCountMap(notification.draftFailureReasons),
-      pendingWork: Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
-        ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : 0
+      pendingWork: count(notification.pendingWorkCount) ??
+        (Array.isArray(result?.pendingNotificationWork ?? step?.pendingNotificationWork)
+          ? (result?.pendingNotificationWork ?? step?.pendingNotificationWork).length : null),
+      postsRemainingInPage: typeof notification.postsRemainingInPage === 'boolean'
+        ? notification.postsRemainingInPage : null,
+      pageCursorPersisted: typeof notification.notificationPageCursorPersisted === 'boolean'
+        ? notification.notificationPageCursorPersisted : null,
+      pageCursorAdvanced: typeof notification.notificationPageCursorAdvanced === 'boolean'
+        ? notification.notificationPageCursorAdvanced : null,
+      pageCursorHasMore: typeof notification.notificationPageCursorHasMore === 'boolean'
+        ? notification.notificationPageCursorHasMore : null,
+      durableBacklogAvailable: typeof notification.durableBacklogAvailable === 'boolean'
+        ? notification.durableBacklogAvailable : null,
+      inboxReadFailed: typeof notification.notificationInboxReadFailed === 'boolean'
+        ? notification.notificationInboxReadFailed : null,
+      inboxReadDeferredForBudget: typeof notification.notificationInboxReadDeferredForBudget === 'boolean'
+        ? notification.notificationInboxReadDeferredForBudget : null,
+      postScanBlocked: typeof notification.postScanBlocked === 'boolean'
+        ? notification.postScanBlocked : null,
+      postScanDeferredForBudget: typeof notification.postScanDeferredForBudget === 'boolean'
+        ? notification.postScanDeferredForBudget : null
     } : null,
     socialPulse: report?.socialPulse ? {
       status: safeStepReasonCode(report.socialPulse.status),
