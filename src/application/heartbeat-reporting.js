@@ -59,8 +59,8 @@ function normalizeDailyActivity(value, updatedAt) {
       limit: wholeLimit,
       remaining,
       ...(publiclyVisible !== null ? { publiclyVisible } : {}),
-      unverified,
-      heldOrInvisible
+      ...(unverifiedValue !== undefined && unverifiedValue !== null ? { unverified } : {}),
+      ...(heldOrInvisibleValue !== undefined && heldOrInvisibleValue !== null ? { heldOrInvisible } : {})
     };
   };
   const activity = {
@@ -160,6 +160,23 @@ function describeDeferredReason(reason) {
 
 function countEvents(events, predicate) {
   return events.filter(predicate).length;
+}
+
+function countUniqueActions(events, predicate) {
+  const seen = new Set();
+  let count = 0;
+  for (const event of events) {
+    if (!predicate(event)) continue;
+    const details = event.details ?? {};
+    const actionId = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+    const key = typeof actionId === 'string' && actionId.trim()
+      ? 'action:' + actionId.trim()
+      : 'event:' + String(event.id ?? count);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    count += 1;
+  }
+  return count;
 }
 
 function countHeldItems(events, status) {
@@ -700,30 +717,30 @@ export function buildHeartbeatReport({
     scheduledPostFailedCategories: sumWorkerStepMap('scheduledPostFailedCategories'),
     scheduledPostModels,
     scheduledPostEditorialScores,
-    publicActionsAttempted: countEvents(normalizedEvents, attempted),
-    publicActionsVisible: countEvents(normalizedEvents, publicVisible),
-    publicActionsConfirmed: countEvents(normalizedEvents, confirmed),
-    commentActionsAttempted: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
-    commentActionsVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
-    commentsVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
-    commentActionsUnconfirmed: countEvents(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
-    commentActionsNotVisible: countEvents(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
-    commentActionsNotVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
-    verificationChallengeFailures: countEvents(normalizedEvents, (event) =>
+    publicActionsAttempted: countUniqueActions(normalizedEvents, attempted),
+    publicActionsVisible: countUniqueActions(normalizedEvents, publicVisible),
+    publicActionsConfirmed: countUniqueActions(normalizedEvents, confirmed),
+    commentActionsAttempted: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
+    commentActionsVisible: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
+    commentsVisible: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
+    commentActionsUnconfirmed: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
+    commentActionsNotVisible: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
+    commentActionsNotVerified: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && notVerified(event)),
+    verificationChallengeFailures: countUniqueActions(normalizedEvents, (event) =>
       event.details?.verificationRequired === true &&
       ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
-    postsVisible: countEvents(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
-    postsVerified: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
-    postsVisibleButUnverified: countEvents(normalizedEvents, (event) =>
+    postsVisible: countUniqueActions(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
+    postsVerified: countUniqueActions(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    postsVisibleButUnverified: countUniqueActions(normalizedEvents, (event) =>
       publicVisible(event) && actionKind('post')(event) && !verificationConfirmed(event)),
-    postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
-    commentsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
+    postsConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    commentsConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
-    commentsVerified: countEvents(normalizedEvents, (event) => isCommentAction(event) &&
+    commentsVerified: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) &&
       confirmed(event) && verificationConfirmed(event)),
-    notificationRepliesConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
+    notificationRepliesConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'notification-reply'),
-    followsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
+    followsConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'follow-agent'),
     profileChecks: countEvents(normalizedEvents, (event) => ['profile-check-completed', 'profile-check-unavailable'].includes(event.type)),
     profileChecksVerified: countEvents(normalizedEvents, (event) => event.type === 'profile-check-completed'),
@@ -938,11 +955,15 @@ export function buildHeartbeatReport({
             !Array.isArray(event.details?.followPlanning ?? summary.followPlanning)
             ? event.details?.followPlanning ?? summary.followPlanning : null,
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0,
-          requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets ?? null),
-          discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics ?? null),
-          discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources ?? []),
-          feedScanDetails: Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans)
-            ? structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).slice(0, 20)) : []
+          ...((event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets)
+            ? { requestBudgets: structuredClone(event.details?.requestBudgets ?? event.details?.research?.requestBudgets ?? summary.requestBudgets) } : {}),
+          ...((event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics)
+            ? { discussionSourceDiagnostics: structuredClone(event.details?.discussionSourceDiagnostics ?? event.details?.research?.discussionSourceDiagnostics ?? summary.discussionSourceDiagnostics) } : {}),
+          ...((event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources)?.length
+            ? { discussionSources: structuredClone(event.details?.discussionSources ?? event.details?.research?.discussionSources ?? summary.discussionSources) } : {}),
+          ...((Array.isArray(event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans) &&
+            (event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).length)
+            ? { feedScanDetails: structuredClone((event.details?.feedScanDetails ?? event.details?.research?.feedScanDetails ?? summary.feedScanDetails ?? summary.feedScans).slice(0, 20)) } : {})
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
