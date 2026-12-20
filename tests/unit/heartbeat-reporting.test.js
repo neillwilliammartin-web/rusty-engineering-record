@@ -1810,8 +1810,11 @@ test('notification route diagnostics show platform hints, saved backlog and curs
     events: [event]
   });
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /NOTIFICATION ROUTE DIAGNOSTICS[\\s\\S]*FORBIDDEN \\/ HTTP 403[\\s\\S]*Inbox endpoint permission denied[\\s\\S]*Check the agent API key permissions/u);
-  assert.match(formatted, /saved replies pending: 3; durable backlog: verified; reply processing: runnable; cursor advanced: no/u);
+  assert.ok(formatted.includes('NOTIFICATION ROUTE DIAGNOSTICS'));
+  assert.ok(formatted.includes('FORBIDDEN / HTTP 403'));
+  assert.ok(formatted.includes('platform response: Inbox endpoint permission denied'));
+  assert.ok(formatted.includes('platform hint: Check the agent API key permissions.'));
+  assert.ok(formatted.includes('saved replies pending: 3; durable backlog: verified; reply processing: runnable; cursor advanced: no'));
 });
 
 function fullCommentCapacityActivity(overrides = {}) {
