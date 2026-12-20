@@ -515,6 +515,9 @@ export function createD1HeartbeatRuntime({
               notificationsRetiredByCategory: notificationSync.notificationsRetiredByCategory ?? {},
               notificationRetirementFailures: notificationSync.notificationRetirementFailures ?? 0,
               unclassifiedNotificationsHeld: notificationSync.unclassifiedNotificationsHeld ?? 0,
+              unclassifiedNotificationTypes: Array.isArray(notificationSync.unclassifiedNotificationTypes)
+                ? notificationSync.unclassifiedNotificationTypes : [],
+              unclassifiedNotificationTypesOmitted: notificationSync.unclassifiedNotificationTypesOmitted ?? 0,
               pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
               warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
             }
@@ -537,6 +540,7 @@ export function createD1HeartbeatRuntime({
               ...(typeof detail.category === 'string' ? { category: detail.category } : {}),
               ...(typeof detail.eventType === 'string' ? { eventType: detail.eventType } : {}),
               ...(typeof detail.authorName === 'string' ? { authorName: detail.authorName } : {}),
+              ...(detail.authorId !== null && detail.authorId !== undefined ? { actorId: String(detail.authorId) } : {}),
               ...(typeof detail.receivedAt === 'string' ? { receivedAt: detail.receivedAt } : {}),
               ...(typeof detail.postId === 'string' ? { postId: detail.postId } : {}),
               ...(typeof detail.commentId === 'string' ? { commentId: detail.commentId } : {}),
@@ -559,6 +563,7 @@ export function createD1HeartbeatRuntime({
               category: retired.category ?? 'no-reply-needed',
               eventType: retired.eventType ?? null,
               ...(typeof retired.authorName === 'string' ? { authorName: retired.authorName } : {}),
+              ...(retired.authorId !== null && retired.authorId !== undefined ? { actorId: String(retired.authorId) } : {}),
               ...(typeof retired.receivedAt === 'string' ? { receivedAt: retired.receivedAt } : {}),
               ...(typeof retired.postId === 'string' ? { postId: retired.postId } : {}),
               ...(typeof retired.commentId === 'string' ? { commentId: retired.commentId } : {}),
