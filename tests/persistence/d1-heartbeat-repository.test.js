@@ -128,6 +128,58 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [legacyVisibleUnverifiedHeld, dueHeld, visibleUnverifiedHeld]);
 });
 
+test('completed uncertain joined-discussion jobs load for readback-only recovery after the thread freshness window', async () => {
+  const { repository } = fixture();
+  const uncertain = createJob({
+    ...job('completed-uncertain-thread', 'thread-participation', 2),
+    state: 'completed',
+    reason: 'public-readback-outcome-save-not-confirmed',
+    nextAttemptAt: null
+  });
+  const visible = createJob({
+    ...job('completed-visible-thread', 'thread-participation', 2),
+    state: 'completed',
+    reason: 'public-action-confirmed',
+    nextAttemptAt: null
+  });
+  const noIntent = createJob({
+    ...job('completed-thread-without-intent', 'thread-participation', 2),
+    state: 'completed',
+    reason: 'completed',
+    nextAttemptAt: null
+  });
+  for (const item of [uncertain, visible, noIntent]) await repository.saveJob(item);
+
+  for (const item of [uncertain, visible]) {
+    await repository.saveIntent({
+      id: item.id,
+      idempotencyKey: item.idempotencyKey,
+      kind: item.kind,
+      sourceId: item.sourceId,
+      payload: item.payload,
+      createdAt: item.createdAt
+    });
+  }
+  await repository.recordOutcome({
+    actionId: uncertain.id,
+    idempotencyKey: uncertain.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  await repository.recordOutcome({
+    actionId: visible.id,
+    idempotencyKey: visible.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+
+  const due = await repository.listDueJobs('2026-12-20T22:30:00.000Z', 10);
+  assert.deepEqual(due.map(item => item.id), [uncertain.id],
+    'only a completed thread job with a saved uncertain outcome enters the GET-only recovery lane');
+});
+
 test('intent-conflict holds are loaded for readback-only recovery, not public resubmission', async () => {
   const f = fixture();
   const held = createJob({
