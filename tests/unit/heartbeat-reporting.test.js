@@ -1676,6 +1676,19 @@ test('report exposes notification warning text and exact deferred worker reasons
       }
     }),
     createHeartbeatEvent({
+      id: 'held-post-action',
+      heartbeatId: 'hb-visible-holds',
+      at: '2026-12-20T14:46:08.000Z',
+      type: 'public-action-held',
+      description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
+      details: {
+        actionKind: 'post',
+        actionId: 'scheduled-post:2026-12-20:interesting-discovery',
+        publicReadbackStatus: 'visible-unverified',
+        publicVerificationStatus: 'unknown'
+      }
+    }),
+    createHeartbeatEvent({
       id: 'notification-draft-warning',
       heartbeatId: 'hb-visible-holds',
       at: '2026-12-20T15:45:52.000Z',
@@ -1701,6 +1714,14 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.deepEqual(report.notificationWarnings, [{
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
+  }]);
+  assert.deepEqual(report.heldPublicActions, [{
+    at: '2026-12-20T14:46:08.000Z',
+    description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
+    actionKind: 'post',
+    actionId: 'scheduled-post:2026-12-20:interesting-discovery',
+    publicReadbackStatus: 'visible-unverified',
+    publicVerificationStatus: 'unknown'
   }]);
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /DEFERRED WORK[\s\S]*shared-comment-reply-daily-limit/u);
