@@ -126,7 +126,7 @@ function isTransientPublicReadFailure(error) {
     [500, 502, 503, 504].includes(status);
 }
 
-async async function readPublicPostsWithFallback(client, options) {
+async function readPublicPostsWithFallback(client, options) {
   try {
     return await client.getPosts(options);
   } catch (primaryError) {
