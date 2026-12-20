@@ -504,9 +504,17 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
             initialCommentDraftQaFailures: {
               'editorial-reader-value-below-minimum': 2
             },
+            discussionSourceDiagnostics: {
+              sourcePostCount: 112,
+              eligibleDiscussionCount: 52,
+              sources: [
+                { source: 'posts:new', status: 'available', itemCount: 50 },
+                { source: 'posts:hot', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR' }
+              ]
+            },
             feedScans: [
               { feedId: 'feed-one', lane: 'owner_factory', itemCount: 2, status: 'checked' },
-              { feedId: 'feed-two', lane: 'owner_stocks_shares', itemCount: 0, status: 'unavailable' }
+              { feedId: 'feed-two', lane: 'owner_stocks_shares', itemCount: 0, status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }
             ],
             feedItemsFound: 4,
               rejectedDraftText: 'must never be logged'
@@ -558,9 +566,18 @@ test('scheduled handler logs safe discussion drafting outcomes without exposing 
   assert.deepEqual(batch.stepSummaries[0].research.feedScans, {
     attempted: 2,
     checked: 1,
-    unavailable: 1,
-    deferred: 0
+    unavailable: 0,
+    deferred: 1,
+    items: [
+      { feedId: 'feed-one', lane: 'owner_factory', status: 'checked', itemCount: 2 },
+      { feedId: 'feed-two', lane: 'owner_stocks_shares', status: 'deferred', itemCount: 0,
+        errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' }
+    ]
   });
+  assert.deepEqual(batch.stepSummaries[0].research.discussionSources, [
+    { source: 'posts:new', status: 'available', itemCount: 50 },
+    { source: 'posts:hot', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR' }
+  ]);
   assert.deepEqual(batch.stepSummaries[0].scheduledPost, {
     models: ['@cf/google/gemma-4-26b-a4b-it'],
     qaFailures: { personality: 1 },
