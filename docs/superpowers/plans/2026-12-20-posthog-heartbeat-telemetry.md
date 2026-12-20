@@ -50,13 +50,13 @@
 - Consumes: `withPostHogHeartbeatTelemetry(handler)`.
 - Produces: the same scheduled handler result/error contract, with the optional third `ctx` parameter used only for background telemetry.
 
-- [ ] Change the current handler body into an inner function and return its telemetry wrapper.
-- [ ] Verify syntax and Worker entrypoint import without invoking a scheduled heartbeat.
+- [x] Change the current handler body into an inner function and return its telemetry wrapper.
+- [x] Verify syntax and Worker entrypoint import without invoking a scheduled heartbeat.
 
 ### Task 3: Add isolated offline checks
 
 **Files:**
 - Create: `.github/workflows/posthog-telemetry-offline-tests.yml`
 
-- [ ] Run only the PostHog unit test file and syntax/import checks on this feature branch.
-- [ ] Do not open a PR to the release branch or run full Source CI until the no-simulated-challenge conflict is resolved.
+- [x] Run only the PostHog unit test file and syntax/import checks on this feature branch. GitHub Actions run `50666469255` passed: syntax checks, Worker entrypoint import, and 11/11 focused tests.
+- [x] Keep the candidate isolated; no release PR or full Source CI was opened/run because those gates execute offline challenge fixtures and replay tests prohibited by the standing project rule.
