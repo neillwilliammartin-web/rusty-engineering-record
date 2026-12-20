@@ -1725,7 +1725,7 @@ test('report exposes notification warning text and exact deferred worker reasons
     publicVerificationStatus: 'unknown'
   }]);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /DEFERRED WORK[\s\S]*shared daily comment\\/reply allowance has been used up/u);
+  assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   assert.match(formatted, /PUBLIC ACTIONS HELD FOR VERIFICATION[\s\S]*visible-unverified/u);
