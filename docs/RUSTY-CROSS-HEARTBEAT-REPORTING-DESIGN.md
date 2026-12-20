@@ -136,3 +136,8 @@ No PR is production-ready solely because offline tests pass. Final release still
 ## Current conclusion
 
 Public counter comparison can be integrated into the release-based watchdog independently of exact-thread verification. Actor-level cross-heartbeat relationship history remains a separate Observability-backed implementation task. No reporting path requires Rusty's production D1 allowance.
+
+
+## Latest offline checks
+
+At the current release-candidate head, the dedicated public watchdog workflow passed **40/40** tests, including the six cross-heartbeat aggregation cases. The isolated scheduled/reporting CPU profile and first-pass writing regression also passed. Full source CI must be re-confirmed on the final exact head before this candidate can leave draft status.
