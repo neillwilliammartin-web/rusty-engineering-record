@@ -1,5 +1,6 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError } from '../application/heartbeat-reporting.js';
+import { withPostHogHeartbeatTelemetry } from '../platform/posthog-heartbeat-telemetry.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -505,7 +506,7 @@ export function createScheduledHandler({
   }
   if (typeof sleep !== 'function') throw new TypeError('sleep must be a function');
 
-  return async function scheduled(controller, env) {
+  const scheduled = async function scheduled(controller, env) {
     let scheduledTime;
     try {
       scheduledTime = validateController(controller);
@@ -771,4 +772,5 @@ export function createScheduledHandler({
 
     return { ...last, stepBatch: batch, steps };
   };
+  return withPostHogHeartbeatTelemetry(scheduled);
 }

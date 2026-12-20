@@ -1,0 +1,42 @@
+name: PostHog telemetry offline checks
+
+on:
+  push:
+    branches:
+      - 'feature/posthog-heartbeat-telemetry-*'
+    paths:
+      - 'src/platform/posthog-heartbeat-telemetry.js'
+      - 'src/worker/scheduled-handler.js'
+      - 'tests/platform/posthog-heartbeat-telemetry.test.js'
+      - '.github/workflows/posthog-telemetry-offline-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: posthog-telemetry-offline
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the candidate source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check changed module syntax
+        run: |
+          node --check src/platform/posthog-heartbeat-telemetry.js
+          node --check src/worker/scheduled-handler.js
+
+      - name: Import the Worker entrypoint without running a heartbeat
+        run: node --input-type=module -e "await import('./src/worker/index.js')"
+
+      - name: Run only the isolated PostHog telemetry unit tests
+        run: node --test tests/platform/posthog-heartbeat-telemetry.test.js
