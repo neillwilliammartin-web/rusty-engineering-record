@@ -1291,7 +1291,12 @@ export function formatHeartbeatReport(report) {
         : item.notificationReplyProcessingHeld === false ? 'runnable' : 'not recorded';
       const pendingReplies = Number.isSafeInteger(item.pendingNotificationReplyJobs)
         ? item.pendingNotificationReplyJobs : 'unknown';
-      lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.inboxReadDeferredForBudget ? ' (deferred by budget)' : ''}${item.errorCode ? ` [${item.errorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]` : ''}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}; /home activity ${item.homeActivityReadStatus}${item.homeActivityPostsAvailable !== null ? ` (${item.homeActivityPostsAvailable} posts)` : ''}; saved replies pending: ${pendingReplies}; durable backlog: ${backlog}; reply processing: ${replyState}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
+      const inboxPlatformError = item.platformError ? `; platform response: ${item.platformError}` : '';
+      const inboxPlatformHint = item.platformHint ? `; platform hint: ${item.platformHint}` : '';
+      const homeError = item.homeActivityReadErrorCode
+        ? `; /home error: ${item.homeActivityReadErrorCode}${item.homeActivityReadErrorStatus ? ' / HTTP ' + item.homeActivityReadErrorStatus : ''}${item.homeActivityReadErrorEndpoint ? ' at ' + item.homeActivityReadErrorEndpoint : ''}${item.homeActivityReadPlatformError ? ': ' + item.homeActivityReadPlatformError : ''}${item.homeActivityReadPlatformHint ? ' (hint: ' + item.homeActivityReadPlatformHint + ')' : ''}`
+        : '';
+      lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.inboxReadDeferredForBudget ? ' (deferred by budget)' : ''}${item.errorCode ? ` [${item.errorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]` : ''}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}${inboxPlatformError}${inboxPlatformHint}; /home activity ${item.homeActivityReadStatus}${item.homeActivityPostsAvailable !== null ? ` (${item.homeActivityPostsAvailable} posts)` : ''}${homeError}; saved replies pending: ${pendingReplies}; durable backlog: ${backlog}; reply processing: ${replyState}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
     }
   }
   lines.push('', 'STILL WAITING');
