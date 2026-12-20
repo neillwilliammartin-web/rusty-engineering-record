@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 24
       - name: Run offline watchdog tests
-        run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
+        run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs tests/rusty-observability-social-pulse.test.mjs
 
   check-live-cron:
     if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' }}
