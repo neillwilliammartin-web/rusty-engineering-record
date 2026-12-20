@@ -1721,7 +1721,7 @@ test('report exposes notification warning text and exact deferred worker reasons
       heartbeatId: 'hb-visible-holds',
       at: '2026-12-20T14:46:08.000Z',
       type: 'public-action-held',
-      description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
+      description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
       details: {
         actionKind: 'post',
         actionId: 'scheduled-post:2026-12-20:interesting-discovery',
