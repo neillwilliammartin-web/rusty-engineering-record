@@ -700,7 +700,19 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
             status: 'exhausted', committed: 55, sharedLedgerCommitted: 35,
             joinedDiscussionCommitted: 20, dailyLimit: 55, remaining: 0
           },
-          notificationReplyBudgetDiagnostics: notificationHold
+          notificationReplyBudgetDiagnostics: notificationHold,
+          notificationSync: {
+            pendingWorkCount: 4,
+            postsRemainingInPage: true,
+            notificationPageCursorPersisted: false,
+            notificationPageCursorAdvanced: false,
+            notificationPageCursorHasMore: true,
+            durableBacklogAvailable: true,
+            notificationInboxReadFailed: true,
+            notificationInboxReadDeferredForBudget: false,
+            postScanBlocked: true,
+            postScanDeferredForBudget: false
+          }
         };
       }
     }),
@@ -718,6 +730,25 @@ test('scheduled telemetry keeps a persisted notification cap separate from joine
   assert.equal(batch.stepSummaries[0].sharedCommentReplyBudget.remaining, 0);
   assert.equal(batch.stepSummaries[0].notificationReplyBudget.actionBudget.committed, 15);
   assert.equal(batch.stepSummaries[0].notificationReplyBudget.sharedBudget.remaining, 20);
+  assert.deepEqual(batch.stepSummaries[0].notifications, {
+    available: false,
+    replyJobsCreated: null,
+    replyJobsResumed: null,
+    draftAttempts: null,
+    draftAccepted: null,
+    draftFailures: null,
+    draftFailureReasons: {},
+    pendingWork: 4,
+    postsRemainingInPage: true,
+    pageCursorPersisted: false,
+    pageCursorAdvanced: false,
+    pageCursorHasMore: true,
+    durableBacklogAvailable: true,
+    inboxReadFailed: true,
+    inboxReadDeferredForBudget: false,
+    postScanBlocked: true,
+    postScanDeferredForBudget: false
+  });
 });
 
 test('Social Pulse telemetry retains the newest five interactions and reports older omissions', async () => {
