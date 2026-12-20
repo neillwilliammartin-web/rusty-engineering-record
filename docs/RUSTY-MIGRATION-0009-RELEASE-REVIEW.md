@@ -24,12 +24,24 @@ It performs these corrections, using the corresponding original heartbeat event 
 
 It does not insert new classification rows. It updates existing rows only. A second execution should leave the corrected values unchanged, but this must not be treated as permission to execute it twice.
 
+## Historical migration source reconciliation
+
+Production migration workflow run `49685452347` completed successfully on 16 December 2026 and recorded migrations `0006`, `0007` and `0008` in the production D1 migration ledger. The workflow independently pinned the source files used for that application:
+
+- `0006_error_event_classifications.sql`: SHA-256 `da59e88f4eff2bace0e88a5fba6b6aa6dad5624ee9b38fd88a5ed2a3b44fe063`.
+- `0007_daily_read_efficiency.sql`: SHA-256 `5aa5ace1abdc35222b90858999d062d2d3acf02ff7f7ba5d21597f91ddda4dcf`.
+- `0008_remaining_heartbeat_read_paths.sql`: SHA-256 `cb6de3e451f5f2c8d1ab89ebdc9d343c3a81f61c8b9fd2cc421141d79c7f835c`.
+
+At the base of PR #921, the production release branch contained the exact 0006 file but did not contain the already-applied 0007 and 0008 source files. PR #921 restores the exact 0007 and 0008 SQL from the reviewed migration source branch so the repository's numbered migration history matches the applied production history. This is source-history reconciliation only: these two migrations are already recorded as applied and must not be run again.
+
+Migration 0007 adds bounded research/runtime/job-queue indexes and removes a redundant research index. Migration 0008 adds the remaining heartbeat, action-intent, running-job, pending-notification, retry-cursor and pending-reservation indexes.
+
 ## 2. Preconditions — all mandatory
 
 Before any production execution:
 
 - The owner has conditionally authorised migration 0009, subject to every safety and release gate in this runbook. This is authorisation to apply it once those gates are genuinely satisfied, not permission to bypass them or execute it now. No second approval is required once the documented gates are complete. Record the exact raw-file SHA-256, target database identity, reviewed execution method, and execution window in the execution evidence; if the migration SQL changes from the pinned candidate, stop and obtain fresh authorisation. Approval of PR #913 or a Worker deployment is not migration approval.
-- Independently confirm that migration 0006 is recorded as applied in the target D1 migration ledger. Never re-run or edit 0006.
+- Independently confirm that migrations 0006, 0007 and 0008 are each recorded exactly once in the target D1 migration ledger. They were applied by production workflow run `49685452347`; never re-run any of them. Never edit migration 0006.
 - Confirm that the target is the Rusty production D1 database, not another project/database.
 - Confirm account-wide D1 free-tier headroom and preserve the required reserve. If trustworthy headroom cannot be established, stop.
 - Review the exact 0009 file at the approved commit and record its SHA-256. Any source change invalidates approval.
