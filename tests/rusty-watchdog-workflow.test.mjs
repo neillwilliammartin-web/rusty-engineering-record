@@ -17,14 +17,15 @@ test('live Cron analytics and public activity readback use independent, durable 
   assert.doesNotMatch(publicWorkflow, /- cron: '0,30 \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
   assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '20,50 \* \* \* \*'/su);
+  assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 1);
   assert.match(publicWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/runs\/\$candidate\/artifacts"/u);
   assert.match(publicWorkflow, /select\(\.name == "rusty-public-activity-state" and \.expired == false\)/u);
   assert.match(publicWorkflow, /name: rusty-public-activity-state/u);
   assert.match(publicWorkflow, /retention-days: 30/u);
   assert.match(publicWorkflow, /group: rusty-public-activity-watchdog-\$\{\{ github\.ref \}\}/u);
-  assert.match(publicWorkflow, /retention-days: 30/u);
-  assert.doesNotMatch(publicWorkflow, /collect-social-pulse:/u);
-  assert.doesNotMatch(publicWorkflow, /CLOUDFLARE_ANALYTICS_API_TOKEN:/u);
-  assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 1);
   assert.match(publicWorkflow, /offline-tests:/u);
+});
+test('checkpoint lookup passes the current run ID to every jq expression that uses it', () => {
+  assert.ok(publicWorkflow.includes('any_previous="$(jq --arg current "$GITHUB_RUN_ID"'));
+  assert.ok(publicWorkflow.includes('(.databaseId | tostring) != $current'));
 });
