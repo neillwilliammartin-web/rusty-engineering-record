@@ -45,7 +45,7 @@ Do not store credentials, tokens, raw prompts, full provider exception messages,
 
 ## 3. Stable error-code catalogue
 
-Codes describe the actual failure, not merely the component that noticed it. Add a new code when a materially different cause is identified; do not reuse a code with a different meaning.
+Codes describe the actual failure, not merely the component that noticed it. Add a new code when a materially different cause is identified; do not reuse a code with a different meaning. Multiple source keys may share a code only when they are true aliases for the same underlying failure; the allowed alias groups are explicitly regression-tested.
 
 | Code | Plain-English description | Category |
 |---|---|---|
