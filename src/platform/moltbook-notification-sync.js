@@ -2179,7 +2179,8 @@ export function createMoltbookNotificationSynchronizer({
       // exact saved inbox cursor for the next successful page read.
       summary.durableBacklogAvailable =
         (notificationInboxReadFailed || notificationInboxReadDeferredForBudget) &&
-        pendingNotificationRecords.length > 0;
+        pendingNotificationRecords.length > 0 &&
+        pendingNotificationReadFailed !== true;
       summary.pendingWorkCount = Array.isArray(summary.pendingWork) ? summary.pendingWork.length : 0;
       return summary;
     }
