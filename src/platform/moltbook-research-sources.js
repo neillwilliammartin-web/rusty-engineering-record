@@ -103,26 +103,29 @@ function activity(post) {
   return Math.max(0, Math.min(10, upvotes * 0.2 + comments * 0.5));
 }
 
-function isTransientPublicReadFailure(error) {
+function isPublicFeedFallbackEligible(error) {
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
-  return ['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
-    [500, 502, 503, 504].includes(status);
+  // Feed posts are public. If the authenticated read is denied, retry only
+  // this read-only feed through the unauthenticated public endpoint; never
+  // forward the agent key or broaden fallback to private/profile endpoints.
+  return ['CONNECTION_FAILED', 'TIMEOUT', 'AUTHENTICATION_FAILED', 'FORBIDDEN'].includes(error?.code) ||
+    [401, 403, 500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsAfterTransientFailure(client, options) {
+async function readPublicPostsWithFallback(client, options) {
   try {
     return await client.getPosts(options);
   } catch (error) {
-    if (!isTransientPublicReadFailure(error) || typeof client.getPublicPosts !== 'function') throw error;
-    // The three primary feeds are attempted first. If one fails transiently,
-    // the fourth discovery slot is reserved for one public fallback; the
-    // rotating supplementary source is then explicitly deferred.
+    if (!isPublicFeedFallbackEligible(error) || typeof client.getPublicPosts !== 'function') throw error;
+    // The three primary feeds are attempted first. A public fallback is used
+    // only for an eligible read failure and consumes the same protected slot;
+    // the rotating supplementary source is then explicitly deferred.
     const budget = typeof client.getBudgetSnapshot === 'function'
       ? client.getBudgetSnapshot() : null;
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw error;
     const response = await client.getPublicPosts(options);
     const fallbackMetadata = {
-      errorCode: error?.code ?? error?.name ?? 'transient-public-read-failed'
+      errorCode: error?.code ?? error?.name ?? 'public-feed-fallback'
     };
     if (response && typeof response === 'object') {
       try {
@@ -222,7 +225,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const sort = ['new', 'hot', 'rising'][((scanWindow % 3) + 3) % 3];
       let availableFeeds;
       try {
-        availableFeeds = [await readPublicPostsAfterTransientFailure(client, { sort, limit })];
+        availableFeeds = [await readPublicPostsWithFallback(client, { sort, limit })];
       } catch {
         throw new Error('agent-discovery-feed-unavailable:' + sort);
       }
