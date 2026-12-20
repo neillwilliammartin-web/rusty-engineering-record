@@ -109,12 +109,15 @@ function isPublicFeedFallbackEligible(error) {
   // A public fallback is not a way around an explicit account, claim or
   // geography restriction. It is only for a failed authenticated read of
   // content that is public independently of Rusty's account.
-  if (['account_restricted', 'account_claim_required', 'geo_blocked', 'endpoint_permission', 'forbidden'].includes(category)) return false;
-  // Feed posts are public. If the authenticated read is denied, retry only
-  // this read-only feed through the unauthenticated public endpoint; never
-  // forward the agent key or broaden fallback to private/profile endpoints.
-  return ['CONNECTION_FAILED', 'TIMEOUT', 'AUTHENTICATION_FAILED', 'FORBIDDEN'].includes(error?.code) ||
-    [401, 403, 500, 502, 503, 504].includes(status);
+  if (status === 403 || error?.code === 'FORBIDDEN' ||
+      ['account_restricted', 'account_claim_required', 'geo_blocked', 'endpoint_permission', 'forbidden'].includes(category)) {
+    return false;
+  }
+  // Feed posts are public. A 401 or transient/upstream failure may use the
+  // unauthenticated read-only feed endpoint; a 403 is always an explicit
+  // permission denial and must not be routed around.
+  return ['CONNECTION_FAILED', 'TIMEOUT', 'AUTHENTICATION_FAILED'].includes(error?.code) ||
+    [401, 500, 502, 503, 504].includes(status);
 }
 
 async function readPublicPostsWithFallback(client, options) {
