@@ -20,9 +20,9 @@ Missing evidence is never converted to zero or success.
 
 The Worker emits structured events to the `cloudflare-workers` Observability dataset. The known event contract includes heartbeat ID, scheduled time, status, step count, public writes, deployed Worker version and bounded step summaries.
 
-Candidate PR #904 adds bounded Social Pulse details: stable event and notification IDs, interaction type, stable actor ID when supplied, display name, received time, post/comment/parent-comment IDs, reply status and a short sanitised content preview. It retains at most five recent interactions per step and reports omissions.
+The PR #913 candidate adds bounded Social Pulse details: stable event and notification IDs, interaction type, stable actor ID when supplied, display name, received time, post/comment/parent-comment IDs, reply status and a short sanitised content preview. It retains at most five recent interactions per step and reports omissions.
 
-This remains candidate telemetry until merged, deployed through the release gates and independently observed in a natural heartbeat.
+This remains candidate telemetry until merged, deployed through the release gates and independently observed in a natural heartbeat. The candidate emitter includes stable event/notification IDs, heartbeat and observation timestamps, actor ID/name, received time, parent-thread references, reply status and a sanitised preview; it retains at most five recent interactions per step and reports omissions.
 
 ### Public engagement evidence — independent GitHub Actions watchdog
 
@@ -71,9 +71,9 @@ The scheduled telemetry now carries `heartbeatId` and `observedAt` alongside eac
 - allows a later publicly confirmed reply to clear an earlier unanswered status;
 - reports duplicate, omitted and non-deduplicable counts, plus query truncation/history-limit flags.
 
-Eleven offline regression tests cover these rules. The public-watchdog offline workflow runs these tests alongside the public counter tests.
+Twenty-two offline regression tests cover these rules, including structured and JSON-string Observability row normalization, invalid/missing timestamps, checked-empty inboxes, safe preview redaction, actor caps and the seven-day query-window guard. The public-watchdog offline workflow runs these tests alongside the public counter tests.
 
-**Still not implemented:** an automated bounded Cloudflare Observability query runner and the final combined heartbeat/social relationship report. The row-normalization adapter and pure aggregation core are implemented and covered by offline tests. Until the query runner is connected and independently validated, the live report must continue to say cross-heartbeat actor history is unavailable.
+**Still not implemented:** an automated bounded Cloudflare Observability query runner and the final combined heartbeat/social relationship report. The row-normalization adapter and pure aggregation core are implemented and covered by offline tests. A query runner must not simply poll every heartbeat: the latest 42-minute production probe scanned approximately 505,810 rows / 19.6 MB, and the earlier one-hour probe scanned 912,196 rows / 53.5 MB. Repeating this on every :15/:45 slot would be an unacceptable telemetry scan pattern. The next implementation must establish an incremental, low-scan delivery path (or another indexed export) before scheduling queries. Until that path is proven, the live report must continue to say cross-heartbeat actor history is unavailable.
 
 ## Live Observability readback evidence — 20 December 2026
 
