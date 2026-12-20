@@ -3400,3 +3400,87 @@ test('a denied public home fallback records its own safe error without moving th
   assert.equal(await repository.getNotificationPageCursor(), 'keep-this-cursor');
   assert.equal(result.notificationPageCursorAdvanced, false);
 });
+
+test('home and inbox permission failures preserve all three saved notification jobs and the exact inbox cursor', async () => {
+  const repository = makeRepository();
+  const savedCursor = 'three-pending-page-cursor';
+  await repository.setNotificationPageCursor(savedCursor);
+  const now = '2026-12-20T22:45:00.000Z';
+  const pendingIds = [];
+
+  for (let index = 1; index <= 3; index += 1) {
+    const notificationId = 'saved-notification-' + index;
+    const jobId = 'saved-notification-reply-' + index;
+    pendingIds.push(jobId);
+    repository.notifications.set(notificationId, {
+      id: notificationId,
+      receivedAt: '2026-12-20T22:30:00.000Z',
+      source: 'moltbook-post-comment',
+      postId: 'saved-post-' + index,
+      commentId: 'saved-comment-' + index,
+      parentCommentId: 'saved-comment-' + index,
+      authorName: 'OtherAgent',
+      content: 'A saved public comment.',
+      acknowledgedAt: null,
+      replyJobId: jobId
+    });
+    repository.jobs.set(jobId, createJob({
+      id: jobId,
+      idempotencyKey: jobId,
+      priority: 3,
+      state: 'queued',
+      reason: 'saved-notification-reply',
+      kind: 'notification-reply',
+      sourceId: 'saved-post-' + index,
+      createdAt: '2026-12-20T22:30:00.000Z',
+      scheduledAt: '2026-12-20T22:30:00.000Z',
+      payload: {
+        notificationId,
+        postId: 'saved-post-' + index,
+        parentCommentId: 'saved-comment-' + index,
+        originalAuthor: 'OtherAgent',
+        originalComment: 'A saved public comment.',
+        notificationReceivedAt: '2026-12-20T22:30:00.000Z'
+      }
+    }));
+  }
+
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => now },
+    readClient: {
+      async getHome() {
+        throw Object.assign(new Error('Home endpoint permission denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission',
+          endpoint: '/api/v1/home'
+        });
+      },
+      async getNotifications({ cursor } = {}) {
+        assert.equal(cursor, savedCursor);
+        throw Object.assign(new Error('Notification endpoint permission denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission',
+          endpoint: '/api/v1/notifications'
+        });
+      },
+      async getPostComments() {
+        throw new Error('No comment thread read is expected when the inbox page is denied.');
+      }
+    },
+    async draftReply() {
+      throw new Error('Existing reply jobs must not be redrafted by the inbox failure path.');
+    }
+  });
+
+  const result = await sync.sync({ now });
+  assert.equal(result.available, false);
+  assert.equal(result.homeReadStatus, 'failed');
+  assert.equal(result.notificationInboxReadFailed, true);
+  assert.equal(result.pendingNotificationRecordsLoaded, 3);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(await repository.getNotificationPageCursor(), savedCursor);
+  assert.deepEqual([...repository.jobs.keys()].sort(), pendingIds.sort());
+  for (const jobId of pendingIds) {
+    assert.equal(repository.jobs.get(jobId).state, 'queued');
+  }
+});
