@@ -423,7 +423,7 @@ export function safeErrorSourceCode(value) {
   const code = typeof value === 'string' ? value.trim()
     : Number.isSafeInteger(value) ? String(value) : null;
   if (!code) return null;
-  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || /^RST-[A-Z]+-\\d{3}$/u.test(code)
+  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || /^RST-[A-Z]+-\d{3}$/u.test(code)
     ? code : null;
 }
 
