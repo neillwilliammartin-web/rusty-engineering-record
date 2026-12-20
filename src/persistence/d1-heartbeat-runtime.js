@@ -535,7 +535,7 @@ export function createD1HeartbeatRuntime({
             heartbeatId: logicalHeartbeatId,
             at: notification.receivedAt ?? notificationSync.checkedAt ?? finishedAt,
             type: 'notification-seen',
-            description: 'Rusty saved a new notification from a comment on one of his posts.',
+            description: 'Rusty recorded a public comment notification from one of his posts.',
             details: {
               notificationId, category: notification.category ?? null,
               eventType: notification.eventType ?? null, actorName: notification.authorName ?? null,
