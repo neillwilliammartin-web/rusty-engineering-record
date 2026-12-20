@@ -1,4 +1,5 @@
 import { createScheduledHandler } from './scheduled-handler.js';
+import { createPostHogHeartbeatReporter, withPostHogHeartbeatReporting } from './posthog-telemetry.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ResourceLock } from '../application/operation-mode.js';
 
@@ -146,8 +147,10 @@ export function createWorker({
   logger = console,
   preflight = createRuntime === createReleaseRuntime ? readOperationModePreflight : null
 } = {}) {
+  const scheduled = createScheduledHandler({ createRuntime, logger, preflight });
+  const reportHeartbeat = createPostHogHeartbeatReporter();
   return Object.freeze({
-    scheduled: createScheduledHandler({ createRuntime, logger, preflight })
+    scheduled: withPostHogHeartbeatReporting(scheduled, reportHeartbeat)
   });
 }
 
