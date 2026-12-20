@@ -2302,7 +2302,7 @@ test('a thrown draft pipeline error is recorded safely and retried at the next n
   const result = await runAutonomousResearchCycle({
     now,
     workProfile: 'a',
-    settings: { interests: ['AI'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 },
+    settings: { interests: ['automation'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 },
     writing: {
       async draftComment() {
         throw Object.assign(new Error('private provider detail must not be stored'), { code: 'TEMP_PIPELINE' });
