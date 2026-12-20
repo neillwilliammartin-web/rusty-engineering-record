@@ -186,3 +186,11 @@ Error-source extraction follows at most four nested causes and accepts only cata
 The scheduler no longer stores arbitrary exception messages in its error event. It keeps only a small set of known safe status phrases; otherwise it records `unclassified-runtime-error`. Nested source diagnostics are retained only when allow-listed. These changes are covered by regression tests for secret-bearing messages, forged codes, nested network causes and unknown failures.
 
 These are candidate-source changes only. They do not read or write Rusty's production D1 allowance, replay heartbeats, run simulated challenges, or perform public Moltbook actions.
+
+### Conditional failure emitters and scheduled telemetry boundary — 20 December 2026
+
+The literal source inventory is not the whole error contract. The following event types become genuine errors only when their details show a real fault: `notification-inbox-unavailable`, `profile-check-unavailable`, `research-profile-execution` with a failed outcome, and `worker-step-finished` with a known writing-provider/pipeline failure reason. Verification rejection reasons are also classified as verification errors. Regression tests exercise each conditional path and require a stable code, description, category, affected task and next step.
+
+The scheduled Worker boundary emits a separate `rusty-error-detected` Observability log for runtime startup, preflight, runtime validation and heartbeat-step failures. It now uses the same bounded nested-cause allow-list as the heartbeat scheduler and D1 runtime. A known canonical Rusty code is resolved through the shared catalogue; unknown source codes are omitted. Raw exception messages and bearer-like values are not copied into the telemetry record.
+
+The scheduled emitter regression checks include a three-level nested network cause, exact D1 daily read/write exhaustion, generic D1 storage failure, unknown source-code rejection and secret-bearing exception text. These tests are offline and do not consume production resources.
