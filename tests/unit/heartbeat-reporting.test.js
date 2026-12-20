@@ -953,6 +953,41 @@ test('paused final heartbeat cannot receive PASS when held-event details are mis
   assert.ok(report.problems.some(problem => /Held work remains unfinished/u.test(problem)));
 });
 
+test('public action events with the same stable action ID are counted once', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-duplicate-public-action-events',
+    startedAt: '2026-12-20T10:00:00.000Z',
+    updatedAt: '2026-12-20T10:01:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'action-attempted', heartbeatId: 'hb-duplicate-public-action-events',
+        at: '2026-12-20T10:00:10.000Z', type: 'public-action-attempted',
+        description: 'A joined-discussion comment was submitted.',
+        details: { actionKind: 'thread-participation', actionId: 'joined-comment-42', attempted: true }
+      }),
+      createHeartbeatEvent({
+        id: 'action-visible', heartbeatId: 'hb-duplicate-public-action-events',
+        at: '2026-12-20T10:00:20.000Z', type: 'public-action-held',
+        description: 'The same comment is visible but verification is pending.',
+        details: {
+          actionKind: 'thread-participation', actionId: 'joined-comment-42',
+          attempted: true, publicReadbackVisible: true,
+          publicReadbackStatus: 'visible-unverified',
+          publicVerificationStatus: 'pending'
+        }
+      })
+    ]
+  });
+  assert.equal(report.counts.publicActionsAttempted, 1);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.commentActionsAttempted, 1);
+  assert.equal(report.counts.commentActionsVisible, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.heldPublicActions.length, 0);
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
+});
+
 test('duplicate held events for the same job count once and cannot receive PASS', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-duplicate-holds', startedAt: '2026-12-19T10:00:00.000Z',
