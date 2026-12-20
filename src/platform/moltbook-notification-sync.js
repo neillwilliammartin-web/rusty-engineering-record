@@ -898,8 +898,11 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const summary = {
-        // A budget deferral is not an inbox outage; saved work remains available.
-        available: !notificationInboxReadFailed,
+        // /home is Moltbook's documented check-in surface. If the detailed
+        // notifications route is denied but /home succeeds, keep public
+        // activity and saved reply work runnable while reporting partial
+        // inbox coverage and preserving the detailed-page cursor unchanged.
+        available: !notificationInboxReadFailed || homeReadStatus === 'available',
         checkedAt,
         unreadNotificationCount: publicInboxNotifications.length,
         noReplyNotificationsSeen: noReplyNotifications.length,
@@ -923,6 +926,8 @@ export function createMoltbookNotificationSynchronizer({
         notificationPageCursorHasMore: notificationPagesRemaining,
         notificationInboxReadFailed,
         notificationInboxReadDeferredForBudget,
+        homeActivityReadStatus: homeReadStatus,
+        homeActivityPostsAvailable: homeActivityRows.length,
         notificationInboxRecoveryRetries,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
