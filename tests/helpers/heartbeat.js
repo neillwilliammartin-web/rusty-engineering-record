@@ -42,9 +42,9 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 8_659, emergencyReserve: 1_341 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const ledger = createResourceLedger(limits, { clock });
   // The heartbeat now checks the durable shared 45-action budget before any
