@@ -8,6 +8,7 @@ const publicWorkflow = readFileSync(new URL('../.github/workflows/rusty-public-a
 test('live Cron analytics and public activity readback use independent, durable scheduled workflows', () => {
   assert.match(cronWorkflow, /- cron: '0,30 \* \* \* \*'/u);
   assert.match(cronWorkflow, /check-live-cron:/u);
+  assert.match(cronWorkflow, /vars\\.RUSTY_WATCHDOGS_ENABLED == 'true'/u);
   assert.match(cronWorkflow, /group: rusty-independent-cron-wake-watchdog-\$\{\{ github\.ref \}\}/u);
   assert.doesNotMatch(cronWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
   assert.doesNotMatch(cronWorkflow, /collect-public-activity:/u);
