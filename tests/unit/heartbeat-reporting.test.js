@@ -1527,7 +1527,7 @@ test('every catalogue source key has a stable code, plain-English description an
   const entries = Object.entries(ERROR_CODE_CATALOGUE);
   assert.ok(entries.length > 0);
   for (const [sourceCode, expected] of entries) {
-    assert.match(expected.errorCode, /^RST-[A-Z]+-\\d{3}$/u, sourceCode);
+    assert.match(expected.errorCode, /^RST-[A-Z]+-\d{3}$/u, sourceCode);
     assert.equal(typeof expected.errorDescription, 'string', sourceCode);
     assert.ok(expected.errorDescription.trim().length > 0, sourceCode);
     assert.equal(typeof expected.errorCategory, 'string', sourceCode);
