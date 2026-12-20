@@ -41,17 +41,25 @@ function normalizeDailyActivity(value, updatedAt) {
     if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
     const wholeUsed = Math.floor(used);
     const wholeLimit = Math.floor(limit);
-    const publiclyVerifiedValue = item.publiclyVerified;
+    const remainingValue = item.remaining;
+    const remaining = remainingValue !== undefined && remainingValue !== null &&
+      Number.isFinite(Number(remainingValue))
+      ? Math.max(0, Math.floor(Number(remainingValue))) : Math.max(0, wholeLimit - wholeUsed);
+    const visibleValue = item.publiclyVisible ?? item.publiclyVerified;
+    const publiclyVisible = visibleValue !== undefined && visibleValue !== null &&
+      Number.isFinite(Number(visibleValue)) ? Math.max(0, Math.floor(Number(visibleValue))) : null;
+    const unverifiedValue = item.unverified;
+    const unverified = unverifiedValue !== undefined && unverifiedValue !== null &&
+      Number.isFinite(Number(unverifiedValue)) ? Math.max(0, Math.floor(Number(unverifiedValue))) : 0;
     const heldOrInvisibleValue = item.heldOrInvisible;
-    const publiclyVerified = publiclyVerifiedValue !== undefined && publiclyVerifiedValue !== null &&
-      Number.isFinite(Number(publiclyVerifiedValue)) ? Math.max(0, Math.floor(Number(publiclyVerifiedValue))) : null;
     const heldOrInvisible = heldOrInvisibleValue !== undefined && heldOrInvisibleValue !== null &&
       Number.isFinite(Number(heldOrInvisibleValue)) ? Math.max(0, Math.floor(Number(heldOrInvisibleValue))) : 0;
     return {
       used: wholeUsed,
       limit: wholeLimit,
-      remaining: Math.max(0, wholeLimit - wholeUsed),
-      ...(publiclyVerified !== null ? { publiclyVerified } : {}),
+      remaining,
+      ...(publiclyVisible !== null ? { publiclyVisible } : {}),
+      unverified,
       heldOrInvisible
     };
   };
@@ -80,20 +88,20 @@ function summarizeDailyCommentCapacity(activity) {
   const verificationBuckets = activity.combinedCommentReplies?.remaining === 0
     ? ['combinedCommentReplies']
     : exhaustedBuckets.filter(key => key !== 'combinedCommentReplies');
-  const hasHeldOrInvisible = verificationBuckets.some(key =>
-    (activity[key]?.heldOrInvisible ?? 0) > 0 ||
-    (activity[key]?.publiclyVerified !== undefined && activity[key].publiclyVerified < activity[key].used)
-  );
-  const allPubliclyVerified = verificationBuckets.length > 0 && verificationBuckets.every(key =>
-    activity[key]?.publiclyVerified !== undefined && activity[key].publiclyVerified >= activity[key].used &&
+  const hasHeldOrInvisible = verificationBuckets.some(key => (activity[key]?.heldOrInvisible ?? 0) > 0);
+  const allPubliclyVisible = verificationBuckets.length > 0 && verificationBuckets.every(key =>
+    activity[key]?.publiclyVisible !== undefined &&
+    activity[key].publiclyVisible >= activity[key].used &&
+    (activity[key].unverified ?? 0) === 0 &&
     (activity[key].heldOrInvisible ?? 0) === 0
   );
-  const verifiedCount = verificationBuckets.every(key => activity[key]?.publiclyVerified !== undefined)
-    ? verificationBuckets.reduce((total, key) => total + activity[key].publiclyVerified, 0) : null;
+  const publiclyVisibleCount = verificationBuckets.every(key => activity[key]?.publiclyVisible !== undefined)
+    ? verificationBuckets.reduce((total, key) => total + activity[key].publiclyVisible, 0) : null;
+  const unverified = verificationBuckets.reduce((total, key) => total + (activity[key]?.unverified ?? 0), 0);
   const heldOrInvisible = verificationBuckets.reduce((total, key) => total + (activity[key]?.heldOrInvisible ?? 0), 0);
   return {
-    status: hasHeldOrInvisible ? 'FAIL' : allPubliclyVerified ? 'PASS' : 'NOT VERIFIED',
-    exhaustedBuckets, verificationBuckets, verifiedCount, heldOrInvisible,
+    status: hasHeldOrInvisible ? 'FAIL' : allPubliclyVisible ? 'PASS' : 'NOT VERIFIED',
+    exhaustedBuckets, verificationBuckets, publiclyVisibleCount, unverified, heldOrInvisible,
     note: 'A full daily allowance is normal capacity use, not a failure by itself. It only counts as a failure when the allowance was spent on held or publicly unverified actions.'
   };
 }
@@ -123,8 +131,12 @@ function dailyActivityLines(report) {
     lines.push(`The shared daily ceiling of ${activity.combinedCommentReplies.limit} comment/reply actions across ordinary comments, joined discussions and notification replies has been reached.`);
   }
   for (const [label, item] of entries) {
-    const suffix = item.remaining > 0 ? ` (${item.remaining} left)` : ' (daily limit reached)';
-    lines.push(`- ${label}: ${item.used}/${item.limit} used${suffix}.`);
+    if (item.publiclyVisible !== undefined || item.unverified > 0 || item.heldOrInvisible > 0) {
+      lines.push(`- ${label}: ${item.publiclyVisible ?? 'not confirmed'} publicly visible; ${item.unverified ?? 0} legacy/unattributed; ${item.heldOrInvisible ?? 0} pending/uncertain; ${item.remaining} remaining (${item.used}/${item.limit} settled).`);
+    } else {
+      const suffix = item.remaining > 0 ? ` (${item.remaining} left)` : ' (daily limit reached)';
+      lines.push(`- ${label}: ${item.used}/${item.limit} used${suffix}.`);
+    }
   }
   if (anyFull) {
     const resetAt = activity.resetAt ? validTime(activity.resetAt, 'daily activity reset time') : nextUtcMidnight(report.updatedAt);
