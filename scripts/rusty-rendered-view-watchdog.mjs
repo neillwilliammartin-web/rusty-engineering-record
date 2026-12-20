@@ -9,7 +9,7 @@ export const MAX_CAPTURE_CHARS = 60_000;
 const POSTS_CAPTURE = String.raw`(() => "__RUSTY_POSTS_VIEW__" + (document.body?.innerText ?? ""))()`;
 const COMMENTS_CLICK = String.raw`(() => {
   const candidates = Array.from(document.querySelectorAll('button,[role="tab"],a,[data-state]'));
-  const target = candidates.find((element) => /^Comments(?:\\s*\\(\\d+\\))?$/i.test((element.innerText || element.textContent || '').trim()));
+  const target = candidates.find((element) => /^Comments(?:\s*\\(\\d+\\))?$/i.test((element.innerText || element.textContent || '').trim()));
   if (!target) return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: false, reason: "Comments tab control not found" });
   target.click();
   return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: true, label: (target.innerText || target.textContent || '').trim() });
@@ -48,16 +48,16 @@ function captureAfterMarker(values, marker) {
 }
 
 function countLabel(text, label) {
-  const match = text.match(new RegExp(label + String.raw`\\s*\\(\\s*(\\d+)\\s*\\)`, 'i'));
+  const match = text.match(new RegExp(label + String.raw`\s*\\(\s*(\\d+)\s*\\)`, 'i'));
   return match ? Number(match[1]) : null;
 }
 
 function summarizeView(text) {
-  const lines = text.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   return {
     characterCount: text.length,
     sha256: createHash('sha256').update(text).digest('hex'),
-    verifiedLabelCount: (text.match(/\\bVerified\\b/g) ?? []).length,
+    verifiedLabelCount: (text.match(/\bVerified\b/g) ?? []).length,
     visibleLines: lines.slice(0, 160)
   };
 }
@@ -133,7 +133,7 @@ export async function runRenderedViewWatchdog({
 
 export function writeObservation(observation, outputPath = 'state/rendered-view.json') {
   mkdirSync('state', { recursive: true });
-  writeFileSync(outputPath, JSON.stringify(observation, null, 2) + '\\n', { mode: 0o600 });
+  writeFileSync(outputPath, JSON.stringify(observation, null, 2) + '\n', { mode: 0o600 });
   return outputPath;
 }
 
@@ -154,11 +154,11 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
       '- Evidence: ' + path,
       '',
       'This is rendered-page evidence only; heartbeat attribution requires separate timestamp reconciliation.'
-    ].join('\\n');
-    if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n', { flag: 'a' });
-    process.stdout.write(summary + '\\n');
+    ].join('\n');
+    if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n', { flag: 'a' });
+    process.stdout.write(summary + '\n');
   } catch (error) {
-    process.stderr.write(String(error?.message ?? error) + '\\n');
+    process.stderr.write(String(error?.message ?? error) + '\n');
     process.exitCode = 1;
   }
 }
