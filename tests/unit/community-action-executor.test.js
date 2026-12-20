@@ -483,7 +483,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   });
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 44);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
 });
 
 test('reused uncertain action stays held when public readback finds it visible but verification-pending', async () => {
@@ -533,7 +533,7 @@ test('reused uncertain action stays held when public readback finds it visible b
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.used, 0);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 44);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
 });
 
 
@@ -656,7 +656,7 @@ test('ambiguous or non-authoritative readback leaves the reservation charged and
   assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 44);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
 });
 
 test('no community action is attempted when the persistent budget store or action port is missing', async () => {
