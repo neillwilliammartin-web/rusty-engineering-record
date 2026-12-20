@@ -664,6 +664,55 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractionsOmitted, 0);
 });
 
+test('Social Pulse telemetry retains the newest five interactions and reports older omissions', async () => {
+  const logs = [];
+  const interactions = Array.from({ length: 7 }, (_, index) => ({
+    eventId: 'hb-recent:notification-seen:event-' + (index + 1),
+    heartbeatId: 'hb-recent',
+    observedAt: new Date(Date.UTC(2026, 11, 20, 9, 15, index + 1)).toISOString(),
+    notificationId: 'notification-' + (index + 1),
+    type: 'comment',
+    actorId: 'actor-' + (index + 1),
+    authorName: 'Agent ' + (index + 1),
+    receivedAt: new Date(Date.UTC(2026, 11, 20, 9, 14, index + 1)).toISOString(),
+    content: 'Interaction ' + (index + 1)
+  }));
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          status: 'completed',
+          heartbeatStatus: 'completed',
+          heartbeatReport: {
+            socialPulse: {
+              status: 'checked',
+              events: interactions,
+              repeatActorsThisHeartbeat: [],
+              repeatDisplayNamesUnverified: [],
+              newFollowers: [],
+              pendingCount: 0,
+              unclassifiedNotificationsHeld: 0,
+              unclassifiedNotificationTypes: []
+            }
+          }
+        };
+      }
+    }),
+    logger: { info(event) { logs.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+
+  await handler(tick(), {});
+  const batch = logs.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  const socialPulse = batch.stepSummaries[0].socialPulse;
+  assert.deepEqual(socialPulse.recentInteractions.map(item => item.notificationId),
+    ['notification-3', 'notification-4', 'notification-5', 'notification-6', 'notification-7']);
+  assert.equal(socialPulse.recentInteractionsOmitted, 2);
+});
+
 test('a completed-with-holds heartbeat is marked finished without being called a PASS', async () => {
   const logs = [];
   const handler = createScheduledHandler({
