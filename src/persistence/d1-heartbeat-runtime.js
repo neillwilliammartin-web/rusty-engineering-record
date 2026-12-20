@@ -463,6 +463,9 @@ export function createD1HeartbeatRuntime({
         const eventId = `${logicalHeartbeatId}:notification-inbox:${wakeSlot ?? 'unknown'}:${runId}`;
         const existingEvents = typeof repository.listHeartbeatEvents === 'function'
           ? await repository.listHeartbeatEvents(logicalHeartbeatId, 500) : [];
+        const notificationDetailsById = new Map((notificationSync.notificationDetails ?? [])
+          .filter(item => typeof item?.id === 'string')
+          .map(item => [item.id, item]));
         const notificationEvents = [];
         // One durable inbox summary per scheduled wake, even if Cloudflare
         // re-delivers the same wake or a continuation step repeats the read.
@@ -475,6 +478,7 @@ export function createD1HeartbeatRuntime({
             description: `Rusty checked Moltbook notifications and saw ${notificationSync.notificationsSeen ?? 0} item(s).`,
             details: {
               wakeSlot: wakeSlot ?? null,
+              available: notificationSync.available === true,
               unreadCount: notificationSync.unreadNotificationCount ?? null,
               notificationPagesRead: Number(notificationSync.notificationPagesRead ?? 0),
               notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
@@ -519,13 +523,26 @@ export function createD1HeartbeatRuntime({
         for (const notificationId of notificationSync.notificationIds ?? []) {
           const id = `${logicalHeartbeatId}:notification-seen:${notificationId}`;
           if (existingEvents.some(event => event.id === id)) continue;
+          const detail = notificationDetailsById.get(notificationId) ?? {};
           notificationEvents.push({
             id,
             heartbeatId: logicalHeartbeatId,
             at: notificationSync.checkedAt ?? finishedAt,
             type: 'notification-seen',
-            description: 'Rusty saved a new notification from a comment on one of his posts.',
-            details: { notificationId, wakeSlot: wakeSlot ?? null, workerRunId: runId }
+            description: 'Rusty saved a new public notification from a comment on one of his posts.',
+            details: {
+              notificationId,
+              wakeSlot: wakeSlot ?? null,
+              workerRunId: runId,
+              ...(typeof detail.category === 'string' ? { category: detail.category } : {}),
+              ...(typeof detail.eventType === 'string' ? { eventType: detail.eventType } : {}),
+              ...(typeof detail.authorName === 'string' ? { authorName: detail.authorName } : {}),
+              ...(typeof detail.receivedAt === 'string' ? { receivedAt: detail.receivedAt } : {}),
+              ...(typeof detail.postId === 'string' ? { postId: detail.postId } : {}),
+              ...(typeof detail.commentId === 'string' ? { commentId: detail.commentId } : {}),
+              ...(typeof detail.parentCommentId === 'string' ? { parentCommentId: detail.parentCommentId } : {}),
+              ...(typeof detail.content === 'string' ? { content: detail.content } : {})
+            }
           });
         }
         for (const retired of notificationSync.retiredNotificationDetails ?? []) {
@@ -541,6 +558,11 @@ export function createD1HeartbeatRuntime({
               notificationId: retired.id,
               category: retired.category ?? 'no-reply-needed',
               eventType: retired.eventType ?? null,
+              ...(typeof retired.authorName === 'string' ? { authorName: retired.authorName } : {}),
+              ...(typeof retired.receivedAt === 'string' ? { receivedAt: retired.receivedAt } : {}),
+              ...(typeof retired.postId === 'string' ? { postId: retired.postId } : {}),
+              ...(typeof retired.commentId === 'string' ? { commentId: retired.commentId } : {}),
+              ...(typeof retired.content === 'string' ? { content: retired.content } : {}),
               reason: retired.reason ?? 'No reply was needed.',
               wakeSlot: wakeSlot ?? null,
               workerRunId: runId
@@ -678,6 +700,8 @@ export function createD1HeartbeatRuntime({
           details: {
             workerRunId: runId, wakeSlot: input.wakeSlot ?? null, actionId: result.job.id, jobId: result.job.id,
             actionKind: result.job.kind,
+            ...(result.job.kind === 'notification-reply' && typeof result.job.payload?.notificationId === 'string'
+              ? { notificationId: result.job.payload.notificationId } : {}),
             attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
             visible: result.publicReadbackEvidence?.visible === true,
             resolution: result.resolution?.state ?? 'unknown',
