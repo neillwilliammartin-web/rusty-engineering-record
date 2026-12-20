@@ -3,7 +3,7 @@ name: Rusty public activity watchdog
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, rusty-production-release-20261211]
     paths:
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - ".github/workflows/rusty-cron-watchdog.yml"
