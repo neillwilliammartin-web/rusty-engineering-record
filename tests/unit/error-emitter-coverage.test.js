@@ -101,6 +101,47 @@ test('every literal genuine-error event emitter is inventoried and classified', 
   }
 });
 
+test('every registered unconditional error event type has a complete stable classification', () => {
+  assert.deepEqual([...GENUINE_ERROR_EVENT_TYPES].sort(), [
+    'error-detected',
+    'research-profile-execution-failed',
+    'research-profile-failed',
+    'worker-step-failed'
+  ]);
+  for (const [index, type] of GENUINE_ERROR_EVENT_TYPES.entries()) {
+    const classified = classifyErrorDetails(type, {
+      error: true,
+      reason: 'unexpected-runtime-failure',
+      affectedTask: 'registered emitter coverage'
+    });
+    assert.match(classified.errorCode, /^RST-[A-Z]+-\\d{3}$/u, type);
+    assert.ok(classified.errorDescription?.trim(), type);
+    assert.ok(classified.errorCategory?.trim(), type);
+    assert.ok(classified.affectedTask?.trim(), type);
+    assert.ok(classified.nextStep?.trim(), type);
+    assert.equal(classified.affectedTask, 'registered emitter coverage');
+  }
+});
+
+test('every registered conditional error event type has a positive and normal-outcome guard', () => {
+  const failingDetails = {
+    'notification-inbox-unavailable': { errorCode: 'CONNECTION_FAILED' },
+    'profile-check-unavailable': { errorCode: 'CONNECTION_FAILED' },
+    'research-profile-execution': { status: 'failed', completed: false },
+    'worker-step-finished': { reason: 'ai-post-ai-provider-error' }
+  };
+  for (const type of CONDITIONAL_ERROR_EVENT_TYPES) {
+    const failure = classifyErrorDetails(type, failingDetails[type]);
+    assert.match(failure.errorCode, /^RST-[A-Z]+-\\d{3}$/u, type);
+    assert.ok(failure.errorDescription?.trim(), type);
+    assert.ok(failure.errorCategory?.trim(), type);
+    assert.ok(failure.affectedTask?.trim(), type);
+    assert.ok(failure.nextStep?.trim(), type);
+    const normal = classifyErrorDetails(type, {});
+    assert.equal(normal.errorCode, undefined, type);
+  }
+});
+
 test('conditional failure emitters also produce complete, stable classifications', () => {
   const cases = [
     ['notification-inbox-unavailable', { error: true, errorCode: 'CONNECTION_FAILED' }, 'RST-NET-001'],
