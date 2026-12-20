@@ -513,6 +513,9 @@ export function createD1HeartbeatRuntime({
               unclassifiedNotificationsHeld: notificationSync.unclassifiedNotificationsHeld ?? 0,
               unclassifiedNotificationDetails: Array.isArray(notificationSync.unclassifiedNotificationDetails)
                 ? notificationSync.unclassifiedNotificationDetails : [],
+              pendingNotificationDetails: Array.isArray(notificationSync.pendingNotificationDetails)
+                ? notificationSync.pendingNotificationDetails : [],
+              pendingNotificationDetailsOmitted: notificationSync.pendingNotificationDetailsOmitted ?? 0,
               pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
               warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
             }
