@@ -3314,3 +3314,45 @@ test('a denied detailed inbox keeps public /home activity available and preserve
   assert.equal(result.notificationPageCursorAdvanced, false);
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
+
+
+test('a denied public home fallback records its own safe error without moving the inbox cursor', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('keep-this-cursor');
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T21:45:00.000Z' },
+    draftReply: async () => null,
+    readClient: {
+      async getNotifications() {
+        throw Object.assign(new Error('Detailed inbox permission denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission',
+          endpoint: '/api/v1/notifications', platformError: 'forbidden',
+          platformHint: 'The notification route is unavailable.'
+        });
+      },
+      async getHome() {
+        throw Object.assign(new Error('Public home route denied'), {
+          code: 'FORBIDDEN', status: 403, failureCategory: 'forbidden',
+          endpoint: '/api/v1/home', platformError: 'forbidden',
+          platformHint: 'The public home route is unavailable.'
+        });
+      },
+      async getPostComments() { throw new Error('No post comments should be read.'); }
+    }
+  });
+  const result = await sync.sync();
+  assert.equal(result.available, false);
+  assert.equal(result.notificationInboxReadFailed, true);
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.errorEndpoint, '/api/v1/notifications');
+  assert.equal(result.homeActivityReadStatus, 'failed');
+  assert.equal(result.homeActivityReadErrorCode, 'FORBIDDEN');
+  assert.equal(result.homeActivityReadErrorStatus, 403);
+  assert.equal(result.homeActivityFailureCategory, 'forbidden');
+  assert.equal(result.homeActivityErrorEndpoint, '/api/v1/home');
+  assert.equal(result.homeActivityPlatformError, 'forbidden');
+  assert.equal(await repository.getNotificationPageCursor(), 'keep-this-cursor');
+  assert.equal(result.notificationPageCursorAdvanced, false);
+});
