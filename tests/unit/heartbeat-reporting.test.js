@@ -1773,7 +1773,7 @@ test('a full daily comment allowance passes only when every counted action is pu
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
         used: 55, limit: 55, remaining: 0,
-        publiclyVerified: 55, heldOrInvisible: 0
+        publiclyVisible: 55, heldOrInvisible: 0
       }
     })
   });
@@ -1794,7 +1794,7 @@ test('a full daily comment allowance fails when any counted action is held or no
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
         used: 55, limit: 55, remaining: 0,
-        publiclyVerified: 54, heldOrInvisible: 1
+        publiclyVisible: 54, heldOrInvisible: 1
       }
     })
   });
@@ -1823,7 +1823,7 @@ test('an unrelated held public action still fails even when the daily comment al
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
         used: 55, limit: 55, remaining: 0,
-        publiclyVerified: 55, heldOrInvisible: 0
+        publiclyVisible: 55, heldOrInvisible: 0
       }
     })
   });
