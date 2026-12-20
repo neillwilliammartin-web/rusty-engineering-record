@@ -15,7 +15,7 @@ export const MAX_QUERY_ROWS_READ = 100_000;
 export const MAX_QUERY_BYTES_READ = 10_000_000;
 export const MAX_HISTORY_HEARTBEATS = 2_000;
 export const HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
-export const API_MAX_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1_000;
+export const MAX_QUERY_WINDOW_MS = DEFAULT_INTERVAL_MS + QUERY_OVERLAP_MS;
 export const INGESTION_LAG_MS = 90 * 1_000;
 export const QUERY_OVERLAP_MS = 2 * 60 * 1_000;
 export const DEFAULT_INTERVAL_MS = 30 * 60 * 1_000;
@@ -227,12 +227,15 @@ export async function runObservabilitySocialPulseWatchdog({
   let historyGapSince = parseIso(previousState?.historyGapSince);
   const missingCheckpoint = historyStatus !== 'restored' || previousLastQueried === null;
   if (missingCheckpoint && historyGapSince === null) historyGapSince = nowMs;
-  const requestedFrom = !historyGap
+  const historyGapActive = historyGapSince !== null;
+  const requestedFrom = !historyGapActive
     ? previousLastQueried - QUERY_OVERLAP_MS
     : toMs - DEFAULT_INTERVAL_MS;
-  const apiMinimum = toMs - API_MAX_LOOKBACK_MS;
-  const fromMs = Math.max(requestedFrom, apiMinimum);
-  let historyLimitReached = requestedFrom < apiMinimum;
+  // Keep every API request within one heartbeat interval plus its small overlap.
+  // A missed checkpoint is reported as a gap; it never triggers a seven-day scan.
+  const maximumWindowFrom = toMs - MAX_QUERY_WINDOW_MS;
+  const fromMs = Math.max(requestedFrom, maximumWindowFrom);
+  let historyLimitReached = requestedFrom < maximumWindowFrom;
   const from = iso(fromMs), to = iso(toMs);
 
   let rows = [];
