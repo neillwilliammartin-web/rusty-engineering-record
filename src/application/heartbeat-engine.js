@@ -2288,17 +2288,19 @@ export async function runHeartbeat(input, ports) {
       ];
       const temporarilyHeld = decision.status === 'temporarily-held' || parentTemporarilyHeld;
       const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted' || parentExhausted;
-      const nextAttemptAt = temporarilyHeld
-        ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
-        : exhausted ? nextMidnight(now) : null;
-      if (bucket === 'notificationReplies' &&
-          (decision.status === 'temporarily-held' || decision.status === 'exhausted') && nextAttemptAt) {
+      const notificationBucketExhausted = bucket === 'notificationReplies' &&
+        (decision.status === 'exhausted' ||
+          (Number.isFinite(Number(decision.remaining)) && Number(decision.remaining) === 0) ||
+          (Number.isFinite(Number(decision.committed)) &&
+            Number(decision.committed) >= COMMENT_POLICY.NOTIFICATION_PER_DAY));
+      const nextAttemptAt = notificationBucketExhausted ? nextMidnight(now)
+        : temporarilyHeld ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
+          : exhausted ? nextMidnight(now) : null;
+      if (notificationBucketExhausted && nextAttemptAt) {
         input.heartbeatState.notificationReplyDailyLimitHold = {
-          status: decision.status,
+          status: 'exhausted',
           resetAt: nextAttemptAt,
-          reason: decision.status === 'exhausted' ? 'notification-reply-daily-limit'
-            : (parentTemporarilyHeld ? sharedCommentReplyBudget?.parentReason ?? 'temporarily-held'
-              : decision.reason ?? 'temporarily-held'),
+          reason: 'notification-reply-daily-limit',
           limitingBuckets: ['notificationReplies'],
           snapshot: decision,
           sharedBudget: null,
@@ -2308,9 +2310,12 @@ export async function runHeartbeat(input, ports) {
       const nextState = temporarilyHeld || exhausted ? 'deferred' : 'held';
       const base = job.state === 'deferred' && nextState === 'deferred'
         ? transitionJob(job, 'queued') : job;
+      const actionReason = parentTemporarilyHeld
+        ? sharedCommentReplyBudget?.parentReason ?? 'shared-comment-reply-temporarily-held'
+        : notificationBucketExhausted ? 'notification-reply-daily-limit'
+          : parentExhausted ? 'shared-comment-reply-daily-limit' : `resource-${reserved.reason}`;
       const updated = transitionJob(base, nextState, {
-        reason: bucket === 'notificationReplies' && decision.status === 'exhausted'
-          ? 'notification-reply-daily-limit' : `resource-${reserved.reason}`,
+        reason: actionReason,
         nextAttemptAt
       });
       const resourceBudgetDiagnostics = {
@@ -2319,8 +2324,7 @@ export async function runHeartbeat(input, ports) {
         actionKind: job.kind,
         reservationBucket: bucket,
         parentBucket,
-        reservationReason: bucket === 'notificationReplies' && decision.status === 'exhausted'
-          ? 'notification-reply-daily-limit' : reserved.reason ?? 'unknown',
+        reservationReason: actionReason,
         limitingBuckets,
         attributionStatus: limitingBuckets.length ? 'identified' : 'unconfirmed',
         actionBudget: decision,
