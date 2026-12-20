@@ -810,7 +810,8 @@ test('public feed permission denials are recorded and never retried through anot
     async getPublicPosts() { publicCalls += 1; return { posts: [] }; },
     async search() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
-    async getAgentProfile(name) { return { agent: { id: name, name } }; }
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
   const candidates = await sources.listDiscussions({
@@ -836,7 +837,8 @@ test('public feed permission denials are recorded and never retried through anot
     async getPublicPosts() { restrictedPublicCalls += 1; return { posts: [] }; },
     async search() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
-    async getAgentProfile(name) { return { agent: { id: name, name } }; }
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
   };
   const restrictedSources = createMoltbookResearchSources({ client: restrictedClient, interests: ['coffee'] });
   const restrictedCandidates = await restrictedSources.listDiscussions({
