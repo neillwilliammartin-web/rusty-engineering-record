@@ -805,6 +805,7 @@ export function createMoltbookNotificationSynchronizer({
               postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
               commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
               authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+            authorId: item?.actor?.id ?? item?.agent?.id ?? item?.author?.id ?? item?.author_id ?? null,
               content: null
             });
           }
@@ -826,6 +827,7 @@ export function createMoltbookNotificationSynchronizer({
             category,
             eventType: normalizedNotificationType(item),
             authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+            authorId: item?.actor?.id ?? item?.agent?.id ?? item?.author?.id ?? item?.author_id ?? null,
             receivedAt: iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
             postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
             commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
@@ -966,7 +968,9 @@ export function createMoltbookNotificationSynchronizer({
           category: item.category ?? null,
           eventType: item.eventType ?? null,
           authorName: item.authorName ?? null,
-          content: typeof item.content === 'string' ? item.content : null,
+          authorId: item.authorId ?? null,
+          content: typeof item.content === 'string' ? item.content.slice(0, 1500) : null,
+          contentTruncated: typeof item.content === 'string' && item.content.length > 1500,
           receivedAt: item.receivedAt ?? null,
           postId: item.postId ?? null,
           commentId: item.commentId ?? null,
@@ -980,10 +984,14 @@ export function createMoltbookNotificationSynchronizer({
           id: stableNotificationEventId(item) ?? null,
           eventType: normalizedNotificationType(item),
           authorName: authorName(item) ?? item?.actor?.name ?? item?.agent?.name ?? null,
+            authorId: item?.actor?.id ?? item?.agent?.id ?? item?.author?.id ?? item?.author_id ?? null,
           receivedAt: iso(item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt),
           postId: item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null,
           commentId: item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null,
-          content: typeof item?.content === 'string' ? item.content : typeof item?.text === 'string' ? item.text : null
+          content: typeof item?.content === 'string'
+            ? item.content.slice(0, 1500) : typeof item?.text === 'string' ? item.text.slice(0, 1500) : null,
+          contentTruncated: typeof item?.content === 'string' ? item.content.length > 1500
+            : typeof item?.text === 'string' && item.text.length > 1500
         })),
         notificationCategoryCounts: {},
         replyJobsCreated: 0,
@@ -1561,6 +1569,7 @@ export function createMoltbookNotificationSynchronizer({
               commentId: id,
               parentCommentId,
               authorName: author,
+              authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
               content: content.trim(),
               category,
               eventType
@@ -1573,6 +1582,7 @@ export function createMoltbookNotificationSynchronizer({
             category,
             eventType,
             authorName: author,
+            authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
             receivedAt,
             postId: currentPostId,
             commentId: id,
