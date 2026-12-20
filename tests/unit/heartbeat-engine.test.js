@@ -3956,6 +3956,25 @@ test('parent comment-reply temporary hold is attributed from the existing shared
   const retryAt = '2026-12-19T20:30:00.000Z';
   const h = createHarness({ now });
   setTemporaryBudgetHold(h.ledger, 'commentReplyAttempts', retryAt, 'parent-storage-contention');
+  h.ports.storage.getBudgetSnapshot = async bucket => bucket === 'commentReplyAttempts'
+    ? {
+      status: 'temporarily-held', reason: 'parent-storage-contention', retryAt,
+      used: 0, pending: 0, uncertain: 0, committed: 0,
+      dailyLimit: 55, workingLimit: 55, remaining: 55
+    }
+    : {
+      status: 'available', used: 0, pending: 0, uncertain: 0, committed: 0,
+      dailyLimit: 15, workingLimit: 15, remaining: 15
+    };
+  h.ports.storage.getCommunityActionBudgetSnapshot = async () => ({
+    status: 'available', available: true,
+    buckets: {
+      ordinary_comment: {
+        used: 0, pending: 0, uncertain: 0, committed: 0,
+        dailyLimit: 45, workingLimit: 45, remaining: 45
+      }
+    }
+  });
 
   const notification = job('notification-under-parent-temporary-hold', 'notification-reply', 3, now);
   const result = await engine.runHeartbeat({
