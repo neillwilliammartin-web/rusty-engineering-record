@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   buildMigration0009OfflineSnapshot,
@@ -99,6 +101,19 @@ test('offline restore SQL round-trips all migration 0009 changed fields and pres
     'SELECT record_id, payload_json FROM rusty_runtime_records ORDER BY record_id'
   ).all(), payloadsBefore);
   db.close();
+});
+
+test('offline snapshot refuses file-backed SQLite databases', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'rusty-migration-0009-'));
+  const db = new DatabaseSync(join(directory, 'file-backed.sqlite'));
+  try {
+    assert.throws(() => buildMigration0009OfflineSnapshot(db, {
+      fixtureId: 'offline-fixture:file-backed', exportedAt: '2026-12-20T00:00:00.000Z'
+    }), /every attached SQLite database must be in-memory/);
+  } finally {
+    db.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('offline snapshot and restore reject non-fixture or duplicate-key inputs', () => {
