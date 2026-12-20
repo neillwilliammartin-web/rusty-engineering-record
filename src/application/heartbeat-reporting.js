@@ -888,9 +888,11 @@ export function formatHeartbeatReport(report) {
   const socialEvents = Array.isArray(socialPulse.events) ? socialPulse.events : [];
   if (socialEvents.length) {
     for (const item of socialEvents) {
-      const sender = item.authorName ? '@' + item.authorName : 'account not identified by the source';
+      const sender = item.authorName
+        ? '@' + item.authorName + (item.actorId ? ' [account ID ' + item.actorId + ']' : ' [stable account ID not supplied]')
+        : item.actorId ? 'account ID ' + item.actorId : 'account not identified by the source';
       lines.push(`- ${item.receivedAt ?? item.at}: ${item.type} from ${sender}.`);
-      lines.push(`  Message: ${item.content ?? 'The source did not supply message text.'}`);
+      lines.push(`  Message: ${item.content ?? 'The source did not supply message text.'}${item.contentTruncated ? ' [message truncated]' : ''}`);
       if (item.postId || item.commentId) {
         lines.push(`  Public thread: post ${item.postId ?? 'not supplied'}; comment ${item.commentId ?? 'not supplied'}.`);
       }
@@ -903,10 +905,26 @@ export function formatHeartbeatReport(report) {
   }
   for (const item of socialPulse.unavailable ?? []) lines.push(`- Not available: ${item}`);
   if (socialPulse.repeatActorsThisHeartbeat?.length) {
-    lines.push('- Repeat interactions in this heartbeat: ' + socialPulse.repeatActorsThisHeartbeat
-      .map(item => `@${item.actorName} (${item.interactions})`).join(', ') + '.');
+    lines.push('- Repeat interactions from the same verified account in this heartbeat: ' + socialPulse.repeatActorsThisHeartbeat
+      .map(item => `@${item.actorName} [account ID ${item.actorId}] (${item.interactions})`).join(', ') + '.');
   } else {
-    lines.push('- Repeat interactions in this heartbeat: none verified.');
+    lines.push('- Repeat interactions from the same verified account in this heartbeat: none verified.');
+  }
+  if (socialPulse.repeatDisplayNamesUnverified?.length) {
+    lines.push('- Repeated display names without a stable account ID (not treated as the same person): ' +
+      socialPulse.repeatDisplayNamesUnverified.map(item => `@${item.actorName} (${item.interactions})`).join(', ') + '.');
+  }
+  if (socialPulse.newFollowers?.length) {
+    lines.push('- Follow notifications: ' + socialPulse.newFollowers.map(item =>
+      (item.actorName ? '@' + item.actorName : 'account name not supplied') +
+      (item.identityVerified ? ' [account ID ' + item.actorId + ']' : ' [account ID not supplied]')
+    ).join(', ') + '.');
+  }
+  if (socialPulse.pendingCount > 0) {
+    lines.push(`- Saved pending notifications: ${socialPulse.pendingCount}. Older saved message text is not expanded in this report yet.`);
+  }
+  if (socialPulse.unclassifiedNotificationsHeld > 0) {
+    lines.push(`- Unclassified notifications held: ${socialPulse.unclassifiedNotificationsHeld}; raw types: ${socialPulse.unclassifiedNotificationTypes.join(', ') || 'not supplied'}. No meaning was guessed.`);
   }
   if (socialPulse.relationshipNote) lines.push(`- Relationship history: ${socialPulse.relationshipNote}`);
   lines.push('', 'STILL WAITING');
