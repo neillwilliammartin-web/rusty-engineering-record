@@ -1,6 +1,6 @@
 # Rusty migration 0009 — separate release and rollback review
 
-Status: **CONDITIONALLY AUTHORISED BY OWNER — RELEASE GATES NOT YET SATISFIED — NOT APPLIED**
+Status: **APPLIED ON 20 DECEMBER 2026 — INDEPENDENT POST-APPLICATION READBACK PASSED — WORKER RELEASE REMAINS SEPARATE**
 
 Candidate: `migrations/0009_error_classification_public_readback_fix.sql`
 Candidate Git blob SHA-1 (exact committed file identity): `2fd54607d18432303b0560c77a30ec5664e9481b`.
@@ -87,16 +87,16 @@ The reviewed SQL and the preflight queries must be tested against an offline cop
 
 ## 5. Execution boundary
 
-There is currently no dedicated, reviewed 0009 production migration workflow in the repository. The existing production Worker release workflow deliberately rejects migration changes other than the exact historical 0006 file and separately asserts that it does not apply D1 migrations.
+There is no dedicated 0009 workflow in the repository. Migration 0009 was applied through a separate manually gated Cloudflare D1 REST API batch process on 20 December 2026; it was not part of the Worker release workflow. The existing production Worker release workflow deliberately rejects migration changes other than the exact historical 0006 file and separately asserts that it does not apply D1 migrations.
 
 Therefore:
 - Do not merge PR #913 to try to apply 0009.
 - Do not deploy the Worker as a way to apply 0009.
 - Do not add `wrangler d1 migrations apply` to the Worker deployment workflow.
-- Do not execute a hand-built SQL command or use a dashboard query editor until the owner has approved the exact method and the procedure has been reviewed.
+- The approved manual execution route used Cloudflare's D1 REST API batch endpoint, a fixed target database UUID, the exact migration SHA-256, a verified off-production snapshot, owner-confirmed Free-tier headroom, and preflight ledger/scope checks. It did not use the dashboard query editor or the Worker deployment workflow.
 - Any future migration runner must be a separate, manually gated workflow/process with a fixed target, exact commit/checksum verification, free-tier preflight, backup verification, explicit approval, and post-run evidence. It must not run on ordinary pushes or PR events.
 
-The exact execution mechanism remains an unresolved review item, not an implied authorisation.
+The manual route was exercised against the isolated D1 test database before production use. A deliberately failed batch, following a successful first statement, was independently read back and shown to have rolled back the first write. The production migration and ledger insert then ran together in one D1 REST batch transaction.
 
 ## 6. Post-application independent verification
 
@@ -138,9 +138,25 @@ Social Pulse actor-level relationship history remains **NOT AVAILABLE in live pr
 
 **HOLD — conditionally authorised, but not yet executable.** The owner has authorised migration 0009 once all mandatory gates are satisfied. At present, the private recoverable pre-change snapshot and separately reviewed execution mechanism are still unresolved, so no production operation may proceed.
 
-This document is a review plan only. It does not execute SQL, create a workflow, access production D1, or change Cloudflare resources. The owner's conditional authorisation is recorded above; it does not waive any gate. Migration 0009 remains unapplied; Worker deployment remains a separate gate.
+This document records the review and execution evidence. Migration 0009 is applied and recorded exactly once in production D1. The Worker deployment remains a separate gate and was not triggered or performed by this migration.
 
 
 ## Backup destination restriction
 
 The repository was verified public on 20 December 2026. Do not store a production D1 snapshot, restore payload, or sensitive derived checksum in this repository or its GitHub Actions artifacts. Those are not approved private backup storage. Before any migration, identify and approve a genuinely private, access-controlled off-production backup destination. If no such destination is available within the £0 constraint, stop; do not substitute a public CI artifact.
+
+
+## 10. Production application record — 20 December 2026
+
+- Target: the existing production D1 database named `rusty-balls-v1-live`. The target UUID was fixed and independently checked before execution; it is intentionally not repeated in this public runbook.
+- Exact source commit: `8b4e73bd57b1b46356034e221e11f0e208deb418`.
+- Exact migration SQL SHA-256: `070334af1703c676a956a58bb91017ff4378dea78cf27243983318a03e735a98`.
+- Pre-change backup: 263/263 classification rows, deduplicated by the composite primary key, plus 263 SHA-256 fingerprints of the corresponding original heartbeat payloads. The backup, manifest and sensitive snapshot checksum are held in the separate private Neon Free-plan backup branch; no row data or snapshot checksum is stored in this public repository.
+- Snapshot readback and SHA-256 recomputation passed. The current production rows and payload fingerprints were rechecked against the snapshot immediately before application.
+- Restore rehearsal: the exact 0009 SQL ran against an isolated D1 fixture populated with the backed-up records. All 263 rows restored to their exact original classification values; all 263 original heartbeat payload fingerprints matched; the isolated fixture was cleaned up.
+- Transaction test: the D1 REST batch endpoint was tested with a forced second-statement failure. The first statement was rolled back and independent readback confirmed zero remaining probe rows.
+- Production application: six exact migration UPDATE statements plus the `d1_migrations` ledger insert were executed in one D1 REST batch transaction. Per-statement changed-row counts were `37, 1, 0, 7, 1, 263, 1`. The first six values correspond to the five correction groups and broad source-metadata sanitisation; the final value is the single ledger insertion.
+- Independent post-application readback confirmed all four migrations 0006–0009 are recorded exactly once; all 263 classification rows reconcile to the expected corrected values; 104 rows had at least one of the five corrected fields changed; all 72 identity-mismatch cases remain in the `configuration` category; 37 qualifying profile failures are now `public-readback`; source metadata satisfies the strict allow-lists; and all 263 original heartbeat payload fingerprints remain unchanged.
+- No Worker deployment, migration replay, heartbeat replay, Moltbook action, production KV operation, or unrelated production change was performed.
+
+**Do not rerun migration 0009.** Its source and execution evidence remain available for review; the private snapshot remains the tested restore source. Any later corrective data change must be separately reviewed and numbered forward.
