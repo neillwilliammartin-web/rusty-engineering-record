@@ -516,16 +516,26 @@ export function createD1HeartbeatRuntime({
             }
           });
         }
+        const notificationDetailsById = new Map(
+          (notificationSync.notificationDetails ?? []).map(item => [item.id, item])
+        );
         for (const notificationId of notificationSync.notificationIds ?? []) {
           const id = `${logicalHeartbeatId}:notification-seen:${notificationId}`;
           if (existingEvents.some(event => event.id === id)) continue;
+          const notification = notificationDetailsById.get(notificationId) ?? {};
           notificationEvents.push({
             id,
             heartbeatId: logicalHeartbeatId,
-            at: notificationSync.checkedAt ?? finishedAt,
+            at: notification.receivedAt ?? notificationSync.checkedAt ?? finishedAt,
             type: 'notification-seen',
             description: 'Rusty saved a new notification from a comment on one of his posts.',
-            details: { notificationId, wakeSlot: wakeSlot ?? null, workerRunId: runId }
+            details: {
+              notificationId, category: notification.category ?? null,
+              eventType: notification.eventType ?? null, actorName: notification.authorName ?? null,
+              content: notification.content ?? null, postId: notification.postId ?? null,
+              commentId: notification.commentId ?? null, parentCommentId: notification.parentCommentId ?? null,
+              receivedAt: notification.receivedAt ?? null, wakeSlot: wakeSlot ?? null, workerRunId: runId
+            }
           });
         }
         for (const retired of notificationSync.retiredNotificationDetails ?? []) {
@@ -541,6 +551,8 @@ export function createD1HeartbeatRuntime({
               notificationId: retired.id,
               category: retired.category ?? 'no-reply-needed',
               eventType: retired.eventType ?? null,
+              actorName: retired.authorName ?? null,
+              receivedAt: retired.receivedAt ?? null,
               reason: retired.reason ?? 'No reply was needed.',
               wakeSlot: wakeSlot ?? null,
               workerRunId: runId
