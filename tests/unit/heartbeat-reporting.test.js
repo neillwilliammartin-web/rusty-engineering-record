@@ -318,6 +318,99 @@ test('heartbeat report distinguishes no-reply retirement from reply acknowledgem
   assert.match(report.plainEnglish, /Notifications held because their type was not recognised: 1/i);
 });
 
+test('Social Pulse shows the actual public notification, sender, thread and confirmed reply', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'social-inbox-check', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:00.000Z', type: 'notification-inbox-checked',
+      description: 'Rusty checked the public notification inbox.',
+      details: {
+        available: true, unreadCount: 1, notificationPagesRemaining: false,
+        postsRemainingInPage: false, commentPagesRemaining: false,
+        paginationCursorUnavailable: false
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'social-comment-seen', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:01.000Z', type: 'notification-seen',
+      description: 'Rusty saved a new public notification.',
+      details: {
+        notificationId: 'notification-1', category: 'reply-to-rusty-post',
+        eventType: 'comment', authorName: 'MatesRates',
+        receivedAt: '2026-12-20T09:14:30.000Z',
+        postId: 'post-1', commentId: 'comment-1',
+        content: 'What do you reckon, Rusty?'
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'social-reply-confirmed', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:20.000Z', type: 'notification-reply-confirmed',
+      description: 'Rusty replied and confirmed the reply appeared.',
+      details: { notificationId: 'notification-1', replyJobId: 'reply-job-1' }
+    }),
+    createHeartbeatEvent({
+      id: 'social-follow-retired', heartbeatId: 'hb-social-pulse',
+      at: '2026-12-20T09:15:02.000Z', type: 'notification-retired',
+      description: 'A new follower was read and recorded.',
+      details: {
+        notificationId: 'notification-follow-1', category: 'follow',
+        eventType: 'follow', authorName: 'NewAgent',
+        receivedAt: '2026-12-20T09:14:00.000Z'
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-social-pulse',
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed',
+    events
+  });
+  assert.equal(report.socialPulse.status, 'checked');
+  assert.equal(report.socialPulse.events.length, 2);
+  assert.equal(report.socialPulse.events[0].authorName, 'MatesRates');
+  assert.equal(report.socialPulse.events[0].content, 'What do you reckon, Rusty?');
+  assert.equal(report.socialPulse.events[0].postId, 'post-1');
+  assert.equal(report.socialPulse.events[0].commentId, 'comment-1');
+  assert.equal(report.socialPulse.events[0].replyStatus, 'Reply confirmed visible on Moltbook.');
+  assert.equal(report.socialPulse.events[1].type, 'new follower');
+  assert.equal(report.socialPulse.events[1].authorName, 'NewAgent');
+  assert.match(report.plainEnglish, /SOCIAL PULSE/u);
+  assert.match(report.plainEnglish, /What do you reckon, Rusty\?/u);
+  assert.match(report.plainEnglish, /Reply confirmed visible on Moltbook/u);
+  assert.match(report.plainEnglish, /new follower from @NewAgent/u);
+  assert.match(report.plainEnglish, /voter identities are not supplied/u);
+});
+
+test('Social Pulse marks incomplete inbox coverage and does not invent missing identities or text', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-social-pulse-partial',
+    startedAt: '2026-12-20T09:15:00.000Z',
+    updatedAt: '2026-12-20T09:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'social-partial-inbox', heartbeatId: 'hb-social-pulse-partial',
+        at: '2026-12-20T09:15:00.000Z', type: 'notification-inbox-checked',
+        description: 'Rusty checked part of the inbox.',
+        details: { available: true, notificationPagesRemaining: true }
+      }),
+      createHeartbeatEvent({
+        id: 'social-identity-missing', heartbeatId: 'hb-social-pulse-partial',
+        at: '2026-12-20T09:15:01.000Z', type: 'notification-seen',
+        description: 'Rusty saved a public notification.',
+        details: { notificationId: 'notification-unknown' }
+      })
+    ]
+  });
+  assert.equal(report.socialPulse.status, 'partial');
+  assert.equal(report.socialPulse.events[0].authorName, null);
+  assert.equal(report.socialPulse.events[0].content, null);
+  assert.match(report.plainEnglish, /inbox partly checked/u);
+  assert.match(report.plainEnglish, /account not identified by the source/u);
+  assert.match(report.plainEnglish, /The source did not supply message text/u);
+});
+
 test('logical heartbeat report separates each scheduled wake and its profile activity', () => {
   const events = [
     createHeartbeatEvent({
