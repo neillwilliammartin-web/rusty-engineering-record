@@ -7,13 +7,16 @@ test('shared writing feedback carries editorial lessons into later writing promp
   const rules = buildWritingQualityFeedbackRules([
     { diagnosticReasons: ['editorial-wit-and-edge-below-minimum'] },
     { diagnosticReasons: ['editorial-score-below-threshold'] },
-    { diagnosticReasons: ['editorial-specificity-below-minimum'] }
+    { diagnosticReasons: ['editorial-specificity-below-minimum'] },
+    { diagnosticReasons: ['editorial-question-alignment-below-minimum'] }
   ]);
-  assert.equal(rules.length, 3);
+  assert.equal(rules.length, 4);
   assert.match(rules[0], /scorer-recognised edge cue/u);
   assert.match(rules[0], /“so” consequence alone does not count/u);
   assert.match(rules[1], /7\/10 acceptance floor/u);
   assert.match(rules[2], /concrete detail/u);
+  assert.match(rules[3], /direct follow-up to a concrete point/u);
+  assert.match(rules[3], /generic engagement question/u);
 });
 
 test('shared writing feedback carries specific post lessons into later prompts', () => {
