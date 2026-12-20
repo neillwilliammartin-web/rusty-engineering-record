@@ -591,6 +591,10 @@ export function buildHeartbeatReport({
             : ['pending', 'queued', 'running', 'ready'].includes(jobState) ? 'reply-job-pending'
               : 'no-public-reply-confirmed-in-this-heartbeat')
             : 'no-public-reply-confirmed-in-this-heartbeat';
+    const rawContent = typeof details.content === 'string' ? cleanLine(details.content) : null;
+    const safeContent = rawContent
+      ?.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/giu, 'Bearer [redacted]')
+      .replace(/\bmoltbook_[A-Za-z0-9._-]{16,}/giu, '[redacted-token]') ?? null;
     const item = {
       at: event.at,
       notificationId,
@@ -599,8 +603,8 @@ export function buildHeartbeatReport({
       eventType: details.eventType ?? null,
       actorName,
       actorId,
-      content: typeof details.content === 'string' ? cleanLine(details.content)?.slice(0, 1000) ?? null : null,
-      contentTruncated: details.contentTruncated === true,
+      content: safeContent?.slice(0, 1000) ?? null,
+      contentTruncated: details.contentTruncated === true || (safeContent?.length ?? 0) > 1000,
       postId: details.postId ?? null,
       commentId: details.commentId ?? null,
       parentCommentId: details.parentCommentId ?? null,
