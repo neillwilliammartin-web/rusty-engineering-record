@@ -37,7 +37,7 @@ jobs:
         run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
 
   collect-public-activity:
-    if: ${{ github.event_name == 'schedule' && github.event.schedule == '20,50 * * * *' }}
+    if: ${{ github.event_name == 'schedule' && github.event.schedule == '20,50 * * * *' && vars.RUSTY_WATCHDOGS_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
