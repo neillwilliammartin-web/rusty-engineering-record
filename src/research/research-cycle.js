@@ -1119,6 +1119,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             committed: sharedBudget.committed,
             sharedLedgerCommitted: sharedBudget.sharedCommitted,
             joinedDiscussionCommitted: sharedBudget.joinedCommitted,
+            sharedLedgerUsed: sharedBudget.sharedUsed,
+            sharedLedgerPending: sharedBudget.sharedPending,
+            sharedLedgerUncertain: sharedBudget.sharedUncertain,
+            joinedDiscussionUsed: sharedBudget.joinedUsed,
+            joinedDiscussionPending: sharedBudget.joinedPending,
+            joinedDiscussionUncertain: sharedBudget.joinedUncertain,
             dailyLimit: sharedBudget.limit,
             remaining: sharedBudget.remaining
           };
