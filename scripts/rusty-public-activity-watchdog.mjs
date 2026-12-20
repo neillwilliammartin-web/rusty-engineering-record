@@ -24,6 +24,8 @@ export const WATCHDOG_ERRORS = Object.freeze({
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_ITEMS_PER_TYPE = 100;
 const MAX_HISTORY_ITEMS = 500;
+const MAX_PARTICIPANT_INTERACTIONS = 1000;
+const PARTICIPANT_RETENTION_DAYS = 30;
 const first = (...values) => values.find(value => value !== undefined && value !== null && value !== '');
 const iso = value => {
   if (!value) return null;
@@ -39,7 +41,8 @@ function normalizeItem(item, type, observedAt) {
   return {
     id: id == null ? null : String(id), type,
     url: first(item?.url, item?.permalink, item?.public_url) ?? null,
-    author: first(author?.name, author?.handle, item?.author_name, item?.author) ?? null,
+    author: first(author?.name, author?.handle, author?.username, item?.author_name, item?.author) ?? null,
+    authorId: first(author?.id, author?._id, author?.agent_id, author?.user_id, item?.author_id, item?.agent_id, item?.user_id) == null ? null : String(first(author?.id, author?._id, author?.agent_id, author?.user_id, item?.author_id, item?.agent_id, item?.user_id)).slice(0, 128),
     createdAt: iso(first(item?.created_at, item?.createdAt, item?.published_at)),
     observedAt, content: content == null ? null : String(content), title: item?.title ?? null,
     verificationStatus: first(item?.verification_status, item?.verificationStatus,
@@ -210,6 +213,85 @@ function rowsFromThread(payload) {
   return Array.isArray(rows) ? rows : null;
 }
 
+function extractThreadParticipant(row, postId, observedAt) {
+  const author = row?.author ?? row?.user ?? row?.agent ?? {};
+  const rawActorId = first(author?.id, author?._id, author?.agent_id, author?.user_id,
+    row?.author_id, row?.agent_id, row?.user_id);
+  const rawCommentId = first(row?.id, row?._id, row?.comment_id);
+  if (rawCommentId == null) return null;
+  const actorName = first(author?.name, author?.handle, author?.username, row?.author_name);
+  const actorId = rawActorId == null ? null : String(rawActorId).trim().slice(0, 128);
+  const cleanName = actorName == null ? null : String(actorName).replace(/[\\u0000-\\u001f\\u007f]/gu, '').trim().slice(0, 80) || null;
+  if (cleanName?.toLowerCase() === AGENT_NAME) return null;
+  return {
+    commentId: String(rawCommentId).slice(0, 128),
+    postId: String(postId).slice(0, 128),
+    actorId: actorId || null,
+    actorName: cleanName,
+    identityStatus: actorId ? 'stable_id' : cleanName ? 'name_only_not_linked' : 'identity_not_exposed',
+    createdAt: iso(first(row?.created_at, row?.createdAt, row?.published_at)),
+    observedAt,
+    parentId: first(row?.parent_id, row?.parentId, row?.reply_to_id) == null ? null :
+      String(first(row?.parent_id, row?.parentId, row?.reply_to_id)).slice(0, 128),
+    relationshipEvidence: 'same_public_thread_participation_only'
+  };
+}
+
+export function mergeParticipantHistory(current, previousState = {}, observedAt) {
+  const byComment = new Map();
+  const cutoff = Date.parse(observedAt) - PARTICIPANT_RETENTION_DAYS * 86_400_000;
+  for (const item of [...(previousState.participantInteractions ?? []), ...(current ?? [])]) {
+    if (!item?.commentId || !item?.postId) continue;
+    const eventTime = Date.parse(item.createdAt ?? item.observedAt ?? '');
+    if (Number.isFinite(eventTime) && eventTime < cutoff) continue;
+    const old = byComment.get(String(item.commentId));
+    byComment.set(String(item.commentId), {
+      ...old, ...item,
+      firstObservedAt: old?.firstObservedAt ?? item.observedAt ?? observedAt,
+      lastObservedAt: item.observedAt ?? observedAt
+    });
+  }
+  return [...byComment.values()]
+    .sort((a, b) => String(b.createdAt ?? b.lastObservedAt).localeCompare(String(a.createdAt ?? a.lastObservedAt)))
+    .slice(0, MAX_PARTICIPANT_INTERACTIONS);
+}
+
+export function summarizeParticipantHistory(interactions = []) {
+  const actors = new Map();
+  for (const item of interactions) {
+    if (item?.identityStatus !== 'stable_id' || !item.actorId) continue;
+    const current = actors.get(item.actorId) ?? {
+      actorId: item.actorId, names: new Set(), commentCount: 0, postIds: new Set(),
+      firstInteractionAt: item.createdAt ?? item.observedAt, lastInteractionAt: item.createdAt ?? item.observedAt
+    };
+    if (item.actorName) current.names.add(item.actorName);
+    current.commentCount += 1;
+    current.postIds.add(item.postId);
+    const at = item.createdAt ?? item.observedAt;
+    if (at && (!current.firstInteractionAt || at < current.firstInteractionAt)) current.firstInteractionAt = at;
+    if (at && (!current.lastInteractionAt || at > current.lastInteractionAt)) current.lastInteractionAt = at;
+    actors.set(item.actorId, current);
+  }
+  const rows = [...actors.values()].map(actor => ({
+    actorId: actor.actorId,
+    displayName: [...actor.names].sort().at(-1) ?? null,
+    observedNames: [...actor.names].sort(),
+    commentCount: actor.commentCount,
+    threadCount: actor.postIds.size,
+    firstInteractionAt: actor.firstInteractionAt,
+    lastInteractionAt: actor.lastInteractionAt
+  })).sort((a, b) => b.commentCount - a.commentCount || a.actorId.localeCompare(b.actorId));
+  return {
+    stableActorCount: rows.length,
+    repeatContributors: rows.filter(actor => actor.commentCount > 1).length,
+    interactionsWithStableIds: interactions.filter(item => item?.identityStatus === 'stable_id').length,
+    nameOnlyInteractions: interactions.filter(item => item?.identityStatus === 'name_only_not_linked').length,
+    identityNotExposed: interactions.filter(item => item?.identityStatus === 'identity_not_exposed').length,
+    actors: rows.slice(0, 20),
+    actorsOmitted: Math.max(0, rows.length - 20)
+  };
+}
+
 async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt, previousState = {} }) {
   // Persist the last attempted readback per thread so the bounded per-run cap
   // rotates through the whole public comment window instead of checking the
@@ -241,7 +323,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
     return lastA.localeCompare(lastB) || String(newestByPost.get(b)).localeCompare(String(newestByPost.get(a)));
   });
   const selected = postIds.slice(0, MAX_THREAD_READBACKS_PER_RUN);
-  const threadReadbacks = [], errors = [];
+  const threadReadbacks = [], errors = [], participantInteractions = [];
   let rateLimited = false;
   for (const postId of selected) {
     for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
@@ -283,6 +365,10 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         continue;
       }
       const matchedIds = [];
+      for (const row of rows) {
+        const participant = extractThreadParticipant(row, postId, observedAt);
+        if (participant) participantInteractions.push(participant);
+      }
       for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) {
         const found = rows.find(row => String(first(row?.id, row?._id, row?.comment_id) ?? '') === item.id);
         item.threadReadbackAt = observedAt;
@@ -308,7 +394,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
       if (missing.length) errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
         detail: missing.length + ' comment(s) were in the public agent-comments list but not in the current public thread window for post ' + postId + '. Their status remains unknown.' });
       threadReadbacks.push({ postId, url, status: 'checked', httpStatus: response.status, responseMs: Date.now() - started,
-        checkedAt: observedAt, matchedCommentIds: matchedIds });
+        checkedAt: observedAt, rowsReturned: rows.length, matchedCommentIds: matchedIds });
     } catch (error) {
       const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
@@ -338,7 +424,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         detail: 'The public API did not expose an explicit verification badge for comment ' + item.id + '; its status remains unknown.' });
     }
   }
-  return { comments: enriched, threadReadbacks, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
+  return { comments: enriched, threadReadbacks, participantInteractions, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
 }
 
 export async function enrichPostsFromPublicDetails(posts, { fetchImpl, timeoutMs, observedAt, previousState = {} }) {
@@ -638,7 +724,7 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     postResult = await enrichPostsFromPublicDetails(profileExtracted.posts, { fetchImpl, timeoutMs, observedAt, previousState });
     errors.push(...postResult.errors);
   }
-  let threadResult = { comments: commentItems, threadReadbacks: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
+  let threadResult = { comments: commentItems, threadReadbacks: [], participantInteractions: [], errors: [], postIdsRequested: 0, postIdsSkipped: 0, rateLimited: false };
   if (!commentsRateLimited && !postResult.rateLimited && commentsEndpointStatus === 'available') {
     threadResult = await enrichCommentsFromPublicThreads(commentItems, { fetchImpl, timeoutMs, observedAt, previousState });
     errors.push(...threadResult.errors);
@@ -666,6 +752,8 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     }
   };
   const merged = mergeHistory([...extracted.posts, ...extracted.comments], previousState, observedAt);
+  const participantInteractions = mergeParticipantHistory(threadResult.participantInteractions, previousState, observedAt);
+  const participantSummary = summarizeParticipantHistory(participantInteractions);
   const posts = merged.items.filter(item => item.type === 'post'), comments = merged.items.filter(item => item.type === 'comment');
   const timeline = [...extracted.posts, ...extracted.comments].filter(item => item.createdAt).map(item => ({
     ...item, candidateHeartbeatSlot: candidateHeartbeatSlot(item.createdAt),
@@ -735,6 +823,18 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     commentsEndpoint: { ...endpointEvidence(commentsResponse, commentsStartedMs, COMMENTS_ENDPOINT), responseMs: commentsResponseMs, recordsReceived: extracted.comments.length },
     commentsEndpointStatus,
     threadReadbacks: threadResult.threadReadbacks,
+    participantSummary,
+    participantCoverage: {
+      status: threadResult.threadReadbacks.some(item => item.status === 'checked') ? 'partial_public_thread_window' : 'unavailable',
+      threadsChecked: threadResult.threadReadbacks.filter(item => item.status === 'checked').length,
+      threadsSkipped: threadResult.postIdsSkipped,
+      interactionsRetained: participantInteractions.length,
+      retentionDays: PARTICIPANT_RETENTION_DAYS,
+      perThreadLimit: 100,
+      possibleTruncation: threadResult.threadReadbacks.filter(item => item.status === 'checked').length > 0
+        ? threadResult.threadReadbacks.some(item => item.rowsReturned >= 100) : false,
+      identityRule: 'Repeat contributors are grouped only by stable public actor ID; names alone are not identity.'
+    },
     postReadbacks: postResult.postReadbacks,
     verificationSummary,
     postVerificationSummary,
@@ -754,8 +854,9 @@ export async function runPublicWatchdog({ fetchImpl = globalThis.fetch, now = ne
     },
     errors,
     nextState: {
-      version: 2, checkedAt, profile: extracted.profile,
-      items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS)
+      version: 3, checkedAt, profile: extracted.profile,
+      items: merged.items.sort((a, b) => String(b.lastSeenAt ?? b.createdAt ?? '').localeCompare(String(a.lastSeenAt ?? a.createdAt ?? ''))).slice(0, MAX_HISTORY_ITEMS),
+      participantInteractions
     }
   };
 }
