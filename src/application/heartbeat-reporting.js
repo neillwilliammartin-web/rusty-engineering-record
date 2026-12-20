@@ -266,6 +266,13 @@ export const GENUINE_ERROR_EVENT_TYPES = Object.freeze([
   'research-profile-execution-failed'
 ]);
 
+export const CONDITIONAL_ERROR_EVENT_TYPES = Object.freeze([
+  'notification-inbox-unavailable',
+  'profile-check-unavailable',
+  'research-profile-execution',
+  'worker-step-finished'
+]);
+
 function isGenuineErrorEvent(type, details) {
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
       details.challengeAnswerRejected === true) return true;
