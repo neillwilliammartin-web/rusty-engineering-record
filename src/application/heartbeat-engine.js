@@ -1,4 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
+import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
@@ -1268,23 +1269,95 @@ export async function runHeartbeat(input, ports) {
     const snapshot = hold.snapshot;
     const holdStatus = hold.status ?? snapshot?.status;
     if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
-    const limitingBuckets = Array.isArray(hold.limitingBuckets)
+
+    // A saved hold can survive a policy change until UTC midnight. Reconcile
+    // its persisted counters against today's limits before reporting or
+    // enforcing it; otherwise yesterday's 45-action ceiling can be displayed
+    // as active after the approved 55-action policy is already in production.
+    const originalLimitingBuckets = Array.isArray(hold.limitingBuckets)
       ? hold.limitingBuckets
       : holdStatus === 'exhausted' ? ['notificationReplies'] : [];
+    const notificationCommitted = Number(snapshot.committed);
+    const hasNotificationCount = Number.isFinite(notificationCommitted) && notificationCommitted >= 0;
+    const notificationTemporarilyHeld = snapshot.status === 'temporarily-held' &&
+      originalLimitingBuckets.includes('notificationReplies');
+    const notificationExhausted = hasNotificationCount
+      ? notificationCommitted >= COMMENT_POLICY.NOTIFICATION_PER_DAY
+      : snapshot.status === 'exhausted';
+    const refreshedSnapshot = {
+      ...snapshot,
+      status: notificationTemporarilyHeld ? 'temporarily-held'
+        : notificationExhausted ? 'exhausted' : hasNotificationCount ? 'available' : snapshot.status,
+      dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
+      workingLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY,
+      ...(hasNotificationCount ? {
+        remaining: Math.max(0, COMMENT_POLICY.NOTIFICATION_PER_DAY - notificationCommitted)
+      } : {})
+    };
+
+    const previousSharedBudget = hold.sharedBudget;
+    const sharedCommitted = Number(previousSharedBudget?.committed);
+    const hasSharedCount = Number.isFinite(sharedCommitted) && sharedCommitted >= 0;
+    const sharedTemporarilyHeld = previousSharedBudget?.parentStatus === 'temporarily-held' ||
+      previousSharedBudget?.status === 'temporarily-held';
+    const sharedExhausted = hasSharedCount
+      ? sharedCommitted >= COMMENT_POLICY.PER_DAY
+      : previousSharedBudget?.status === 'exhausted';
+    const refreshedSharedBudget = previousSharedBudget ? {
+      ...previousSharedBudget,
+      status: sharedTemporarilyHeld ? 'temporarily-held'
+        : sharedExhausted ? 'exhausted' : hasSharedCount ? 'available' : previousSharedBudget.status,
+      parentStatus: sharedTemporarilyHeld ? 'temporarily-held'
+        : sharedExhausted ? 'exhausted' : hasSharedCount ? 'available' : previousSharedBudget.parentStatus,
+      parentReason: sharedTemporarilyHeld || sharedExhausted ? previousSharedBudget.parentReason ?? null : null,
+      parentRetryAt: sharedTemporarilyHeld ? previousSharedBudget.parentRetryAt ?? null : null,
+      dailyLimit: COMMENT_POLICY.PER_DAY,
+      workingLimit: COMMENT_POLICY.PER_DAY,
+      ...(hasSharedCount ? {
+        remaining: Math.max(0, COMMENT_POLICY.PER_DAY - sharedCommitted)
+      } : {})
+    } : null;
+
+    const limitingBuckets = originalLimitingBuckets.filter(bucket => {
+      if (bucket === 'notificationReplies') {
+        return notificationTemporarilyHeld || notificationExhausted || !hasNotificationCount;
+      }
+      if (bucket === 'commentReplyAttempts') {
+        return sharedTemporarilyHeld || sharedExhausted || !hasSharedCount;
+      }
+      return true;
+    });
+    const unresolvedTemporaryHold = holdStatus === 'temporarily-held' &&
+      originalLimitingBuckets.length === 0;
+    if (limitingBuckets.length === 0 && !unresolvedTemporaryHold) {
+      delete input.heartbeatState.notificationReplyDailyLimitHold;
+      return;
+    }
+
+    const refreshedStatus = notificationTemporarilyHeld || sharedTemporarilyHeld || unresolvedTemporaryHold
+      ? 'temporarily-held' : 'exhausted';
+    const refreshedHold = {
+      ...hold,
+      status: refreshedStatus,
+      snapshot: refreshedSnapshot,
+      sharedBudget: refreshedSharedBudget,
+      limitingBuckets
+    };
+    input.heartbeatState.notificationReplyDailyLimitHold = refreshedHold;
     input.notificationReplyBudgetHold = true;
     input.notificationReplyBudgetHoldUntil = resetAt;
-    input.notificationReplyBudgetSnapshot = snapshot;
+    input.notificationReplyBudgetSnapshot = refreshedSnapshot;
     input.resourceBudgetDiagnostics = {
       scope: 'rusty-internal-daily-action-budget',
       resourceClass: 'application-policy',
       actionKind: 'notification-reply',
       reservationBucket: 'notificationReplies',
       parentBucket: 'commentReplyAttempts',
-      reservationReason: hold.reason ?? holdStatus,
+      reservationReason: hold.reason ?? refreshedStatus,
       limitingBuckets,
       attributionStatus: limitingBuckets.length > 0 ? 'identified' : 'unconfirmed',
-      actionBudget: snapshot,
-      sharedBudget: hold.sharedBudget ?? null,
+      actionBudget: refreshedSnapshot,
+      sharedBudget: refreshedSharedBudget,
       resetAt
     };
   };
@@ -2205,7 +2278,7 @@ export async function runHeartbeat(input, ports) {
       ? await ports.storage.reserveUsage(bucket, 1, job.id, now)
       : reserveUsage(ports.ledger, bucket, 1, job.id, now);
     if (!reserved.ok) {
-      // The combined 45/day pre-check already read the shared ledger and
+      // The combined shared-limit pre-check already read the shared ledger and
       // joined-discussion reservations. Reuse that evidence here rather than
       // spending another production D1 read for diagnostics.
       const decision = bucket === 'notificationReplies' && input.notificationReplyBudgetSnapshot
