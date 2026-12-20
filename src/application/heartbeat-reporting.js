@@ -587,6 +587,7 @@ export function buildHeartbeatReport({
       return {
         at: event.at, notificationId: details.notificationId ?? null,
         kind: event.type === 'notification-retired' ? details.category ?? 'no-reply' : 'comment',
+        category: details.category ?? null,
         eventType: details.eventType ?? null, actorName,
         content: typeof details.content === 'string' ? cleanLine(details.content)?.slice(0, 280) ?? null : null,
         postId: details.postId ?? null, commentId: details.commentId ?? null,
@@ -800,7 +801,7 @@ export function formatHeartbeatReport(report) {
   if (socialInteractions.length) {
     for (const item of socialInteractions) {
       const who = item.actorName ?? 'An account we could not identify';
-      const what = item.kind === 'follow' ? 'followed Rusty' : item.kind === 'reaction' ? 'reacted to Rusty' : 'commented on Rusty’s post';
+      const what = item.kind === 'follow' ? 'followed Rusty' : item.kind === 'reaction' ? 'reacted to Rusty' : item.category === 'reply-to-rusty-comment' ? 'replied to Rusty’s comment' : item.category === 'reply-in-rusty-post-thread' ? 'replied in a thread on Rusty’s post' : 'commented on Rusty’s post';
       lines.push(`- ${who} ${what} (${item.receivedAt ?? item.at}).`);
       if (item.content) lines.push(`  “${item.content}”`);
       if (item.postId) lines.push(`  Related post: ${item.postId}`);
