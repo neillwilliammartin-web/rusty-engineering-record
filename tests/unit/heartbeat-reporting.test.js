@@ -1352,3 +1352,24 @@ test('latest heartbeat report returns null when no saved report exists', async (
   });
   assert.equal(result, null);
 });
+
+
+test('runtime source error codes are classified without exposing arbitrary exception text', () => {
+  const known = createHeartbeatEvent({
+    id: 'runtime-known-code', heartbeatId: 'hb-runtime-error',
+    at: '2026-12-20T11:00:00.000Z', type: 'error-detected',
+    description: 'Rusty could not finish this step.',
+    details: { error: true, errorName: 'TypeError', sourceErrorCode: 'CONNECTION_FAILED' }
+  });
+  assert.equal(known.details.errorCode, 'RST-NET-001');
+  assert.equal(known.details.sourceErrorCode, 'CONNECTION_FAILED');
+  const unknown = createHeartbeatEvent({
+    id: 'runtime-unknown-code', heartbeatId: 'hb-runtime-error',
+    at: '2026-12-20T11:01:00.000Z', type: 'error-detected',
+    description: 'Rusty could not finish this step.',
+    details: { error: true, errorName: 'TypeError', sourceErrorCode: 'UNRECOGNISED_PROVIDER_CODE' }
+  });
+  assert.equal(unknown.details.errorCode, 'RST-UNK-001');
+  assert.equal(unknown.details.sourceErrorCode, 'UNRECOGNISED_PROVIDER_CODE');
+  assert.doesNotMatch(known.description, /token|secret|password|raw provider response/i);
+});
