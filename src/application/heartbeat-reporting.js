@@ -748,7 +748,7 @@ export function buildHeartbeatReport({
     commentActionsUnconfirmed: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
     commentActionsNotVisible: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
     commentActionsNotVerified: countUniqueActions(normalizedEvents, (event) =>
-      isCommentAction(event) && publicVisible(event) && !verificationConfirmed(event)),
+      isCommentAction(event) && attempted(event) && !verificationConfirmed(event)),
     verificationChallengeFailures: countUniqueActions(normalizedEvents, (event) =>
       event.details?.verificationRequired === true &&
       ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
@@ -1071,7 +1071,8 @@ export function buildHeartbeatReport({
       requiresPublicVerification(event) && !verificationConfirmed(event))
     .map(event => ({
       at: event.at,
-      description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
+      description: cleanLine(event.description) ??
+        'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
