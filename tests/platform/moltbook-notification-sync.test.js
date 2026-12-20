@@ -2561,7 +2561,10 @@ test('notification HTTP failures retain typed status, endpoint, platform error a
     async draftReply() { throw new Error('must not draft when inbox is unavailable'); }
   });
   const result = await sync.sync();
-  assert.equal(result.available, false);
+  assert.equal(result.available, true,
+    'a successful public /home check-in keeps saved public activity available despite the detailed inbox denial');
+  assert.equal(result.notificationInboxReadFailed, true);
+  assert.equal(result.homeActivityReadStatus, 'available');
   assert.equal(result.errorCode, 'FORBIDDEN');
   assert.equal(result.errorStatus, 403);
   assert.equal(result.failureCategory, 'forbidden');
@@ -3133,6 +3136,9 @@ test('one remaining notification request is reserved for /home before deferring 
       async getNotifications() {
         calls.push('inbox');
         throw new Error('the exhausted lane must not send the detailed inbox request');
+      },
+      async getPostComments() {
+        throw new Error('the exhausted lane must not read post comments');
       }
     },
     async draftReply() { throw new Error('no draft expected'); }
@@ -3344,7 +3350,7 @@ test('a denied detailed inbox keeps public /home activity available and preserve
   assert.equal(homeReads, 1);
   assert.equal(result.available, true, 'the documented public home route is a usable fallback');
   assert.equal(result.notificationInboxReadFailed, true, 'the detailed inbox failure remains visible');
-  assert.equal(result.notificationInboxReadErrorCode, 'FORBIDDEN');
+  assert.equal(result.errorCode, 'FORBIDDEN');
   assert.equal(result.errorStatus, 403);
   assert.equal(result.errorEndpoint, '/api/v1/notifications');
   assert.equal(result.homeActivityReadStatus, 'available');
