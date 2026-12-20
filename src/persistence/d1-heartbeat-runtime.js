@@ -436,19 +436,24 @@ export function createD1HeartbeatRuntime({
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const failedAt = clock.now();
+        const sourceErrorCode = typeof error?.code === 'string' &&
+          /^[A-Z][A-Z0-9_]{1,79}$/u.test(error.code) ? error.code : null;
         const failureEvent = {
           id: `${runId}:error`,
           heartbeatId: logicalHeartbeatId,
           at: failedAt,
           type: 'error-detected',
-          description: `Rusty could not finish this step: ${error?.message ?? 'unknown error'}`,
-          details: { workerRunId: runId, error: true, errorName: error?.name ?? 'Error' }
+          description: 'Rusty could not finish this step. The structured error details are recorded below.',
+          details: {
+            workerRunId: runId, error: true, errorName: error?.name ?? 'Error',
+            ...(sourceErrorCode ? { sourceErrorCode } : {})
+          }
         };
         await saveHeartbeatProgress(repository, {
           heartbeatId: logicalHeartbeatId, startedAt, at: failedAt,
           status: 'failed', scheduledSlot, event: failureEvent,
           pendingWork: describePending(dueJobs(await repository.listOpenJobs(maxJobs), failedAt)),
-          problems: [error?.message ?? 'Unknown heartbeat error'],
+          problems: ['Rusty could not finish this step. Check the structured error details for its known cause.'],
           resourceUsage: await resourceSnapshot(failedAt)
         });
         throw error;
