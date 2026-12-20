@@ -1489,6 +1489,38 @@ test('runtime uses the curated feed list when feed settings are not overridden',
 });
 
 
+test('unexpected heartbeat failures persist safe classified evidence without raw exception text', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-07T14:15:00.000Z');
+  const platform = createFakePlatform();
+  const secretMessage = 'Bearer moltbook_private_token_123456';
+  const failure = new Error(secretMessage);
+  failure.cause = Object.assign(new Error('socket reset with internal details'), { code: 'ECONNRESET' });
+  platform.checkPublicProfile = async () => new Proxy({}, {
+    get(target, property) {
+      if (property === 'available') throw failure;
+      return Reflect.get(target, property);
+    }
+  });
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
+  await assert.rejects(runtime.run({
+    runId: 'error-redaction-run',
+    logicalHeartbeatId: 'hb-error-redaction',
+    leaseMs: 60000
+  }));
+  const readback = await readHeartbeatReport(runtime.repository, 'hb-error-redaction');
+  assert.ok(readback);
+  const errorEvent = readback.events.find(event => event.type === 'error-detected');
+  assert.ok(errorEvent);
+  assert.equal(errorEvent.details.sourceErrorCode, 'ECONNRESET');
+  assert.equal(errorEvent.details.errorCode, 'RST-NET-003');
+  assert.equal(errorEvent.details.errorCategory, 'network');
+  assert.equal(errorEvent.description, 'Rusty could not connect to Moltbook.');
+  assert.doesNotMatch(JSON.stringify(errorEvent), /Bearer|moltbook_private_token|socket reset/u);
+  assert.doesNotMatch(readback.text, /Bearer|moltbook_private_token|socket reset/u);
+  assert.equal(readback.report.errorDetails[0].errorCode, 'RST-NET-003');
+});
+
 test('heartbeat events and plain-English reports survive a runtime restart and can be checked', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T14:15:00.000Z');
