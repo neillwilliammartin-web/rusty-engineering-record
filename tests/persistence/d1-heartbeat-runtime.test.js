@@ -125,6 +125,11 @@ test('scheduled runtime checks and records the notification inbox once on each C
         scans.push(now);
         return {
           available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [],
+          notificationInboxReadFailed: true, notificationInboxReadDeferredForBudget: false,
+          errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'forbidden',
+          errorEndpoint: '/api/v1/notifications', platformError: 'forbidden',
+          platformHint: 'Use the documented home check-in route.',
+          homeActivityReadStatus: 'available', homeActivityPostsAvailable: 0,
           unreadNotificationCount: 20, notificationPagesRead: 1, notificationPagesRemaining: true,
           postsAvailableInPage: 7, postsSelected: 5, postsRemainingInPage: true,
           postsChecked: 5, commentsChecked: 20, homeActivityCommentsReported: 12,
@@ -153,6 +158,19 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(firstEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
   const firstInboxEvent = firstEvents.find(event => event.type === 'notification-inbox-checked');
   assert.equal(firstInboxEvent.details.notificationPagesRead, 1);
+  assert.equal(firstInboxEvent.details.inboxReadFailed, true);
+  assert.equal(firstInboxEvent.details.errorCode, 'FORBIDDEN');
+  assert.equal(firstInboxEvent.details.errorStatus, 403);
+  assert.equal(firstInboxEvent.details.failureCategory, 'forbidden');
+  assert.equal(firstInboxEvent.details.errorEndpoint, '/api/v1/notifications');
+  assert.equal(firstInboxEvent.details.platformError, 'forbidden');
+  assert.equal(firstInboxEvent.details.homeActivityReadStatus, 'available');
+  assert.equal(firstInboxEvent.details.homeActivityPostsAvailable, 0);
+  const inboxFailureEvent = firstEvents.find(event => event.type === 'notification-inbox-unavailable');
+  assert.ok(inboxFailureEvent);
+  assert.equal(inboxFailureEvent.details.errorCode, 'FORBIDDEN');
+  assert.equal(inboxFailureEvent.details.errorStatus, 403);
+  assert.equal(inboxFailureEvent.details.recoveredByHome, true);
   assert.equal(firstInboxEvent.details.postsAvailableInPage, 7);
   assert.equal(firstInboxEvent.details.postsSelected, 5);
   assert.equal(firstInboxEvent.details.postsRemainingInPage, true);
