@@ -103,6 +103,8 @@ test('offline restore SQL round-trips all migration 0009 changed fields and pres
 
 test('offline snapshot and restore reject non-fixture or duplicate-key inputs', () => {
   const db = fixture();
+  assert.throws(() => buildMigration0009OfflineSnapshot({ prepare() { return { all() { return []; } }; },
+    fixtureId: 'offline-fixture:spoofed-adapter', exportedAt: '2026-12-20T00:00:00.000Z' }), /Node in-memory SQLite/);
   assert.throws(() => buildMigration0009OfflineSnapshot(db, {
     fixtureId: 'production-database', exportedAt: '2026-12-20T00:00:00.000Z'
   }), /offline-fixture/);
