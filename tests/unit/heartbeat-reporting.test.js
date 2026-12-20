@@ -1761,7 +1761,7 @@ test('report exposes notification warning text and exact deferred worker reasons
     'visible actions must not be described as invisible or awaiting public readback');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'Rusty found the post visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.',
+    description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
