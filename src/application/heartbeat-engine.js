@@ -797,6 +797,8 @@ async function finish(input, ports, now, status, details = {}) {
       ? { readbackRecoveries: input.readbackRecoveries } : {}),
     ...(input.resourceBudgetDiagnostics && !details.resourceBudgetDiagnostics
       ? { resourceBudgetDiagnostics: input.resourceBudgetDiagnostics } : {}),
+    ...(input.notificationReplyBudgetDiagnostics && !details.notificationReplyBudgetDiagnostics
+      ? { notificationReplyBudgetDiagnostics: input.notificationReplyBudgetDiagnostics } : {}),
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
@@ -1264,6 +1266,10 @@ export async function runHeartbeat(input, ports) {
     const resetMs = Date.parse(resetAt ?? '');
     if (!Number.isFinite(resetMs) || resetMs <= currentNowMs) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
+      delete input.notificationReplyBudgetDiagnostics;
+      if (input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+        input.resourceBudgetDiagnostics = null;
+      }
       return;
     }
     const snapshot = hold.snapshot;
@@ -1336,9 +1342,13 @@ export async function runHeartbeat(input, ports) {
 
     const refreshedStatus = notificationTemporarilyHeld || sharedTemporarilyHeld || unresolvedTemporaryHold
       ? 'temporarily-held' : 'exhausted';
+    const refreshedReason = notificationTemporarilyHeld || sharedTemporarilyHeld || unresolvedTemporaryHold
+      ? hold.reason ?? 'temporarily-held'
+      : notificationExhausted ? 'notification-reply-daily-limit' : hold.reason ?? refreshedStatus;
     const refreshedHold = {
       ...hold,
       status: refreshedStatus,
+      reason: refreshedReason,
       snapshot: refreshedSnapshot,
       sharedBudget: refreshedSharedBudget,
       limitingBuckets
@@ -1347,19 +1357,24 @@ export async function runHeartbeat(input, ports) {
     input.notificationReplyBudgetHold = true;
     input.notificationReplyBudgetHoldUntil = resetAt;
     input.notificationReplyBudgetSnapshot = refreshedSnapshot;
-    input.resourceBudgetDiagnostics = {
+    input.notificationReplyBudgetDiagnostics = {
       scope: 'rusty-internal-daily-action-budget',
       resourceClass: 'application-policy',
       actionKind: 'notification-reply',
       reservationBucket: 'notificationReplies',
       parentBucket: 'commentReplyAttempts',
-      reservationReason: hold.reason ?? refreshedStatus,
-      limitingBuckets,
-      attributionStatus: limitingBuckets.length > 0 ? 'identified' : 'unconfirmed',
+      reservationReason: refreshedReason,
+      limitingBuckets: ['notificationReplies'],
+      attributionStatus: hasNotificationCount ? 'identified' : 'unconfirmed',
       actionBudget: refreshedSnapshot,
-      sharedBudget: refreshedSharedBudget,
+      // The shared total is checked separately for each public comment action.
+      // This persisted notification hold may be older, so do not present its
+      // shared-budget snapshot as the current combined allowance.
+      sharedBudget: null,
+      sharedBudgetSnapshotAt: hold.recordedAt ?? null,
       resetAt
     };
+    input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
   };
   const selectRunnableJob = () => {
     // Keep the shared public-work order: original posts, ordinary comments,
@@ -1389,7 +1404,7 @@ export async function runHeartbeat(input, ports) {
       if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
       return candidate.priority;
     };
-    return candidates.map((candidate, index) => ({
+    const selected = candidates.map((candidate, index) => ({
       candidate,
       index,
       priority: effectivePriority(candidate),
@@ -1402,6 +1417,17 @@ export async function runHeartbeat(input, ports) {
       a.priority - b.priority || a.kindOrder - b.kindOrder ||
       a.scheduledAt - b.scheduledAt || a.index - b.index
     )[0]?.candidate ?? null;
+    // A persisted notification hold describes only that lane. Do not attach
+    // its diagnostics to an unrelated thread-participation or ordinary-comment
+    // step; those actions perform their own fresh combined-budget check.
+    if (selected && selected.kind !== 'notification-reply' &&
+        input.resourceBudgetDiagnostics?.actionKind === 'notification-reply') {
+      input.resourceBudgetDiagnostics = null;
+    }
+    if (selected?.kind === 'notification-reply' && input.notificationReplyBudgetDiagnostics) {
+      input.resourceBudgetDiagnostics = input.notificationReplyBudgetDiagnostics;
+    }
+    return selected;
   };
   const refreshOpenJobs = async () => {
     if (typeof ports.storage.listOpenJobs !== 'function') return;
@@ -1444,7 +1470,8 @@ export async function runHeartbeat(input, ports) {
   }
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {
-      reason: commentCapReached ? 'three-comment-per-heartbeat-limit-reached' : 'notification-reply-needs-a-safe-draft',
+      reason: input.notificationReplyBudgetHold === true ? 'notification-reply-daily-limit'
+        : commentCapReached ? 'three-comment-per-heartbeat-limit-reached' : 'notification-reply-needs-a-safe-draft',
       safeWorkAllowed: true
     });
   }
@@ -2299,30 +2326,17 @@ export async function runHeartbeat(input, ports) {
       const nextAttemptAt = temporarilyHeld
         ? (decision.retryAt ?? sharedCommentReplyBudget?.parentRetryAt ?? null)
         : exhausted ? nextMidnight(now) : null;
-      if (bucket === 'notificationReplies' && (temporarilyHeld || exhausted) && nextAttemptAt) {
+      if (bucket === 'notificationReplies' &&
+          (decision.status === 'temporarily-held' || decision.status === 'exhausted') && nextAttemptAt) {
         input.heartbeatState.notificationReplyDailyLimitHold = {
-          status: temporarilyHeld ? 'temporarily-held' : 'exhausted',
+          status: decision.status,
           resetAt: nextAttemptAt,
-          reason: temporarilyHeld
-            ? (parentTemporarilyHeld ? sharedCommentReplyBudget?.parentReason ?? 'temporarily-held'
-              : decision.reason ?? 'temporarily-held')
-            : decision.reason ?? 'exhausted',
-          limitingBuckets,
+          reason: decision.status === 'exhausted' ? 'notification-reply-daily-limit'
+            : (parentTemporarilyHeld ? sharedCommentReplyBudget?.parentReason ?? 'temporarily-held'
+              : decision.reason ?? 'temporarily-held'),
+          limitingBuckets: ['notificationReplies'],
           snapshot: decision,
-          sharedBudget: sharedCommentReplyBudget ? {
-            status: parentTemporarilyHeld ? 'temporarily-held'
-              : parentExhausted || sharedCommentReplyBudget.remaining === 0 ? 'exhausted' : 'available',
-            parentStatus: sharedCommentReplyBudget.parentStatus ?? null,
-            parentReason: sharedCommentReplyBudget.parentReason ?? null,
-            parentRetryAt: sharedCommentReplyBudget.parentRetryAt ?? null,
-            committed: sharedCommentReplyBudget.committed,
-            sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
-            joinedDiscussionCommitted: sharedCommentReplyBudget.joinedCommitted ?? null,
-            dailyLimit: sharedCommentReplyBudget.limit,
-            workingLimit: sharedCommentReplyBudget.limit,
-            remaining: sharedCommentReplyBudget.remaining,
-            dayUtc: now.slice(0, 10)
-          } : null,
+          sharedBudget: null,
           recordedAt: now
         };
       }
@@ -2330,7 +2344,8 @@ export async function runHeartbeat(input, ports) {
       const base = job.state === 'deferred' && nextState === 'deferred'
         ? transitionJob(job, 'queued') : job;
       const updated = transitionJob(base, nextState, {
-        reason: `resource-${reserved.reason}`,
+        reason: bucket === 'notificationReplies' && decision.status === 'exhausted'
+          ? 'notification-reply-daily-limit' : `resource-${reserved.reason}`,
         nextAttemptAt
       });
       const resourceBudgetDiagnostics = {
@@ -2339,7 +2354,8 @@ export async function runHeartbeat(input, ports) {
         actionKind: job.kind,
         reservationBucket: bucket,
         parentBucket,
-        reservationReason: reserved.reason ?? 'unknown',
+        reservationReason: bucket === 'notificationReplies' && decision.status === 'exhausted'
+          ? 'notification-reply-daily-limit' : reserved.reason ?? 'unknown',
         limitingBuckets,
         attributionStatus: limitingBuckets.length ? 'identified' : 'unconfirmed',
         actionBudget: decision,
