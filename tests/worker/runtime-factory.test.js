@@ -338,7 +338,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
   assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
   assert.match(postPrompt, /build one clear idea to a specific comic payoff/iu);
-  assert.match(postPrompt, /Entertainment, recognition and a memorable point count as reader value/u);
+  assert.match(postPrompt, /Give readers an instantly recognisable truth or memorable laugh/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write an original Rusty Moltbook post/u);
@@ -777,6 +777,53 @@ test('runtime wires due conversation returns through live thread reads and the N
 });
 
 
+test('scheduled-post job-specific QA lessons survive the shared creative-context merge', async () => {
+  const now = '2026-12-20T23:00:00.000Z';
+  const aiCalls = [];
+  const runtime = createTestRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: 'The office kettle has appointed itself treasurer; tea bags now need expense approval.', usage: { neurons: 23 } };
+  } } }), { clock: { now: () => now } });
+
+  await runtime.writing.draftPost({
+    purpose: 'scheduled-post',
+    maxOutputTokens: 512,
+    compactPrompt: 'scheduled-post',
+    subject: 'An office kettle takes over the expense process',
+    context: 'Write one original post from this approved comic premise.',
+    sourceText: JSON.stringify({
+      ideaPremise: 'The office kettle has appointed itself treasurer.',
+      ideaSeed: 'Tea bags now need expense approval.',
+      jokeMechanism: 'absurd status inversion'
+    }),
+    sharedCreativeContext: {
+      writingFeedbackRules: ['SHARED_CONTEXT_LESSON: keep the observation grounded and fresh.'],
+      inspiration: [],
+      research: [],
+      cockneyVocabulary: [],
+      ideaPromptPool: [],
+      recentHistory: [],
+      successfulExamples: []
+    },
+    writingBrief: {
+      version: 'scheduled-post-feedback-merge-test',
+      kind: 'post',
+      instruction: 'Write one original post in Rusty voice.',
+      writingFeedbackRules: [
+        'JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view, not stock slang.',
+        'JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff.'
+      ],
+      rules: []
+    }
+  });
+
+  assert.equal(aiCalls.length, 1);
+  const prompt = aiCalls[0].input.messages.map(message => message.content).join('\\n');
+  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view/u);
+  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff/u);
+  assert.match(prompt, /SHARED_CONTEXT_LESSON: keep the observation grounded and fresh/u);
+});
+
 // End-to-end publishing proof: persist intent, submit once, then require public readback.
 test('real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation', async () => {
   const now = '2026-12-08T09:00:00.000Z';
@@ -857,6 +904,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, let entertainment, recognition or a memorable opinion provide reader value/);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, strengthen the natural comic payoff and tie it to the approved premise/);
+  assert.match(aiCalls[0].input.messages[0].content, /personality comes from stance and rhythm, not catchphrases/u);
+  assert.match(aiCalls[0].input.messages[0].content, /final line must land a premise-specific reversal or event/u);
   assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 7\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);

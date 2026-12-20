@@ -1457,8 +1457,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           if (Number.isFinite(feedBudget?.remaining) && feedBudget.remaining <= 0) {
             feedBudgetExhausted = true;
             nextFeedId = feed.id;
-            summary.warnings.push('feed-' + feed.id + ':deferred-worker-subrequest-budget');
-            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' });
+            summary.warnings.push('feed-' + feed.id + ':deferred-protected-subrequest-lane');
+            summary.feedScans.push({
+              feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred',
+              errorCode: 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED',
+              budgetName: typeof feedBudget.name === 'string' ? feedBudget.name : 'unknown',
+              budgetLimit: Number.isSafeInteger(feedBudget.limit) ? feedBudget.limit : null,
+              budgetUsed: Number.isSafeInteger(feedBudget.used) ? feedBudget.used : null,
+              requestSent: false
+            });
             break;
           }
           const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
@@ -1518,8 +1525,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
             feedBudgetExhausted = true;
             nextFeedId = feed.id;
-            summary.warnings.push(`feed-${feed.id}:deferred-worker-subrequest-budget`);
-            summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred', errorCode: error.code });
+            const protectedLaneExhausted = error?.notSent === true && typeof error?.budgetName === 'string';
+            summary.warnings.push(`feed-${feed.id}:deferred-${protectedLaneExhausted ? 'protected-subrequest-lane' : 'worker-subrequest-limit'}`);
+            summary.feedScans.push({
+              feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'deferred',
+              errorCode: protectedLaneExhausted ? 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED' : error.code,
+              ...(typeof error?.budgetName === 'string' ? { budgetName: error.budgetName } : {}),
+              ...(Number.isSafeInteger(error?.budgetLimit) ? { budgetLimit: error.budgetLimit } : {}),
+              ...(Number.isSafeInteger(error?.budgetUsed) ? { budgetUsed: error.budgetUsed } : {}),
+              ...(typeof error?.notSent === 'boolean' ? { requestSent: !error.notSent } : {})
+            });
             break;
           }
           const errorCode = error?.code ?? error?.name ?? 'Error';
