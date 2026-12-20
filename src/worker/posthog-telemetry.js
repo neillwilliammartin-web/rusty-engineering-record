@@ -13,6 +13,10 @@ function safeStatus(value) {
     : 'unknown';
 }
 
+function safeOperationMode(value) {
+  return value === 'online' || value === 'offline' ? value : 'unknown';
+}
+
 function safeErrorCode(value) {
   const code = String(value ?? '');
   return /^RST-[A-Z0-9-]{1,28}$/u.test(code) ? code : null;
@@ -59,7 +63,7 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       $process_person_profile: false,
       cron: '15,45 * * * *',
       status,
-      operation_mode: result?.operationMode === 'offline' ? 'offline' : 'online',
+      operation_mode: safeOperationMode(result?.operationMode),
       step_count: safeCount(result?.stepBatch?.stepCount ?? steps.length),
       public_writes: publicWrites,
       ordinary_comments_sent: ordinaryCommentsSent,
