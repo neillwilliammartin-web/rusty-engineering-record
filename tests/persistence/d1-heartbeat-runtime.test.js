@@ -344,6 +344,25 @@ test('two runtime instances sharing D1 cannot execute the same heartbeat simulta
   assert.equal(platform.writes.length, 1);
 });
 
+test('D1 comment usage remains uncertain until public readback settles it', async () => {
+  const clock = createFakeClock('2026-12-20T21:00:00.000Z');
+  const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform: createFakePlatform() });
+  const reservation = await runtime.repository.reserveUsage('ordinaryComments', 1, 'd1-comment-readback-job', clock.now());
+  assert.equal(reservation.ok, true);
+  await runtime.repository.markUsageUncertain(reservation.reservation.id);
+  let budget = await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  assert.equal(budget.used, 0);
+  assert.equal(budget.pending, 0);
+  assert.equal(budget.uncertain, 1);
+  await runtime.repository.settleUsage(reservation.reservation.id, 1);
+  budget = await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  assert.equal(budget.used, 1);
+  assert.equal(budget.uncertain, 0);
+  await runtime.repository.settleUsage(reservation.reservation.id, 1);
+  budget = await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  assert.equal(budget.used, 1, 'repeated readback confirmation must not double-charge the action');
+});
+
 test('partial remaining budget that cannot fit one action defers until UTC reset', async () => {
   const clock = createFakeClock('2026-12-07T23:50:00.000Z');
   const platform = createFakePlatform();
