@@ -499,6 +499,8 @@ test('public thread participant history groups only stable actor IDs and never c
     { id: 'alice-comment-2', content: 'Second contribution', post_id: 'participant-post',
       created_at: '2026-12-18T00:14:00.000Z', parent_id: 'alice-comment-1',
       author: { id: 'actor-alice', name: 'Alice Updated' } },
+    { id: 'rusty-alias-comment', content: 'Rusty without the expected display name', post_id: 'participant-post',
+      created_at: '2026-12-18T00:14:15.000Z', author: { id: 'rusty-account' } },
     { id: 'name-only-comment', content: 'Name only', post_id: 'participant-post',
       created_at: '2026-12-18T00:14:30.000Z', author: { name: 'NoStableId' } }
   ];
