@@ -676,28 +676,47 @@ export function formatSummary(report) {
     lines.push('- NOT AVAILABLE — no previous successful public snapshot was available, so no aggregate delta has been calculated.');
   } else if (comparisonStatus === 'current_snapshot_partial') {
     lines.push('- NOT AVAILABLE — the current public observation was partial, so no aggregate delta has been calculated.');
-  } else if (report.profileChanges?.length) {
-    for (const change of report.profileChanges) {
-      const delta = change.delta > 0 ? '+' + change.delta : String(change.delta);
-      lines.push('- ' + change.field + ': ' + change.previous + ' → ' + change.current + ' (' + delta + ').');
-    }
   } else {
-    lines.push('- No aggregate profile counter changes were observed between the two successful snapshots.');
+    for (const coverage of report.profileCounterCoverage ?? []) {
+      if (!coverage.comparable) {
+        lines.push('- ' + coverage.metric + ': NOT AVAILABLE — the counter was missing from one or both successful snapshots; it is not treated as zero.');
+        continue;
+      }
+      const change = (report.profileChanges ?? []).find(item => item.field === coverage.metric);
+      if (change) {
+        const delta = change.delta > 0 ? '+' + change.delta : String(change.delta);
+        lines.push('- ' + coverage.metric + ': ' + change.previous + ' → ' + change.current + ' (' + delta + ').');
+      } else {
+        lines.push('- ' + coverage.metric + ': no change (' + coverage.current + ').');
+      }
+    }
   }
   lines.push('');
 
   lines.push('## Aggregate post and comment engagement (counts only; not voter identities)');
   if (comparisonStatus !== 'compared') {
     lines.push('- NOT AVAILABLE — both the previous and current public snapshots must be complete and successful before vote or comment-count deltas are reported.');
-  } else if (report.engagementChanges?.length) {
-    for (const change of report.engagementChanges) {
-      const delta = change.delta > 0 ? '+' + change.delta : String(change.delta);
-      const label = change.title ? '“' + change.title + '”' : change.itemType + ' ' + change.id;
-      lines.push('- ' + label + ' (' + change.itemType + ' ' + change.id + ') — ' +
-        change.metric + ': ' + change.previous + ' → ' + change.current + ' (' + delta + ').');
-    }
   } else {
-    lines.push('- No aggregate upvote, downvote, score or comment-count changes were observed between the two successful snapshots.');
+    for (const coverage of report.engagementCoverage ?? []) {
+      if (coverage.matchedItems === 0 || coverage.comparableItems === 0) {
+        lines.push('- ' + coverage.metric + ': NOT AVAILABLE — no matching item counters were present in both snapshots; missing values are not treated as zero.');
+        continue;
+      }
+      const metricChanges = (report.engagementChanges ?? []).filter(item => item.metric === coverage.metric);
+      const missingNote = coverage.missingPreviousItems || coverage.missingCurrentItems
+        ? '; missing previous counters: ' + coverage.missingPreviousItems + ', missing current counters: ' + coverage.missingCurrentItems
+        : '';
+      lines.push('- ' + coverage.metric + ': compared on ' + coverage.comparableItems + ' matching items' + missingNote + '.');
+      for (const change of metricChanges.slice(0, 20)) {
+        const delta = change.delta > 0 ? '+' + change.delta : String(change.delta);
+        const label = change.title ? '“' + change.title + '”' : change.itemType + ' ' + change.id;
+        lines.push('  - ' + label + ' (' + change.itemType + ' ' + change.id + '): ' +
+          change.previous + ' → ' + change.current + ' (' + delta + ').');
+      }
+      if (metricChanges.length > 20) lines.push('  - Additional changes not listed: ' + (metricChanges.length - 20) + '.');
+      if (metricChanges.length === 0) lines.push('  - No change on the comparable items.');
+    }
+    lines.push('- Missing counters are NOT AVAILABLE, never zero. Aggregate counts do not identify who voted or followed.');
   }
   lines.push('');
   if (report.dailyTotals?.length) {
