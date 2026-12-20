@@ -250,6 +250,25 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
   assert.equal(resumed.result.received.logicalHeartbeatId, first.logicalHeartbeatId);
 });
 
+test('unexpected nested errors are classified safely without persisting exception secrets', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const nested = Object.assign(new Error('Bearer live-secret-token'), {
+    code: 'Bearer live-secret-token',
+    cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+  });
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw nested; }
+  });
+  assert.equal(result.action, 'step-error-kept-online');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.reason, 'unclassified-runtime-error');
+  assert.equal(failure.details.sourceErrorCode, 'ECONNRESET');
+  assert.equal(failure.details.errorCode, 'RST-NET-005');
+  assert.doesNotMatch(JSON.stringify(failure), /live-secret-token|Bearer/);
+});
+
 test('an uncertain public action is held while Rusty remains online for the next slot', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
   const first = await runScheduledHeartbeatStep({
