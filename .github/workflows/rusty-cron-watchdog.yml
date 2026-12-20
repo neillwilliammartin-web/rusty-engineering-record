@@ -39,7 +39,7 @@ jobs:
         run: node --test tests/rusty-cron-watchdog.test.mjs tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
 
   check-live-cron:
-    if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' }}
+    if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' && vars.RUSTY_WATCHDOGS_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
