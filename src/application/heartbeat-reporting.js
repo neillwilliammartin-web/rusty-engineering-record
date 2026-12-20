@@ -1296,10 +1296,11 @@ export function formatHeartbeatReport(report) {
         ? item.pendingNotificationReplyJobs : 'unknown';
       const inboxPlatformError = item.platformError ? `; platform response: ${item.platformError}` : '';
       const inboxPlatformHint = item.platformHint ? `; platform hint: ${item.platformHint}` : '';
-      const inboxSourceError = item.sourceErrorCode && item.sourceErrorCode !== item.errorCode
-        ? ` (${item.sourceErrorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''})`
-        : item.errorStatus ? ` / HTTP ${item.errorStatus}` : '';
-      const inboxErrorCode = item.errorCode ? ` [${item.errorCode}]${inboxSourceError}` : '';
+      const inboxErrorCode = item.sourceErrorCode && item.sourceErrorCode !== item.errorCode
+        ? ` [${item.sourceErrorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]${item.errorCode ? ' [' + item.errorCode + ']' : ''}`
+        : item.errorCode
+          ? ` [${item.errorCode}${item.errorStatus ? ' / HTTP ' + item.errorStatus : ''}]`
+          : item.errorStatus ? ` [HTTP ${item.errorStatus}]` : '';
       const homeError = item.homeActivityReadErrorCode
         ? `; /home error: ${item.homeActivityReadErrorCode}${item.homeActivityReadErrorStatus ? ' / HTTP ' + item.homeActivityReadErrorStatus : ''}${item.homeActivityReadErrorEndpoint ? ' at ' + item.homeActivityReadErrorEndpoint : ''}${item.homeActivityReadPlatformError ? ': ' + item.homeActivityReadPlatformError : ''}${item.homeActivityReadPlatformHint ? ' (hint: ' + item.homeActivityReadPlatformHint + ')' : ''}`
         : '';
