@@ -367,7 +367,16 @@ function summariseScheduledStep(step, index) {
   const internalActionBudget = safeResourceBudgetDiagnostics(
     result?.resourceBudgetDiagnostics ?? step?.resourceBudgetDiagnostics
   );
+  const notificationReplyBudget = safeResourceBudgetDiagnostics(
+    result?.notificationReplyBudgetDiagnostics ?? step?.notificationReplyBudgetDiagnostics
+  );
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const discussionSources = sources.slice(0, 8).map(source => ({
+    source: typeof source?.source === 'string' ? source.source.slice(0, 100) : 'unknown',
+    status: ['available', 'unavailable'].includes(source?.status) ? source.status : 'unknown',
+    itemCount: Number.isSafeInteger(source?.itemCount) && source.itemCount >= 0 ? source.itemCount : 0,
+    ...(typeof source?.errorCode === 'string' ? { errorCode: safeStepReasonCode(source.errorCode) } : {})
+  }));
   const report = step?.heartbeatReport ?? result?.heartbeatReport;
   const reportCounts = report?.counts && typeof report.counts === 'object' && !Array.isArray(report.counts)
     ? report.counts : {};
