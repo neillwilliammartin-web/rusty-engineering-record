@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, selectNotificationCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -3674,6 +3674,81 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
     'all three pending jobs retain their exact state and identity');
 });
 
+
+test('one-post notification reader normalises one bounded comment page with its saved cursor', async () => {
+  const calls = [];
+  const response = {
+    comments: [{ id: 'comment-one', content: 'A public reply' }],
+    pagination: { has_more: true, next_cursor: 'next-page' }
+  };
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 2 }; },
+      async getPostComments(id, options) { calls.push({ id, options }); return response; }
+    },
+    postId: 'post-one',
+    cursor: 'saved-page',
+    limit: 25
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.response, response);
+  assert.deepEqual(result.page, {
+    items: response.comments, nextCursor: 'next-page', hasMore: true
+  });
+  assert.deepEqual(calls, [{
+    id: 'post-one',
+    options: { sort: 'new', limit: 25, cursor: 'saved-page' }
+  }]);
+});
+
+test('one-post notification reader defers without sending when its protected request lane is empty', async () => {
+  let calls = 0;
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getPostComments() { calls += 1; throw new Error('must not send'); }
+    },
+    postId: 'post-one'
+  });
+  assert.deepEqual({
+    status: result.status, reason: result.reason, notSent: result.notSent,
+    response: result.response, page: result.page
+  }, {
+    status: 'deferred', reason: 'protected-request-budget-exhausted',
+    notSent: true, response: null, page: null
+  });
+  assert.equal(calls, 0);
+});
+
+test('one-post notification reader uses only the public fallback after a transient authenticated failure', async () => {
+  const calls = [];
+  const response = { comments: [{ id: 'comment-public', content: 'Still public' }] };
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      async getPostComments(id, options) {
+        calls.push({ method: 'authenticated', id, options });
+        const error = new Error('connection failed');
+        error.code = 'CONNECTION_FAILED';
+        throw error;
+      },
+      async getPublicPostComments(id, options) {
+        calls.push({ method: 'public', id, options });
+        return response;
+      }
+    },
+    postId: 'post-one',
+    cursor: 'same-page',
+    limit: 10
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.publicFallbackAttempted, true);
+  assert.equal(result.publicFallbackUsed, true);
+  assert.deepEqual(result.page.items, response.comments);
+  assert.deepEqual(calls, [
+    { method: 'authenticated', id: 'post-one', options: { sort: 'new', limit: 10, cursor: 'same-page' } },
+    { method: 'public', id: 'post-one', options: { sort: 'new', limit: 10, cursor: 'same-page' } }
+  ]);
+});
 
 test('notification post work units select a stable bounded page and resume after completed IDs', () => {
   const first = selectNotificationPostWorkUnit(
