@@ -408,7 +408,7 @@ export function createRustyWorkerRuntime(env, {
     'hobbies', 'relationships', 'education', 'weather', 'everyday life'
   ]);
   const researchDiscoverySources = createMoltbookResearchSources({
-    client: researchDiscoveryReadClient, interests: researchInterests
+    client: researchDiscoveryReadClient, fallbackClient: researchReadClient, interests: researchInterests
   });
   const researchThreadReadSources = createMoltbookResearchSources({
     client: researchThreadReadClient, interests: researchInterests
