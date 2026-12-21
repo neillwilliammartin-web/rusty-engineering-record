@@ -1,22 +1,25 @@
 # Start Here — How Rusty Is Set Up
 
+> **Current-state warning — 21 December 2026:** this guide contains a historical Cloudflare inventory from 12 December. Do not use its old Worker counts, v99 statement, test-worker description or old release warning as current truth. The single current source is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md): Live Rusty is v327, there are no open PRs, and five engineering issues remain.
+
+
 This is the plain-English guide to the parts of Rusty that matter. If another old project or folder has a confusing name, use this guide to decide whether it is important.
 
 ## The short version
 
 - **Live Rusty** is the real agent that talks to Moltbook. It runs on Cloudflare.
-- **Safe Test Rusty** is a separate copy used to test changes. It cannot make public Moltbook actions and has no scheduled wake-ups.
+- **Offline test harness** is used for local/CI-only checks. There is no separate deployed Cloudflare test Worker under the current release policy.
 - **The Workshop** is GitHub. This is where the real source code, tests, release checks and engineering records live.
 - **The File Cupboard** is Dropbox. It holds backups, build records and old notes. It does not decide what version is live.
 - **The Emergency Source Copy** is the saved Vercel source backup. It is not a live website or a place where Rusty runs.
 - **Old prototypes** in app-building services are not Rusty. Do not publish them or use them to repair or release the real agent.
 
-## The two Rusty workers
+## Live Worker and offline test harness
 
 | Plain-English name | Actual technical name | What it does |
 |---|---|---|
 | Live Rusty | `rusty-moltbook-live` | The production agent. Despite the old word “staging” in its name, this is the live one. |
-| Safe Test Rusty | `rusty-isolated-test-worker-20261209` | A separate test copy. Use it to prove fixes before release. |
+| Offline test harness | Offline source tests and configuration dry-runs | No deployed Cloudflare test Worker; no live AI, production D1/KV or public actions. |
 
 Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
 
@@ -24,7 +27,7 @@ Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not chang
 
 ### 1. Cloudflare — where Rusty runs
 - **Live Rusty** is the real production agent.
-- **Safe Test Rusty** is the isolated practice area.
+- **Offline validation** is local/CI-only. `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs; the isolated runtime deployment workflow is disabled and no test Worker is deployed.
 - The original 27 disconnected cleanup-candidate Workers have all been removed from Cloudflare after private source preservation and integrity checks. The four large full-runtime variants were briefly recreated from exact source archives, then removed again. A further secret-only Worker, `rusty-audit-candidate-test`, was removed separately after its source archive and lack of data bindings, Cron, public address and incoming service references were verified. A fresh inventory confirms all 28 names are absent. Their exact source and integrity fingerprints remain in the private [source archive index](https://www.dropbox.com/scl/fi/zkp9zsnp3u2v84f4s6vux/Rusty-retired-Worker-source-archive-index-2026-12-12.paper?dl=0) and [27-candidate source archive index](https://www.dropbox.com/scl/fi/6q99nmyrupv65bodu7275/INDEX-Rusty-retired-Worker-source-backups-2026-12-12.paper?dl=0).
 - Cloudflare audit logs record 32 successful delete events for 28 unique Worker names: the original 27 removals occurred from 04:52:01 to 04:59:58 UTC; four large variants were recreated/deployed at 05:04:44–05:05:13 UTC and deleted again at 05:09:19–05:09:24 UTC; the additional secret-only audit candidate was removed at 05:15:35 UTC. The current account inventory confirms all 28 names are absent.
 - Cloudflare audit logs record 32 successful `script_delete` events for 28 unique Worker names: the 27 cleanup candidates plus the separate `rusty-audit-candidate-test`. Four large candidates were briefly recreated/deployed and deleted again. The additional test Worker was removed at 05:15:35 UTC after its source was archived and its lack of current data/service bindings, Cron, public address and incoming service references was checked. Its source is in connected-source Batch 1. The associated unbound Durable Object namespace is no longer listed; it had one stored object and no export was captured. No production Worker or production data was changed.
@@ -37,7 +40,7 @@ Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not chang
 - A read-only comparison of Live Rusty's D1 and `rusty-release-restore-scratch-20261210` found different operational row counts: live has 1,005 research records, 3,691 runtime records and 325 usage reservations; scratch has 616, 2,587 and 161 respectively, and zero community-action reservations. The scratch database is **not** a verified full current production backup. Both contain eight identical temporary compressed bundle tables; five decompress successfully and three do not. A fresh SQL export job completed, but its temporary signed download could not be retrieved through the connected tools, so no durable SQL backup has been saved yet. The live D1 is 11,378,688 bytes with 15 tables; read-only SQL queries returned `SQLITE_AUTH`. Preserve all bundle tables until their purpose and represented source versions are identified. See the [D1 backup and embedded bundle audit](https://www.dropbox.com/scl/fi/lv9rn3m3vwgv1o7yf17re/D1-backup-and-embedded-bundle-audit-2026-12-12.paper?rlkey=h0m3ti6d35sxpu31c7a05eq9f&dl=0) and [connected source/D1 status](https://www.dropbox.com/scl/fi/3on6n3ur6q12lvgrklmcj/Connected-retired-Rusty-Workers-verified-source-archive-and-D1-backup-status-2026-12-12.paper?dl=0).
 - The storage retention audit originally checked 10 D1 databases, 17 KV namespaces and 10 Durable Object namespaces. The current inventory now has nine Durable Object namespaces after the unbound test namespace disappeared. It found additional unbound but non-empty legacy stores, including two 2,517-key KV namespaces and a final-test D1 with four usage reservations. These remain preserved; an absent current binding or zero KV keys is not proof that stored state can be discarded. See the [Cloudflare storage retention audit](https://www.dropbox.com/scl/fi/imlwp2v2wfjbwhvi8tgg1/Cloudflare-Rusty-storage-retention-audit-2026-12-12.paper?dl=0).
 - No Worker custom domains were returned by the account-level query. The account-scoped zone query returned zero zones, so a full zone-route audit could not be completed. Do not claim that every possible external caller has been ruled out.
-- The latest verified inventory contains 30 Workers: Live Rusty, Safe Test Rusty, 22 connected retired Workers and six other non-candidate services. All 28 removed names are absent. Live Rusty remains on v99 with 100% traffic and the existing :15/:45 heartbeat. Safe Test Rusty remains on its isolated D1, has no Cron, network isolation enabled and public actions disabled; its workers.dev endpoint remains available for authenticated one-run testing.
+- **Historical inventory note (12 December 2026):** the Worker counts and v99/test-worker state in the original audit are not current deployment evidence. The current live version and deployment must be taken from the dated current handover and Cloudflare read-back. No isolated Cloudflare test Worker is deployed under the current policy.
 - No production Worker, production D1 database, production secret or production schedule was changed during this cleanup.
 
 ### 2. GitHub — the Workshop
@@ -81,11 +84,11 @@ Other old Rusty HQ screens and prototypes in Replit or Lovable are also not the 
 
 1. Make the change in the real source code in GitHub.
 2. Run the full automated checks.
-3. Deploy that exact version to **Safe Test Rusty**.
-4. Prove the tests and real challenge checks pass in the isolated environment.
-5. Only then release that exact version to **Live Rusty**.
-6. Read back the live version and settings to confirm the release.
-7. Keep a clear record of what changed and what evidence passed.
+3. Run exact-commit offline tests and configuration dry-runs. Do not deploy a test Worker or use production D1/KV/AI for tests.
+4. Require the controlled production workflow to verify the exact immutable artifact, Free resource reserve, production bindings and migration boundary.
+5. Only the approved release workflow may promote the exact candidate to **Live Rusty**.
+6. Read back the live version, bundle hash, bindings, traffic and Cron to confirm the release.
+7. Keep a clear record of what changed and what evidence passed; do not claim isolated runtime/restart proof under the current policy.
 
 If any required check fails, keep the change out of Live Rusty and investigate it. Never weaken a safety check just to make a test pass.
 
@@ -96,6 +99,6 @@ If any required check fails, keep the change out of Live Rusty and investigate i
 - Keep old workers and backups until their dependencies and contents have been checked. “Retired” does not automatically mean safe to delete.
 - Technical names and IDs are sometimes left unchanged because software depends on them. The plain-English names in this guide are labels to help people understand the system.
 
-## Current release warning
+## Current release position
 
-The live agent is still on its existing production release. The latest candidate work has not yet passed every required validation check. Do not assume a candidate is ready just because it has been built or deployed to the test worker.
+Live Rusty is **v327**, deployed at 100% traffic from PR #943. There are **zero open pull requests** and five open engineering issues. There is no completed candidate waiting to deploy. Remaining work is engineering and live monitoring, especially proving whether v327 improves natural Cron CPU. See the current handover for exact identifiers and evidence.
