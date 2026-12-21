@@ -237,6 +237,108 @@ function commentPage(response) {
   };
 }
 
+/**
+ * Read and normalise exactly one public notification post's comment page.
+ * This operation has no D1 writes or cursor advancement, so a Workflow may
+ * replay it safely with the same post ID and saved comment-page cursor.
+ */
+export async function readNotificationPostWorkUnit({
+  readClient,
+  postId,
+  cursor = null,
+  limit = 100
+} = {}) {
+  if (!readClient || typeof readClient.getPostComments !== 'function') {
+    throw new TypeError('notification post work unit requires a comment reader');
+  }
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\\u0000-\\u001f]/u.test(postId)) {
+    throw new TypeError('notification post work unit requires a valid post ID');
+  }
+  if (cursor !== null && (typeof cursor !== 'string' || cursor.length > 512 ||
+      /[\\u0000-\\u001f]/u.test(cursor))) {
+    throw new TypeError('notification post work unit cursor is invalid');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+    throw new TypeError('notification post work unit limit must be from 1 to 200');
+  }
+  const options = { sort: 'new', limit, ...(cursor ? { cursor } : {}) };
+  const budget = typeof readClient.getBudgetSnapshot === 'function'
+    ? readClient.getBudgetSnapshot() : null;
+  if (Number.isFinite(budget?.remaining) && budget.remaining < 1) {
+    return Object.freeze({
+      status: 'deferred',
+      reason: 'protected-request-budget-exhausted',
+      notSent: true,
+      response: null,
+      page: null,
+      publicFallbackAttempted: false,
+      publicFallbackUsed: false,
+      error: null
+    });
+  }
+  try {
+    const response = await readClient.getPostComments(postId, options);
+    return Object.freeze({
+      status: 'available',
+      reason: null,
+      notSent: false,
+      response,
+      page: commentPage(response),
+      publicFallbackAttempted: false,
+      publicFallbackUsed: false,
+      error: null
+    });
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+      return Object.freeze({
+        status: 'deferred',
+        reason: 'protected-request-budget-exhausted',
+        notSent: true,
+        response: null,
+        page: null,
+        publicFallbackAttempted: false,
+        publicFallbackUsed: false,
+        error: null
+      });
+    }
+    let readError = error;
+    let publicFallbackAttempted = false;
+    if ((['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+        [500, 502, 503, 504].includes(Number(error?.status ?? error?.statusCode ?? error?.response?.status))) &&
+        typeof readClient.getPublicPostComments === 'function') {
+      publicFallbackAttempted = true;
+      try {
+        const response = await readClient.getPublicPostComments(postId, options);
+        return Object.freeze({
+          status: 'available',
+          reason: null,
+          notSent: false,
+          response,
+          page: commentPage(response),
+          publicFallbackAttempted: true,
+          publicFallbackUsed: true,
+          error: null
+        });
+      } catch (publicError) {
+        if (isD1DailyRowReadLimitError(publicError)) throw publicError;
+        readError = publicError;
+      }
+    }
+    return Object.freeze({
+      status: 'failed',
+      reason: 'comment-page-read-failed',
+      notSent: false,
+      response: null,
+      page: null,
+      publicFallbackAttempted,
+      publicFallbackUsed: false,
+      error: readError
+    });
+  }
+}
+
 function iso(value) {
   const ms = Date.parse(value ?? '');
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
