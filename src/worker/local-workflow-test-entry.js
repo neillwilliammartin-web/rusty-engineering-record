@@ -245,9 +245,15 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
             throw new Error('Local discussion-candidate work unit did not complete.');
           }
           const nextSnapshot = secondResult.subrequestBudgetSnapshot;
-          if (nextSnapshot.lanes['research-discovery'].used !== 7 ||
-              nextSnapshot.lanes['research-thread-reads'].used !== 1) {
-            throw new Error('The restarted runtime reset discovery usage or failed to use its separate thread-read pool.');
+          const discoveryUsed = nextSnapshot.lanes['research-discovery'].used;
+          const threadReadsUsed = nextSnapshot.lanes['research-thread-reads'].used;
+          const stubbedReadRequests = secondRuntime.getStubbedReadRequests();
+          if (discoveryUsed !== 7 || threadReadsUsed !== 1) {
+            throw new Error(
+              'The restarted runtime budget snapshot did not preserve the protected research lanes ' +
+              '(discovery=' + discoveryUsed + ', threadReads=' + threadReadsUsed +
+              ', stubbedRequests=' + stubbedReadRequests + ').'
+            );
           }
           const continuationEnvelope = advanceHeartbeatWorkflowEnvelope(phaseOne.continuationEnvelope, {
             phase: 'complete',
