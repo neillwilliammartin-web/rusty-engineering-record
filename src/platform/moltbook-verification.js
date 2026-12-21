@@ -3221,6 +3221,8 @@ export function createMoltbookVerificationHandler({
     let challengeCaptureSaved = false;
 
     const finish = async (result) => {
+      const resolvedContentId = typeof result.contentId === 'string' && result.contentId.trim()
+        ? result.contentId.slice(0, 128) : contentId;
       const verificationAttempts = attempts.map(item => item);
       const safeAmbiguityReasons = new Set([
         'force-direction-ambiguous',
@@ -3258,7 +3260,7 @@ export function createMoltbookVerificationHandler({
         const record = {
           actionId,
           actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
-          contentId,
+          contentId: resolvedContentId,
           status: result.status,
           decision: result.decision ?? null,
           challengeReliabilityClass,
@@ -3295,6 +3297,8 @@ export function createMoltbookVerificationHandler({
       if (challengeCaptureSaved && challengeCapture && typeof saveChallenge === 'function') {
         const terminalCapture = {
           ...challengeCapture,
+          contentId: resolvedContentId,
+          subjectId: resolvedContentId ?? actionId,
           status: result.status,
           completedAt: new Date(clock()).toISOString(),
           verificationCode: null,
@@ -3305,7 +3309,7 @@ export function createMoltbookVerificationHandler({
       try {
         logger?.info?.('rusty-verification-result', JSON.stringify({
           actionId,
-          contentId,
+          contentId: resolvedContentId,
           actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
           status: result.status ?? null,
           verified: result.verified === true,
@@ -3321,6 +3325,7 @@ export function createMoltbookVerificationHandler({
       } catch {}
       return {
         ...result,
+        contentId: resolvedContentId,
         decision: result.decision ?? (result.status === 'uncertain' ? 'fresh-challenge-required' :
           result.status === 'verified' ? 'solvable-from-evidence' : 'must-remain-held'),
         verificationRequired: true,
