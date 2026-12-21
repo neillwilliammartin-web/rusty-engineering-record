@@ -48,6 +48,7 @@ test('content-free event exposes exact heartbeat, research, notification and bud
         stepCount: 2,
         publicWrites: 2,
         finished: true,
+        preflightDurationMs: 2,
         runtimeInitDurationMs: 7,
         stepBatchDurationMs: 30,
         stepDurationMsTotal: 25,
@@ -122,6 +123,7 @@ test('content-free event exposes exact heartbeat, research, notification and bud
   assert.equal(event.properties.heartbeat_id, 'rusty-online-20261221-024500');
   assert.equal(event.properties.scheduled_time, '2026-12-21T02:45:00.000Z');
   assert.equal(event.properties.batch_finished, true);
+  assert.equal(event.properties.preflight_wall_ms, 2);
   assert.equal(event.properties.runtime_init_wall_ms, 7);
   assert.equal(event.properties.step_batch_wall_ms, 30);
   assert.equal(event.properties.runtime_and_steps_wall_ms, 37);
