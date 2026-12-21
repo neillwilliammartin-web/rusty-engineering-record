@@ -745,3 +745,67 @@ test('a blocked comment cursor commit leaves the commit work unit active', async
   assert.deepEqual(outcome.envelope.workUnit, initial.workUnit);
   assert.equal(outcome.envelope.phase, 'notification-cursor-commit');
 });
+
+
+test('notification page workflow reads /home before the inbox and carries its bounded public activity summary', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221231500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T23:15:00.000Z',
+    workProfile: 'a',
+    phase: 'preflight',
+    workUnit: null,
+    cursor: null,
+    subrequestBudgetSnapshot: snapshot({ workProfile: 'a' })
+  });
+  const calls = [];
+  const homeActivityRows = [{
+    postId: 'home-post-1',
+    newNotificationCount: 2,
+    latestAt: '2026-12-21T23:14:00.000Z'
+  }];
+  const outcome = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T23:15:00.000Z',
+    runtimeFactory(_env, options) {
+      return {
+        getSubrequestBudgetSnapshot: () => options.subrequestBudgetSnapshot,
+        ports: {
+          notifications: {
+            async getInboxPageCursorWorkUnit() {
+              calls.push('saved-cursor');
+              return null;
+            },
+            async readHomeActivityWorkUnit() {
+              calls.push('home');
+              return { status: 'available', rows: homeActivityRows };
+            },
+            async readInboxPageWorkUnit() {
+              calls.push('inbox');
+              return {
+                status: 'available',
+                page: { publicItems: [], nextCursor: null, hasMore: false }
+              };
+            },
+            async commitInboxPageWorkUnit() {
+              return {
+                status: 'committed',
+                pageCursorPersisted: true,
+                pageCursorHasMore: false
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+
+  assert.deepEqual(calls, ['saved-cursor', 'home', 'inbox']);
+  assert.deepEqual(outcome.homeActivityRows, homeActivityRows);
+  assert.equal(outcome.homeActivityStatus, 'available');
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.envelope.workUnit, null);
+});
