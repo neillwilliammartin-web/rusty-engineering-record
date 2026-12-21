@@ -1876,7 +1876,11 @@ export function createMoltbookNotificationSynchronizer({
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
               failureReason: draftFailureReason,
-              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? draft.responseDiagnostics ?? null : null,
+              failureDiagnostics: draft && typeof draft === 'object' ? {
+                ...(draft.responseDiagnostics && typeof draft.responseDiagnostics === 'object' ? draft.responseDiagnostics : {}),
+                ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
+                ...(draft.repairDiagnostics && typeof draft.repairDiagnostics === 'object' ? draft.repairDiagnostics : {})
+              } : null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');

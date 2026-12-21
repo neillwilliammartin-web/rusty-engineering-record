@@ -2572,6 +2572,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
     'operation-evidence-not-grounded': 'Quote operation cue.',
     'operation-evidence-not-recognised': 'No clear operation cue; hold.',
+    'platform-rejected-operation-cue': 'A 400 platform rejection mentioned the operation: quote the exact source cue, check it answers the final question, and hold if ambiguous.',
     'force-source-count-not-grounded': 'Same named force source only.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation cue.',
     'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Exception: two-claw scalar total.',
@@ -2608,7 +2609,12 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     .flatMap(record => [
       ...(typeof record.reason === 'string' ? [record.reason] : []),
       ...(Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
-        .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
+        .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []),
+      ...(record.platformFeedback?.statusCode === 400 &&
+          [record.platformFeedback.error, record.platformFeedback.hint, record.platformFeedback.message]
+            .some(value => typeof value === 'string' &&
+              /\b(?:operation|operator|arithmetic|multiply|times|divide|division|subtract|minus|addition|add)\b/iu.test(value))
+        ? ['platform-rejected-operation-cue'] : [])
     ])
     .filter(check => knownChecks.has(check)));
   // Keep the five-rule cap. Recent failures take priority; a verified method
@@ -2807,6 +2813,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
+      'Before returning JSON, independently recompute the result twice from the quoted operands and exact operator; verify that it answers the final question and respects the units. If either check disagrees or the operation wording is ambiguous, hold.'
       "Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Exception: two claws each explicitly exerting force for a scalar total-force question; add magnitudes. Net/resultant still needs direction.",
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',

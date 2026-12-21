@@ -88,26 +88,38 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
 }
 
 // Cloudflare Workers Free permits 50 external subrequests per invocation.
-// Keep every protected lane inside 49 requests so one request remains as
-// headroom. The previous lane limits accidentally summed to 55, which meant
-// individually protected pools could still collide with the platform ceiling.
+// Each scheduled profile has a maximum 11-request research allocation:
+// Profile A = 4 optional + 4 discovery + 3 fresh-thread reads;
+// Profile B = 1 optional + 7 discovery + 3 fresh-thread reads.
+// The profile-specific lanes are mutually exclusive in one scheduled wake,
+// leaving the full protected plan at 49 requests plus one platform headroom.
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 1,
   coreReads: 5,
   notifications: 10,
   researchOptional: 4,
-  researchDiscovery: 4,
+  researchOptionalProfileB: 1,
+  researchDiscovery: 7,
+  researchDiscoveryProfileA: 4,
   researchThreadReads: 3,
+  researchProfileMax: 11,
   publicActions: 8,
   authoritativeReadback: 7,
   readbackRecovery: 8
 });
 
-export function createResearchSubrequestBudgetPools(fetchImpl) {
+export function createResearchSubrequestBudgetPools(fetchImpl, { workProfile = 'all' } = {}) {
+  const profileB = workProfile === 'b';
+  const optionalLimit = profileB
+    ? WORKER_SUBREQUEST_BUDGET_PLAN.researchOptionalProfileB
+    : WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional;
+  const discoveryLimit = profileB
+    ? WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery
+    : WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscoveryProfileA;
   return Object.freeze({
-    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, name: 'research-optional' }),
-    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, name: 'research-discovery' }),
+    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: optionalLimit, name: 'research-optional' }),
+    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: discoveryLimit, name: 'research-discovery' }),
     threadReadFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, name: 'research-thread-reads' })
   });
 }
@@ -257,7 +269,8 @@ export function createRustyWorkerRuntime(env, {
   enforceEditorialScore = true,
   researchCycle = runAutonomousResearchCycle,
   platformOverride = null,
-  communityActionsOverride = null
+  communityActionsOverride = null,
+  workProfile = 'all'
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -270,20 +283,20 @@ export function createRustyWorkerRuntime(env, {
         throw new Error('outbound-network-disabled-by-isolated-test-config');
       }
     : fetchImpl;
-  // The protected lane plan totals 49, leaving one request of platform headroom.
-  // Four recovery requests complete one held action's two-endpoint/two-host
-  // readback without stealing fresh public-action or profile capacity.
+  // The maximum per-profile research allocation is 11, so the full plan
+  // remains at 49 with one request of platform headroom. Four recovery
+  // requests complete one held action's two-endpoint/two-host readback.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
-  // Keep Profile B's seven-request discussion-research allowance in physically
-  // separate pools: four feed-discovery requests and three fresh-thread reads.
-  // Optional conversations, follow planning and RSS use their own four-request
-  // pool; they cannot consume either dedicated discussion-research pool.
+  // Profile B's seven discovery sources and three fresh-thread reads have
+  // separate protected pools. Its optional conversation/RSS/follow pool is
+  // capped at one; Profile A retains four optional, four discovery and three
+  // fresh-thread requests. Neither profile can borrow from another lane.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
     threadReadFetch: researchThreadReadFetch
-  } = createResearchSubrequestBudgetPools(runtimeFetch);
+  } = createResearchSubrequestBudgetPools(runtimeFetch, { workProfile });
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
   const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
 

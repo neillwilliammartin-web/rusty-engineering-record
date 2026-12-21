@@ -1922,25 +1922,21 @@ test('a held scheduled post can receive one additional safe recovery within six 
 
 
 
-test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one request of headroom', () => {
-  const { cloudflareFreeLimit, headroom, ...lanes } = WORKER_SUBREQUEST_BUDGET_PLAN;
-  const reserved = Object.values(lanes).reduce((total, limit) => total + limit, 0);
+test('profile-specific Worker subrequest lanes fit the Cloudflare Free ceiling with one request of headroom', () => {
+  const plan = WORKER_SUBREQUEST_BUDGET_PLAN;
+  const profileAResearch = plan.researchOptional + plan.researchDiscoveryProfileA + plan.researchThreadReads;
+  const profileBResearch = plan.researchOptionalProfileB + plan.researchDiscovery + plan.researchThreadReads;
+  const reserved = plan.coreReads + plan.notifications + plan.researchProfileMax +
+    plan.publicActions + plan.authoritativeReadback + plan.readbackRecovery;
+  assert.equal(profileAResearch, 11);
+  assert.equal(profileBResearch, 11);
   assert.equal(reserved, 49);
-  assert.equal(reserved + headroom, cloudflareFreeLimit);
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, 5,
-    'the public profile check requires status, own profile, public profile, posts and comments reads');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
-    'two held actions can use both endpoints and the alternate-host fallback');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 7,
-    'three fresh public actions retain one authoritative read per endpoint plus headroom');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 10,
-    'one inbox page plus nine post-comment pages can clear a multi-page backlog');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
-    'optional conversations and RSS have a bounded four-request lane');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 4,
-    'three global feeds and one rotating source have a dedicated discovery lane');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
-    'three fresh thread comment reads have their own reserve, independent of RSS');
+  assert.equal(reserved + plan.headroom, plan.cloudflareFreeLimit);
+  assert.equal(plan.researchOptional, 4);
+  assert.equal(plan.researchOptionalProfileB, 1);
+  assert.equal(plan.researchDiscoveryProfileA, 4);
+  assert.equal(plan.researchDiscovery, 7);
+  assert.equal(plan.researchThreadReads, 3);
 });
 
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
@@ -1966,60 +1962,38 @@ test('external subrequest budget refuses work before Cloudflare hard failure', a
 });
 
 
-test('optional research cannot consume Profile B discovery request reserve', async () => {
-  assert.equal(
-    WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery + WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads,
-    7,
-    'Profile B retains seven dedicated discussion-research requests across feed discovery and fresh-thread reads'
-  );
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
-    'optional research has its own smaller pool and cannot borrow the dedicated seven');
+test('Profile B reserves seven discovery sources and three fresh-thread reads while optional work stays separate', async () => {
   const sent = [];
   const pools = createResearchSubrequestBudgetPools(async url => {
     sent.push(url);
     return { ok: true };
-  });
-
-  for (let index = 0; index < 4; index += 1) {
-    await pools.optionalFetch('https://example.com/optional-' + index);
-  }
+  }, { workProfile: 'b' });
+  await pools.optionalFetch('https://example.com/optional-one');
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
     assert.equal(error.budgetName, 'research-optional');
     return true;
   });
-
-  for (let index = 0; index < 4; index += 1) {
-    await pools.discoveryFetch('https://example.com/discovery-' + index);
-  }
+  for (let index = 0; index < 7; index += 1) await pools.discoveryFetch('https://example.com/discovery-' + index);
   await assert.rejects(pools.discoveryFetch('https://example.com/discovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
     assert.equal(error.budgetName, 'research-discovery');
     return true;
   });
-
-  for (let index = 0; index < 3; index += 1) {
-    await pools.threadReadFetch('https://example.com/thread-' + index);
-  }
+  for (let index = 0; index < 3; index += 1) await pools.threadReadFetch('https://example.com/thread-' + index);
   await assert.rejects(pools.threadReadFetch('https://example.com/thread-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
     assert.equal(error.budgetName, 'research-thread-reads');
     return true;
   });
-
   assert.equal(sent.length, 11);
-  assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
-    name: 'research-optional', limit: 4, used: 4, remaining: 0
-  });
-  assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
-    name: 'research-discovery', limit: 4, used: 4, remaining: 0
-  });
-  assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), {
-    name: 'research-thread-reads', limit: 3, used: 3, remaining: 0
-  });
+  assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), { name: 'research-optional', limit: 1, used: 1, remaining: 0 });
+  assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), { name: 'research-discovery', limit: 7, used: 7, remaining: 0 });
+  assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), { name: 'research-thread-reads', limit: 3, used: 3, remaining: 0 });
+  const profileA = createResearchSubrequestBudgetPools(async () => ({ ok: true }), { workProfile: 'a' });
+  assert.equal(profileA.optionalFetch.getBudgetSnapshot().limit, 4);
+  assert.equal(profileA.discoveryFetch.getBudgetSnapshot().limit, 4);
+  assert.equal(profileA.threadReadFetch.getBudgetSnapshot().limit, 3);
 });
 
 

@@ -3486,6 +3486,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.ok(prompt.includes('Same-source counts scale one quantity;'));
   assert.match(prompt, /OCR noise: ignore case\/punctuation and repeated letters/u);
   assert.match(prompt, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/u);
+  assert.match(prompt, /independently recompute the result twice from the quoted operands and exact operator/u);
 });
 
 
@@ -3515,12 +3516,19 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
     async run(_model, request) { prompt = request.messages[0].content; return { response: JSON.stringify(s) }; }
   });
   await solver('A noisy force question asks what is the total force?', {
-    previousFailures: [{ status: 'failed', solverAttempts: [{ localCheckFailures: [
-      'operand-or-question-evidence-not-grounded', 'operation-evidence-not-recognised'
-    ] }] }]
+    previousFailures: [{
+      status: 'failed',
+      reason: 'moltbook-rejected-verification',
+      platformFeedback: { statusCode: 400, error: 'incorrect verification answer', hint: 'Re-read the operation.' },
+      solverAttempts: [{ localCheckFailures: [
+        'operand-or-question-evidence-not-grounded', 'operation-evidence-not-recognised'
+      ] }]
+    }]
   });
   assert.ok(prompt.includes('Quote exact source phrases.'));
   assert.ok(prompt.includes('“total” alone is no cue'));
+  assert.ok(prompt.includes('A 400 platform rejection mentioned the operation'));
+  assert.ok(prompt.includes('quote the exact source cue'));
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
@@ -3766,6 +3774,7 @@ test('challenge solver prompt requires flat scalar fields and forbids error enve
     { pass: 1 }
   );
   assert.match(prompt, /Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE/u);
+  assert.match(prompt, /independently recompute the result twice from the quoted operands and exact operator/u);
   assert.match(prompt, /Numeric fields are bare numbers; evidence fields are plain strings/u);
   assert.match(prompt, /No wrappers, error keys or prose/u);
   assert.equal(result.operandA, 50);

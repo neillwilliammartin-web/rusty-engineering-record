@@ -2428,7 +2428,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   const repo = repository();
   const requests = [];
   const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
-  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const response = 'The retry looks harmless, but without the idempotency key one timeout can charge the customer twice.';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
     repository: repo, clock
@@ -2451,11 +2451,11 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.equal(result.repairAttempts, 0, 'the example must pass first time');
   assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
-  assert.match(prompt, /first-person stance/i);
-  assert.match(prompt, /clear contrast/i);
-  assert.match(prompt, /useful consequence|reader value/i);
-  assert.match(prompt, /distinctive noun and verb/i);
-  assert.match(prompt, /Serious: fair challenge/i);
+  assert.match(prompt, /direct reply to the exact notification/i);
+  assert.match(prompt, /precise distinction|useful implication|fair counterpoint/i);
+  assert.match(prompt, /first-person wording is optional/i);
+  assert.match(prompt, /Target 8\/10/i);
+  assert.match(prompt, /Choose length and structure from the subject/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
 });
@@ -2801,7 +2801,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
   const repo = repository();
   const requests = [];
   const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
-  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const response = 'The retry looks harmless, but without the idempotency key one timeout can charge the customer twice.';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
     repository: repo,

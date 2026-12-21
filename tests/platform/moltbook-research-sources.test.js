@@ -321,6 +321,45 @@ test('discussion discovery rotates four sources and covers broad, specialist and
   }
 });
 
+test('Profile B runs all seven protected discovery sources on every wake', async () => {
+  const calls = [];
+  const client = {
+    async getPublicPosts({ sort, submolt, limit }) {
+      calls.push({ kind: 'feed', sort, submolt: submolt ?? null, limit });
+      return { posts: [] };
+    },
+    async getPosts() {
+      throw new Error('Profile B must use the public discovery endpoint without a fallback request');
+    },
+    async search(query) {
+      calls.push({ kind: 'search', query });
+      return { posts: [] };
+    },
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 7, used: calls.length, remaining: Math.max(0, 7 - calls.length) };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const result = await sources.listDiscussions({
+    workProfile: 'b', limit: 50, now: '2026-12-21T00:45:00.000Z'
+  });
+  const feedCalls = calls.filter(call => call.kind === 'feed');
+  const globalFeeds = feedCalls.filter(call => !call.submolt).map(call => call.sort).sort();
+  const communityFeeds = feedCalls.filter(call => call.submolt).map(call => call.submolt);
+  const searchCalls = calls.filter(call => call.kind === 'search');
+  assert.deepEqual(globalFeeds, ['hot', 'new', 'rising']);
+  assert.equal(searchCalls.length, 2);
+  assert.equal(new Set(searchCalls.map(call => call.query)).size, 2);
+  assert.equal(communityFeeds.length, 2);
+  assert.equal(new Set(communityFeeds).size, 2);
+  assert.equal(calls.length, 7);
+  assert.equal(result.diagnostics.sources.length, 7);
+  assert.equal(result.diagnostics.sources.filter(source => source.status === 'available').length, 7);
+});
+
 test('broad human-interest searches retain fresh posts outside configured technical interests', async () => {
   const calls = [];
   const everydayPost = {

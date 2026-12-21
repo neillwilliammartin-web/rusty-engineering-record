@@ -2981,7 +2981,18 @@ test('provider rejection diagnostics are retained without storing raw provider m
       }
     },
     async draftReply() {
-      return { accepted: false, reason: 'ai-provider-error', responseDiagnostics: diagnostics };
+      return {
+        accepted: false,
+        reason: 'ai-provider-error',
+        responseDiagnostics: diagnostics,
+        repairDiagnostics: {
+          failureClass: 'pipeline-error',
+          failureStage: 'notification-writing-context',
+          pipelineErrorName: 'TypeError',
+          pipelineErrorCode: 'AI_RESPONSE_SHAPE_INVALID',
+          providerInvoked: true
+        }
+      };
     }
   });
 
@@ -2995,6 +3006,9 @@ test('provider rejection diagnostics are retained without storing raw provider m
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerCode, 'upstream-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerCauseCode, 'UND_ERR_SOCKET');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerMessageFingerprint, 'deadbeef12345678');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.failureStage, 'notification-writing-context');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorName, 'TypeError');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorCode, 'AI_RESPONSE_SHAPE_INVALID');
   assert.deepEqual(job.payload.draftFailureDiagnostics.editorialReview.scores,
     { originality: 2, specificity: 2, personality: 1.5, readerValue: 1, witAndEdge: 1 });
   assert.equal(job.payload.draftFailureDiagnostics.editorialReview.total, 6.5);
