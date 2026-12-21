@@ -147,3 +147,16 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - No additional Cron trigger, separate Worker, observer job, or synthetic monitor.
 - No change to Gemma 4 26B, public activity caps, notification subcap, 21-second gap, or the natural `:15`/`:45` timetable.
 - No D1 migration, secret rotation, public write, challenge replay, or production experiment.
+
+
+## 2026-12-21 — notification Workflow extraction checkpoint
+
+- **Exact candidate source:** `418baf247273baeea8d865c7d09edae921f90506`. PR #963 remains draft.
+- **Inbox unit:** `readNotificationInboxPageWorkUnit` reads and classifies one bounded inbox page. It is read-only, respects the notifications request lane, returns a safe deferred result before network access when that lane is empty, and never persists notifications or advances the inbox cursor. The synchroniser exposes it as `readInboxPageWorkUnit`.
+- **Comment unit:** `processNotificationCommentWorkUnit` reads one saved post-comment page and selects at most one eligible public comment. It saves the deterministic notification record first, then persists the processed-comment checkpoint. The saved comment-page cursor is retained; this unit never advances it. The synchroniser exposes `processCommentWorkUnit`.
+- **Restart/replay:** the per-post checkpoint retains the page size, cursor and bounded processed-ID set, so a fresh runtime resumes with the same page size. A failed notification save leaves the saved cursor and processed IDs untouched. A failed completion-marker save can replay the deterministic notification without duplicating its record. Malformed saved checkpoints fail before another external read.
+- **Inbox classification:** duplicates are removed; private-message events do not become public reply work; unfamiliar typed events remain explicitly unclassified rather than being guessed to be a no-reply category.
+- **Exact-SHA gates:** all five passed on this exact commit: Source CI run `50909747505` (1,875 tests, 0 failures; offline acceptance proof and production/isolated build dry-runs succeeded), fast PR feedback `50909747586`, offline verification `50909747581`, first-pass writing `50909747479`, and offline CPU profile `50909747547`.
+- **CPU evidence:** 29 offline Node CPU profiles completed. Matched text-scoring median improved from 0.0820 to 0.0302 ms/call; London-time conversion median improved from 20.551 to 7.695 ms per 1,825 conversions, with exact output equality. These are isolated offline workloads, not Cloudflare CPU measurements and do not prove the live CPU overrun is fixed.
+- **Still outstanding:** inbox-page notification persistence as its own resumable unit, a durable per-post cursor-commit operation, Workflow orchestration of inbox/post/comment steps, and a single carried request-budget snapshot across every recreated runtime. The existing `sync()` remains the compatibility path; the new units are not connected to production Cron or an active Workflow resource.
+- **Safety:** production Worker v331, Cron, D1, KV, secrets, Gemma 4 26B, Moltbook activity and natural :15/:45 schedule remain untouched. No production Workflow binding/resource, migration, live API request, public write, challenge replay or deployment occurred. £0 / Cloudflare Free remain unchanged.
