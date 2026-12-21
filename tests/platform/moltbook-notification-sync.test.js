@@ -3673,7 +3673,7 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
 
 test('notification post work units select a stable bounded page and resume after completed IDs', () => {
   const first = selectNotificationPostWorkUnit(
-    ['post-a', 'post-b', 'post-a', '', 'post-c', 'post-\\u0001bad'],
+    ['post-a', 'post-b', 'post-a', '', 'post-c', 'post-\u0001bad'],
     new Set(),
     1
   );
