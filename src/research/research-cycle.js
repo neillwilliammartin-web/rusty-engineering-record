@@ -599,9 +599,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
-  if (workUnit !== null && (!workUnit || typeof workUnit !== 'object' || workUnit.kind !== 'conversation' ||
+  if (workUnit !== null && (!workUnit || typeof workUnit !== 'object' ||
+      !['conversation', 'discussion-candidate'].includes(workUnit.kind) ||
       typeof workUnit.recordId !== 'string' || !workUnit.recordId.trim())) {
-    throw new TypeError('workUnit must be null or a conversation unit with a recordId');
+    throw new TypeError('workUnit must be null or a conversation/discussion-candidate unit with a recordId');
   }
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
@@ -1002,7 +1003,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Once the AI allowance is exhausted, keep checking already-joined
   // conversations so unseen human replies are preserved, but stop lower-
   // priority discovery until the next daily reset.
-  const discussionsDue = workUnit === null && !aiBudgetUnavailable && Boolean(sources.listDiscussions) && await due('discussions');
+  const candidateWorkUnit = workUnit?.kind === 'discussion-candidate';
+  const discussionsDue = (workUnit === null || candidateWorkUnit) && !aiBudgetUnavailable &&
+    (candidateWorkUnit || Boolean(sources.listDiscussions)) &&
+    (candidateWorkUnit || await due('discussions'));
   const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
     : typeof sources.getBudgetSnapshot === 'function'
@@ -1016,7 +1020,40 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     summary.warnings.push('discussion-discovery-deferred-to-preserve-seven-source-scan');
   } else if (discussionsDue) {
     try {
-      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt, workProfile });
+      let discussions;
+      if (candidateWorkUnit) {
+        const savedCandidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
+        const selected = savedCandidates.find(candidate => candidate.id === workUnit.recordId);
+        if (!selected) {
+          summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
+          discussions = [];
+        } else if (selected.status === 'join-queued' || selected.terminalSkip === true ||
+            (selected.nextAttemptAt && Date.parse(selected.nextAttemptAt) > Date.parse(observedAt))) {
+          summary.warnings.push('research-work-unit-not-ready:' + workUnit.recordId);
+          discussions = [];
+        } else {
+          const evidence = selected.evidence ?? {};
+          discussions = [{
+            id: selected.subjectId,
+            title: selected.title,
+            summary: selected.summary,
+            url: selected.sourceUrl ?? selected.url ?? null,
+            authorId: selected.sourceAuthorId ?? null,
+            authorName: selected.sourceAuthorName ?? null,
+            createdAt: selected.sourceCreatedAt ?? selected.firstDiscoveredAt ?? selected.createdAt,
+            tags: Array.isArray(evidence.tags) ? evidence.tags : [],
+            matchedInterests: Array.isArray(evidence.matchedInterests) ? evidence.matchedInterests : [],
+            communityPrompt: evidence.communityPrompt === true,
+            broadDiscovery: evidence.broadDiscovery === true,
+            activityScore: evidence.activityScore ?? null,
+            upvotes: evidence.upvotes ?? null,
+            commentCount: Number.isFinite(evidence.commentCount) ? evidence.commentCount : 0,
+            ageHours: evidence.ageHours ?? null
+          }];
+        }
+      } else {
+        discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt, workProfile });
+      }
       const discoveryDiagnostics = discussions?.diagnostics ?? null;
       if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
         summary.discussionSourceDiagnostics = discoveryDiagnostics;
@@ -1918,7 +1955,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     summary.workUnit = {
       kind: workUnit.kind,
       recordId: workUnit.recordId,
-      completed: summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
+      completed: workUnit.kind === 'conversation'
+        ? summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
+        : summary.initialThreadsChecked > 0
     };
   }
   return summary;
