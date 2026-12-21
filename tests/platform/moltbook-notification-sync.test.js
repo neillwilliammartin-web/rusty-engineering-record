@@ -3870,6 +3870,44 @@ test('synchronizer exposes one-comment persistence without invoking the reply wr
   assert.equal(draftCalls, 0);
 });
 
+test('synchronizer exposes the durable one-comment Workflow operation', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() {
+        return { comments: [
+          { id: 'comment-facade-unit', content: 'A public comment', author: { name: 'Dara' }, created_at: '2026-12-21T21:15:00.000Z' }
+        ] };
+      }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => { throw new Error('comment work unit must not draft'); },
+    clock: { now: () => '2026-12-21T22:00:00.000Z' }
+  });
+  const result = await sync.processCommentWorkUnit({
+    postId: 'post-facade-unit', homeReportedCount: 1
+  });
+  assert.equal(result.status, 'processed');
+  assert.equal(result.processed.commentId, 'comment-facade-unit');
+  assert.deepEqual(result.checkpoint.processedCommentIds, ['comment-facade-unit']);
+  assert.equal(result.pageCursorAdvanced, false);
+});
+
+test('resumable comment unit fails closed on a malformed saved checkpoint', async () => {
+  const repository = makeRepository();
+  repository.getNotificationCommentPageState = async () => ({
+    cursor: null, processedCommentIds: ['valid-id', 42]
+  });
+  let reads = 0;
+  await assert.rejects(processNotificationCommentWorkUnit({
+    readClient: { async getPostComments() { reads += 1; return { comments: [] }; } },
+    repository, postId: 'post-invalid-state', agentName: 'rustybollocks'
+  }), /processed comment IDs are invalid/u);
+  assert.equal(reads, 0, 'invalid durable state is rejected before an external read');
+});
+
 test('synchronizer exposes its bounded one-post reader for independent Workflow steps', async () => {
   const repository = makeRepository();
   const calls = [];
