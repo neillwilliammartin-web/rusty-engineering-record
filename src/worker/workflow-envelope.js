@@ -42,7 +42,15 @@ const WORKFLOW_PHASES = new Set([
   'complete'
 ]);
 
-function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Object.isFrozen(value)) {\n    for (const child of Object.values(value)) deepFreeze(child);\n    Object.freeze(value);\n  }\n  return value;\n}\n\nfunction plainObject(value) {
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function plainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
@@ -250,8 +258,14 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
 
 export function getHeartbeatWorkflowStepName(envelope) {
   const current = validateEnvelopeShape(envelope);
+  const identity = current.workUnit ? current.workUnit.kind + '|' + current.workUnit.recordId : 'no-unit';
+  let hash = 2166136261;
+  for (let index = 0; index < identity.length; index += 1) {
+    hash ^= identity.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
   const unit = current.workUnit
-    ? encodeURIComponent(current.workUnit.kind) + ':' + encodeURIComponent(current.workUnit.recordId)
+    ? encodeURIComponent(current.workUnit.kind) + ':' + (hash >>> 0).toString(16).padStart(8, '0')
     : 'no-unit';
   return [
     encodeURIComponent(current.heartbeatId),
