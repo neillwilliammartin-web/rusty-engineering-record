@@ -39,6 +39,12 @@ test('one Cron wake can run the bounded saved-step batch with a full 21-second g
   assert.equal(result.stepBatch.finished, true);
   assert.equal(result.stepBatch.heartbeatId, 'rusty-normal-1');
   assert.equal(result.stepBatch.scheduledTime, tick().scheduledTime);
+  assert.ok(Number.isSafeInteger(result.stepBatch.runtimeInitDurationMs));
+  assert.ok(Number.isSafeInteger(result.stepBatch.stepBatchDurationMs));
+  assert.ok(Number.isSafeInteger(result.stepBatch.stepDurationMsTotal));
+  assert.ok(Number.isSafeInteger(result.stepBatch.stepDurationMsMax));
+  assert.ok(Number.isSafeInteger(result.stepBatch.durationMs));
+  assert.ok(result.stepBatch.stepSummaries.every(step => Number.isSafeInteger(step.durationMs)));
   assert.deepEqual(result.stepBatch.stepSummaries.map(step => step.publicWrites), [1, 1, 1, 0]);
 });
 
