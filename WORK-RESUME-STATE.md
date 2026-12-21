@@ -1,3 +1,17 @@
+## 2026-12-21T21:36Z — D1 single-row selection and legacy eligibility repaired
+
+- Candidate PR #963, branch candidate/rusty-cpu-20261221, base rusty-production-release-20261211. Exact code/test SHA: ce62fe68b8a0fec92f479a61bebb257c85651e6c. PR open / draft / mergeable / undeployed.
+- Exact-SHA gates all passed: Source CI [50904381865] 1,853/1,853 plus YAML 11/11; fast PR feedback [50904381845] 1,853/1,853; first-pass writing [50904381920]; offline verification [50904381849]; candidate offline CPU profile [50904381837].
+- D1 research selection now returns one due joined conversation and one eligible discussion candidate, with completed Workflow IDs excluded by a bound JSON array. The coordinator fetches the chosen conversation/candidate by primary key and refreshes after a completed conversation so the next candidate can be selected without reloading the full inventory.
+- Legacy eligibility regression fixed: SQL three-valued logic had excluded candidates with absent status/terminalSkip metadata. Nullable policy predicates now explicitly default to false, matching the JS eligibility policy. The two-process local Wrangler Workflow test confirms a newly saved candidate with missing optional metadata is selected and resumed.
+- Durable Workflow boundary: pending heartbeat completion metadata is returned and restored across a fresh isolate. Request-budget snapshots remain scoped to the heartbeat; Profile B discovery uses seven requests and the continuation thread read uses one request in the local proof. No live requests/writes are made by this proof.
+- Notification decomposition: pure inbox-page classification, one-comment selector and deterministic bounded post selector are present. The post selector is not yet a separately callable durable processing operation; inbox acquisition, backlog and post processing remain in the sync facade.
+- Offline CPU evidence on this SHA: writing scorer 0.0752 to 0.0270 ms/call with exact result equality; London-time conversion 17.247 to 7.299 ms per 1,825 conversions, all 1,825 outputs identical. These are offline comparisons only; live Cloudflare CPU overrun and RST-RUN-001 remain unresolved.
+- Still outstanding: independently resumable notification post operation and page-cursor checkpoint, notification coordinator phases, feed/agent/follow/recommendation work units, and scheduled-runner integration. No production Workflow resource or binding.
+- Safety boundary: no production D1/KV writes, migration, AI call, Moltbook request/write, manual heartbeat/restart, Cron change or deployment. No production changes made in this work. Keep PR #963 draft.
+
+---
+
 ## 2026-12-21T21:35Z — single-row research selection and legacy-candidate eligibility
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested code head before this documentation update: `ce62fe68b8a0fec92f479a61bebb257c85651e6c`. PR remains open, draft, mergeable and undeployed.
