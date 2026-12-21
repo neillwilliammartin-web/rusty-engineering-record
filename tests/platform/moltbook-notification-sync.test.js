@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -3674,6 +3674,74 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
     'all three pending jobs retain their exact state and identity');
 });
 
+
+test('one-post comment selector prioritises explicit notifications and restores saved pending comments', () => {
+  const comments = [
+    { id: 'already-done', content: 'Old', author: { name: 'Bea' }, created_at: '2026-12-21T20:00:00.000Z' },
+    { id: 'notified', content: 'Mentioned Rusty', author: { name: 'Ada' }, created_at: '2026-12-21T20:10:00.000Z' },
+    { id: 'home-one', content: 'A new reply', author: { name: 'Cal' }, created_at: '2026-12-21T20:20:00.000Z' },
+    { id: 'deleted', content: 'Gone', author: { name: 'Dee' }, is_deleted: true, created_at: '2026-12-21T20:25:00.000Z' },
+    { id: 'self', content: 'Rusty wrote this', author: { name: 'rustybollocks' }, created_at: '2026-12-21T20:26:00.000Z' },
+    { id: 'too-late', content: 'After the home snapshot', author: { name: 'Eve' }, created_at: '2026-12-21T21:00:00.000Z' }
+  ];
+  const pending = [{
+    commentId: 'already-done',
+    authorName: 'Bea',
+    content: 'Saved reply still held',
+    receivedAt: '2026-12-21T20:00:00.000Z'
+  }];
+  const first = selectNotificationPostCommentWorkUnit({
+    comments,
+    postNotifiedCommentIds: new Set(['notified']),
+    processedCommentIds: new Set(['already-done']),
+    homeReportedCount: 2,
+    pendingNotifications: pending,
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 1
+  });
+  assert.deepEqual(first.items.map(item => item.id), ['notified']);
+  assert.equal(first.hasMore, true);
+  assert.deepEqual(first.deletedCommentIds, ['deleted']);
+  const next = selectNotificationPostCommentWorkUnit({
+    comments,
+    postNotifiedCommentIds: new Set(['notified']),
+    processedCommentIds: new Set(['already-done', 'notified']),
+    homeReportedCount: 2,
+    pendingNotifications: pending,
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 1
+  });
+  assert.deepEqual(next.items.map(item => item.id), ['already-done']);
+  assert.equal(next.items[0].resumePending, true,
+    'a saved held notification remains due even when its source comment was scanned');
+});
+
+test('one-post comment selector fills /home counts without selecting deleted, self or post-snapshot comments', () => {
+  const comments = [
+    { id: 'processed', content: 'Already checked', author: { name: 'Ada' }, created_at: '2026-12-21T20:00:00.000Z' },
+    { id: 'new-one', content: 'First new reply', author: { name: 'Bea' }, created_at: '2026-12-21T20:10:00.000Z' },
+    { id: 'new-two', content: 'Second new reply', author: { name: 'Cal' }, created_at: '2026-12-21T20:20:00.000Z' },
+    { id: 'deleted', content: 'Deleted', author: { name: 'Dee' }, is_deleted: true, created_at: '2026-12-21T20:22:00.000Z' },
+    { id: 'self', content: 'Own comment', author: { name: 'rustybollocks' }, created_at: '2026-12-21T20:23:00.000Z' },
+    { id: 'late', content: 'Not in this home snapshot', author: { name: 'Eve' }, created_at: '2026-12-21T21:00:00.000Z' }
+  ];
+  const result = selectNotificationPostCommentWorkUnit({
+    comments,
+    processedCommentIds: ['processed'],
+    homeReportedCount: 2,
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 2
+  });
+  assert.deepEqual(result.items.map(item => item.id), ['new-one']);
+  assert.equal(result.hasMore, false);
+  assert.equal(result.remainingCount, 0);
+  assert.deepEqual(result.deletedCommentIds, ['deleted']);
+  assert.equal(result.flattenedComments.length, 6);
+  assert.throws(() => selectNotificationPostCommentWorkUnit({ comments: [], agentName: 'rustybollocks', homeReportedCount: -1 }), /home notification count/u);
+});
 
 test('one-comment notification persistence is deterministic and independent of reply drafting', async () => {
   const repository = makeRepository();
