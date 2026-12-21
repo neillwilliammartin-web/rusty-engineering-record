@@ -478,6 +478,20 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         lastDraftAttemptAt: row.last_draft_attempt_at
       }));
     },
+    async deleteDiscussionDiscoveryCheckpoints(heartbeatId) {
+      if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
+          heartbeatId.length > 128 || /[\\u0000-\\u001f]/u.test(heartbeatId)) {
+        throw new TypeError('valid discussion discovery heartbeat ID is required');
+      }
+      const prefix = 'discussion-source:' + heartbeatId.trim() + ':';
+      const planId = 'discussion-source-plan:' + heartbeatId.trim();
+      const result = await run(
+        "DELETE FROM rusty_research_records WHERE (kind = 'discussion-discovery-source' AND substr(id, 1, ?) = ?) OR (kind = 'discussion-discovery-plan' AND id = ?)",
+        prefix.length, prefix, planId
+      );
+      invalidateRecordCache();
+      return result?.meta?.changes ?? result?.changes ?? 0;
+    },
     async getResearchRecord(id) {
       if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
         throw new TypeError('valid research record ID is required');
