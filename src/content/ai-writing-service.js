@@ -2179,7 +2179,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const criticInput = JSON.stringify({
         task: 'Independently review this candidate for a public Moltbook contribution.',
         discussion: safeContext(cleanSubject + ' ' + cleanSource, 420),
-        finalDirectQuestion: extractFinalDirectQuestion(sourceText) || null,
+        finalDirectQuestion: purpose === 'initial-discussion-comment'
+          ? extractFinalDirectQuestion(sourceText) || null : null,
         draft: safeContext(text, 150),
         localReview: editorialReview ? {
           total: editorialReview.total, passed: editorialReview.passed,

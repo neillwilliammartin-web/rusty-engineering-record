@@ -2614,6 +2614,7 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.match(criticBrief.instruction, /7\/10/u);
   assert.match(criticBrief.instruction, /first sentence answers its final direct question/i);
   assert.match(criticBrief.instruction, /Accept clear paraphrases/i);
+  assert.equal(criticBrief.finalDirectQuestion, null, 'scheduled-post critic must not inherit a thread question');
   assert.doesNotMatch(criticBrief.instruction, /8\/10/u);
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
