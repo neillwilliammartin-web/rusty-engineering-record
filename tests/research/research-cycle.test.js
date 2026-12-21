@@ -22,6 +22,33 @@ async function temporaryRepository(t, name = 'research.json') {
   return { dir, repository: createJsonResearchRepository({ filePath: join(dir, name) }) };
 }
 
+test('research cycle skips Rusty RSS writing context when no draft is needed', async t => {
+  const { repository } = await temporaryRepository(t);
+  let rssContextReads = 0;
+  const originalList = repository.listResearchRecords.bind(repository);
+  const countedRepository = {
+    ...repository,
+    async listResearchRecords(query) {
+      if (query?.kind === 'rss-item' && query?.lane === 'rusty_self') rssContextReads += 1;
+      return originalList(query);
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:00:00Z',
+    settings: { interests: [], feeds: [] },
+    sources: {
+      async listAgents() { return []; },
+      async listDiscussions() { return []; },
+      async readFeed() { return []; }
+    },
+    repository: countedRepository,
+    workProfile: 'a'
+  });
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsDraftFailures, 0);
+  assert.equal(rssContextReads, 0);
+});
+
 test('research history and learning survive reopening the persistent repository', async t => {
   const { dir, repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'agent:1', kind: 'agent-candidate', lane: 'moltbook', subjectId: '1', createdAt: '2026-12-07T10:00:00Z' });
