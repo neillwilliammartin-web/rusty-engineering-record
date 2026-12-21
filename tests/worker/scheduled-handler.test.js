@@ -999,3 +999,32 @@ test('scheduled step telemetry separates attempted comments from visible comment
   assert.equal(JSON.stringify(batch).includes('PRIVATE COMMENT BODY'), false);
   assert.equal(JSON.stringify(batch).includes('PRIVATE VERIFIED-PENDING BODY'), false);
 });
+
+test('scheduled batch telemetry records the exact logical heartbeat closed at a slot boundary', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          action: 'start-normal-heartbeat',
+          logicalHeartbeatId: 'rusty-online-20261221151500000',
+          logicalHeartbeatClosed: true,
+          logicalHeartbeatCloseReason: 'logical-heartbeat-slot-window-ended',
+          closedLogicalHeartbeatId: 'rusty-online-20261221144500000',
+          heartbeatStatus: 'in-progress',
+          publicWrites: 0
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1
+  });
+
+  await handler(tick(Date.parse('2026-12-21T15:15:00.000Z')), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.logicalHeartbeatClosed, true);
+  assert.equal(batch.logicalHeartbeatCloseReason, 'logical-heartbeat-slot-window-ended');
+  assert.equal(batch.closedLogicalHeartbeatId, 'rusty-online-20261221144500000');
+});
