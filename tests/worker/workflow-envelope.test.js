@@ -177,7 +177,7 @@ test('tracks completed work units and refuses to skip an unfinished unit', () =>
     workUnit: { kind: 'discussion-candidate', recordId: 'candidate:456' },
     cursor: { candidateOffset: 2 },
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
-  }), /cannot replace an unfinished Workflow work unit/u);
+  }), /cannot replace an unfinished work unit/u);
   assert.throws(() => advanceHeartbeatWorkflowEnvelope(first, {
     phase: 'discussion-candidate',
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
