@@ -607,7 +607,7 @@ export async function runNotificationInboxPageWorkflow({
     ? current.cursor.notificationPageCursor : null;
   if (suppliedCursor !== null &&
       (typeof suppliedCursor !== 'string' || suppliedCursor.length > 512 ||
-       /[\\u0000-\\u001f]/u.test(suppliedCursor))) {
+       /[\u0000-\u001f]/u.test(suppliedCursor))) {
     throw new TypeError('notification Workflow page cursor is invalid');
   }
   const pageUnit = Object.freeze({
@@ -643,7 +643,7 @@ export async function runNotificationInboxPageWorkflow({
       }
       if (pageCursorAtStart !== null &&
           (typeof pageCursorAtStart !== 'string' || pageCursorAtStart.length > 512 ||
-           /[\\u0000-\\u001f]/u.test(pageCursorAtStart))) {
+           /[\u0000-\u001f]/u.test(pageCursorAtStart))) {
         throw new TypeError('durable notification inbox page cursor is invalid');
       }
       const read = await runtime.ports.notifications.readInboxPageWorkUnit({
