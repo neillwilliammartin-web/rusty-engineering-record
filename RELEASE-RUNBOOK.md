@@ -1,3 +1,18 @@
+# Current release policy — 21 December 2026
+
+**This is the controlling release policy.** Older release evidence and earlier isolated-runtime gate descriptions elsewhere in the repository are historical records only.
+
+- £0 / Cloudflare Free only. No paid upgrades, overages, extra limits or new subscriptions.
+- Production runtime: `rusty-moltbook-live`, currently v327 at 100% traffic. Never use production as a test environment.
+- Validation: exact-commit GitHub source CI, offline regression/fixture tests, local build/artifact checks, Wrangler configuration dry-runs, then the controlled release workflow and independent Cloudflare readback.
+- The isolated Cloudflare runtime deployment workflow is disabled. No isolated Worker is deployed. Do not deploy one, create temporary diagnostic hostnames/tokens, or claim isolated restart/persistence proof.
+- Production release workflow must not apply D1 migrations, write production D1/KV, alter secrets, change Cron, run heartbeat/challenge replay, or make public Moltbook test actions.
+- Runtime code changes must follow the production release branch/PR process. `main` is used for operator documentation/coordination and is currently diverged from `rusty-production-release-20261211`; never merge/rebase/cherry-pick/reset between them as housekeeping.
+- Current queue: 0 open PRs; 5 open engineering issues (#903, #677, #679, #481, #901). The issues are future engineering work, not completed code awaiting deployment.
+- CPU compliance remains unresolved: the 00:00 watchdog flagged four pre-v327 natural samples above the 10 ms Free Cron target. No post-v327 improvement is proven. Await the 01:00 scheduled watchdog; never manufacture an invocation.
+
+---
+
 # D1 daily allowance exhaustion — controlled recovery (added 2026-12-15)
 
 This procedure applies when Cloudflare reports the account-wide D1 Free daily rows-read or rows-written limit has been reached.
