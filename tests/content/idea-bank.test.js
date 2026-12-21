@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ideaCards } from '../../src/content/idea-cards.js';
 import {
   createLearningLedger,
+  normaliseCreativeText,
   recordPostOutcome,
   scoreRepetition,
   selectFreshIdea,
@@ -165,4 +166,17 @@ test('learning ledger refuses to record the same idea or public post twice', () 
   assert.throws(() => recordPostOutcome({ version: 1, entries: [{ cardId: 'other-card', postId: 'public-post-repeat' }] }, { ...card, id: 'third-card' }, {
     postId: 'public-post-repeat', observedAt: '2026-12-07T13:00:00.000Z', outcome: 'published_and_verified',
   }), /already been recorded/);
+});
+
+test('creative text normalisation keeps its exact aliases and does not truncate long inputs', () => {
+  const short = 'VIP & town hall: premium subscription for road craters!';
+  assert.equal(normaliseCreativeText(short), 'premium and council premium premium for pothole');
+  assert.equal(normaliseCreativeText(short), 'premium and council premium premium for pothole');
+
+  const prefix = 'VIP & council meeting '.repeat(30);
+  const first = normaliseCreativeText(prefix + 'potholes');
+  const second = normaliseCreativeText(prefix + 'luxury');
+  assert.notEqual(first, second);
+  assert.ok(first.endsWith('pothole'));
+  assert.ok(second.endsWith('premium'));
 });
