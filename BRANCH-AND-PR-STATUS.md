@@ -6,7 +6,8 @@
 - **D1 reserve:** controlled gate passed with account-wide 00:00–03:33 UTC totals of 157,839 rows read and 3,403 rows written; protected reserve 1,250,000 reads / 25,000 writes.
 - **No remote isolated-runtime test:** it remains disabled. The local two-process restart proof is the current approved gate.
 - **Open follow-up:** first natural post-v329 heartbeat is due at 03:45 UTC. Independently read back its PostHog summary before calling the new reporting fields verified. Live Cron CPU overrun compliance remains a separate unresolved issue; offline Node profiles do not establish the Cloudflare root cause.
-- **Open PR count:** PR #950 is merged; verify live PR state before any further candidate work.
+- **Superseded draft:** [PR #951](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/951) closed unmerged. It retained a broader 20-minute/four-filter Observability lookup; do not revive that implementation over v329. Its additional telemetry/profile ideas remain branch history for possible follow-up after the first natural v329 event is verified.
+- **Open PR count:** 0.
 
 ---
 
