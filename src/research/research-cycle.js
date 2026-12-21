@@ -1,6 +1,7 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { conversationDraftDecision, conversationFollowUpLimitReached, MAX_CONVERSATION_FOLLOW_UPS } from './conversation-policy.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
@@ -45,8 +46,6 @@ async function loadCreativeHistory(repository) {
 
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
-
-const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v5-edge-aligned-first-pass-2026-12-19';
 
 const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
   'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
@@ -1028,8 +1027,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (!selected) {
           summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
           discussions = [];
-        } else if (selected.status === 'join-queued' || selected.terminalSkip === true ||
-            (selected.nextAttemptAt && Date.parse(selected.nextAttemptAt) > Date.parse(observedAt))) {
+        } else if (isDiscussionCandidateTemporarilySkipped(selected, Date.parse(observedAt))) {
           summary.warnings.push('research-work-unit-not-ready:' + workUnit.recordId);
           discussions = [];
         } else {
@@ -1093,38 +1091,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         mutedThreadIds = muted.map(item => item.subjectId);
       }
       const nowMs = Date.parse(observedAt);
-      const terminalSkipReasons = new Set([
-        'no-worthy-contribution', 'comment-self-check-failed',
-        'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
-        'comment-too-long'
-      ]);
-      const isPromptRevisionRetryCandidate = item => item.status === 'ai-skipped' &&
-        item.lastDraftReason === 'writing-quality-rejected' &&
-        Number(item.draftQaAttemptCount ?? 0) > 0 &&
-        Number(item.draftAttemptCount ?? 0) <= 1 &&
-        item.draftPromptVersion !== INITIAL_DISCUSSION_PROMPT_VERSION;
-      // Older releases mislabeled repair/pipeline exceptions as ai-request-failed
-      // and imposed a 24-hour cooldown. These candidates had no public action.
-      const isLegacyMisclassifiedPipelineCandidate = item => item.status === 'ai-skipped' &&
-        item.lastDraftReason === 'ai-request-failed' &&
-        item.terminalSkip !== true &&
-        Number(item.draftAttemptCount ?? 0) <= 1 &&
-        Number(item.draftQaAttemptCount ?? 0) === 0;
-      const isTerminallySkippedCandidate = item => !isPromptRevisionRetryCandidate(item) && (
-        item.terminalSkip === true ||
-        (item.status === 'ai-skipped' &&
-          (Number(item.draftQaAttemptCount ?? 0) > 0 || terminalSkipReasons.has(item.lastDraftReason)))
-      );
-      const temporarilySkipped = candidates.filter(item =>
-        item.status === 'join-queued' ||
-        isTerminallySkippedCandidate(item) ||
-        (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs &&
-          !isLegacyMisclassifiedPipelineCandidate(item)) ||
-        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
-        (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
-          Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
-          Date.parse(item.lastDraftAttemptAt) + 24 * 60 * 60_000 > nowMs)
-      ).map(item => item.subjectId);
+      const temporarilySkipped = candidates
+        .filter(item => isDiscussionCandidateTemporarilySkipped(item, nowMs))
+        .map(item => item.subjectId);
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
       const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
       const blockedThreadIds = [...new Set([
