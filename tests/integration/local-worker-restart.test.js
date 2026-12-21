@@ -222,7 +222,7 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(startProof.ok, true, JSON.stringify(startProof));
     assert.equal(startProof.instanceId, instanceId);
 
-    const waitUrl = 'http://127.0.0.1:' + port + '/workflow-wait?instance_id='
+    const waitUrl = 'http://127.0.0.1:' + port + '/workflow-wait?instance_id=' +
       encodeURIComponent(instanceId) + '&marker_id=' + encodeURIComponent(markerId);
     const waitResponse = await fetch(waitUrl, {
       headers: { 'x-rusty-isolated-test-token': token },
