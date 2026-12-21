@@ -134,8 +134,8 @@ async function readPublicPostsWithFallback(client, options, { fallbackClient = c
     // The three primary feeds are attempted first. A public fallback is used
     // only for an eligible read failure and consumes the same protected slot;
     // the rotating supplementary source is then explicitly deferred.
-    const budget = typeof client.getBudgetSnapshot === 'function'
-      ? client.getBudgetSnapshot() : null;
+    const budget = typeof fallbackClient.getBudgetSnapshot === 'function'
+      ? fallbackClient.getBudgetSnapshot() : null;
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
     let response;
     try {
@@ -245,7 +245,7 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
   };
 }
 
-export function createMoltbookResearchSources({ client, interests = [] } = {}) {
+export function createMoltbookResearchSources({ client, fallbackClient = client, interests = [] } = {}) {
   if (!client || typeof client.getPosts !== 'function' || typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
     throw new TypeError('A complete Moltbook read client is required');
