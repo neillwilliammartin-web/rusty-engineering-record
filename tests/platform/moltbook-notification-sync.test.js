@@ -34,6 +34,9 @@ test('synchronizer post selection derives a bounded queue from saved notificatio
     postId: 'post-saved',
     commentId: 'comment-saved',
     eventType: 'comment_reply',
+    authorName: 'Ada',
+    content: 'A saved public comment needs a reply',
+    parentCommentId: 'parent-saved',
     receivedAt: '2026-12-21T22:40:00.000Z'
   });
   await repository.setNotificationCommentPageState('post-retry', {
@@ -61,7 +64,18 @@ test('synchronizer post selection derives a bounded queue from saved notificatio
   });
   assert.equal(result.status, 'available');
   assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-saved', 'post-retry']);
-  assert.deepEqual(result.posts.find(item => item.postId === 'post-saved').postNotifiedCommentIds, ['comment-saved']);
+  const savedPost = result.posts.find(item => item.postId === 'post-saved');
+  assert.deepEqual(savedPost.postNotifiedCommentIds, ['comment-saved']);
+  assert.deepEqual(savedPost.pendingNotifications, [{
+    commentId: 'comment-saved',
+    authorName: 'Ada',
+    content: 'A saved public comment needs a reply',
+    receivedAt: '2026-12-21T22:40:00.000Z',
+    parentCommentId: 'parent-saved',
+    eventType: 'comment_reply'
+  }]);
+  assert.equal(savedPost.pendingNotificationCount, 1);
+  assert.equal(savedPost.pendingNotificationsTruncated, false);
   assert.equal(result.posts.find(item => item.postId === 'post-retry').pageCursor, 'cursor-next');
 });
 
@@ -3930,6 +3944,31 @@ test('one-comment Workflow unit resumes from a durable checkpoint in a fresh run
   assert.equal(second.pageCursorAdvanced, false);
   assert.equal(repository.notifications.size, 2);
   assert.equal(repository.jobs.size, 0, 'the isolated comment unit does not create or duplicate reply jobs');
+});
+
+test('one-comment unit preserves the saved notification event type when rebuilding a pending comment', async () => {
+  const repository = makeRepository();
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    postId: 'post-saved-event-type',
+    agentName: 'rustybollocks',
+    postNotifiedCommentIds: ['comment-saved-event-type'],
+    pendingNotifications: [{
+      commentId: 'comment-saved-event-type',
+      authorName: 'Ada',
+      content: 'A saved mention that is not in the live page',
+      receivedAt: '2026-12-21T21:05:00.000Z',
+      parentCommentId: null,
+      eventType: 'mention'
+    }],
+    eventType: 'comment_reply'
+  });
+  assert.equal(result.status, 'processed');
+  assert.equal(result.processed.eventType, 'mention');
+  assert.equal(result.processed.notification.eventType, 'mention');
 });
 
 test('failed notification persistence leaves the saved per-post cursor and processed IDs unchanged', async () => {
