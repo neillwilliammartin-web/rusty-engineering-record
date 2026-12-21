@@ -1969,3 +1969,15 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Offline CPU evidence: 29 Node profiles. Writing score median 0.0773 to 0.0279 ms/call; London-time conversion 17.577 to 7.203 ms per 1,825 conversions; exact outputs in both comparisons. This does not measure Cloudflare production CPU.
 - Remaining: durable orchestration of page read → per-item persistence → comment work → guarded cursor commit, with the exact same request-budget snapshot restored across each fresh runtime. Existing `sync()` remains the production compatibility path.
 - Production v331, Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity, and natural :15/:45 schedule remain untouched. PR #963 remains draft and undeployed; no live API requests, public writes, migrations, or production Workflow resources.
+
+
+### Durable one-event Workflow step — exact candidate proof
+
+- Exact code/test SHA: `5f18a9a6543c17f12ffffd126a9df36f1ee330df`.
+- Added `runNotificationInboxItemStep` in `src/worker/notification-workflow-coordinator.js`. It validates that the envelope identifies the exact event, executes one zero-retry durable step, creates a fresh runtime with the previous heartbeat-scoped budget snapshot, persists one event through `runtime.ports.notifications.persistInboxItemWorkUnit`, and advances the envelope with the returned budget snapshot. Replay reuses the durable result and does not recreate the runtime or save twice.
+- The unit performs no inbox GET, AI inference, reply drafting, public write, or cursor advancement. It records unfamiliar event types as unclassified; private messages are excluded from persistence.
+- Aligned `event_id` / `eventId` aliases between the Workflow coordinator, inbox classifier and deterministic persistence helper.
+- All five exact-SHA gates passed: Source CI `50912046965` (run attempt 2; 1,900/1,900 tests, zero failures; offline acceptance proof and production/isolated dry-runs passed), CPU profile `50912046890`, offline verification `50912046953`, first-pass writing `50912046883`, and fast PR feedback `50912046929`.
+- 29 offline Node profiles: writing score median 0.0527 to 0.0193 ms/call; London-time conversion 14.442 to 5.268 ms per 1,825 conversions; exact outputs in both comparisons. No Cloudflare CPU measurement.
+- Still outstanding: a durable one-page inbox-read step, orchestration of the page's item steps and guarded cursor commit, then per-post comment units under the same budget snapshot. The new item step is not yet called by the Workflow entrypoint or production Cron.
+- Production v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free remain untouched. PR #963 remains draft and undeployed.
