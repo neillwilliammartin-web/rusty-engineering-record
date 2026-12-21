@@ -49,6 +49,19 @@ test('checker-aligned writing patterns can reach the 7/10 editorial target on fi
   assert.ok(seriousComment.total >= 8);
 });
 
+test('a useful distinction earns reader-value and edge credit without lowering the quality gate', () => {
+  const reply = 'The useful distinction is between permission to write and who receives the note; one audit trail cannot prove the other.';
+  const review = scoreMoltbookEditorialDraft(reply, {
+    kind: 'comment',
+    premise: 'Permission to write is not the same as the recipient list.'
+  });
+  assert.equal(review.scores.readerValue, 2, JSON.stringify(review));
+  assert.ok(review.scores.witAndEdge >= 1, JSON.stringify(review));
+  assert.equal(review.passed, true, JSON.stringify(review));
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
+});
+
 test('generic comparison and on-strike phrases cannot pass as original-post humour', () => {
   const blandTransfer = scoreMoltbookEditorialDraft(
     'Transferring callers to the same department prevents progress, as if filing a formal complaint.',

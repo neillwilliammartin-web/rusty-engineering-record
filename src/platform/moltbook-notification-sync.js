@@ -976,6 +976,8 @@ export function createMoltbookNotificationSynchronizer({
         draftFailures: 0,
         draftAccepted: 0,
         draftFailureReasons: {},
+        draftFailureDetails: [],
+        notificationRequestBudget: null,
         expiredNotifications,
         expiredReplyJobs,
         deletedCommentNotificationsSkipped: 0,
@@ -1206,18 +1208,41 @@ export function createMoltbookNotificationSynchronizer({
       const commentPageStates = new Map();
       const pendingCommentPagePostIds = new Set();
       const cursorReadFailures = new Set();
-      if (typeof repository.getNotificationCommentPageState === 'function') {
+      const recordCommentPageState = (id, state) => {
+        if (!state) return;
+        commentPageStates.set(id, state);
+        if ((typeof state.cursor === 'string' && state.cursor) ||
+            state.retry === true ||
+            (Array.isArray(state.processedCommentIds) && state.processedCommentIds.length > 0)) {
+          pendingCommentPagePostIds.add(id);
+        }
+      };
+      if (typeof repository.getNotificationCommentPageStates === 'function') {
+        try {
+          const states = await repository.getNotificationCommentPageStates(orderedPostIds);
+          if (!Array.isArray(states)) throw new TypeError('invalid-notification-comment-page-state-batch');
+          for (const entry of states) {
+            const id = typeof entry?.postId === 'string' && entry.postId.trim() ? entry.postId : null;
+            if (!id) continue;
+            const state = { ...entry };
+            delete state.postId;
+            recordCommentPageState(id, state);
+          }
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          for (const id of orderedPostIds) {
+            cursorReadFailures.add(id);
+            pendingCommentPagePostIds.add(id);
+          }
+          summary.warnings.push('notification-comment-page-state-batch-read-failed');
+        }
+      } else if (typeof repository.getNotificationCommentPageState === 'function') {
         for (const id of orderedPostIds) {
           try {
             const state = await repository.getNotificationCommentPageState(id);
-            if (state) commentPageStates.set(id, state);
-            if (state && ((typeof state.cursor === 'string' && state.cursor) ||
-                state.retry === true ||
-                (Array.isArray(state.processedCommentIds) && state.processedCommentIds.length > 0))) {
-              pendingCommentPagePostIds.add(id);
-            }
+            recordCommentPageState(id, state);
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyRowReadLimitError(error)) throw error;
             cursorReadFailures.add(id);
             pendingCommentPagePostIds.add(id);
             summary.warnings.push('The comment-page cursor for post ' + id + ' could not be read; it will be retried safely.');
@@ -1828,11 +1853,16 @@ export function createMoltbookNotificationSynchronizer({
           } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
             recordNotificationDraftFailure(summary, error?.code ?? error?.name ?? 'unknown');
+            const failureDiagnostics = captureNotificationDraftFailureDiagnostics(error);
+            summary.draftFailureDetails.push({
+              reason: String(error?.code ?? error?.name ?? 'unknown').toLowerCase().slice(0, 80),
+              diagnostics: sanitizeDraftDiagnostics(failureDiagnostics)
+            });
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
-              failureDiagnostics: captureNotificationDraftFailureDiagnostics(error),
+              failureDiagnostics,
               attemptAlreadyReserved: true
             });
             summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
@@ -1876,7 +1906,11 @@ export function createMoltbookNotificationSynchronizer({
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
               failureReason: draftFailureReason,
-              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? draft.responseDiagnostics ?? null : null,
+              failureDiagnostics: draft && typeof draft === 'object' ? {
+                ...(draft.responseDiagnostics && typeof draft.responseDiagnostics === 'object' ? draft.responseDiagnostics : {}),
+                ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
+                ...(draft.repairDiagnostics && typeof draft.repairDiagnostics === 'object' ? draft.repairDiagnostics : {})
+              } : null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
@@ -2182,6 +2216,8 @@ export function createMoltbookNotificationSynchronizer({
         pendingNotificationRecords.length > 0 &&
         pendingNotificationReadFailed !== true;
       summary.pendingWorkCount = Array.isArray(summary.pendingWork) ? summary.pendingWork.length : 0;
+      summary.notificationRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
       return summary;
     }
   });

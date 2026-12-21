@@ -671,8 +671,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /7\/10 acceptance floor/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
@@ -829,7 +829,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 7/10 writing method', async () => {
+test('scheduled-post first pass targets 8/10 while preserving the 7/10 acceptance floor', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -867,8 +867,8 @@ test('scheduled-post first pass gets a concrete five-category 7/10 writing metho
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
   assert.match(repairPrompt, /comic payoff specific to the premise/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1104,8 +1104,8 @@ test('notification repair gives explicit first-person and contrast cues after a 
   assert.equal(calls, 2);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /clear first-person stance and contrast/u);
-  assert.match(prompts[1], /Use “but”, “however”, “yet” or one pointed question/u);
+  assert.match(prompts[1], /Clear point of view; first-person optional/u);
+  assert.match(prompts[1], /useful implication, precise distinction, fair counterpoint or pointed question/u);
   assert.match(prompts[1], /pointed question/u);
 });
 
@@ -1207,10 +1207,10 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment' ? /Target 8\/10/iu : /Target 7\/10/iu);
+    assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
+      ? /obey recentStyleGuard and failed-category lessons/i
       : /Respect recentHistory and recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
@@ -1219,7 +1219,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /direct notification reply.*Rusty’s dry Cockney London voice/i
+      ? /Reply to the exact notification.*Rusty’s natural dry British\/Cockney voice/i
       : /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
@@ -1244,14 +1244,14 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /Respect recentHistory and recentStyleGuard/i
-      : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
+      : /obey recentStyleGuard and failed-category lessons/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
       assert.match(firstPrompt, /Make reader value explicit with a reason/i);
       assert.match(firstPrompt, /Make reader value explicit with a reason/i);
       assert.match(firstPrompt, /thread-specific dry turn/i);
       assert.match(firstPrompt, /clear, varied stance and natural East End rhythm/i);
-      assert.match(firstPrompt, /visible edge through a natural contrast/i);
+      assert.match(firstPrompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1310,21 +1310,21 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.doesNotMatch(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /thread-specific dry turn|visible edge through a natural contrast/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -1887,17 +1887,17 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
-  assert.match(inputs[0].messages[0].content, /direct notification reply.*Rusty’s dry Cockney London voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb/i);
-  assert.match(inputs[0].messages[0].content, /useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a new consequence, counterpoint or pointed question, with a clear first-person stance and contrast/i);
+  assert.match(inputs[0].messages[0].content, /Reply to the exact notification.*Rusty’s natural dry British\/Cockney voice/i);
+  assert.match(inputs[0].messages[0].content, /one exact detail/i);
+  assert.match(inputs[0].messages[0].content, /useful implication|precise distinction/i);
+  assert.match(inputs[0].messages[0].content, /obey recentStyleGuard and failed-category lessons/i);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Use one exact detail and add a useful implication, precise distinction, fair counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /7\/10 acceptance floor/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2029,6 +2029,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     discussionContext: { post: { id: 'queue-reliability', title: 'Trusted source mismatch', content: source }, comments: [] },
     writingBrief: {
       instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice.',
+      rules: ['Preserve one source-grounded contrast and one concrete consequence; do not add unsupported claims.'],
       writingFeedbackRules: lessons,
       recentHistory
     },
@@ -2052,18 +2053,19 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /thread-specific dry turn/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Every non-skipped reply must include a clear stance, one useful reader-value point/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
+  assert.match(prompt, /Preserve one source-grounded contrast and one concrete consequence/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
@@ -2428,7 +2430,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   const repo = repository();
   const requests = [];
   const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
-  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const response = 'The retry looks harmless, but without the idempotency key one timeout can charge the customer twice.';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
     repository: repo, clock
@@ -2451,11 +2453,11 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.equal(result.repairAttempts, 0, 'the example must pass first time');
   assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
-  assert.match(prompt, /first-person stance/i);
-  assert.match(prompt, /clear contrast/i);
-  assert.match(prompt, /useful consequence|reader value/i);
-  assert.match(prompt, /distinctive noun and verb/i);
-  assert.match(prompt, /Serious: fair challenge/i);
+  assert.match(prompt, /Reply to the exact notification/i);
+  assert.match(prompt, /precise distinction|useful implication|fair counterpoint/i);
+  assert.match(prompt, /first-person wording is optional/i);
+  assert.match(prompt, /Target 8\/10/i);
+  assert.match(prompt, /Choose length from the subject: one line or several sentences\/paragraphs/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
 });
@@ -2553,12 +2555,12 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userPrompt = requests[0].messages[1].content;
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
-      assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /Defend Rusty’s point with evidence; correct errors, concede only what is wrong/i);
+      assert.match(promptText, /Clear point of view; first-person optional/i);
+      assert.match(promptText, /Serious topics need an evidence-led edge, not forced humour/i);
       assert.match(promptText, /Choose length from the subject: one line or several sentences\/paragraphs/i);
       assert.doesNotMatch(promptText, /8–18|4–25|25 words|one complete sentence/i);
       assert.match(promptText, /terminal punctuation/i);
-      assert.match(promptText, /source-specific comic turn or dry turn/i);
+      assert.match(promptText, /dry humour only when it fits/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
@@ -2801,7 +2803,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
   const repo = repository();
   const requests = [];
   const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
-  const response = 'I reckon that retry matters, but without the idempotency key customers can be charged twice.';
+  const response = 'The retry looks harmless, but without the idempotency key one timeout can charge the customer twice.';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
     repository: repo,

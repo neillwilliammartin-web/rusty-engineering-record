@@ -28,8 +28,9 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
   const calls = [];
   const environment = { DB: { binding: 'test' } };
   const app = createWorker({
-    createRuntime: async env => {
+    createRuntime: async (env, options) => {
       assert.equal(env, environment);
+      assert.equal(options.workProfile, 'a');
       calls.push('runtime-created');
       return { async runScheduledStep(input) {
         calls.push(input);
@@ -44,13 +45,38 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
   assert.equal(calls[1].stepIndex, 0);
 });
 
+test('the scheduled :45 wake selects Profile B before research budgets are created', async () => {
+  const environment = { DB: { binding: 'test' } };
+  let selectedProfile = null;
+  const app = createWorker({
+    createRuntime: async (_env, options) => {
+      selectedProfile = options.workProfile;
+      return { async runScheduledStep() {
+        return { action: 'wait-for-normal-slot', ran: false, operationMode: 'online' };
+      } };
+    },
+    logger: { info() {} }
+  });
+  await app.scheduled({
+    cron: OFFICIAL_CRON,
+    scheduledTime: Date.parse('2026-12-15T15:45:00.000Z')
+  }, environment);
+  assert.equal(selectedProfile, 'b');
+});
+
 test('legacy live-test flag cannot create an observation mode', async () => {
   const calls = [];
   const runtime = {
     repository: { getOperationModeState: async () => ({ mode: 'online', version: 0 }) },
     async startObservation(options) { calls.push(options); }
   };
-  const result = await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'true' }, { runtimeFactory: () => runtime });
+  const result = await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'true' }, {
+    runtimeFactory: (_env, options) => {
+      assert.equal(options.workProfile, 'b');
+      return runtime;
+    },
+    workProfile: 'b'
+  });
   assert.equal(result, runtime);
   assert.deepEqual(calls, []);
 });

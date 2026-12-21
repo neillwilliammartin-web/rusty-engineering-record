@@ -941,6 +941,23 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getNotificationCommentPageState(postId) {
       return clone(await get('notification_comment_page_cursor', text(postId, 'postId')));
     },
+    async getNotificationCommentPageStates(postIds) {
+      if (!Array.isArray(postIds)) throw new TypeError('postIds must be an array');
+      const ids = [...new Set(postIds.map(postId => text(postId, 'postId')))].slice(0, 500);
+      const states = [];
+      const positions = new Map(ids.map((id, index) => [id, index]));
+      for (let offset = 0; offset < ids.length; offset += 90) {
+        const chunk = ids.slice(offset, offset + 90);
+        const placeholders = chunk.map(() => '?').join(',');
+        const rows = await all(
+          `SELECT record_id,payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id IN (${placeholders})`,
+          'notification_comment_page_cursor',
+          ...chunk
+        );
+        for (const row of rows) states.push({ ...parse(row), postId: row.record_id });
+      }
+      return states.sort((a, b) => (positions.get(a.postId) ?? 0) - (positions.get(b.postId) ?? 0));
+    },
     async listPendingNotificationCommentPageStates(limit = 100) {
       const bounded = positive(limit, 'limit', 500);
       const pending = await all(

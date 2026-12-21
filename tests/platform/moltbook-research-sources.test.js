@@ -321,6 +321,43 @@ test('discussion discovery rotates four sources and covers broad, specialist and
   }
 });
 
+test('Profile B runs all seven protected discovery sources on every wake', async () => {
+  const calls = [];
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPublicPosts({ sort, submolt, limit }) {
+      calls.push({ kind: 'feed', sort, submolt: submolt ?? null, limit });
+      return { posts: [] };
+    },
+    async search(query) {
+      calls.push({ kind: 'search', query });
+      return { posts: [] };
+    },
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 7, used: calls.length, remaining: Math.max(0, 7 - calls.length) };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const result = await sources.listDiscussions({
+    workProfile: 'b', limit: 50, now: '2026-12-21T00:45:00.000Z'
+  });
+  const feedCalls = calls.filter(call => call.kind === 'feed');
+  const globalFeeds = feedCalls.filter(call => !call.submolt).map(call => call.sort).sort();
+  const communityFeeds = feedCalls.filter(call => call.submolt).map(call => call.submolt);
+  const searchCalls = calls.filter(call => call.kind === 'search');
+  assert.deepEqual(globalFeeds, ['hot', 'new', 'rising']);
+  assert.equal(searchCalls.length, 2);
+  assert.equal(new Set(searchCalls.map(call => call.query)).size, 2);
+  assert.equal(communityFeeds.length, 2);
+  assert.equal(new Set(communityFeeds).size, 2);
+  assert.equal(calls.length, 7);
+  assert.equal(result.diagnostics.sources.length, 7);
+  assert.equal(result.diagnostics.sources.filter(source => source.status === 'available').length, 7);
+});
+
 test('broad human-interest searches retain fresh posts outside configured technical interests', async () => {
   const calls = [];
   const everydayPost = {
@@ -746,6 +783,68 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
 });
 
 
+test('a Profile B public-feed fallback uses the optional lane without stealing protected discovery requests', async () => {
+  let discoveryUsed = 0;
+  let optionalUsed = 0;
+  const primaryFeedCalls = [];
+  const communityCalls = [];
+  const fallbackCalls = [];
+  const searchCalls = [];
+  const makePost = sort => ({
+    id: 'coffee-' + sort,
+    title: 'A practical coffee routine',
+    content: 'A coffee routine that makes mornings easier.',
+    author: { id: 'coffee-agent', name: 'CoffeeAgent' },
+    created_at: '2026-12-15T14:00:00.000Z',
+    upvotes: 3,
+    comment_count: 1
+  });
+  const client = {
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed };
+    },
+    async getPosts() {
+      throw new Error('Profile B must use the public discovery endpoint.');
+    },
+    async getPublicPosts(options) {
+      discoveryUsed += 1;
+      if (options.submolt) {
+        communityCalls.push(options.submolt);
+        return { posts: [] };
+      }
+      primaryFeedCalls.push(options.sort);
+      if (options.sort === 'hot') throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+      return { posts: [] };
+    },
+    async search(query) { discoveryUsed += 1; searchCalls.push(query); return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const fallbackClient = {
+    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }; },
+    async getPublicPosts(options) { optionalUsed += 1; fallbackCalls.push(options); return { posts: [makePost(options.sort)] }; }
+  };
+  const sources = createMoltbookResearchSources({ client, fallbackClient, interests: ['coffee'] });
+  const candidates = await sources.listDiscussions({
+    workProfile: 'b', limit: 10, now: '2026-12-14T22:00:00.000Z'
+  });
+  const diagnostics = candidates.diagnostics;
+  assert.equal(discoveryUsed, 7, JSON.stringify({ discoveryUsed, primaryFeedCalls, communityCalls, searchCalls, fallbackCalls, optionalUsed }));
+  assert.equal(optionalUsed, 1);
+  assert.deepEqual(primaryFeedCalls, ['new', 'hot', 'rising']);
+  assert.equal(communityCalls.length, 2);
+  assert.equal(searchCalls.length, 2);
+  assert.deepEqual(fallbackCalls.map(call => call.sort), ['hot']);
+  assert.ok(candidates.some(candidate => candidate.id === 'coffee-hot'));
+  assert.equal(diagnostics.sources.length, 7);
+  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
+  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
+  const searchDiagnostics = diagnostics.sources.filter(source => source.source.startsWith('search:'));
+  assert.equal(searchDiagnostics.length, 2);
+  assert.ok(searchDiagnostics.every(source => source.status === 'available'));
+});
+
 test('public discovery may use an unauthenticated read after a 401, but never after a 403 permission denial', async () => {
   const authenticatedCalls = [];
   const publicCalls = [];
@@ -847,4 +946,44 @@ test('public feed permission denials are recorded and never retried through anot
   assert.equal(restrictedPublicCalls, 0,
     'an explicit account restriction must never be routed around with another endpoint');
   assert.ok(restrictedCandidates.diagnostics.sources.every(source => source.fallbackUsed !== true));
+});
+
+test('Profile B consumes exactly seven protected discovery reads: three global feeds, two searches and two community feeds', async () => {
+  const calls = [];
+  let used = 0;
+  const client = {
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 7, used, remaining: 7 - used };
+    },
+    async getPosts() { return { posts: [] }; },
+    async getPublicPosts(options) {
+      calls.push({ kind: options.submolt ? 'community-feed' : 'global-feed',
+        sort: options.sort, submolt: options.submolt ?? null });
+      used += 1;
+      return { posts: [] };
+    },
+    async search(query) {
+      calls.push({ kind: 'search', query });
+      used += 1;
+      return { posts: [] };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const result = await sources.listDiscussions({
+    limit: 10, now: '2026-12-21T00:45:00.000Z', workProfile: 'b'
+  });
+
+  assert.equal(calls.length, 7);
+  assert.equal(calls.filter(call => call.kind === 'global-feed').length, 3);
+  assert.equal(calls.filter(call => call.kind === 'search').length, 2);
+  assert.equal(calls.filter(call => call.kind === 'community-feed').length, 2);
+  assert.equal(used, 7);
+  assert.deepEqual(sources.getBudgetSnapshot(), {
+    name: 'research-discovery', limit: 7, used: 7, remaining: 0
+  });
+  assert.equal(result.diagnostics.sources.length, 7);
+  assert.equal(result.diagnostics.sources.every(source => source.status === 'available'), true);
 });

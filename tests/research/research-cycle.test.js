@@ -107,21 +107,27 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
       status: 'active', nextCheckAt: '2026-12-16T15:00:00.000Z'
     });
   }
-  let remaining = 8;
+  let optionalRemaining = 1;
+  let discoveryRemaining = 7;
   let conversationReads = 0;
   let discussionReads = 0;
   const result = await runAutonomousResearchCycle({
     now, workProfile: 'b', settings: { interests: [] },
     sources: {
-      getBudgetSnapshot: () => ({ name: 'research', limit: 13, used: 13 - remaining, remaining }),
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1 - optionalRemaining, remaining: optionalRemaining }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 7 - discoveryRemaining, remaining: discoveryRemaining
+      }),
       async getDiscussionThread(id) {
         conversationReads += 1;
-        remaining -= 1;
+        optionalRemaining -= 1;
         return { available: true, post: { id }, comments: [] };
       },
-      async listDiscussions() {
+      async listDiscussions({ workProfile }) {
         discussionReads += 1;
-        assert.equal(remaining, 7, 'one joined-thread read must leave the seven-source discovery reserve untouched');
+        assert.equal(workProfile, 'b');
+        assert.equal(discoveryRemaining, 7, 'one optional joined-thread read must not spend the seven-source discovery reserve');
+        discoveryRemaining = 0;
         return [];
       }
     },
@@ -2491,7 +2497,7 @@ test('fresh discussion reads proceed from their own reserve when optional RSS ca
   assert.equal(result.feedScans[0]?.status, 'deferred');
 });
 
-test('Profile B records the protected four-plus-three request lanes independently', async t => {
+test('Profile B records seven discovery requests and three fresh-thread reads independently', async t => {
   const { repository } = await temporaryRepository(t);
   const researchRepository = { ...repository, async saveJob() { return true; } };
   let discoveryReads = 0;
@@ -2507,15 +2513,16 @@ test('Profile B records the protected four-plus-three request lanes independentl
     },
     writing: { async draftComment() { return null; } },
     sources: {
-      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 0, remaining: 4 }),
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
       getDiscussionDiscoveryBudgetSnapshot: () => ({
-        name: 'research-discovery', limit: 4, used: discoveryReads, remaining: 4 - discoveryReads
+        name: 'research-discovery', limit: 7, used: discoveryReads, remaining: 7 - discoveryReads
       }),
       getDiscussionThreadBudgetSnapshot: () => ({
         name: 'research-thread-reads', limit: 3, used: freshThreadReads, remaining: 3 - freshThreadReads
       }),
-      async listDiscussions() {
-        discoveryReads = 4;
+      async listDiscussions({ workProfile }) {
+        assert.equal(workProfile, 'b');
+        discoveryReads = 7;
         return [{
           id: 'profile-b-thread',
           title: 'A useful AI agent discussion',
@@ -2539,13 +2546,13 @@ test('Profile B records the protected four-plus-three request lanes independentl
   });
 
   assert.deepEqual(result.requestBudgets.optionalResearch, {
-    name: 'research-optional', limit: 4, used: 0, remaining: 4
+    name: 'research-optional', limit: 1, used: 0, remaining: 1
   });
   assert.deepEqual(result.requestBudgets.discussionDiscovery, {
-    name: 'research-discovery', limit: 4, used: 4, remaining: 0
+    name: 'research-discovery', limit: 7, used: 7, remaining: 0
   });
   assert.deepEqual(result.requestBudgets.freshThreadReads, {
     name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
   });
-  assert.equal(discoveryReads + freshThreadReads, 5);
+  assert.equal(discoveryReads + freshThreadReads, 8);
 });

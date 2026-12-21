@@ -32,7 +32,7 @@ test('the live release runtime always enables independent editorial review', asy
       return runtime;
     }
   });
-  assert.deepEqual(options, { enforceEditorialScore: true });
+  assert.deepEqual(options, { enforceEditorialScore: true, workProfile: 'all' });
 });
 
 test('production Worker config uses the V1 entry point and production D1 database', () => {

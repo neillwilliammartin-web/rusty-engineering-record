@@ -126,20 +126,21 @@ function isTransientPublicReadFailure(error) {
     [500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsWithFallback(client, options) {
+async function readPublicPostsWithFallback(client, options, { fallbackClient = client, primaryMethod = 'getPosts' } = {}) {
   try {
-    return await client.getPosts(options);
+    const primaryRead = primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
+    if (typeof primaryRead !== 'function') throw new TypeError('The primary Moltbook feed reader is unavailable.');
+    return await primaryRead.call(client, options);
   } catch (primaryError) {
-    if (!isPublicFeedFallbackEligible(primaryError) || typeof client.getPublicPosts !== 'function') throw primaryError;
-    // The three primary feeds are attempted first. A public fallback is used
-    // only for an eligible read failure and consumes the same protected slot;
-    // the rotating supplementary source is then explicitly deferred.
-    const budget = typeof client.getBudgetSnapshot === 'function'
-      ? client.getBudgetSnapshot() : null;
+    if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
+    // A fallback uses only its separate lower-priority request lane. It never
+    // borrows from the protected discovery pool; supplementary work stays deferred.
+    const budget = typeof fallbackClient.getBudgetSnapshot === 'function'
+      ? fallbackClient.getBudgetSnapshot() : null;
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
     let response;
     try {
-      response = await client.getPublicPosts(options);
+      response = await fallbackClient.getPublicPosts(options);
     } catch (fallbackError) {
       const wrapped = new Error('The unauthenticated public feed fallback also failed.', { cause: fallbackError });
       Object.assign(wrapped, {
@@ -245,10 +246,12 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
   };
 }
 
-export function createMoltbookResearchSources({ client, interests = [] } = {}) {
-  if (!client || typeof client.getPosts !== 'function' || typeof client.getFollowingOverview !== 'function' ||
+export function createMoltbookResearchSources({ client, fallbackClient = client, interests = [] } = {}) {
+  if (!client ||
+      (typeof client.getPosts !== 'function' && typeof client.getPublicPosts !== 'function') ||
+      typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
-    throw new TypeError('A complete Moltbook read client is required');
+    throw new TypeError('A complete Moltbook read client with a post-feed reader is required');
   }
 
   return Object.freeze({
@@ -322,14 +325,20 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       })).slice(0, Math.min(150, limit * 3));
     },
 
-    async listDiscussions({ limit = 50, now = Date.now() } = {}) {
-      // Keep all three high-yield global feeds in every heartbeat, then use
-      // one rotating supplementary source. The four feed-discovery calls and
-      // three fresh-thread reads use separate protected request pools.
+    async listDiscussions({ limit = 50, now = Date.now(), workProfile = 'all' } = {}) {
+      // Profile B gets seven protected discovery sources on every wake: three
+      // global post feeds, two searches and two verified community feeds.
+      // Profile A retains its rotating four-source pattern. Fresh-thread reads
+      // remain in their own separate three-request pool.
+      const profileB = workProfile === 'b';
+      const readDiscoveryPosts = async options => readPublicPostsWithFallback(client, options, {
+        fallbackClient,
+        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+      });
       const baseFeedResults = await Promise.allSettled([
-        readPublicPostsWithFallback(client, { sort: 'new', limit }),
-        readPublicPostsWithFallback(client, { sort: 'hot', limit }),
-        readPublicPostsWithFallback(client, { sort: 'rising', limit })
+        readDiscoveryPosts({ sort: 'new', limit }),
+        readDiscoveryPosts({ sort: 'hot', limit }),
+        readDiscoveryPosts({ sort: 'rising', limit })
       ]);
       const baseResponses = baseFeedResults
         .filter(result => result.status === 'fulfilled')
@@ -377,11 +386,14 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
       const discoveryBudget = typeof client.getBudgetSnapshot === 'function'
         ? client.getBudgetSnapshot() : null;
+      const requiredSupplementaryRequests = profileB ? 4 : 1;
       const supplementaryRequestAvailable = !discoveryBudget ||
-        !Number.isFinite(discoveryBudget.remaining) || discoveryBudget.remaining > 0;
-      const searchResults = !useCommunitySource && typeof client.search === 'function' &&
-          supplementaryRequestAvailable
-        ? await Promise.all([searchTerm].map(async query => {
+        !Number.isFinite(discoveryBudget.remaining) || discoveryBudget.remaining >= requiredSupplementaryRequests;
+      const searchTerms = profileB
+        ? [...new Set([broadSearchOne, agentImprovementSearch])]
+        : !useCommunitySource ? [searchTerm] : [];
+      const searchResults = typeof client.search === 'function' && supplementaryRequestAvailable
+        ? await Promise.all(searchTerms.map(async query => {
             try {
               return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
             } catch (error) {
@@ -391,9 +403,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
             }
           }))
         : [];
-      if (!useCommunitySource && typeof client.search === 'function' && !supplementaryRequestAvailable) {
-        sourceDiagnostics.push({
-          source: 'search:' + searchTerm.slice(0, 36),
+      if (typeof client.search === 'function' && searchTerms.length && !supplementaryRequestAvailable) {
+        for (const query of searchTerms) sourceDiagnostics.push({
+          source: 'search:' + query.slice(0, 36),
           status: 'deferred',
           itemCount: 0,
           reason: 'discovery-request-budget-exhausted'
@@ -416,13 +428,16 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         .map(post => post?.id ?? post?.post_id)
         .filter(id => typeof id === 'string' && id.trim()));
 
-      // Alternate the supplementary search with one verified non-general
-      // community feed. This preserves forum diversity without starving reads.
+      // Profile B reads two distinct community feeds every wake. Profile A
+      // keeps rotating one community feed against its supplementary search.
       const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
         DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
-      const selectedCommunities = useCommunitySource
-        ? [DISCUSSION_COMMUNITY_ROTATION[communityStart]]
-        : [];
+      const selectedCommunities = profileB
+        ? [
+            DISCUSSION_COMMUNITY_ROTATION[communityStart],
+            DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length]
+          ]
+        : useCommunitySource ? [DISCUSSION_COMMUNITY_ROTATION[communityStart]] : [];
       const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
         const currentBudget = typeof client.getBudgetSnapshot === 'function'
           ? client.getBudgetSnapshot() : null;
@@ -436,7 +451,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           return { posts: [] };
         }
         try {
-          const response = await readPublicPostsWithFallback(client, {
+          const response = await readDiscoveryPosts({
             sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
           });
           // Preserve the verified community when feed responses omit it.

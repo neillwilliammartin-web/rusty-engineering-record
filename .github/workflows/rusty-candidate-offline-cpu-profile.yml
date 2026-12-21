@@ -11,6 +11,14 @@ on:
     paths:
       - 'src/research/**'
       - 'tests/research/**'
+      - 'src/content/**'
+      - 'tests/content/**'
+      - 'src/platform/moltbook-notification-sync.js'
+      - 'tests/platform/moltbook-notification-sync.test.js'
+      - 'src/platform/moltbook-verification.js'
+      - 'tests/platform/moltbook-verification.test.js'
+      - 'src/platform/moltbook-research-sources.js'
+      - 'tests/platform/moltbook-research-sources.test.js'
       - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/runtime-factory.test.js'
       - 'src/application/heartbeat-reporting.js'
@@ -24,7 +32,7 @@ permissions:
 jobs:
   profile-isolated-components:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     env:
       CLOUDFLARE_API_TOKEN: ""
       CLOUDFLARE_ACCOUNT_ID: ""
@@ -54,6 +62,14 @@ jobs:
           mkdir -p profile/scheduled profile/reporting
           node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
+      - name: Profile writing, notification and Challenge Check units (offline only)
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          mkdir -p profile/writing profile/notifications profile/verification
+          node --cpu-prof --cpu-prof-dir=profile/writing --test --test-concurrency=1 tests/content/ai-writing-service.test.js tests/content/writing-quality-spec.test.js
+          node --cpu-prof --cpu-prof-dir=profile/notifications --test --test-concurrency=1 tests/platform/moltbook-notification-sync.test.js
+          node --cpu-prof --cpu-prof-dir=profile/verification --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
       - name: Profile candidate-only discovery and fake-D1 regressions
         run: |
           mkdir -p profile/discovery

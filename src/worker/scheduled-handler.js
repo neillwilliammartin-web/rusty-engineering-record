@@ -704,7 +704,9 @@ export function createScheduledHandler({
 
     let runtime;
     try {
-      runtime = await createRuntime(env);
+      const scheduledMinute = new Date(scheduledTime).getUTCMinutes();
+      const workProfile = scheduledMinute === 15 ? 'a' : scheduledMinute === 45 ? 'b' : 'all';
+      runtime = await createRuntime(env, { workProfile });
     } catch (error) {
       if (getD1DailyResource(error)) {
         recordScheduledError(logger, error, 'runtime-start', {

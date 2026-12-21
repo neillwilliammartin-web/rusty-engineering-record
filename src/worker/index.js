@@ -3,10 +3,10 @@ import { createPostHogHeartbeatReporter, withPostHogHeartbeatReporting } from '.
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ResourceLock } from '../application/operation-mode.js';
 
-export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
+export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all' } = {}) {
   const factory = runtimeFactory ??
     (await import('./runtime-factory.js')).createRustyWorkerRuntime;
-  return factory(env, { enforceEditorialScore: true });
+  return factory(env, { enforceEditorialScore: true, workProfile });
 }
 
 function nextUtcMidnight(nowMs) {

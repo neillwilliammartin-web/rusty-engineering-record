@@ -999,11 +999,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     // and stop lower-priority new-thread discovery until the UTC reset.
     summary.warnings.push('discussion-discovery-deferred-ai-neuron-quota');
   } else if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
-      discussionBudget.remaining < 4) {
-    summary.warnings.push('discussion-discovery-deferred-to-preserve-four-source-scan');
+      discussionBudget.remaining < 7) {
+    summary.warnings.push('discussion-discovery-deferred-to-preserve-seven-source-scan');
   } else if (discussionsDue) {
     try {
-      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt });
+      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt, workProfile });
       const discoveryDiagnostics = discussions?.diagnostics ?? null;
       if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
         summary.discussionSourceDiagnostics = discoveryDiagnostics;
@@ -1849,9 +1849,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  // Capture each request lane after the cycle. Profile B's protected
-  // seven-request discovery allowance is four source reads plus three fresh
-  // thread-comment reads; optional conversation/RSS work must remain separate.
+  // Capture each request lane after the cycle. Profile B's seven protected
+  // discovery reads (three post feeds, two search sources, two community feeds)
+  // are separate from its three fresh-thread reads; optional work stays separate.
   const safeSubrequestBudget = snapshot => {
     if (!snapshot || typeof snapshot !== 'object') return null;
     const numeric = value => Number.isFinite(Number(value)) ? Number(value) : null;

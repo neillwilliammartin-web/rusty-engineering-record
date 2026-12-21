@@ -103,6 +103,14 @@ function makeRepository() {
 
 test('round-robin inbox persists a failed-comment retry marker before advancing the post cursor', async () => {
   const repository = makeRepository();
+  let batchCursorReads = 0;
+  repository.getNotificationCommentPageStates = async postIds => {
+    batchCursorReads += 1;
+    return (await Promise.all(postIds.map(async postId => {
+      const state = await repository.getNotificationCommentPageState(postId);
+      return state ? { ...state, postId } : null;
+    }))).filter(Boolean);
+  };
   let cursor = null;
   const writes = [];
   repository.getNotificationScanCursor = async () => cursor;
@@ -164,6 +172,7 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
   assert.equal(third.postsChecked, 1);
   assert.equal(cursor, null);
   assert.deepEqual(visited, ['post-one', 'post-one', 'post-two']);
+  assert.equal(batchCursorReads, 3, 'one batched cursor read is used per wake');
 });
 
 test('oldest durable read retry is interleaved after two normal posts within the bounded scan', async () => {
@@ -2981,7 +2990,18 @@ test('provider rejection diagnostics are retained without storing raw provider m
       }
     },
     async draftReply() {
-      return { accepted: false, reason: 'ai-provider-error', responseDiagnostics: diagnostics };
+      return {
+        accepted: false,
+        reason: 'ai-provider-error',
+        responseDiagnostics: diagnostics,
+        repairDiagnostics: {
+          failureClass: 'pipeline-error',
+          failureStage: 'notification-writing-context',
+          pipelineErrorName: 'TypeError',
+          pipelineErrorCode: 'AI_RESPONSE_SHAPE_INVALID',
+          providerInvoked: true
+        }
+      };
     }
   });
 
@@ -2995,6 +3015,9 @@ test('provider rejection diagnostics are retained without storing raw provider m
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerCode, 'upstream-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerCauseCode, 'UND_ERR_SOCKET');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerMessageFingerprint, 'deadbeef12345678');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.failureStage, 'notification-writing-context');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorName, 'TypeError');
+  assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorCode, 'AI_RESPONSE_SHAPE_INVALID');
   assert.deepEqual(job.payload.draftFailureDiagnostics.editorialReview.scores,
     { originality: 2, specificity: 2, personality: 1.5, readerValue: 1, witAndEdge: 1 });
   assert.equal(job.payload.draftFailureDiagnostics.editorialReview.total, 6.5);
@@ -3042,6 +3065,40 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorCode, 'WORKER_PIPELINE_FAILURE');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerInvoked, false);
   assert.equal(Object.hasOwn(job.payload.draftFailureDiagnostics.provider, 'rawMessage'), false);
+});
+
+test('notification scan prefers one bulk cursor-state read when the repository supports it', async () => {
+  const repository = makeRepository();
+  let batchCalls = 0;
+  let singleCalls = 0;
+  repository.getNotificationCommentPageStates = async postIds => {
+    batchCalls += 1;
+    assert.deepEqual(postIds, ['post-bulk-cursor']);
+    return [];
+  };
+  repository.getNotificationCommentPageState = async () => {
+    singleCalls += 1;
+    throw new Error('individual cursor read should not be used when batch read succeeds');
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T22:15:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'notification-bulk-cursor', post_id: 'post-bulk-cursor', comment_id: 'comment-bulk-cursor'
+        }], has_more: false };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { return null; }
+  });
+  await sync.sync();
+  assert.equal(batchCalls, 1);
+  assert.equal(singleCalls, 0);
 });
 
 test('failed inbox-page cursor persistence retains the post-scan cursor for safe continuation', async () => {

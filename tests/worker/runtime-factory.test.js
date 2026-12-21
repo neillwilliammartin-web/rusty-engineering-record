@@ -1204,7 +1204,7 @@ test('notification reply writing uses the shared current research and Rusty crea
     }
   });
 
-  await runtime.researchRepository.saveResearchRecord({
+  await runtime.ports.researchRepository.saveResearchRecord({
     id: 'rss-notification-research',
     kind: 'rss-item',
     lane: 'rusty_self',
@@ -1223,7 +1223,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockney London voice|Cockney London geezer/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
-  assert.match(prompt, /distinctive noun and verb, plus a useful consequence/);
+  assert.match(prompt, /one exact detail and a useful consequence|precise distinction|fair counterpoint/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
@@ -1233,6 +1233,60 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
 });
 
+
+test('notification drafting falls back to the exact source when optional creative context fails before inference', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return {
+        response: 'That kettle still needs a human off switch; clever software cannot unplug itself.',
+        usage: { neurons: 23 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    buildSharedWritingMaterialsOverride: async () => {
+      const error = new Error('optional creative material unavailable');
+      error.stage = 'creative-context';
+      error.providerInvoked = false;
+      throw error;
+    },
+    fetchImpl: async url => {
+      const target = new URL(url);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'fallback-post', comment_id: 'fallback-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/fallback-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'fallback-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
+  assert.equal(result.draftFailures, 0, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1, JSON.stringify(result));
+  const prompt = aiCalls[0].input.messages.map(message => message.content).join('\\n');
+  assert.match(prompt, /The kettle is now run by an autonomous AI agent/u);
+  assert.match(prompt, /Optional creative context is unavailable/u);
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.payload.creativeContext.fallbackUsed, true);
+  assert.equal(job.payload.creativeContext.fallbackReason, 'creative-context-unavailable');
+});
 
 test('notification reply prompts use comment lessons and exclude post-only feedback', async () => {
   const now = '2026-12-08T12:05:00.000Z';
@@ -1403,15 +1457,15 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     now: currentTime,
     visibleIds: ['scheduled-post:2026-12-09:participation']
   });
-  const attachOfflinePorts = (runtime) => {
-    runtime.ports.platform = h.platform;
-    runtime.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
-    runtime.ports.research = { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } };
+  const offlinePorts = {
+    platformOverride: h.platform,
+    notificationsOverride: { async sync() { return { available: true, pendingWork: [] }; } },
+    researchOverride: { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } }
   };
-  const firstRuntime = createTestRuntime(env({ DB: db, AI: ai }), {
-    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
+  const firstRuntime = createTestRuntime(env({ DB: db, AI: ai, RUSTY_PUBLIC_ACTIONS_ENABLED: 'true', RUSTY_AI_WRITING_ENABLED: 'true' }), {
+    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
+    ...offlinePorts
   });
-  attachOfflinePorts(firstRuntime);
 
   const firstWake = await firstRuntime.runScheduledStep({ runId: 'live-first-wake-0015' });
   assert.equal(firstWake.heartbeatStatus, 'completed');
@@ -1425,14 +1479,18 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   // A fresh runtime instance uses the same persisted D1 state, just like a
   // stateless Worker starting on the next natural Cron wake.
   currentTime = '2026-12-09T09:15:00.000Z';
-  const restartedRuntime = createTestRuntime(env({ DB: db, AI: ai }), {
-    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
+  const restartedRuntime = createTestRuntime(env({ DB: db, AI: ai, RUSTY_PUBLIC_ACTIONS_ENABLED: 'true', RUSTY_AI_WRITING_ENABLED: 'true' }), {
+    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
+    ...offlinePorts
   });
-  attachOfflinePorts(restartedRuntime);
+  assert.equal(typeof restartedRuntime.ports.writing?.draftPost, 'function', 'the restarted runtime must expose its accounted AI post writer');
   const nextWake = await restartedRuntime.runScheduledStep({ runId: 'post-slot-wake-0915' });
 
-  assert.equal(nextWake.heartbeatStatus, 'completed');
-  assert.equal(nextWake.result.status, 'processed');
+  assert.ok(
+    ['completed', 'completed-with-holds'].includes(nextWake.heartbeatStatus),
+    'a safe hold elsewhere must not discard the successfully processed scheduled post'
+  );
+  assert.equal(nextWake.result.status, 'processed', JSON.stringify({ result: nextWake.result, heartbeatStatus: nextWake.heartbeatStatus }));
   const completedPost = await restartedRuntime.repository.getJob(postId);
   assert.equal(completedPost.state, 'completed');
   assert.notEqual(completedPost.reason, 'slot-before-live-launch');
@@ -1922,25 +1980,21 @@ test('a held scheduled post can receive one additional safe recovery within six 
 
 
 
-test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one request of headroom', () => {
-  const { cloudflareFreeLimit, headroom, ...lanes } = WORKER_SUBREQUEST_BUDGET_PLAN;
-  const reserved = Object.values(lanes).reduce((total, limit) => total + limit, 0);
+test('profile-specific Worker subrequest lanes fit the Cloudflare Free ceiling with one request of headroom', () => {
+  const plan = WORKER_SUBREQUEST_BUDGET_PLAN;
+  const profileAResearch = plan.researchOptional + plan.researchDiscoveryProfileA + plan.researchThreadReads;
+  const profileBResearch = plan.researchOptionalProfileB + plan.researchDiscovery + plan.researchThreadReads;
+  const reserved = plan.coreReads + plan.notifications + plan.researchProfileMax +
+    plan.publicActions + plan.authoritativeReadback + plan.readbackRecovery;
+  assert.equal(profileAResearch, 11);
+  assert.equal(profileBResearch, 11);
   assert.equal(reserved, 49);
-  assert.equal(reserved + headroom, cloudflareFreeLimit);
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, 5,
-    'the public profile check requires status, own profile, public profile, posts and comments reads');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
-    'two held actions can use both endpoints and the alternate-host fallback');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 7,
-    'three fresh public actions retain one authoritative read per endpoint plus headroom');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 10,
-    'one inbox page plus nine post-comment pages can clear a multi-page backlog');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
-    'optional conversations and RSS have a bounded four-request lane');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 4,
-    'three global feeds and one rotating source have a dedicated discovery lane');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
-    'three fresh thread comment reads have their own reserve, independent of RSS');
+  assert.equal(reserved + plan.headroom, plan.cloudflareFreeLimit);
+  assert.equal(plan.researchOptional, 4);
+  assert.equal(plan.researchOptionalProfileB, 1);
+  assert.equal(plan.researchDiscoveryProfileA, 4);
+  assert.equal(plan.researchDiscovery, 7);
+  assert.equal(plan.researchThreadReads, 3);
 });
 
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
@@ -1966,60 +2020,38 @@ test('external subrequest budget refuses work before Cloudflare hard failure', a
 });
 
 
-test('optional research cannot consume Profile B discovery request reserve', async () => {
-  assert.equal(
-    WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery + WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads,
-    7,
-    'Profile B retains seven dedicated discussion-research requests across feed discovery and fresh-thread reads'
-  );
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
-    'optional research has its own smaller pool and cannot borrow the dedicated seven');
+test('Profile B reserves seven discovery sources and three fresh-thread reads while optional work stays separate', async () => {
   const sent = [];
   const pools = createResearchSubrequestBudgetPools(async url => {
     sent.push(url);
     return { ok: true };
-  });
-
-  for (let index = 0; index < 4; index += 1) {
-    await pools.optionalFetch('https://example.com/optional-' + index);
-  }
+  }, { workProfile: 'b' });
+  await pools.optionalFetch('https://example.com/optional-one');
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
     assert.equal(error.budgetName, 'research-optional');
     return true;
   });
-
-  for (let index = 0; index < 4; index += 1) {
-    await pools.discoveryFetch('https://example.com/discovery-' + index);
-  }
+  for (let index = 0; index < 7; index += 1) await pools.discoveryFetch('https://example.com/discovery-' + index);
   await assert.rejects(pools.discoveryFetch('https://example.com/discovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
     assert.equal(error.budgetName, 'research-discovery');
     return true;
   });
-
-  for (let index = 0; index < 3; index += 1) {
-    await pools.threadReadFetch('https://example.com/thread-' + index);
-  }
+  for (let index = 0; index < 3; index += 1) await pools.threadReadFetch('https://example.com/thread-' + index);
   await assert.rejects(pools.threadReadFetch('https://example.com/thread-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
     assert.equal(error.budgetName, 'research-thread-reads');
     return true;
   });
-
   assert.equal(sent.length, 11);
-  assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
-    name: 'research-optional', limit: 4, used: 4, remaining: 0
-  });
-  assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
-    name: 'research-discovery', limit: 4, used: 4, remaining: 0
-  });
-  assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), {
-    name: 'research-thread-reads', limit: 3, used: 3, remaining: 0
-  });
+  assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), { name: 'research-optional', limit: 1, used: 1, remaining: 0 });
+  assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), { name: 'research-discovery', limit: 7, used: 7, remaining: 0 });
+  assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), { name: 'research-thread-reads', limit: 3, used: 3, remaining: 0 });
+  const profileA = createResearchSubrequestBudgetPools(async () => ({ ok: true }), { workProfile: 'a' });
+  assert.equal(profileA.optionalFetch.getBudgetSnapshot().limit, 4);
+  assert.equal(profileA.discoveryFetch.getBudgetSnapshot().limit, 4);
+  assert.equal(profileA.threadReadFetch.getBudgetSnapshot().limit, 3);
 });
 
 
