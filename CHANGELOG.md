@@ -1,3 +1,15 @@
+## RUSTY-20261221-017 — resource-free Workflow entrypoint bundle proof
+
+- Recorded: 2026-12-21T22:40Z. Exact tested source SHA: `d69973d3a748d41deb91241597c77df741034a38`. PR #963 remains open/draft.
+- Added a Cloudflare `WorkflowEntrypoint` module that exports `RustyResearchWorkflow` and delegates to the testable research Workflow instance runner. The resource-free offline Wrangler configuration successfully bundles the entrypoint.
+- Exact-head validation: Source CI [50916737201] passed **1,916/1,916**; first-pass writing [50916737270], offline verification [50916737166], fast PR feedback [50916737165], and offline CPU profile [50916738002] passed. The offline CPU gate also successfully dry-ran the Workflow entrypoint bundle.
+- The offline config declares no Workflow binding/resource, D1, KV, AI, routes, Cron or public hostname. No Workflow resource or deployment was created. Production Worker v331 and Cron remain unchanged.
+- The notification page/item workflow and independent per-post comment/cursor steps remain candidate-only. Post selection, reply draft/queue/acknowledgement, public write/readback and complete two-process notification restart proof remain outstanding.
+- Offline CPU evidence does not prove the live Cloudflare CPU overrun is fixed.
+- £0 / Cloudflare Free, Gemma 4 26B and all production activity limits unchanged.
+
+---
+
 ## RUSTY-20261221-016 — durable per-post comment Workflow units
 
 - Recorded: 2026-12-21T22:31Z. Exact tested source SHA: `ee6ded454d308ef709dd22895e5f909c7b9b4926`. PR #963 remains open/draft.
