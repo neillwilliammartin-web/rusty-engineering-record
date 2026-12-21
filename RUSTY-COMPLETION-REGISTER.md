@@ -2139,3 +2139,17 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Account-wide D1 Insights snapshot at release: **10 databases**, **2,292,849 rows read**, **18,613 rows written** for `2026-12-19T00:00:00Z` through `2026-12-19T17:54:11Z`. The gate preserved the protected daily reserve of **1,250,000 reads** and **25,000 writes**. This was an Insights/API usage check; no production D1 query, read, write or migration was run.
 - No Workers AI calls, live heartbeat replay, challenge replay, synthetic public action, test post or test comment was performed. Deployment success proves artifact, bindings, traffic and schedule readback; it does **not** prove the next live heartbeat or Moltbook public visibility/green Verified status. Those must be checked on the next natural heartbeat with read-only evidence.
 - The previous live Worker version was replaced by this verified release. The free-tier guard and corrected one-approval release path are now active on the production branch.
+
+
+## 21 December 2026 — PR #959 consolidated candidate validated; live CPU release hold remains
+
+- PR #959 is the single open consolidated draft candidate, based on `rusty-production-release-20261211`. Exact candidate source commit at validation: `883b68760f16bd85b32764b5aa35e8b930b17ad6`.
+- Consolidated draft-scoring token reuse, verification cache lookup reduction, bounded idea-bank normalisation cache, first-pass question-answering prompt/critic alignment, and the supported frozen-runtime test-port injection correction.
+- Exact-commit GitHub checks all passed: Rusty Source CI, first-pass writing regression, offline verification regression, fast PR feedback and offline CPU profiling. Source CI passed the full offline suite, proof generation, reproducible production build and dry-run artifact/isolated-build checks. No deployment occurred.
+- Matched offline draft-scoring benchmark preserved identical score output: baseline 0.2456 ms/call, candidate 0.1007 ms/call, 59.0% median reduction.
+- Matched offline idea-bank benchmark preserved identical selected card and repetition score: baseline 31.0529 ms/call, candidate 27.2317 ms/call, 12.3% median reduction.
+- Verification cache source-PR profile showed 36.8% lower sampled self time in the challenge-heavy parser workload. This remains an isolated profile result, not a matched production Worker CPU measurement.
+- Natural 03:45 UTC Profile B wake on Worker v329 remains the live incident: recorded CPU 668 ms against the 10 ms Free-plan reference; invocation outcome OK, but the logical heartbeat remained in-progress at the latest correlated checkpoint. Two public writes were recorded without confirmed exact-thread visibility and green verification readback.
+- Therefore the candidate is **not** a demonstrated fix for the live CPU overrun. Keep production deployment blocked until read-only diagnosis establishes the cause, a safe code fix is validated, and a natural heartbeat confirms normal CPU and public readback. Do not replay heartbeats or run live challenge/public-action tests.
+- PRs #952, #953, #955 and #956 were closed as superseded by #959. PR #954 was already merged (test-only runtime-port injection fix). Duplicate draft PR #958 was closed unmerged. PR #959 remains draft and is the only open PR.
+- Gemma, the £0 Cloudflare Free configuration, schedules, limits, production bindings and migrations were not changed. The remote isolated-runtime workflow remains disabled.
