@@ -410,6 +410,10 @@ export default {
         return Response.json({
           ok: true,
           workflowStatus: status?.status ?? 'unknown',
+          workflowError: status?.error ? {
+            name: typeof status.error.name === 'string' ? status.error.name.slice(0, 80) : null,
+            message: typeof status.error.message === 'string' ? status.error.message.slice(0, 500) : null
+          } : null,
           phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
           waitMarkerCount: waitMarkerPayload?.phase === 'waiting' ? 1 : 0,
           phaseTwoMarkerCount: phaseTwoPayload?.continuationEnvelope ? 1 : 0,
