@@ -240,7 +240,7 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(waiting.phaseOneEnvelope.stepCount, 1);
     assert.equal(waiting.phaseOneEnvelope.workUnit.kind, 'discussion-candidate');
     assert.deepEqual(waiting.phaseOneEnvelope.completedWorkUnitKeys, [
-      'discussion-discovery:' + markerId + ':discovery'
+      'discussion-discovery:discussion-discovery:' + markerId
     ]);
     assert.equal(waiting.phaseOneEnvelope.publicWrites, 0);
     assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
@@ -291,7 +291,7 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(completed.phaseTwoEnvelope.cursor.item, 2);
     assert.equal(completed.phaseTwoEnvelope.completedWorkUnitKeys.length, 2);
     assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, [
-      'discussion-discovery:' + markerId + ':discovery',
+      'discussion-discovery:discussion-discovery:' + markerId,
       'discussion-candidate:' + markerId + ':candidate'
     ]);
     assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
