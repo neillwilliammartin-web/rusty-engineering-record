@@ -189,7 +189,7 @@ export async function runNotificationPostQueueSelectionStep({
       }
       const safePosts = (posts ?? []).map(post => {
         const validId = value => typeof value === 'string' && value.trim() &&
-          value.length <= 160 && !/[\\u0000-\\u001f]/u.test(value);
+          value.length <= 160 && !/[\u0000-\u001f]/u.test(value);
         if (!post || !validId(post.postId)) {
           throw new TypeError('notification post queue contains an invalid post ID');
         }
@@ -201,7 +201,7 @@ export async function runNotificationPostQueueSelectionStep({
         }
         const pageCursor = post.pageCursor ?? null;
         if (pageCursor !== null && (typeof pageCursor !== 'string' ||
-            pageCursor.length > 512 || /[\\u0000-\\u001f]/u.test(pageCursor))) {
+            pageCursor.length > 512 || /[\u0000-\u001f]/u.test(pageCursor))) {
           throw new TypeError('notification post queue contains an invalid comment cursor');
         }
         const homeLatestAt = post.homeLatestAt ?? null;
@@ -278,7 +278,7 @@ export async function runNotificationPostQueueSelectionStep({
 
 function validPostQueueCursor(value) {
   return typeof value === 'string' && value.trim().length > 0 &&
-    value.length <= 160 && !/[\\u0000-\\u001f]/u.test(value);
+    value.length <= 160 && !/[\u0000-\u001f]/u.test(value);
 }
 
 export function notificationCommentWorkUnitId(postId, cursor, ordinal) {
