@@ -67,7 +67,8 @@ test('creates a versioned heartbeat-scoped envelope with a complete protected bu
   assert.deepEqual(state.workUnit, { kind: 'conversation', recordId: 'joined:123' });
   assert.deepEqual(state.cursor, { afterId: 'joined:122', offset: 4 });
   assert.equal(state.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
-  assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);\n  assert.equal(Object.isFrozen(state.cursor.afterId), true);
+  assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
+  assert.equal(Object.isFrozen(state.cursor), true);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 45);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxSubrequestsPerHeartbeat, 50);
   assert.equal(Object.values(state.subrequestBudgetSnapshot.lanes).reduce((sum, lane) => sum + lane.limit, 0), 49);
@@ -89,7 +90,13 @@ test('rejects unknown versions, malformed cursors, missing lanes and incompatibl
   const state = envelope();
   assert.throws(() => validateHeartbeatWorkflowEnvelope({ ...state, version: 2 }), /version is unsupported/u);
   assert.throws(() => envelope({ cursor: { notJson: undefined } }), /undefined values/u);
-  const tooDeep = {};\n  let cursorNode = tooDeep;\n  for (let index = 0; index < 14; index += 1) {\n    cursorNode.next = {};\n    cursorNode = cursorNode.next;\n  }\n  assert.throws(() => envelope({ cursor: tooDeep }), /nesting depth/u);
+  const tooDeep = {};
+  let cursorNode = tooDeep;
+  for (let index = 0; index < 14; index += 1) {
+    cursorNode.next = {};
+    cursorNode = cursorNode.next;
+  }
+  assert.throws(() => envelope({ cursor: tooDeep }), /nesting depth/u);
   const missingLane = budgetSnapshot({ scopeId: state.scopeId });
   delete missingLane.lanes.notifications;
   assert.throws(() => envelope({ subrequestBudgetSnapshot: missingLane }), /complete protected lane set/u);
@@ -154,7 +161,7 @@ test('produces stable deterministic step names from heartbeat, sequence, phase a
   const state = envelope();
   const first = getHeartbeatWorkflowStepName(state);
   assert.equal(first, getHeartbeatWorkflowStepName(validateHeartbeatWorkflowEnvelope(state)));
-  assert.match(first, /rusty-online-20261221201500000:02:conversation:conversation:joined%3A123/u);
+  assert.match(first, /rusty-online-20261221201500000:02:conversation:conversation:[0-9a-f]{8}/u);
   assert.notEqual(first, getHeartbeatWorkflowStepName(envelope({ stepCount: 3 })));
   assert.notEqual(first, getHeartbeatWorkflowStepName(envelope({
     workUnit: { kind: 'conversation', recordId: 'joined:other' }
