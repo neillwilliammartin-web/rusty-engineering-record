@@ -182,7 +182,7 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
     id: 'candidate:one', kind: 'discussion-candidate', lane: 'moltbook',
     subjectId: 'post-one', createdAt: '2026-12-21T19:00:00.000Z',
     score: 8.5, firstDiscoveredAt: '2026-12-21T18:00:00.000Z',
-    status: 'discovered', terminalSkip: false
+    status: 'discovered'
   });
   const candidate = await repo.getNextDiscussionCandidateWorkUnit({
     now: '2026-12-21T22:00:00.000Z',
@@ -193,6 +193,7 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   const query = db.calls.at(-1);
   assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
   assert.match(query.sql, /lastDraftReason/u);
+  assert.match(query.sql, /COALESCE\\(json_type\\(payload_json, '\$\\.terminalSkip'\\) = 'true', 0\\)/u);
   assert.match(query.sql, /skipUntil/u);
   assert.match(query.sql, /nextAttemptAt/u);
   assert.match(query.sql, /json_each\(\?\)/u);
