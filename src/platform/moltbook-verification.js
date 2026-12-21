@@ -910,8 +910,23 @@ function canonicalUnitWordUncached(token) {
   return null;
 }
 
+const UNIT_SIGNATURE_CACHE = new Map();
+
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
+  // The same challenge and operand evidence are checked by several independent
+  // local validators. Reuse the deterministic signature within the bounded
+  // cache; long inputs retain the original uncached path.
+  if (value.length > 4096) return unitSignatureUncached(value);
+  return boundedMemo(
+    UNIT_SIGNATURE_CACHE,
+    value,
+    () => unitSignatureUncached(value),
+    128
+  );
+}
+
+function unitSignatureUncached(value) {
   const normalizedValue = value.toLocaleLowerCase('en-US')
     .replace(/(^|[^a-z])shirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty')
     // Keep the captured fragmented thirty-two phrase and "nee-utons" unit
