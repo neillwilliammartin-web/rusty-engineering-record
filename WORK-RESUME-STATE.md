@@ -1,3 +1,16 @@
+## 2026-12-21T22:47:43Z — per-source discussion discovery groundwork validated
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested head: `11ebe070ecdaf4966b029dd7bf934de017a08a2c`. PR remains open/draft/unmerged.
+- **Exact-head gates:** all five passed. Source CI [50917949883] passed **1,922/1,922, 0 failures**. First-pass writing [50917949772], offline verification [50917949840], fast PR feedback [50917949819], and offline CPU profile [50917949786] passed.
+- **Implemented:** deterministic discussion discovery source plan; Profile B seven-source order (three global feeds, two searches, two community feeds); Profile A three global feeds plus the existing time-rotated search/community source; stable source IDs; independently callable one-source read unit; source-local unavailable/deferred diagnostics; explicit search-reserve guard; community provenance.
+- **Tests:** source plan rotation/order, stable identity, one-source transport, Profile B public-feed reader, community provenance, search hold before transport, invalid source identity, and isolated failed-source handling. Full suite: 1,922 passed, zero failed.
+- **Not yet integrated:** the legacy `listDiscussions()` remains unchanged and is still the compatibility path. The new one-source reader is not yet called by the Workflow coordinator. No durable per-source result checkpoint or final merge/rank unit exists. Therefore discovery is not yet fully resumable and no per-step CPU claim is made.
+- **Next engineering action:** persist one source result under a deterministic heartbeat/source key; select one planned source per Workflow step; carry the exact request-budget snapshot and initial supplementary-search reserve decision across fresh runtime instances; after all planned sources are complete, run a separate bounded merge/rank/finalise unit. Add replay, partial-failure, restart, Profile A/B and 45-step/50-subrequest tests before connecting it to broader research.
+- **CPU boundary:** the offline CPU profile passed, but it does not establish live Cloudflare CPU compliance. Live v331 CPU overrun and the prior generic logical-step failure remain unresolved.
+- **Safety:** Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B, Moltbook activity and production configuration untouched. No production Workflow resource/binding, migration, live API request/write, challenge replay, manual heartbeat/restart or deployment. £0 / Cloudflare Free only.
+
+---
+
 ## 2026-12-21T22:40Z — resource-free Workflow entrypoint bundle proof
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `d69973d3a748d41deb91241597c77df741034a38`. PR remains open and draft.
