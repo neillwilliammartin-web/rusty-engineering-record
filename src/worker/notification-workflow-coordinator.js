@@ -783,62 +783,81 @@ export async function runNotificationPostSelectionWorkflow({
       }
     }
     postsProcessed += 1;
-  }
 
-  if (selected.nextScanCursor !== null && selected.posts.length > 0) {
-    if (current.stepCount >= 45) {
-      return Object.freeze({
-        status: 'step-ceiling',
-        envelope: current,
-        postsProcessed,
-        hasMore: true,
-        remainingCount: selected.remainingCount,
-        nextScanCursor: selected.nextScanCursor
-      });
-    }
-    const active = createHeartbeatWorkflowEnvelope({
-      ...current,
-      phase: 'notification-page',
-      workUnit: { kind: 'notification-page', recordId: 'post-queue-scan-cursor-commit' }
-    });
-    const persisted = await step.do(
-      getHeartbeatWorkflowStepName(active),
-      getHeartbeatWorkflowStepOptions(),
-      async () => {
-        const runtime = runtimeFactory(env, {
-          workProfile: active.workProfile,
-          budgetScopeId: active.scopeId,
-          subrequestBudgetSnapshot: active.subrequestBudgetSnapshot
-        });
-        if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
-            typeof runtime.ports?.notifications?.commitPostQueueWorkUnit !== 'function') {
-          throw new TypeError('notification Workflow runtime is missing post queue cursor commit support');
-        }
-        const committed = await runtime.ports.notifications.commitPostQueueWorkUnit({
+    // Match the legacy synchroniser: only a completed normal-scan post may
+    // advance the forward cursor. Prioritised home/retry work is independent
+    // and must never rewind that cursor. Commit each normal post immediately
+    // after its own comment pages are durably complete, so a later retry
+    // failure cannot make already-completed normal posts repeat next wake.
+    if (post.isPrioritizedRetry !== true) {
+      if (current.stepCount >= 45) {
+        return Object.freeze({
+          status: 'step-ceiling',
+          envelope: current,
+          postsProcessed,
+          hasMore: true,
+          remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
         });
-        return { committed, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
       }
-    );
-    if (!persisted?.committed || persisted.committed.status !== 'committed' ||
-        persisted.committed.committed !== true || !persisted.subrequestBudgetSnapshot) {
-      return Object.freeze({
-        status: persisted?.committed?.status ?? 'failed',
-        reason: 'notification-post-queue-scan-cursor-commit-failed',
-        envelope: current,
-        postsProcessed,
-        hasMore: true,
-        remainingCount: selected.remainingCount,
-        nextScanCursor: selected.nextScanCursor
+      const active = createHeartbeatWorkflowEnvelope({
+        ...current,
+        phase: 'notification-page',
+        workUnit: {
+          kind: 'notification-page',
+          recordId: 'post-queue-scan-cursor-commit:' + post.postId
+        }
+      });
+      const persisted = await step.do(
+        getHeartbeatWorkflowStepName(active),
+        getHeartbeatWorkflowStepOptions(),
+        async () => {
+          const runtime = runtimeFactory(env, {
+            workProfile: active.workProfile,
+            budgetScopeId: active.scopeId,
+            subrequestBudgetSnapshot: active.subrequestBudgetSnapshot
+          });
+          if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+              typeof runtime.ports?.notifications?.commitPostQueueWorkUnit !== 'function') {
+            throw new TypeError('notification Workflow runtime is missing post queue cursor commit support');
+          }
+          const committed = await runtime.ports.notifications.commitPostQueueWorkUnit({
+            nextScanCursor: post.postId
+          });
+          return { committed, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
+        }
+      );
+      if (!persisted || typeof persisted !== 'object ||
+          !persisted.committed || typeof persisted.committed.status !== 'string' ||
+          !persisted.subrequestBudgetSnapshot) {
+        throw new TypeError('durable notification post scan cursor commit returned an invalid checkpoint');
+      }
+      if (persisted.committed.status !== 'committed' || persisted.committed.committed !== true) {
+        const held = advanceHeartbeatWorkflowEnvelope(active, {
+          phase: 'notification-page',
+          workUnit: active.workUnit,
+          cursor: current.cursor,
+          completedWorkUnit: false,
+          subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+        });
+        return Object.freeze({
+          status: persisted.committed.status,
+          reason: persisted.committed.reason ?? 'notification-post-queue-scan-cursor-commit-failed',
+          envelope: held,
+          postsProcessed,
+          hasMore: true,
+          remainingCount: Math.max(1, selected.remainingCount),
+          nextScanCursor: selected.nextScanCursor
+        });
+      }
+      current = advanceHeartbeatWorkflowEnvelope(active, {
+        phase: 'notification-page',
+        workUnit: null,
+        cursor: current.cursor,
+        completedWorkUnit: true,
+        subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
       });
     }
-    current = advanceHeartbeatWorkflowEnvelope(active, {
-      phase: 'notification-page',
-      workUnit: null,
-      cursor: current.cursor,
-      completedWorkUnit: true,
-      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
-    });
   }
 
   return Object.freeze({
