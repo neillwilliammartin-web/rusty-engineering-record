@@ -407,6 +407,7 @@ export async function runNotificationInboxPageWorkflow({
   });
 
   let processedItems = 0;
+  let pageFullyProcessed = true;
   for (let index = 0; index < items.length; index += 1) {
     if (active.workUnit?.kind !== 'notification-item' ||
         active.workUnit.recordId !== eventIds[index]) {
@@ -428,6 +429,7 @@ export async function runNotificationInboxPageWorkflow({
       });
     }
     active = itemOutcome.envelope;
+    if (itemOutcome.itemResult?.category === 'unclassified') pageFullyProcessed = false;
     processedItems += 1;
     const nextUnit = items[index + 1]
       ? { kind: 'notification-item', recordId: eventIds[index + 1] }
@@ -436,7 +438,7 @@ export async function runNotificationInboxPageWorkflow({
       ...active,
       phase: index + 1 < items.length ? 'notification-item' : 'notification-cursor-commit',
       workUnit: nextUnit,
-      cursor: cursorState
+      cursor: { ...cursorState, itemIndex: index + 1 }
     });
   }
 
@@ -458,7 +460,7 @@ export async function runNotificationInboxPageWorkflow({
         throw new TypeError('notification Workflow runtime is missing its cursor commit or budget snapshot');
       }
       const committed = await runtime.ports.notifications.commitInboxPageWorkUnit({
-        pageFullyProcessed: true,
+        pageFullyProcessed,
         pageCursorAtStart,
         nextPageCursor: pageOutcome.nextCursor,
         hasMore: pageOutcome.hasMore
