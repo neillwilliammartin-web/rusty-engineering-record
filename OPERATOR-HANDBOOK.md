@@ -1,3 +1,17 @@
+# Engineering evidence discovery — 21 December 2026
+
+Before writing a new test or workflow, inspect the exact production-release commit for existing behaviour coverage, the test runner's discovery/exclusion rules, and the exact CI logs. A green workflow is not sufficient if the relevant step was skipped, the job list is empty, or the workflow is disabled. Prefer reusing existing passing tests over duplicate harnesses.
+
+For restart/persistence:
+- `tests/integration/local-worker-restart.test.js` passed on exact release commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6` in Source CI run [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914), job 156494016996. The full offline suite passed 1,774/1,774.
+- This is a real two-process local Wrangler restart against the same temporary local D1 state. It is not a remote Cloudflare isolated deployment test.
+- `.github/workflows/deploy-isolated-runtime.yml` remains disabled (`if: false`). No remote Cloudflare isolated restart proof ran. Since `AGENTS.md` requires that separate gate before production promotion, resolve the mismatch before the next code release; do not silently bypass it.
+- PR #947 was closed unmerged after this existing coverage was found. Keep the branch as an audit trail; do not recreate the same test without evidence of a coverage gap.
+
+PR hygiene: branch from the exact intended base SHA; set the PR base correctly when opening it; immediately check ahead/behind counts, commit history and all changed files. If unrelated history or an unexpectedly broad diff appears, stop and correct/close unmerged. Never force a merge.
+
+---
+
 ## 19 December 2026 15:31 UTC — current writing-quality investigation
 
 - The current live Worker is PR #869 version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, 100% traffic; Cron `15,45 * * * *`.
