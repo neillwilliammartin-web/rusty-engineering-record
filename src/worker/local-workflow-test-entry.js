@@ -2,7 +2,7 @@
 // This fixture performs D1 marker writes and a durable event wait only: no public action, AI call or outbound fetch.
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import isolatedWorker from './isolated-test-entry.js';
-import { createWorkflowEnvelope, advanceWorkflowEnvelope } from './runtime-factory.js';
+import { createHeartbeatWorkflowEnvelope, advanceHeartbeatWorkflowEnvelope, getHeartbeatWorkflowStepOptions } from './workflow-envelope.js';
 
 export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
   async run(event, step) {
@@ -12,7 +12,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
     }
     const phaseOne = await step.do(
       'persist-phase-one-marker',
-      { retries: { limit: 0, delay: 0, backoff: 'constant' } },
+      getHeartbeatWorkflowStepOptions(),
       async () => {
         const now = new Date().toISOString();
         const budgetSnapshot = {
@@ -20,20 +20,22 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           scopeId: markerId,
           workProfile: 'b',
           lanes: {
-            'core-reads': { name: 'core-reads', limit: 5, used: 1 },
-            notifications: { name: 'notifications', limit: 10, used: 2 },
-            'research-optional': { name: 'research-optional', limit: 1, used: 0 },
-            'research-discovery': { name: 'research-discovery', limit: 7, used: 3 },
-            'research-thread-reads': { name: 'research-thread-reads', limit: 3, used: 1 },
-            'public-actions': { name: 'public-actions', limit: 8, used: 0 },
-            'authoritative-readback': { name: 'authoritative-readback', limit: 7, used: 0 },
-            'readback-recovery': { name: 'readback-recovery', limit: 8, used: 0 }
+            'core-reads': { name: 'core-reads', limit: 5, used: 1, remaining: 4 },
+            notifications: { name: 'notifications', limit: 10, used: 2, remaining: 8 },
+            'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 },
+            'research-discovery': { name: 'research-discovery', limit: 7, used: 3, remaining: 4 },
+            'research-thread-reads': { name: 'research-thread-reads', limit: 3, used: 1, remaining: 2 },
+            'public-actions': { name: 'public-actions', limit: 8, used: 0, remaining: 8 },
+            'authoritative-readback': { name: 'authoritative-readback', limit: 7, used: 0, remaining: 7 },
+            'readback-recovery': { name: 'readback-recovery', limit: 8, used: 0, remaining: 8 }
           }
         };
-        const continuationEnvelope = createWorkflowEnvelope({
+        const continuationEnvelope = createHeartbeatWorkflowEnvelope({
           heartbeatId: markerId,
+          scopeId: markerId,
+          scheduledAt: now,
           workProfile: 'b',
-          phase: 'research',
+          phase: 'conversation',
           workUnit: { kind: 'conversation', recordId: markerId + ':conversation-one' },
           cursor: { item: 0 },
           stepCount: 0,
@@ -60,15 +62,16 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
 
     return await step.do(
       'persist-phase-two-marker',
-      { retries: { limit: 0, delay: 0, backoff: 'constant' } },
+      getHeartbeatWorkflowStepOptions(),
       async () => {
         if (phaseOne?.markerId !== markerId || !phaseOne.continuationEnvelope) {
           throw new Error('Workflow restart did not reuse the saved phase-one continuation state.');
         }
         const nextBudgetSnapshot = JSON.parse(JSON.stringify(phaseOne.continuationEnvelope.subrequestBudgetSnapshot));
         nextBudgetSnapshot.lanes['research-discovery'].used += 1;
-        const continuationEnvelope = advanceWorkflowEnvelope(phaseOne.continuationEnvelope, {
-          phase: 'research',
+        nextBudgetSnapshot.lanes['research-discovery'].remaining -= 1;
+        const continuationEnvelope = advanceHeartbeatWorkflowEnvelope(phaseOne.continuationEnvelope, {
+          phase: 'discussion-candidate',
           workUnit: { kind: 'discussion-candidate', recordId: markerId + ':candidate-two' },
           cursor: { item: 1 },
           subrequestBudgetSnapshot: nextBudgetSnapshot
