@@ -1133,9 +1133,14 @@ function actionableWritingLessonReasons(reasons, contentType) {
     return drafted;
   };
   runtime.ports.research = researchOverride ?? {
-    runCycle: async ({ now, workProfile = 'all', publicActionState = null, workUnit = null }) => {
+    runCycle: async (input = {}) => {
+      const requestedWorkProfile = input.workProfile ?? workProfile;
+      if (requestedWorkProfile !== workProfile) {
+        throw new TypeError('research work profile must match the runtime subrequest budget profile');
+      }
+      const { now, publicActionState = null, workUnit = null } = input;
       const result = await researchCycle({
-      workProfile,
+      workProfile: requestedWorkProfile,
       now,
       publicActionState,
       workUnit,
