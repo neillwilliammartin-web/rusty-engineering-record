@@ -1064,3 +1064,15 @@ All timestamps are UTC ISO 8601. Entries are newest first. Git commit metadata s
 - **CPU:** 29 offline Node profiles. Writing scorer median 0.0820 to 0.0302 ms/call; London-time conversions 20.551 to 7.695 ms per 1,825 conversions with exact result equality. These are offline-only measurements and do not prove Cloudflare production CPU compliance.
 - **Not yet complete:** durable inbox-item persistence, separate post cursor-commit work, Workflow orchestration of the notification units, and request-budget snapshot carry/restore across every new runtime. No production Cron or live Workflow integration.
 - **Safety:** production v331, natural :15/:45 schedule, D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No live API call, public write, challenge replay, migration, production Workflow resource/binding or deployment. PR #963 remains draft. £0 / Cloudflare Free unchanged.
+
+
+## RUSTY-20261221-012 — guarded inbox and comment cursor commits
+
+- **Recorded:** 2026-12-21T22:09:00Z. Exact code/test candidate: `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`.
+- **Changed paths:** `src/platform/moltbook-notification-sync.js`, `tests/platform/moltbook-notification-sync.test.js`, plus offline Workflow entrypoint/configuration and the updated CPU-slicing/work-resume documentation.
+- **Comment cursor:** added a separate commit operation that checks the saved expected cursor and refuses to advance while selected comments remain or a pending comment lacks a durable processed marker. It retains processed IDs and page size across page advancement.
+- **Inbox cursor:** added a separate commit operation that holds incomplete pages and missing/repeated next cursors. It uses the repository's atomic continuation checkpoint to advance the inbox page and reset the post-scan cursor together when supported.
+- **Exact-SHA validation:** Source CI `50910814561` passed 1,889 tests / 0 failures and completed offline acceptance proof plus production/isolated build dry-runs. Fast feedback `50910814707`, offline verification `50910815592`, first-pass writing `50910814488`, and offline CPU profile `50910815031` passed.
+- **Offline CPU:** 29 profiles; writing scoring median 0.0756 to 0.0266 ms/call; London-time conversions 18.262 to 7.234 ms per 1,825 conversions, exact outputs. No Cloudflare CPU measurement; production CPU issue remains unresolved.
+- **Remaining:** one-notification persistence work unit, orchestration of inbox/post/comment/cursor units as durable Workflow steps, and request-budget snapshot carry/restore across fresh runtimes. No production integration.
+- **Safety:** production v331, Cron, D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow binding/resource, migration, live API call, public write, challenge replay, manual heartbeat or deployment. £0 / Cloudflare Free; PR #963 remains draft.
