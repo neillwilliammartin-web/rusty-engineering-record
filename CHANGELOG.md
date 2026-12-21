@@ -1,3 +1,15 @@
+## RUSTY-20261221-012 — independently resumable notification comment unit
+
+- Recorded: 2026-12-21T22:03Z. Exact tested source SHA: `418baf247273baeea8d865c7d09edae921f90506`. PR #963 remains open and draft.
+- Added `processNotificationCommentWorkUnit()` and synchronizer facade `processCommentWorkUnit()`. Each invocation reads one post's saved comment page, selects one eligible public comment, persists its deterministic notification record, and then checkpoints its processed comment ID.
+- The operation restores its page cursor and processed IDs from durable repository state on a fresh runtime. It never advances the page cursor. A failed notification save leaves the previous checkpoint unchanged; a failed checkpoint after notification persistence is replay-safe because the deterministic notification ID is reused.
+- Added tests for fresh-runtime continuation to the next comment, failed-save cursor retention, failed-checkpoint replay, malformed checkpoint rejection, and the no-reply-job boundary. A separate read-only inbox-page work unit is also present.
+- Exact-SHA gates: Source CI [50909747505] passed **1,875/1,875**; first-pass writing [50909747479], offline verification [50909747581], fast PR feedback [50909747586], and offline CPU profile [50909747547] all passed.
+- Offline CPU profiling is diagnostic only and does not establish that live Cloudflare CPU is fixed. Full notification drafting/queueing/acknowledgement and final inbox cursor commit remain in the legacy synchroniser and are not yet wired to the Workflow coordinator.
+- Safety: no production Workflow resource/binding, deployment, production D1/KV operation, migration, AI call, Moltbook request/write, manual trigger/restart or Cron change. Worker v331 and natural :15/:45 schedule remain untouched. £0 / Cloudflare Free and Gemma 4 26B remain unchanged.
+
+---
+
 ## RUSTY-20261221-011 — single-row research selection and legacy candidate eligibility
 
 - Recorded: 2026-12-21T21:36Z. Exact code/test SHA: ce62fe68b8a0fec92f479a61bebb257c85651e6c. PR #963 remains open and draft.
