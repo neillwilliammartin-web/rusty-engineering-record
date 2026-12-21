@@ -115,7 +115,7 @@ test('missing credentials fail closed without making a request or advancing the 
   assert.deepEqual(result.nextState, previousState);
 });
 
-test('queries only the live Worker heartbeat event and preserves multiple batches from one heartbeat', async () => {
+test('queries one exact Worker heartbeat and preserves every batch in its summary', async () => {
   let request;
   const rows = [
     row('1', 'heartbeat-1', '2026-12-20T05:40:00.000Z', [interaction('1')]),
@@ -144,7 +144,9 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.equal(request.body.limit, MAX_QUERY_EVENTS);
   assert.equal(request.body.dry, true);
   assert.equal(result.ok, true, 'a successful partial query should still save its checkpoint');
-  assert.equal(result.status, 'partial');
+  assert.equal(result.status, 'checked');
+  assert.equal(result.heartbeatSummary.heartbeatId, HEARTBEAT_ID);
+  assert.equal(result.heartbeatSummary.stepSummaries.length, 2);
   assert.equal(result.aggregate.historyGap, true);
   assert.equal(result.aggregate.uniqueInteractionCount, 2);
   assert.equal(result.aggregate.repeatActors[0].interactions, 2);
@@ -152,6 +154,8 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.equal(result.nextState.heartbeats[0].heartbeatId, 'heartbeat-1');
   assert.equal(result.query.rowsReturned, 2);
   assert.match(result.summary, /RUSTY SOCIAL PULSE/);
+  assert.match(result.summary, /Current heartbeat record: CHECKED/);
+  assert.match(result.summary, /HEARTBEAT WORK/);
 });
 
 test('restored checkpoint uses the exact heartbeat window and reports a complete bounded lookup', async () => {
@@ -265,17 +269,18 @@ test('retains a known history gap for 30 days, then clears it after a complete r
   assert.equal(result.ok, true);
 });
 
-test('successful but partial evidence advances the query checkpoint while preserving the coverage warning', async () => {
+test('an exact heartbeat can be checked even when it recorded no Social Pulse activity', async () => {
   const result = await runLookup({
     env: ENV, now: NOW, historyStatus: 'first-run',
     fetchImpl: async () => response([{
       timestamp: Date.parse('2026-12-20T05:50:00.000Z'),
       $metadata: { id: 'old-worker-row' },
-      source: { event: RUSTY_HEARTBEAT_EVENT, heartbeatId: 'old-worker', stepSummaries: [] }
+      source: { event: RUSTY_HEARTBEAT_EVENT, heartbeatId: HEARTBEAT_ID, scheduledTime: SCHEDULED_TIME, stepSummaries: [] }
     }])
   });
   assert.equal(result.ok, true);
-  assert.equal(result.status, 'partial');
+  assert.equal(result.status, 'checked');
+  assert.equal(result.aggregate.coverageStatus, 'partial');
   assert.ok(result.nextState.lastQueriedTo);
   assert.ok(result.nextState.historyGapSince);
 });
