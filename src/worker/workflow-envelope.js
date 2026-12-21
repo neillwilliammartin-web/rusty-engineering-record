@@ -17,8 +17,9 @@ const LANE_LIMITS = Object.freeze({
 });
 
 const WORK_UNIT_KINDS = new Set([
-  'conversation', 'discussion-discovery', 'discussion-candidate',
-  'notification', 'notification-comment', 'notification-reply',
+  'conversation', 'discussion-discovery', 'discussion-candidate', 'feed',
+  'agent-profile', 'follow-planning', 'recommendation',
+  'notification-page', 'notification-item', 'notification-comment', 'notification-reply',
   'scheduled-post', 'public-action', 'public-readback'
 ]);
 
@@ -324,6 +325,9 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
   const nextUnit = validateWorkUnit(workUnit);
   if (currentKey && !completedWorkUnit && workUnitKey(nextUnit) !== currentKey) {
     throw new TypeError('cannot replace an unfinished Workflow work unit');
+  }
+  if (currentKey && phase !== current.phase && !completedWorkUnit) {
+    throw new TypeError('cannot change Workflow phase with unfinished work');
   }
   if (completedWorkUnit && workUnitKey(nextUnit) === currentKey) {
     throw new TypeError('completed Workflow work unit cannot remain active');
