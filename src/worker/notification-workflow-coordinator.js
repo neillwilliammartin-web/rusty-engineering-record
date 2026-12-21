@@ -467,6 +467,7 @@ export async function runNotificationCommentWorkUnitStep({
         nextCursor: checkpoint.nextCursor ?? null,
         hasMoreSelected: checkpoint.hasMoreSelected === true,
         hasMorePages: checkpoint.hasMorePages === true,
+        readFailed: checkpoint.readFailed === true,
         limit: checkpoint.limit ?? 50
       } : null,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
