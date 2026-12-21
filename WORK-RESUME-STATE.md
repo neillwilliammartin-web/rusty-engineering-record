@@ -1,3 +1,17 @@
+## 2026-12-21T22:40Z — resource-free Workflow entrypoint bundle proof
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `d69973d3a748d41deb91241597c77df741034a38`. PR remains open and draft.
+- **Exact-head gates:** all five passed. Source CI [50916737201] passed **1,916/1,916, 0 failed**. First-pass writing [50916737270], offline verification [50916737166], fast PR feedback [50916737165], and candidate offline CPU profile [50916738002] all passed.
+- **Workflow bundle:** the alternate `research-workflow-worker.js` imports Cloudflare's `WorkflowEntrypoint`, exports the `RustyResearchWorkflow` class, and delegates to the testable `runResearchWorkflowInstance()` adapter. The no-resource offline Wrangler config now bundles this entrypoint successfully.
+- **No activation:** the offline config declares no Workflow binding/resource, D1, KV, AI, routes, Cron or public hostname. No Workflow resource was created and no deployment was performed. The production Worker entrypoint and scheduled handler remain unchanged. This is bundle evidence, not proof of a live Cloudflare Workflow execution.
+- **Workflow implementation already present:** bounded inbox page read, D1 cursor restoration, one durable step per public inbox event, cursor-last commit, held/unclassified non-starvation, and independent per-post comment processing/cursor-commit steps. Request-budget snapshots are carried between recreated runtimes.
+- **Still outstanding:** main Workflow does not yet orchestrate per-post selection into comment units, reply draft/queue/acknowledgement, public write/readback, or full research candidate selection in one durable flow. A real Cloudflare Workflow resource/binding and production Cron hand-off remain deliberately unconfigured. Two-process local persistence proof still covers the research loop, not the complete notification/comment/reply flow.
+- **CPU:** the offline CPU profile passed and includes the resource-free Workflow bundle check. This does not prove the live Cloudflare Cron CPU overrun is fixed; live CPU attribution and production measurements remain outstanding.
+- **Safety:** production Worker v331 and natural :15/:45 Cron untouched. No production Workflow resource/binding, deployment, D1/KV operation, migration, live Moltbook request/write, AI inference, challenge replay, manual heartbeat/restart or Cron change. £0 / Cloudflare Free and Gemma 4 26B unchanged.
+- **Next:** build the post-selection coordinator, then extract reply draft/queue/acknowledgement and public-write/readback steps. Extend local two-process restart proof to the full notification/comment sequence before considering any isolated Workflow resource or production activation.
+
+---
+
 ## 2026-12-21T22:31Z — notification-first Workflow page and cursor recovery
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `ee6ded454d308ef709dd22895e5f909c7b9b4926`. PR remains open and draft.
