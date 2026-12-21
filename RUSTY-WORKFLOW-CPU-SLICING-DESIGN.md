@@ -1,3 +1,16 @@
+## 2026-12-21 — deterministic one-source discussion discovery primitives
+
+- Exact tested source SHA: `11ebe070ecdaf4966b029dd7bf934de017a08a2c`, PR #963 open/draft.
+- Added a deterministic plan that materialises the source identities for one discovery cycle without performing I/O. Profile B keeps its seven protected sources in order: three global feeds, two searches, then two rotated community feeds. Profile A keeps the three global feeds and its existing alternating supplementary search/community source.
+- Added an independently callable one-source reader. A Workflow step can read one validated planned source and receive its posts plus a source-specific available/deferred/unavailable diagnostic. Community responses retain the verified community name. The explicit search guard is intended to preserve Profile B's initial four-request supplementary-search reservation across later steps.
+- Added source-plan and one-source transport tests, including public-feed selection, community provenance, pre-transport search hold, invalid identities and source-local failure handling.
+- Exact-head gates all passed: Source CI [50917949883] **1,922/1,922**; first-pass writing [50917949772]; offline verification [50917949840]; fast feedback [50917949819]; offline CPU profile [50917949786].
+- This is groundwork, not complete orchestration. The compatibility `listDiscussions()` method is unchanged; the new primitives are not yet connected to Workflow steps, source results are not durably checkpointed, and the merge/rank/finalise stage remains in the existing research-cycle path. No CPU-per-step claim.
+- Next: deterministic durable source-result checkpoint; one-source-per-step coordinator; preserve search preflight decision and request-budget snapshot across runtime recreation; separate merge/rank/finalise unit; restart/replay and Profile A/B budget tests.
+- No production Workflow resource/binding, Cron change, live Moltbook/API/AI/public action, D1/KV operation, migration or deployment. Worker v331 and natural schedule unchanged; £0 / Cloudflare Free and Gemma 4 26B unchanged.
+
+---
+
 # Rusty heartbeat CPU slicing — design only
 
 **Status:** production heartbeat orchestration remains proposed and undeployed. A test-only local Workflow persistence/event-wait fixture is implemented and passed on code-bearing candidate SHA `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`; no production Workflow binding/resource or production change is authorised by this document.
