@@ -94,7 +94,7 @@ function runtimeFactoryCalls() {
           },
           async commitInboxPageWorkUnit() {
             return { status: 'committed', pageCursorHasMore: false };
-          }
+          },
           async selectPostQueueWorkUnit() {
             return {
               status: 'available',
