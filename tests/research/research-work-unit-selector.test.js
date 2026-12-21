@@ -193,3 +193,23 @@ test('honours candidate retry cooldowns but preserves the legacy one-time pipeli
     now, heartbeatId, candidates
   }), { kind: 'discussion-candidate', recordId: 'discussion-candidate:legacy-pipeline' });
 });
+
+test('selects discovery sources one at a time before the final aggregation unit', () => {
+  const discoverySources = [
+    { sourceId: 'posts:new' },
+    { sourceId: 'posts:hot' },
+    { sourceId: 'search:broad' }
+  ];
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, discoveryDue: true, discoverySources
+  }), { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' });
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, discoveryDue: true, discoverySources,
+    completedWorkUnitKeys: ['discussion-source:' + heartbeatId + ':posts:new']
+  }), { kind: 'discussion-source', recordId: heartbeatId + ':posts:hot' });
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, discoveryDue: true, discoverySources,
+    completedWorkUnitKeys: discoverySources.map(source =>
+      'discussion-source:' + heartbeatId + ':' + source.sourceId)
+  }), { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId });
+});
