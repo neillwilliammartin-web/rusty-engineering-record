@@ -1200,10 +1200,15 @@ function actionableWritingLessonReasons(reasons, contentType) {
       previousDraftFeedback: null
     })
   }) : null;
-  runtime.ports.writing = writing;
-  runtime.ports.researchRepository = researchRepository;
+  const runtimePorts = Object.freeze({
+    ...runtime.ports,
+    writing,
+    researchRepository
+  });
   return Object.freeze({
     ...runtime,
+    researchRepository,
+    ports: runtimePorts,
     publicWritesEnabled,
     writing,
     networkGuard: Object.freeze({
