@@ -3005,53 +3005,40 @@ export function createMoltbookNotificationSynchronizer({
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
       } else {
-        const checkpointPageCursor = notificationPagesRemaining ? nextPageCursor : null;
-        if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
-          try {
-            const saved = await repository.setNotificationContinuationCheckpoint({
-              pageCursor: checkpointPageCursor,
-              scanCursor: null
-            });
-            if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
-            summary.notificationPageCursorPersisted = true;
-            summary.notificationPageCursorAdvanced = checkpointPageCursor !== pageCursorAtStart;
-            summary.notificationPageCursorHasMore = checkpointPageCursor !== null;
-          } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
-            summary.notificationPageCursorPersisted = false;
-            summary.postsRemainingInPage = true;
-            summary.pendingWork.push('The notification page and post cursors could not be saved together; the previous checkpoint remains authoritative.');
-            summary.warnings.push('The notification continuation checkpoint could not be committed atomically.');
-          }
-        } else {
-          // Compatibility path for test adapters and older repository ports.
-          // Production D1 uses the atomic paired-cursor method above.
-          let pageCursorPersisted = true;
-          if (typeof repository.setNotificationPageCursor === 'function') {
-            try {
-              const saved = await repository.setNotificationPageCursor(checkpointPageCursor);
-              if (saved === false) throw new Error('notification-page-cursor-not-confirmed');
-              summary.notificationPageCursorPersisted = true;
-              summary.notificationPageCursorAdvanced = checkpointPageCursor !== pageCursorAtStart;
-              summary.notificationPageCursorHasMore = checkpointPageCursor !== null;
-            } catch (error) {
-              if (isD1DailyRowReadLimitError(error)) throw error;
-              pageCursorPersisted = false;
-              summary.notificationPageCursorPersisted = false;
-              summary.postsRemainingInPage = true;
-              summary.pendingWork.push('The notification page cursor could not be saved; the current page and post cursor are retained for the next wake.');
-              summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
-            }
-          }
-          if (pageCursorPersisted && typeof repository.setNotificationScanCursor === 'function') {
-            try { await repository.setNotificationScanCursor(null); }
-            catch (error) {
-              if (isD1DailyRowReadLimitError(error)) throw error;
-              summary.postsRemainingInPage = true;
-              summary.pendingWork.push('The notification post cursor could not be reset; continuation will resume from the saved checkpoint.');
-              summary.warnings.push('The notification post cursor could not be reset after completing its page.');
-            }
-          }
+        // Use the same bounded commit operation exposed to Workflow callers so
+        // the compatibility sync path and resumable path share cursor policy.
+        const commit = await commitNotificationInboxPageWorkUnit({
+          repository,
+          pageFullyProcessed: true,
+          pageCursorAtStart,
+          nextPageCursor,
+          hasMore: notificationPagesRemaining
+        });
+        if (commit.status === 'committed') {
+          summary.notificationPageCursorPersisted = commit.pageCursorPersisted;
+          summary.notificationPageCursorAdvanced = commit.pageCursorAdvanced;
+          summary.notificationPageCursorHasMore = commit.pageCursorHasMore;
+        } else if (commit.status === 'failed' && commit.atomic) {
+          summary.notificationPageCursorPersisted = false;
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The notification page and post cursors could not be saved together; the previous checkpoint remains authoritative.');
+          summary.warnings.push('The notification continuation checkpoint could not be committed atomically.');
+        } else if (commit.status === 'failed') {
+          summary.notificationPageCursorPersisted = false;
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The notification page cursor could not be saved; the current page and post cursor are retained for the next wake.');
+          summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
+        } else if (commit.status === 'partial') {
+          summary.notificationPageCursorPersisted = true;
+          summary.notificationPageCursorAdvanced = commit.pageCursorAdvanced;
+          summary.notificationPageCursorHasMore = commit.pageCursorHasMore;
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The notification post cursor could not be reset; continuation will resume from the saved checkpoint.');
+          summary.warnings.push('The notification post cursor could not be reset after completing its page.');
+        } else if (commit.status === 'held') {
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The current notification page remains queued because its continuation cursor is unavailable.');
+          summary.warnings.push('The notification page cursor was retained because a safe next cursor was not available.');
         }
       }
       // A failed live inbox page can still leave a durable, safely recovered
