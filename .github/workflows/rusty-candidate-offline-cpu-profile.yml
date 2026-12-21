@@ -142,6 +142,8 @@ jobs:
           mkdir -p profile/one-heartbeat profile/one-runtime-post profile/one-research-cycle
           node --cpu-prof --cpu-prof-dir=profile/one-heartbeat --test --test-concurrency=1 --test-name-pattern='runs bounded autonomous research after the required public profile check without blocking posting' tests/unit/heartbeat-engine.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-runtime-post --test --test-concurrency=1 --test-name-pattern='real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation' tests/worker/runtime-factory.test.js
+          mkdir -p profile/one-notification-sync
+          node --cpu-prof --cpu-prof-dir=profile/one-notification-sync --test --test-concurrency=1 --test-name-pattern='bounded notification page scan checks /home first, then the inbox and available comment pages' tests/platform/moltbook-notification-sync.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-research-cycle --test --test-concurrency=1 --test-name-pattern='research cycle saves relevant agents, discussions and RSS items once' tests/research/research-cycle.test.js
           mkdir -p profile/profile-a-research profile/profile-b-research
           node --cpu-prof --cpu-prof-dir=profile/profile-a-research --test --test-concurrency=1 --test-name-pattern='Profile A checks three fresh discussions and still spends its fourth optional read on due RSS' tests/research/research-cycle.test.js
