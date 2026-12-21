@@ -201,6 +201,16 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       }
     );
 
+    // Persist a test-only checkpoint before waiting. The integration test polls
+    // this durable marker instead of racing an ephemeral Workflow event subscription.
+    const waitMarkerAt = new Date().toISOString();
+    await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
+      (record_type,record_id,created_at,updated_at,payload_json)
+      VALUES ('isolated_workflow_test',?,?,?,?)
+      ON CONFLICT(record_type,record_id) DO NOTHING`)
+      .bind(markerId + ':waiting', waitMarkerAt, waitMarkerAt,
+        JSON.stringify({ markerId, phase: 'waiting' })).run();
+
     // Hold at a durable event boundary until the second local Worker process is ready.
     const resume = await step.waitForEvent('wait-for-second-local-process', {
       type: 'continue-local-proof',
