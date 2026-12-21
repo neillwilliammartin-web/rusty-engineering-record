@@ -1131,6 +1131,63 @@ test('failed idea learning storage never repeats an already visible public post'
   assert.equal(h.events.filter((event) => event === 'submit').length, 1);
 });
 
+test('heartbeat research can run as an explicit, idempotent phase', async () => {
+  const now = '2026-12-07T09:45:00.000Z';
+  const input = {
+    runId: 'explicit-research-phase',
+    scheduledSlot: now,
+    researchCycleAllowed: true,
+    heartbeatState: { activeRun: { runId: 'explicit-research-phase' } },
+    researchProfilesCompleted: [],
+    researchProfilesAttempted: []
+  };
+  const calls = [];
+  const ports = {
+    research: {
+      async runCycle(options) {
+        calls.push(options);
+        return { discussionsFound: 7, warnings: [] };
+      }
+    }
+  };
+
+  const first = await engine.runHeartbeatResearchPhase(input, ports, now);
+  assert.equal(first.attempted, true);
+  assert.equal(first.profile, 'b');
+  assert.equal(first.completedProfile, 'b');
+  assert.equal(first.status, 'completed');
+  assert.deepEqual(first.summary, { discussionsFound: 7, warnings: [] });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].workProfile, 'b');
+  assert.equal(calls[0].publicActionState, input.heartbeatState);
+
+  const second = await engine.runHeartbeatResearchPhase(input, ports, now);
+  assert.equal(second.attempted, false);
+  assert.equal(second.profile, 'b');
+  assert.equal(calls.length, 1, 'a persisted attempted phase must not invoke research twice');
+});
+
+test('explicit heartbeat research phase isolates non-D1 failures and records a failed phase result', async () => {
+  const now = '2026-12-07T09:15:00.000Z';
+  const input = {
+    runId: 'explicit-research-phase-failure',
+    scheduledSlot: now,
+    researchCycleAllowed: true,
+    heartbeatState: {},
+    researchProfilesCompleted: [],
+    researchProfilesAttempted: []
+  };
+  const result = await engine.runHeartbeatResearchPhase(input, {
+    research: { async runCycle() { throw new Error('feed timeout'); } }
+  }, now);
+
+  assert.equal(result.attempted, true);
+  assert.equal(result.profile, 'a');
+  assert.equal(result.completedProfile, null);
+  assert.equal(result.status, 'failed');
+  assert.deepEqual(result.summary, { warnings: ['research-cycle:feed timeout'] });
+});
+
 test('runs bounded autonomous research after the required public profile check without blocking posting', async () => {
   const now = '2026-12-07T13:00:00.000Z';
   const h = createHarness({ now });
