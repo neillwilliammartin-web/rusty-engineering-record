@@ -122,6 +122,7 @@ test('runtime builder requires the Moltbook key and account identity', () => {
 test('production runtime research adapter forwards the shared public-action throttle state', async () => {
   const calls = [];
   const runtime = createTestRuntime(env(), {
+    budgetScopeId: 'test-heartbeat-scope',
     researchCycle: async input => {
       calls.push(input);
       return { warnings: [], votesAttempted: 0 };
