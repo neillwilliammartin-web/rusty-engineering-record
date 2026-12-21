@@ -391,20 +391,25 @@ export async function persistNotificationCommentWorkUnit({
   }
   const id = typeof suppliedCommentId === 'string' && suppliedCommentId.trim()
     ? suppliedCommentId.trim() : commentId(comment);
-  const author = typeof suppliedAuthor === 'string' && suppliedAuthor.trim()
+  const rawAuthor = typeof suppliedAuthor === 'string' && suppliedAuthor.trim()
     ? suppliedAuthor.trim() : authorName(comment);
-  const content = typeof suppliedContent === 'string'
-    ? suppliedContent.trim() : commentText(comment)?.trim();
+  const rawContent = suppliedContent ?? commentText(comment);
+  const author = typeof rawAuthor === 'string' ? rawAuthor.trim() : null;
+  const content = typeof rawContent === 'string' ? rawContent.trim() : null;
   const receivedAt = iso(suppliedReceivedAt ?? comment?.created_at ?? comment?.createdAt);
   if (!id || id.length > 160 || hasControlCharacters(id) ||
       !author || author.length > 160 || hasControlCharacters(author) ||
-      typeof content !== 'string' || !content || !receivedAt) {
+      !content || !receivedAt) {
     throw new TypeError('notification comment work unit requires a complete public comment');
   }
   const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
   if (parentCommentId !== null && (typeof parentCommentId !== 'string' ||
       parentCommentId.length > 160 || hasControlCharacters(parentCommentId))) {
     throw new TypeError('notification comment parent ID is invalid');
+  }
+  if (eventType !== null && (typeof eventType !== 'string' ||
+      eventType.length > 64 || hasControlCharacters(eventType))) {
+    throw new TypeError('notification comment event type is invalid');
   }
   const category = eventType === 'mention' ? 'mention'
     : !parentCommentId ? 'reply-to-rusty-post'
