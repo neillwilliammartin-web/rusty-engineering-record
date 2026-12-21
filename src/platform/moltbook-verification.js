@@ -632,7 +632,9 @@ function collapseRepeatedLettersUncached(value) {
   return value
     .replace(/([a-df-km-np-z])\1+/gu, '$1')
     .replace(/([elo])\1{2,}/gu, '$1$1');
-}function numericEvidenceOccursInSource(source, evidence) {
+}
+
+function numericEvidenceOccursInSource(source, evidence) {
   // Models may render a spelled-out number as digits and a standard unit
   // abbreviation. Accept only one unique source number with the same
   // canonical physical unit; never substitute a different source unit.
