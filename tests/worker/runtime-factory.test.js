@@ -2315,3 +2315,18 @@ test('subrequest budget restoration rejects mismatched profiles, limits and malf
     limit: 3, name: 'invalid-seed', initialUsed: 4
   }), /within the lane limit/u);
 });
+
+
+test('runtime rejects a request-budget snapshot from a different heartbeat scope before creating adapters', () => {
+  const env = { DB: { prepare() { throw new Error('adapter construction must not begin'); } } };
+  assert.throws(() => createRustyWorkerRuntime(env, {
+    workProfile: 'b',
+    budgetScopeId: 'heartbeat-current',
+    subrequestBudgetSnapshot: {
+      version: 1,
+      scopeId: 'heartbeat-previous',
+      workProfile: 'b',
+      lanes: {}
+    }
+  }), /active heartbeat scope and work profile/u);
+});
