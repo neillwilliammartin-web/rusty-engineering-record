@@ -30,7 +30,7 @@ function safeStatus(value) {
 
 function safeProfileStatus(value) {
   const status = String(value ?? 'unknown');
-  return /^(completed|failed|deferred|unavailable|not-run|unknown)$/u.test(status)
+  return /^(completed|completed-with-warnings|failed|deferred|unavailable|not-run|unknown)$/u.test(status)
     ? status : 'unknown';
 }
 
