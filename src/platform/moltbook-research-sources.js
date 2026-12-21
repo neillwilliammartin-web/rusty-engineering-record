@@ -247,9 +247,11 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
 }
 
 export function createMoltbookResearchSources({ client, fallbackClient = client, interests = [] } = {}) {
-  if (!client || typeof client.getPosts !== 'function' || typeof client.getFollowingOverview !== 'function' ||
+  if (!client ||
+      (typeof client.getPosts !== 'function' && typeof client.getPublicPosts !== 'function') ||
+      typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
-    throw new TypeError('A complete Moltbook read client is required');
+    throw new TypeError('A complete Moltbook read client with a post-feed reader is required');
   }
 
   return Object.freeze({
