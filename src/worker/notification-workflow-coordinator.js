@@ -1,6 +1,7 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
+  createHeartbeatWorkflowEnvelope,
   getHeartbeatWorkflowStepOptions,
   getHeartbeatWorkflowStepName,
   validateHeartbeatWorkflowEnvelope
@@ -245,5 +246,260 @@ export async function runNotificationInboxItemStep({
       persisted: persisted.persisted
     }),
     stepName
+  });
+}
+
+
+function inboxPageWorkUnitId(cursor) {
+  const identity = cursor ?? 'first-page';
+  let hash = 2166136261;
+  for (let index = 0; index < identity.length; index += 1) {
+    hash ^= identity.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 'inbox-page:' + (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Read one inbox page, persist each public event as its own durable step, and
+ * commit the page cursor only after every event step has completed.
+ *
+ * Only deduplicated publicItems are returned from the page-read step. Private
+ * message content is therefore not copied into Workflow step storage. A failed
+ * item leaves the source cursor untouched; the next natural Workflow can
+ * safely replay earlier deterministic saves.
+ */
+export async function runNotificationInboxPageWorkflow({
+  step,
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime,
+  pageLimit = 10
+} = {}) {
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const observedAt = validTimestamp(now);
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification Workflow page requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  if (!Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 20) {
+    throw new RangeError('notification Workflow page limit must be from 1 to 20');
+  }
+  if (current.workUnit !== null) {
+    throw new TypeError('notification Workflow page requires an envelope with no active work unit');
+  }
+
+  const remainingSteps = 45 - current.stepCount;
+  if (remainingSteps < 2) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, processedItems: 0 });
+  }
+  const readLimit = Math.min(pageLimit, remainingSteps - 2);
+  const pageCursorAtStart = typeof current.cursor?.notificationPageCursor === 'string'
+    ? current.cursor.notificationPageCursor : null;
+  const pageUnit = Object.freeze({
+    kind: 'notification-page',
+    recordId: inboxPageWorkUnitId(pageCursorAtStart)
+  });
+  let active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-page',
+    workUnit: pageUnit,
+    cursor: { notificationPageCursor: pageCursorAtStart }
+  });
+
+  const pageOutcome = await step.do(
+    getHeartbeatWorkflowStepName(active),
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: current.workProfile,
+        budgetScopeId: current.scopeId,
+        subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+      });
+      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+          typeof runtime.ports?.notifications?.readInboxPageWorkUnit !== 'function') {
+        throw new TypeError('notification Workflow runtime is missing its inbox reader or budget snapshot');
+      }
+      const read = await runtime.ports.notifications.readInboxPageWorkUnit({
+        cursor: pageCursorAtStart,
+        limit: readLimit
+      });
+      if (!read || typeof read.status !== 'string') {
+        throw new TypeError('notification inbox page reader returned an invalid result');
+      }
+      if (read.status !== 'available') {
+        return {
+          status: read.status,
+          reason: read.reason ?? null,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+      const publicItems = read.page?.publicItems;
+      if (!Array.isArray(publicItems)) {
+        throw new TypeError('notification inbox page snapshot did not provide private-message-free public items');
+      }
+      return {
+        status: 'available',
+        publicItems,
+        nextCursor: read.page.nextCursor ?? null,
+        hasMore: read.page.hasMore === true,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+  );
+
+  if (!pageOutcome || typeof pageOutcome !== 'object' ||
+      typeof pageOutcome.status !== 'string' || !pageOutcome.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification inbox page step returned an invalid checkpoint');
+  }
+  if (pageOutcome.status !== 'available') {
+    return Object.freeze({
+      status: pageOutcome.status,
+      reason: pageOutcome.reason ?? null,
+      envelope: current,
+      processedItems: 0
+    });
+  }
+  if (!Array.isArray(pageOutcome.publicItems) || pageOutcome.publicItems.length > readLimit) {
+    return Object.freeze({
+      status: 'page-overflow',
+      reason: 'inbox-page-exceeded-requested-work-unit-limit',
+      envelope: current,
+      processedItems: 0
+    });
+  }
+  if (pageOutcome.hasMore &&
+      (!pageOutcome.nextCursor || pageOutcome.nextCursor === pageCursorAtStart)) {
+    return Object.freeze({
+      status: 'cursor-unavailable',
+      reason: 'next-inbox-page-cursor-unavailable',
+      envelope: current,
+      processedItems: 0
+    });
+  }
+
+  const items = pageOutcome.publicItems;
+  const eventIds = items.map(eventId);
+  if (new Set(eventIds).size !== eventIds.length) {
+    throw new TypeError('notification inbox page contains duplicate public event IDs');
+  }
+  const cursorState = {
+    notificationPageCursor: pageCursorAtStart,
+    nextNotificationPageCursor: pageOutcome.nextCursor,
+    notificationPageHasMore: pageOutcome.hasMore
+  };
+  const commitUnit = {
+    kind: 'notification-page',
+    recordId: 'commit:' + inboxPageWorkUnitId(pageCursorAtStart)
+  };
+  const firstUnit = items.length
+    ? { kind: 'notification-item', recordId: eventIds[0] }
+    : commitUnit;
+  active = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: items.length ? 'notification-item' : 'notification-cursor-commit',
+    workUnit: firstUnit,
+    completedWorkUnit: true,
+    cursor: cursorState,
+    subrequestBudgetSnapshot: pageOutcome.subrequestBudgetSnapshot
+  });
+
+  let processedItems = 0;
+  for (let index = 0; index < items.length; index += 1) {
+    if (active.workUnit?.kind !== 'notification-item' ||
+        active.workUnit.recordId !== eventIds[index]) {
+      throw new TypeError('notification Workflow active item does not match the page event order');
+    }
+    const itemOutcome = await runNotificationInboxItemStep({
+      step,
+      envelope: active,
+      item: items[index],
+      checkedAt: observedAt,
+      env,
+      runtimeFactory
+    });
+    if (itemOutcome.status === 'step-ceiling') {
+      return Object.freeze({
+        status: 'step-ceiling',
+        envelope: itemOutcome.envelope,
+        processedItems
+      });
+    }
+    active = itemOutcome.envelope;
+    processedItems += 1;
+    const nextUnit = items[index + 1]
+      ? { kind: 'notification-item', recordId: eventIds[index + 1] }
+      : commitUnit;
+    active = createHeartbeatWorkflowEnvelope({
+      ...active,
+      phase: index + 1 < items.length ? 'notification-item' : 'notification-cursor-commit',
+      workUnit: nextUnit,
+      cursor: cursorState
+    });
+  }
+
+  if (active.workUnit?.kind !== 'notification-page' ||
+      active.workUnit.recordId !== commitUnit.recordId) {
+    throw new TypeError('notification Workflow page cursor commit is not the active work unit');
+  }
+  const commitOutcome = await step.do(
+    getHeartbeatWorkflowStepName(active),
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: current.workProfile,
+        budgetScopeId: current.scopeId,
+        subrequestBudgetSnapshot: active.subrequestBudgetSnapshot
+      });
+      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+          typeof runtime.ports?.notifications?.commitInboxPageWorkUnit !== 'function') {
+        throw new TypeError('notification Workflow runtime is missing its cursor commit or budget snapshot');
+      }
+      const committed = await runtime.ports.notifications.commitInboxPageWorkUnit({
+        pageFullyProcessed: true,
+        pageCursorAtStart,
+        nextPageCursor: pageOutcome.nextCursor,
+        hasMore: pageOutcome.hasMore
+      });
+      return {
+        committed,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+  );
+  if (!commitOutcome || typeof commitOutcome !== 'object' ||
+      !commitOutcome.committed || typeof commitOutcome.committed.status !== 'string' ||
+      !commitOutcome.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification inbox cursor commit returned an invalid checkpoint');
+  }
+  if (commitOutcome.committed.status !== 'committed') {
+    return Object.freeze({
+      status: commitOutcome.committed.status,
+      reason: commitOutcome.committed.reason ?? null,
+      envelope: active,
+      processedItems,
+      cursorCommit: commitOutcome.committed
+    });
+  }
+
+  const finalEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: 'notification-page',
+    workUnit: null,
+    completedWorkUnit: true,
+    cursor: {
+      notificationPageCursor: commitOutcome.committed.pageCursorHasMore
+        ? pageOutcome.nextCursor : null
+    },
+    subrequestBudgetSnapshot: commitOutcome.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: 'completed',
+    envelope: finalEnvelope,
+    processedItems,
+    persistedPageCursor: commitOutcome.committed.pageCursorHasMore
+      ? pageOutcome.nextCursor : null,
+    hasMore: pageOutcome.hasMore
   });
 }
