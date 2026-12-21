@@ -1004,9 +1004,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // priority discovery until the next daily reset.
   const candidateWorkUnit = workUnit?.kind === 'discussion-candidate';
   const discussionDiscoveryWorkUnit = workUnit?.kind === 'discussion-discovery';
-  const discussionsDue = (workUnit === null || candidateWorkUnit || discussionDiscoveryWorkUnit) &&
-    !aiBudgetUnavailable && (candidateWorkUnit || Boolean(sources.listDiscussions)) &&
-    (candidateWorkUnit || await due('discussions'));
+  const discussionsDue = !aiBudgetUnavailable && (
+    candidateWorkUnit ||
+    (Boolean(sources.listDiscussions) &&
+      (discussionDiscoveryWorkUnit || (workUnit === null && await due('discussions'))))
+  );
   const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
     : typeof sources.getBudgetSnapshot === 'function'
