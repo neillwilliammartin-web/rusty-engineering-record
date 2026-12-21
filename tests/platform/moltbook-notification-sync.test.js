@@ -103,6 +103,14 @@ function makeRepository() {
 
 test('round-robin inbox persists a failed-comment retry marker before advancing the post cursor', async () => {
   const repository = makeRepository();
+  let batchCursorReads = 0;
+  repository.getNotificationCommentPageStates = async postIds => {
+    batchCursorReads += 1;
+    return (await Promise.all(postIds.map(async postId => {
+      const state = await repository.getNotificationCommentPageState(postId);
+      return state ? { ...state, postId } : null;
+    }))).filter(Boolean);
+  };
   let cursor = null;
   const writes = [];
   repository.getNotificationScanCursor = async () => cursor;
@@ -164,6 +172,7 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
   assert.equal(third.postsChecked, 1);
   assert.equal(cursor, null);
   assert.deepEqual(visited, ['post-one', 'post-one', 'post-two']);
+  assert.equal(batchCursorReads, 3, 'one batched cursor read is used per wake');
 });
 
 test('oldest durable read retry is interleaved after two normal posts within the bounded scan', async () => {
