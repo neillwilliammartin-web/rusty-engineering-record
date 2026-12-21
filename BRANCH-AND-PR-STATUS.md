@@ -1,6 +1,6 @@
 ## Branch retention audit — 21 December 2026, 00:44 UTC
 
-- A paginated GitHub branch search returned **at least 700 branch names across the first seven pages**, with another page cursor still available. The exact repository total has not been established.
+- A paginated GitHub branch search returned **at least 1,000 branch names across the first ten pages**, with another page cursor still available. Exact repository total is not established. The exact repository total has not been established.
 - The list contains many dated `candidate/`, `fix/`, `feat/`, `docs/` and backup branches from earlier work. Their names alone do not prove they are disposable: some may contain unique recovery evidence, release provenance or unmerged work even though the current open-PR count is zero.
 - **No branches were deleted or rewritten.** This was a read-only inventory.
 - Branch cleanup is now a separate housekeeping item: enumerate all pages; compare each branch with current `main` and `rusty-production-release-20261211`; identify branches referenced by open/closed PRs, tags, release workflows and rollback evidence; then classify as active, retain-for-recovery, merged-history or safe-to-delete. Delete only after a per-branch diff/commit audit and confirmation that no protected or recovery role remains.
@@ -12,7 +12,7 @@
 
 - Default branch `main`: current operator documentation and coordination records. The documentation tidy commits are on this branch only.
 - Production branch `rusty-production-release-20261211`: exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` (PR #943).
-- GitHub compare check at 00:46 UTC: main `8d3bb516c31755b672c64737cdfea0937555a6a9` vs production branch `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; **diverged**, 777 commits ahead and 4,047 behind.
+- GitHub compare check at 00:46 UTC: main `9baa08e850b2c9ea3ef741f9fecfb4e783f7627b` vs production branch `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; **diverged**, 798 commits ahead and 4,047 behind.
 - No merge, rebase, cherry-pick, reset or production-branch update was performed during this documentation tidy. Do not combine the histories without a separate source-provenance review and an explicit release plan.
 
 ## Current branch and pull-request state — 21 December 2026, 00:40 UTC
