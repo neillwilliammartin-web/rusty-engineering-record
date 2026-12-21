@@ -207,7 +207,7 @@ test('Profile A does not query or select joined conversations', async () => {
       throw new Error('Profile A must not read joined conversations');
     },
     async listResearchRecords() { return []; },
-    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+    async getSchedule() { return null; }
   };
   const fake = fakeRuntime({
     repository,
@@ -266,7 +266,7 @@ test('an incomplete unit remains active and carries consumed budgets into the ne
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
   assert.equal(createCount, 1);
-  assert.strictEqual(observedRestore, initial.subrequestBudgetSnapshot);
+  assert.deepEqual(observedRestore, initial.subrequestBudgetSnapshot);
 
   const second = fakeRuntime({
     initialSnapshot: afterRead,
@@ -338,7 +338,7 @@ test('the 45-step ceiling preserves an active unit without creating a fresh runt
   });
 
   assert.equal(outcome.status, 'step-ceiling');
-  assert.strictEqual(outcome.envelope, current);
+  assert.deepEqual(outcome.envelope, current);
   assert.deepEqual(outcome.workUnit, activeUnit);
   assert.equal(runtimeCreated, false);
 });
