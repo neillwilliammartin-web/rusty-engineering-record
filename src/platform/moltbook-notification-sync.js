@@ -1506,51 +1506,27 @@ export function createMoltbookNotificationSynchronizer({
             break;
           }
         }
-        let commentsResponse;
+        const postRead = await readNotificationPostWorkUnit({
+          readClient,
+          postId: currentPostId,
+          cursor: typeof commentPageState?.cursor === 'string' ? commentPageState.cursor : null,
+          limit: maxCommentsPerPost
+        });
+        if (postRead.status === 'deferred') {
+          summary.postScanDeferredForBudget = true;
+          summary.postScanIncomplete = true;
+          summary.pendingWork.push('The next notification comment page is safely deferred until the protected request lane resets.');
+          break;
+        }
+        let commentsResponse = postRead.response;
+        let commentPageResult = postRead.page;
         let usedSavedNotificationFallback = false;
-        let attemptedPublicCommentFallback = false;
-        const commentReadOptions = {
-          sort: 'new',
-          limit: maxCommentsPerPost,
-          ...(typeof commentPageState?.cursor === 'string' && commentPageState.cursor
-            ? { cursor: commentPageState.cursor } : {})
-        };
-        try {
-          const requestBudget = typeof readClient.getBudgetSnapshot === 'function'
-            ? readClient.getBudgetSnapshot() : null;
-          if (Number.isFinite(requestBudget?.remaining) && requestBudget.remaining < 1) {
-            const budgetError = new Error('Notification comment read deferred because its protected request lane is exhausted.');
-            budgetError.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
-            budgetError.notSent = true;
-            throw budgetError;
-          }
-          commentsResponse = await readClient.getPostComments(currentPostId, commentReadOptions);
-        } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
-            summary.postScanDeferredForBudget = true;
-            summary.postScanIncomplete = true;
-            summary.pendingWork.push('The next notification comment page is safely deferred until the protected request lane resets.');
-            break;
-          }
-          let readError = error;
-          // Comment threads are public. If the authenticated GET fails only at
-          // the connection layer, retry the same page through the official
-          // unauthenticated endpoint; never forward the bearer token to a
-          // different host or weaken any write/verification safeguard.
-          if ((['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
-              [500, 502, 503, 504].includes(Number(error?.status ?? error?.statusCode ?? error?.response?.status))) &&
-              typeof readClient.getPublicPostComments === 'function') {
-            attemptedPublicCommentFallback = true;
-            try {
-              commentsResponse = await readClient.getPublicPostComments(currentPostId, commentReadOptions);
-              summary.publicCommentFallbacks += 1;
-              summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
-            } catch (publicError) {
-          if (isD1DailyRowReadLimitError(publicError)) throw publicError;
-              readError = publicError;
-            }
-          }
+        const attemptedPublicCommentFallback = postRead.publicFallbackAttempted;
+        let readError = postRead.error;
+        if (postRead.publicFallbackUsed) {
+          summary.publicCommentFallbacks += 1;
+          summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
+        }
           if (!commentsResponse) {
             const savedForPost = pendingNotificationsByPost.get(currentPostId) ?? [];
             if (savedForPost.length > 0) {
@@ -1619,8 +1595,7 @@ export function createMoltbookNotificationSynchronizer({
               break;
             }
           }
-        }
-        const commentPageResult = commentPage(commentsResponse);
+        if (usedSavedNotificationFallback) commentPageResult = commentPage(commentsResponse);
         const comments = commentPageResult.items ?? dataRoot(commentsResponse)?.comments;
         if (!Array.isArray(comments)) {
           summary.warnings.push(`Comment list for post ${currentPostId} had an unexpected shape.`);
