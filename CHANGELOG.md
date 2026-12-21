@@ -1,3 +1,18 @@
+## RUSTY-20261221-011 — single-row research selection and legacy candidate eligibility
+
+- Recorded: 2026-12-21T21:36Z. Exact code/test SHA: ce62fe68b8a0fec92f479a61bebb257c85651e6c. PR #963 remains open and draft.
+- Research selection now asks D1 for one due joined conversation and one eligible discussion candidate at a time, with completed work-unit IDs excluded through a bound JSON set. The selected conversation is then loaded by primary key rather than decoding a broad due-conversation inventory. Candidate execution likewise fetches the selected full record by ID.
+- The coordinator refreshes selection after a completed conversation so it can continue to the next eligible candidate in the same Workflow run. Regression tests cover one-row selection, completed-ID exclusion, conversation-to-candidate continuation and primary-key record reads.
+- Local two-process Workflow proof now persists discovery evidence and checks candidate selection in isolated D1. It exposed a real SQLite three-valued-logic bug: legacy candidates missing status or terminalSkip metadata were excluded by NULL boolean expressions. Candidate eligibility now COALESCEs nullable policy predicates to false, matching the JavaScript policy. The local Workflow restart test passes with a candidate record that omits those optional fields.
+- Notification work now has a deterministic bounded post selector alongside the existing pure inbox classifier and one-comment selector. It is selection groundwork only; the actual per-post processing operation and inbox/page acquisition are still inside the monolithic synchronizer.
+- Heartbeat completion metadata is included in the returned durable checkpoint and restored after an isolate boundary.
+- Exact-SHA gates: Source CI [50904381865] and fast PR feedback [50904381845] each passed 1,853/1,853; workflow YAML checks passed 11/11; first-pass writing [50904381920], offline verification [50904381849] and offline CPU profile [50904381837] passed.
+- Offline profile result equality passed. Writing scorer: 0.0752 to 0.0270 ms/call. London-time conversion: 17.247 to 7.299 ms per 1,825 conversions, with all outputs identical. These isolated benchmarks do not prove live Cloudflare CPU is fixed.
+- Remaining: extract the actual notification post operation into a durable independently callable unit, then add notification phases to the local coordinator. Feed, agent discovery, follow planning and recommendations remain outside one-record work units. The normal scheduled runner is not wired to the Workflow coordinator.
+- Safety: no production Workflow resource/binding, production D1/KV operation, migration, AI call, Moltbook request/write, manual trigger/restart, Cron change or deployment. Worker v331 and natural :15/:45 schedule were not changed by this candidate work. £0 / Cloudflare Free and Gemma 4 26B remain unchanged. Live CPU overrun remains unresolved.
+
+---
+
 ## RUSTY-20261221-010 — bounded notification post selection and Workflow replay-safe evidence
 
 - Recorded: 2026-12-21T21:18Z. Candidate PR #963 exact code/test head 4288f68750ebe30d93ec4ea58d822e06661ba658; branch candidate/rusty-cpu-20261221.
