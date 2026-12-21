@@ -3691,6 +3691,56 @@ test('previous-day scheduled-post jobs expire instead of being backfilled on an 
   assert.equal(h.storage.jobs.some(job => job.reason === 'scheduled-post-next-day-recovery-ready'), false);
 });
 
+test('a stale held scheduled post with a saved public intent is never expired or redrafted', async () => {
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-16T00:15:00.000Z';
+  const slot = createDailyPostSlots('2026-12-15').find(item => item.name === 'participation');
+  assert.ok(slot);
+  const scheduled = createJob({
+    id: 'saved-intent-stale-scheduled-post',
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, text: 'The original saved public post.' },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  await h.storage.saveJob(scheduled);
+  h.storage.intents.push(createPublicActionIntent({
+    id: scheduled.id,
+    idempotencyKey: scheduled.idempotencyKey,
+    kind: 'post',
+    sourceId: scheduled.sourceId,
+    payload: scheduled.payload,
+    createdAt: scheduled.createdAt
+  }));
+  let draftCalls = 0;
+  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'must not be redrafted' }; } };
+  h.ports.platform.readPublic = async () => ({
+    available: false, visible: false, verificationStatus: 'unknown',
+    evidence: 'temporary-readback-unavailable'
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'stale-held-post-saved-intent-readback-only',
+    leaseMs: 60_000,
+    jobs: [scheduled],
+    heartbeatState: h.heartbeatState
+  }, { ...h.ports, writing });
+
+  const saved = h.storage.jobs.find(item => item.id === scheduled.id);
+  assert.notEqual(saved.reason, 'scheduled-post-slot-expired', 'a saved public intent must be reconciled, never expired');
+  assert.equal(draftCalls, 0, 'saved public content must never be replaced with a new draft');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 1);
+});
+
 test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
