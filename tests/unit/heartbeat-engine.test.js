@@ -1174,7 +1174,7 @@ test('explicit heartbeat research phase isolates non-D1 failures and records a f
     runId: 'explicit-research-phase-failure',
     scheduledSlot: now,
     researchCycleAllowed: true,
-    heartbeatState: {},
+    heartbeatState: { activeRun: { runId: 'explicit-research-phase-failure' } },
     researchProfilesCompleted: [],
     researchProfilesAttempted: []
   };
@@ -1187,6 +1187,66 @@ test('explicit heartbeat research phase isolates non-D1 failures and records a f
   assert.equal(result.completedProfile, null);
   assert.equal(result.status, 'failed');
   assert.deepEqual(result.summary, { warnings: ['research-cycle:feed timeout'] });
+});
+
+test('heartbeat can defer research to a durable phase without releasing its lease', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let researchCalls = 0;
+  h.ports.research = {
+    async runCycle({ workProfile }) {
+      researchCalls += 1;
+      return { discussionsFound: 4, profile: workProfile, warnings: [] };
+    }
+  };
+  const input = {
+    runId: 'deferred-research-phase',
+    scheduledSlot: now,
+    leaseMs: 60_000,
+    deferResearchToCoordinator: true,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  };
+
+  const pending = await engine.runHeartbeat(input, h.ports);
+  assert.equal(pending.status, 'research-pending');
+  assert.equal(pending.researchPhasePending, true);
+  assert.equal(researchCalls, 0, 'the public-work phase must not run research inline');
+  assert.equal(h.heartbeatState.activeRun?.runId, input.runId, 'the lease remains held across the phase boundary');
+  assert.ok(input.pendingHeartbeatCompletion);
+
+  const phase = await engine.runHeartbeatResearchPhase(input, h.ports, h.clock.now());
+  assert.equal(phase.attempted, true);
+  assert.equal(researchCalls, 1);
+  const completed = await engine.completeHeartbeatAfterResearch(input, h.ports, pending);
+  assert.equal(completed.status, 'idle');
+  assert.equal(completed.researchProfileCompleted, 'b');
+  assert.equal(researchCalls, 1);
+  assert.equal(h.heartbeatState.activeRun, null, 'only finalization releases the lease');
+  assert.equal(input.pendingHeartbeatCompletion, null);
+});
+
+test('heartbeat research phase refuses to run after its lease expires', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  let researchCalls = 0;
+  const input = {
+    runId: 'expired-research-phase',
+    researchCycleAllowed: true,
+    heartbeatState: {
+      activeRun: {
+        runId: 'expired-research-phase',
+        leaseExpiresAt: '2026-12-11T03:44:59.999Z'
+      }
+    }
+  };
+  await assert.rejects(
+    engine.runHeartbeatResearchPhase(input, {
+      clock: { now: () => now },
+      research: { async runCycle() { researchCalls += 1; return {}; } }
+    }, now),
+    /heartbeat-research-phase-lease-expired/
+  );
+  assert.equal(researchCalls, 0);
 });
 
 test('runs bounded autonomous research after the required public profile check without blocking posting', async () => {

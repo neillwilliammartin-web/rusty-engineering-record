@@ -812,9 +812,33 @@ export async function runHeartbeatResearchPhase(input, ports, now) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new TypeError('heartbeat research phase input is required');
   }
-  const phaseNow = timestamp(now);
+  const activeRun = input.heartbeatState?.activeRun;
+  if (!activeRun || activeRun.runId !== input.runId) {
+    throw new Error('heartbeat-research-phase-requires-active-lease');
+  }
+  const currentAt = typeof ports?.clock?.now === 'function'
+    ? timestamp(ports.clock.now()) : timestamp(now);
+  const leaseExpiryMs = Date.parse(activeRun.leaseExpiresAt ?? '');
+  if (Number.isFinite(leaseExpiryMs) && leaseExpiryMs <= Date.parse(currentAt)) {
+    throw new Error('heartbeat-research-phase-lease-expired');
+  }
+  const deadlineMs = Date.parse(input.deadlineAt ?? '');
+  if (Number.isFinite(deadlineMs) && Date.parse(currentAt) >= deadlineMs) {
+    input.researchPhaseInvokedThisStep = true;
+    input.researchProfileStatus = 'deferred';
+    input.researchSummary = { warnings: ['research-phase-skipped-after-logical-heartbeat-deadline'] };
+    return {
+      attempted: false,
+      profile: input.researchProfileAttempted ?? null,
+      completedProfile: input.researchProfileCompleted ?? null,
+      status: input.researchProfileStatus,
+      summary: input.researchSummary
+    };
+  }
+  const phaseNow = timestamp(now ?? currentAt);
   const alreadyAttempted = input.researchCycleAttemptedThisStep === true;
   await runResearchCycleOnce(input, ports, phaseNow);
+  input.researchPhaseInvokedThisStep = true;
   return {
     attempted: !alreadyAttempted && input.researchCycleAttemptedThisStep === true,
     profile: input.researchProfileAttempted ?? null,
@@ -824,38 +848,7 @@ export async function runHeartbeatResearchPhase(input, ports, now) {
   };
 }
 
-async function finish(input, ports, now, status, details = {}) {
-  // Public work can consume enough time for a scheduled research task to
-  // become due. Use the live finish time for the research pass, rather than
-  // the timestamp captured before the write, so that due work gets this wake.
-  let finishedAt = now;
-  try {
-    const observedAt = timestamp(ports.clock.now());
-    if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    /* A clock refresh must not prevent safe heartbeat completion. */
-  }
-  const deadlineMs = Date.parse(input.deadlineAt ?? '');
-  const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
-  const skipResearch = details.skipResearch === true || deadlineReached;
-  if (!skipResearch) await runHeartbeatResearchPhase(input, ports, finishedAt);
-  const finalStatus = deadlineReached ? 'safe-work-pending' : status;
-  const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
-    : finalStatus === 'failed' ? 'failed' : 'completed';
-  const completionReason = deadlineReached ? input.deadlineReason ?? 'logical-heartbeat-time-limit-reached' : details.reason ?? status;
-  if (typeof ports.storage.completeHeartbeat === 'function') {
-    await ports.storage.completeHeartbeat(input.runId, finishedAt, {
-      status: completionStatus,
-      reason: completionReason
-    }, input.heartbeatState.nextHeartbeatAt ?? null, input.heartbeatState);
-  }
-  if (input.heartbeatState.activeRun?.runId === input.runId) {
-    completeHeartbeat(input.heartbeatState, input.runId, {
-      status: completionStatus,
-      reason: completionReason
-    }, finishedAt);
-  }
+function buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached, extra = {}) {
   return {
     status: finalStatus,
     publicWrites: details.publicWrites ?? 0,
@@ -880,8 +873,109 @@ async function finish(input, ports, now, status, details = {}) {
       heartbeatFinishedAt: finishedAt,
       deadlineAt: input.deadlineAt ?? null,
       reason: completionReason
-    } : {})
+    } : {}),
+    ...extra
   };
+}
+
+async function finalizeHeartbeatAfterResearch(input, ports, pending, details) {
+  const observedAt = typeof ports?.clock?.now === 'function'
+    ? timestamp(ports.clock.now()) : pending.finishedAt;
+  const deadlineMs = Date.parse(input.deadlineAt ?? '');
+  const deadlineReached = pending.deadlineReached === true ||
+    (Number.isFinite(deadlineMs) && Date.parse(observedAt) >= deadlineMs);
+  const finishedAt = deadlineReached ? observedAt : pending.finishedAt;
+  const finalStatus = deadlineReached ? 'safe-work-pending' : pending.finalStatus;
+  const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
+    : finalStatus === 'failed' ? 'failed' : 'completed';
+  const completionReason = deadlineReached
+    ? input.deadlineReason ?? 'logical-heartbeat-time-limit-reached'
+    : pending.completionReason;
+  if (typeof ports.storage.completeHeartbeat === 'function') {
+    await ports.storage.completeHeartbeat(input.runId, finishedAt, {
+      status: completionStatus,
+      reason: completionReason
+    }, input.heartbeatState.nextHeartbeatAt ?? null, input.heartbeatState);
+  }
+  if (input.heartbeatState.activeRun?.runId === input.runId) {
+    completeHeartbeat(input.heartbeatState, input.runId, {
+      status: completionStatus,
+      reason: completionReason
+    }, finishedAt);
+  }
+  input.pendingHeartbeatCompletion = null;
+  return buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached);
+}
+
+/**
+ * Complete a heartbeat whose public-work phase deferred its research lane.
+ * The Workflow coordinator calls this only after runHeartbeatResearchPhase()
+ * has returned and its mutated input has been durably checkpointed.
+ */
+export async function completeHeartbeatAfterResearch(input, ports, heartbeatResult) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new TypeError('heartbeat completion input is required');
+  }
+  const pending = input.pendingHeartbeatCompletion;
+  if (!pending || typeof pending !== 'object') {
+    throw new Error('heartbeat-research-completion-is-not-pending');
+  }
+  if (input.researchPhaseInvokedThisStep !== true) {
+    throw new Error('heartbeat-research-phase-has-not-been-checkpointed');
+  }
+  const activeRun = input.heartbeatState?.activeRun;
+  if (!activeRun || activeRun.runId !== input.runId) {
+    throw new Error('heartbeat-completion-requires-active-lease');
+  }
+  const currentAt = typeof ports?.clock?.now === 'function'
+    ? timestamp(ports.clock.now()) : pending.finishedAt;
+  const leaseExpiryMs = Date.parse(activeRun.leaseExpiresAt ?? '');
+  if (Number.isFinite(leaseExpiryMs) && leaseExpiryMs <= Date.parse(currentAt)) {
+    throw new Error('heartbeat-completion-lease-expired');
+  }
+  const {
+    status: ignoredStatus,
+    researchPhasePending: ignoredPending,
+    ...details
+  } = heartbeatResult && typeof heartbeatResult === 'object' ? heartbeatResult : {};
+  return finalizeHeartbeatAfterResearch(input, ports, pending, details);
+}
+
+async function finish(input, ports, now, status, details = {}) {
+  // Public work can consume enough time for a scheduled research task to
+  // become due. Use the live finish time for the research pass, rather than
+  // the timestamp captured before the write, so that due work gets this wake.
+  let finishedAt = now;
+  try {
+    const observedAt = timestamp(ports.clock.now());
+    if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    /* A clock refresh must not prevent safe heartbeat completion. */
+  }
+  const deadlineMs = Date.parse(input.deadlineAt ?? '');
+  const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
+  const skipResearch = details.skipResearch === true || deadlineReached;
+  const finalStatus = deadlineReached ? 'safe-work-pending' : status;
+  const completionReason = deadlineReached
+    ? input.deadlineReason ?? 'logical-heartbeat-time-limit-reached'
+    : details.reason ?? status;
+  if (!skipResearch && input.deferResearchToCoordinator === true) {
+    if (input.pendingHeartbeatCompletion) throw new Error('heartbeat-research-completion-already-pending');
+    input.pendingHeartbeatCompletion = {
+      finishedAt,
+      finalStatus,
+      completionReason,
+      deadlineReached
+    };
+    return buildHeartbeatFinishResult(
+      input, 'research-pending', details, finishedAt, completionReason, false,
+      { researchPhasePending: true }
+    );
+  }
+  if (!skipResearch) await runHeartbeatResearchPhase(input, ports, finishedAt);
+  const pending = { finishedAt, finalStatus, completionReason, deadlineReached };
+  return finalizeHeartbeatAfterResearch(input, ports, pending, details);
 }
 
 function heartbeatDeadlineReached(input, ports) {
