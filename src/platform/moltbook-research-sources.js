@@ -126,11 +126,11 @@ function isTransientPublicReadFailure(error) {
     [500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsWithFallback(client, options) {
+async function readPublicPostsWithFallback(client, options, { fallbackClient = client } = {}) {
   try {
     return await client.getPosts(options);
   } catch (primaryError) {
-    if (!isPublicFeedFallbackEligible(primaryError) || typeof client.getPublicPosts !== 'function') throw primaryError;
+    if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
     // The three primary feeds are attempted first. A public fallback is used
     // only for an eligible read failure and consumes the same protected slot;
     // the rotating supplementary source is then explicitly deferred.
@@ -139,7 +139,7 @@ async function readPublicPostsWithFallback(client, options) {
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
     let response;
     try {
-      response = await client.getPublicPosts(options);
+      response = await fallbackClient.getPublicPosts(options);
     } catch (fallbackError) {
       const wrapped = new Error('The unauthenticated public feed fallback also failed.', { cause: fallbackError });
       Object.assign(wrapped, {
@@ -329,12 +329,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       // remain in their own separate three-request pool.
       const profileB = workProfile === 'b';
       const readDiscoveryPosts = async options => {
-        if (!profileB) return readPublicPostsWithFallback(client, options);
-        if (typeof client.getPublicPosts === 'function') return client.getPublicPosts(options);
-        const error = new Error('public-discovery-client-unavailable');
-        error.code = 'PUBLIC_DISCOVERY_CLIENT_UNAVAILABLE';
-        error.notSent = true;
-        throw error;
+        return readPublicPostsWithFallback(client, options, { fallbackClient });
       };
       const baseFeedResults = await Promise.allSettled([
         readDiscoveryPosts({ sort: 'new', limit }),
