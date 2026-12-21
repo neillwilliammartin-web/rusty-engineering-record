@@ -641,6 +641,202 @@ export async function runNotificationCommentCursorCommitStep({
 }
 
 /**
+ * Process the bounded post inventory one post/comment unit at a time.
+ *
+ * Queue selection, each selected comment, each comment-cursor commit and the
+ * final scan-cursor commit are separate zero-retry durable steps. Saved public
+ * notification context stays in the queue step result, never in the envelope.
+ */
+export async function runNotificationPostSelectionWorkflow({
+  step,
+  envelope,
+  env,
+  now,
+  homeActivityRows = [],
+  limit = 9,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  const selected = await runNotificationPostQueueSelectionStep({
+    step, envelope, env, now, homeActivityRows, limit, runtimeFactory
+  });
+  let current = selected.envelope;
+  if (selected.status !== 'available') {
+    return Object.freeze({
+      status: selected.status,
+      reason: selected.reason ?? null,
+      envelope: current,
+      postsProcessed: 0,
+      hasMore: selected.hasMore,
+      remainingCount: selected.remainingCount,
+      nextScanCursor: selected.nextScanCursor
+    });
+  }
+  let postsProcessed = 0;
+  for (const post of selected.posts) {
+    let pageCursor = post.pageCursor ?? null;
+    let postComplete = false;
+    while (!postComplete) {
+      if (current.stepCount >= 45) {
+        return Object.freeze({
+          status: 'step-ceiling',
+          envelope: current,
+          postsProcessed,
+          hasMore: true,
+          remainingCount: Math.max(1, selected.remainingCount),
+          nextScanCursor: selected.nextScanCursor
+        });
+      }
+      const commentState = { postId: post.postId, pageCursor, ordinal: 0 };
+      current = createHeartbeatWorkflowEnvelope({
+        ...current,
+        phase: 'notification-comment',
+        workUnit: {
+          kind: 'notification-comment',
+          recordId: notificationCommentWorkUnitId(post.postId, pageCursor, 0)
+        },
+        cursor: { ...current.cursor, notificationComment: commentState }
+      });
+
+      while (current.phase === 'notification-comment' &&
+          current.workUnit?.kind === 'notification-comment') {
+        const comment = await runNotificationCommentWorkUnitStep({
+          step,
+          envelope: current,
+          postId: post.postId,
+          postWorkItem: post,
+          env,
+          now,
+          runtimeFactory
+        });
+        current = comment.envelope;
+        if (!['processed', 'no-eligible-comment'].includes(comment.status)) {
+          return Object.freeze({
+            status: comment.status,
+            reason: comment.reason ?? null,
+            envelope: current,
+            postsProcessed,
+            hasMore: true,
+            remainingCount: Math.max(1, selected.remainingCount),
+            nextScanCursor: selected.nextScanCursor
+          });
+        }
+      }
+
+      if (current.phase !== 'notification-cursor-commit' ||
+          current.workUnit?.kind !== 'notification-page') {
+        return Object.freeze({
+          status: 'held',
+          reason: 'notification-comment-cursor-commit-not-ready',
+          envelope: current,
+          postsProcessed,
+          hasMore: true,
+          remainingCount: Math.max(1, selected.remainingCount),
+          nextScanCursor: selected.nextScanCursor
+        });
+      }
+      const committed = await runNotificationCommentCursorCommitStep({
+        step, envelope: current, env, runtimeFactory
+      });
+      current = committed.envelope;
+      if (committed.status !== 'committed') {
+        return Object.freeze({
+          status: committed.status,
+          reason: committed.reason ?? null,
+          envelope: current,
+          postsProcessed,
+          hasMore: true,
+          remainingCount: Math.max(1, selected.remainingCount),
+          nextScanCursor: selected.nextScanCursor
+        });
+      }
+      const commentCursor = current.cursor?.notificationComment;
+      if (commentCursor?.hasMorePages === true) {
+        if (typeof commentCursor.pageCursor !== 'string' || !commentCursor.pageCursor.trim()) {
+          return Object.freeze({
+            status: 'failed',
+            reason: 'notification-comment-next-page-cursor-missing',
+            envelope: current,
+            postsProcessed,
+            hasMore: true,
+            remainingCount: Math.max(1, selected.remainingCount),
+            nextScanCursor: selected.nextScanCursor
+          });
+        }
+        pageCursor = commentCursor.pageCursor;
+      } else {
+        postComplete = true;
+      }
+    }
+    postsProcessed += 1;
+  }
+
+  if (selected.nextScanCursor !== null && selected.posts.length > 0) {
+    if (current.stepCount >= 45) {
+      return Object.freeze({
+        status: 'step-ceiling',
+        envelope: current,
+        postsProcessed,
+        hasMore: true,
+        remainingCount: selected.remainingCount,
+        nextScanCursor: selected.nextScanCursor
+      });
+    }
+    const active = createHeartbeatWorkflowEnvelope({
+      ...current,
+      phase: 'notification-page',
+      workUnit: { kind: 'notification-page', recordId: 'post-queue-scan-cursor-commit' }
+    });
+    const persisted = await step.do(
+      getHeartbeatWorkflowStepName(active),
+      getHeartbeatWorkflowStepOptions(),
+      async () => {
+        const runtime = runtimeFactory(env, {
+          workProfile: active.workProfile,
+          budgetScopeId: active.scopeId,
+          subrequestBudgetSnapshot: active.subrequestBudgetSnapshot
+        });
+        if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+            typeof runtime.ports?.notifications?.commitPostQueueWorkUnit !== 'function') {
+          throw new TypeError('notification Workflow runtime is missing post queue cursor commit support');
+        }
+        const committed = await runtime.ports.notifications.commitPostQueueWorkUnit({
+          nextScanCursor: selected.nextScanCursor
+        });
+        return { committed, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
+      }
+    );
+    if (!persisted?.committed || persisted.committed.status !== 'committed' ||
+        persisted.committed.committed !== true || !persisted.subrequestBudgetSnapshot) {
+      return Object.freeze({
+        status: persisted?.committed?.status ?? 'failed',
+        reason: 'notification-post-queue-scan-cursor-commit-failed',
+        envelope: current,
+        postsProcessed,
+        hasMore: true,
+        remainingCount: selected.remainingCount,
+        nextScanCursor: selected.nextScanCursor
+      });
+    }
+    current = advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'notification-page',
+      workUnit: null,
+      cursor: current.cursor,
+      completedWorkUnit: true,
+      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    });
+  }
+
+  return Object.freeze({
+    status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending' : 'complete',
+    envelope: current,
+    postsProcessed,
+    hasMore: selected.hasMore,
+    remainingCount: selected.remainingCount,
+    nextScanCursor: selected.nextScanCursor
+  });
+}
+
+/**
  * Read and freeze one public inbox page as a durable Workflow step.
  *
  * Only deduplicated public events are returned in the persisted step result;
