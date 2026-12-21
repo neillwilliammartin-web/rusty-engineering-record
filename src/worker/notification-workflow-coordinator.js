@@ -362,6 +362,7 @@ export async function runNotificationCommentWorkUnitStep({
   step,
   envelope,
   postId,
+  postWorkItem = null,
   env,
   now,
   runtimeFactory = createRustyWorkerRuntime
@@ -384,15 +385,29 @@ export async function runNotificationCommentWorkUnitStep({
       )) {
     throw new TypeError('notification Workflow comment envelope does not identify the supplied post unit');
   }
+  const postContext = postWorkItem ?? state;
+  if (!postContext || postContext.postId !== safePostId) {
+    throw new TypeError('notification Workflow comment post context does not match its work unit');
+  }
+  const postNotifiedCommentIds = postContext.postNotifiedCommentIds ?? state.postNotifiedCommentIds ?? [];
+  const homeReportedCount = postContext.homeReportedCount ?? state.homeReportedCount ?? 0;
+  const homeLatestAt = postContext.homeLatestAt ?? state.homeLatestAt ?? null;
+  const eventType = postContext.eventType ?? state.eventType ?? null;
+  const pendingNotifications = postContext.pendingNotifications ?? [];
   if (!Number.isInteger(state.ordinal) || state.ordinal < 0 || state.ordinal >= 45 ||
       ((state.pageCursor ?? null) !== null && (typeof state.pageCursor !== 'string' ||
         state.pageCursor.length > 512 || /[\u0000-\u001f]/u.test(state.pageCursor))) ||
-      !Array.isArray(state.postNotifiedCommentIds ?? []) ||
-      (state.postNotifiedCommentIds ?? []).some(id => typeof id !== 'string' || !id.trim() ||
+      !Array.isArray(postNotifiedCommentIds) || postNotifiedCommentIds.length > 200 ||
+      postNotifiedCommentIds.some(id => typeof id !== 'string' || !id.trim() ||
         id.length > 160 || /[\u0000-\u001f]/u.test(id)) ||
-      !Number.isInteger(state.homeReportedCount ?? 0) || (state.homeReportedCount ?? 0) < 0 ||
-      (state.homeReportedCount ?? 0) > 200 ||
-      ((state.homeLatestAt ?? null) !== null && !Number.isFinite(Date.parse(state.homeLatestAt)))) {
+      !Number.isInteger(homeReportedCount) || homeReportedCount < 0 || homeReportedCount > 200 ||
+      (homeLatestAt !== null && !Number.isFinite(Date.parse(homeLatestAt))) ||
+      (eventType !== null && (typeof eventType !== 'string' || eventType.length > 80)) ||
+      !Array.isArray(pendingNotifications) || pendingNotifications.length > 100 ||
+      pendingNotifications.some(saved => !saved || typeof saved.commentId !== 'string' ||
+        !saved.commentId.trim() || saved.commentId.length > 160 ||
+        (saved.content !== null && saved.content !== undefined &&
+          (typeof saved.content !== 'string' || saved.content.length > 16_000)))) {
     throw new TypeError('notification Workflow comment continuation state is invalid');
   }
   if (current.stepCount >= 45) {
@@ -414,11 +429,11 @@ export async function runNotificationCommentWorkUnitStep({
       postId: safePostId,
       cursor: state.pageCursor ?? null,
       limit: 50,
-      postNotifiedCommentIds: state.postNotifiedCommentIds ?? [],
-      homeReportedCount: state.homeReportedCount ?? 0,
-      pendingNotifications: [],
-      homeLatestAt: state.homeLatestAt ?? null,
-      eventType: state.eventType ?? null
+      postNotifiedCommentIds,
+      homeReportedCount,
+      pendingNotifications,
+      homeLatestAt,
+      eventType
     });
     if (!result || typeof result.status !== 'string') {
       throw new TypeError('notification Workflow comment processor returned an invalid result');
