@@ -1230,6 +1230,146 @@ async function saveRejectedDraftMarker({
 }
 
 
+/**
+ * Commit the inbox-page cursor only after the caller has durably completed
+ * every item and all per-post work for that page. Production D1 uses the
+ * atomic paired-cursor repository operation; the legacy fallback preserves
+ * compatibility with older repository adapters.
+ */
+export async function commitNotificationInboxPageWorkUnit({
+  repository,
+  pageFullyProcessed = false,
+  pageCursorAtStart = null,
+  nextPageCursor = null,
+  hasMore = false
+} = {}) {
+  const validCursor = value => value === null ||
+    (typeof value === 'string' && value.length <= 512 &&
+     !/[\u0000-\u001f]/u.test(value));
+  if (!repository || typeof repository !== 'object') {
+    throw new TypeError('notification inbox cursor commit requires a repository');
+  }
+  if (typeof pageFullyProcessed !== 'boolean' || typeof hasMore !== 'boolean') {
+    throw new TypeError('notification inbox cursor commit requires boolean completion and pagination flags');
+  }
+  if (!validCursor(pageCursorAtStart) || !validCursor(nextPageCursor)) {
+    throw new TypeError('notification inbox cursor commit contains an invalid cursor');
+  }
+  if (!pageFullyProcessed) {
+    return Object.freeze({
+      status: 'held',
+      reason: 'inbox-page-work-incomplete',
+      pageCursorPersisted: null,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  if (hasMore && (!nextPageCursor || nextPageCursor === pageCursorAtStart)) {
+    return Object.freeze({
+      status: 'held',
+      reason: 'next-inbox-page-cursor-unavailable',
+      pageCursorPersisted: null,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  const targetCursor = hasMore ? nextPageCursor : null;
+  if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
+    try {
+      const saved = await repository.setNotificationContinuationCheckpoint({
+        pageCursor: targetCursor,
+        scanCursor: null
+      });
+      if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
+      return Object.freeze({
+        status: 'committed',
+        reason: null,
+        pageCursorPersisted: true,
+        pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+        pageCursorHasMore: targetCursor !== null,
+        scanCursorReset: true,
+        atomic: true
+      });
+    } catch (error) {
+      if (isD1DailyRowReadLimitError(error)) throw error;
+      return Object.freeze({
+        status: 'failed',
+        reason: error?.code ?? error?.message ?? 'notification-continuation-checkpoint-failed',
+        pageCursorPersisted: false,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: pageCursorAtStart !== null,
+        scanCursorReset: false,
+        atomic: true
+      });
+    }
+  }
+  if (typeof repository.setNotificationPageCursor !== 'function') {
+    return Object.freeze({
+      status: 'unavailable',
+      reason: 'notification-page-cursor-storage-unavailable',
+      pageCursorPersisted: null,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  try {
+    const saved = await repository.setNotificationPageCursor(targetCursor);
+    if (saved === false) throw new Error('notification-page-cursor-not-confirmed');
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    return Object.freeze({
+      status: 'failed',
+      reason: error?.code ?? error?.message ?? 'notification-page-cursor-save-failed',
+      pageCursorPersisted: false,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  if (typeof repository.setNotificationScanCursor !== 'function') {
+    return Object.freeze({
+      status: 'committed',
+      reason: null,
+      pageCursorPersisted: true,
+      pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: null,
+      atomic: false
+    });
+  }
+  try {
+    const reset = await repository.setNotificationScanCursor(null);
+    if (reset === false) throw new Error('notification-scan-cursor-reset-not-confirmed');
+    return Object.freeze({
+      status: 'committed',
+      reason: null,
+      pageCursorPersisted: true,
+      pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: true,
+      atomic: false
+    });
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    return Object.freeze({
+      status: 'partial',
+      reason: error?.code ?? error?.message ?? 'notification-scan-cursor-reset-failed',
+      pageCursorPersisted: true,
+      pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+}
+
 export function createMoltbookNotificationSynchronizer({
   readClient,
   repository,
