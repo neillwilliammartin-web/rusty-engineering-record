@@ -131,6 +131,16 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - Do not use one large `Promise.all` to hide the same work in a different invocation. Split by durable, bounded item and preserve source request budgets.
 - Do not run public write, challenge replay, or live heartbeat tests to validate the decomposition.
 
+## Latest offline CPU profile evidence (diagnostic only)
+
+- **Run:** GitHub Actions run `50880611077`, artifact `17471109285`, captured on candidate code SHA `7c9d4238d31017f57e260707754ed6fbea06e97f`.
+- **Coverage:** 29 isolated Node CPU profiles across scheduled handler, heartbeat engine, notification sync, research cycle, runtime factory, writing, reporting and verification fixtures. Live credentials were absent; no production heartbeat/challenge was replayed.
+- **Largest sampled application functions:** `normalizeEvidence` 330.7 ms aggregate self time (verification baseline + candidate); `normalizeEvidenceUncached` 143.0 ms (baseline); `scoreMoltbookEditorialDraft` 70.7 ms (heartbeat engine, runtime post, runtime factory and writing); `editDistanceWithin` 63.6 ms (baseline); `rememberBounded` 53.3 ms; `collapseRepeatedLetters` 48.4 ms; `operationCueMatches` 35.9 ms.
+- **Whole-fixture top functions:** notification `sync` 18.9 ms sampled self time; research cycle 16.0 ms; heartbeat engine's editorial scorer 12.8 ms; runtime-factory editorial scorer 13.9 ms; writing scorer 19.2 ms. These are aggregate sampled self-time observations from individual offline test areas, not Cloudflare per-invocation CPU measurements.
+- **One-heartbeat fixture:** `runHeartbeat` was sampled at 1.1 ms self time, demonstrating that this fixture does not recreate the production workload. It cannot be used to rule out the live overrun.
+- **Already-optimised isolated workloads:** modern London-time conversion benchmark improved 61.4% (14.593 ms to 5.633 ms per 1,825 conversions, exact output equality); writing-quality benchmark improved 66.4% (0.0655 ms to 0.0220 ms/call, exact output equality). Neither proves production CPU compliance.
+- **Interpretation:** keep the live root cause **unknown**. The profiles justify investigating notification sync, research processing and verification/editorial text normalization first, but do not prove any one ran in the failing 18:45 production invocation. Continue to use exact production Observability evidence and do not infer cause from offline profiles.
+
 ## Explicit non-goals
 
 - No paid upgrade, subscription, overage, or third-party service.
