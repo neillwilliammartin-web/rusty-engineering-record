@@ -82,13 +82,30 @@ async function waitForHealth(port, child) {
   throw new Error('Local Wrangler Worker did not become ready: ' + lastError);
 }
 
-test('local Workerd measures the cold London-time module import without production access', { timeout: 90_000 }, async () => {
+test('local Workerd measures runtime construction and London-time paths without production access', { timeout: 90_000 }, async () => {
   const port = await unusedPort();
   const temp = await mkdtemp(resolve(tmpdir(), 'rusty-time-module-profile-'));
   let worker;
   try {
     worker = startWorker(port, temp);
     await waitForHealth(port, worker);
+
+    const runtime = await (await fetch('http://127.0.0.1:' + port + '/runtime-profile', {
+      signal: AbortSignal.timeout(20_000)
+    })).json();
+    assert.equal(runtime.runtime, 'local-workerd');
+    assert.equal(runtime.runtimeReady, true);
+    assert.ok(runtime.portCount > 0);
+    assert.equal(runtime.queryCalls, 0, 'runtime construction must not read or write D1');
+    assert.ok(Number.isFinite(runtime.importMs) && runtime.importMs >= 0);
+    assert.ok(Number.isFinite(runtime.createMs) && runtime.createMs >= 0);
+    console.log('RUSTY_WORKER_RUNTIME_PROFILE ' + JSON.stringify({
+      coldRuntimeModuleImportMs: Number(runtime.importMs.toFixed(3)),
+      runtimeConstructionMs: Number(runtime.createMs.toFixed(3)),
+      d1StatementPreparations: runtime.prepareCalls,
+      d1QueriesOrWrites: runtime.queryCalls,
+      runtimePorts: runtime.portCount
+    }));
 
     const first = await (await fetch('http://127.0.0.1:' + port + '/profile', {
       signal: AbortSignal.timeout(15_000)
@@ -113,7 +130,7 @@ test('local Workerd measures the cold London-time module import without producti
     }
 
     console.log('RUSTY_WORKER_TIME_PROFILE ' + JSON.stringify({
-      firstColdImportMs: Number(first.importMs.toFixed(3)),
+      timeImportAfterRuntimeLoadMs: Number(first.importMs.toFixed(3)),
       secondCachedImportMs: Number(second.importMs.toFixed(3)),
       firstDateCalculationMs: Number(first.dateMs.toFixed(3)),
       firstSlotCalculationMs: Number(first.slotMs.toFixed(3))
