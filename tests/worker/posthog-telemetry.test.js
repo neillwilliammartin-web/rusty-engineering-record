@@ -120,3 +120,125 @@ test('scheduled wrapper reports a failed execution without swallowing the origin
   assert.equal(reports.length, 1);
   assert.equal(reports[0].error, error);
 });
+
+
+test('heartbeat summary exposes exact, plain operational evidence without public content or identities', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-21T02:45:00.000Z'),
+    result: {
+      heartbeatStatus: 'completed-with-holds',
+      operationMode: 'online',
+      heartbeatId: 'rusty-online-20261221024500000',
+      observabilityEventTimestampMs: 1797821274405,
+      stepBatch: { stepCount: 1, publicWrites: 2 },
+      heartbeatReport: {
+        status: 'completed-with-holds',
+        startedAt: '2026-12-21T02:45:47.000Z',
+        finishedAt: '2026-12-21T02:47:54.000Z',
+        counts: {
+          publicActionsAttempted: 2,
+          publicActionsVisible: 2,
+          publicActionsConfirmed: 1,
+          commentActionsNotVerified: 1,
+          verificationChallengeFailures: 1,
+          profileChecksVerified: 1,
+          initialCommentsFirstPassAccepted: 1,
+          initialCommentsFirstPassFailures: 2
+        },
+        dailyActivity: {
+          combinedCommentReplies: { used: 12, limit: 55, remaining: 43 },
+          notificationReplies: { used: 4, limit: 15, remaining: 11 }
+        },
+        resourceUsage: {
+          d1: { rowsRead: 1200, rowsWritten: 12 },
+          aiUsage: { model: '@cf/google/gemma-4-26b', neuronsUsed: 900 }
+        },
+        profileCheck: { status: 'verified', checkedAt: '2026-12-21T02:47:00.000Z' }
+      },
+      steps: [{
+        logicalHeartbeatId: 'rusty-online-20261221024500000',
+        researchProfileAttempted: 'b',
+        publicWrites: 2,
+        ordinaryCommentsSent: 1,
+        research: {
+          discussionsFound: 5,
+          initialThreadsChecked: 3,
+          initialCommentsQueued: 2,
+          initialCommentsSkipped: 1,
+          initialCommentsDraftFailures: 1,
+          initialCommentsFirstPassAccepted: 1,
+          initialCommentsFirstPassFailures: 1,
+          initialCommentsRepairedAccepted: 0,
+          requestBudgets: { discussionDiscovery: { used: 7, limit: 7, remaining: 0 } },
+          discussionSourceDiagnostics: {
+            sourcePostCount: 184,
+            eligibleDiscussionCount: 95,
+            sources: [
+              { source: 'posts:new', status: 'available', itemCount: 50 },
+              { source: 'posts:hot', status: 'available', itemCount: 50 },
+              { source: 'posts:rising', status: 'available', itemCount: 50 },
+              { source: 'search:PRIVATE SEARCH QUERY', status: 'available', itemCount: 10 },
+              { source: 'submolt:todayilearned', status: 'available', itemCount: 12 }
+            ]
+          }
+        },
+        notificationSync: {
+          available: true,
+          replyJobsCreated: 2,
+          draftAttempts: 1,
+          draftAccepted: 0,
+          draftFailures: 1,
+          pendingWorkCount: 6,
+          notificationPageCursorAdvanced: false,
+          notificationPageCursorHasMore: true,
+          notificationInboxReadFailed: false,
+          notificationInboxReadDeferredForBudget: true,
+          content: 'PRIVATE NOTIFICATION TEXT',
+          actorId: 'actor-42'
+        },
+        socialPulse: {
+          recentInteractions: [{ content: 'PRIVATE PUBLIC COMMENT TEXT', actorId: 'actor-42' }]
+        }
+      }]
+    }
+  });
+
+  const properties = event.properties;
+  assert.equal(properties.heartbeat_id, 'rusty-online-20261221024500000');
+  assert.equal(properties.observability_event_timestamp_ms, 1797821274405);
+  assert.equal(properties.scheduled_time_ms, Date.parse('2026-12-21T02:45:00.000Z'));
+  assert.equal(properties.heartbeat_duration_ms, 127000);
+  assert.equal(properties.research_discovery_requests_used, 7);
+  assert.equal(properties.research_discovery_requests_limit, 7);
+  assert.equal(properties.research_discovery_requests_remaining, 0);
+  assert.deepEqual(properties.research_discovery_sources.map(source => source.source), [
+    'posts:new', 'posts:hot', 'posts:rising', 'search-4', 'community-feed-5'
+  ]);
+  assert.equal(properties.notification_draft_attempts, 1);
+  assert.equal(properties.notification_pending_work, 6);
+  assert.equal(properties.notification_cursor_advanced, false);
+  assert.equal(properties.notification_cursor_has_more, true);
+  assert.equal(properties.public_actions_attempted, 2);
+  assert.equal(properties.public_actions_visible, 2);
+  assert.equal(properties.public_actions_unverified, 1);
+  assert.equal(properties.verification_challenge_failures, 1);
+  assert.equal(properties.report_counts.profileChecksVerified, 1);
+  assert.equal(properties.daily_activity.combinedCommentReplies.remaining, 43);
+  assert.equal(properties.resource_usage.d1.rowsRead, 1200);
+  assert.equal(properties.profile_check.status, 'verified');
+  assert.equal(properties.step_summaries[0].research.discovery_requests_used, 7);
+
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /PRIVATE|actor-42|https:\/\//u);
+  assert.doesNotMatch(serialized, /notificationSync|socialPulse|recentInteractions|content|actorId/u);
+  assert.ok(serialized.length < 16_384, 'one heartbeat event stays bounded');
+});
+
+test('missing exact heartbeat identifiers remain missing instead of being invented', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-21T03:15:00.000Z'),
+    result: { heartbeatStatus: 'completed', operationMode: 'online', steps: [] }
+  });
+  assert.equal(event.properties.heartbeat_id, null);
+  assert.equal(event.properties.observability_event_timestamp_ms, null);
+});
