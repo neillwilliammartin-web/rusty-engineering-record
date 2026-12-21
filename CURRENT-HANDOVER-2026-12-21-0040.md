@@ -1,6 +1,6 @@
 # Rusty current handover — 21 December 2026, 00:40 UTC
 
-*Documentation last reconciled: 21 December 2026, 00:50 UTC. Production snapshot remains the independently verified 00:33:39 UTC v327 release.*
+*Documentation last reconciled: 21 December 2026, 00:46 UTC. Production snapshot remains the independently verified 00:33:39 UTC v327 release.*
 
 > **This is the single current operator handover.** Older dated snapshots below and in the linked registers are historical evidence. They must not override this page or a newer direct Cloudflare/GitHub read-back.
 
@@ -17,7 +17,7 @@
 - Production D1/AI bindings, Rusty identity, public actions enabled, live-test mode false and 100% traffic were verified by the controlled release and Cloudflare read-back.
 - No D1 migration or production D1 mutation was performed.
 
-## Repository branch roles — 21 December 2026, 00:50 UTC
+## Repository branch roles — 21 December 2026, 00:46 UTC
 
 - **`main`** is the default branch carrying the current operator documentation, handover, registers and coordination updates. The documentation tidy was made on `main` only.
 - **`rusty-production-release-20261211`** is the production release branch. Its current head is the exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` from PR #943.
@@ -90,7 +90,7 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 
 ## 7. Evidence and freshness
 
-- **Last repository audit:** 2026-12-21 00:50 UTC. Documentation navigation and current release references were reconciled across README, mandatory instructions, operator handbook, simple guide, release runbook, status/resume files, branch/PR status, completion register and decision log.
+- **Last repository audit:** 2026-12-21 00:46 UTC. Documentation navigation and current release references were reconciled across README, mandatory instructions, operator handbook, simple guide, release runbook, status/resume files, branch/PR status, completion register and decision log.
 - **Current production release evidence:** PR #943 and controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035).
 - **Current deployment truth:** Cloudflare v327 read-back recorded by the release.
 - **Heartbeat status:** no post-v327 natural heartbeat result is claimed in this handover.
