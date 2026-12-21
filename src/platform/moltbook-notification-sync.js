@@ -1846,13 +1846,19 @@ export function createMoltbookNotificationSynchronizer({
             ? commentPageState.processedCommentIds.filter(id => typeof id === 'string' && id.trim())
             : []
         );
-        const targetCommentCount = Math.max(postNotifiedCommentIds.size, homeReportedCount);
-        const flattenedComments = [...flattenComments(comments)];
+        const commentSelection = selectNotificationPostCommentWorkUnit({
+          comments,
+          postNotifiedCommentIds,
+          processedCommentIds,
+          homeReportedCount,
+          pendingNotifications: pendingNotificationsByPost.get(currentPostId) ?? [],
+          agentName,
+          homeLatestAt: homeActivity?.latestAt ?? null,
+          limit: maxNotificationItemsPerPost
+        });
+        const flattenedComments = commentSelection.flattenedComments;
         summary.commentsChecked += flattenedComments.length;
-        const deletedCommentIds = new Set(flattenedComments
-          .filter(isDeletedComment)
-          .map(commentId)
-          .filter(Boolean));
+        const deletedCommentIds = new Set(commentSelection.deletedCommentIds);
         const savedDeletedNotifications = pendingNotificationRecords.filter(saved =>
           saved?.postId === currentPostId && deletedCommentIds.has(saved?.commentId)
         );
@@ -1877,61 +1883,7 @@ export function createMoltbookNotificationSynchronizer({
           }
           expiredPendingNotificationIds.add(saved.id);
         }
-        const eligibleComments = flattenedComments.filter(comment => !isDeletedComment(comment)).map(comment => ({
-          comment,
-          id: commentId(comment),
-          author: authorName(comment),
-          content: commentText(comment),
-          receivedAt: iso(comment?.created_at ?? comment?.createdAt)
-        })).filter(item => item.id && item.author && item.author !== agentName &&
-          typeof item.content === 'string' && item.content.trim() && item.receivedAt &&
-          (!homeActivity?.latestAt || Date.parse(item.receivedAt) <= Date.parse(homeActivity.latestAt)));
-        const eligibleById = new Map(eligibleComments.map(item => [item.id, item]));
-        // Restore saved notifications even if their comments have left the API's recent-comments window.
-        for (const saved of pendingNotificationsByPost.get(currentPostId) ?? []) {
-          const id = typeof saved.commentId === 'string' ? saved.commentId.trim() : '';
-          const author = typeof saved.authorName === 'string' ? saved.authorName.trim() : '';
-          const content = typeof saved.content === 'string' ? saved.content.trim() : '';
-          const receivedAt = iso(saved.receivedAt);
-          if (!id || deletedCommentIds.has(id) || !author || author === agentName || !content || !receivedAt) continue;
-          const existing = eligibleById.get(id);
-          eligibleById.set(id, {
-            ...(existing ?? {
-              comment: { id, content, author: { name: author }, created_at: receivedAt },
-              id, author, content, receivedAt
-            }),
-            resumePending: true
-          });
-        }
-        const allEligibleComments = [...eligibleById.values()];
-        // /home reports the unread count even when /notifications exposes only
-        // one representative comment. Keep explicit IDs, then fill from the
-        // newest public comments until the reported count is covered.
-        const selectedComments = new Map();
-        for (const item of allEligibleComments) {
-          if (postNotifiedCommentIds.has(item.id) && !processedCommentIds.has(item.id)) {
-            selectedComments.set(item.id, item);
-          }
-        }
-        // A captured comment is still reply-eligible while its notification is unacknowledged.
-        for (const item of allEligibleComments) {
-          if (pendingNotificationsByPost.get(currentPostId)?.some(saved => saved.commentId === item.id)) {
-            // A saved notification with a held/retryable job is still due even
-            // if its source comment was already scanned in an earlier unit.
-            selectedComments.set(item.id, { ...item, resumePending: true });
-          }
-        }
-        if (homeReportedCount > processedCommentIds.size + selectedComments.size) {
-          for (const item of allEligibleComments) {
-            if (processedCommentIds.size + selectedComments.size >= homeReportedCount) break;
-            if (!processedCommentIds.has(item.id) && !selectedComments.has(item.id)) {
-              selectedComments.set(item.id, item);
-            }
-          }
-        }
-        const commentWorkUnit = selectNotificationCommentWorkUnit(
-          selectedComments, processedCommentIds, maxNotificationItemsPerPost
-        );
+        const commentWorkUnit = commentSelection;
         const commentsToProcess = commentWorkUnit.items;
         summary.commentsRecoveredFromHomeActivity += commentsToProcess
           .filter(item => !postNotifiedCommentIds.has(item.id)).length;
