@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createRustyResearchWorkflowClass } from '../../src/worker/research-workflow-entrypoint.js';
 
 test('Cloudflare Workflow adapter forwards the durable event, step and bound environment', async () => {
@@ -34,4 +35,12 @@ test('Cloudflare Workflow adapter forwards the durable event, step and bound env
 test('Workflow adapter rejects a missing platform base or runner', () => {
   assert.throws(() => createRustyResearchWorkflowClass(null), /WorkflowEntrypoint base class/u);
   assert.throws(() => createRustyResearchWorkflowClass(class {}, null), /WorkflowEntrypoint base class/u);
+});
+
+test('offline Workflow bundle config declares no remote resources or automatic triggers', async () => {
+  const config = await readFile(new URL('../../wrangler.research-workflow-offline.jsonc', import.meta.url), 'utf8');
+  assert.match(config, /rusty-research-workflow-offline/u);
+  assert.match(config, /src\/worker\/research-workflow-worker\.js/u);
+  assert.doesNotMatch(config, /"(?:workflows|triggers|d1_databases|kv_namespaces|ai|routes|services)"\s*:/u);
+  assert.doesNotMatch(config, /MOLTBOOK_API_KEY|CLOUDFLARE_API_TOKEN|database_id|workers\.dev/u);
 });
