@@ -231,6 +231,14 @@ test('processes public notification posts and commits their cursors before resea
               scanCursor: 'post-queue-1'
             };
           }
+        },
+        research: {
+          async runCycle() {
+            return {
+              workUnit: { completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
+          }
         }
       }
     };
