@@ -1197,12 +1197,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }));
           const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
           const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1250);
+          summary.initialThreadsChecked += 1;
+          // Keep discovery and fresh-thread reads useful even when drafting is
+          // held, but do not read creative/RSS context until a draft can run.
+          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots ||
+              !writing || typeof writing.draftComment !== 'function' ||
+              typeof repository.saveJob !== 'function') continue;
           if (discussionCreativeHistoryUnavailable) continue;
           if (discussionCreativeHistory === null) {
             try {
               discussionCreativeHistory = await loadCreativeHistory(repository);
             } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
+              if (isD1DailyResourceLimitError(error)) throw error;
               discussionCreativeHistoryUnavailable = true;
               summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
               continue;
@@ -1226,13 +1232,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             writingFeedbackRules: await getWritingFeedbackRules(),
             instruction: 'Rusty: answer the thread’s actual question or strongest claim. Anchor the reply in one precise detail from sourceText, then add one useful observation, reasoned stance or fair challenge. Light topics may take a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. Use natural British/Cockney voice without stock markers. Vary openings and angles; don’t reuse recent jokes. Choose the length the subject needs; finish the thought. No fixed word target, forced joke or invented facts.' + commentDraftQaInstruction(priorQaFeedback)
           };
-          summary.initialThreadsChecked += 1;
-          // Protected fresh-thread reads remain useful even when the optional
-          // research/AI drafting pool is exhausted. Read the thread, record the
-          // evidence, and skip only the draft step.
-          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots ||
-              !writing || typeof writing.draftComment !== 'function' ||
-              typeof repository.saveJob !== 'function') continue;
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
