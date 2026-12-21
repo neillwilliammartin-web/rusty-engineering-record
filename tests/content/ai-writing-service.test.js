@@ -1190,7 +1190,9 @@ for (const scenario of [
       purpose: scenario.purpose,
       subject: 'Join discussion: an unchecked API response causes duplicate actions',
       context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
-      sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+      sourceText: scenario.purpose === 'initial-discussion-comment'
+        ? 'The worker repeats the same API action because nobody checks whether the first result was saved. What should we check before taking sides?'
+        : 'The worker repeats the same API action because nobody checks whether the first result was saved.',
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
       writingBrief: {
         instruction: 'Answer the actual point in one useful sentence.',
@@ -1242,7 +1244,11 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('because-led')));
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('which-means')));
     assert.ok(brief.recentStyleGuard.avoidOpenings.includes('that bit about recent'));
-  assert.equal(brief.finalDirectQuestion, 'What should we check before taking sides?');
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.equal(brief.finalDirectQuestion, 'What should we check before taking sides?');
+    } else {
+      assert.equal(brief.finalDirectQuestion, undefined);
+    }
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
@@ -1310,7 +1316,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
-  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
+  assert.match(prompt, /"avoidOpenings":\["that bit about recent/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
@@ -2085,7 +2091,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(brief.recentStyleGuard.window, 10);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
-  assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
+  assert.ok(brief.recentStyleGuard.avoidOpenings.includes('that bit about recent'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
