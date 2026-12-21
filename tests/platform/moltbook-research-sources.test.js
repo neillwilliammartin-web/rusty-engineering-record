@@ -1110,3 +1110,35 @@ test('discussion source work unit rejects a mismatched source identity before ma
   }), /identity is invalid/u);
   assert.equal(calls, 0);
 });
+
+
+test('one-source work unit records a failed source as unavailable without aborting the next source', async () => {
+  const calls = [];
+  const client = {
+    async getPosts({ sort }) {
+      calls.push(sort);
+      if (sort === 'new') {
+        const error = new Error('temporary connection failure');
+        error.code = 'CONNECTION_FAILED';
+        throw error;
+      }
+      return { posts: [{ id: 'hot-survivor', title: 'AI agent notes', content: 'A useful AI agent discussion.' }] };
+    },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client });
+  const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'a' });
+  const failed = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[0], workProfile: 'a'
+  });
+  const healthy = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[1], workProfile: 'a'
+  });
+  assert.equal(failed.status, 'unavailable');
+  assert.equal(failed.diagnostic.errorCode, 'CONNECTION_FAILED');
+  assert.equal(healthy.status, 'available');
+  assert.equal(healthy.posts[0].id, 'hot-survivor');
+  assert.deepEqual(calls, ['new', 'hot']);
+});
