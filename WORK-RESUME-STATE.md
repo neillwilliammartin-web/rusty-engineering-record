@@ -1,3 +1,20 @@
+## 2026-12-21T22:31Z — notification-first Workflow page and cursor recovery
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `ee6ded454d308ef709dd22895e5f909c7b9b4926`. PR remains open and draft.
+- **Exact-head gates:** all five passed. Source CI [50914863553] passed **1,916/1,916, 0 failed**. First-pass writing [50914863450], offline verification [50914863544], fast PR feedback [50914863555], and candidate offline CPU profile [50914863466] all passed. Source CI also passed exact-SHA production and isolated Wrangler dry-run builds and reproducible artifact checks; no deployment was performed.
+- **Notification-first ordering:** `runResearchWorkflowInstance()` now runs the bounded inbox page workflow before the research loop, using one heartbeat-scoped envelope and request-budget snapshot.
+- **Durable page workflow:** `runNotificationInboxPageWorkflow()` reads one bounded page, persists each deduplicated public event in its own zero-retry `step.do`, then makes a separate cursor-commit decision. Private-message content is excluded from the Workflow page snapshot. A failed event save prevents cursor commit; deterministic notification IDs make already-saved events replay-safe.
+- **Cursor recovery:** when a new Workflow envelope does not carry an inbox cursor, the page step reads the saved D1 cursor through `getInboxPageCursorWorkUnit()` before the next inbox GET. Successful page commit updates the saved continuation cursor; a held/failed commit preserves the current cursor and budget snapshot.
+- **Unclassified-event safety:** unknown typed events are durably retained as unclassified and prevent inbox-page cursor advancement. The cursor decision is itself completed as a held unit, so unrelated research can still proceed; the held inbox page does not starve Profile A or B research.
+- **Budget continuity:** the same heartbeat-scoped request-budget snapshot is restored through initialisation, page read, each event save, cursor decision and research selection. Tests cover the failed-read budget handoff, page replay, item replay, cursor-last ordering, saved-cursor restoration and non-starvation.
+- **Comment cursor guard:** per-post comment cursor commit now requires an explicitly confirmed committed result; an unconfirmed write remains held.
+- **Still outstanding:** the new notification Workflow page/item path is an offline candidate orchestration helper, not a deployed Cloudflare `WorkflowEntrypoint` or configured Workflow resource. Reply draft/queue/acknowledgement phases and full research-phase Workflow wiring remain separate work. The legacy `sync()` remains the production compatibility path.
+- **CPU:** the offline CPU profile gate passed. This is not proof that the live Cloudflare CPU overrun is fixed; live CPU attribution and production measurements remain outstanding.
+- **Safety:** production Worker v331 and natural :15/:45 Cron remain untouched. No production Workflow resource/binding, deployment, production D1/KV operation, migration, AI inference, Moltbook request/write, manual heartbeat/restart or Cron change. £0 / Cloudflare Free and Gemma 4 26B remain unchanged.
+- **Next:** extract durable reply draft/queue/acknowledgement and wire research candidate selection into the same Workflow envelope. Then prove end-to-end restart and step/subrequest accounting in the isolated local runner before considering a Cloudflare Workflow entrypoint or production resource.
+
+---
+
 ## 2026-12-21T22:31Z — durable per-post comment Workflow units
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `ee6ded454d308ef709dd22895e5f909c7b9b4926`. PR remains open and draft.
