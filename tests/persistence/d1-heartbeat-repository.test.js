@@ -103,6 +103,39 @@ test('due job query uses the existing composite due index', async () => {
   assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
 });
 
+test('due-job ordering puts fresh work before same-priority saved-intent recovery', async () => {
+  const { repository } = fixture();
+  const recovery = createJob({
+    ...job('saved-intent-recovery', 'post', 2),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    scheduledAt: '2026-12-07T09:00:00.000Z',
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  const fresh = createJob({
+    ...job('fresh-comment', 'ordinary-comment', 2),
+    state: 'queued',
+    reason: 'new-community-comment',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  await repository.saveJob(recovery);
+  await repository.saveJob(fresh);
+  await repository.saveIntent(createPublicActionIntent({
+    id: recovery.id,
+    idempotencyKey: recovery.idempotencyKey,
+    kind: recovery.kind,
+    sourceId: recovery.sourceId,
+    payload: recovery.payload,
+    createdAt: recovery.createdAt
+  }));
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  assert.deepEqual(due.map(item => item.id), [fresh.id, recovery.id],
+    'fresh same-priority work must precede an older saved-intent recovery even when the recovery is scheduled earlier');
+});
+
 test('jobs survive repository recreation and due jobs retain priority order', async () => {
   const f = fixture();
   const later = job('job-later', 'ordinary-comment', 3);
