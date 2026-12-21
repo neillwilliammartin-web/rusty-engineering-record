@@ -484,7 +484,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       subrequestBudgetSnapshot = null
     } = {}) {
       if (typeof heartbeatId !== 'string' || !heartbeatId.trim() || heartbeatId.length > 128 ||
-          /[\\u0000-\\u001f]/u.test(heartbeatId) ||
+          /[\u0000-\u001f]/u.test(heartbeatId) ||
           !['a', 'b', 'all'].includes(workProfile) ||
           !Number.isFinite(Date.parse(createdAt)) || !Number.isFinite(Date.parse(nextScanAt)) ||
           !Number.isInteger(discussionCandidatesSaved) || discussionCandidatesSaved < 0 ||
@@ -526,7 +526,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     },
     async deleteDiscussionDiscoveryCheckpoints(heartbeatId) {
       if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
-          heartbeatId.length > 128 || /[\\u0000-\\u001f]/u.test(heartbeatId)) {
+          heartbeatId.length > 128 || /[\u0000-\u001f]/u.test(heartbeatId)) {
         throw new TypeError('valid discussion discovery heartbeat ID is required');
       }
       const prefix = 'discussion-source:' + heartbeatId.trim() + ':';
