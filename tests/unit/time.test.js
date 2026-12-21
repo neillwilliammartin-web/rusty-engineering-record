@@ -26,6 +26,22 @@ test('converts normal, skipped and repeated London local times safely', () => {
   });
 });
 
+test('uses exact UK daylight-saving transition instants', () => {
+  assert.equal(time.getLondonDate('2026-03-29T00:59:59.000Z'), '2026-03-29');
+  assert.equal(time.getLondonDate('2026-03-29T01:00:00.000Z'), '2026-03-29');
+  assert.equal(time.getLondonDate('2026-10-25T00:59:59.000Z'), '2026-10-25');
+  assert.equal(time.getLondonDate('2026-10-25T01:00:00.000Z'), '2026-10-25');
+});
+
+test('retains timezone-database fallback outside the arithmetic rule window', () => {
+  assert.deepEqual(time.getUtcInstantForLondonSlot('1995-07-01', 9, 0), {
+    ok: true, utcIso: '1995-07-01T08:00:00.000Z'
+  });
+  assert.deepEqual(time.getUtcInstantForLondonSlot('2036-06-01', 9, 0), {
+    ok: true, utcIso: '2036-06-01T08:00:00.000Z'
+  });
+});
+
 test('rejects invalid local dates and times instead of guessing', () => {
   assert.deepEqual(time.getUtcInstantForLondonSlot('2026-02-30', 9, 0), {
     ok: false, reason: 'invalid-local-date'
