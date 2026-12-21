@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runResearchWorkflowInstance } from '../../src/worker/research-workflow-instance.js';
+
+const scheduledAt = '2026-12-21T20:45:00.000Z';
+const heartbeatId = 'rusty-online-20261221204500000';
+
+function budgetSnapshot(scopeId, workProfile = 'b') {
+  const profile = workProfile === 'b'
+    ? { 'research-optional': 1, 'research-discovery': 7 }
+    : { 'research-optional': 4, 'research-discovery': 4 };
+  const limits = {
+    'core-reads': 5,
+    notifications: 10,
+    ...profile,
+    'research-thread-reads': 3,
+    'public-actions': 8,
+    'authoritative-readback': 7,
+    'readback-recovery': 8
+  };
+  return {
+    version: 1,
+    scopeId,
+    workProfile,
+    lanes: Object.fromEntries(Object.entries(limits).map(([name, limit]) => [
+      name, { name, limit, used: 0, remaining: limit }
+    ]))
+  };
+}
+
+function durableStepStore() {
+  const results = new Map();
+  const calls = [];
+  return {
+    calls,
+    async do(name, options, callback) {
+      calls.push({ name, options });
+      if (results.has(name)) return structuredClone(results.get(name));
+      const value = await callback();
+      results.set(name, structuredClone(value));
+      return value;
+    }
+  };
+}
+
+function runtimeFactoryCalls() {
+  const calls = [];
+  const repository = {
+    async getNextJoinedConversationWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return null; }
+  };
+  const factory = (_env, options) => {
+    calls.push(options);
+    return {
+      researchRepository: repository,
+      getSubrequestBudgetSnapshot() {
+        return budgetSnapshot(options.budgetScopeId, options.workProfile);
+      },
+      ports: {
+        research: {
+          async runCycle() {
+            throw new Error('no research work is due in this test');
+          }
+        }
+      }
+    };
+  };
+  return { calls, factory };
+}
+
+test('initializes one heartbeat-scoped budget snapshot and completes through durable steps', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.heartbeatId, heartbeatId);
+  assert.equal(outcome.envelope.scopeId, heartbeatId);
+  assert.equal(outcome.envelope.scheduledAt, scheduledAt);
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.equal(outcome.envelope.stepCount, 1);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
+  assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
+  assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+test('replay reuses the persisted initialization and completed research steps without recreating runtimes', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const event = { payload: { heartbeatId, scheduledAt, workProfile: 'b' } };
+
+  const first = await runResearchWorkflowInstance({
+    event, step, env: {}, runtimeFactory: runtime.factory
+  });
+  const callsAfterFirst = runtime.calls.length;
+
+  const replay = await runResearchWorkflowInstance({
+    event,
+    step,
+    env: {},
+    runtimeFactory() {
+      throw new Error('a replayed durable Workflow must not recreate its runtime');
+    }
+  });
+
+  assert.deepEqual(replay, first);
+  assert.equal(runtime.calls.length, callsAfterFirst);
+  assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 2);
+});
+
+test('rejects missing, malformed or mismatched Workflow payloads before creating a runtime', async () => {
+  const step = durableStepStore();
+  let runtimeCalls = 0;
+  const runtimeFactory = () => {
+    runtimeCalls += 1;
+    return { getSubrequestBudgetSnapshot: () => budgetSnapshot(heartbeatId) };
+  };
+  for (const payload of [
+    null,
+    { heartbeatId, scheduledAt, workProfile: 'invalid' },
+    { heartbeatId, scheduledAt: 'not-a-date', workProfile: 'b' },
+    { heartbeatId: '', scheduledAt, workProfile: 'b' }
+  ]) {
+    await assert.rejects(
+      runResearchWorkflowInstance({ event: { payload }, step, env: {}, runtimeFactory })
+    );
+  }
+  assert.equal(runtimeCalls, 0);
+  assert.equal(step.calls.length, 0);
+});
