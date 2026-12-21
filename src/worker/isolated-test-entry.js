@@ -317,6 +317,8 @@ export default {
                   name: typeof workflowStatus.error.name === 'string' ? workflowStatus.error.name.slice(0, 80) : null,
                   message: typeof workflowStatus.error.message === 'string'
                     ? workflowStatus.error.message.slice(0, 300) : null,
+                  stack: typeof workflowStatus.error.stack === 'string'
+                    ? workflowStatus.error.stack.slice(0, 1_000) : null,
                   code: typeof workflowStatus.error.code === 'string' ? workflowStatus.error.code.slice(0, 80) : null
                 }
               : null),
