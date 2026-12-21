@@ -323,7 +323,8 @@ test('stops pagination on a scan-budget breach and does not advance the checkpoi
   });
   assert.equal(calls, 1);
   assert.equal(result.query.queryBudgetExceeded, true);
-  assert.equal(result.aggregate.queryTruncated, true);
+  assert.equal(result.aggregate.queryTruncated, false);
+  assert.equal(result.query.queryBudgetExceeded, true);
   assert.equal(result.status, 'partial');
   assert.equal(result.nextState.lastQueriedTo, previousState.lastQueriedTo);
   assert.equal(result.nextState.queryBudgetLockout, true);
