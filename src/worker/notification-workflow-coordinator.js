@@ -216,6 +216,49 @@ export async function runNotificationPostQueueSelectionStep({
         if (eventType !== null && (typeof eventType !== 'string' || eventType.length > 80)) {
           throw new TypeError('notification post queue contains an invalid event type');
         }
+        const pending = post.pendingNotifications ?? [];
+        if (!Array.isArray(pending) || pending.length > 100) {
+          throw new TypeError('notification post queue contains an invalid saved-comment inventory');
+        }
+        const pendingNotifications = pending.map(saved => {
+          if (!saved || !validId(saved.commentId)) {
+            throw new TypeError('notification post queue contains an invalid saved comment ID');
+          }
+          const authorName = saved.authorName ?? null;
+          if (authorName !== null && (typeof authorName !== 'string' || authorName.length > 160)) {
+            throw new TypeError('notification post queue contains an invalid saved comment author');
+          }
+          const content = saved.content ?? null;
+          if (content !== null && (typeof content !== 'string' || content.length > 16_000)) {
+            throw new TypeError('notification post queue contains oversized or invalid saved comment content');
+          }
+          const receivedAt = saved.receivedAt ?? null;
+          if (receivedAt !== null && (typeof receivedAt !== 'string' || !Number.isFinite(Date.parse(receivedAt)))) {
+            throw new TypeError('notification post queue contains an invalid saved comment timestamp');
+          }
+          const parentCommentId = saved.parentCommentId ?? null;
+          if (parentCommentId !== null && !validId(parentCommentId)) {
+            throw new TypeError('notification post queue contains an invalid saved parent comment ID');
+          }
+          const savedEventType = saved.eventType ?? null;
+          if (savedEventType !== null &&
+              (typeof savedEventType !== 'string' || savedEventType.length > 80)) {
+            throw new TypeError('notification post queue contains an invalid saved comment event type');
+          }
+          return Object.freeze({
+            commentId: saved.commentId.trim(),
+            authorName,
+            content,
+            receivedAt,
+            parentCommentId,
+            eventType: savedEventType
+          });
+        });
+        const pendingNotificationCount = post.pendingNotificationCount ?? pendingNotifications.length;
+        if (!Number.isInteger(pendingNotificationCount) ||
+            pendingNotificationCount < pendingNotifications.length || pendingNotificationCount > 500) {
+          throw new TypeError('notification post queue contains an invalid saved comment count');
+        }
         return Object.freeze({
           postId: post.postId.trim(),
           postNotifiedCommentIds: Object.freeze(notified.map(id => id.trim())),
@@ -223,7 +266,11 @@ export async function runNotificationPostQueueSelectionStep({
           homeLatestAt,
           eventType,
           pageCursor,
-          processedCommentIds: Object.freeze(processed.map(id => id.trim()).slice(-500))
+          processedCommentIds: Object.freeze(processed.map(id => id.trim()).slice(-500)),
+          pendingNotifications: Object.freeze(pendingNotifications),
+          pendingNotificationCount,
+          pendingNotificationsTruncated: post.pendingNotificationsTruncated === true ||
+            pendingNotificationCount > pendingNotifications.length
         });
       });
       const nextScanCursor = result.nextScanCursor ?? null;
