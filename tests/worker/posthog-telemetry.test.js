@@ -151,7 +151,9 @@ test('heartbeat summary exposes exact, plain operational evidence without public
         },
         resourceUsage: {
           d1: { rowsRead: 1200, rowsWritten: 12 },
-          aiUsage: { model: '@cf/google/gemma-4-26b', neuronsUsed: 900 }
+          aiUsage: { model: '@cf/google/gemma-4-26b', neuronsUsed: 900 },
+          requestId: 'request-123',
+          agentIds: ['agent-1']
         },
         profileCheck: { status: 'verified', checkedAt: '2026-12-21T02:47:00.000Z' }
       },
@@ -247,13 +249,15 @@ test('heartbeat summary exposes exact, plain operational evidence without public
   assert.equal(properties.report_counts.profileChecksVerified, 1);
   assert.equal(properties.daily_activity.combinedCommentReplies.remaining, 43);
   assert.equal(properties.resource_usage.d1.rowsRead, 1200);
+  assert.equal(properties.resource_usage.requestId, undefined);
+  assert.equal(properties.resource_usage.agentIds, undefined);
   assert.equal(properties.profile_check.status, 'verified');
   assert.equal(properties.step_summaries[0].research.discovery_requests_used, 7);
   assert.equal(properties.step_summaries[0].internal_action_budget.used, 15);
   assert.equal(properties.step_summaries[0].notification_reply_budget.used, 4);
 
   const serialized = JSON.stringify(event);
-  assert.doesNotMatch(serialized, /PRIVATE|actor-42|https:\/\//u);
+  assert.doesNotMatch(serialized, /PRIVATE|actor-42|agent-1|request-123|https:\/\//u);
   assert.doesNotMatch(serialized, /notificationSync|socialPulse|recentInteractions|content|actorId/u);
   assert.ok(serialized.length < 16_384, 'one heartbeat event stays bounded');
 });
