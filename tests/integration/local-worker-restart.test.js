@@ -281,7 +281,7 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     );
     assert.equal(completed.ok, true, JSON.stringify(completed));
     assert.equal(completed.phaseOneMarkerCount, 1);
-    assert.equal(completed.phaseTwoMarkerCount, 1);
+    assert.equal(completed.phaseTwoMarkerCount, 1, JSON.stringify(completed));
     assert.equal(completed.phaseTwoEnvelope.heartbeatId, markerId);
     assert.equal(completed.phaseTwoEnvelope.scopeId, markerId);
     assert.equal(completed.phaseTwoEnvelope.workProfile, 'b');
