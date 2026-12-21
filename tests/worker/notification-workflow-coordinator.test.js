@@ -299,7 +299,7 @@ test('notification inbox page Workflow deferral keeps the inbox-page work unit a
 });
 
 
-function pageWorkflowEnvelope({ notificationUsed = 1, cursor = 'page-1' } = {}) {
+function pageFullWorkflowEnvelope({ notificationUsed = 1, cursor = 'page-1' } = {}) {
   return createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221224500000',
     scopeId: 'heartbeat-scope',
@@ -373,7 +373,7 @@ test('inbox page Workflow persists each public event in its own step and commits
   ];
   const outcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope: pageWorkflowEnvelope(),
+    envelope: pageFullWorkflowEnvelope(),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory: pageRuntimeFactory({ events, calls })
@@ -427,7 +427,7 @@ test('failed inbox event leaves the page cursor uncommitted after earlier determ
   };
   await assert.rejects(runNotificationInboxPageWorkflow({
     step,
-    envelope: pageWorkflowEnvelope(),
+    envelope: pageFullWorkflowEnvelope(),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory
@@ -445,7 +445,7 @@ test('inbox page Workflow replay reuses page, item and cursor step results witho
   ];
   const input = {
     step,
-    envelope: pageWorkflowEnvelope(),
+    envelope: pageFullWorkflowEnvelope(),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory: pageRuntimeFactory({ events, calls })
@@ -469,7 +469,7 @@ test('held inbox page keeps the consumed request budget while leaving the durabl
   let committed = 0;
   const outcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope: pageWorkflowEnvelope({ notificationUsed: 1 }),
+    envelope: pageFullWorkflowEnvelope({ notificationUsed: 1 }),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory(_env, options) {
@@ -540,7 +540,7 @@ test('unclassified inbox events remain durable and prevent the page cursor from 
   };
   const outcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope: pageWorkflowEnvelope(),
+    envelope: pageFullWorkflowEnvelope(),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory
