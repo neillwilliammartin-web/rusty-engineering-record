@@ -3588,7 +3588,7 @@ test('persisted 400 operation feedback is reduced to a bounded safe classificati
     { actionId: 'safe-learning-redaction', kind: 'comment' });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
   assert.equal(result.statusCode, 200);
-  assert.equal(result.contentId, 'safe-learning-redaction');
+  assert.equal(result.contentId, null, 'no public content ID was returned by this transport fixture');
   assert.equal(seen.length, 2);
   assert.equal(seen[0].platformRejectedOperationCue, true);
   assert.equal(Object.hasOwn(seen[0], 'platformFeedback'), false);
@@ -3597,7 +3597,7 @@ test('persisted 400 operation feedback is reduced to a bounded safe classificati
   assert.equal(logs[0].event, 'rusty-verification-result');
   const receipt = JSON.parse(logs[0].payload);
   assert.equal(receipt.actionId, 'safe-learning-redaction');
-  assert.equal(receipt.contentId, 'safe-learning-redaction');
+  assert.equal(receipt.contentId, null, 'the action ID remains the exact correlation key when the platform omits content_id');
   assert.equal(receipt.actionKind, 'comment');
   assert.equal(receipt.status, 'verified');
   assert.equal(receipt.verified, true);
