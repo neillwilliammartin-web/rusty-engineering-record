@@ -670,15 +670,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const chargeReservedDiscoveryRequest = snapshot => {
       if (!snapshot || !snapshot.lanes || !snapshot.lanes['research-discovery']) return snapshot;
       const lanes = { ...snapshot.lanes };
-      const lane = lanes['research-discovery'];
-      if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) || lane.used >= lane.limit) {
-        return snapshot;
+      for (const laneName of ['research-discovery', 'research-optional']) {
+        const lane = lanes[laneName];
+        // The primary feed read is always reserved. The optional lane is
+        // charged conservatively too because a failed durable write cannot
+        // prove whether the public-feed fallback was attempted.
+        if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) ||
+            lane.used >= lane.limit) continue;
+        lanes[laneName] = {
+          ...lane,
+          used: lane.used + 1,
+          remaining: lane.limit - lane.used - 1
+        };
       }
-      lanes['research-discovery'] = {
-        ...lane,
-        used: lane.used + 1,
-        remaining: lane.limit - lane.used - 1
-      };
       return { ...snapshot, lanes };
     };
     const existing = await loadRecord(checkpointId);
