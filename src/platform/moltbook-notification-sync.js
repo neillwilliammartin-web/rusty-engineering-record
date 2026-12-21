@@ -373,36 +373,42 @@ export async function persistNotificationCommentWorkUnit({
   content: suppliedContent = null,
   receivedAt: suppliedReceivedAt = null,
   parentAuthor = null,
+  agentName,
   eventType = null,
   existingNotification = undefined
 } = {}) {
+  const hasControlCharacters = value => typeof value === 'string' &&
+    [...value].some(character => character.charCodeAt(0) < 32);
   if (!repository || typeof repository.saveNotification !== 'function') {
     throw new TypeError('notification comment work unit requires durable notification storage');
   }
   if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
-      /[\\u0000-\\u001f]/u.test(postId)) {
+      hasControlCharacters(postId)) {
     throw new TypeError('notification comment work unit requires a valid post ID');
+  }
+  if (typeof agentName !== 'string' || !agentName.trim()) {
+    throw new TypeError('notification comment work unit requires the Rusty agent name');
   }
   const id = typeof suppliedCommentId === 'string' && suppliedCommentId.trim()
     ? suppliedCommentId.trim() : commentId(comment);
   const author = typeof suppliedAuthor === 'string' && suppliedAuthor.trim()
     ? suppliedAuthor.trim() : authorName(comment);
-  const content = typeof suppliedContent === 'string' ? suppliedContent.trim() : commentText(comment)?.trim();
+  const content = typeof suppliedContent === 'string'
+    ? suppliedContent.trim() : commentText(comment)?.trim();
   const receivedAt = iso(suppliedReceivedAt ?? comment?.created_at ?? comment?.createdAt);
-  if (!id || id.length > 160 || /[\\u0000-\\u001f]/u.test(id) ||
-      !author || author.length > 160 || /[\\u0000-\\u001f]/u.test(author) ||
-      typeof content !== 'string' || !content ||
-      !receivedAt) {
+  if (!id || id.length > 160 || hasControlCharacters(id) ||
+      !author || author.length > 160 || hasControlCharacters(author) ||
+      typeof content !== 'string' || !content || !receivedAt) {
     throw new TypeError('notification comment work unit requires a complete public comment');
   }
   const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
   if (parentCommentId !== null && (typeof parentCommentId !== 'string' ||
-      parentCommentId.length > 160 || /[\\u0000-\\u001f]/u.test(parentCommentId))) {
+      parentCommentId.length > 160 || hasControlCharacters(parentCommentId))) {
     throw new TypeError('notification comment parent ID is invalid');
   }
   const category = eventType === 'mention' ? 'mention'
     : !parentCommentId ? 'reply-to-rusty-post'
-      : parentAuthor === agentNameForParent(parentAuthor) ? 'reply-in-rusty-post-thread'
+      : parentAuthor === agentName ? 'reply-to-rusty-comment'
         : 'reply-in-rusty-post-thread';
   const notificationId = deterministicId('moltbook-notification', id);
   let notification = existingNotification ?? null;
@@ -414,7 +420,7 @@ export async function persistNotificationCommentWorkUnit({
       id: notificationId,
       receivedAt,
       source: 'moltbook-post-comment',
-      postId,
+      postId: postId.trim(),
       commentId: id,
       parentCommentId,
       authorName: author,
@@ -429,7 +435,7 @@ export async function persistNotificationCommentWorkUnit({
     notification,
     category,
     eventType,
-    postId,
+    postId: postId.trim(),
     commentId: id,
     parentCommentId,
     authorName: author,
