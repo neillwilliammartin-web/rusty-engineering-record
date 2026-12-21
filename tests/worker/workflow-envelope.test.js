@@ -67,7 +67,7 @@ test('creates a versioned heartbeat-scoped envelope with a complete protected bu
   assert.deepEqual(state.workUnit, { kind: 'conversation', recordId: 'joined:123' });
   assert.deepEqual(state.cursor, { afterId: 'joined:122', offset: 4 });
   assert.equal(state.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
-  assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
+  assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);\n  assert.equal(Object.isFrozen(state.cursor.afterId), true);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 45);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxSubrequestsPerHeartbeat, 50);
   assert.equal(Object.values(state.subrequestBudgetSnapshot.lanes).reduce((sum, lane) => sum + lane.limit, 0), 49);
