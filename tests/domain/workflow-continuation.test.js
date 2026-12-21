@@ -74,6 +74,13 @@ test('rejects snapshots from another heartbeat or profile and malformed lane cou
   })), /50-subrequest/u);
 });
 
+test('accepts a bounded discussion-discovery work unit in the durable continuation envelope', () => {
+  const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:scheduled-scan' };
+  const state = createWorkflowContinuationEnvelope(envelope({ workUnit: unit }));
+  assert.deepEqual(state.workUnit, unit);
+  assert.equal(workflowWorkUnitKey(state.workUnit), 'discussion-discovery:discussion-discovery:scheduled-scan');
+});
+
 test('rejects invalid phases, timestamps, work units, public writes and retry policy', () => {
   assert.throws(() => createWorkflowContinuationEnvelope(envelope({ phase: 'unknown' })), /phase is invalid/u);
   assert.throws(() => createWorkflowContinuationEnvelope(envelope({
