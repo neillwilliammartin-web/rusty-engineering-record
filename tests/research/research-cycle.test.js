@@ -182,6 +182,15 @@ test('conversation research work units process one durable record and skip unrel
       status: 'active', nextCheckAt: '2026-12-21T19:00:00.000Z'
     });
   }
+  let selectedRecordReads = 0;
+  const getResearchRecord = repository.getResearchRecord.bind(repository);
+  repository.getResearchRecord = async id => {
+    selectedRecordReads += 1;
+    return getResearchRecord(id);
+  };
+  repository.listDueJoinedConversations = async () => {
+    throw new Error('a selected conversation must be loaded by primary key');
+  };
   const threadReads = [];
   let discoveryReads = 0;
   let feedReads = 0;
@@ -207,6 +216,7 @@ test('conversation research work units process one durable record and skip unrel
   });
 
   assert.deepEqual(threadReads, ['selected-thread']);
+  assert.equal(selectedRecordReads, 1, 'load only the selected conversation record');
   assert.equal(result.conversationsChecked, 1);
   assert.deepEqual(result.workUnit, {
     kind: 'conversation', recordId: 'conversation:selected', completed: true
