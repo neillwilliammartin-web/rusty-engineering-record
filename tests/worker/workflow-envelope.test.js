@@ -194,8 +194,9 @@ test('tracks completed work units and refuses to skip an unfinished unit', () =>
   assert.equal(next.workUnit.kind, 'discussion-candidate');
   const candidateCompleted = advanceHeartbeatWorkflowEnvelope(next, {
     workUnit: null,
+    completedWorkUnit: true,
     subrequestBudgetSnapshot: next.subrequestBudgetSnapshot
-  }, { completedWorkUnit: true });
+  });
   assert.throws(() => advanceHeartbeatWorkflowEnvelope(candidateCompleted, {
     workUnit: { kind: 'conversation', recordId: 'joined:123' },
     subrequestBudgetSnapshot: candidateCompleted.subrequestBudgetSnapshot
