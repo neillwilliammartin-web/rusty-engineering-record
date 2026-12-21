@@ -164,4 +164,8 @@ test('enforces the 45-step and three-public-write heartbeat ceilings', () => {
     publicWrites: 4, lastPublicWriteAt: '2026-12-21T20:17:00.000Z',
     subrequestBudgetSnapshot: budgetSnapshot('b', { 'public-actions': 4 })
   }), /between zero and three/u);
+  assert.throws(() => advanceWorkflowContinuationEnvelope(createWorkflowContinuationEnvelope(envelope()), {
+    publicWrites: 2, lastPublicWriteAt: '2026-12-21T20:17:00.000Z',
+    subrequestBudgetSnapshot: budgetSnapshot('b', { 'public-actions': 2 })
+  }), /at most one public write/u);
 });
