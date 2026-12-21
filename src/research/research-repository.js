@@ -95,6 +95,14 @@ export function createJsonResearchRepository({ filePath, clock = () => new Date(
         return saved;
       });
     },
+    async getResearchRecord(id) {
+      if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\\u0000-\\u001f]/u.test(id)) {
+        throw new TypeError('valid research record ID is required');
+      }
+      const state = await readState(filePath);
+      const record = state.records.find(item => item.id === id);
+      return record ? copy(record) : null;
+    },
     async listResearchRecords({ kind, lane, limit = 500 } = {}) {
       const state = await readState(filePath);
       return copy(state.records.filter(x => (!kind || x.kind === kind) && (!lane || x.lane === lane)).slice(-Math.max(0, Math.min(2000, limit))).reverse());
