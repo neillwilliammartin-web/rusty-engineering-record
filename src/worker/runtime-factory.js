@@ -1139,6 +1139,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
         throw new TypeError('research work profile must match the runtime subrequest budget profile');
       }
       const { now, publicActionState = null, workUnit = null } = input;
+      if (workUnit && (typeof budgetScopeId !== 'string' || !budgetScopeId.trim())) {
+        throw new TypeError('resumable research work requires a stable heartbeat budget scope');
+      }
       const result = await researchCycle({
       workProfile: requestedWorkProfile,
       now,
