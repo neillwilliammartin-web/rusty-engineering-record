@@ -879,6 +879,14 @@ function buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, com
       deadlineAt: input.deadlineAt ?? null,
       reason: completionReason
     } : {}),
+    ...(input.pendingHeartbeatCompletion ? {
+      pendingHeartbeatCompletion: {
+        finishedAt: input.pendingHeartbeatCompletion.finishedAt,
+        finalStatus: input.pendingHeartbeatCompletion.finalStatus,
+        completionReason: input.pendingHeartbeatCompletion.completionReason,
+        deadlineReached: input.pendingHeartbeatCompletion.deadlineReached
+      }
+    } : {}),
     ...extra
   };
 }
