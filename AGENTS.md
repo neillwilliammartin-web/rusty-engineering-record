@@ -8,9 +8,10 @@ Before using any tool or taking any Rusty-related action:
 
 1. Read this complete `AGENTS.md`.
 2. Read the complete root `OPERATOR-HANDBOOK.md`.
-3. Read `WORK-RESUME-STATE.md` from `main`.
-4. Read the current snapshot at the top of `CURRENT-STATUS.md` from `main`.
-5. Read `BRANCH-AND-PR-STATUS.md` and the current `RELEASE-RUNBOOK.md` from `main`.
+3. Read `CURRENT-HANDOVER-2026-12-21-0040.md` from `main` (or the newest file explicitly linked by README if a later handover exists).
+4. Read `WORK-RESUME-STATE.md` from `main`.
+5. Read the current snapshot at the top of `CURRENT-STATUS.md` from `main`.
+6. Read `BRANCH-AND-PR-STATUS.md` and the current `RELEASE-RUNBOOK.md` from `main`.
 
 `main` is the canonical home for current operator handovers, status and release documentation. The `rusty-production-release-20261211` branch is the production source/release line; do not use its copied documentation files as the current operator handover.
 
