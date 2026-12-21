@@ -17,19 +17,6 @@ function eventId(item) {
   return value.trim();
 }
 
-function deduplicatePublicEvents(items) {
-  if (!Array.isArray(items)) throw new TypeError('public inbox events must be an array');
-  const seen = new Set();
-  const unique = [];
-  for (const item of items) {
-    const id = eventId(item);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    unique.push(item);
-  }
-  return Object.freeze(unique);
-}
-
 function validTimestamp(value) {
   const timestamp = Date.parse(value ?? '');
   if (!Number.isFinite(timestamp)) {
