@@ -1,12 +1,12 @@
-## Current operator checkpoint — 21 December 2026, 00:48 UTC
+## Current operator checkpoint — 21 December 2026, 00:49 UTC
 
 **Single source of current truth:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). The timestamp in that filename is the checkpoint's creation time; its documentation was reconciled after that. Historical snapshots below are audit records only.
 
 - Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic; PR #943 / source `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`.
 - Open PRs: **0**. Open engineering issues: **5** — #903, #677, #679, #481, #901. No completed code is waiting to deploy.
-- The 00:00 independent CPU watchdog checked four pre-v327 natural invocations: 402.217, 854.438, 991.030 and 497.073 ms against the conservative 10 ms Free Cron target. It raised the overrun alert; all four source invocations were successful. **No post-v327 CPU improvement has been measured yet.** Next watchdog: 01:00 UTC; do not trigger or replay.
+- The 00:00 independent CPU watchdog checked four pre-v327 natural invocations: 402.217, 854.438, 991.030 and 497.073 ms against the 10 ms Free Cron target. It raised RST-WDG-006 after four consecutive overruns; all four source invocations themselves succeeded. **No post-v327 CPU improvement has been measured yet.** Next watchdog: 01:00 UTC; do not trigger or replay.
 - Latest public observer run [50698316453](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50698316453) completed as a workflow but its data coverage was **PARTIAL**: 6 exact-thread verified, 29 profile-only, 10 thread-window mismatches, 36 pending, 1 not verified, 0 unknown. Only exact-thread records count as exact-thread proof.
-- Branch roles: `main` is the documentation/coordination branch; `rusty-production-release-20261211` points to the deployed v327 source. They are diverged (822 commits ahead / 4,047 behind in the 00:49 UTC comparison). Never sync them as housekeeping. Exactly 1,005 branch names were returned by full pagination; none deleted. Per-branch retention audit remains open.
+- Branch roles: `main` is the documentation/coordination branch; `rusty-production-release-20261211` points to the deployed v327 source. They are diverged; never sync them as housekeeping. Exactly 1,005 branch names were returned by full pagination; the next page was empty and none were deleted. Per-branch retention audit remains open.
 - Current validation policy: local/offline CI and configuration dry-runs only; no deployed Cloudflare test Worker, no restart/persistence claim.
 - Keep £0 / Cloudflare Free, Gemma 4 26B, production resource isolation, no public test writes, no heartbeat/challenge replay, no duplicate resend, and exact public readback safeguards.
 
