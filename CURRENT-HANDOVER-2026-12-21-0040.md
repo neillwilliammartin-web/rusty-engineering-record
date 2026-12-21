@@ -19,7 +19,7 @@
 
 ## Repository branch roles — 21 December 2026, 00:49 UTC
 
-- **`main`** is the default branch carrying the current operator documentation, handover, registers and coordination updates. The documentation tidy was made on `main` only.
+- **`main`** is the default branch carrying the current operator documentation, handover, registers and coordination updates. Latest read-back at 00:57 UTC: `aeff30236beb74127e66d94a36257d93912d29b3`. The documentation tidy was made on `main` only.
 - **`rusty-production-release-20261211`** is the production release branch. Its current head is the exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` from PR #943.
 - GitHub confirms the branches are **diverged**. Main is the documentation/coordination branch; production release branch head remains `22672e2fc52275fb99b8ae5c`.
 - They are not interchangeable. Do not merge, rebase, cherry-pick or reset one onto the other as housekeeping. Future runtime changes must use the approved release-branch PR/release process. Documentation changes on `main` do not alter production.
