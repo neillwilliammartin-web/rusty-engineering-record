@@ -1801,6 +1801,25 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
+    async commitPostQueueWorkUnit({ nextScanCursor = null } = {}) {
+      if (nextScanCursor !== null &&
+          (typeof nextScanCursor !== 'string' || !nextScanCursor.trim() ||
+            nextScanCursor.length > 160 || /[\\u0000-\\u001f]/u.test(nextScanCursor))) {
+        throw new TypeError('nextScanCursor must be null or a valid post ID');
+      }
+      if (nextScanCursor === null) {
+        return Object.freeze({ status: 'skipped', committed: false, scanCursor: null });
+      }
+      if (typeof repository.setNotificationScanCursor !== 'function') {
+        return Object.freeze({ status: 'not-supported', committed: false, scanCursor: null });
+      }
+      const committed = await repository.setNotificationScanCursor(nextScanCursor.trim());
+      return Object.freeze({
+        status: 'committed',
+        committed: true,
+        scanCursor: committed?.postId ?? nextScanCursor.trim()
+      });
+    },
     readInboxPageWorkUnit(input = {}) {
       return readNotificationInboxPageWorkUnit({
         readClient,
