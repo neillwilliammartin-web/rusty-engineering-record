@@ -1,4 +1,4 @@
-## 21 December 2026 00:54 UTC — current queue correction and post-v327 CPU checkpoint
+## 21 December 2026 00:58 UTC — current queue, CPU and repository-hygiene checkpoint
 
 ### Production release
 - PR [#943](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/943) merged at 00:32:28 UTC; production Worker `rusty-moltbook-live` is **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
@@ -6,6 +6,7 @@
 - Exact merge-SHA Source CI [50701503111](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503111), first-pass writing regression [50701503004](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503004), and controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
 - The release reduced D1 queue scans and corrected bounded scheduled-post recovery. Cron remains `15,45 * * * *`; no D1 migration or production D1 mutation. No model policy, QA threshold, action limit or notification cursor policy change.
 - **First post-v327 natural CPU result:** 00:45:46 scheduled / 00:45:47 actual, successful invocation, 1,386.090 ms CPU, Cron unchanged. This is higher than the final pre-v327 00:15 sample (1,138.658 ms); v327 has not demonstrated CPU improvement. The 00:00 independent watchdog [50697908799](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50697908799) raised `RST-WDG-006` after four consecutive successful over-limit wakes. Next watchdog: 01:00 UTC.
+- **On-demand profile attempt:** a single 1,000 ms CPU profile request against v327 returned Cloudflare code 10393 (`No recent executions were found for this Worker`). No profile was captured and no traffic was generated. The GitHub Actions watchdog schedule remains active at :00/:30; only the separate one-time ChatGPT automation is paused.
 
 ### Queue and next work
 - Open PRs: **0** — no completed code is waiting for deployment.
