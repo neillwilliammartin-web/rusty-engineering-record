@@ -51,6 +51,19 @@ test('selects the highest-scoring eligible saved discussion candidate after conv
   assert.deepEqual(selected, { kind: 'discussion-candidate', recordId: 'discussion-candidate:high' });
 });
 
+test('does not select a discovered candidate before its persisted next-attempt time', () => {
+  const future = {
+    id: 'discussion-candidate:future-retry',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    nextAttemptAt: '2026-12-21T22:30:00.000Z',
+    score: 100
+  };
+  assert.equal(selectNextResearchWorkUnit({
+    now, heartbeatId, candidates: [future], discoveryDue: false
+  }), null);
+});
+
 test('does not reselect completed candidates and falls back to a due discovery unit', () => {
   const selected = selectNextResearchWorkUnit({
     now,
