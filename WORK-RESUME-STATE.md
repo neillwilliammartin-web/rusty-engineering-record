@@ -1,3 +1,17 @@
+## 2026-12-21T22:31Z — durable per-post comment Workflow units
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `ee6ded454d308ef709dd22895e5f909c7b9b4926`. PR remains open and draft.
+- **Inbox integration:** the notification-first page Workflow remains connected before the research loop. It restores the persisted inbox cursor, stores only deduplicated public events in Workflow history, persists each event independently, and commits the inbox cursor only after the page is safely processed. Unclassified events remain durable and hold the inbox cursor without starving unrelated research work.
+- **Per-post comment work:** added `runNotificationCommentWorkUnitStep()`. Each step processes one selected public comment, saves its deterministic notification and per-post processed-ID checkpoint, and carries the heartbeat-scoped request-budget snapshot into the next fresh runtime. If more selected comments remain, it schedules the next deterministic comment unit; deferred/failed work keeps its identity and budget snapshot.
+- **Comment cursor commit:** added `runNotificationCommentCursorCommitStep()` as a separate zero-retry durable step. It advances only after the synchroniser confirms the selected comments are complete; pending/stale/unconfirmed checkpoints remain held. A commit is accepted only when both status and explicit committed flag confirm success.
+- **Safety:** comment steps do not draft replies or perform public writes. Reply draft/queue/acknowledgement and public-write/readback remain outside this extracted coordinator.
+- **Exact-SHA validation:** Source CI [50914863553] passed **1,916/1,916, 0 failed**. First-pass writing [50914863450], offline verification [50914863544], fast PR feedback [50914863555], and offline CPU profile [50914863466] all passed. Production/isolated Wrangler builds, reproducible bundle checks and prebuilt-upload checks were dry-runs only.
+- **CPU boundary:** offline CPU profiling/benchmarks are diagnostic only; live Cloudflare Cron CPU overrun remains unproven and unresolved.
+- **Still outstanding:** a post-selection coordinator that feeds due post IDs into these comment units; reply drafting/queue/acknowledgement and public-write/readback orchestration; a real `WorkflowEntrypoint` export/configuration and isolated runtime proof; live CPU diagnosis.
+- **Production protection:** Worker v331 and natural :15/:45 Cron untouched. No production Workflow resource/binding, deployment, D1/KV operation, migration, live Moltbook request/write, AI inference, challenge replay, manual heartbeat/restart or Cron change. £0 / Cloudflare Free and Gemma 4 26B unchanged.
+
+---
+
 ## 2026-12-21T22:24Z — notification-first durable Workflow page
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact code-tested SHA: `0fb9ef786936ad15b01cd2be0c7621acb130c566`; subsequent branch head `b3f9bd9d1183e7db8adc45b4105848644e35afee` contains documentation-only updates. PR remains open and draft.
