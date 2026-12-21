@@ -374,7 +374,7 @@ async function main() {
     heartbeatId: process.env.RUSTY_OBSERVABILITY_HEARTBEAT_ID,
     scheduledTime: process.env.RUSTY_OBSERVABILITY_SCHEDULED_TIME
   });
-  if (result.nextState) {
+  if (result.ok && result.nextState) {
     mkdirSync('state', { recursive: true });
     writeFileSync('state/next-state.json', JSON.stringify(result.nextState, null, 2) + '\n');
   }
