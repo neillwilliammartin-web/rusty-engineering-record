@@ -2242,7 +2242,7 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
-    workProfile: 'b',
+    workProfile: 'a',
     fetchImpl: async input => {
       const url = typeof input === 'string' ? input : input.url;
       requests.push(new URL(url).pathname);
@@ -2259,7 +2259,7 @@ test('optional conversation reads cannot consume the protected three fresh-threa
 
   await runtime.ports.research.runCycle({
     now: '2026-12-20T21:30:00.000Z',
-    workProfile: 'b'
+    workProfile: 'a'
   });
 
   assert.ok(capturedSources);
