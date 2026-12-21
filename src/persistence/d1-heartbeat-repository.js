@@ -349,18 +349,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`, bounded);
       return result.map(parse);
     },
-    async listRecoverableHeldJobs(limit = 200) {
+    async listRecoverableHeldJobs(limit = 200, at = now()) {
       const bounded = positive(limit, 'limit', 2000);
+      const timestamp = iso(at, 'now');
       const kindPlaceholders = RECOVERABLE_HELD_JOB_KINDS.map(() => '?').join(',');
       const reasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
       const result = await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
         WHERE job.record_type='job' AND job.state='held'
         AND json_extract(job.payload_json,'$.kind') IN (${kindPlaceholders})
         AND json_extract(job.payload_json,'$.reason') IN (${reasonPlaceholders})
+        AND (job.scheduled_at IS NULL OR job.scheduled_at<=?)
+        AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
         -- This is a listing for recovery diagnostics. Actual execution is
         -- gated by listOpenJobs and the heartbeat's saved-intent/outcome check.
         ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, bounded);
+      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, timestamp, timestamp, bounded);
       return result.map(parse);
     },
     async getHeartbeatState() {
