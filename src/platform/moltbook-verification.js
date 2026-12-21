@@ -1214,7 +1214,20 @@ const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
 });
 
+const NORMALIZED_CUE_TOKENS_CACHE = new Map();
+
 function normalizeCueTokens(value) {
+  const source = String(value ?? '');
+  if (source.length > 4096) return normalizeCueTokensUncached(source);
+  return boundedMemo(
+    NORMALIZED_CUE_TOKENS_CACHE,
+    source,
+    () => Object.freeze(normalizeCueTokensUncached(source)),
+    128
+  );
+}
+
+function normalizeCueTokensUncached(value) {
   const normalizeToken = token => normalizeEvidence(token)
     .replace(/mee+ters?/gu, 'meters')
     .replace(/see+conds?/gu, 'seconds')
