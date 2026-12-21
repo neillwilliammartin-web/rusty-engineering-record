@@ -768,6 +768,39 @@ test('a deferred comment unit retains its work identity and consumed request bud
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 10);
 });
 
+test('a retry-marked comment read is a completed durable unit with its retry state preserved', async () => {
+  const initial = commentEnvelope();
+  const outcome = await runNotificationCommentWorkUnitStep({
+    step: durableStep(),
+    envelope: initial,
+    postId: COMMENT_POST_ID,
+    now: '2026-12-21T22:45:02.000Z',
+    env: {},
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: { notifications: { async processCommentWorkUnit() {
+          return {
+            status: 'retry-marked',
+            checkpoint: {
+              cursor: null,
+              nextCursor: null,
+              hasMoreSelected: false,
+              hasMorePages: false,
+              readFailed: true,
+              limit: 50
+            }
+          };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'retry-marked');
+  assert.equal(outcome.envelope.phase, 'notification-cursor-commit');
+  assert.equal(outcome.envelope.workUnit.kind, 'notification-page');
+  assert.equal(outcome.commentResult.checkpoint.readFailed, true);
+});
+
 test('comment cursor commit is a separate guarded durable step', async () => {
   const step = durableStep();
   const initial = commentEnvelope({ phase: 'notification-cursor-commit', workUnitKind: 'notification-page' });
