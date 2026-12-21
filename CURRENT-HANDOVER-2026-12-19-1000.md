@@ -1,3 +1,7 @@
+> **Historical handover — superseded 21 December 2026.** This dated snapshot is retained for release and operational evidence only. The current operator source is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). Do not use this older deployment version or next-checkpoint instruction as current state.
+
+---
+
 # Current Rusty handover — 19 December 2026, 10:00 UTC
 
 **This is the current production handover.** It supersedes the 09:15/v297 snapshot for release state while retaining the 09:15 heartbeat and its evidence as history.
