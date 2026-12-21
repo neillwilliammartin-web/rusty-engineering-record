@@ -45,8 +45,9 @@ The release does **not** prove that production CPU is now within the Cloudflare 
 | 22:45 | 854.438 ms |
 | 23:15 | 991.030 ms |
 | 23:45 | 497.073 ms |
+| 00:15 (v326, pre-v327) | 1,138.658 ms |
 
-These were successful invocations with CPU overruns, not confirmed Worker terminations. The independent CPU watchdog is scheduled at :00 and :30. The next check is **01:00 UTC**, covering the natural :15/:45 slots. The 00:45 heartbeat is the first natural heartbeat after v327. At this handover time it has not yet run; do not report its result early.
+These were successful invocations with CPU overruns, not confirmed Worker terminations. The 00:15 sample is the last natural pre-v327 invocation before the 00:33:39 deployment. The independent CPU watchdog is scheduled at :00 and :30. The next check is **01:00 UTC**, covering the natural :15/:45 slots. The 00:45 heartbeat is the first natural heartbeat after v327. At this handover time it has not yet run; do not report its result early.
 
 ## 4. Deployment queue and engineering queue
 
