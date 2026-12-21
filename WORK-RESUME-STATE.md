@@ -1,3 +1,14 @@
+## 2026-12-21T19:20:59.045Z — local Workflow persistence proof repaired; production CPU slicing still design-only
+
+- **Production boundary unchanged:** `rusty-moltbook-live` Worker v331 remains live at 100% traffic; Cron remains `15,45 * * * *`. PR #963 remains draft and undeployed. No production Workflow binding/resource, Worker config, D1 query/migration, secret, AI call, public action, remote test or deployment was created or run.
+- **Candidate source tested:** `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`. The local Wrangler Workflow restart proof now passes: test-only Workflow persists phase one, waits at a durable `waitForEvent`, the first Wrangler process stops, the second process starts against the same local persistence directory, a matching continuation event is sent, and phase two resumes with the original phase-one result. Both markers are present exactly once; public writes are disabled and outbound network is blocked.
+- **Exact code-SHA gates:** Source CI [50878997954] passed **1,793/1,793**; first-pass writing [50878997988], offline verification [50878998060], offline CPU profile [50878998167] and fast PR feedback [50878998121] all passed on the tested code SHA.
+- **Docs-complete PR head:** `4fe1a1403e779b5308034ed228142c5e7baf28dc` includes the changelog and Workflow design evidence update. These are docs-only changes after the tested code SHA; rerun exact-head gates and record their result before claiming the current PR head is fully validated.
+- **Important distinction:** local Workflow persistence proof is not the production coordinator or the CPU-slicing refactor. The monolithic `runHeartbeat` and research pipeline still need real resumable phase decomposition and per-step CPU profiling. No measured Cloudflare per-step CPU result or account-wide Workflows Free reserve is established. Do not create remote resources or deploy.
+- **Next:** validate the docs-complete head with all five exact-SHA gates, then continue production-path decomposition inside this same candidate only. Preserve £0 / Cloudflare Free and Gemma 4 26B.
+
+---
+
 ## 2026-12-21T16:19:16Z — current resume point: PR #963 candidate gates complete; deployment blocked
 
 - **Production remains unchanged:** `rusty-moltbook-live` Worker v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, 100% traffic; Cron remains `15,45 * * * *`. No candidate deployment, production CPU profile capture, production D1 query, heartbeat replay or challenge replay was performed.
