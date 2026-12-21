@@ -1,3 +1,17 @@
+## RUSTY-20261221-015 — notification-first durable Workflow page
+
+- Recorded: 2026-12-21T22:24Z. Exact code-tested SHA: `0fb9ef786936ad15b01cd2be0c7621acb130c566`; current branch head after documentation-only updates: `b3f9bd9d1183e7db8adc45b4105848644e35afee`. PR #963 remains open/draft.
+- Added notification-first sequencing to `runResearchWorkflowInstance()`: a bounded inbox page is read, deduplicated public events are persisted one per zero-retry durable step, and the inbox cursor is committed only after the page is safely processed.
+- Workflow page snapshots contain only deduplicated public items; private-message content is removed before durable Workflow storage. Event IDs are deterministic and replay-safe.
+- Unclassified events remain durably recorded but hold the page cursor and stop research for that Workflow instance rather than being treated as safe no-reply work. Failed/deferred page reads retain the budget snapshot and leave the cursor unchanged.
+- Each fresh runtime receives the previous envelope's request-budget snapshot. No step resets the heartbeat-scoped notification allowance.
+- Exact-SHA gates: Source CI [50913762072] passed 1,908/1,908; first-pass writing [50913761962], offline verification [50913762141], fast PR feedback [50913762004], offline CPU profile [50913762033] passed. Build/archive/upload checks were dry-runs only.
+- Offline CPU benchmarks are not proof that live Cloudflare CPU overruns are fixed.
+- Not yet done: per-post comment Workflow orchestration, reply draft/queue/acknowledgement, public-write/readback, real WorkflowEntrypoint binding/export and isolated runtime proof.
+- Production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+---
+
 ## RUSTY-20261221-014 — durable inbox event Workflow step
 
 - Recorded: 2026-12-21T22:15:47Z. Exact tested source SHA: `5f18a9a6543c17f12ffffd126a9df36f1ee330df`. PR #963 remains open/draft.
