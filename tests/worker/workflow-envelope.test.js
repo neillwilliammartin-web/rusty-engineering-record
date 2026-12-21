@@ -168,6 +168,78 @@ test('produces stable deterministic step names from heartbeat, sequence, phase a
   })));
 });
 
+test('tracks completed work units and refuses to skip an unfinished unit', () => {
+  const first = envelope();
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(first, {
+    phase: 'discussion-candidate',
+    workUnit: { kind: 'discussion-candidate', recordId: 'candidate:456' },
+    cursor: { candidateOffset: 2 },
+    subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
+  }), /cannot replace an unfinished work unit/u);
+
+  const next = advanceHeartbeatWorkflowEnvelope(first, {
+    phase: 'discussion-candidate',
+    workUnit: { kind: 'discussion-candidate', recordId: 'candidate:456' },
+    cursor: { candidateOffset: 2 },
+    subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
+  }, { completedWorkUnit: true });
+  assert.deepEqual(next.completedWorkUnitKeys, ['conversation:joined:123']);
+  assert.equal(next.workUnit.kind, 'discussion-candidate');
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(next, {
+    workUnit: { kind: 'conversation', recordId: 'joined:123' },
+    subrequestBudgetSnapshot: next.subrequestBudgetSnapshot
+  }), /already completed work unit/u);
+});
+
+test('enforces no more than one public write per step and three per heartbeat', () => {
+  const first = createHeartbeatWorkflowEnvelope({
+    ...envelope(),
+    workUnit: { kind: 'public-action', recordId: 'action:one' }
+  });
+  const wroteOnce = advanceHeartbeatWorkflowEnvelope(first, {
+    publicWrites: 1,
+    lastPublicWriteAt: '2026-12-21T20:16:00.000Z',
+    subrequestBudgetSnapshot: budgetSnapshot({
+      scopeId: first.scopeId,
+      used: { 'public-actions': 1 }
+    })
+  });
+  assert.equal(wroteOnce.publicWrites, 1);
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(first, {
+    publicWrites: 2,
+    lastPublicWriteAt: '2026-12-21T20:17:00.000Z',
+    subrequestBudgetSnapshot: budgetSnapshot({
+      scopeId: first.scopeId,
+      used: { 'public-actions': 2 }
+    })
+  }), /at most one public write/u);
+  const two = advanceHeartbeatWorkflowEnvelope(wroteOnce, {
+    publicWrites: 2,
+    lastPublicWriteAt: '2026-12-21T20:17:00.000Z',
+    subrequestBudgetSnapshot: budgetSnapshot({
+      scopeId: first.scopeId,
+      used: { 'public-actions': 2 }
+    })
+  });
+  const three = advanceHeartbeatWorkflowEnvelope(two, {
+    publicWrites: 3,
+    lastPublicWriteAt: '2026-12-21T20:18:00.000Z',
+    subrequestBudgetSnapshot: budgetSnapshot({
+      scopeId: first.scopeId,
+      used: { 'public-actions': 3 }
+    })
+  });
+  assert.equal(three.publicWrites, 3);
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(three, {
+    publicWrites: 4,
+    lastPublicWriteAt: '2026-12-21T20:19:00.000Z',
+    subrequestBudgetSnapshot: budgetSnapshot({
+      scopeId: first.scopeId,
+      used: { 'public-actions': 4 }
+    })
+  }), /at most one public write/u);
+});
+
 test('all Workflow step callbacks explicitly disable automatic retries', () => {
   assert.deepEqual(getHeartbeatWorkflowStepOptions(), {
     retries: { limit: 0, delay: 0, backoff: 'constant' }
