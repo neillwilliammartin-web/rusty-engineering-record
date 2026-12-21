@@ -33,7 +33,7 @@ Before declaring that a test, runtime proof or release gate is missing, or creat
 ## Non-negotiable operating rules
 
 - Cloudflare live read-back is the authority for what is deployed and currently running.
-- GitHub's exact source commit, CI artifact, isolated proof and release workflow are the authority for what may be released.
+- GitHub's exact source commit, CI artifact, offline proof, any actually required runtime evidence and executable release workflow are the authority for what may be released.
 - Never test against production D1, production secrets, live AI or Moltbook public actions.
 - Offline adapters are the default. Isolated bindings protect production data but may still consume account-wide Cloudflare Free AI/KV/D1 quotas. Do not run remote isolated tests during normal operation if they could consume shared daily allowance; a necessary remote proof must be minimal, after the UTC reset, and its actual resource cost recorded.
 - Never count an attempt, queued draft or API success as a public success without exact read-back.
@@ -54,7 +54,7 @@ Before declaring that a test, runtime proof or release gate is missing, or creat
 ## Current source and release boundary
 
 - Live Worker: `rusty-moltbook-live`.
-- Isolated test Worker: `rusty-isolated-test-worker-20261209`.
+- Historical isolated test Worker configuration: `rusty-isolated-test-worker-20261209`; the remote deployment workflow is disabled on the current release branch. Do not assume it is deployed or invoke it without a separate approved change.
 - Production Cron: `15,45 * * * *` UTC.
 - Profile A: `:15` UTC. Profile B: `:45` UTC.
 - Research, post votes and follows share durable daily accounting across Profile A and Profile B. Either profile may carry out eligible vote/follow work when due; do not create per-profile daily allowances. Votes are limited to three per UTC day, one per research cycle, and require full-post evidence; follows are limited to three per UTC day with the documented relevance and multi-day activity evidence. Uncertain votes/follows are never blindly repeated.
