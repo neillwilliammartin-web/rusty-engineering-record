@@ -84,4 +84,4 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 - **Heartbeat status:** no post-v327 natural heartbeat result is claimed in this handover.
 - **No production change** was made during this documentation tidy-up.
 
-Use this handover first. Use [CURRENT-STATUS.md](CURRENT-STATUS.md) for the chronological production audit, [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) for the chronological resume record, [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) for release history, and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for the only approved release procedure.
+Use this handover first. The uploaded file `Branch · Continue progress (3).txt` is a **17 December historical checkpoint for v249**; it is retained as background only and must not override this v327 handover. Use [CURRENT-STATUS.md](CURRENT-STATUS.md) for the chronological production audit, [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) for the chronological resume record, [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) for release history, and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for the only approved release procedure.
