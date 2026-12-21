@@ -37,7 +37,7 @@
 
 PR #943 reduces D1 queue scans and fixes bounded scheduled-post recovery. It does **not** change the model policy, writing/verification thresholds, action caps, notification cursor rules or Cron schedule.
 
-The release does **not** prove that production CPU is now within the Cloudflare Free Cron allowance. The last pre-release natural CPU samples were:
+The release does **not** prove that production CPU is now within the Cloudflare Free Cron allowance. Offline exact-candidate profile [50701309888](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701309888) passed 28/28 scheduler/reporting tests, 68/68 report tests and 13/13 discovery/D1 tests. The bounded joined-conversation path measured 8.073 ms versus 10.863 ms for the legacy parse/sort loop (~25.7% lower) in the Node test workload. This is offline component evidence only, not Cloudflare CPU telemetry or proof of Free-plan compliance; credentials were empty and no production services were used. The last pre-release natural CPU samples were:
 
 | Natural slot (UTC) | CPU |
 |---|---:|
