@@ -41,12 +41,35 @@ function fakeD1() {
             if (sql.includes('rusty_learning_records')) return { results: [...learning.values()].slice(0, values[0]).map(x => ({ payload_json: x.payload_json })) };
             return { results: [] };
           },
-          async first() { return { next_at: schedules.get(values[0]) } ?? null; }
+          async first() {
+            if (sql.includes('rusty_research_records')) {
+              const record = records.get(values[0]);
+              return record ? { payload_json: record.payload_json } : null;
+            }
+            return schedules.has(values[0]) ? { next_at: schedules.get(values[0]) } : null;
+          }
         };
       } };
     }
   };
 }
+
+test('D1 adapter loads one selected research record by its primary key', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'discussion-candidate:selected', kind: 'discussion-candidate', lane: 'moltbook',
+    subjectId: 'selected', createdAt: '2026-12-21T19:00:00.000Z', score: 9
+  });
+  const beforeReads = db.calls.length;
+  const found = await repo.getResearchRecord('discussion-candidate:selected');
+  assert.equal(found.subjectId, 'selected');
+  assert.equal(db.calls.length, beforeReads + 1);
+  assert.match(db.calls.at(-1).sql, /WHERE id = \\? LIMIT 1/u);
+  assert.deepEqual(db.calls.at(-1).values, ['discussion-candidate:selected']);
+  assert.equal(await repo.getResearchRecord('missing-record'), null);
+  await assert.rejects(repo.getResearchRecord('bad\\u0000id'), /valid research record ID/u);
+});
 
 test('D1 adapter saves and filters research with bound values', async () => {
   const db = fakeD1(); const repo = createD1ResearchRepository(db, { clock: () => '2026-12-07T10:00:00Z' });
