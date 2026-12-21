@@ -62,7 +62,7 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           limit: 50, now: observedAt, workProfile
         });
         await repository.saveResearchRecord({
-          id: markerId + '-candidate',
+          id: markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate',
           kind: 'discussion-candidate',
           lane: 'moltbook',
           subjectId: 'local-proof-post',
@@ -151,7 +151,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           candidates: savedCandidates,
         });
         if (candidateUnit?.kind !== 'discussion-candidate' ||
-            candidateUnit.recordId !== markerId + '-candidate') {
+            candidateUnit.recordId !== markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate') {
           throw new Error('Local Workflow selector did not choose the saved candidate after discovery.');
         }
         const initialEnvelope = createHeartbeatWorkflowEnvelope({
