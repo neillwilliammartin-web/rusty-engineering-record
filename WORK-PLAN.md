@@ -1,4 +1,8 @@
-# Work Plan
+> **Status correction — 21 December 2026:** this is the original 9 December planning document and is retained for history. Its old blockers ("source not supplied", KV inventory unknown, no tests), proposed 48-heartbeat integrated replay, Safe Test Worker assumptions and early migration sequence are superseded. **Do not execute those old steps or use this file as deployment approval.** Current production is v327; the current work queue is issues #903, #677, #679, #481 and #901. Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) and follow [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md). The isolated Cloudflare runtime is disabled and heartbeat/challenge replay is prohibited.
+
+---
+
+# Historical Work Plan — superseded
 
 This plan is ordered and deliberately cautious. No production changes occur without explicit owner approval.
 
