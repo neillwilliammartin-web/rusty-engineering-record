@@ -5,7 +5,7 @@ Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-004
 - Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
 - Source PR #943 / commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
 - No open PRs; five open engineering issues: #903, #677, #679, #481 and #901.
-- Branch housekeeping: at least 600 retained branches appeared in the first six search pages; no branches were deleted. A full per-branch retention audit remains outstanding; see `BRANCH-AND-PR-STATUS.md`.
+- Branch housekeeping: at least 700 retained branches appeared in the first seven search pages; no branches were deleted. A full per-branch retention audit remains outstanding; see `BRANCH-AND-PR-STATUS.md`.
 - Next natural heartbeat 00:45 UTC; next independent CPU watchdog 01:00 UTC. Do not report either before it runs. No post-v327 CPU improvement is yet proven.
 - Keep all £0, Gemma, live-resource, public-readback, duplicate-prevention and no-replay safeguards in force. No isolated Cloudflare test Worker is deployed.
 
