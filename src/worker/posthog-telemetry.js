@@ -169,6 +169,10 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const sharedBudget = lastKnown(steps, step => step?.sharedCommentReplyBudget ?? null);
   const socialPulse = lastKnown(steps, socialPulseOf);
   const scheduledPost = lastKnown(steps, step => step?.scheduledPost ?? null);
+  const stepDurationValues = steps.map(step => safeCount(step?.durationMs)).filter(value => value !== null);
+  const stepDurationTotal = stepDurationValues.length
+    ? stepDurationValues.reduce((total, value) => total + value, 0) : null;
+  const stepDurationMax = stepDurationValues.length ? Math.max(...stepDurationValues) : null;
   const qaFailures = scheduledPost?.qaFailures && typeof scheduledPost.qaFailures === 'object'
     ? Object.values(scheduledPost.qaFailures).reduce((total, value) => total + (safeCount(value) ?? 0), 0)
     : null;
@@ -189,6 +193,13 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       step_count: safeCount(result?.stepBatch?.stepCount) ??
         (Array.isArray(result?.steps) ? result.steps.length : null),
       public_writes: safeCount(result?.stepBatch?.publicWrites ?? result?.publicWrites),
+      runtime_init_wall_ms: safeCount(result?.stepBatch?.runtimeInitDurationMs),
+      step_batch_wall_ms: safeCount(result?.stepBatch?.stepBatchDurationMs),
+      total_handler_wall_ms: safeCount(result?.stepBatch?.durationMs),
+      step_wall_ms_total: safeCount(result?.stepBatch?.stepDurationMsTotal) ?? stepDurationTotal,
+      step_wall_ms_max: safeCount(result?.stepBatch?.stepDurationMsMax) ?? stepDurationMax,
+      profile_a_wall_ms: safeCount(profileStep(steps, 'a')?.durationMs),
+      profile_b_wall_ms: safeCount(profileStep(steps, 'b')?.durationMs),
       ordinary_comments_sent: sumField(steps, step => step?.ordinaryCommentsSent),
       profile_a_attempted: profileA,
       profile_b_attempted: profileB,
