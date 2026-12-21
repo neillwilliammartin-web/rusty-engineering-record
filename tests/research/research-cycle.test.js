@@ -165,6 +165,84 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
   assert.equal(result.conversationsChecked, 1);
 });
 
+test('conversation research work units process one durable record and skip unrelated research phases', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-21T20:00:00.000Z';
+  for (const [recordId, threadId] of [
+    ['conversation:selected', 'selected-thread'],
+    ['conversation:other', 'other-thread']
+  ]) {
+    await repository.saveResearchRecord({
+      id: recordId, kind: 'joined-conversation', lane: 'moltbook',
+      subjectId: threadId, threadId,
+      joinedAt: '2026-12-21T18:00:00.000Z',
+      createdAt: '2026-12-21T18:00:00.000Z',
+      lastCheckedAt: '2026-12-21T18:00:00.000Z',
+      lastCommentCount: 0, lastCommentIds: [],
+      status: 'active', nextCheckAt: '2026-12-21T19:00:00.000Z'
+    });
+  }
+  const threadReads = [];
+  let discoveryReads = 0;
+  let feedReads = 0;
+  let agentReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: {
+      interests: ['AI'],
+      feeds: [{ id: 'must-not-run', lane: 'owner_factory', url: 'https://example.invalid/feed' }]
+    },
+    sources: {
+      async getDiscussionThread(id) {
+        threadReads.push(id);
+        return { available: true, post: { id }, comments: [] };
+      },
+      async listDiscussions() { discoveryReads += 1; throw new Error('discovery must be a separate work unit'); },
+      async readFeed() { feedReads += 1; throw new Error('feed scanning must be a separate work unit'); },
+      async listAgents() { agentReads += 1; throw new Error('agent discovery must be a separate work unit'); }
+    },
+    repository,
+    workUnit: { kind: 'conversation', recordId: 'conversation:selected' }
+  });
+
+  assert.deepEqual(threadReads, ['selected-thread']);
+  assert.equal(result.conversationsChecked, 1);
+  assert.deepEqual(result.workUnit, {
+    kind: 'conversation', recordId: 'conversation:selected', completed: true
+  });
+  assert.equal(discoveryReads, 0);
+  assert.equal(feedReads, 0);
+  assert.equal(agentReads, 0);
+  const selected = (await repository.listResearchRecords({ kind: 'joined-conversation' }))
+    .find(record => record.id === 'conversation:selected');
+  const untouched = (await repository.listResearchRecords({ kind: 'joined-conversation' }))
+    .find(record => record.id === 'conversation:other');
+  assert.equal(selected.lastCheckedAt, now);
+  assert.equal(untouched.lastCheckedAt, '2026-12-21T18:00:00.000Z');
+});
+
+test('missing conversation work units remain incomplete and do not fall through to discovery', async t => {
+  const { repository } = await temporaryRepository(t);
+  let sourceReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:00:00.000Z',
+    workProfile: 'b',
+    settings: { interests: [] },
+    sources: {
+      async getDiscussionThread() { sourceReads += 1; throw new Error('no conversation should be read'); },
+      async listDiscussions() { sourceReads += 1; throw new Error('discovery must not run'); }
+    },
+    repository,
+    workUnit: { kind: 'conversation', recordId: 'conversation:missing' }
+  });
+  assert.equal(sourceReads, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'conversation', recordId: 'conversation:missing', completed: false
+  });
+  assert.ok(result.warnings.includes('research-work-unit-not-found:conversation:missing'));
+});
+
 test('Profile A reads a promising thread and one due RSS feed before optional agent/follow work', async t => {
   const { repository: researchStore } = await temporaryRepository(t);
   const repository = { ...researchStore, async saveJob() { return true; } };
