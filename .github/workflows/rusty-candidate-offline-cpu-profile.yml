@@ -10,6 +10,7 @@ on:
       - 'tests/research/**'
       - 'src/domain/time.js'
       - 'tests/unit/time.test.js'
+      - 'scripts/benchmark-london-time.mjs'
       - 'src/content/**'
       - 'tests/content/**'
       - 'src/platform/moltbook-notification-sync.js'
@@ -124,7 +125,11 @@ jobs:
           else
             echo "writing=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$changed_files" | grep -Eq '^(src/domain/time\.js|tests/unit/time\.test\.js|scripts/benchmark-london-time\.mjs)$'; then
+          echo "Changed files for benchmark scope:" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$changed_files" | tee -a "$GITHUB_STEP_SUMMARY"
+          if printf '%s\n' "$changed_files" | grep -Fxq 'src/domain/time.js' ||
+             printf '%s\n' "$changed_files" | grep -Fxq 'tests/unit/time.test.js' ||
+             printf '%s\n' "$changed_files" | grep -Fxq 'scripts/benchmark-london-time.mjs'; then
             echo "london_time=true" >> "$GITHUB_OUTPUT"
           else
             echo "london_time=false" >> "$GITHUB_OUTPUT"
