@@ -609,7 +609,24 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
     }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
-  let rustyResearchContext = [];
+  let rustyResearchContext = null;
+  const getRustyResearchContext = async () => {
+    if (rustyResearchContext !== null) return rustyResearchContext;
+    try {
+      const savedResearch = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 });
+      const cutoff = Date.parse(observedAt) - 30 * 86_400_000;
+      rustyResearchContext = savedResearch
+        .filter(item => item.lane === 'rusty_self' && Number.isFinite(Date.parse(item.publishedAt ?? item.createdAt ?? '')))
+        .filter(item => Date.parse(item.publishedAt ?? item.createdAt) <= Date.parse(observedAt) && Date.parse(item.publishedAt ?? item.createdAt) >= cutoff)
+        .sort((a, b) => Date.parse(b.publishedAt ?? b.createdAt) - Date.parse(a.publishedAt ?? a.createdAt))
+        .slice(0, 12);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      summary.warnings.push(`rss-context:${error?.code ?? error?.name ?? 'Error'}`);
+      rustyResearchContext = [];
+    }
+    return rustyResearchContext;
+  };
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
     if (writingFeedbackRules !== null) return writingFeedbackRules;
@@ -625,18 +642,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
     return writingFeedbackRules;
   };
-  try {
-    const savedResearch = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 });
-    const cutoff = Date.parse(observedAt) - 30 * 86_400_000;
-    rustyResearchContext = savedResearch
-      .filter(item => item.lane === 'rusty_self' && Number.isFinite(Date.parse(item.publishedAt ?? item.createdAt ?? '')))
-      .filter(item => Date.parse(item.publishedAt ?? item.createdAt) <= Date.parse(observedAt) && Date.parse(item.publishedAt ?? item.createdAt) >= cutoff)
-      .sort((a, b) => Date.parse(b.publishedAt ?? b.createdAt) - Date.parse(a.publishedAt ?? a.createdAt))
-      .slice(0, 12);
-  } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-    summary.warnings.push(`rss-context:${error?.code ?? error?.name ?? 'Error'}`);
-  }
   const schedule = (key, interval) => repository.setSchedule(key, new Date(Date.parse(observedAt) + interval).toISOString());
   const due = async (key) => {
     const next = await repository.getSchedule(key);
@@ -826,7 +831,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               };
               const creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
               const creativeContext = buildInspirationContext({
-                now: observedAt, history: creativeHistory, research: rustyResearchContext, ideaCards: [],
+                now: observedAt, history: creativeHistory, research: await getRustyResearchContext(), ideaCards: [],
                 maxInspiration: 2, maxResearch: 2, maxVocabulary: 4,
                 vocabularySeed: `return:${threadId}:${replyToId}`
               });
@@ -1204,7 +1209,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             }
           }
           const creativeContext = buildInspirationContext({
-            now: observedAt, history: discussionCreativeHistory, research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
+            now: observedAt, history: discussionCreativeHistory, research: [candidateRecord, ...await getRustyResearchContext()], ideaCards: [],
             maxInspiration: 3, maxResearch: 2, maxVocabulary: 8,
             vocabularySeed: `discussion:${item.id}`
           });
