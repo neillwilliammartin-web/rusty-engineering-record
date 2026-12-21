@@ -401,8 +401,20 @@ export async function runObservabilitySocialPulseWatchdog({
   const normalized = normalizeObservabilitySocialPulseRows(rows);
   const priorHeartbeats = Array.isArray(priorState?.heartbeats) ? priorState.heartbeats : [];
   const merged = mergeHeartbeats(priorHeartbeats, normalized.heartbeats, nowMs);
-  const heartbeatSummary = normalized.heartbeatSummaries.find(item =>
-    item.heartbeatId === safeId && item.scheduledTime === scheduled.toISOString()) ?? null;
+  const matchingHeartbeatSummaries = normalized.heartbeatSummaries.filter(item =>
+    item.heartbeatId === safeId && item.scheduledTime === scheduled.toISOString());
+  const completeSum = values => values.length > 0 && values.every(Number.isSafeInteger)
+    ? values.reduce((total, value) => total + value, 0) : null;
+  const lastHeartbeatSummary = matchingHeartbeatSummaries.at(-1) ?? null;
+  const heartbeatSummary = lastHeartbeatSummary ? {
+    ...lastHeartbeatSummary,
+    eventIds: matchingHeartbeatSummaries.map(item => item.eventId).filter(Boolean),
+    observedAt: lastHeartbeatSummary.observedAt,
+    stepCount: completeSum(matchingHeartbeatSummaries.map(item => item.stepCount)),
+    publicWrites: completeSum(matchingHeartbeatSummaries.map(item => item.publicWrites)),
+    truncated: matchingHeartbeatSummaries.some(item => item.truncated),
+    stepSummaries: matchingHeartbeatSummaries.flatMap(item => item.stepSummaries)
+  } : null;
   const normalizationIncomplete = normalized.stats.normalizationIncomplete ||
     normalized.stats.normalisedSummaryRows === 0 || heartbeatSummary === null;
   let historyGapSince = parseIso(priorState?.historyGapSince);
