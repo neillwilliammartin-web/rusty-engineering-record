@@ -331,7 +331,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       const profileB = workProfile === 'b';
       const readDiscoveryPosts = async options => readPublicPostsWithFallback(client, options, {
         fallbackClient,
-        primaryMethod: 'getPosts'
+        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
       });
       const baseFeedResults = await Promise.allSettled([
         readDiscoveryPosts({ sort: 'new', limit }),
