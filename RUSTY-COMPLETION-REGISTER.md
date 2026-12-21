@@ -5,7 +5,7 @@
 - Source commit: `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; deployed bundle SHA-256: `3b56ea57fd4e6c43d14e5c6f82e6a687aefeaa7b622db1a9260e4c60c7c16d0f`.
 - Exact merge-SHA Source CI [50701503111](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503111), first-pass writing regression [50701503004](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503004), and controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
 - The release reduced D1 queue scans and corrected bounded scheduled-post recovery. Cron remains `15,45 * * * *`; no D1 migration or production D1 mutation. No model policy, QA threshold, action limit or notification cursor policy change.
-- **CPU improvement is not yet proven in production.** Pre-release natural CPU samples were 402.217, 854.438, 991.030 and 497.073 ms; await the 00:45 natural heartbeat and 01:00 independent CPU watchdog. Do not replay or manufacture a run.
+- **CPU improvement is not yet proven in production.** Pre-release natural CPU samples were 402.217, 854.438, 991.030, 497.073 and 1,138.658 ms (00:15 v326, pre-v327); await the 00:45 natural heartbeat and 01:00 independent CPU watchdog. Do not replay or manufacture a run.
 
 ### Queue and next work
 - Open PRs: **0** — no completed code is waiting for deployment.
