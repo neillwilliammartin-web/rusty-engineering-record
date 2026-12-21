@@ -940,14 +940,63 @@ export async function processNotificationCommentWorkUnit({
   const read = await readNotificationPostWorkUnit({
     readClient, postId, cursor: effectiveCursor, limit: effectiveLimit
   });
-  if (read.status !== 'available') return Object.freeze({
+  if (read.status === 'deferred') return Object.freeze({
     status: read.status,
     reason: read.reason,
     read,
     processed: null,
     checkpoint: savedState ?? null
   });
-  if (!Array.isArray(read.page?.items)) {
+  let readFailed = read.status === 'failed';
+  let page = read.page;
+  if (readFailed) {
+    const savedComments = Array.isArray(pendingNotifications)
+      ? pendingNotifications.filter(saved =>
+          typeof saved?.commentId === 'string' && saved.commentId.trim() &&
+          typeof saved.authorName === 'string' && saved.authorName.trim() &&
+          typeof saved.content === 'string' && saved.content.trim() &&
+          iso(saved.receivedAt))
+      : [];
+    if (savedComments.length) {
+      // Preserve the legacy safe fallback: process only comments already
+      // captured from public notifications, while retaining a durable retry
+      // marker for the full thread read. A budget-deferred read never enters
+      // this branch and is never bypassed.
+      page = {
+        items: savedComments.map(saved => ({
+          id: saved.commentId,
+          content: saved.content,
+          author: { name: saved.authorName },
+          created_at: saved.receivedAt,
+          parent_id: saved.parentCommentId ?? null
+        })),
+        nextCursor: null,
+        hasMore: false
+      };
+    } else {
+      const retryCheckpoint = {
+        cursor: effectiveCursor ?? null,
+        limit: effectiveLimit,
+        processedCommentIds: [...alreadyProcessed].slice(-500),
+        pendingCommentIds: [],
+        nextCursor: null,
+        hasMoreSelected: false,
+        hasMorePages: false,
+        retry: true,
+        readFailed: true
+      };
+      const saved = await repository.setNotificationCommentPageState(postId, retryCheckpoint);
+      if (saved === false) throw new Error('notification-comment-retry-marker-not-confirmed');
+      return Object.freeze({
+        status: 'retry-marked',
+        reason: read.reason ?? 'comment-page-read-failed',
+        read,
+        processed: null,
+        checkpoint: saved === true || saved === undefined ? retryCheckpoint : saved
+      });
+    }
+  }
+  if (!page || !Array.isArray(page.items)) {
     return Object.freeze({
       status: 'failed',
       reason: 'invalid-comment-page',
@@ -957,7 +1006,7 @@ export async function processNotificationCommentWorkUnit({
     });
   }
   const selection = selectNotificationPostCommentWorkUnit({
-    comments: read.page.items,
+    comments: page.items,
     postNotifiedCommentIds,
     processedCommentIds: alreadyProcessed,
     homeReportedCount,
@@ -974,10 +1023,11 @@ export async function processNotificationCommentWorkUnit({
       limit: effectiveLimit,
       processedCommentIds: [...alreadyProcessed].slice(-500),
       pendingCommentIds: [],
-      nextCursor: read.page.nextCursor,
+      nextCursor: page.nextCursor,
       hasMoreSelected,
-      hasMorePages: read.page.hasMore,
-      retry: hasMoreSelected || read.page.hasMore
+      hasMorePages: page.hasMore,
+      retry: hasMoreSelected || page.hasMore || readFailed,
+      readFailed
     };
     const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
     if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
@@ -988,8 +1038,8 @@ export async function processNotificationCommentWorkUnit({
       processed: null,
       selection,
       checkpoint: saved === true || saved === undefined ? checkpoint : saved,
-      nextCursor: read.page.nextCursor,
-      hasMorePages: read.page.hasMore
+      nextCursor: page.nextCursor,
+      hasMorePages: page.hasMore
     });
   }
   const parentCommentId = selected.comment?.parent_id ?? selected.comment?.parentId ?? null;
@@ -1008,7 +1058,7 @@ export async function processNotificationCommentWorkUnit({
     eventType: selected.eventType ?? eventType
   });
   const nextProcessed = [...new Set([...alreadyProcessed, selected.id])].slice(-500);
-  const hasMore = selection.hasMore || read.page.hasMore ||
+  const hasMore = selection.hasMore || page.hasMore ||
     homeReportedCount > nextProcessed.length;
   const hasMoreSelected = selection.hasMore || homeReportedCount > nextProcessed.length;
   const checkpoint = {
@@ -1016,10 +1066,11 @@ export async function processNotificationCommentWorkUnit({
     limit: effectiveLimit,
     processedCommentIds: nextProcessed,
     pendingCommentIds: [selected.id],
-    nextCursor: read.page.nextCursor,
+    nextCursor: page.nextCursor,
     hasMoreSelected,
-    hasMorePages: read.page.hasMore,
-    retry: hasMore
+    hasMorePages: page.hasMore,
+    retry: hasMore || readFailed,
+    readFailed
   };
   const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
   if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
@@ -1030,8 +1081,8 @@ export async function processNotificationCommentWorkUnit({
     processed: persisted,
     selection,
     checkpoint: saved === true || saved === undefined ? checkpoint : saved,
-    nextCursor: read.page.nextCursor,
-    hasMorePages: hasMore,
+    nextCursor: page.nextCursor,
+    hasMorePages: page.hasMore,
     pageCursorAdvanced: false
   });
 }
@@ -1068,6 +1119,7 @@ export async function commitNotificationPostCommentPageWorkUnit({
       pending.some(id => typeof id !== 'string' || !id.trim()) ||
       typeof state.hasMoreSelected !== 'boolean' ||
       typeof state.hasMorePages !== 'boolean' ||
+      (state.readFailed !== undefined && typeof state.readFailed !== 'boolean') ||
       !Number.isInteger(state.limit) || state.limit < 1 || state.limit > 200) {
     throw new TypeError('saved notification comment cursor checkpoint is invalid');
   }
@@ -1086,7 +1138,12 @@ export async function commitNotificationPostCommentPageWorkUnit({
       cursor: state.cursor ?? null
     });
   }
-  const nextCursor = state.hasMorePages ? state.nextCursor : null;
+  const readFailed = state.readFailed === true;
+  // A failed full-thread read keeps its original cursor for the next natural
+  // heartbeat. It is a retry marker, not another page to consume in this run.
+  const nextCursor = readFailed
+    ? (state.cursor ?? null)
+    : state.hasMorePages ? state.nextCursor : null;
   const checkpoint = {
     cursor: nextCursor,
     limit: state.limit,
@@ -1095,7 +1152,8 @@ export async function commitNotificationPostCommentPageWorkUnit({
     nextCursor: null,
     hasMoreSelected: false,
     hasMorePages: false,
-    retry: Boolean(nextCursor)
+    retry: readFailed || Boolean(nextCursor),
+    readFailed
   };
   const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
   if (saved === false) throw new Error('notification-comment-cursor-commit-not-confirmed');
@@ -1103,7 +1161,7 @@ export async function commitNotificationPostCommentPageWorkUnit({
     status: 'committed',
     committed: true,
     cursor: nextCursor,
-    hasMorePages: Boolean(nextCursor),
+    hasMorePages: !readFailed && Boolean(nextCursor),
     checkpoint: saved === true || saved === undefined ? checkpoint : saved
   });
 }
