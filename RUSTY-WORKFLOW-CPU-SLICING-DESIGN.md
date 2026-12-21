@@ -1,3 +1,18 @@
+## 2026-12-21 — durable per-source discovery Workflow integration
+
+- Exact tested code-bearing SHA: `daf2982894721802f1d18704ae0c6750a9854271`; PR #963 remains open/draft/unmerged.
+- The deterministic source planner and one-source reader are now wired into the candidate Workflow coordinator. Each planned feed, search or community read is a separate `discussion-source` step, followed by a separate discovery aggregation/finalisation step.
+- Existing `rusty_research_records` storage is reused. Per-heartbeat source results and the Profile B search-reserve decision are durable D1 records; no new table or migration. Large post arrays stay in D1, not the Workflow envelope.
+- Each source unit uses the protected discovery request client. The live budget snapshot is passed into the research cycle and stored with the result. Replaying a completed checkpoint returns its saved snapshot; a reserved-but-unfinished checkpoint is treated as uncertain and charged conservatively against discovery and optional fallback lanes. A zero remaining discovery budget prevents both primary and fallback transport.
+- Finalisation atomically writes its completion marker and next schedule in one D1 batch, then removes temporary source/plan checkpoints. If cleanup fails, replay finds the marker and retries cleanup without another source read.
+- Profile A and Profile B source sequences and caps are preserved. The separate Profile B four-request supplementary-search preflight decision is persisted once per heartbeat.
+- The local two-process Workflow proof is intentionally bounded to one source before and one after restart because the isolated Wrangler config caps a Workflow at four durable steps. Full seven-source sequencing and finalisation are covered by offline unit/coordinator tests. This remains local evidence, not remote Cloudflare Workflow proof.
+- Exact-head gates all passed: Source CI [50924176153], fast feedback [50924176155], offline verification [50924176330], first-pass writing [50924176288], offline CPU profile [50924176171].
+- Production remains inactive: no production Workflow binding/resource, Cron change, D1/KV operation, migration, deployment or live Moltbook/AI/public action. Offline profiling does not establish Cloudflare CPU compliance.
+- Next: obtain separate offline CPU profiles for one source-read unit and aggregate/finalisation, then split any remaining research units that cannot fit the target.
+
+---
+
 ## 2026-12-21 — deterministic one-source discussion discovery primitives
 
 - Exact tested source SHA: `11ebe070ecdaf4966b029dd7bf934de017a08a2c`, PR #963 open/draft.
