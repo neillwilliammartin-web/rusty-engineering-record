@@ -802,7 +802,10 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
     getBudgetSnapshot() {
       return { name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed };
     },
-    async getPosts(options) {
+    async getPosts() {
+      throw new Error('Profile B must use the public discovery endpoint.');
+    },
+    async getPublicPosts(options) {
       discoveryUsed += 1;
       if (options.submolt) {
         communityCalls.push(options.submolt);
