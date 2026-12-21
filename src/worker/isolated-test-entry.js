@@ -385,16 +385,19 @@ export default {
         return Response.json({ ok: false, error: 'Invalid local Workflow status parameters' }, { status: 400 });
       }
       try {
-        const [instance, phaseOne, phaseTwo] = await Promise.all([
+        const [instance, phaseOne, phaseTwo, phaseTwoError] = await Promise.all([
           env.WORKFLOW_TEST.get(instanceId),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-one').first(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
-            .bind(markerId + ':phase-two').first()
+            .bind(markerId + ':phase-two').first(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
+            .bind(markerId + ':phase-two-error').first()
         ]);
         const status = await instance.status();
         const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
         const phaseTwoPayload = phaseTwo?.payload_json ? JSON.parse(phaseTwo.payload_json) : null;
+        const phaseTwoErrorPayload = phaseTwoError?.payload_json ? JSON.parse(phaseTwoError.payload_json) : null;
         return Response.json({
           ok: true,
           workflowStatus: status?.status ?? 'unknown',
@@ -402,6 +405,7 @@ export default {
           phaseTwoMarkerCount: phaseTwoPayload?.continuationEnvelope ? 1 : 0,
           phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
           phaseTwoEnvelope: phaseTwoPayload?.continuationEnvelope ?? null,
+          phaseTwoError: phaseTwoErrorPayload ?? null,
           phaseOneStubbedReadRequests: phaseOnePayload?.stubbedReadRequests ?? 0,
           phaseTwoStubbedReadRequests: phaseTwoPayload?.stubbedReadRequests ?? 0,
           phaseOnePublicWritesEnabled: phaseOnePayload?.publicWritesEnabled ?? null,
