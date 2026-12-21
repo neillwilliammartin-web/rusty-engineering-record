@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -3844,6 +3844,66 @@ test('failed notification persistence leaves the saved per-post cursor and proce
   assert.equal(await repository.getNotificationScanCursor(), null);
   assert.equal(await repository.getNotificationPageCursor(), null);
   assert.equal(repository.notifications.size, 0);
+});
+
+test('comment-page cursor commit waits for all comments and advances only after the last durable marker', async () => {
+  const repository = makeRepository();
+  const comments = [
+    { id: 'commit-page-comment-1', content: 'First item', author: { name: 'Ada' }, created_at: '2026-12-21T21:30:00.000Z' },
+    { id: 'commit-page-comment-2', content: 'Second item', author: { name: 'Bea' }, created_at: '2026-12-21T21:31:00.000Z' }
+  ];
+  const readClient = {
+    async getPostComments() {
+      return { comments, pagination: { has_more: true, next_cursor: 'commit-page-next' } };
+    }
+  };
+  const input = {
+    readClient, repository, postId: 'post-cursor-commit',
+    cursor: 'commit-page-current', limit: 20,
+    agentName: 'rustybollocks', homeReportedCount: 2
+  };
+  const first = await processNotificationCommentWorkUnit(input);
+  assert.equal(first.status, 'processed');
+  assert.equal(first.checkpoint.hasMoreSelected, true);
+  const blocked = await commitNotificationPostCommentPageWorkUnit({
+    repository, postId: 'post-cursor-commit', expectedCursor: 'commit-page-current'
+  });
+  assert.equal(blocked.status, 'pending-comments');
+  assert.equal(blocked.committed, false);
+  assert.equal((await repository.getNotificationCommentPageState('post-cursor-commit')).cursor, 'commit-page-current');
+
+  const second = await processNotificationCommentWorkUnit({
+    readClient, repository, postId: 'post-cursor-commit',
+    agentName: 'rustybollocks', homeReportedCount: 2
+  });
+  assert.equal(second.status, 'processed');
+  assert.equal(second.checkpoint.hasMoreSelected, false);
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository, postId: 'post-cursor-commit', expectedCursor: 'commit-page-current'
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.cursor, 'commit-page-next');
+  const saved = await repository.getNotificationCommentPageState('post-cursor-commit');
+  assert.equal(saved.cursor, 'commit-page-next');
+  assert.deepEqual(saved.processedCommentIds, ['commit-page-comment-1', 'commit-page-comment-2']);
+  assert.deepEqual(saved.pendingCommentIds, []);
+  assert.equal(saved.retry, true);
+});
+
+test('comment-page cursor commit refuses a stale expected cursor without changing saved state', async () => {
+  const repository = makeRepository();
+  const state = {
+    cursor: 'current-page', limit: 20, processedCommentIds: ['done'],
+    pendingCommentIds: ['done'], nextCursor: 'next-page',
+    hasMoreSelected: false, hasMorePages: true, retry: true
+  };
+  await repository.setNotificationCommentPageState('post-stale-commit', state);
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository, postId: 'post-stale-commit', expectedCursor: 'older-page'
+  });
+  assert.equal(result.status, 'stale-checkpoint');
+  assert.equal(result.committed, false);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-stale-commit'), state);
 });
 
 test('comment notification replay recovers after the durable completion marker fails', async () => {
