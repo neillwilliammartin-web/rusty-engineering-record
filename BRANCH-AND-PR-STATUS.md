@@ -53,7 +53,7 @@ The 1,005 branch refs have 971 unique head commits. The following 20 groups (54 
 | `fa02cd067482c041890d50cde9d8b49352fcc551` | `rusty-readback-evidence-telemetry-current-20261217`; `rusty-readback-evidence-telemetry-v2-20261217` |
 | `fd534c245428f3dc2a2116d5092067198e1aa871` | `rusty-verification-speed-unit-20261212`; `rusty-verification-speed-unit-ci-20261212` |
 
-**Recommended review order:** first inspect the 15-way `aec42a...` group and the three-way `cd94d...` group; then the smaller pairs. For each branch, record any PR number/state, unique commits relative to both `main` and the production release branch, tags/artifacts that reference it, and whether it is a rollback or evidence source. Only then mark a branch safe to delete. The branch metadata currently reports `protected:false`; repository ruleset protection remains unverified.
+**Recommended review order:** first inspect the 15-way `aec42a...` group and the three-way `cd94d...` group; then the smaller pairs. For each branch, record any PR number/state, unique commits relative to both `main` and the production release branch, tags/artifacts that reference it, and whether it is a rollback or evidence source. Only then mark a branch safe to delete. The branch metadata reports `protected:false` on every ref; the rulesets endpoint returned an empty list, while classic branch-protection detail returned HTTP 403. Treat key branches as unprotected pending owner-level confirmation.
 
 ---
 
