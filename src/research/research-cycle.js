@@ -1153,7 +1153,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     // Once the free AI allowance is exhausted, preserve unseen human replies
     // and stop lower-priority new-thread discovery until the UTC reset.
     summary.warnings.push('discussion-discovery-deferred-ai-neuron-quota');
-  } else if (discussionsDue && !candidateWorkUnit && workProfile === 'b' &&
+  } else if (discussionsDue && workUnit === null && !candidateWorkUnit && workProfile === 'b' &&
       Number.isFinite(discussionBudget?.remaining) && discussionBudget.remaining < 7) {
     summary.warnings.push('discussion-discovery-deferred-to-preserve-seven-source-scan');
   } else if (discussionsDue) {
@@ -1192,6 +1192,31 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             ageHours: evidence.ageHours ?? null
           }];
         }
+      } else if (discussionDiscoveryWorkUnit) {
+        const sourcePlan = planDiscussionDiscoverySources({
+          now: observedAt, workProfile, hasSearch: true
+        });
+        const sourceResults = [];
+        for (const source of sourcePlan) {
+          const checkpointId = 'discussion-source:' + workUnit.recordId.slice('discussion-discovery:'.length) + ':' + source.sourceId;
+          const checkpoint = typeof repository.getResearchRecord === 'function'
+            ? await repository.getResearchRecord(checkpointId)
+            : (await repository.listResearchRecords({ kind: 'discussion-discovery-source', limit: 2000 }))
+              .find(item => item.id === checkpointId);
+          if (!checkpoint || checkpoint.heartbeatId !== workUnit.recordId.slice('discussion-discovery:'.length) ||
+              checkpoint.sourceId !== source.sourceId || !Array.isArray(checkpoint.posts)) {
+            throw new Error('discussion discovery cannot finalise before every source checkpoint is durable: ' + source.sourceId);
+          }
+          sourceResults.push(checkpoint);
+        }
+        if (typeof sources.combineDiscussionDiscoverySourceResults !== 'function') {
+          throw new TypeError('research sources cannot combine durable discussion source results');
+        }
+        discussions = sources.combineDiscussionDiscoverySourceResults({
+          sourceResults,
+          limit: settings.discussionScanLimit ?? 50,
+          now: observedAt
+        });
       } else {
         discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt, workProfile });
       }
