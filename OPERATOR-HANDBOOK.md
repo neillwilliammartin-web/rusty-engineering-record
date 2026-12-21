@@ -1,4 +1,4 @@
-## Current operator checkpoint — 21 December 2026, 00:46 UTC
+## Current operator checkpoint — 21 December 2026, 00:48 UTC
 
 **Single source of current truth:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). The timestamp in that filename is the checkpoint's creation time; its documentation was reconciled after that. Historical snapshots below are audit records only.
 
