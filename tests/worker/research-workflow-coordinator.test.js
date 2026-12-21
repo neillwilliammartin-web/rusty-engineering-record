@@ -501,22 +501,33 @@ test('an envelope with no remaining research work completes without invoking the
 });
 
 
-test('durable Workflow loop replays a checkpoint without rerunning discovery and restores budgets after restart', async () => {
+test('durable Workflow loop replays one source checkpoint without repeating its read and restores budgets after restart', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
   const candidate = {
     id: 'discussion-candidate:loop-resume',
     kind: 'discussion-candidate',
     status: 'discovered',
     score: 9
   };
+  const sourceRecords = new Map();
   let candidates = [];
+  let schedule = null;
   let runtimeCreations = 0;
+  let sourceRuns = 0;
   let discoveryRuns = 0;
   let candidateRuns = 0;
   let publicWriteCalls = 0;
   const repository = {
     async listDueJoinedConversations() { return []; },
     async listResearchRecords() { return candidates; },
-    async getSchedule() { return null; }
+    async getSchedule() { return schedule; },
+    async setSchedule(_name, value) { schedule = value; },
+    async getResearchRecord(id) { return sourceRecords.get(id) ?? null; },
+    async saveResearchRecord(record) {
+      sourceRecords.set(record.id, record);
+      return record;
+    }
   };
   const stepResults = new Map();
   const stepNames = [];
@@ -535,7 +546,7 @@ test('durable Workflow loop replays a checkpoint without rerunning discovery and
     runtimeCreations += 1;
     let currentSnapshot = options.subrequestBudgetSnapshot;
     if (runtimeCreations === 2) {
-      assert.equal(currentSnapshot.lanes['research-discovery'].used, 7);
+      assert.equal(currentSnapshot.lanes['research-discovery'].used, 1);
       assert.equal(currentSnapshot.lanes['research-thread-reads'].used, 0);
     }
     return {
@@ -544,13 +555,34 @@ test('durable Workflow loop replays a checkpoint without rerunning discovery and
       ports: {
         research: {
           async runCycle({ workUnit }) {
-            if (workUnit.kind === 'discussion-discovery') {
-              discoveryRuns += 1;
-              candidates = [candidate];
+            if (workUnit.kind === 'discussion-source') {
+              sourceRuns += 1;
+              const sourceId = workUnit.recordId.slice(heartbeatId.length + 1);
+              const source = sourcePlan.find(item => item.sourceId === sourceId);
+              assert.ok(source, 'Workflow resumes the exact planned source descriptor');
+              const used = currentSnapshot.lanes['research-discovery'].used + 1;
               currentSnapshot = snapshot({
                 scopeId: 'heartbeat-scope',
-                used: { 'research-discovery': 7 }
+                used: { 'research-discovery': used }
               });
+              const record = {
+                id: 'discussion-source:' + heartbeatId + ':' + sourceId,
+                kind: 'discussion-discovery-source',
+                heartbeatId,
+                sourceId,
+                type: source.type,
+                broadDiscovery: source.broadDiscovery === true,
+                status: 'available',
+                posts: [],
+                diagnostic: { source: sourceId, status: 'available', itemCount: 0 },
+                subrequestBudgetSnapshot: currentSnapshot
+              };
+              sourceRecords.set(record.id, record);
+            } else if (workUnit.kind === 'discussion-discovery') {
+              discoveryRuns += 1;
+              assert.equal(sourceRecords.size, 7, 'all seven Profile B source checkpoints exist before aggregation');
+              candidates = [candidate];
+              schedule = '2026-12-21T21:00:00.000Z';
             } else if (workUnit.kind === 'discussion-candidate') {
               candidateRuns += 1;
               currentSnapshot = snapshot({
@@ -586,8 +618,11 @@ test('durable Workflow loop replays a checkpoint without rerunning discovery and
   assert.equal(first.status, 'step-limit');
   assert.equal(first.executedSteps, 1);
   assert.equal(first.envelope.stepCount, 1);
-  assert.equal(first.envelope.workUnit.kind, 'discussion-candidate');
-  assert.equal(first.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.deepEqual(first.envelope.workUnit, {
+    kind: 'discussion-source',
+    recordId: heartbeatId + ':posts:hot'
+  });
+  assert.equal(first.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
 
   const replay = await runResearchWorkflowLoop({
     step,
@@ -595,14 +630,14 @@ test('durable Workflow loop replays a checkpoint without rerunning discovery and
     env: {},
     now,
     runtimeFactory() {
-      throw new Error('a persisted Workflow step must replay without recreating the runtime');
+      throw new Error('a persisted source step must replay without recreating the runtime');
     },
     maxSteps: 1
   });
   assert.equal(replay.status, 'step-limit');
   assert.deepEqual(replay.envelope, first.envelope);
   assert.equal(runtimeCreations, 1);
-  assert.equal(discoveryRuns, 1);
+  assert.equal(sourceRuns, 1);
 
   const resumed = await runResearchWorkflowLoop({
     step,
@@ -610,25 +645,27 @@ test('durable Workflow loop replays a checkpoint without rerunning discovery and
     env: {},
     now,
     runtimeFactory,
-    maxSteps: 1
+    maxSteps: 8
   });
   assert.equal(resumed.status, 'complete');
-  assert.equal(resumed.executedSteps, 1);
+  assert.equal(resumed.executedSteps, 8);
   assert.equal(resumed.envelope.phase, 'complete');
-  assert.equal(resumed.envelope.stepCount, 2);
+  assert.equal(resumed.envelope.stepCount, 9);
   assert.equal(resumed.envelope.workUnit, null);
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
   assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
-    'discussion-discovery:discussion-discovery:rusty-online-20261221204500000',
+    ...sourcePlan.map(source => 'discussion-source:' + heartbeatId + ':' + source.sourceId),
+    'discussion-discovery:discussion-discovery:' + heartbeatId,
     'discussion-candidate:' + candidate.id
   ]);
+  assert.equal(sourceRuns, 7);
   assert.equal(discoveryRuns, 1);
   assert.equal(candidateRuns, 1);
-  assert.equal(runtimeCreations, 2);
+  assert.equal(runtimeCreations, 9);
   assert.equal(publicWriteCalls, 0);
-  assert.equal(stepNames.length, 3, 'the replay calls the same persisted step name without executing its callback');
-  assert.equal(new Set(stepNames).size, 2);
+  assert.equal(stepNames.length, 10, 'the replay reuses the first source step without rerunning its callback');
+  assert.equal(new Set(stepNames).size, 9);
   assert.ok(stepOptions.every(options => options.retries?.limit === 0));
 });
 
