@@ -1,3 +1,13 @@
+## RUSTY-20261221-006 — local Workflow restart proof repair (PR #963)
+
+- **Recorded:** 2026-12-21T19:20:40.384Z. Candidate source tested: `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`; PR #963 remains draft.
+- **Change:** replaced the timing-sensitive local Workflow sleep/poll test with an explicit durable `step.waitForEvent` boundary. The first Wrangler process waits after persisting phase one; the test observes the `wait_started` event, stops that process, starts a second Wrangler process using the same local persistence directory, sends the matching continuation event, and verifies phase two resumes with the saved phase-one result. Added authenticated local-only continuation endpoint and corrected subscription disposal to use `Symbol.dispose`.
+- **Failure-led fixes:** the status endpoint initially rejected GET (405); the first timing-based proof could complete before observation; the wait URL initially lacked a concatenation operator; and the local Workflow RPC subscription does not implement `return()`. Each was corrected from exact CI evidence. Final local restart proof passed in Source CI.
+- **Exact-SHA gates on tested code SHA `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`:** Source CI [50878997954] passed **1,793/1,793**; first-pass writing [50878997988], offline verification [50878998060], offline CPU profile [50878998167] and fast PR feedback [50878998121] all passed.
+- **Scope:** local test fixture only. No production Workflow binding/resource, production Worker config, Cron, D1 migration/query, secret, model, public Moltbook action, AI call, remote test, or deployment. The production Workflow coordinator and real CPU-slicing refactor remain unimplemented; Node/offline profiles do not prove Cloudflare per-step CPU compliance. No paid resources or Cloudflare Free usage were consumed by this local test proof.
+
+---
+
 ## RUSTY-20261221-005 — CPU, verification correlation and logical-heartbeat candidate (PR #963)
 
 - **Recorded:** 2026-12-21T16:19:16Z. **PR #963:** created 2026-12-21T13:53:09Z; code-bearing head `4d3fcf261f29e3a5d962f1c63790ace31562992a`; docs-complete PR head `98b1f234da7f5402237e415399d908524bc4d65d`; release base `72d8ef0d6fa4e6f13fb4d61e58d6e72d55847755`. PR remains draft.
