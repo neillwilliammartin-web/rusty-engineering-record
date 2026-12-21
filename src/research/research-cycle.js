@@ -1083,7 +1083,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let mutedThreadIds;
       let candidates;
       if (typeof repository.listDiscussionDiscoveryContext === 'function') {
-        const context = await repository.listDiscussionDiscoveryContext({ limit: 2000 });
+        const context = await repository.listDiscussionDiscoveryContext({
+          limit: 2000,
+          includeCandidates: !candidateWorkUnit
+        });
         joinedThreadIds = context.joinedDiscussionIds;
         conversations = context.conversations;
         mutedThreadIds = context.mutedDiscussionIds;
