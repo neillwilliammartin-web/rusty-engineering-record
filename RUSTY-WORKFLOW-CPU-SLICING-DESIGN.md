@@ -1,3 +1,16 @@
+## 2026-12-21 — durable per-source discussion discovery is now integrated
+
+- **Exact tested code head before this documentation refresh:** `daf2982894721802f1d18704ae0c6750a9854271`; PR #963 remains open/draft/unmerged.
+- Discovery planning is deterministic and side-effect free. The coordinator selects one `discussion-source` unit at a time in the existing Profile A/B order. Each source gets a heartbeat-scoped durable D1 reservation and result record; the result is persisted before the Workflow step completes.
+- A completed result is reused on replay. A reservation with no saved result is treated as outcome-uncertain and is not sent again. The source collection stays in D1, not the 8 KB Workflow envelope.
+- After every planned source has a durable record, a separate aggregation/ranking/finalisation unit combines the results and persists candidates with stable IDs. Profile B's seven-source order, Profile A's four-source rotation, search preflight and all eight request-budget lanes are preserved across fresh runtimes.
+- The local two-process Wrangler proof now verifies exact continuation: `posts:new` completes before restart; process two resumes at `posts:hot`; the discovery lane advances from one used request to two. The local test Workflow still has its original four-step limit. This is local persistence evidence only.
+- Exact-head gates all passed: Source CI [50924176153] (**1,934/1,934 tests, zero failures**), fast feedback [50924176155], offline verification [50924176330], first-pass writing [50924176288], and offline CPU profile [50924176171].
+- Offline Node benchmark equality passed: writing scorer median 0.0675 to 0.0238 ms/call; London-time conversion median 13.968 to 5.820 ms per 1,825 conversions. Neither is a Cloudflare CPU measurement. Live v331 CPU overrun and `RST-RUN-001` remain unresolved.
+- **Next:** build the notification post-selection coordinator. Preserve the `/home`-first read order; derive a bounded post queue from home activity, saved notifications and retry markers; run the extracted one-comment unit and separate cursor commit in durable steps; then extract reply draft/queue/acknowledgement and public-write/readback. Do not create a production Workflow resource or binding.
+
+---
+
 ## 2026-12-21 — durable per-source discovery Workflow integration
 
 - Exact tested code-bearing SHA: `daf2982894721802f1d18704ae0c6750a9854271`; PR #963 remains open/draft/unmerged.
@@ -129,7 +142,7 @@ The 45-step budget is a ceiling, not a target to fill. If the step budget is rea
 - The initial test failures exposed and corrected the test harness's HTTP method allow-list, an incorrect assumption about time-based sleep completion, a malformed wait URL, and unsupported RPC `subscription.return()` cleanup; the event subscription now uses `Symbol.dispose`.
 - **Scope boundary:** this proves only local Workflow state recovery across two local Wrangler processes. It does not implement the production Workflow coordinator, decompose Rusty's monolithic heartbeat/research phases, prove per-step CPU below 10 ms, establish account-wide Free-plan headroom, or authorize remote resource creation/deployment. PR #963 remains draft and undeployed.
 
-## Source-level decomposition map (inspection only; no runtime refactor yet)
+## Source-level decomposition map (original inspection baseline; later extraction checkpoints supersede this)
 
 The current call graph confirms why a wrapper Workflow step is insufficient:
 
