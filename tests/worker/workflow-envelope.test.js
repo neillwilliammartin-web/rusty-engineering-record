@@ -176,6 +176,10 @@ test('tracks completed work units and refuses to skip an unfinished unit', () =>
     cursor: { candidateOffset: 2 },
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
   }), /cannot replace an unfinished work unit/u);
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(first, {
+    phase: 'discussion-candidate',
+    subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
+  }), /unfinished work/u);
 
   const next = advanceHeartbeatWorkflowEnvelope(first, {
     phase: 'discussion-candidate',
@@ -185,9 +189,13 @@ test('tracks completed work units and refuses to skip an unfinished unit', () =>
   }, { completedWorkUnit: true });
   assert.deepEqual(next.completedWorkUnitKeys, ['conversation:joined:123']);
   assert.equal(next.workUnit.kind, 'discussion-candidate');
-  assert.throws(() => advanceHeartbeatWorkflowEnvelope(next, {
-    workUnit: { kind: 'conversation', recordId: 'joined:123' },
+  const candidateCompleted = advanceHeartbeatWorkflowEnvelope(next, {
+    workUnit: null,
     subrequestBudgetSnapshot: next.subrequestBudgetSnapshot
+  }, { completedWorkUnit: true });
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(candidateCompleted, {
+    workUnit: { kind: 'conversation', recordId: 'joined:123' },
+    subrequestBudgetSnapshot: candidateCompleted.subrequestBudgetSnapshot
   }), /already completed work unit/u);
 });
 
@@ -237,7 +245,7 @@ test('enforces no more than one public write per step and three per heartbeat', 
       scopeId: first.scopeId,
       used: { 'public-actions': 4 }
     })
-  }), /at most one public write/u);
+  }), /public-write ceiling of three/u);
 });
 
 test('all Workflow step callbacks explicitly disable automatic retries', () => {
