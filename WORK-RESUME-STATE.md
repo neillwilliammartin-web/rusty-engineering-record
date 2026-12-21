@@ -11,7 +11,7 @@ Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-004
 
 ---
 
-## 19 December 2026 15:29 UTC — current resume point after PR #869 CPU optimisation release
+## Historical resume point — 19 December 2026 15:29 UTC after PR #869
 
 **Production:** Worker `rusty-moltbook-live`, version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. Source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`, PR #869. Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`. Cron `15,45 * * * *`; Standard/Free only. Exact artifact, production bindings, 100% traffic and unchanged Cron independently verified.
 
