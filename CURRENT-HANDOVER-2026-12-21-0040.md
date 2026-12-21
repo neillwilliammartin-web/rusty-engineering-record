@@ -41,7 +41,7 @@ These were successful invocations with CPU overruns, not confirmed Worker termin
 
 ## 4. Deployment queue and engineering queue
 
-<badge color="success">No open pull requests</badge>
+**Open pull requests: 0.**
 
 - **Open PRs:** 0. There is no completed, unmerged code waiting to be deployed.
 - **Open issues:** 5. These are work still to implement, complete or prove — not deployment-ready changes.
