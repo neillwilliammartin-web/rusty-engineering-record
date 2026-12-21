@@ -128,6 +128,52 @@ test('selects and completes one due conversation as a durable bounded unit', asy
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
 });
 
+test('a completed conversation refreshes candidate selection before discovery', async () => {
+  const conversation = {
+    id: 'conversation:priority',
+    status: 'active',
+    nextCheckAt: '2026-12-21T20:30:00.000Z'
+  };
+  const candidate = {
+    id: 'discussion-candidate:waiting',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 8
+  };
+  const candidateQueries = [];
+  const repository = {
+    async listDueJoinedConversations() { return [conversation]; },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      candidateQueries.push(input);
+      return candidate;
+    },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  let observedUnit;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({ scopeId: 'heartbeat-scope' })
+      };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope(), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.deepEqual(observedUnit, { kind: 'conversation', recordId: conversation.id });
+  assert.deepEqual(outcome.nextWorkUnit, {
+    kind: 'discussion-candidate', recordId: candidate.id
+  });
+  assert.equal(candidateQueries.length, 1);
+  assert.deepEqual(candidateQueries[0].completedWorkUnitKeys, [
+    'conversation:' + conversation.id
+  ]);
+});
+
 test('selects one saved discussion candidate without repeating discovery', async () => {
   const candidate = {
     id: 'discussion-candidate:one',
