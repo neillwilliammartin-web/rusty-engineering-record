@@ -283,3 +283,166 @@ test('notification inbox page Workflow deferral keeps the inbox-page work unit a
   assert.deepEqual(outcome.envelope.workUnit, { kind: 'notification-page', recordId: 'inbox-page' });
   assert.equal(outcome.page, null);
 });
+
+
+function pageEnvelope({ notificationUsed = 1, cursor = 'page-1' } = {}) {
+  return createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: cursor },
+    subrequestBudgetSnapshot: snapshot({ notificationUsed })
+  });
+}
+
+function pageRuntimeFactory({ events, calls, commitResult } = {}) {
+  return (_env, options) => {
+    calls.runtimeOptions.push(options);
+    const incoming = options.subrequestBudgetSnapshot;
+    const afterRead = snapshot({
+      scopeId: options.budgetScopeId,
+      workProfile: options.workProfile,
+      notificationUsed: incoming.lanes.notifications.used + 1
+    });
+    return {
+      getSubrequestBudgetSnapshot: () => afterRead,
+      ports: {
+        notifications: {
+          async readInboxPageWorkUnit(input) {
+            calls.reads.push(input);
+            return {
+              status: 'available',
+              page: {
+                publicItems: events,
+                nextCursor: 'page-2',
+                hasMore: true
+              }
+            };
+          },
+          async persistInboxItemWorkUnit(input) {
+            calls.persisted.push(input.item.id);
+            return {
+              status: 'persisted',
+              persisted: true,
+              notificationId: 'moltbook-inbox-notification:' + input.item.id,
+              category: 'reply'
+            };
+          },
+          async commitInboxPageWorkUnit(input) {
+            calls.commits.push(input);
+            return commitResult ?? {
+              status: 'committed',
+              pageCursorHasMore: true,
+              pageCursorPersisted: true
+            };
+          }
+        }
+      }
+    };
+  };
+}
+
+function pageCalls() {
+  return { runtimeOptions: [], reads: [], persisted: [], commits: [] };
+}
+
+test('inbox page Workflow persists each public event in its own step and commits cursor last', async () => {
+  const step = durableStep();
+  const calls = pageCalls();
+  const events = [
+    { id: 'event-page-one', type: 'comment_reply', content: 'public one' },
+    { id: 'event-page-two', type: 'mention', content: 'public two' }
+  ];
+  const outcome = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: pageEnvelope(),
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory: pageRuntimeFactory({ events, calls })
+  });
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.processedItems, 2);
+  assert.equal(outcome.persistedPageCursor, 'page-2');
+  assert.deepEqual(calls.reads, [{ cursor: 'page-1', limit: 10 }]);
+  assert.deepEqual(calls.persisted, ['event-page-one', 'event-page-two']);
+  assert.deepEqual(calls.commits, [{
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-1',
+    nextPageCursor: 'page-2',
+    hasMore: true
+  }]);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 2);
+  assert.deepEqual(calls.runtimeOptions.map(x => x.subrequestBudgetSnapshot.lanes.notifications.used), [1, 2, 2, 2]);
+  assert.equal(step.calls.length, 4, 'one page read, two event saves, then one cursor commit');
+  assert.ok(step.calls.every(call => call.options.retries.limit === 0));
+});
+
+test('failed inbox event leaves the page cursor uncommitted after earlier deterministic saves', async () => {
+  const step = durableStep();
+  const calls = pageCalls();
+  const events = [
+    { id: 'event-page-one', type: 'mention' },
+    { id: 'event-page-two', type: 'mention' }
+  ];
+  const runtimeFactory = (_env, options) => {
+    calls.runtimeOptions.push(options);
+    const used = options.subrequestBudgetSnapshot.lanes.notifications.used;
+    return {
+      getSubrequestBudgetSnapshot: () => options.subrequestBudgetSnapshot,
+      ports: {
+        notifications: {
+          async readInboxPageWorkUnit() {
+            return { status: 'available', page: { publicItems: events, nextCursor: 'page-2', hasMore: true } };
+          },
+          async persistInboxItemWorkUnit({ item }) {
+            calls.persisted.push(item.id);
+            if (item.id === 'event-page-two') throw new Error('durable save unavailable');
+            return { status: 'persisted', persisted: true, notificationId: item.id, category: 'mention' };
+          },
+          async commitInboxPageWorkUnit(input) {
+            calls.commits.push(input);
+            return { status: 'committed', pageCursorHasMore: true };
+          }
+        }
+      }
+    };
+  };
+  await assert.rejects(runNotificationInboxPageWorkflow({
+    step,
+    envelope: pageEnvelope(),
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory
+  }), /durable save unavailable/u);
+  assert.deepEqual(calls.persisted, ['event-page-one', 'event-page-two']);
+  assert.equal(calls.commits.length, 0, 'cursor commit must not run while an event is unfinished');
+});
+
+test('inbox page Workflow replay reuses page, item and cursor step results without recreating runtimes', async () => {
+  const step = durableStep();
+  const calls = pageCalls();
+  const events = [
+    { id: 'event-replay-one', type: 'mention' },
+    { id: 'event-replay-two', type: 'mention' }
+  ];
+  const input = {
+    step,
+    envelope: pageEnvelope(),
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory: pageRuntimeFactory({ events, calls })
+  };
+  const first = await runNotificationInboxPageWorkflow(input);
+  const replay = await runNotificationInboxPageWorkflow(input);
+  assert.equal(first.status, 'completed');
+  assert.equal(replay.status, 'completed');
+  assert.deepEqual(replay.envelope, first.envelope);
+  assert.equal(calls.reads.length, 1);
+  assert.equal(calls.persisted.length, 2);
+  assert.equal(calls.commits.length, 1);
+  assert.equal(calls.runtimeOptions.length, 4);
+  assert.equal(step.calls.length, 8, 'the four named steps are replayed from durable results');
+});
