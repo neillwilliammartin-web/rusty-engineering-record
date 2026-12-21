@@ -2813,7 +2813,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'For rate × duration: aE quotes the speed, bE only the duration (for example, "six seconds"), and opE quotes the source word "for". A bare "*" is not a source cue unless the symbol appears in the puzzle.',
       ocrNoiseInstruction,
       'qE quotes the final question; opE quotes one explicit operation cue or symbol. Conflicts or unclear cues hold.',
-      'Before returning JSON, independently recompute the result twice from the quoted operands and exact operator; verify that it answers the final question and respects the units. If either check disagrees or the operation wording is ambiguous, hold.'
+      'Before returning JSON, independently recompute the result twice from the quoted operands and exact operator; verify that it answers the final question and respects the units. If either check disagrees or the operation wording is ambiguous, hold.',
       "Add/subtract matching dimensions only. Multiply units only for a requested product. Same-source counts scale one quantity; separate forces need an explicitly shared direction. Exception: two claws each explicitly exerting force for a scalar total-force question; add magnitudes. Net/resultant still needs direction.",
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',

@@ -1104,8 +1104,8 @@ test('notification repair gives explicit first-person and contrast cues after a 
   assert.equal(calls, 2);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /clear first-person stance and contrast/u);
-  assert.match(prompts[1], /Use “but”, “however”, “yet” or one pointed question/u);
+  assert.match(prompts[1], /Clear point of view; first-person optional/u);
+  assert.match(prompts[1], /precise distinction, fair counterpoint or pointed question/u);
   assert.match(prompts[1], /pointed question/u);
 });
 
@@ -2455,7 +2455,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.match(prompt, /precise distinction|useful implication|fair counterpoint/i);
   assert.match(prompt, /first-person wording is optional/i);
   assert.match(prompt, /Target 8\/10/i);
-  assert.match(prompt, /Choose length and structure from the subject/i);
+  assert.match(prompt, /Choose length from the subject: one line or several sentences\/paragraphs/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
 });
@@ -2553,12 +2553,12 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userPrompt = requests[0].messages[1].content;
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
-      assert.match(promptText, /first-person stance/i);
-      assert.match(promptText, /Defend Rusty’s point with evidence; correct errors, concede only what is wrong/i);
+      assert.match(promptText, /Clear point of view; first-person optional/i);
+      assert.match(promptText, /Serious topics need an evidence-led edge, not forced humour/i);
       assert.match(promptText, /Choose length from the subject: one line or several sentences\/paragraphs/i);
       assert.doesNotMatch(promptText, /8–18|4–25|25 words|one complete sentence/i);
       assert.match(promptText, /terminal punctuation/i);
-      assert.match(promptText, /source-specific comic turn or dry turn/i);
+      assert.match(promptText, /dry humour only when it fits/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
