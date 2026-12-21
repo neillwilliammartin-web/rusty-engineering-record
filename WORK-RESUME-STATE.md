@@ -2064,3 +2064,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - 29 offline Node CPU profiles: writing score median 0.0898 to 0.0303 ms/call with exact result equality; London-time conversion 20.082 to 8.347 ms per 1,825 conversions with exact result equality. These are offline Node measurements, not live Cloudflare CPU evidence.
 - These comment Workflow units are not yet wired into the top-level instance runner; inbox-page Workflow still runs before research. No production Workflow resource or binding has been created.
 - Worker v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free configuration remain untouched. PR #963 remains draft and undeployed.
+
+
+### Existing Cloudflare WorkflowEntrypoint bundle proof — exact candidate
+
+- Exact candidate SHA: `0e47ba45839242bd2eaacbd9950fa55a5ccf7345`.
+- Confirmed the project already has the correct isolated adapter: `src/worker/research-workflow-worker.js` exports `RustyResearchWorkflow` via `createRustyResearchWorkflowClass(WorkflowEntrypoint)`, and delegates to `runResearchWorkflowInstance`.
+- The existing `wrangler.research-workflow-offline.jsonc` is the correct build-only configuration: it declares no Workflow resource, Cron, D1, KV, AI, route or public hostname. The candidate offline CPU workflow successfully dry-ran this exact entrypoint bundle and confirmed no Cloudflare credentials or Moltbook key were available.
+- Removed the duplicate candidate entrypoint and the extra config that would have declared a Workflow resource. Restored `.github/workflows/rusty-source-ci.yml` byte-for-byte to `main` after its parity gate correctly rejected a workflow-definition change.
+- All five exact-SHA gates passed: Source CI `50916249520` (1,916/1,916 tests, zero failures; all production/isolated dry-runs passed); fast PR feedback `50916249347`; offline verification `50916249527`; first-pass writing `50916249332`; offline CPU profile `50916249481` (existing Workflow entrypoint bundle dry-run passed).
+- This proves the Workflow class bundles offline; it does not prove a deployed Cloudflare Workflow instance, isolated-runtime execution, or live CPU compliance. No Workflow resource, binding, schedule, deployment, or production Cron wiring was created.
+- PR #963 remains draft. Production Worker v331, :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity, Cloudflare Free and £0 budget remain untouched.
