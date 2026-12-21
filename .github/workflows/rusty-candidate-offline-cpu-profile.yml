@@ -68,7 +68,7 @@ jobs:
           test -z "$MOLTBOOK_API_KEY"
           test -z "$MOLTBOOK_API_TOKEN"
       - name: Profile isolated scheduled and reporting units (no heartbeat replay)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/rusty-one-release-candidate-'))
         run: |
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
@@ -76,13 +76,13 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/telemetry --test --test-concurrency=1 tests/worker/posthog-telemetry.test.js
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
       - name: Profile the full offline heartbeat engine and runtime wiring
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/rusty-one-release-candidate-'))
         run: |
           set -euo pipefail
           mkdir -p profile/heartbeat-runtime
           node --cpu-prof --cpu-prof-dir=profile/heartbeat-runtime --test --test-concurrency=1 tests/worker/runtime-factory.test.js tests/unit/heartbeat-engine.test.js tests/unit/heartbeat-scheduler.test.js tests/unit/time.test.js tests/unit/post-slots.test.js
       - name: Profile writing, notification and Challenge Check units (offline only)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/rusty-one-release-candidate-'))
         run: |
           set -euo pipefail
           mkdir -p profile/writing profile/notifications profile/verification
