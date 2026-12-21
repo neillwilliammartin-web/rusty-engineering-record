@@ -382,6 +382,81 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       })).slice(0, Math.min(150, limit * 3));
     },
 
+    async readDiscussionDiscoverySourceWorkUnit({
+      source, limit = 50, workProfile = 'all', allowSearches = true
+    } = {}) {
+      if (!source || typeof source !== 'object' || Array.isArray(source) ||
+          typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
+        throw new TypeError('a planned discussion discovery source is required');
+      }
+      if (!['a', 'b', 'all'].includes(workProfile)) {
+        throw new TypeError('workProfile must be a, b or all');
+      }
+      if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
+      const profileB = workProfile === 'b';
+      const readPosts = options => readPublicPostsWithFallback(client, options, {
+        fallbackClient,
+        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+      });
+      let response;
+      let requestKind = source.type;
+      if (source.type === 'posts') {
+        if (!['new', 'hot', 'rising'].includes(source.sort) ||
+            source.sourceId !== 'posts:' + source.sort) {
+          throw new TypeError('global discussion source identity is invalid');
+        }
+        response = await readPosts({ sort: source.sort, limit });
+      } else if (source.type === 'search') {
+        if (!['search:broad', 'search:agent-improvement', 'search:rotating'].includes(source.sourceId) ||
+            typeof source.query !== 'string' || !source.query.trim()) {
+          throw new TypeError('discussion search source identity is invalid');
+        }
+        if (!allowSearches || typeof client.search !== 'function') {
+          return Object.freeze({
+            sourceId: source.sourceId, status: 'deferred', posts: [],
+            broadDiscovery: source.broadDiscovery === true,
+            diagnostic: { source: source.sourceId, status: 'deferred', reason: !allowSearches
+              ? 'supplementary-search-budget-reserved' : 'search-capability-unavailable' }
+          });
+        }
+        response = await client.search(source.query, {
+          type: 'posts', limit: Math.min(10, limit)
+        });
+      } else if (source.type === 'submolt') {
+        if (typeof source.submolt !== 'string' ||
+            !DISCUSSION_COMMUNITY_ROTATION.includes(source.submolt) ||
+            source.sourceId !== 'submolt:' + source.submolt) {
+          throw new TypeError('discussion community source identity is invalid');
+        }
+        response = await readPosts({
+          sort: 'new',
+          limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)),
+          submolt: source.submolt
+        });
+      } else {
+        throw new TypeError('unsupported discussion discovery source type');
+      }
+      const posts = postsFrom(response).map(post => source.type === 'submolt'
+        ? { ...post, submolt_name: submoltNameFrom(post) ?? source.submolt }
+        : post);
+      const fallback = response?.__rustyPublicFallback ?? null;
+      return Object.freeze({
+        sourceId: source.sourceId,
+        status: 'available',
+        posts,
+        broadDiscovery: source.broadDiscovery === true,
+        diagnostic: {
+          source: source.sourceId,
+          status: 'available',
+          itemCount: posts.length,
+          ...(fallback ? {
+            fallbackUsed: true,
+            fallbackErrorCode: fallback.errorCode
+          } : {})
+        }
+      });
+    },
+
     async listDiscussions({ limit = 50, now = Date.now(), workProfile = 'all' } = {}) {
       // Profile B gets seven protected discovery sources on every wake: three
       // global post feeds, two searches and two verified community feeds.
