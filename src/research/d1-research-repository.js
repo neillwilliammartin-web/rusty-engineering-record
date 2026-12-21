@@ -245,7 +245,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       return rows.map(decode).filter(Boolean);
     },
     async getResearchRecord(id) {
-      if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\\u0000-\\u001f]/u.test(id)) {
+      if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
         throw new TypeError('valid research record ID is required');
       }
       const row = await first(
