@@ -165,6 +165,7 @@ test('local Wrangler Worker persists isolated D1 proof across a full process res
 });
 
 
+// Separate from the D1 marker proof above: this exercises Workflow instance state and event-wait recovery.
 test('local Wrangler Workflow state survives a two-process restart and resumes from its saved step', { timeout: 150_000 }, async () => {
   const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-workflow-restart-'));
   const persistDir = resolve(temp, 'wrangler-state');
