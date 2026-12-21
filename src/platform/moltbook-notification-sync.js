@@ -562,7 +562,7 @@ export async function processNotificationCommentWorkUnit({
   repository,
   postId,
   cursor = null,
-  limit = 100,
+  limit = null,
   processedCommentIds = null,
   postNotifiedCommentIds = [],
   homeReportedCount = 0,
@@ -606,8 +606,9 @@ export async function processNotificationCommentWorkUnit({
   ]);
   const effectiveCursor = savedState && Object.hasOwn(savedState, 'cursor')
     ? savedState.cursor : cursor;
+  const effectiveLimit = limit ?? savedState?.limit ?? 100;
   const read = await readNotificationPostWorkUnit({
-    readClient, postId, cursor: effectiveCursor, limit
+    readClient, postId, cursor: effectiveCursor, limit: effectiveLimit
   });
   if (read.status !== 'available') return Object.freeze({
     status: read.status,
@@ -666,6 +667,7 @@ export async function processNotificationCommentWorkUnit({
     homeReportedCount > nextProcessed.length;
   const checkpoint = {
     cursor: effectiveCursor ?? null,
+    limit: effectiveLimit,
     processedCommentIds: nextProcessed,
     retry: hasMore
   };
