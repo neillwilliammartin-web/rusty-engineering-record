@@ -38,6 +38,81 @@ function deduplicateInboxItems(items) {
   return unique;
 }
 
+/**
+ * Read Moltbook /home as the first notification-phase operation. The home
+ * client is routed through the protected core-read lane, not the notification
+ * inbox/comment lane. Its compact activity rows live in the durable step
+ * result, not the bounded Workflow envelope.
+ */
+export async function runNotificationHomeActivityStep({
+  step,
+  envelope,
+  env,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification Workflow home read requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  if (current.phase !== 'preflight' || current.workUnit !== null) {
+    throw new TypeError('notification Workflow home read must start before inbox work');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, homeActivityRows: [] });
+  }
+  const active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-home',
+    workUnit: { kind: 'notification-home', recordId: 'home' }
+  });
+  const persisted = await step.do(
+    getHeartbeatWorkflowStepName(active),
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: current.workProfile,
+        budgetScopeId: current.scopeId,
+        subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+      });
+      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+          typeof runtime.ports?.notifications?.readHomeActivityWorkUnit !== 'function') {
+        throw new TypeError('notification Workflow runtime is missing its home reader or budget snapshot');
+      }
+      const result = await runtime.ports.notifications.readHomeActivityWorkUnit();
+      if (!result || typeof result.status !== 'string' || !Array.isArray(result.rows)) {
+        throw new TypeError('notification home activity reader returned an invalid result');
+      }
+      return {
+        status: result.status,
+        reason: result.reason ?? null,
+        rows: result.rows,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+  );
+  if (!persisted || typeof persisted !== 'object' ||
+      !['available', 'deferred', 'unavailable', 'not-supported'].includes(persisted.status) ||
+      !Array.isArray(persisted.rows) || !persisted.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification Workflow home step returned an invalid checkpoint');
+  }
+  const nextEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: current.cursor,
+    completedWorkUnit: true,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.status,
+    reason: persisted.reason,
+    envelope: nextEnvelope,
+    homeActivityRows: Object.freeze(persisted.rows)
+  });
+}
+
 export function notificationCommentWorkUnitId(postId, cursor, ordinal) {
   const identity = postId + '|' + (cursor ?? 'first-page') + '|' + ordinal;
   let hash = 2166136261;
