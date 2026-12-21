@@ -19,26 +19,26 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 ## Start here
 
 1. [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) — **single current handover** for v327, deployment evidence, open work and next safe checkpoint.
-2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit. Older entries are historical.
-3. [CURRENT-HANDOVER-2026-12-19-0915.md](CURRENT-HANDOVER-2026-12-19-0915.md) — previous v297 handover and evidence.
-4. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological operator handover and release history.
-5. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence; newest entry first.
-6. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
-7. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
+2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit.
+3. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological resume history, with the current checkpoint first.
+4. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence, newest entry first.
+5. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — current open PR/issue counts and retained release history.
+6. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — the only approved source → CI → offline proof → controlled production release procedure.
+7. [START-HERE-SIMPLE-GUIDE.md](START-HERE-SIMPLE-GUIDE.md) — plain-English map; historical inventory is clearly marked.
 8. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
-9. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
-10. [docs/verification-decision-process.md](docs/verification-decision-process.md) — when Rusty solves, requests a fresh challenge, holds, or reconciles a public action.
+9. [DECISION-LOG.md](DECISION-LOG.md) — permanent engineering decisions and incident history.
+10. [HEARTBEAT-REPORTING-STANDARD.md](HEARTBEAT-REPORTING-STANDARD.md) — permanent ten-section heartbeat reporting standard.
 11. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
 
 ## Deployment boundary
 
 - Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`; its operation-mode preflight must remain fail-closed. A deployed Worker is not necessarily an active/unlocked agent.
-- **Local/offline harness:** `wrangler.isolated-test.jsonc` defines `rusty-offline-test-harness`. It has no remote AI, D1, KV, R2, Durable Object, Cron, `workers.dev` or preview bindings. It is used for local dry-runs and offline validation; it is not deployed as a public test Worker.
+- **Local/offline validation:** fixture-based source tests and CI do not use remote AI, production D1/KV, Moltbook or public writes. `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs only; the isolated runtime deployment workflow is disabled and no Cloudflare test Worker is deployed.
 - **Isolated runtime configuration:** `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs only. `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled; no Cloudflare test Worker is deployed and no isolated Worker restart/persistence proof is claimed. `.github/workflows/deploy-isolated.yml` is offline-only and must not access Cloudflare.
 - Neither test path may use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
 - Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 
-A candidate's offline test pass does not clear a production safety pause. After the UTC AI allowance refresh, reconcile outstanding public-action verification/readback evidence and clear any independent safety hold through the documented version-checked process before Rusty resumes.
+A deployed Worker is not proof that Rusty is currently ONLINE or unlocked. Before reporting operating mode, verify the latest natural heartbeat and authoritative mode evidence. Never clear a safety hold except through the documented version-checked process.
 
 ---
 
