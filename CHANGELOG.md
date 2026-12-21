@@ -1,3 +1,15 @@
+## RUSTY-20261221-010 — bounded notification post selection and Workflow replay-safe evidence
+
+- Recorded: 2026-12-21T21:18Z. Candidate PR #963 exact code/test head 4288f68750ebe30d93ec4ea58d822e06661ba658; branch candidate/rusty-cpu-20261221.
+- Changed source/tests: src/platform/moltbook-notification-sync.js and tests/platform/moltbook-notification-sync.test.js, plus the local Workflow proof/test changes recorded in the preceding candidate checkpoint.
+- Notification selection: added pure selectNotificationPostWorkUnit. It validates inputs, deduplicates stable post IDs, skips completed IDs, returns a bounded selection and remaining-work count. The existing synchronizer now uses this selector for its current bounded post batch. The comment selector still handles one comment at a time. This is deterministic selection groundwork; it is not yet an independently callable post-processing Workflow step and does not change production throughput or cursor semantics.
+- Workflow replay proof: the two-process local Workflow test persists discovery-step evidence to isolated local D1 inside the durable step and reads it back after replay. It no longer depends on process-local runtime objects surviving a cached step.do replay. A heartbeat-engine regression also verifies that the pending completion contract is carried across the research phase boundary.
+- Exact-head gates: Source CI [50901140504] and fast PR feedback [50901140474] each passed 1,849/1,849; first-pass writing [50901140457], offline verification [50901140499], and offline CPU profile [50901140661] all passed on the same SHA. Offline profile: writing score 0.0702 to 0.0236 ms/call with exact result equality; London conversion 15.278 to 5.882 ms per 1,825 conversions, all 1,825 outputs identical.
+- Remaining: the notification facade still performs inbox acquisition, backlog handling and post processing inline; extract a genuinely resumable post operation and its durable completion marker before adding notification steps to the coordinator. Feed, agent/follow and recommendation research remain outside individual durable units. The normal scheduled runner is still not wired to the Workflow coordinator.
+- Safety: Worker v331 and Cron 15,45 * * * * remain untouched. No production Workflow resource/binding, production D1/KV operation, migration, AI call, Moltbook request/write, manual trigger/restart, Cron change or deployment. £0 / Cloudflare Free and Gemma 4 26B remain unchanged. Live CPU overrun and historical RST-RUN-001 remain unresolved; offline CPU comparisons are not Cloudflare CPU evidence.
+
+---
+
 ## RUSTY-20261221-010 — durable heartbeat research completion handoff
 
 - **Recorded:** 2026-12-21T21:18:01Z. Source change commit `3dc34b617a5d99f149a3e00e3e4e64e3f661d5f1` at `21:16:49Z`; regression test commit `4288f68750ebe30d93ec4ea58d822e06661ba658` at `21:16:52Z`. Exact tested candidate head: `4288f68750ebe30d93ec4ea58d822e06661ba658`.
