@@ -5,7 +5,7 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
-import { runNotificationHomeActivityStep, runNotificationInboxPageWorkflow } from './notification-workflow-coordinator.js';
+import { runNotificationHomeActivityStep, runNotificationInboxPageWorkflow, runNotificationPostSelectionWorkflow } from './notification-workflow-coordinator.js';
 
 function validateWorkflowPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -110,9 +110,37 @@ export async function runResearchWorkflowInstance({
     });
   }
 
-  const outcome = await runResearchWorkflowLoop({
+  const postQueueOutcome = await runNotificationPostSelectionWorkflow({
     step,
     envelope: notificationOutcome.envelope,
+    env,
+    now: payload.scheduledAt,
+    homeActivityRows: homeOutcome.homeActivityRows,
+    currentPagePostIds: notificationOutcome.pagePostIds ?? [],
+    runtimeFactory
+  });
+
+  // A held comment, failed cursor commit or exhausted step allowance keeps
+  // research behind the unfinished notification work for the next wake.
+  if (postQueueOutcome.envelope.workUnit !== null ||
+      postQueueOutcome.status === 'step-ceiling') {
+    return Object.freeze({
+      status: postQueueOutcome.status,
+      notificationStatus: notificationOutcome.status,
+      postQueueStatus: postQueueOutcome.status,
+      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+      homeActivityStatus: homeOutcome.status,
+      homeActivityPostsAvailable: homeOutcome.homeActivityRows.length,
+      heartbeatId: payload.heartbeatId,
+      workProfile: payload.workProfile,
+      executedSteps: postQueueOutcome.envelope.stepCount - envelope.stepCount,
+      envelope: postQueueOutcome.envelope
+    });
+  }
+
+  const outcome = await runResearchWorkflowLoop({
+    step,
+    envelope: postQueueOutcome.envelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory
@@ -121,11 +149,13 @@ export async function runResearchWorkflowInstance({
   return Object.freeze({
     status: outcome.status,
     notificationStatus: notificationOutcome.status,
+    postQueueStatus: postQueueOutcome.status,
+    postQueuePostsProcessed: postQueueOutcome.postsProcessed,
     homeActivityStatus: homeOutcome.status,
     homeActivityPostsAvailable: homeOutcome.homeActivityRows.length,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
+    executedSteps: postQueueOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
     envelope: outcome.envelope
   });
 }
