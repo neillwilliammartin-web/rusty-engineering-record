@@ -1,3 +1,16 @@
+## Decision 052 — v327 has not demonstrated a production CPU improvement
+
+**Recorded:** 2026-12-21T00:56:00Z  
+**Scope:** Free-tier Cron CPU evidence and safe optimization.
+
+- Cloudflare Analytics confirms the natural 00:45 post-v327 scheduled invocation for `rusty-moltbook-live`: scheduled 00:45:46 UTC, actual 00:45:47 UTC, environment `production`, status `success`, CPU **1,386.090 ms**.
+- The final pre-v327 00:15 v326 sample was 1,138.658 ms. The first post-v327 sample is 247.432 ms higher. This does not prove v327 caused a regression, but it clearly does **not** demonstrate improvement.
+- The 00:00 independent watchdog raised the four-consecutive-overrun alert for the preceding natural invocations. The expected 00:30 watchdog run was not visible by 00:50; the 01:00 watchdog is the next expected check. Monitor scheduling must be tracked separately from Worker Cron delivery.
+- Offline exact-candidate profile [50701309888](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701309888) showed a bounded joined-conversation component improvement (8.073 ms vs 10.863 ms legacy parse/sort) in Node tests only. It is not Cloudflare CPU telemetry and cannot close the live CPU gate.
+- Keep issue #677 open. No paid upgrade, higher CPU limit, live test traffic, heartbeat replay, challenge replay, production D1/KV/AI use for profiling or public test action. Attribute production CPU with safe evidence, then optimize exact source offline.
+
+---
+
 ## Decision 051 — Preserve branch history until individual retention review; do not sync divergent lines
 
 **Recorded:** 2026-12-21T00:50:00Z  
