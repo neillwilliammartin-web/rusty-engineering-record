@@ -10,8 +10,8 @@ const token = 'local-restart-proof-only';
 const runId = 'local-restart-' + randomUUID().replaceAll('-', '').slice(0, 24);
 const baseUrl = 'http://127.0.0.1:8787';
 const configs = [
-  resolve(root, 'wrangler.local-runtime-phase-one.jsonc'),
-  resolve(root, 'wrangler.local-runtime-phase-two.jsonc')
+  resolve(root, '.github/configs/wrangler.local-runtime-phase-one.jsonc'),
+  resolve(root, '.github/configs/wrangler.local-runtime-phase-two.jsonc')
 ];
 
 for (const path of configs) {
