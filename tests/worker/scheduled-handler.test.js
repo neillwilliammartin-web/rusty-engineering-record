@@ -930,44 +930,72 @@ test('scheduled error telemetry preserves a safe nested cause without exposing t
 
 test('scheduled step telemetry separates attempted comments from visible comments and includes safe readback IDs', async () => {
   const events = [];
+  const results = [
+    {
+      ran: true,
+      action: 'continue-logical-heartbeat',
+      heartbeatReport: { status: 'in-progress' },
+      publicWrites: 1,
+      ordinaryCommentsAttempted: 1,
+      ordinaryCommentsSent: 0,
+      publicReadback: 'unavailable',
+      submittedCommentId: 'comment-abc123',
+      submittedAt: '2026-12-21T03:15:46.000Z',
+      job: {
+        kind: 'thread-participation',
+        payload: { threadId: 'post-abc123', commentText: 'PRIVATE COMMENT BODY' }
+      }
+    },
+    {
+      ran: true,
+      action: 'continue-logical-heartbeat',
+      heartbeatReport: { status: 'completed' },
+      publicWrites: 1,
+      ordinaryCommentsAttempted: 1,
+      ordinaryCommentsSent: 1,
+      publicReadback: 'visible-unverified',
+      submittedCommentId: 'comment-def456',
+      submittedAt: '2026-12-21T03:16:10.000Z',
+      job: {
+        kind: 'thread-participation',
+        payload: { threadId: 'post-def456', commentText: 'PRIVATE VERIFIED-PENDING BODY' }
+      }
+    }
+  ];
+  let stepIndex = 0;
   const handler = createScheduledHandler({
     createRuntime: async () => ({
-      async runScheduledStep() {
-        return {
-          ran: true,
-          action: 'continue-logical-heartbeat',
-          heartbeatReport: { status: 'in-progress' },
-          publicWrites: 1,
-          ordinaryCommentsAttempted: 1,
-          ordinaryCommentsSent: 0,
-          publicReadback: 'unavailable',
-          submittedCommentId: 'comment-abc123',
-          submittedAt: '2026-12-21T03:15:46.000Z',
-          job: {
-            kind: 'thread-participation',
-            payload: { threadId: 'post-abc123', commentText: 'PRIVATE COMMENT BODY' }
-          }
-        };
-      }
+      async runScheduledStep() { return results[stepIndex++]; }
     }),
     logger: { info(event) { events.push(event); } },
-    maxStepsPerCron: 1,
+    maxStepsPerCron: 2,
     sleep: async () => {}
   });
 
   await handler(tick(), {});
   const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
-  const step = batch.stepSummaries[0];
-  assert.equal(step.ordinaryCommentsAttempted, 1);
-  assert.equal(step.ordinaryCommentsSent, 0);
-  assert.equal(step.publicWritesAttempted, 1);
-  assert.equal(step.publicActionKind, 'thread-participation');
-  assert.equal(step.publicActionAttempted, 1);
-  assert.equal(step.publicActionVisible, false);
-  assert.equal(step.publicReadbackStatus, 'unavailable');
-  assert.equal(step.publicCommentId, 'comment-abc123');
-  assert.equal(step.threadPostId, 'post-abc123');
-  assert.equal(step.submittedAt, '2026-12-21T03:15:46.000Z');
+  assert.equal(batch.stepSummaries.length, 2);
+  const attempted = batch.stepSummaries[0];
+  assert.equal(attempted.ordinaryCommentsAttempted, 1);
+  assert.equal(attempted.ordinaryCommentsSent, 0);
+  assert.equal(attempted.publicWritesAttempted, 1);
+  assert.equal(attempted.publicActionKind, 'thread-participation');
+  assert.equal(attempted.publicActionAttempted, 1);
+  assert.equal(attempted.publicActionVisible, false);
+  assert.equal(attempted.publicReadbackStatus, 'unavailable');
+  assert.equal(attempted.publicCommentId, 'comment-abc123');
+  assert.equal(attempted.threadPostId, 'post-abc123');
+  assert.equal(attempted.submittedAt, '2026-12-21T03:15:46.000Z');
+
+  const visible = batch.stepSummaries[1];
+  assert.equal(visible.ordinaryCommentsAttempted, 1);
+  assert.equal(visible.ordinaryCommentsSent, 1);
+  assert.equal(visible.publicActionVisible, true);
+  assert.equal(visible.publicReadbackStatus, 'visible-unverified');
+  assert.equal(visible.publicCommentId, 'comment-def456');
+  assert.equal(visible.threadPostId, 'post-def456');
+  assert.equal(visible.submittedAt, '2026-12-21T03:16:10.000Z');
   assert.equal(JSON.stringify(batch).includes('PRIVATE COMMENT BODY'), false);
+  assert.equal(JSON.stringify(batch).includes('PRIVATE VERIFIED-PENDING BODY'), false);
 });
