@@ -1,0 +1,100 @@
+# Rusty heartbeat CPU slicing — design only
+
+**Status:** proposed architecture; no Workflow binding or resource has been created, and no production change is authorised by this document.
+
+## Why this is needed
+
+Five natural production Cron invocations were recorded above the Cloudflare Free 10 ms CPU reference:
+
+| UTC slot | CPU |
+|---|---:|
+| 13:45 | 1,113.498 ms |
+| 14:15 | 1,128.511 ms |
+| 14:45 | 1,194.984 ms |
+| 15:15 | 458.167 ms |
+| 15:45 | 217 ms |
+
+The 15:45 Worker invocation ended `ok`, but its logical heartbeat step failed before doing work with `RST-RUN-001` / `unclassified-runtime-error`. No public writes occurred. The source frame was not captured by production v331.
+
+Offline profiling now shows several large units: the full research-cycle fixture is still hundreds of milliseconds, and the synchronous `runHeartbeat` / `runAutonomousResearchCycle` paths remain hot. Micro-optimisations help, but do not bring the whole heartbeat near 10 ms.
+
+## Candidate architecture
+
+Use Cloudflare Workflows as the **main heartbeat execution engine**, started by the existing scheduled handler.
+
+- Keep the existing Worker and natural Cron schedule at `:15` and `:45` UTC.
+- The scheduled handler performs only a small preflight and creates one idempotent Workflow instance using the existing heartbeat ID.
+- The Workflow executes durable `step.do` units, each with a measured CPU target comfortably below 10 ms.
+- Use `step.sleep` for the existing 21-second gap between public comment/reply actions; do not busy-wait.
+- Keep the existing read-only rendered public-view observer. Do not add another observer, another Cron schedule, or a second Worker.
+- Keep D1 as the durable source of truth. No D1 schema migration is required for the proposed design.
+
+This is a new Workflow resource/binding on the same Worker, not a separate observer. It is not included in the current code candidate and must not be created until local proof and the release boundary permit it.
+
+## Free-plan budget
+
+Cloudflare's published Workflows Free limits used for this design:
+
+- 10 ms CPU per step.
+- 3,000 Workflow steps per day, account-wide.
+- 1,024 steps per Workflow instance.
+- 50 subrequests per Workflow instance.
+- 100 MB state per instance.
+- 100 concurrent instances and 100,000 executions per day.
+- Three-day default retention in the connected account settings.
+
+Read-only account inventory at 16:20 UTC on 21 December 2026 showed one existing Workflow and zero instances in the preceding 24 hours. No existing Workflow was modified.
+
+Proposed hard budget:
+
+- At most 45 steps per heartbeat.
+- 48 natural heartbeat slots/day × 45 = 2,160 steps/day.
+- 840 steps/day remain unused against the 3,000/day Free ceiling.
+- Stop safely at the per-heartbeat budget; persist unfinished work and leave notification cursors unchanged rather than exceeding the step budget.
+
+The account-wide Workflows allowance is shared. Recheck it immediately before any authorised creation/deployment; do not infer headroom from the Rusty workflow alone.
+
+## Proposed step plan
+
+1. **Preflight and lease:** validate operation mode, scheduled slot, active heartbeat ID and 30-minute deadline.
+2. **Profile check:** one bounded profile/availability read.
+3. **Research discovery:** preserve Profile A's four and Profile B's seven protected discovery requests. Fetch one source per step. If processing a 50-item response is too large, split its already-fetched items into deterministic chunks in later steps; do not silently increase the protected request count.
+4. **Candidate processing:** process bounded post chunks, persist compact candidate summaries, then merge/rank only the small candidate pool.
+5. **Fresh thread reads:** at most three, each separately bounded.
+6. **Notification inbox:** read one page, process bounded items. Advance the durable cursor only after every item on that page has been handled successfully.
+7. **Writing:** one draft per step, using Gemma 4 26B and the existing five-category editorial checks. No fixed word-count rule.
+8. **Challenge Check:** one exact challenge/content/action correlation per step. Ambiguous results remain held; no challenge replay.
+9. **Public write:** one action per step, with D1 idempotency and exact action/content IDs. Enforce the three-actions-per-heartbeat limit and the 55/day shared cap (including the 15/day notification-reply subcap).
+10. **Public readback:** verify the exact public item. API visibility is not the rendered green Verified badge; the existing read-only observer remains authoritative for that badge.
+11. **Spacing:** use a durable 21-second sleep between public comment/reply actions.
+12. **Reporting:** one final content-free PostHog summary event per heartbeat, with no retries or backfills.
+
+The 45-step budget is a ceiling, not a target to fill. If the step budget is reached, preserve unfinished jobs and cursor state for the next natural slot.
+
+## Retry, replay and idempotency rules
+
+- Explicitly set Workflow step retry limit to zero for public writes, challenge checks, PostHog, and any step that could duplicate a side effect. Do not inherit Workflows' default retry policy.
+- Use deterministic step names derived from heartbeat ID, phase and action ID.
+- Put all side effects inside durable step callbacks; do not rely on transient variables outside a step for persisted progress.
+- Reuse the existing D1 action intent/outcome records and cursor guards.
+- Before each public write, confirm the Workflow still owns the active D1 heartbeat lease and is inside its 30-minute slot.
+- At the next natural slot boundary, close the prior logical heartbeat as the current scheduler specifies. A stale Workflow must stop before any further public write.
+- Keep the PostHog summary to exactly one event per heartbeat, with no retry/backfill.
+- Do not run production replays, synthetic challenges, synthetic public actions, manual heartbeats, or manual Worker restarts.
+
+## Required proof before release consideration
+
+1. Pure unit tests for deterministic step names, step ordering, step-budget enforcement, retry limits, D1 idempotency, cursor safety, stale-slot exit and no duplicate public writes.
+2. Local Wrangler Workflow execution and two-process restart-persistence proof. No remote isolated-runtime experiment.
+3. Per-step CPU profiles on representative worst-case fixtures. Target p95 below 5 ms and no measured step at or above 10 ms; Node profiles are diagnostic, not Cloudflare proof.
+4. Verify the complete workflow remains within 50 subrequests per instance and 45 steps per heartbeat.
+5. Confirm 48 × 45 = 2,160 daily steps and recheck account-wide Workflows Free headroom immediately before any authorised creation/deployment.
+6. Preserve all existing gates: exact-head Source CI, first-pass writing, immutable artifact, no migration/no D1 write, and account-wide Free reserve.
+7. Do not deploy unless the owner explicitly supersedes the current no-deploy checkpoint.
+
+## Explicit non-goals
+
+- No paid upgrade, subscription, overage, or third-party service.
+- No additional Cron trigger, separate Worker, observer job, or synthetic monitor.
+- No change to Gemma 4 26B, public activity caps, notification subcap, 21-second gap, or the natural `:15`/`:45` timetable.
+- No D1 migration, secret rotation, public write, challenge replay, or production experiment.
