@@ -105,7 +105,8 @@ export function formatCpuProfileSummary(summary) {
     '- Treat these as places to investigate, not a production root-cause finding. Confirm any proposed optimisation with a focused offline regression test before changing the live Worker.',
     '',
     'Profiles analysed: ' + summary.profileCount + '.',
-    'Total sampled time: ' + formatMs(summary.totalSampleUs) + '; active sampled time excluding idle: ' + formatMs(summary.activeSampleUs) + '.'
+    'Total sampled time: ' + formatMs(summary.totalSampleUs) + '.',
+    'Active sampled time excluding idle: ' + formatMs(summary.activeSampleUs) + '.'
   );
   return lines.join('\n') + '\n';
 }
