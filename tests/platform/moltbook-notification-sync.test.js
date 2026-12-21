@@ -4184,6 +4184,33 @@ test('notification comment work units process one unprocessed comment and preser
 });
 
 
+test('synchronizer exposes the guarded inbox cursor commit as an independent work unit', async () => {
+  const repository = makeRepository();
+  const calls = [];
+  repository.setNotificationContinuationCheckpoint = async value => {
+    calls.push(value);
+    return true;
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:10:00.000Z' }
+  });
+  const result = await sync.commitInboxPageWorkUnit({
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-one',
+    nextPageCursor: 'page-two',
+    hasMore: true
+  });
+  assert.equal(result.status, 'committed');
+  assert.deepEqual(calls, [{ pageCursor: 'page-two', scanCursor: null }]);
+});
+
 test('notification inbox cursor commit stays held until the whole page is complete', async () => {
   let writes = 0;
   const result = await commitNotificationInboxPageWorkUnit({
