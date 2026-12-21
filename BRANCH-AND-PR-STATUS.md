@@ -8,6 +8,13 @@
 
 ---
 
+## Branch role reconciliation — 21 December 2026, 00:50 UTC
+
+- Default branch `main`: current operator documentation and coordination records. The documentation tidy commits are on this branch only.
+- Production branch `rusty-production-release-20261211`: exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` (PR #943).
+- GitHub compare check at 00:50 UTC: main `8d3bb516c31755b672c64737cdfea0937555a6a9` vs production branch `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; **diverged**, 777 commits ahead and 4,047 behind.
+- No merge, rebase, cherry-pick, reset or production-branch update was performed during this documentation tidy. Do not combine the histories without a separate source-provenance review and an explicit release plan.
+
 ## Current branch and pull-request state — 21 December 2026, 00:40 UTC
 
 - Production source branch: `rusty-production-release-20261211`; deployed release commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` (PR #943).
