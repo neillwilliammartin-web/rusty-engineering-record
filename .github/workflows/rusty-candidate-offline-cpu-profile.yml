@@ -73,7 +73,7 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs tests/summarize-cpu-profiles.test.mjs
       - name: Profile writing, notification and Challenge Check units (offline only)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           mkdir -p profile/writing profile/notifications profile/verification
