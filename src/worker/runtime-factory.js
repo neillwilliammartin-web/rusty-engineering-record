@@ -49,7 +49,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'Add a thread-specific reversal or pointed contrast; never force a gag.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
   'editorial-question-alignment-below-minimum': 'If you ask a question, make it a direct follow-up to a concrete point in the exact comment; do not tack on a generic engagement question or ask what the thread has already answered.',
-  'editorial-score-below-threshold': 'Improve the weakest categories; aim for 7/10 or better without padding.',
+  'editorial-score-below-threshold': 'Improve the weakest categories; aim for 8/10 or better without padding.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use natural cheeky Cockney phrasing and a clear, confident stance.',
@@ -96,12 +96,12 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   headroom: 1,
   coreReads: 5,
   notifications: 10,
-  researchOptional: 4,
-  researchDiscovery: 4,
+  researchOptional: 3,
+  researchDiscovery: 7,
   researchThreadReads: 3,
   publicActions: 8,
   authoritativeReadback: 7,
-  readbackRecovery: 8
+  readbackRecovery: 6
 });
 
 export function createResearchSubrequestBudgetPools(fetchImpl) {
@@ -115,8 +115,8 @@ export function createResearchSubrequestBudgetPools(fetchImpl) {
 export function createReadbackSubrequestBudgetPools(fetchImpl) {
   return Object.freeze({
     immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
-    // Eight requests reserve two held actions' two-endpoint/two-host recovery
-    // paths; anything else stays held for the next wake.
+    // Six requests allow one complete held-action recovery plus two reads of
+    // the next item; anything incomplete remains held for the next wake.
     recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
   });
 }
@@ -271,14 +271,13 @@ export function createRustyWorkerRuntime(env, {
       }
     : fetchImpl;
   // The protected lane plan totals 49, leaving one request of platform headroom.
-  // Four recovery requests complete one held action's two-endpoint/two-host
-  // readback without stealing fresh public-action or profile capacity.
+  // The six-request recovery pool can complete one held action and make two
+  // reads on the next; incomplete work remains held, never blindly resubmitted.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
-  // Keep Profile B's seven-request discussion-research allowance in physically
-  // separate pools: four feed-discovery requests and three fresh-thread reads.
-  // Optional conversations, follow planning and RSS use their own four-request
-  // pool; they cannot consume either dedicated discussion-research pool.
+  // Keep Profile B's seven source requests and three fresh-thread reads in
+  // separate protected pools. Optional conversations, follow planning and RSS
+  // use their own three-request pool and cannot consume either reserve.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
@@ -309,7 +308,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional conversations, RSS and follow research are bounded to four requests.
+    // Optional conversations, RSS and follow research are bounded to three requests.
     connectionRetries: 0
   });
   const researchThreadReadClient = createMoltbookReadClient({
@@ -319,7 +318,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // Four rotating feed-discovery reads have their own protected pool.
+    // Seven one-shot source reads have their own protected pool.
     // Earlier conversation/follow/RSS work cannot consume these requests.
     connectionRetries: 0
   });
@@ -797,6 +796,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
       rejection: unscoredAccepted ? 'editorial-review-missing' : result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
       editorialTotal: Number.isFinite(editorialReview?.total) ? editorialReview.total : null,
       editorialScores,
+      creativeContextFallbackUsed: result?.creativeContextDiagnostics?.fallbackUsed === true,
+      ...(typeof result?.creativeContextDiagnostics?.failureCode === 'string'
+        ? { creativeContextFailureCode: result.creativeContextDiagnostics.failureCode.slice(0, 48) } : {}),
       criticReview: result?.criticReview && typeof result.criticReview === 'object' ? {
         status: ['completed', 'invalid-response', 'provider-error', 'budget-unavailable'].includes(result.criticReview.status)
           ? result.criticReview.status : 'unknown',
@@ -1046,12 +1048,49 @@ function actionableWritingLessonReasons(reasons, contentType) {
   };
 
   const notificationWriter = draftNotificationReply ?? (aiWriting ? async (input) => {
-    const creativeContext = await buildSharedWritingMaterials(input, 'notification-reply', {
-      maxInspiration: 1,
-      maxResearch: 1,
-      maxVocabulary: 3,
-      maxIdeaPromptPool: 1
-    }, 'comment');
+    let creativeContext;
+    let creativeContextFailureCode = null;
+    try {
+      creativeContext = await buildSharedWritingMaterials(input, 'notification-reply', {
+        maxInspiration: 1,
+        maxResearch: 1,
+        maxVocabulary: 3,
+        maxIdeaPromptPool: 1
+      }, 'comment');
+    } catch (error) {
+      // Optional inspiration/context construction must not block a reply to a
+      // real notification. A genuine D1 daily-limit error still propagates so
+      // the free allowance is never bypassed.
+      if (isD1DailyResourceLimitError(error)) throw error;
+      const rawCode = typeof error?.code === 'string' && /^[A-Z0-9_]{2,48}$/iu.test(error.code)
+        ? error.code.toUpperCase()
+        : typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(error.name)
+          ? error.name : 'CREATIVE_CONTEXT_UNAVAILABLE';
+      creativeContextFailureCode = rawCode;
+      const fallbackExamples = Array.isArray(input.writingBrief?.successfulReplyExamples)
+        ? input.writingBrief.successfulReplyExamples
+        : Array.isArray(input.writingBrief?.successfulExamples) ? input.writingBrief.successfulExamples : [];
+      creativeContext = {
+        timestamp: null,
+        cockneyVocabulary: [],
+        inspiration: [],
+        research: [],
+        ideaPromptPool: [],
+        successfulExamples: fallbackExamples.slice(0, 3),
+        successfulReplyExamples: fallbackExamples.slice(0, 3),
+        recentHistory: Array.isArray(input.writingBrief?.recentHistory)
+          ? input.writingBrief.recentHistory.slice(0, 4) : [],
+        writingFeedbackRules: Array.isArray(input.writingBrief?.writingFeedbackRules)
+          ? input.writingBrief.writingFeedbackRules.slice(0, 4) : []
+      };
+    }
+    const creativeContextDiagnostics = {
+      fallbackUsed: Boolean(creativeContextFailureCode),
+      ...(creativeContextFailureCode ? {
+        failureStage: 'creative-context',
+        failureCode: creativeContextFailureCode
+      } : {})
+    };
     const creativeContextForWriting = {
       ...creativeContext,
       recentHistory: (creativeContext.recentHistory ?? []).slice(0, 4),
@@ -1096,27 +1135,29 @@ function actionableWritingLessonReasons(reasons, contentType) {
         rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
     });
-    if (drafted?.accepted === true) rememberRecentComment(drafted);
+    const draftedWithContextDiagnostics = { ...drafted, creativeContextDiagnostics };
+    if (draftedWithContextDiagnostics?.accepted === true) rememberRecentComment(draftedWithContextDiagnostics);
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
     const outcomeInput = {
       ...input,
       appliedWritingFeedbackRules: creativeContext.writingFeedbackRules ?? []
     };
-    if (!drafted || drafted.accepted !== true ||
-        (Array.isArray(drafted?.firstAttemptDiagnostics?.reasons) && drafted.firstAttemptDiagnostics.reasons.length > 0)) {
-      await recordWritingDraftFeedback(outcomeInput, drafted, 'comment', 'notification-reply');
-      await recordWritingDraftOutcome(outcomeInput, drafted, 'comment', 'notification-reply');
-      return drafted;
+    if (!draftedWithContextDiagnostics || draftedWithContextDiagnostics.accepted !== true ||
+        (Array.isArray(draftedWithContextDiagnostics?.firstAttemptDiagnostics?.reasons) && draftedWithContextDiagnostics.firstAttemptDiagnostics.reasons.length > 0)) {
+      await recordWritingDraftFeedback(outcomeInput, draftedWithContextDiagnostics, 'comment', 'notification-reply');
+      await recordWritingDraftOutcome(outcomeInput, draftedWithContextDiagnostics, 'comment', 'notification-reply');
+      return draftedWithContextDiagnostics;
     }
-    await recordWritingDraftOutcome(outcomeInput, drafted, 'comment', 'notification-reply');
+    await recordWritingDraftOutcome(outcomeInput, draftedWithContextDiagnostics, 'comment', 'notification-reply');
     return {
-      ...drafted,
+      ...draftedWithContextDiagnostics,
       creativeContext: {
         inspirationIds: creativeContext.inspiration.map(item => item.id),
         researchIds: creativeContext.research.map(item => item.id),
         ideaCardIds: creativeContext.ideaPromptPool.map(item => item.id),
         vocabularyCategories: [...new Set(creativeContext.cockneyVocabulary.map(item => item.category).filter(Boolean))],
-        contextTimestamp: creativeContext.timestamp
+        contextTimestamp: creativeContext.timestamp,
+        diagnostics: creativeContextDiagnostics
       }
     };
   } : async () => ({ accepted: false, reason: 'notification-ai-writer-unavailable' }));

@@ -10,7 +10,16 @@ on:
       - rusty-production-release-20261211
     paths:
       - 'src/research/**'
+      - 'src/platform/moltbook-research-sources.js'
+      - 'src/platform/moltbook-notification-sync.js'
+      - 'src/platform/moltbook-verification.js'
+      - 'src/content/ai-writing-service.js'
+      - 'src/worker/runtime-factory.js'
       - 'tests/research/**'
+      - 'tests/platform/moltbook-research-sources.test.js'
+      - 'tests/platform/moltbook-notification-sync.test.js'
+      - 'tests/platform/moltbook-verification.test.js'
+      - 'tests/content/ai-writing-service.test.js'
       - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/runtime-factory.test.js'
       - 'src/application/heartbeat-reporting.js'
@@ -24,7 +33,7 @@ permissions:
 jobs:
   profile-isolated-components:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     env:
       CLOUDFLARE_API_TOKEN: ""
       CLOUDFLARE_ACCOUNT_ID: ""
@@ -57,7 +66,19 @@ jobs:
       - name: Profile candidate-only discovery and fake-D1 regressions
         run: |
           mkdir -p profile/discovery
-          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js
+          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js tests/platform/moltbook-research-sources.test.js tests/research/research-cycle.test.js
+      - name: Profile first-pass writing units (offline)
+        run: |
+          mkdir -p profile/writing
+          node --cpu-prof --cpu-prof-dir=profile/writing --test --test-concurrency=1 tests/content/ai-writing-service.test.js
+      - name: Profile notification drafting and runtime units (offline)
+        run: |
+          mkdir -p profile/notifications
+          node --cpu-prof --cpu-prof-dir=profile/notifications --test --test-concurrency=1 tests/platform/moltbook-notification-sync.test.js tests/worker/runtime-factory.test.js
+      - name: Profile challenge verification units (offline; no challenge replay)
+        run: |
+          mkdir -p profile/verification
+          node --cpu-prof --cpu-prof-dir=profile/verification --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
       - name: Upload local CPU profiles
         uses: actions/upload-artifact@v4
         with:

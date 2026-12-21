@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, buildVerificationLearningGuidance } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -848,6 +848,8 @@ test('a definite failed challenge submission is recorded once and is never retri
   assert.equal(saved.at(-1).answerSubmissionAttempted, true);
   assert.equal(Object.hasOwn(saved.at(-1), 'answerSubmitted'), false);
   assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
+  assert.equal(saved.at(-1).platformFeedbackClass, 'operation-mismatch');
+  assert.equal(out.verificationFeedback.platformFeedbackClass, 'operation-mismatch');
   assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
 });
 
@@ -968,15 +970,34 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
   assert.equal(saved.reason, 'moltbook-rejected-verification');
   assert.equal(saved.platformFeedback.hint, 'Check the operation.');
+  assert.equal(saved.platformFeedbackClass, 'operation-mismatch');
   assert.equal(saved.solverAttempts.length, 2);
   assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
   assert.equal(writes.length, 1, 'a rejected answer must not be blindly retried');
   assert.equal(solverContexts.length, 2);
   assert.equal(solverContexts[0].previousFailures[0].reason, 'moltbook-rejected-verification');
+  assert.equal(solverContexts[0].previousFailures[0].platformFeedbackClass, 'operation-mismatch');
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'answerSubmitted'), false);
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'challengeText'), false);
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'platformFeedback'), false);
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'verifiedInterpretation'), false);
+});
+
+test('platform rejection feedback is reduced to a safe lesson category for future solves', () => {
+  const guidance = buildVerificationLearningGuidance([{
+    status: 'failed',
+    reason: 'moltbook-rejected-verification',
+    platformFeedback: {
+      statusCode: 400,
+      error: 'incorrect verification answer',
+      hint: 'The operation should be subtraction.',
+      message: 'The submitted result 98.00 was rejected.'
+    }
+  }]);
+  assert.match(guidance, /platform rejection pointed to operation wording/iu);
+  for (const secret of ['subtraction', 'incorrect verification answer', '98.00', 'submitted result']) {
+    assert.equal(guidance.includes(secret), false, 'raw platform feedback leaked into solver guidance: ' + secret);
+  }
 });
 
 test('the solver prompt warns against repeating an answer from a recorded failure', async () => {

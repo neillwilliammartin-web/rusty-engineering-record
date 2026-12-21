@@ -105,11 +105,11 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createTestRuntime({}), /D1 binding DB is required/);
 });
 
-test('notification editorial-score feedback matches the 7/10 threshold', () => {
+test('notification editorial-score feedback aims above the unchanged 8/10 quality gate', () => {
   const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
   assert.equal(rules.length, 1);
-  assert.ok(rules.some(rule => rule.includes('7/10')));
-  assert.equal(rules[0].includes('7/10'), true);
+  assert.ok(rules.some(rule => rule.includes('8/10')));
+  assert.equal(rules[0].includes('8/10'), true);
 });
 
 test('runtime builder requires the Moltbook key and account identity', () => {
@@ -1222,8 +1222,10 @@ test('notification reply writing uses the shared current research and Rusty crea
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockney London voice|Cockney London geezer/i);
-  assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
-  assert.match(prompt, /distinctive noun and verb, plus a useful consequence/);
+  assert.match(prompt, /one precise detail|exact comment/i);
+  assert.match(prompt, /useful distinction or consequence/i);
+  assert.match(prompt, /Aim for 8\/10/i);
+  assert.doesNotMatch(prompt, /I reckon|I think/i);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
@@ -1233,6 +1235,56 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
 });
 
+
+test('notification replies fall back to the source comment when optional creative-context assembly throws', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return {
+        response: 'That kettle can run the meeting, but someone still needs to check the plug.',
+        usage: { neurons: 19 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async url => {
+      const target = new URL(url);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'context-fallback-post', comment_id: 'context-fallback-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/context-fallback-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'context-fallback-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  // A malformed optional learning record makes shared context assembly throw
+  // before inference. The source comment remains sufficient to draft.
+  runtime.researchRepository.listResearchRecords = async () => null;
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1, 'the source-grounded first draft still reaches the model');
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.payload.creativeContext.diagnostics.fallbackUsed, true);
+  assert.equal(job.payload.creativeContext.diagnostics.failureStage, 'creative-context');
+  assert.equal(job.payload.creativeContext.diagnostics.failureCode, 'TypeError');
+  const prompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
+  assert.match(prompt, /autonomous AI agent/i);
+});
 
 test('notification reply prompts use comment lessons and exclude post-only feedback', async () => {
   const now = '2026-12-08T12:05:00.000Z';
@@ -1929,16 +1981,16 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
   assert.equal(reserved + headroom, cloudflareFreeLimit);
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, 5,
     'the public profile check requires status, own profile, public profile, posts and comments reads');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 8,
-    'two held actions can use both endpoints and the alternate-host fallback');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, 6,
+    'one held action can complete both endpoints and alternate-host fallbacks, with two reads left for the next held item');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, 7,
     'three fresh public actions retain one authoritative read per endpoint plus headroom');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 10,
     'one inbox page plus nine post-comment pages can clear a multi-page backlog');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
-    'optional conversations and RSS have a bounded four-request lane');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 4,
-    'three global feeds and one rotating source have a dedicated discovery lane');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 3,
+    'optional conversations and RSS have a bounded three-request lane');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 7,
+    'three global feeds, two searches and two community feeds have a dedicated discovery lane');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
     'three fresh thread comment reads have their own reserve, independent of RSS');
 });
@@ -1967,20 +2019,19 @@ test('external subrequest budget refuses work before Cloudflare hard failure', a
 
 
 test('optional research cannot consume Profile B discovery request reserve', async () => {
-  assert.equal(
-    WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery + WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads,
-    7,
-    'Profile B retains seven dedicated discussion-research requests across feed discovery and fresh-thread reads'
-  );
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
-    'optional research has its own smaller pool and cannot borrow the dedicated seven');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 7,
+    'Profile B has seven protected source reads');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
+    'fresh thread comment reads are a separate protected pool');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 3,
+    'optional research has its own smaller pool and cannot borrow either reserve');
   const sent = [];
   const pools = createResearchSubrequestBudgetPools(async url => {
     sent.push(url);
     return { ok: true };
   });
 
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 3; index += 1) {
     await pools.optionalFetch('https://example.com/optional-' + index);
   }
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
@@ -1990,7 +2041,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 7; index += 1) {
     await pools.discoveryFetch('https://example.com/discovery-' + index);
   }
   await assert.rejects(pools.discoveryFetch('https://example.com/discovery-overflow'), error => {
@@ -2010,12 +2061,12 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  assert.equal(sent.length, 11);
+  assert.equal(sent.length, 13);
   assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
-    name: 'research-optional', limit: 4, used: 4, remaining: 0
+    name: 'research-optional', limit: 3, used: 3, remaining: 0
   });
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
-    name: 'research-discovery', limit: 4, used: 4, remaining: 0
+    name: 'research-discovery', limit: 7, used: 7, remaining: 0
   });
   assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), {
     name: 'research-thread-reads', limit: 3, used: 3, remaining: 0
@@ -2030,12 +2081,12 @@ test('held-action recovery cannot consume immediate public readback capacity', a
     return { ok: true };
   });
 
-  for (let job = 0; job < 2; job += 1) {
-    for (const endpoint of ['thread', 'profile']) {
-      await pools.recoveryFetch('https://example.com/' + endpoint + '-primary-' + job);
-      await pools.recoveryFetch('https://moltbook.com/' + endpoint + '-public-fallback-' + job);
-    }
+  for (const endpoint of ['thread', 'profile']) {
+    await pools.recoveryFetch('https://example.com/' + endpoint + '-primary-0');
+    await pools.recoveryFetch('https://moltbook.com/' + endpoint + '-public-fallback-0');
   }
+  await pools.recoveryFetch('https://example.com/thread-primary-1');
+  await pools.recoveryFetch('https://moltbook.com/thread-public-fallback-1');
   await assert.rejects(pools.recoveryFetch('https://example.com/recovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
     assert.equal(error.notSent, true);
@@ -2046,9 +2097,9 @@ test('held-action recovery cannot consume immediate public readback capacity', a
   for (let index = 0; index < 7; index += 1) {
     await pools.immediateFetch('https://example.com/immediate-' + index);
   }
-  assert.equal(sent.length, 15);
+  assert.equal(sent.length, 13);
   assert.deepEqual(pools.recoveryFetch.getBudgetSnapshot(), {
-    name: 'readback-recovery', limit: 8, used: 8, remaining: 0
+    name: 'readback-recovery', limit: 6, used: 6, remaining: 0
   });
   assert.deepEqual(pools.immediateFetch.getBudgetSnapshot(), {
     name: 'authoritative-readback', limit: 7, used: 7, remaining: 0

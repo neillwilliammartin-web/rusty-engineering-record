@@ -2447,13 +2447,38 @@ function sanitisedFeedbackText(value, limit) {
   return safeText(value, limit)?.replace(/\b\d+(?:\.\d+)?\b/gu, '[number]') ?? null;
 }
 
+function classifyPlatformFeedback(feedback) {
+  const text = [feedback?.error, feedback?.hint, feedback?.message]
+    .filter(value => typeof value === 'string')
+    .join(' ')
+    .toLowerCase();
+  if (!text) return null;
+  if (/\b(?:operation|operator|addition|subtraction|multiply|multiplication|divide|division|sum|product)\b/u.test(text)) return 'operation-mismatch';
+  if (/\b(?:unit|units|dimension|metres?|meters?|seconds?|speed|velocity|force)\b/u.test(text)) return 'unit-or-dimension-mismatch';
+  if (/\b(?:format|decimal|integer|number|precision|numeric)\b/u.test(text)) return 'answer-format-mismatch';
+  if (/\b(?:incorrect|wrong|invalid|reject|not correct)\b/u.test(text)) return 'answer-rejected';
+  return null;
+}
+
+export const VERIFICATION_PLATFORM_FEEDBACK_GUIDANCE = Object.freeze({
+  'operation-mismatch': 'A platform rejection pointed to operation wording. On a fresh challenge, identify the explicit operation cue from the current source and independently verify its direction; never reuse previous operands or answers.',
+  'unit-or-dimension-mismatch': 'A platform rejection pointed to units or dimensions. Check both current operands and the requested result share the required dimension; do not infer a conversion.',
+  'answer-format-mismatch': 'A platform rejection pointed to answer format. Confirm the required numeric form from the current task; never alter correct arithmetic to guess formatting.',
+  'answer-rejected': 'A platform rejected a locally checked answer. Re-read the entire fresh challenge and independently re-derive every value; never reuse the prior answer.'
+});
+
 function summarizePlatformFeedback(body, statusCode) {
   const data = obj(body) ?? {};
-  return {
-    statusCode,
+  const feedback = {
     error: sanitisedFeedbackText(data.error ?? data.code, 160),
     hint: sanitisedFeedbackText(data.hint, 240),
     message: sanitisedFeedbackText(data.message, 160)
+  };
+  const platformFeedbackClass = classifyPlatformFeedback(feedback);
+  return {
+    statusCode,
+    ...feedback,
+    ...(platformFeedbackClass ? { platformFeedbackClass } : {})
   };
 }
 
@@ -2497,6 +2522,7 @@ export function buildVerificationLearningGuidance(records = []) {
   const failed = [];
   const seenReasons = new Set();
   const seenChecks = new Set();
+  const seenPlatformFeedbackClasses = new Set();
   const recordsWithChecks = source.filter(record => record && record.status !== 'verified');
   // Outcome lessons lead only when they add context; a single specific check
   // is more useful than a generic alias. This keeps complete lessons in budget.
@@ -2505,11 +2531,20 @@ export function buildVerificationLearningGuidance(records = []) {
     const checks = [...new Set((Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
       .filter(key => Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, key)))];
-    if (checks.length === 1 || seenReasons.has(reason)) continue;
-    seenReasons.add(reason);
-    failed.push(VERIFICATION_REASON_LESSON_GUIDANCE[reason] ??
-      (reason.includes('expired') ? VERIFICATION_REASON_LESSON_GUIDANCE['challenge-expired'] :
-        VERIFICATION_REASON_LESSON_GUIDANCE.unknown));
+    if (checks.length !== 1 && !seenReasons.has(reason)) {
+      seenReasons.add(reason);
+      failed.push(VERIFICATION_REASON_LESSON_GUIDANCE[reason] ??
+        (reason.includes('expired') ? VERIFICATION_REASON_LESSON_GUIDANCE['challenge-expired'] :
+          VERIFICATION_REASON_LESSON_GUIDANCE.unknown));
+    }
+    // Existing records may contain platform feedback without a class. Reduce
+    // it to a fixed allowlisted category; never pass raw text or old answers on.
+    const feedbackClass = Object.hasOwn(VERIFICATION_PLATFORM_FEEDBACK_GUIDANCE, record.platformFeedbackClass)
+      ? record.platformFeedbackClass : classifyPlatformFeedback(record.platformFeedback);
+    if (feedbackClass && !seenPlatformFeedbackClasses.has(feedbackClass)) {
+      seenPlatformFeedbackClasses.add(feedbackClass);
+      failed.push(VERIFICATION_PLATFORM_FEEDBACK_GUIDANCE[feedbackClass]);
+    }
   }
   for (const record of recordsWithChecks) {
     const checks = [...new Set((Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
@@ -2662,6 +2697,10 @@ function sanitisePreviousVerificationLearning(records = []) {
     return {
       status: record.status === 'verified' ? 'verified' : 'failed',
       reason: safeText(record.reason, 100) ?? 'unknown',
+      ...(Object.hasOwn(VERIFICATION_PLATFORM_FEEDBACK_GUIDANCE, record.platformFeedbackClass)
+        ? { platformFeedbackClass: record.platformFeedbackClass }
+        : classifyPlatformFeedback(record.platformFeedback)
+          ? { platformFeedbackClass: classifyPlatformFeedback(record.platformFeedback) } : {}),
       solverAttempts,
       ...( ['+', '-', '*', '/'].includes(operator)
         ? { verifiedInterpretation: { operator } } : {})
@@ -3081,8 +3120,12 @@ export function createMoltbookVerificationHandler({
             statusCode: platformFeedback.statusCode,
             error: platformFeedback.error,
             hint: platformFeedback.hint,
-            message: platformFeedback.message
+            message: platformFeedback.message,
+            ...(platformFeedback.platformFeedbackClass
+              ? { platformFeedbackClass: platformFeedback.platformFeedbackClass } : {})
           } : null,
+          ...(platformFeedback?.platformFeedbackClass
+            ? { platformFeedbackClass: platformFeedback.platformFeedbackClass } : {}),
           learningEventId: 'final',
           recordedAt: new Date(clock()).toISOString()
         };

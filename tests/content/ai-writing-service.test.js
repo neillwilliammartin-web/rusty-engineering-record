@@ -639,7 +639,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
     'LESSON_WIT: add a fresh, fair contrast.',
-    'LESSON_SCORE: aim for 7/10.'
+    'LESSON_SCORE: aim for 8/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -671,8 +671,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
@@ -829,7 +829,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 7/10 writing method', async () => {
+test('scheduled-post first pass aims for 8/10 across the five-category writing rubric', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -1104,9 +1104,9 @@ test('notification repair gives explicit first-person and contrast cues after a 
   assert.equal(calls, 2);
   assert.equal(result.accepted, true, JSON.stringify(result));
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /clear first-person stance and contrast/u);
-  assert.match(prompts[1], /Use “but”, “however”, “yet” or one pointed question/u);
-  assert.match(prompts[1], /pointed question/u);
+  assert.match(prompts[1], /clear point of view|point of view clear/u);
+  assert.match(prompts[1], /source-grounded contrast or fair evidence challenge/u);
+  assert.doesNotMatch(prompts[1], /I reckon|I think|first-person stance/i);
 });
 
 test('notification compact briefs preserve full first-pass instructions and editorial lessons', async () => {
@@ -1888,16 +1888,18 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
   assert.match(inputs[0].messages[0].content, /direct notification reply.*Rusty’s dry Cockney London voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb/i);
-  assert.match(inputs[0].messages[0].content, /useful consequence/i);
+  assert.match(inputs[0].messages[0].content, /one precise detail/i);
+  assert.match(inputs[0].messages[0].content, /useful distinction or consequence/i);
+  assert.match(inputs[0].messages[0].content, /Aim for 8\/10/i);
+  assert.doesNotMatch(inputs[0].messages[0].content, /I reckon|I think/i);
   assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a new consequence, counterpoint or pointed question, with a clear first-person stance and contrast/i);
+  assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a useful consequence or fair contrast, with a clear point of view/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1942,7 +1944,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
 });
 
 
-test('compact scheduled-post prompts preserve full QA repair feedback and state the 7/10 editorial gate', async () => {
+test('compact scheduled-post prompts preserve full QA repair feedback and aim above the unchanged gate', async () => {
   const repo = repository();
   let prompt = '';
   const writer = createAccountedAiWritingService({
@@ -1959,7 +1961,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     'Use Rusty’s dry Cockney London voice with natural East End idiom, without phonetic caricature.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 7/10 without padding or breaking the sentence limit.'
+    'Aim for 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1969,7 +1971,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     sourceText: 'People walked along the street and the shops opened as usual.',
     writingBrief: {
       instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
-        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 7/10 target.',
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 8/10 target.',
       writingFeedbackRules: feedback
     },
     compactPrompt: 'scheduled-post',
@@ -1978,7 +1980,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
-  assert.match(prompt, /7\/10/i);
+  assert.match(prompt, /8\/10/i);
   assert.match(prompt, /Cockney London geezer voice|Cockney London voice/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
@@ -2001,7 +2003,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     'Use Rusty’s dry Cockney London voice with natural East End idiom, without phonetic caricature.',
     'Add one useful implication or relevant question.',
     'Use a thread-specific reversal, absurd escalation, mock authority, status inversion, personification or dry understatement when humour fits; otherwise use a clear grounded challenge.',
-    'Reach 7/10 without padding or breaking the sentence limit.'
+    'Aim for 8/10 without padding or breaking the sentence limit.'
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
@@ -2451,10 +2453,11 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.equal(result.repairAttempts, 0, 'the example must pass first time');
   assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
-  assert.match(prompt, /first-person stance/i);
-  assert.match(prompt, /clear contrast/i);
-  assert.match(prompt, /useful consequence|reader value/i);
-  assert.match(prompt, /distinctive noun and verb/i);
+  assert.match(prompt, /Make Rusty’s view clear|point of view clear/i);
+  assert.match(prompt, /useful distinction or consequence/i);
+  assert.match(prompt, /source-specific dry turn only when it naturally fits/i);
+  assert.match(prompt, /Aim for 8\/10/i);
+  assert.doesNotMatch(prompt, /I reckon|I think|first-person stance|distinctive noun and verb/i);
   assert.match(prompt, /Serious: fair challenge/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
@@ -2553,12 +2556,14 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userPrompt = requests[0].messages[1].content;
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
-      assert.match(promptText, /first-person stance/i);
+      assert.match(promptText, /Make Rusty’s view clear|point of view clear/i);
+      assert.doesNotMatch(promptText, /I reckon|I think|first-person stance/i);
+      assert.match(promptText, /Aim for 8\/10/i);
       assert.match(promptText, /Defend Rusty’s point with evidence; correct errors, concede only what is wrong/i);
       assert.match(promptText, /Choose length from the subject: one line or several sentences\/paragraphs/i);
       assert.doesNotMatch(promptText, /8–18|4–25|25 words|one complete sentence/i);
       assert.match(promptText, /terminal punctuation/i);
-      assert.match(promptText, /source-specific comic turn or dry turn/i);
+      assert.match(promptText, /source-specific dry turn only when it naturally fits/i);
     }
     assert.ok(systemPrompt.length + userPrompt.length <= 1_800,
       `compact prompt exceeded 1,800 characters: ${systemPrompt.length + userPrompt.length}`);
