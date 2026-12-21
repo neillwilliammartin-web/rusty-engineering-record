@@ -308,6 +308,8 @@ export default {
           eventType: event.value.type,
           phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
           phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
+          phaseOneStubbedReadRequests: phaseOnePayload?.stubbedReadRequests ?? 0,
+          phaseOnePublicWritesEnabled: phaseOnePayload?.publicWritesEnabled ?? null,
           publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
           externalFetchAttempts: blockedFetchCalls
         });
