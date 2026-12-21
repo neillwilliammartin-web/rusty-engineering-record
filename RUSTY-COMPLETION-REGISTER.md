@@ -7,7 +7,8 @@
 - **CPU profile evidence:** 16 local Node/V8 profiles were summarised and inspected. The largest sampled application work came from verification evidence normalisation and editorial scoring in challenge-heavy/offline tests. These are not Cloudflare Worker CPU measurements and do not prove the live Cron CPU overrun is fixed. Keep the over-limit CPU warning open pending actual Cloudflare scheduled-invocation evidence.
 - **Telemetry status:** PR #950 extends the existing one-event-per-natural-heartbeat PostHog summary and adds exact heartbeat/log timestamps plus bounded operational evidence. Do not claim the reporting gap is fixed until the first natural post-v329 event is independently read back. At this checkpoint, the next natural heartbeat is due at 03:45 UTC; do not replay it.
 - **Do not overstate this proof:** the restart gate was local Wrangler with isolated local D1. The remote Cloudflare isolated-runtime workflow remains disabled and did not run. No synthetic heartbeat, challenge replay or public test action was performed.
-- **Continuity:** verify the 03:45 natural heartbeat and its PostHog event through the normal independent evidence path, then retain the separate CPU-compliance investigation. The live version is v329; v328 is superseded.
+- **Superseded draft:** PR #951 was closed without merging. Its branch uses an older 20-minute/four-filter Observability lookup and is not safe to merge over v329. No #951 code is in production; its extra profile-status/Social Pulse fields and wider offline profiling remain possible follow-up work after live telemetry readback.
+- **Continuity:** verify the 03:45 natural heartbeat and its PostHog event through the normal independent evidence path, then retain the separate CPU-compliance investigation. The live version is v329; v328 is superseded. Open PR count: 0.
 
 ---
 
