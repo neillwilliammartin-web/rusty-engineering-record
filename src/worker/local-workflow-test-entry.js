@@ -394,7 +394,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           phase: 'two',
           continuationEnvelope,
           stubbedReadRequests,
-          publicWritesEnabled: candidateProof.publicWritesEnabled
+          publicWritesEnabled: sourceProof.publicWritesEnabled
         })).run();
       return {
         markerId,
