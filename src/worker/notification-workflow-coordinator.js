@@ -560,7 +560,7 @@ export async function runNotificationCommentCursorCommitStep({
         pageCursor: persisted.committed.cursor,
         expectedCursor: null,
         nextCursor: null,
-        hasMorePages: false,
+        hasMorePages: persisted.committed.hasMorePages === true,
         ordinal: 0
       }
     },
