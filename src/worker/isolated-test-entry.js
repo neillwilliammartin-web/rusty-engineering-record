@@ -370,6 +370,10 @@ export default {
           phaseTwoMarkerCount: phaseTwoPayload?.continuationEnvelope ? 1 : 0,
           phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
           phaseTwoEnvelope: phaseTwoPayload?.continuationEnvelope ?? null,
+          phaseOneStubbedReadRequests: phaseOnePayload?.stubbedReadRequests ?? 0,
+          phaseTwoStubbedReadRequests: phaseTwoPayload?.stubbedReadRequests ?? 0,
+          phaseOnePublicWritesEnabled: phaseOnePayload?.publicWritesEnabled ?? null,
+          phaseTwoPublicWritesEnabled: phaseTwoPayload?.publicWritesEnabled ?? null,
           publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
           externalFetchAttempts: blockedFetchCalls
         });
