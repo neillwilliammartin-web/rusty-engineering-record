@@ -30,6 +30,7 @@ function cleanEnvironment() {
   delete env.CF_API_TOKEN;
   delete env.CLOUDFLARE_API_KEY;
   delete env.CLOUDFLARE_EMAIL;
+  delete env.CLOUDFLARE_ACCOUNT_ID;
   return env;
 }
 
