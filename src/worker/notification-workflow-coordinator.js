@@ -159,8 +159,8 @@ export async function runNotificationPostQueueSelectionStep({
 
   const active = createHeartbeatWorkflowEnvelope({
     ...current,
-    phase: 'notification-post-queue',
-    workUnit: { kind: 'notification-post-queue', recordId: 'post-queue' }
+    phase: 'notification-page',
+    workUnit: { kind: 'notification-page', recordId: 'post-queue' }
   });
   const persisted = await step.do(
     getHeartbeatWorkflowStepName(active),
