@@ -297,12 +297,24 @@ export default {
         } finally {
           if (typeof subscription[Symbol.dispose] === 'function') subscription[Symbol.dispose]();
         }
-        if (event.done || event.value?.type !== 'wait_started') {
-          return Response.json({ ok: false, error: 'Workflow did not enter its durable event wait' }, { status: 409 });
-        }
-        const phaseOne = await env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
-          .bind(markerId + ':phase-one').first();
+        const [workflowStatus, phaseOne] = await Promise.all([
+          instance.status(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+            .bind(markerId + ':phase-one').first()
+        ]);
         const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
+        if (event.done || event.value?.type !== 'wait_started') {
+          return Response.json({
+            ok: false,
+            error: 'Workflow did not enter its durable event wait',
+            eventType: event.value?.type ?? null,
+            workflowStatus: workflowStatus?.status ?? 'unknown',
+            workflowError: typeof workflowStatus?.error === 'string'
+              ? workflowStatus.error.slice(0, 300) : null,
+            phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
+            phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null
+          }, { status: 409 });
+        }
         return Response.json({
           ok: true,
           eventType: event.value.type,
