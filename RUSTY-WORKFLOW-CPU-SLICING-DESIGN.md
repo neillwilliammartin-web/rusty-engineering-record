@@ -241,3 +241,12 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - Per-post comment cursor commit now requires an explicitly confirmed commit result.
 - This is not a deployed Cloudflare WorkflowEntrypoint/resource or production Cron integration. Reply draft/queue/acknowledgement and complete research orchestration remain outstanding. Offline CPU profiling does not prove live CPU compliance.
 - Production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity remain untouched. £0 / Cloudflare Free only.
+
+
+## 2026-12-21 — resource-free Workflow entrypoint bundle proof
+
+- **Exact tested SHA:** `d69973d3a748d41deb91241597c77df741034a38`, PR #963 open/draft.
+- The alternate `research-workflow-worker.js` imports Cloudflare `WorkflowEntrypoint`, exports `RustyResearchWorkflow`, and delegates to the testable Workflow instance runner. The no-resource offline Wrangler config successfully bundles it.
+- Exact-head Source CI passed 1,916/1,916; writing, verification, fast feedback and offline CPU profile all passed (runs 50916737201, 50916737270, 50916737166, 50916737165, 50916738002). The CPU gate includes the resource-free Workflow bundle dry-run.
+- No Workflow binding/resource, D1, KV, AI, routes, Cron or public hostname is declared by the offline config. This is bundle evidence only; no resource creation, deployment or live Workflow execution.
+- Per-post selection, reply draft/queue/acknowledgement, public-write/readback, full notification/comment two-process restart proof and live CPU diagnosis remain outstanding. Production Worker v331 and natural :15/:45 Cron remain untouched; £0 / Cloudflare Free only.
