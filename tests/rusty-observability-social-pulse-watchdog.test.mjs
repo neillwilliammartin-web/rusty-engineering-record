@@ -38,6 +38,7 @@ const row = (id, heartbeatId, at, interactions = []) => ({
     finished: true,
     stepCount: 1,
     publicWrites: 1,
+    preflightDurationMs: 3,
     runtimeInitDurationMs: 5,
     stepBatchDurationMs: 10,
     stepDurationMsTotal: 7,
@@ -160,6 +161,7 @@ test('queries one exact Worker heartbeat and preserves every batch in its summar
   assert.equal(result.status, 'checked');
   assert.equal(result.heartbeatSummary.heartbeatId, HEARTBEAT_ID);
   assert.equal(result.heartbeatSummary.stepSummaries.length, 2);
+  assert.equal(result.heartbeatSummary.preflightDurationMs, 6);
   assert.equal(result.heartbeatSummary.runtimeInitDurationMs, 10);
   assert.equal(result.heartbeatSummary.stepBatchDurationMs, 20);
   assert.equal(result.heartbeatSummary.stepDurationMsTotal, 14);
@@ -175,6 +177,7 @@ test('queries one exact Worker heartbeat and preserves every batch in its summar
   assert.match(result.summary, /Current heartbeat record: CHECKED/);
   assert.match(result.summary, /HEARTBEAT WORK/);
   assert.match(result.summary, /Wall time \(not CPU\)/);
+  assert.match(result.summary, /preflight 6 ms/);
 });
 
 test('restored checkpoint uses the exact heartbeat window and reports a complete bounded lookup', async () => {
