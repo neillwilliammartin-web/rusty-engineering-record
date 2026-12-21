@@ -827,7 +827,7 @@ export async function runNotificationPostSelectionWorkflow({
           return { committed, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
         }
       );
-      if (!persisted || typeof persisted !== 'object ||
+      if (!persisted || typeof persisted !== 'object' ||
           !persisted.committed || typeof persisted.committed.status !== 'string' ||
           !persisted.subrequestBudgetSnapshot) {
         throw new TypeError('durable notification post scan cursor commit returned an invalid checkpoint');
