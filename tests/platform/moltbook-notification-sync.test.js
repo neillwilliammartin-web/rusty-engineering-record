@@ -3795,7 +3795,7 @@ test('one-comment Workflow unit resumes from a durable checkpoint in a fresh run
     readClient, repository, postId: 'post-resume', cursor: 'page-cursor-1',
     limit: 20, agentName: 'rustybollocks', homeReportedCount: 2
   });
-  assert.equal(first.status, 'processed');
+  assert.equal(first.status, 'processed', JSON.stringify(first.read));
   assert.equal(first.processed.commentId, 'comment-resume-1');
   assert.deepEqual(first.checkpoint.processedCommentIds, ['comment-resume-1']);
   assert.equal(first.checkpoint.cursor, 'page-cursor-1');
