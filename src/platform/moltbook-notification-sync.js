@@ -1467,6 +1467,7 @@ export async function commitNotificationInboxPageWorkUnit({
 
 export function createMoltbookNotificationSynchronizer({
   readClient,
+  homeReadClient = null,
   repository,
   agentName,
   agentId = null,
@@ -1482,6 +1483,10 @@ export function createMoltbookNotificationSynchronizer({
   if (!readClient || typeof readClient.getNotifications !== 'function' ||
       typeof readClient.getPostComments !== 'function') {
     throw new TypeError('Moltbook notification and post-comment read methods are required');
+  }
+  const homeClient = homeReadClient ?? readClient;
+  if (!homeClient || typeof homeClient !== 'object') {
+    throw new TypeError('Moltbook home activity reader must be a read client');
   }
   if (!repository || typeof repository.saveNotification !== 'function' ||
       typeof repository.saveJob !== 'function') {
@@ -1509,6 +1514,27 @@ export function createMoltbookNotificationSynchronizer({
   }
 
   return Object.freeze({
+    async readHomeActivityWorkUnit() {
+      if (typeof homeClient.getHome !== 'function') {
+        return Object.freeze({ status: 'not-supported', rows: [], reason: 'home-read-not-supported' });
+      }
+      const budget = typeof homeClient.getBudgetSnapshot === 'function'
+        ? homeClient.getBudgetSnapshot() : null;
+      if (Number.isFinite(budget?.remaining) && budget.remaining < 1) {
+        return Object.freeze({ status: 'deferred', rows: [], reason: 'core-read-budget-exhausted' });
+      }
+      try {
+        const rows = publicHomeActivity(await homeClient.getHome());
+        return Object.freeze({ status: 'available', rows: Object.freeze(rows) });
+      } catch (error) {
+        if (isD1DailyRowReadLimitError(error)) throw error;
+        return Object.freeze({
+          status: 'unavailable',
+          rows: [],
+          reason: error?.code ?? error?.name ?? 'home-read-failed'
+        });
+      }
+    },
     selectPostWorkUnit(input = {}) {
       return selectNotificationPostWorkUnit(
         input.postIds,
@@ -1606,12 +1632,12 @@ export function createMoltbookNotificationSynchronizer({
       // Moltbook's current heartbeat contract says /home is the first
       // check-in call. It gives the account-level activity summary before
       // Rusty spends any of the remaining protected notification reads.
-      const homeRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
-        ? readClient.getBudgetSnapshot() : null;
-      if (typeof readClient.getHome === 'function' &&
+      const homeRequestBudget = typeof homeClient.getBudgetSnapshot === 'function'
+        ? homeClient.getBudgetSnapshot() : null;
+      if (typeof homeClient.getHome === 'function' &&
           (!Number.isFinite(homeRequestBudget?.remaining) || homeRequestBudget.remaining > 0)) {
         try {
-          homeActivityRows = publicHomeActivity(await readClient.getHome());
+          homeActivityRows = publicHomeActivity(await homeClient.getHome());
           homeReadStatus = 'available';
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
@@ -1626,7 +1652,7 @@ export function createMoltbookNotificationSynchronizer({
             responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
           };
         }
-      } else if (typeof readClient.getHome === 'function') {
+      } else if (typeof homeClient.getHome === 'function') {
         homeReadStatus = 'deferred';
       }
       const inboxRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
