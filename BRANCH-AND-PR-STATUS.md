@@ -1,3 +1,13 @@
+## 2026-12-21T21:18:01Z — PR #963 completion-metadata handoff validated
+
+- **Active candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`, exact tested head `4288f68750ebe30d93ec4ea58d822e06661ba658`, **open / draft / mergeable / undeployed**.
+- **Latest change:** source commit `3dc34b617a5d99f149a3e00e3e4e64e3f661d5f1` and test commit `4288f68750ebe30d93ec4ea58d822e06661ba658` make the deferred heartbeat-completion metadata available in the returned durable checkpoint and restore it after an isolate boundary.
+- **Exact-head gates:** Source CI [50901140504] passed **1,849/1,849**; first-pass writing [50901140457], offline verification [50901140499], fast PR feedback [50901140474] and offline CPU profile [50901140661] all passed on the same SHA.
+- **Evidence boundary:** this validates only the completion-metadata handoff. Full heartbeat input/state persistence, production Workflow orchestration, notification/public-action phase slicing and per-step CPU compliance remain outstanding. The local two-process restart proof remains isolated test evidence only.
+- **Production:** Worker v331 remains live; Cron remains `15,45 * * * *`. No production binding/resource, D1/KV operation, migration, secret, AI call, public action, remote isolated test or deployment. Live CPU / `RST-RUN-001` remains unresolved. Keep PR #963 draft. £0 / Cloudflare Free, Gemma 4 26B and Barry Onions separation unchanged.
+
+---
+
 ## 2026-12-21T21:13:00Z — PR #963 candidate gates green; production unchanged
 
 - **Production branch:** `rusty-production-release-20261211`. Live Worker remains v331 at 100% traffic; Cron remains `15,45 * * * *`.
