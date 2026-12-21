@@ -14,6 +14,7 @@ import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 import { runImprovementCouncil } from './improvement-council.js';
+import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 
 async function loadCreativeHistory(repository) {
   let creativeHistory = [];
@@ -599,7 +600,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
   if (workUnit !== null && (!workUnit || typeof workUnit !== 'object' ||
-      !['conversation', 'discussion-candidate', 'discussion-discovery'].includes(workUnit.kind) ||
+      !['conversation', 'discussion-candidate', 'discussion-discovery', 'discussion-source'].includes(workUnit.kind) ||
       typeof workUnit.recordId !== 'string' || !workUnit.recordId.trim())) {
     throw new TypeError('workUnit must be null or a conversation/discussion discovery/candidate unit with a recordId');
   }
@@ -613,6 +614,136 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
     }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  if (workUnit?.kind === 'discussion-source') {
+    const prefix = workUnit.recordId.slice(0, workUnit.recordId.indexOf(':'));
+    const sourceId = workUnit.recordId.startsWith(workUnit.recordId.slice(0, workUnit.recordId.indexOf(':')) + ':')
+      ? workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1) : '';
+    if (!prefix || !sourceId || prefix.length > 128) {
+      throw new TypeError('discussion source work-unit identity is invalid');
+    }
+    const descriptors = planDiscussionDiscoverySources({
+      now: observedAt, workProfile, hasSearch: true
+    });
+    const source = descriptors.find(item => item.sourceId === sourceId);
+    if (!source || typeof sources.readDiscussionDiscoverySourceWorkUnit !== 'function') {
+      throw new TypeError('discussion source work unit does not match a supported planned source');
+    }
+    const checkpointId = 'discussion-source:' + prefix + ':' + source.sourceId;
+    const planCheckpointId = 'discussion-source-plan:' + prefix;
+    if (checkpointId.length > 160 || planCheckpointId.length > 160) {
+      throw new RangeError('discussion source checkpoint identity exceeds the D1 record ID limit');
+    }
+    const loadRecord = async id => {
+      if (typeof repository.getResearchRecord === 'function') return repository.getResearchRecord(id);
+      const records = await repository.listResearchRecords({ kind: 'discussion-discovery-source', limit: 2000 });
+      return records.find(item => item.id === id) ?? null;
+    };
+    const existing = await loadRecord(checkpointId);
+    if (existing) {
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [existing.diagnostic],
+        workUnit: { completed: true },
+        ...(existing.subrequestBudgetSnapshot ? {
+          subrequestBudgetSnapshot: existing.subrequestBudgetSnapshot
+        } : typeof getSubrequestBudgetSnapshot === 'function' ? {
+          subrequestBudgetSnapshot: getSubrequestBudgetSnapshot()
+        } : {})
+      };
+    }
+    let allowSearches = true;
+    if (source.type === 'search') {
+      let planCheckpoint = await loadRecord(planCheckpointId);
+      if (!planCheckpoint) {
+        const budget = typeof sources.getBudgetSnapshot === 'function'
+          ? sources.getBudgetSnapshot() : null;
+        const required = workProfile === 'b' ? 4 : 1;
+        allowSearches = !budget || !Number.isFinite(budget.remaining) || budget.remaining >= required;
+        planCheckpoint = await repository.saveResearchRecord({
+          id: planCheckpointId,
+          kind: 'discussion-discovery-plan',
+          lane: 'owner_other',
+          subjectId: prefix,
+          createdAt: observedAt,
+          heartbeatId: prefix,
+          workProfile,
+          allowSearches,
+          requiredSupplementaryRequests: required,
+          remainingAtDecision: Number.isFinite(budget?.remaining) ? budget.remaining : null
+        });
+      } else {
+        if (planCheckpoint.heartbeatId !== prefix || planCheckpoint.workProfile !== workProfile ||
+            typeof planCheckpoint.allowSearches !== 'boolean') {
+          throw new Error('discussion source search preflight checkpoint is incompatible');
+        }
+        allowSearches = planCheckpoint.allowSearches;
+      }
+    }
+    const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
+      source,
+      limit: settings.discussionScanLimit ?? 50,
+      workProfile,
+      allowSearches
+    });
+    const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
+      .slice(0, source.type === 'submolt' ? 12 : source.type === 'search' ? 10 : 50)
+      .flatMap(post => {
+        const id = post?.id ?? post?.post_id;
+        if (typeof id !== 'string' || !id.trim() || id.length > 160) return [];
+        const author = post?.author && typeof post.author === 'object' ? post.author : {};
+        const content = typeof post.content === 'string' ? post.content
+          : typeof post.content_preview === 'string' ? post.content_preview
+            : typeof post.preview === 'string' ? post.preview : '';
+        return [{
+          id,
+          title: typeof post.title === 'string' ? post.title.slice(0, 200) : '',
+          content: content.slice(0, 8000),
+          created_at: post.created_at ?? post.createdAt ?? null,
+          submolt_name: post.submolt_name ?? (typeof post.submolt === 'string' ? post.submolt : post.submolt?.name ?? post.submolt?.slug) ?? post.community_name ?? post.community?.name ?? null,
+          author_id: author.id ?? post.author_id ?? null,
+          author_name: post.author_name ?? author.name ?? post.agent_name ?? null,
+          author: {
+            id: author.id ?? post.author_id ?? post.author_name ?? author.name ?? null,
+            name: author.name ?? post.author_name ?? post.agent_name ?? null,
+            ...(Number.isFinite(Number(author.karma)) ? { karma: Number(author.karma) } : {})
+          },
+          upvotes: post.upvotes ?? post.upvote_count ?? null,
+          upvote_count: post.upvote_count ?? null,
+          score: post.score ?? null,
+          comment_count: post.comment_count ?? post.comments_count ?? 0,
+          comments_count: post.comments_count ?? null,
+          quality_score: post.quality_score ?? post.qualityScore ?? null,
+          url: post.url ?? null,
+          permalink: post.permalink ?? null
+        }];
+      });
+    const budgetSnapshot = typeof getSubrequestBudgetSnapshot === 'function'
+      ? getSubrequestBudgetSnapshot() : null;
+    const saved = await repository.saveResearchRecord({
+      id: checkpointId,
+      kind: 'discussion-discovery-source',
+      lane: 'owner_other',
+      subjectId: source.sourceId,
+      createdAt: observedAt,
+      heartbeatId: prefix,
+      workProfile,
+      sourceId: source.sourceId,
+      type: source.type,
+      broadDiscovery: source.broadDiscovery === true,
+      status: sourceResult.status,
+      diagnostic: sourceResult.diagnostic,
+      posts: projectedPosts,
+      subrequestBudgetSnapshot: budgetSnapshot
+    });
+    return {
+      observedAt,
+      discussionDiscoveryCompleted: false,
+      discussionSourceDiagnostics: [saved.diagnostic],
+      workUnit: { completed: true },
+      ...(budgetSnapshot ? { subrequestBudgetSnapshot: budgetSnapshot } : {})
+    };
+  }
   let rustyResearchContext = null;
   const getRustyResearchContext = async () => {
     if (rustyResearchContext !== null) return rustyResearchContext;
