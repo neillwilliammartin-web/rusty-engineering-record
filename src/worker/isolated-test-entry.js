@@ -381,23 +381,27 @@ export default {
         return Response.json({ ok: false, error: 'Invalid local Workflow status parameters' }, { status: 400 });
       }
       try {
-        const [instance, phaseOne, phaseTwo, phaseTwoError] = await Promise.all([
+        const [instance, phaseOne, phaseTwo, phaseTwoError, waitMarker] = await Promise.all([
           env.WORKFLOW_TEST.get(instanceId),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-one').first(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-two').first(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
-            .bind(markerId + ':phase-two-error').first()
+            .bind(markerId + ':phase-two-error').first(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+            .bind(markerId + ':waiting').first()
         ]);
         const status = await instance.status();
         const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
         const phaseTwoPayload = phaseTwo?.payload_json ? JSON.parse(phaseTwo.payload_json) : null;
         const phaseTwoErrorPayload = phaseTwoError?.payload_json ? JSON.parse(phaseTwoError.payload_json) : null;
+        const waitMarkerPayload = waitMarker?.payload_json ? JSON.parse(waitMarker.payload_json) : null;
         return Response.json({
           ok: true,
           workflowStatus: status?.status ?? 'unknown',
           phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
+          waitMarkerCount: waitMarkerPayload?.phase === 'waiting' ? 1 : 0,
           phaseTwoMarkerCount: phaseTwoPayload?.continuationEnvelope ? 1 : 0,
           phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
           phaseTwoEnvelope: phaseTwoPayload?.continuationEnvelope ?? null,
