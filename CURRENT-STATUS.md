@@ -5,7 +5,7 @@
 - Production: `rusty-moltbook-live` **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
 - Exact source: PR #943, commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed. Deployed bundle SHA-256 `3b56ea57fd4e6c43d14e5c6f82e6a687aefeaa7b622db1a9260e4c60c7c16d0f`.
 - Cron `15,45 * * * *`; production bindings, identity, public-action setting, 100% traffic and unchanged schedule verified. No D1 migration or production D1 mutation.
-- Repository housekeeping: branch search found at least 500 retained branches across the first five result pages; no branches were deleted. A per-branch retention/deletion audit remains outstanding. See `BRANCH-AND-PR-STATUS.md`.
+- Repository housekeeping: branch search found at least 600 retained branches across the first six result pages; no branches were deleted. A per-branch retention/deletion audit remains outstanding. See `BRANCH-AND-PR-STATUS.md`.
 - Open pull requests: **0**. Open engineering issues: **5** — #903, #677, #679, #481 and #901. No completed code is waiting for deployment.
 - CPU remains under observation. Pre-v327 natural invocations were 402.217, 854.438, 991.030 and 497.073 ms against the Free 10 ms Cron allowance. The next independent CPU watchdog is scheduled for 01:00 UTC. No post-v327 CPU improvement is claimed yet.
 - Next natural heartbeat: 00:45 UTC. It has not run at the time of this checkpoint. Never replay or manually trigger it.
