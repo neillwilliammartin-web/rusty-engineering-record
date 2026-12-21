@@ -1004,6 +1004,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // priority discovery until the next daily reset.
   const candidateWorkUnit = workUnit?.kind === 'discussion-candidate';
   const discussionDiscoveryWorkUnit = workUnit?.kind === 'discussion-discovery';
+  let selectedCandidateRecord = null;
   const discussionsDue = !aiBudgetUnavailable && (
     candidateWorkUnit ||
     (Boolean(sources.listDiscussions) &&
@@ -1028,6 +1029,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ? await repository.getResearchRecord(workUnit.recordId)
           : (await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 }))
             .find(candidate => candidate.id === workUnit.recordId);
+        selectedCandidateRecord = selected ?? null;
         if (!selected) {
           summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
           discussions = [];
@@ -1085,12 +1087,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         joinedThreadIds = context.joinedDiscussionIds;
         conversations = context.conversations;
         mutedThreadIds = context.mutedDiscussionIds;
-        candidates = context.candidates;
+        candidates = candidateWorkUnit
+          ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
+          : context.candidates;
       } else {
         const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
         conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
         const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
-        candidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
+        candidates = candidateWorkUnit
+          ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
+          : await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
         joinedThreadIds = joined.map(item => item.subjectId);
         mutedThreadIds = muted.map(item => item.subjectId);
       }
