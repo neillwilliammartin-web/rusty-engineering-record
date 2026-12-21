@@ -49,7 +49,7 @@ function runtimeFactoryCalls() {
     async getNextJoinedConversationWorkUnit() { return null; },
     async getNextDiscussionCandidateWorkUnit() { return null; },
     async listResearchRecords() { return []; },
-    async getSchedule() { return null; }
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
   };
   const factory = (_env, options) => {
     calls.push(options);
