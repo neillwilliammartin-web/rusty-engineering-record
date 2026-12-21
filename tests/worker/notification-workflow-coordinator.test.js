@@ -793,8 +793,9 @@ test('a blocked comment cursor commit leaves the commit work unit active', async
 });
 
 
-test('notification page workflow reads /home before the inbox and carries its bounded public activity summary', async () => {
+test('home activity is its own durable step and carries the core-read budget snapshot forward', async () => {
   const step = durableStep();
+  const initialSnapshot = snapshot({ workProfile: 'a' });
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221231500000',
     scopeId: 'heartbeat-scope',
@@ -803,45 +804,33 @@ test('notification page workflow reads /home before the inbox and carries its bo
     phase: 'preflight',
     workUnit: null,
     cursor: null,
-    subrequestBudgetSnapshot: snapshot({ workProfile: 'a' })
+    subrequestBudgetSnapshot: initialSnapshot
   });
-  const calls = [];
-  const homeActivityRows = [{
+  const rows = [{
     postId: 'home-post-1',
     newNotificationCount: 2,
     latestAt: '2026-12-21T23:14:00.000Z'
   }];
-  const outcome = await runNotificationInboxPageWorkflow({
+  let receivedSnapshot;
+  const nextSnapshot = {
+    ...initialSnapshot,
+    lanes: {
+      ...initialSnapshot.lanes,
+      'core-reads': { name: 'core-reads', limit: 5, used: 1, remaining: 4 }
+    }
+  };
+  const outcome = await runNotificationHomeActivityStep({
     step,
     envelope: initial,
     env: {},
-    now: '2026-12-21T23:15:00.000Z',
     runtimeFactory(_env, options) {
+      receivedSnapshot = options.subrequestBudgetSnapshot;
       return {
-        getSubrequestBudgetSnapshot: () => options.subrequestBudgetSnapshot,
+        getSubrequestBudgetSnapshot: () => nextSnapshot,
         ports: {
           notifications: {
-            async getInboxPageCursorWorkUnit() {
-              calls.push('saved-cursor');
-              return null;
-            },
             async readHomeActivityWorkUnit() {
-              calls.push('home');
-              return { status: 'available', rows: homeActivityRows };
-            },
-            async readInboxPageWorkUnit() {
-              calls.push('inbox');
-              return {
-                status: 'available',
-                page: { publicItems: [], nextCursor: null, hasMore: false }
-              };
-            },
-            async commitInboxPageWorkUnit() {
-              return {
-                status: 'committed',
-                pageCursorPersisted: true,
-                pageCursorHasMore: false
-              };
+              return { status: 'available', rows };
             }
           }
         }
@@ -849,9 +838,12 @@ test('notification page workflow reads /home before the inbox and carries its bo
     }
   });
 
-  assert.deepEqual(calls, ['saved-cursor', 'home', 'inbox']);
-  assert.deepEqual(outcome.homeActivityRows, homeActivityRows);
-  assert.equal(outcome.homeActivityStatus, 'available');
-  assert.equal(outcome.status, 'completed');
+  assert.deepEqual(receivedSnapshot, initialSnapshot);
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+  assert.equal(outcome.status, 'available');
+  assert.deepEqual(outcome.homeActivityRows, rows);
+  assert.equal(outcome.envelope.phase, 'notification-page');
   assert.equal(outcome.envelope.workUnit, null);
+  assert.deepEqual(outcome.envelope.subrequestBudgetSnapshot, nextSnapshot);
 });
