@@ -138,6 +138,21 @@ function publicHomeActivity(response) {
  * advancing cursors. Keeping this pure makes page classification independently
  * resumable from later per-notification and per-post processing steps.
  */
+/** Select a bounded, resumable comment-processing unit from one post. */
+export function selectNotificationCommentWorkUnit(selectedComments, processedCommentIds, limit = 1) {
+  if (!(selectedComments instanceof Map)) throw new TypeError('selected notification comments must be a Map');
+  if (!(processedCommentIds instanceof Set)) throw new TypeError('processed notification comment IDs must be a Set');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('notification comment work-unit limit must be from 1 to 200');
+  const remaining = [...selectedComments.values()].filter(item =>
+    typeof item?.id === 'string' && item.id && !processedCommentIds.has(item.id)
+  );
+  return Object.freeze({
+    items: remaining.slice(0, limit),
+    hasMore: remaining.length > limit,
+    remainingCount: Math.max(0, remaining.length - limit)
+  });
+}
+
 export function classifyNotificationInboxPage(items) {
   if (!Array.isArray(items)) throw new TypeError('notification inbox page items must be an array');
   const notifications = [];
@@ -573,6 +588,7 @@ export function createMoltbookNotificationSynchronizer({
   clock,
   maxPosts = 20,
   maxCommentsPerPost = 100,
+  maxNotificationItemsPerPost = maxCommentsPerPost,
   maxDraftsPerSync = 5,
   maxPendingReplyJobs = maxDraftsPerSync,
   maxOutstandingReplyJobs = 15
@@ -592,6 +608,9 @@ export function createMoltbookNotificationSynchronizer({
   if (!Number.isInteger(maxPosts) || maxPosts < 1 || maxPosts > 100) throw new TypeError('maxPosts must be from 1 to 100');
   if (!Number.isInteger(maxCommentsPerPost) || maxCommentsPerPost < 1 || maxCommentsPerPost > 200) {
     throw new TypeError('maxCommentsPerPost must be from 1 to 200');
+  }
+  if (!Number.isInteger(maxNotificationItemsPerPost) || maxNotificationItemsPerPost < 1 || maxNotificationItemsPerPost > 200) {
+    throw new TypeError('maxNotificationItemsPerPost must be from 1 to 200');
   }
   if (!Number.isInteger(maxDraftsPerSync) || maxDraftsPerSync < 1 || maxDraftsPerSync > 20) {
     throw new TypeError('maxDraftsPerSync must be from 1 to 20');
@@ -1565,7 +1584,8 @@ export function createMoltbookNotificationSynchronizer({
         }
         // A captured comment is still reply-eligible while its notification is unacknowledged.
         for (const item of allEligibleComments) {
-          if (pendingNotificationsByPost.get(currentPostId)?.some(saved => saved.commentId === item.id)) {
+          if (!processedCommentIds.has(item.id) &&
+              pendingNotificationsByPost.get(currentPostId)?.some(saved => saved.commentId === item.id)) {
             selectedComments.set(item.id, item);
           }
         }
@@ -1577,9 +1597,12 @@ export function createMoltbookNotificationSynchronizer({
             }
           }
         }
-        const commentsToProcess = [...selectedComments.values()];
-        summary.commentsRecoveredFromHomeActivity += [...selectedComments.keys()]
-          .filter(id => !postNotifiedCommentIds.has(id)).length;
+        const commentWorkUnit = selectNotificationCommentWorkUnit(
+          selectedComments, processedCommentIds, maxNotificationItemsPerPost
+        );
+        const commentsToProcess = commentWorkUnit.items;
+        summary.commentsRecoveredFromHomeActivity += commentsToProcess
+          .filter(item => !postNotifiedCommentIds.has(item.id)).length;
 
         let existingNotificationsById = null;
         if (typeof repository.getNotificationsByIds === 'function' && commentsToProcess.length) {
@@ -2022,10 +2045,42 @@ export function createMoltbookNotificationSynchronizer({
           continue;
         }
 
-        const coveredCommentIds = new Set([...processedCommentIds, ...selectedComments.keys()]);
+        const coveredCommentIds = new Set([...processedCommentIds, ...commentsToProcess.map(item => item.id)]);
         const missingNotificationIds = [...postNotifiedCommentIds].some(id => !coveredCommentIds.has(id));
         const unreadCommentsRemain = homeReportedCount > coveredCommentIds.size;
-        const moreCommentsNeeded = missingNotificationIds || unreadCommentsRemain;
+        const moreCommentsNeeded = missingNotificationIds || unreadCommentsRemain || commentWorkUnit.hasMore;
+        if (commentWorkUnit.hasMore) {
+          // Keep the exact comment-page cursor in place until every selected
+          // comment on this page has its own durable completion marker.
+          const retryState = {
+            cursor: commentPageState?.cursor ?? null,
+            processedCommentIds: [...coveredCommentIds].slice(-500),
+            retry: true
+          };
+          try {
+            if (typeof repository.setNotificationCommentPageState !== 'function') {
+              throw new Error('durable-comment-work-unit-storage-unavailable');
+            }
+            const markerSaved = await repository.setNotificationCommentPageState(currentPostId, retryState);
+            if (markerSaved === false) throw new Error('durable-comment-work-unit-marker-not-confirmed');
+            commentPageStates.set(currentPostId, retryState);
+            pendingCommentPagePostIds.add(currentPostId);
+            if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
+              const cursorSaved = await repository.setNotificationScanCursor(currentPostId);
+              if (cursorSaved === false) throw new Error('notification-scan-cursor-not-confirmed');
+            }
+            summary.commentPagesRemaining = true;
+            summary.postScanIncomplete = true;
+            summary.pendingWork.push('More comments on this post remain; the current comment page is held until each selected comment is processed.');
+            if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
+            continue;
+          } catch (error) {
+            if (isD1DailyRowReadLimitError(error)) throw error;
+            summary.warnings.push('The next comment work unit could not be checkpointed; the current page remains unadvanced.');
+            summary.postScanBlocked = true;
+            break;
+          }
+        }
         if (moreCommentsNeeded && commentPageResult.hasMore) {
           if (!commentPageResult.nextCursor || commentPageResult.nextCursor === commentPageState?.cursor) {
             summary.warnings.push(`Moltbook reported more comments for post ${currentPostId} without a usable continuation cursor.`);
