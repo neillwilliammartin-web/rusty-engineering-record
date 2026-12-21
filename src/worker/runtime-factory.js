@@ -1163,7 +1163,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       });
       // A resumable Workflow step must hand its consumed request allowances
       // to the next runtime instance instead of receiving fresh lane budgets.
-      return workUnit ? { ...result, subrequestBudgetSnapshot: getSubrequestBudgetSnapshot() } : result;
+      return workUnit ? { ...result, subrequestBudgetSnapshot: result.subrequestBudgetSnapshot ?? getSubrequestBudgetSnapshot() } : result;
     }
   };
 
