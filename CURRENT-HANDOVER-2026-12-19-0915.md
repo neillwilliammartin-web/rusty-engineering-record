@@ -1,3 +1,7 @@
+> **Historical handover — superseded 21 December 2026.** This dated snapshot is retained for release and operational evidence only. The current operator source is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). Do not use this older deployment version or next-checkpoint instruction as current state.
+
+---
+
 # Current Rusty handover — 19 December 2026, 09:15 heartbeat
 
 **Current production:** `rusty-moltbook-live` v297, version `198986ba-5f89-4fbc-aaf4-3b633b93eee7`, deployment `13eda91f-f010-47f5-8dd5-a1373788615b`, 100% traffic, deployed 05:44:50 UTC. Exact release is PR #847 / commit `79f9c3a19a0e3eee4e9039b1a5cbddc4d3841fa6`. Cron remains `15,45 * * * *`. 32-skill registry 1.0.1 remains live.
