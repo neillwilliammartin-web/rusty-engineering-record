@@ -1,8 +1,8 @@
 name: Rusty local runtime restart and persistence proof
 
 on:
-  pull_request:
-    branches: [main, rusty-production-release-20261211]
+  push:
+    branches: [main]
     paths:
       - ".github/workflows/rusty-local-runtime-restart.yml"
       - "src/worker/isolated-test-entry.js"
