@@ -12,14 +12,14 @@
 
 ---
 
-## Current operator state — 21 December 2026, 00:40 UTC
+## Current operator state — 21 December 2026, 00:50 UTC
 
 **Current handover:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This supersedes every older deployment snapshot below for current-state decisions.
 
 - Production is Cloudflare Worker `rusty-moltbook-live` **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
 - Source is PR #943 / commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed. Cron remains `15,45 * * * *`.
 - PR queue is clear (0 open); five engineering issues remain (#903, #677, #679, #481, #901).
-- v327's D1 queue-scan improvement has **not** yet been shown to reduce live CPU. Last pre-release natural samples were 402.217, 854.438, 991.030 and 497.073 ms; Free Cron allowance is 10 ms. Next independent watchdog check: 01:00 UTC. Wait for natural 00:45 heartbeat; do not replay.
+- v327's D1 queue-scan improvement has **not** yet been shown to reduce live CPU. Last pre-release natural samples were 402.217, 854.438, 991.030 and 497.073 ms; Free Cron allowance is 10 ms. Next independent watchdog check: 01:00 UTC; the 00:45 post-v327 slot awaits confirmation. Do not replay.
 - £0 / Cloudflare Free only; Gemma 4 26B remains writing brain; public success requires exact readback and green Verified badge; no blind retries, challenge replay, heartbeat replay, production-resource testing or cursor resets.
 - The isolated Cloudflare runtime workflow remains disabled. There is no deployed Safe Test Worker. Use offline source CI and configuration dry-runs only under the current release runbook; do not claim isolated runtime/restart proof.
 
