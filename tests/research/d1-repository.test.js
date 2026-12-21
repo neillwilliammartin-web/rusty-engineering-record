@@ -144,11 +144,11 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   assert.equal(candidate.id, 'candidate:one');
   assert.equal(candidate.kind, 'discussion-candidate');
   const query = db.calls.at(-1);
-  assert.match(query.sql, /ORDER BY[\\s\\S]*LIMIT 1/u);
+  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
   assert.match(query.sql, /lastDraftReason/u);
   assert.match(query.sql, /skipUntil/u);
   assert.match(query.sql, /nextAttemptAt/u);
-  assert.match(query.sql, /id NOT IN \\(\\?\\)/u);
+  assert.match(query.sql, /id NOT IN \(\?\)/u);
   assert.deepEqual(query.values, [
     'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
     '2026-12-21T22:00:00.000Z',
