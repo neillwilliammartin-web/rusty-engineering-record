@@ -6,7 +6,7 @@ Read [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) 
 - 00:00 CPU watchdog raised repeated pre-v327 overrun alert; four source invocations succeeded. No post-v327 CPU improvement measured. Next watchdog 01:00 UTC.
 - Public observer's latest data is PARTIAL, not a complete pass: 6 exact-thread verified, 29 profile-only, 10 mismatches, 36 pending, 1 not verified.
 - Branch roles are separate: `main` for current documentation/coordination; `rusty-production-release-20261211` for deployed v327 source. Diverged; no casual sync.
-- Branch audit saw at least 700 branch names; no deletion. Audit each unique commit, PR association, protection and rollback value before pruning.
+- Branch audit saw 1,005 branch names; no deletion. Audit each unique commit, PR association, protection and rollback value before pruning.
 - No deployed Cloudflare test Worker. Use offline CI and configuration dry-runs only. No heartbeat replay, production test writes, AI/D1/KV consumption for diagnostics, or public resend.
 
 ---
