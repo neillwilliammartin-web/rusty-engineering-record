@@ -171,6 +171,27 @@ test('production runtime research adapter forwards the shared public-action thro
   assert.equal(calls.length, 2, 'a mismatched profile must be rejected before the research adapter runs');
 });
 
+test('resumable research refuses to run before a stable heartbeat budget scope is available', async () => {
+  let researchCalls = 0;
+  const runtime = createTestRuntime(env(), {
+    workProfile: 'b',
+    researchCycle: async () => {
+      researchCalls += 1;
+      return { warnings: [] };
+    }
+  });
+  await assert.rejects(
+    runtime.ports.research.runCycle({
+      now: '2026-12-15T18:34:20.000Z',
+      workProfile: 'b',
+      workUnit: { kind: 'conversation', recordId: 'conversation:resume-me' }
+    }),
+    /resumable research work requires a stable heartbeat budget scope/u
+  );
+  assert.equal(researchCalls, 0,
+    'the runtime must fail before any research request or durable work is attempted');
+});
+
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
   let requests = 0;
   const runtime = createTestRuntime(env(), {
