@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRustyResearchWorkflowClass } from '../../src/worker/research-workflow-entrypoint.js';
+
+test('Cloudflare Workflow adapter forwards the durable event, step and bound environment', async () => {
+  const calls = [];
+  class WorkflowEntrypointStub {
+    constructor(ctx, env) {
+      this.ctx = ctx;
+      this.env = env;
+    }
+  }
+  const runner = async (input) => {
+    calls.push(input);
+    return { status: 'complete', heartbeatId: input.event.payload.heartbeatId };
+  };
+  const WorkflowClass = createRustyResearchWorkflowClass(WorkflowEntrypointStub, runner);
+  assert.equal(WorkflowClass.name, 'RustyResearchWorkflow');
+
+  const ctx = { invocation: 'cloudflare-context' };
+  const env = { DB: { binding: 'isolated-test' } };
+  const event = { payload: { heartbeatId: 'workflow-test-1' } };
+  const step = { do() {} };
+  const instance = new WorkflowClass(ctx, env);
+  const result = await instance.run(event, step);
+
+  assert.deepEqual(result, { status: 'complete', heartbeatId: 'workflow-test-1' });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].event, event);
+  assert.equal(calls[0].step, step);
+  assert.equal(calls[0].env, env);
+});
+
+test('Workflow adapter rejects a missing platform base or runner', () => {
+  assert.throws(() => createRustyResearchWorkflowClass(null), /WorkflowEntrypoint base class/u);
+  assert.throws(() => createRustyResearchWorkflowClass(class {}, null), /WorkflowEntrypoint base class/u);
+});
