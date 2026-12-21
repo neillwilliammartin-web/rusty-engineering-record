@@ -3058,6 +3058,40 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   assert.equal(Object.hasOwn(job.payload.draftFailureDiagnostics.provider, 'rawMessage'), false);
 });
 
+test('notification scan prefers one bulk cursor-state read when the repository supports it', async () => {
+  const repository = makeRepository();
+  let batchCalls = 0;
+  let singleCalls = 0;
+  repository.getNotificationCommentPageStates = async postIds => {
+    batchCalls += 1;
+    assert.deepEqual(postIds, ['post-bulk-cursor']);
+    return [];
+  };
+  repository.getNotificationCommentPageState = async () => {
+    singleCalls += 1;
+    throw new Error('individual cursor read should not be used when batch read succeeds');
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T22:15:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'notification-bulk-cursor', post_id: 'post-bulk-cursor', comment_id: 'comment-bulk-cursor'
+        }], has_more: false };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { return null; }
+  });
+  await sync.sync();
+  assert.equal(batchCalls, 1);
+  assert.equal(singleCalls, 0);
+});
+
 test('failed inbox-page cursor persistence retains the post-scan cursor for safe continuation', async () => {
   const repository = makeRepository();
   await repository.setNotificationPageCursor('saved-page-before');
