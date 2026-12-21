@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
@@ -34,9 +36,9 @@ function cleanEnvironment() {
   return env;
 }
 
-function startWorker(port) {
+function startWorker(port, persistDir) {
   const child = spawn('npx', [
-    'wrangler', 'dev', '--local', '--config', config,
+    'wrangler', 'dev', '--local', '--config', config, '--persist-to', persistDir,
     '--ip', '127.0.0.1', '--port', String(port)
   ], { cwd: root, env: cleanEnvironment(), detached: true, stdio: 'ignore' });
   child.on('error', () => {});
@@ -82,9 +84,10 @@ async function waitForHealth(port, child) {
 
 test('local Workerd measures the cold London-time module import without production access', { timeout: 90_000 }, async () => {
   const port = await unusedPort();
+  const temp = await mkdtemp(resolve(tmpdir(), 'rusty-time-module-profile-'));
   let worker;
   try {
-    worker = startWorker(port);
+    worker = startWorker(port, temp);
     await waitForHealth(port, worker);
 
     const first = await (await fetch('http://127.0.0.1:' + port + '/profile', {
@@ -117,5 +120,6 @@ test('local Workerd measures the cold London-time module import without producti
     }));
   } finally {
     await stopWorker(worker);
+    await rm(temp, { recursive: true, force: true });
   }
 });
