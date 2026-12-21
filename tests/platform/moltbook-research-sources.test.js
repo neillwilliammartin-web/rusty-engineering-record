@@ -1039,7 +1039,9 @@ test('one discussion discovery source work unit performs one selected public rea
     },
     async getPublicPosts(options) {
       calls.push({ method: 'getPublicPosts', options });
-      return { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.' }] };
+      return options.submolt
+        ? { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.' }] }
+        : { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
     },
     async search(query, options) {
       calls.push({ method: 'search', query, options });
