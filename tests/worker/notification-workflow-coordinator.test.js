@@ -903,7 +903,8 @@ test('post queue selection is one zero-retry durable step and keeps post invento
       eventType: 'comment_reply'
     }],
     pendingNotificationCount: 1,
-    pendingNotificationsTruncated: false
+    pendingNotificationsTruncated: false,
+    isPrioritizedRetry: false
   }];
   const nextSnapshot = snapshot({ notificationUsed: 2, coreUsed: 1 });
   const factoryCalls = [];
