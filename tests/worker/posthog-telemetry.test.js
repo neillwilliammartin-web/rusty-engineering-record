@@ -124,7 +124,7 @@ test('content-free event exposes exact heartbeat, research, notification and bud
   assert.equal(event.properties.batch_finished, true);
   assert.equal(event.properties.runtime_init_wall_ms, 7);
   assert.equal(event.properties.step_batch_wall_ms, 30);
-  assert.equal(event.properties.total_handler_wall_ms, 37);
+  assert.equal(event.properties.runtime_and_steps_wall_ms, 37);
   assert.equal(event.properties.step_wall_ms_total, 25);
   assert.equal(event.properties.step_wall_ms_max, 15);
   assert.equal(event.properties.profile_b_wall_ms, 15);
