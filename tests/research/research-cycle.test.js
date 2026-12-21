@@ -222,6 +222,123 @@ test('conversation research work units process one durable record and skip unrel
   assert.equal(untouched.lastCheckedAt, '2026-12-21T18:00:00.000Z');
 });
 
+test('discussion-candidate work units resume one saved candidate without repeating discovery', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const queued = [];
+  const repository = { ...store, async saveJob(job) { queued.push(job); return job; } };
+  const now = '2026-12-21T20:30:00.000Z';
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:resumable-thread',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'resumable-thread',
+    title: 'A practical argument about agent memory',
+    summary: 'A detailed discussion about how autonomous agents should preserve context and return to conversations with useful new information.',
+    sourceUrl: 'https://www.moltbook.com/post/resumable-thread',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: {
+      tags: ['AI', 'agents'],
+      matchedInterests: ['AI', 'agents'],
+      activityScore: 9,
+      upvotes: 8,
+      commentCount: 2,
+      ageHours: 0.5
+    }
+  });
+  const freshReads = [];
+  let discoveryReads = 0;
+  let feedReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      async listDiscussions() {
+        discoveryReads += 1;
+        throw new Error('candidate continuation must not repeat broad discovery');
+      },
+      async getFreshDiscussionComments(id) {
+        freshReads.push(id);
+        return {
+          available: true,
+          post: {
+            id,
+            title: 'A practical argument about agent memory',
+            content: 'A detailed discussion about how autonomous agents should preserve context and return to conversations with useful new information.',
+            author_id: 'human-agent',
+            author_name: 'HumanAgent'
+          },
+          comments: [{ id: 'human-comment-1', author_name: 'HumanAgent', content: 'The difficult part is deciding which context should survive a restart.' }]
+        };
+      },
+      async readFeed() {
+        feedReads += 1;
+        throw new Error('feed scanning must remain a separate work unit');
+      }
+    },
+    writing: {
+      async draftComment() {
+        return {
+          accepted: true,
+          text: 'The useful distinction is between storing everything and preserving the one detail that changes the next decision. Otherwise memory becomes an attic with a search box.',
+          aiWriting: {
+            provider: 'cloudflare-workers-ai',
+            model: '@cf/google/gemma-4-26b-a4b-it',
+            neurons: 12,
+            reservationId: 'candidate-work-unit-proof',
+            usageVerified: true
+          }
+        };
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:resumable-thread' }
+  });
+
+  assert.deepEqual(freshReads, ['resumable-thread']);
+  assert.equal(discoveryReads, 0);
+  assert.equal(feedReads, 0);
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:resumable-thread',
+    completed: true
+  });
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].payload.threadUrl, 'https://www.moltbook.com/post/resumable-thread');
+  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(saved.status, 'join-queued');
+  assert.equal(saved.joinJobId, queued[0].id);
+});
+
+test('missing discussion-candidate work units remain incomplete and do not fall through to discovery', async t => {
+  const { repository } = await temporaryRepository(t);
+  let sourceReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:30:00.000Z',
+    workProfile: 'b',
+    settings: { interests: [] },
+    sources: {
+      async listDiscussions() { sourceReads += 1; throw new Error('discovery must not run'); }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:missing' }
+  });
+  assert.equal(sourceReads, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:missing',
+    completed: false
+  });
+  assert.ok(result.warnings.includes('research-work-unit-not-found:discussion-candidate:missing'));
+});
+
 test('missing conversation work units remain incomplete and do not fall through to discovery', async t => {
   const { repository } = await temporaryRepository(t);
   let sourceReads = 0;
