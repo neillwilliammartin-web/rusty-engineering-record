@@ -973,7 +973,7 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(logs.length, 1);
   assert.equal(logs[0].event, 'rusty-verification-result');
   const verificationLog = JSON.parse(logs[0].payload);
-  assert.equal(verificationLog.actionId, 'challenge-action-22');
+  assert.equal(verificationLog.actionId, 'challenge-action-22', JSON.stringify(verificationLog));
   assert.equal(verificationLog.contentId, null);
   assert.equal(verificationLog.actionKind, 'post');
   assert.equal(verificationLog.status, 'failed');
@@ -3587,7 +3587,7 @@ test('persisted 400 operation feedback is reduced to a bounded safe classificati
   const result = await handler({ success: true, data: { verification: c } },
     { actionId: 'safe-learning-redaction', kind: 'comment' });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.statusCode, 200);
+  assert.equal(result.statusCode, 200, JSON.stringify(result));
   assert.equal(result.contentId, 'safe-learning-redaction', 'the successful verification response returned the public content ID');
   assert.equal(seen.length, 2);
   assert.equal(seen[0].platformRejectedOperationCue, true);
