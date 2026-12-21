@@ -7,6 +7,14 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 
+function notificationPostId(item) {
+  const value = item?.post_id ?? item?.post?.id ??
+    item?.target_post_id ?? item?.target?.post_id;
+  if (typeof value !== 'string' || !value.trim() || value.length > 160 ||
+      /[\u0000-\u001f]/u.test(value)) return null;
+  return value.trim();
+}
+
 function eventId(item) {
   const value = item?.id ?? item?.event_id ?? item?.eventId ??
     item?.notification_id ?? item?.notificationId;
@@ -1224,6 +1232,7 @@ export async function runNotificationInboxPageWorkflow({
   }
 
   const items = pageOutcome.publicItems;
+  const pagePostIds = [...new Set(items.map(notificationPostId).filter(Boolean))];
   const eventIds = items.map(eventId);
   if (new Set(eventIds).size !== eventIds.length) {
     throw new TypeError('notification inbox page contains duplicate public event IDs');
@@ -1336,6 +1345,7 @@ export async function runNotificationInboxPageWorkflow({
       reason: commitOutcome.committed.reason ?? null,
       envelope: heldEnvelope,
       processedItems,
+      pagePostIds: Object.freeze(pagePostIds),
       cursorCommit: commitOutcome.committed
     });
   }
@@ -1354,6 +1364,7 @@ export async function runNotificationInboxPageWorkflow({
     status: 'completed',
     envelope: finalEnvelope,
     processedItems,
+    pagePostIds: Object.freeze(pagePostIds),
     persistedPageCursor: commitOutcome.committed.pageCursorHasMore
       ? pageOutcome.nextCursor : null,
     hasMore: pageOutcome.hasMore
