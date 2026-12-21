@@ -517,18 +517,34 @@ for (const [word, value] of NUMBER_WORD_VALUES) {
   NUMBER_WORDS_BY_PREFIX.get(prefix).push([word, value]);
 }
 
-function editDistance(a, b) {
-  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
+function editDistanceWithin(a, b, maximumDistance) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
+
+  // OCR matching only accepts a distance of one or two. Keep the dynamic
+  // programming band around the diagonal instead of evaluating every pair.
+  const outsideWindow = maximumDistance + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, index) =>
+    index <= maximumDistance ? index : outsideWindow);
   for (let i = 1; i <= a.length; i += 1) {
-    let diagonal = row[0];
-    row[0] = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const above = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
-      diagonal = above;
+    const current = new Array(b.length + 1).fill(outsideWindow);
+    if (i <= maximumDistance) current[0] = i;
+    const start = Math.max(1, i - maximumDistance);
+    const end = Math.min(b.length, i + maximumDistance);
+    let rowMinimum = current[0];
+    for (let j = start; j <= end; j += 1) {
+      const distance = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+      current[j] = distance;
+      if (distance < rowMinimum) rowMinimum = distance;
     }
+    if (rowMinimum > maximumDistance) return outsideWindow;
+    previous = current;
   }
-  return row[b.length];
+  return previous[b.length] <= maximumDistance ? previous[b.length] : outsideWindow;
 }
 
 function collapseRepeatedLetters(value) {
@@ -656,7 +672,7 @@ function containsNoisyTerm(value, terms) {
     const token = collapseRepeatedLetters(rawToken);
     if (targets.some(term => token === term ||
       ((term === 'speed' || term === 'velocity') && token.startsWith('new') && token.slice(3) === term) ||
-      editDistance(token, term) <= (term === 'speed' || term === 'velocity' ? 2 : 1))) return true;
+      editDistanceWithin(token, term, term === 'speed' || term === 'velocity' ? 2 : 1) <= (term === 'speed' || term === 'velocity' ? 2 : 1))) return true;
   }
   return false;
 }
@@ -676,8 +692,8 @@ function numberWordMatch(tokens, start) {
       const candidates = (NUMBER_WORDS_BY_PREFIX.get(candidate[0]) || [])
         .filter(([word]) => Math.abs(word.length - candidate.length) <= 2);
       for (const [word, value] of candidates) {
-        const distance = editDistance(candidate, word);
-      const maximumDistance = size >= 3 || (size === 2 && joined.length >= 7) ? 2 : 1;
+        const maximumDistance = size >= 3 || (size === 2 && joined.length >= 7) ? 2 : 1;
+        const distance = editDistanceWithin(candidate, word, maximumDistance);
         if (distance <= maximumDistance) matches.push({ value, size, distance });
       }
     }
@@ -797,15 +813,15 @@ function canonicalUnitWord(token) {
   if (['cementer', 'cementers'].includes(compact)) return 'centimetre';
   if (compact.length >= 3 && Object.hasOwn(UNIT_WORDS, compact)) return UNIT_WORDS[compact];
   if (compact.length >= 5 &&
-      Math.min(editDistance(compact, 'newton'), editDistance(compact, 'newtons')) <= 2) {
+      Math.min(editDistanceWithin(compact, 'newton', 2), editDistanceWithin(compact, 'newtons', 2)) <= 2) {
     return 'newton';
   }
   if (compact === 'cennmms' || compact === 'cennms') return 'centimetre';
   if (compact.length >= 4 &&
       Math.min(
-        editDistance(compact, 'centimetre'), editDistance(compact, 'centimetres'),
-        editDistance(compact, 'centimeter'), editDistance(compact, 'centimeters'),
-        editDistance(compact, 'cms')
+        editDistanceWithin(compact, 'centimetre', 2), editDistanceWithin(compact, 'centimetres', 2),
+        editDistanceWithin(compact, 'centimeter', 2), editDistanceWithin(compact, 'centimeters', 2),
+        editDistanceWithin(compact, 'cms', 2)
       ) <= 2) {
     return 'centimetre';
   }
