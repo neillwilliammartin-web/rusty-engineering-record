@@ -109,6 +109,27 @@ test('synchronizer post selection derives a bounded queue from saved notificatio
   assert.equal(result.posts.find(item => item.postId === 'post-retry').pageCursor, 'cursor-next');
 });
 
+test('post queue scan cursor commit reports an unconfirmed repository write as failure', async () => {
+  const repository = makeRepository();
+  repository.setNotificationScanCursor = async () => false;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.commitPostQueueWorkUnit({
+    nextScanCursor: 'post-queue-1'
+  });
+  assert.equal(result.status, 'failed');
+  assert.equal(result.committed, false);
+  assert.equal(result.reason, 'notification-scan-cursor-not-confirmed');
+});
+
 test('home activity work unit uses the separate reader and returns compact post activity', async () => {
   let homeReads = 0;
   const repository = makeRepository();
