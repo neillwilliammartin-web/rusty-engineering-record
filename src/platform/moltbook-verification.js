@@ -331,7 +331,7 @@ function normalizeEvidence(value) {
 
 function normalizeEvidenceUncached(value) {
   return typeof value === 'string'
-    ? value.toLowerCase()
+    ? value.toLocaleLowerCase('en-US')
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
       // Preserve the plural noun "losses": collapsing its double s would turn
