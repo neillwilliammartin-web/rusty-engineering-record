@@ -398,6 +398,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         fallbackClient,
         primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
       });
+      let response;
       const diagnosticForError = error => ({
         source: source.sourceId,
         status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
