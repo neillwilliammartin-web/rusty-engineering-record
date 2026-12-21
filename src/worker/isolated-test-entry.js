@@ -290,15 +290,22 @@ export default {
       }
       try {
         const instance = await env.WORKFLOW_TEST.get(instanceId);
-        const subscription = await instance.subscribe({ filter: ['wait_started'] });
-        let event;
-        try {
-          event = await subscription.next();
-        } finally {
-          if (typeof subscription[Symbol.dispose] === 'function') subscription[Symbol.dispose]();
+        const workflowStatus = await instance.status();
+        // A Workflow may already be durably waiting by the time this second
+        // Worker subscribes. Check persisted status first so the proof does
+        // not wait forever for an event that was emitted before subscription.
+        let event = { done: true, value: null };
+        if (workflowStatus?.status === 'waiting') {
+          event = { done: false, value: { type: 'wait_started' } };
+        } else if (workflowStatus?.status !== 'errored' && workflowStatus?.status !== 'complete') {
+          const subscription = await instance.subscribe({ filter: ['wait_started'] });
+          try {
+            event = await subscription.next();
+          } finally {
+            if (typeof subscription[Symbol.dispose] === 'function') subscription[Symbol.dispose]();
+          }
         }
-        const [workflowStatus, phaseOne, phaseOneError] = await Promise.all([
-          instance.status(),
+        const [phaseOne, phaseOneError] = await Promise.all([
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-one').first(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
