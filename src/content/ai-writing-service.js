@@ -1330,7 +1330,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         brief = {
           kind: brief.kind,
           instruction: briefText(brief.instruction, 300),
-          rules: briefStrings(brief.rules, 1, 48),
+          rules: briefStrings(brief.rules, 2, 200),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
             .map(item => briefText(item, 60)),
           ...(guard ? { recentStyleGuard: {
