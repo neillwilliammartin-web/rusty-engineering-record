@@ -867,8 +867,8 @@ test('scheduled-post first pass aims for 8/10 across the five-category writing r
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
   assert.match(repairPrompt, /comic payoff specific to the premise/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1207,7 +1207,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment' ? /Target 8\/10/iu : /Target 7\/10/iu);
+    assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment' ? /Target 8\/10/iu : /Aim for 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i

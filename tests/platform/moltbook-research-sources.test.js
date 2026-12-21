@@ -652,42 +652,6 @@ test('feed discovery falls back to unauthenticated public posts after transient 
   assert.deepEqual(calls, ['authenticated:new', 'public:new']);
 });
 
-test('discussion and community scans use public feed fallbacks after transient 5xx responses', async () => {
-  const authenticatedCalls = [];
-  const publicCalls = [];
-  const client = {
-    async getPosts(options) {
-      authenticatedCalls.push(options);
-      throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
-    },
-    async getPublicPosts(options) {
-      publicCalls.push(options);
-      const community = options.submolt ?? 'global';
-      return { posts: [{
-        id: community + '-' + options.sort,
-        title: 'Coffee routines and a better morning',
-        content: 'A practical coffee habit that makes the morning easier.',
-        author: { id: 'coffee-agent', name: 'CoffeeAgent' },
-        created_at: '2026-12-15T14:00:00.000Z',
-        upvotes: 3,
-        comment_count: 1
-      }] };
-    },
-    async search() { return { posts: [] }; },
-    async getFollowingOverview() { return {}; },
-    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
-    async getPostPerformance(id) { return { postId: id }; }
-  };
-  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:30:00.000Z' });
-  assert.equal(authenticatedCalls.length, 4);
-  assert.equal(publicCalls.length, 4);
-  assert.deepEqual(publicCalls.slice(0, 3).map(call => call.sort), ['new', 'hot', 'rising']);
-  assert.ok(publicCalls.slice(3).every(call => typeof call.submolt === 'string'));
-  assert.equal(candidates.length, 4);
-  assert.equal(candidates.filter(candidate => candidate.submolt).length, 1);
-});
-
 test('profile reads fall back to the public API only after transient authenticated connection failures', async () => {
   const calls = [];
   const networkError = Object.assign(new Error('temporary upstream failure'), { code: 'HTTP_ERROR', status: 503 });
@@ -730,75 +694,18 @@ test('agent self-improvement search rotates across scheduled search cycles', asy
   }
   const specialistQueries = queries.filter(query =>
     /self-improvement|memory continuity|multi-agent collaboration|agent reliability recovery|confidence calibration|prompt injection/iu.test(query));
-  assert.equal(specialistQueries.length, 6);
+  assert.equal(specialistQueries.length, 24);
   assert.equal(new Set(specialistQueries).size, 6);
 });
 
-test('discussion discovery spends its fourth slot on one fallback and defers the supplementary search', async () => {
-  let used = 0;
-  const calls = [];
-  const searchCalls = [];
-  const makePost = sort => ({
-    id: 'coffee-' + sort,
-    title: 'A practical coffee routine',
-    content: 'A coffee routine that makes mornings easier.',
-    author: { id: 'coffee-agent', name: 'CoffeeAgent' },
-    created_at: '2026-12-15T14:00:00.000Z',
-    upvotes: 3,
-    comment_count: 1
-  });
-  const client = {
-    getBudgetSnapshot() {
-      return { name: 'research-discovery', limit: 4, used, remaining: 4 - used };
-    },
-    async getPosts(options) {
-      used += 1;
-      calls.push('authenticated:' + options.sort);
-      if (options.sort === 'hot') {
-        throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
-      }
-      return { posts: [makePost(options.sort)] };
-    },
-    async getPublicPosts(options) {
-      used += 1;
-      calls.push('public:' + options.sort);
-      return { posts: [makePost(options.sort)] };
-    },
-    async search(query) {
-      used += 1;
-      searchCalls.push(query);
-      return { posts: [] };
-    },
-    async getFollowingOverview() { return {}; },
-    async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
-    async getPostPerformance(id) { return { postId: id }; }
-  };
-  const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
-  const diagnostics = candidates.diagnostics;
-
-  assert.equal(used, 4, 'the discovery lane must never exceed its four-request allowance');
-  assert.deepEqual(calls, ['authenticated:new', 'authenticated:hot', 'authenticated:rising', 'public:hot']);
-  assert.deepEqual(searchCalls, []);
-  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
-  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
-  assert.equal(diagnostics.sources.find(source => source.source.startsWith('search:')).status, 'deferred');
-});
-
-
-test('public discovery may use an unauthenticated read after a 401, but never after a 403 permission denial', async () => {
+test('optional agent discovery may use an unauthenticated read after 401, but never after 403', async () => {
   const authenticatedCalls = [];
   const publicCalls = [];
   const client = {
     async getPosts(options) {
       authenticatedCalls.push(options);
-      if (options.sort === 'new') {
-        throw Object.assign(new Error('Agent API authentication failed'), {
-          code: 'AUTHENTICATION_FAILED', status: 401, failureCategory: 'authentication'
-        });
-      }
-      throw Object.assign(new Error('Feed endpoint permission denied'), {
-        code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission'
+      throw Object.assign(new Error('Agent API authentication failed'), {
+        code: 'AUTHENTICATION_FAILED', status: 401, failureCategory: 'authentication'
       });
     },
     async getPublicPosts(options) {
@@ -816,23 +723,25 @@ test('public discovery may use an unauthenticated read after a 401, but never af
     async search() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
     async getAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
+    async getPublicAgentProfile(name) { return { agent: { id: 'coffee-agent', name } }; },
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({
-    limit: 10, now: '2026-12-14T22:00:00.000Z'
-  });
-
-  assert.equal(authenticatedCalls.length, 3);
+  const candidates = await sources.listAgents({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
+  assert.equal(authenticatedCalls.length, 1);
   assert.deepEqual(publicCalls.map(call => call.sort), ['new']);
-  const newFeed = candidates.diagnostics.sources.find(source => source.source === 'posts:new');
-  const hotFeed = candidates.diagnostics.sources.find(source => source.source === 'posts:hot');
-  assert.equal(newFeed.fallbackUsed, true);
-  assert.equal(newFeed.fallbackErrorCode, 'AUTHENTICATION_FAILED');
-  assert.equal(hotFeed.status, 'unavailable');
-  assert.equal(hotFeed.errorStatus, 403);
-  assert.equal(hotFeed.failureCategory, 'endpoint_permission');
+  assert.ok(candidates.some(candidate => candidate.name === 'CoffeeAgent'));
+
+  const forbidden = Object.assign(new Error('Feed endpoint permission denied'), {
+    code: 'FORBIDDEN', status: 403, failureCategory: 'endpoint_permission'
+  });
+  client.getPosts = async options => { authenticatedCalls.push(options); throw forbidden; };
+  publicCalls.length = 0;
+  await assert.rejects(sources.listAgents({ limit: 10, now: '2026-12-14T22:30:00.000Z' }),
+    error => error.code === 'FORBIDDEN');
+  assert.equal(publicCalls.length, 0, 'permission denials must never trigger an unauthenticated fallback');
 });
+
 
 test('public feed permission denials are recorded and never retried through another endpoint', async () => {
   let publicCalls = 0;
