@@ -10,7 +10,7 @@
 ## Branch retention audit — 21 December 2026, 00:44 UTC
 
 - A complete paginated GitHub branch search returned **exactly 1,005 branch names** (ten full pages plus five final entries; the next cursor returned no branches).
-- Full read-only branch metadata audit: **1,005 branches, 971 unique head commits, 20 duplicate-head groups covering 54 branch refs; GitHub metadata reports `protected:false` on all 1,005 refs (repository ruleset status not verified)**. Identical commit heads are only a cleanup shortlist, not proof a branch is disposable. Check closed/open PR association, tags, release provenance and rollback value before any deletion.
+- Full read-only branch metadata audit: **1,005 branches, 971 unique head commits, 20 duplicate-head groups covering 54 branch refs; GitHub metadata reports `protected:false` on all 1,005 refs (repository rulesets endpoint returned an empty list)**. Identical commit heads are only a cleanup shortlist, not proof a branch is disposable. Check closed/open PR association, tags, release provenance and rollback value before any deletion.
 
 - The list contains many dated `candidate/`, `fix/`, `feat/`, `docs/` and backup branches from earlier work. Their names alone do not prove they are disposable: some may contain unique recovery evidence, release provenance or unmerged work even though the current open-PR count is zero.
 - **No branches were deleted or rewritten.** This was a read-only inventory.
@@ -23,7 +23,7 @@
 
 - Default branch `main`: current operator documentation and coordination records. The documentation tidy commits are on this branch only.
 - Production branch `rusty-production-release-20261211`: exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` (PR #943).
-- GitHub compare check at 00:49 UTC: main `98a3ace715d97d6ec660bafbcd036778c344de52` vs production branch `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; **diverged**, 822 commits ahead and 4,047 behind.
+- GitHub confirms `main` and `rusty-production-release-20261211` are **diverged**. `main` is the operator documentation branch; the release branch head is the deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`.
 - No merge, rebase, cherry-pick, reset or production-branch update was performed during this documentation tidy. Do not combine the histories without a separate source-provenance review and an explicit release plan.
 
 ## Current branch and pull-request state — 21 December 2026, 00:40 UTC
