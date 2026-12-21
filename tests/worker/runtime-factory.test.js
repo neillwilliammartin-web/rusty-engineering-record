@@ -1232,10 +1232,6 @@ test('notification reply writing uses the shared current research and Rusty crea
       readOrder.push(target.pathname);
       assert.equal(options.method ?? 'GET', 'GET', 'notification checks must remain read-only');
       assert.notEqual(target.pathname, '/api/v1/agents/dm');
-      if (target.pathname === '/api/v1/home') {
-        return new Response(JSON.stringify({ success: true, data: { activity_on_your_posts: [] } }),
-          { status: 200, headers: { 'content-type': 'application/json' } });
-      }
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1270,7 +1266,11 @@ test('notification reply writing uses the shared current research and Rusty crea
   });
 
   const result = await runtime.ports.notifications.sync({ now });
-  assert.deepEqual(readOrder.slice(0, 2), ['/api/v1/home', '/api/v1/notifications']);
+  assert.equal(readOrder[0], '/api/v1/notifications');
+  assert.equal(readOrder.includes('/api/v1/home'), false);
+  const homeActivity = await runtime.ports.notifications.readHomeActivityWorkUnit();
+  assert.equal(homeActivity.status, 'not-supported');
+  assert.equal(readOrder.includes('/api/v1/home'), false);
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
@@ -1309,11 +1309,6 @@ test('notification drafting falls back to the exact source when optional creativ
     },
     fetchImpl: async url => {
       const target = new URL(url);
-      if (target.pathname === '/api/v1/home') {
-        return new Response(JSON.stringify({
-          success: true, data: { activity_on_your_posts: [] }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1362,11 +1357,6 @@ test('notification reply prompts use comment lessons and exclude post-only feedb
     clock: { now: () => now },
     fetchImpl: async url => {
       const target = new URL(url);
-      if (target.pathname === '/api/v1/home') {
-        return new Response(JSON.stringify({
-          success: true, data: { activity_on_your_posts: [] }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1422,11 +1412,6 @@ test('notification writer preserves the real reason when a generated draft is in
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
-      if (target.pathname === '/api/v1/home') {
-        return new Response(JSON.stringify({
-          success: true, data: { activity_on_your_posts: [] }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
 
       assert.notEqual(target.pathname, '/api/v1/agents/dm');
       if (target.pathname === '/api/v1/notifications') {
@@ -1481,11 +1466,6 @@ test('notification output-limit repair stays within the same concise token cap a
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
-      if (target.pathname === '/api/v1/home') {
-        return new Response(JSON.stringify({
-          success: true, data: { activity_on_your_posts: [] }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
 
       assert.notEqual(target.pathname, '/api/v1/agents/dm');
       if (target.pathname === '/api/v1/notifications') {
@@ -2197,7 +2177,7 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
     path === '/api/v1/notifications' || path.endsWith('/comments'));
   const homeCalls = () => calls.filter(path => path === '/api/v1/home');
   assert.equal(notificationCalls().length, 10, 'one inbox page and nine comment pages consume the protected notification lane');
-  assert.equal(homeCalls().length, 1, '/home uses the separate protected core-read lane');
+  assert.equal(homeCalls().length, 0, 'supplementary /home is deferred while the inbox is being drained');
 
   const second = await runtime.ports.notifications.sync({ now: '2026-12-18T14:48:00.000Z' });
   assert.equal(second.notificationInboxReadFailed, false);
@@ -2205,7 +2185,7 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   assert.equal(second.postsChecked, 0);
   assert.equal(second.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
   assert.equal(notificationCalls().length, 10, 'the next heartbeat step must defer before another notification-lane fetch is attempted');
-  assert.equal(homeCalls().length, 2, 'the second /home check spends only the independent core-read lane');
+  assert.equal(homeCalls().length, 0, 'the second heartbeat step must not add a supplementary /home request');
 });
 
 test('runtime outcome telemetry records the single corrective comment repair', async () => {
