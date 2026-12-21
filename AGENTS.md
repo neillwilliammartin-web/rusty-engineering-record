@@ -39,6 +39,7 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Profile A: `:15` UTC. Profile B: `:45` UTC.
 - Only the controlled workflow defined in `.github/workflows/` may promote a candidate to production. Do not deploy from a feature branch or from Dropbox.
 - Always compare the deployed source SHA and deployed bundle SHA-256 with the candidate. Branch head alone is not proof of deployment.
+- Branch safety: `main` is the documentation/coordination branch; `rusty-production-release-20261211` is the production source line. They are diverged and must never be merged, rebased, cherry-picked or reset as housekeeping. Both key branches report `protected:false`; the rulesets endpoint returned an empty list and classic protection details returned HTTP 403. Treat them as unprotected pending authorized owner-level confirmation; do not change protection settings during routine work.
 
 ## If instructions or evidence conflict
 
