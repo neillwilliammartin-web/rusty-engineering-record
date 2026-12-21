@@ -452,3 +452,31 @@ For every branch in a duplicate-head group, check open/closed PR head/base refer
 | `rusty-verification-speed-unit-ci-20261212` | #118 | closed unmerged |
 
 **Duplicate-head PR-association search is now complete for all 54 refs across 20 groups.** It found at least one associated PR for 46 refs; eight returned no PR from the branch-head search and remain unverified rather than presumed disposable. Across the 50 PR records returned, 12 are merged and 38 are closed unmerged. These PR states do not establish whether the current branch pointer is identical to the historical PR head, nor do they settle tags, artifacts, unique commits or rollback value. Keep all 1,005 branches; the full per-branch retention decision remains open. No branch was deleted.
+
+
+### PR-association pass 2 — additional duplicate-head groups (21 December 2026, 00:57 UTC)
+
+GitHub branch-name searches plus direct PR metadata readbacks were completed for the next 18 refs. All PRs listed are closed; only #343 is merged. Closed-unmerged associations are retained as history and are not deletion permission.
+
+| Branch | PR association(s) | Recorded state |
+|---|---|---|
+| `adaptive-length-candidate-20261219` | #828 | closed, unmerged |
+| `adaptive-length-ci-final-20261219` | #827 | closed, unmerged |
+| `feat/rusty-post-variety-ci-final-20261214` | #348 | closed, unmerged |
+| `feat/rusty-post-variety-final-reconciled-20261214` | #347, #345 | both closed, unmerged |
+| `feat/rusty-post-variety-humour-routing-20261214` | #343 | **merged** (20:59:02 UTC, 14 Dec) |
+| `feat/rusty-post-variety-humour-routing-final-20261214` | #344 | closed, unmerged |
+| `feat/rusty-specialist-ai-mix-20261216` | #521 | closed, unmerged |
+| `feat/rusty-specialist-ai-mix-final-20261216` | #530 | closed, unmerged |
+| `fix/held-post-recovery-d1-cpu-20261220` | #934 | closed, unmerged |
+| `fix/held-post-recovery-d1-cpu-final-20261220` | #939 | closed, unmerged |
+| `fix/public-activity-schedule-20261218-ci` | #703 | closed, unmerged |
+| `fix/public-activity-schedule-20261218` | #703, #702 | both closed, unmerged |
+| `fix/rusty-cockney-voice-ci-20261218` | #718 | closed, unmerged |
+| `fix/rusty-cockney-voice-final-20261218` | #721 | closed, unmerged |
+| `fix/rusty-cockney-voice-diagnostics-20261218` | #724 | closed, unmerged |
+| `fix/rusty-cockney-voice-typeerror-check-20261218` | #726 | closed, unmerged |
+| `fix/rusty-draft-slo-counts-completed-rejections-20261215` | #404 | closed, unmerged |
+| `fix/rusty-draft-slo-v5-verified-20261215` | #407 | closed, unmerged |
+
+**Interpretation:** the PR associations are a useful provenance map, but several refs have more than one closed PR or PR heads that differ from the branch's current shared-head snapshot. A PR may have been superseded or branch contents may have moved after closure. Before any deletion, compare current branch SHA and full commit ancestry with both retained lines, check every associated PR and release/tag/workflow reference, and preserve unique rollback or diagnostic commits. No branches were deleted.
