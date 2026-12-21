@@ -475,6 +475,11 @@ function summariseScheduledStep(step, index) {
     jobKind: result?.job?.kind ?? step?.job?.kind ?? result?.jobKind ?? step?.jobKind ?? null,
     publicWrites: count(result?.publicWrites ?? step?.publicWrites) ?? 0,
     ordinaryCommentsSent: count(result?.ordinaryCommentsSent ?? step?.ordinaryCommentsSent) ?? 0,
+    researchProfile: ['a', 'b'].includes(result?.researchProfileAttempted)
+      ? result.researchProfileAttempted
+      : ['a', 'b'].includes(result?.researchProfileCompleted)
+        ? result.researchProfileCompleted
+        : null,
     researchProfileStatus: result?.researchProfileStatus ?? step?.researchProfileStatus ?? null,
     research: research ? {
       discussionsFound: count(research.discussionsFound),
@@ -677,7 +682,10 @@ export function createScheduledHandler({
           publicWrites: 0,
           maxStepsPerCron,
           publicWriteGapMs,
-          finished: false
+          finished: false,
+          heartbeatId: null,
+          scheduledTime,
+          stepSummaries: []
         };
         if (typeof logger?.info === 'function') {
           logger.info({
@@ -722,7 +730,10 @@ export function createScheduledHandler({
           publicWrites: 0,
           maxStepsPerCron,
           publicWriteGapMs,
-          finished: false
+          finished: false,
+          heartbeatId: null,
+          scheduledTime,
+          stepSummaries: []
         };
         if (typeof logger?.info === 'function') {
           logger.info({
@@ -751,7 +762,10 @@ export function createScheduledHandler({
         publicWrites: 0,
         maxStepsPerCron,
         publicWriteGapMs,
-        finished: false
+        finished: false,
+        heartbeatId: null,
+        scheduledTime,
+        stepSummaries: []
       };
       if (typeof logger?.info === 'function') {
         logger.info({
@@ -785,7 +799,10 @@ export function createScheduledHandler({
         publicWrites: 0,
         maxStepsPerCron,
         publicWriteGapMs,
-        finished: false
+        finished: false,
+        heartbeatId: null,
+        scheduledTime,
+        stepSummaries: []
       };
       if (typeof logger?.info === 'function') {
         logger.info({
@@ -878,13 +895,19 @@ export function createScheduledHandler({
     }
 
     const last = steps[steps.length - 1] ?? {};
+    const stepSummaries = steps.map(summariseScheduledStep);
+    const heartbeatId = last?.logicalHeartbeatId ??
+      (last?.result && typeof last.result === 'object' ? last.result.logicalHeartbeatId : null) ?? null;
     const batch = {
       stepCount: steps.length,
-      publicWrites: steps.reduce((total, step) => total + Math.max(0, Number(step?.publicWrites ?? 0)), 0),
+      publicWrites: steps.reduce((total, step) => total + Math.max(0, Number(step?.publicWrites ?? step?.result?.publicWrites ?? 0)), 0),
       maxStepsPerCron,
       publicWriteGapMs,
-      finished: ['completed', 'completed-with-holds'].includes(last?.heartbeatReport?.status) ||
-        ['completed', 'completed-with-holds'].includes(last?.heartbeatStatus ?? last?.status)
+      finished: ['completed', 'completed-with-holds'].includes(last?.heartbeatReport?.status ?? last?.result?.heartbeatReport?.status) ||
+        ['completed', 'completed-with-holds'].includes(last?.heartbeatStatus ?? last?.status ?? last?.result?.heartbeatStatus ?? last?.result?.status),
+      heartbeatId,
+      scheduledTime,
+      stepSummaries
     };
 
     if (typeof logger?.info === 'function') {
@@ -895,17 +918,18 @@ export function createScheduledHandler({
         stepCount: batch.stepCount,
         publicWrites: batch.publicWrites,
         maxStepsPerCron,
-        action: last?.action ?? 'unknown',
-        ran: steps.some((step) => step?.ran === true),
-        operationMode: last?.operationMode ?? 'online',
-        status: last?.heartbeatReport?.status ?? last?.heartbeatStatus ?? last?.status ?? 'unknown',
+        action: last?.action ?? last?.result?.action ?? 'unknown',
+        ran: steps.some((step) => step?.ran === true || step?.result?.ran === true),
+        operationMode: last?.operationMode ?? last?.result?.operationMode ?? 'online',
+        status: last?.heartbeatReport?.status ?? last?.result?.heartbeatReport?.status ??
+          last?.heartbeatStatus ?? last?.status ?? last?.result?.heartbeatStatus ?? last?.result?.status ?? 'unknown',
         finished: batch.finished,
-        reason: safeStepReasonCode(last?.reason),
-        stepSummaries: steps.map(summariseScheduledStep),
-        errorName: last?.errorName ?? null,
-        errorCode: last?.errorCode ?? null,
-        errorDescription: last?.errorDescription ?? null,
-        heartbeatId: last?.logicalHeartbeatId ?? null
+        reason: safeStepReasonCode(last?.reason ?? last?.result?.reason),
+        stepSummaries: batch.stepSummaries,
+        errorName: last?.errorName ?? last?.result?.errorName ?? null,
+        errorCode: last?.errorCode ?? last?.result?.errorCode ?? null,
+        errorDescription: last?.errorDescription ?? last?.result?.errorDescription ?? null,
+        heartbeatId: batch.heartbeatId
       });
     }
 
