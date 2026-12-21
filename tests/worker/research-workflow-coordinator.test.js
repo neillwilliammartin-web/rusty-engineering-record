@@ -5,6 +5,7 @@ import {
   runResearchWorkflowUnitStep
 } from '../../src/worker/research-workflow-coordinator.js';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
+import { planDiscussionDiscoverySources } from '../../src/platform/moltbook-research-sources.js';
 
 const now = '2026-12-21T20:45:00.000Z';
 
@@ -301,11 +302,11 @@ test('selects a due discovery unit only after no conversation or saved candidate
   });
 
   assert.deepEqual(observedUnit, {
-    kind: 'discussion-discovery',
-    recordId: 'discussion-discovery:rusty-online-20261221204500000'
+    kind: 'discussion-source',
+    recordId: 'rusty-online-20261221204500000:posts:new'
   });
   assert.equal(outcome.status, 'completed');
-  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
 });
 
 test('Profile A does not query or select joined conversations', async () => {
@@ -332,7 +333,7 @@ test('Profile A does not query or select joined conversations', async () => {
     runtimeFactory: fake.factory
   });
 
-  assert.equal(outcome.workUnit.kind, 'discussion-discovery');
+  assert.equal(outcome.workUnit.kind, 'discussion-source');
   assert.equal(outcome.status, 'completed');
 });
 
@@ -404,7 +405,12 @@ test('an incomplete unit remains active and carries consumed budgets into the ne
   ]);
 });
 
-test('a completed discovery unit selects one saved candidate for the next durable step', async () => {
+test('a completed discovery unit selects one saved candidate after all source units are complete', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const completedSourceKeys = sourcePlan.map(source =>
+    'discussion-source:' + heartbeatId + ':' + source.sourceId);
+  const finalizationKey = 'discussion-discovery:discussion-discovery:' + heartbeatId;
   const candidate = {
     id: 'discussion-candidate:created-by-discovery',
     kind: 'discussion-candidate',
@@ -434,7 +440,7 @@ test('a completed discovery unit selects one saved candidate for the next durabl
   });
 
   const first = await runResearchWorkflowUnitStep({
-    envelope: envelope(),
+    envelope: envelope({ completedWorkUnitKeys: completedSourceKeys }),
     env: {},
     now,
     runtimeFactory: fake.factory
@@ -446,7 +452,8 @@ test('a completed discovery unit selects one saved candidate for the next durabl
   });
   assert.equal(first.envelope.phase, 'discussion-candidate');
   assert.deepEqual(first.envelope.completedWorkUnitKeys, [
-    'discussion-discovery:discussion-discovery:rusty-online-20261221204500000'
+    ...completedSourceKeys,
+    finalizationKey
   ]);
 
   const second = await runResearchWorkflowUnitStep({
@@ -459,7 +466,8 @@ test('a completed discovery unit selects one saved candidate for the next durabl
   assert.equal(second.envelope.phase, 'complete');
   assert.equal(second.envelope.workUnit, null);
   assert.deepEqual(second.envelope.completedWorkUnitKeys, [
-    'discussion-discovery:discussion-discovery:rusty-online-20261221204500000',
+    ...completedSourceKeys,
+    finalizationKey,
     'discussion-candidate:' + candidate.id
   ]);
   assert.equal(second.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
