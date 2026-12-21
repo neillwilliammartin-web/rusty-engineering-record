@@ -96,15 +96,15 @@ jobs:
           # receipt-telemetry regressions intentionally exercise candidate-only
           # fields that do not exist in the release baseline; the full offline
           # verification gate runs them against the candidate source separately.
-          challenge_profile_pattern='^(?!.*(?:a rejected answer and feedback are saved for the next independent solve|correlated success receipt))'
+          challenge_profile_skip_pattern='a rejected answer and feedback are saved for the next independent solve|correlated success receipt'
           for run in 1 2 3; do
             mkdir -p "profile/verification-baseline/run-$run"
-            node --cpu-prof --cpu-prof-dir="profile/verification-baseline/run-$run" --test --test-concurrency=1 --test-name-pattern="$challenge_profile_pattern" tests/platform/moltbook-verification.test.js
+            node --cpu-prof --cpu-prof-dir="profile/verification-baseline/run-$run" --test --test-concurrency=1 --test-skip-pattern="$challenge_profile_skip_pattern" tests/platform/moltbook-verification.test.js
           done
           cp "$candidate_file" src/platform/moltbook-verification.js
           for run in 1 2 3; do
             mkdir -p "profile/verification-candidate/run-$run"
-            node --cpu-prof --cpu-prof-dir="profile/verification-candidate/run-$run" --test --test-concurrency=1 --test-name-pattern="$challenge_profile_pattern" tests/platform/moltbook-verification.test.js
+            node --cpu-prof --cpu-prof-dir="profile/verification-candidate/run-$run" --test --test-concurrency=1 --test-skip-pattern="$challenge_profile_skip_pattern" tests/platform/moltbook-verification.test.js
           done
       - name: Profile candidate Challenge Check on manual dispatch (offline only)
         if: github.event_name == 'workflow_dispatch'
