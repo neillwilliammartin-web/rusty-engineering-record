@@ -2379,3 +2379,30 @@ test('runtime rejects a request-budget snapshot from a different heartbeat scope
   }), /active heartbeat scope and work profile/u);
 });
 
+
+test('discussion source Workflow units spend the protected discovery lane, not optional research', async () => {
+  const heartbeatId = 'rusty-online-20261221201500000';
+  const calls = [];
+  const runtime = createTestRuntime(env(), {
+    workProfile: 'a',
+    budgetScopeId: heartbeatId,
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), method: init?.method ?? 'GET' });
+      return new Response(JSON.stringify({ posts: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+  const result = await runtime.ports.research.runCycle({
+    now: '2026-12-21T20:15:00.000Z',
+    workProfile: 'a',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' },
+    getSubrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot
+  });
+  const budget = result.subrequestBudgetSnapshot;
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(calls.length, 1);
+  assert.equal(budget.lanes['research-discovery'].used, 1);
+  assert.equal(budget.lanes['research-optional'].used, 0);
+});
