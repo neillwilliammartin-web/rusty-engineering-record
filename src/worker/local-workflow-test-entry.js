@@ -22,7 +22,8 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
     }
     const url = new URL(requestUrl);
     const segments = url.pathname.split('/').filter(Boolean);
-    const postId = decodeURIComponent(segments.at(-1) ?? 'local-workflow-post');
+    const postSegment = segments.at(-1) === 'comments' ? segments.at(-2) : segments.at(-1);
+    const postId = decodeURIComponent(postSegment ?? 'local-workflow-post');
     const post = { id: postId, title: 'Local workflow proof discussion', content: 'A local-only discussion used to verify request-budget continuation.' };
     const payload = {
       success: true,
