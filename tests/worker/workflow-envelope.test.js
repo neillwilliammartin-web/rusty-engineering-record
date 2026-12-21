@@ -89,7 +89,7 @@ test('rejects unknown versions, malformed cursors, missing lanes and incompatibl
   const state = envelope();
   assert.throws(() => validateHeartbeatWorkflowEnvelope({ ...state, version: 2 }), /version is unsupported/u);
   assert.throws(() => envelope({ cursor: { notJson: undefined } }), /undefined values/u);
-  assert.throws(() => envelope({ cursor: { nested: { too: { deep: { value: 'x' } } } } }), /nesting depth/u);
+  const tooDeep = {};\n  let cursorNode = tooDeep;\n  for (let index = 0; index < 14; index += 1) {\n    cursorNode.next = {};\n    cursorNode = cursorNode.next;\n  }\n  assert.throws(() => envelope({ cursor: tooDeep }), /nesting depth/u);
   const missingLane = budgetSnapshot({ scopeId: state.scopeId });
   delete missingLane.lanes.notifications;
   assert.throws(() => envelope({ subrequestBudgetSnapshot: missingLane }), /complete protected lane set/u);
