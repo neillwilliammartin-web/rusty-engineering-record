@@ -500,3 +500,54 @@ test('held inbox page keeps the consumed request budget while leaving the durabl
   assert.equal(persisted, 0);
   assert.equal(committed, 0);
 });
+
+
+test('unclassified inbox events remain durable and prevent the page cursor from advancing', async () => {
+  const step = durableStep();
+  const calls = pageCalls();
+  const runtimeFactory = (_env, options) => {
+    calls.runtimeOptions.push(options);
+    return {
+      getSubrequestBudgetSnapshot: () => options.subrequestBudgetSnapshot,
+      ports: {
+        notifications: {
+          async readInboxPageWorkUnit() {
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'unknown-event', type: 'future_event_type' }],
+                nextCursor: 'page-2',
+                hasMore: true
+              }
+            };
+          },
+          async persistInboxItemWorkUnit({ item }) {
+            calls.persisted.push(item.id);
+            return {
+              status: 'persisted-unclassified',
+              persisted: true,
+              notificationId: 'moltbook-inbox-notification:' + item.id,
+              category: 'unclassified'
+            };
+          },
+          async commitInboxPageWorkUnit(input) {
+            calls.commits.push(input);
+            return { status: 'held', reason: 'inbox-page-work-incomplete', pageCursorHasMore: true };
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: pageWorkflowEnvelope(),
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'held');
+  assert.deepEqual(calls.persisted, ['unknown-event']);
+  assert.equal(calls.commits.length, 1);
+  assert.equal(calls.commits[0].pageFullyProcessed, false);
+  assert.equal(outcome.envelope.workUnit.recordId, 'commit:' + 'inbox-page:' + 'd6e9b0d5');
+});
