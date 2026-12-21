@@ -1,6 +1,6 @@
 import { conversationFollowUpLimitReached } from './conversation-policy.js';
 
-function recordId(record, prefix) {
+function recordId(record) {
   const id = record?.id;
   return typeof id === 'string' && id.trim() ? id : null;
 }
@@ -53,7 +53,7 @@ export function selectNextResearchWorkUnit({
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
   const conversation = conversations
     .filter(item => recordId(item, 'conversation') &&
-      !['closed', 'muted', 'watching-no-more-replies'].includes(item.status) &&
+      !['closed', 'muted'].includes(item.status) &&
       !conversationFollowUpLimitReached(item) &&
       (!item.nextCheckAt || !Number.isFinite(Date.parse(item.nextCheckAt)) || Date.parse(item.nextCheckAt) <= nowMs))
     .sort(compareDueConversations)
