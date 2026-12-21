@@ -309,8 +309,19 @@ test('discussion-candidate work units resume one saved candidate without repeati
   const queued = [];
   let fullPostReads = 0;
   let voteWrites = 0;
+  let selectedCandidateLookups = 0;
   const repository = {
     ...store,
+    async getResearchRecord(id) {
+      selectedCandidateLookups += 1;
+      return store.getResearchRecord(id);
+    },
+    async listResearchRecords(options = {}) {
+      if (options.kind === 'discussion-candidate') {
+        throw new Error('candidate work units must use a primary-key lookup, not reload the candidate inventory');
+      }
+      return store.listResearchRecords(options);
+    },
     async saveJob(job) { queued.push(job); return job; },
     async claimVoteDecision(record) { return record; }
   };
@@ -400,6 +411,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
   });
 
   assert.deepEqual(freshReads, ['resumable-thread']);
+  assert.equal(selectedCandidateLookups, 1, 'the saved candidate is fetched by ID without reloading the full inventory');
   assert.equal(discoveryReads, 0);
   assert.equal(feedReads, 0);
   assert.equal(fullPostReads, 0, 'candidate work units must not start the separate public-vote workflow');
