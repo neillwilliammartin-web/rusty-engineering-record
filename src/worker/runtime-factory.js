@@ -531,18 +531,13 @@ export function createRustyWorkerRuntime(env, {
   const originalResearchRepository = runtime.researchRepository;
   const researchRepository = originalResearchRepository &&
       typeof originalResearchRepository.saveResearchRecord === 'function'
-    ? new Proxy(originalResearchRepository, {
-        get(target, property) {
-          if (property === 'saveResearchRecord') {
-            return async (...args) => {
-              const saved = await Reflect.apply(target.saveResearchRecord, target, args);
-              sharedResearchRecordsPromise = null;
-              sharedCreativeHistory = null;
-              return saved;
-            };
-          }
-          const value = Reflect.get(target, property, target);
-          return typeof value === 'function' ? value.bind(target) : value;
+    ? Object.freeze({
+        ...originalResearchRepository,
+        async saveResearchRecord(...args) {
+          const saved = await originalResearchRepository.saveResearchRecord(...args);
+          sharedResearchRecordsPromise = null;
+          sharedCreativeHistory = null;
+          return saved;
         }
       })
     : originalResearchRepository;
