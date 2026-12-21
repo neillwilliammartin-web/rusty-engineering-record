@@ -140,6 +140,117 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+test('processes public notification posts and commits their cursors before research begins', async () => {
+  const step = durableStepStore();
+  const events = [];
+  const researchRepository = {
+    async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const runtimeFactory = (_env, options) => {
+    const currentSnapshot = options.subrequestBudgetSnapshot ??
+      budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      researchRepository,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
+      ports: {
+        notifications: {
+          async readHomeActivityWorkUnit() {
+            return { status: 'available', rows: [] };
+          },
+          async getInboxPageCursorWorkUnit() { return null; },
+          async readInboxPageWorkUnit() {
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'inbox-event-1', type: 'comment_reply', post_id: 'post-queue-1' }],
+                nextCursor: null,
+                hasMore: false
+              }
+            };
+          },
+          async persistInboxItemWorkUnit() {
+            return { status: 'persisted', category: 'comment_reply' };
+          },
+          async commitInboxPageWorkUnit() {
+            return { status: 'committed', pageCursorHasMore: false };
+          },
+          async selectPostQueueWorkUnit(input) {
+            events.push('post-queue-selection');
+            assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'post-queue-1',
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                homeLatestAt: null,
+                eventType: null,
+                pageCursor: null,
+                processedCommentIds: [],
+                pendingNotifications: [],
+                pendingNotificationCount: 0,
+                pendingNotificationsTruncated: false,
+                isPrioritizedRetry: false
+              }],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: 'post-queue-1'
+            };
+          },
+          async processCommentWorkUnit() {
+            events.push('comment-work-unit');
+            return {
+              status: 'no-eligible-comment',
+              checkpoint: {
+                cursor: null,
+                nextCursor: null,
+                hasMoreSelected: false,
+                hasMorePages: false,
+                limit: 50
+              }
+            };
+          },
+          async commitCommentPageWorkUnit() {
+            events.push('comment-cursor-commit');
+            return {
+              status: 'committed',
+              committed: true,
+              cursor: null,
+              hasMorePages: false
+            };
+          },
+          async commitPostQueueWorkUnit(input) {
+            events.push('post-scan-cursor-commit');
+            assert.equal(input.nextScanCursor, 'post-queue-1');
+            return {
+              status: 'committed',
+              committed: true,
+              scanCursor: 'post-queue-1'
+            };
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.postQueueStatus, 'complete');
+  assert.equal(outcome.postQueuePostsProcessed, 1);
+  assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
+  assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
+  assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
+  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('research-selection'));
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
 test('replay reuses the persisted initialization and completed research steps without recreating runtimes', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
