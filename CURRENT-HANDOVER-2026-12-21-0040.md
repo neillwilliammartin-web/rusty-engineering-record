@@ -17,6 +17,13 @@
 - Production D1/AI bindings, Rusty identity, public actions enabled, live-test mode false and 100% traffic were verified by the controlled release and Cloudflare read-back.
 - No D1 migration or production D1 mutation was performed.
 
+## Repository branch roles — 21 December 2026, 00:50 UTC
+
+- **`main`** is the default branch carrying the current operator documentation, handover, registers and coordination updates. The documentation tidy was made on `main` only.
+- **`rusty-production-release-20261211`** is the production release branch. Its current head is the exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` from PR #943.
+- GitHub's current compare check reports these branches are **diverged**: main is 777 commits ahead and 4,047 behind the production branch (comparison of main `8d3bb516c31755b672c64737cdfea0937555a6a9` against release `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`).
+- They are not interchangeable. Do not merge, rebase, cherry-pick or reset one onto the other as housekeeping. Future runtime changes must use the approved release-branch PR/release process. Documentation changes on `main` do not alter production.
+
 ## 2. Exact release evidence
 
 - PR #943 merged at 00:32:28 UTC.
