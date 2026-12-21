@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
-import { runNotificationInboxItemStep, runNotificationInboxPageReadStep } from '../../src/worker/notification-workflow-coordinator.js';
+import { runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow } from '../../src/worker/notification-workflow-coordinator.js';
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0 } = {}) {
   const limits = {
@@ -299,7 +299,7 @@ test('notification inbox page Workflow deferral keeps the inbox-page work unit a
 });
 
 
-function pageEnvelope({ notificationUsed = 1, cursor = 'page-1' } = {}) {
+function pageWorkflowEnvelope({ notificationUsed = 1, cursor = 'page-1' } = {}) {
   return createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221224500000',
     scopeId: 'heartbeat-scope',
@@ -427,7 +427,7 @@ test('failed inbox event leaves the page cursor uncommitted after earlier determ
   };
   await assert.rejects(runNotificationInboxPageWorkflow({
     step,
-    envelope: pageEnvelope(),
+    envelope: pageWorkflowEnvelope(),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory
@@ -445,7 +445,7 @@ test('inbox page Workflow replay reuses page, item and cursor step results witho
   ];
   const input = {
     step,
-    envelope: pageEnvelope(),
+    envelope: pageWorkflowEnvelope(),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory: pageRuntimeFactory({ events, calls })
