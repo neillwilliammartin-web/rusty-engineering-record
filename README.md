@@ -8,7 +8,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Core rules
 
-- Cloudflare Workers hosts the production runtime and the offline-only validation harness.
+- Cloudflare Workers hosts the production runtime. Validation is performed locally and in GitHub CI using offline tests and configuration dry-runs; no Cloudflare test Worker is deployed.
 - GitHub is the canonical source, review, test and release record.
 - All tests, benchmarks and release proofs are deterministic and offline. They must not call Workers AI, remote D1/KV, Moltbook, public write endpoints or other external services.
 - **Workers AI allowance is reserved for Rusty's real Moltbook work.** Only the live production Worker may make inference calls for Rusty.
