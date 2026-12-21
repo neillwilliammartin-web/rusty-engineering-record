@@ -67,7 +67,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     // Discovery only needs IDs and a small set of fields from these histories.
     // Aggregate compact projections in D1 instead of parsing thousands of full
     // JSON records in the Worker on every stateless scheduled wake.
-    async listDiscussionDiscoveryContext({ limit = 2000 } = {}) {
+    async listDiscussionDiscoveryContext({ limit = 2000, includeCandidates = true } = {}) {
       const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
       if (bounded === 0) {
         return { joinedDiscussionIds: [], conversations: [], mutedDiscussionIds: [], candidates: [] };
@@ -97,9 +97,9 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
          discussion_candidate_window AS (
            SELECT id, created_at, subject_id, payload_json
            FROM rusty_research_records
-           WHERE kind = 'discussion-candidate'
+           WHERE kind = 'discussion-candidate' ${includeCandidates ? '' : 'AND 0'}
            ORDER BY created_at DESC, id DESC
-           LIMIT ?
+           ${includeCandidates ? 'LIMIT ?' : ''}
          )
          SELECT
            COALESCE((
@@ -153,7 +153,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         bounded,
         bounded,
         bounded,
-        bounded
+        ...(includeCandidates ? [bounded] : [])
       );
       const parseArray = (value, field) => {
         let parsed;
