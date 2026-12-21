@@ -863,6 +863,13 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
+    persistCommentWorkUnit(input = {}) {
+      return persistNotificationCommentWorkUnit({
+        repository,
+        agentName,
+        ...input
+      });
+    },
     async sync({ now = clock.now() } = {}) {
       const checkedAt = iso(now);
       if (!checkedAt) throw new TypeError('valid notification check time is required');
@@ -1864,7 +1871,6 @@ export function createMoltbookNotificationSynchronizer({
           const {
             notificationId, notification, category
           } = persistedComment;
-          const persistedParentCommentId = persistedComment.parentCommentId;
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
           summary.notificationDetails.push({
