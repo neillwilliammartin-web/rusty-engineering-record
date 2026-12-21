@@ -2,7 +2,7 @@
 
 ## Live status
 - Production Worker v331 remains live. Cron remains `:15` / `:45` UTC. No production changes were made during the 14:45–15:45 investigation.
-- 14:45: CPU 1,194.984 ms; two public comments submitted; one green Verified badge and one visible-but-unverified in the 15:01 rendered capture; scheduled post safely held at 6/10; challenge passed after two attempts; notification cursor remained unchanged.
+- 14:45: CPU 1,194.984 ms; Profile B scanned 183 source posts, found 98 eligible discussions and checked three fresh threads with 7/7 protected discovery requests. One initial comment draft failed question-alignment QA on first pass, then its repair was accepted; two comments were submitted. The 15:01 rendered capture showed one green Verified badge and one visible-but-unverified item. No original-post slot was due at 14:45; the separate 14:15 heartbeat held the 14:00 UK-local post at 6/10. Challenge passed after two attempts; notification cursor remained unchanged.
 - 15:15: CPU 458.167 ms; internal shared comment/reply cap 55/55; no public writes; two notifications pending and cursor safely unchanged.
 - 15:45: CPU 217 ms; Worker invocation ended `ok`, but the logical step failed with `RST-RUN-001` / `unclassified-runtime-error`; no public writes. No error-level log or safe source frame was available, so the root cause is not yet known.
 - Earlier 13:45 and 14:15 CPU readings were 1,113.498 ms and 1,128.511 ms. The 10 ms Cloudflare Free reference was exceeded on all five readings.
