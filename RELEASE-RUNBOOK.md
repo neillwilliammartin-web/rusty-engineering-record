@@ -7,7 +7,8 @@
 - Validation: exact-commit GitHub source CI, offline regression/fixture tests, local build/artifact checks, Wrangler configuration dry-runs, then the controlled release workflow and independent Cloudflare readback.
 - The isolated Cloudflare runtime deployment workflow is disabled. No isolated Worker is deployed. Do not deploy one, create temporary diagnostic hostnames/tokens, or claim isolated restart/persistence proof.
 - Production release workflow must not apply D1 migrations, write production D1/KV, alter secrets, change Cron, run heartbeat/challenge replay, or make public Moltbook test actions.
-- Runtime code changes must follow the production release branch/PR process. `main` is used for operator documentation/coordination and is currently diverged from `rusty-production-release-20261211`; never merge/rebase/cherry-pick/reset between them as housekeeping.
+- Runtime code changes must follow the production release branch/PR process. `main` is used for operator documentation/coordination and is diverged from `rusty-production-release-20261211`; never merge/rebase/cherry-pick/reset between them as housekeeping.
+- Branch safety: all 1,005 branch metadata records currently report `protected:false`; the repository rulesets endpoint returned an empty list and classic protection details returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not alter branch protection until an authorized review confirms a policy that will not break controlled release and hands-off operation.
 - Current queue: 0 open PRs; 5 open engineering issues (#903, #677, #679, #481, #901). The issues are future engineering work, not completed code awaiting deployment.
 - CPU compliance remains unresolved: the 00:00 watchdog flagged four pre-v327 natural samples above the 10 ms Free Cron target. No post-v327 improvement is proven. Await the 01:00 scheduled watchdog; never manufacture an invocation.
 
