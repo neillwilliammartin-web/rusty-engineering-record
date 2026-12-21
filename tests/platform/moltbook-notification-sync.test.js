@@ -4500,6 +4500,34 @@ test('post comment cursor commit leaves the checkpoint unchanged when durable sa
 });
 
 
+test('synchronizer exposes one inbox event persistence unit without drafting or replying', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => { draftCalls += 1; throw new Error('inbox persistence must not draft'); },
+    clock: { now: () => '2026-12-21T22:15:00.000Z' }
+  });
+  const result = await sync.persistInboxItemWorkUnit({
+    item: {
+      id: 'event-facade-one',
+      type: 'comment_reply',
+      post_id: 'post-facade-one',
+      comment_id: 'comment-facade-one',
+      content: 'A public reply'
+    }
+  });
+  assert.equal(result.status, 'persisted');
+  assert.equal(result.notificationId, 'moltbook-inbox-notification:event-facade-one');
+  assert.equal(repository.notifications.get(result.notificationId).postId, 'post-facade-one');
+  assert.equal(draftCalls, 0);
+});
+
 test('inbox item persistence stores one public reply event with a deterministic ID', async () => {
   const repository = makeRepository();
   const item = {
