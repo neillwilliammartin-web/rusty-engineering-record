@@ -4309,6 +4309,58 @@ test('notification inbox page work unit reads and classifies one page without wr
   assert.equal(result.notSent, false);
 });
 
+test('inbox cursor commit holds incomplete pages without writing either cursor', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: false,
+    pageCursorAtStart: 'page-current',
+    nextPageCursor: 'page-next',
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(writes, 0);
+});
+
+test('inbox cursor commit atomically advances the page and resets the post-scan cursor', async () => {
+  const writes = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint(value) { writes.push(value); return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-current',
+    nextPageCursor: 'page-next',
+    hasMore: true
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.atomic, true);
+  assert.equal(result.pageCursorAdvanced, true);
+  assert.equal(result.pageCursorHasMore, true);
+  assert.equal(result.scanCursorReset, true);
+  assert.deepEqual(writes, [{ pageCursor: 'page-next', scanCursor: null }]);
+});
+
+test('inbox cursor commit refuses an unavailable next cursor and preserves the old page', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-current',
+    nextPageCursor: null,
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'next-inbox-page-cursor-unavailable');
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(writes, 0);
+});
+
 test('notification inbox page work unit defers before network access when its protected budget is empty', async () => {
   let reads = 0;
   const result = await readNotificationInboxPageWorkUnit({
