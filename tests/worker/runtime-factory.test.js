@@ -1403,15 +1403,15 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     now: currentTime,
     visibleIds: ['scheduled-post:2026-12-09:participation']
   });
-  const attachOfflinePorts = (runtime) => {
-    runtime.ports.platform = h.platform;
-    runtime.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
-    runtime.ports.research = { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } };
+  const offlinePorts = {
+    platformOverride: h.platform,
+    notificationsOverride: { async sync() { return { available: true, pendingWork: [] }; } },
+    researchOverride: { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } }
   };
   const firstRuntime = createTestRuntime(env({ DB: db, AI: ai }), {
-    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
+    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
+    ...offlinePorts
   });
-  attachOfflinePorts(firstRuntime);
 
   const firstWake = await firstRuntime.runScheduledStep({ runId: 'live-first-wake-0015' });
   assert.equal(firstWake.heartbeatStatus, 'completed');
@@ -1426,9 +1426,9 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   // stateless Worker starting on the next natural Cron wake.
   currentTime = '2026-12-09T09:15:00.000Z';
   const restartedRuntime = createTestRuntime(env({ DB: db, AI: ai }), {
-    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); }
+    clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
+    ...offlinePorts
   });
-  attachOfflinePorts(restartedRuntime);
   const nextWake = await restartedRuntime.runScheduledStep({ runId: 'post-slot-wake-0915' });
 
   assert.equal(nextWake.heartbeatStatus, 'completed');

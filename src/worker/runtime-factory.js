@@ -270,6 +270,8 @@ export function createRustyWorkerRuntime(env, {
   researchCycle = runAutonomousResearchCycle,
   platformOverride = null,
   communityActionsOverride = null,
+  notificationsOverride = null,
+  researchOverride = null,
   workProfile = 'all'
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
@@ -434,6 +436,8 @@ export function createRustyWorkerRuntime(env, {
     clock,
     platform,
     communityActions,
+    notifications: notificationsOverride,
+    research: researchOverride,
     ideaCards,
     researchSettings,
     researchSources,
@@ -1056,7 +1060,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     await recordWritingDraftOutcome(outcomeInput, drafted, kind, lane);
     return drafted;
   };
-  runtime.ports.research = {
+  runtime.ports.research = researchOverride ?? {
     runCycle: ({ now, workProfile = 'all', publicActionState = null }) => researchCycle({
       workProfile,
       now,
@@ -1165,7 +1169,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // the wrapped client so it can defer before a spent request is attempted.
     getBudgetSnapshot: () => notificationReadClient.getBudgetSnapshot()
   });
-  runtime.ports.notifications = createMoltbookNotificationSynchronizer({
+  runtime.ports.notifications = notificationsOverride ?? createMoltbookNotificationSynchronizer({
     readClient: notificationSyncReadClient,
     repository: runtime.repository,
     agentName,
