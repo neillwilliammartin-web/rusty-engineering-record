@@ -6,13 +6,13 @@
 - Open PRs: **0**. Open engineering issues: **5** — #903, #677, #679, #481, #901. No completed code is waiting to deploy.
 - The 00:00 independent CPU watchdog checked four pre-v327 natural invocations: 402.217, 854.438, 991.030 and 497.073 ms against the conservative 10 ms Free Cron target. It raised the overrun alert; all four source invocations were successful. **No post-v327 CPU improvement has been measured yet.** Next watchdog: 01:00 UTC; do not trigger or replay.
 - Latest public observer run [50698316453](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50698316453) completed as a workflow but its data coverage was **PARTIAL**: 6 exact-thread verified, 29 profile-only, 10 thread-window mismatches, 36 pending, 1 not verified, 0 unknown. Only exact-thread records count as exact-thread proof.
-- Branch roles: `main` is the documentation/coordination branch; `rusty-production-release-20261211` points to the deployed v327 source. They are diverged (777 commits ahead / 4,047 behind in the 00:50 UTC comparison). Never sync them as housekeeping. At least 700 branch names were seen in the first seven pages; none deleted. Per-branch retention audit remains open.
+- Branch roles: `main` is the documentation/coordination branch; `rusty-production-release-20261211` points to the deployed v327 source. They are diverged (822 commits ahead / 4,047 behind in the 00:49 UTC comparison). Never sync them as housekeeping. Exactly 1,005 branch names were returned by full pagination; none deleted. Per-branch retention audit remains open.
 - Current validation policy: local/offline CI and configuration dry-runs only; no deployed Cloudflare test Worker, no restart/persistence claim.
 - Keep £0 / Cloudflare Free, Gemma 4 26B, production resource isolation, no public test writes, no heartbeat/challenge replay, no duplicate resend, and exact public readback safeguards.
 
 ---
 
-## Current operator state — 21 December 2026, 00:50 UTC
+## Current operator state — 21 December 2026, 00:49 UTC
 
 **Current handover:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This supersedes every older deployment snapshot below for current-state decisions.
 
