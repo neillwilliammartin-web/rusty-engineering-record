@@ -21,7 +21,7 @@
 
 - **`main`** is the default branch carrying the current operator documentation, handover, registers and coordination updates. The documentation tidy was made on `main` only.
 - **`rusty-production-release-20261211`** is the production release branch. Its current head is the exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` from PR #943.
-- GitHub's current compare check reports these branches are **diverged**: main is 798 commits ahead and 4,047 behind the production branch (main `9baa08e850b2c9ea3ef741f9fecfb4e783f7627b`; release `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`).
+- GitHub's current compare check reports these branches are **diverged**: main is 822 commits ahead and 4,047 behind the production branch (main `98a3ace715d97d6ec660bafbcd036778c344de52`; release `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`).
 - They are not interchangeable. Do not merge, rebase, cherry-pick or reset one onto the other as housekeeping. Future runtime changes must use the approved release-branch PR/release process. Documentation changes on `main` do not alter production.
 
 ## 2. Exact release evidence
