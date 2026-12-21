@@ -29,7 +29,7 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Keep the £0 rule. No paid fallback, upgrade, overage or quota bypass.
 - A held item must not starve unrelated work or Profile A/Profile B.
 - Keep the handover current in `WORK-RESUME-STATE.md`; keep permanent decisions in `DECISION-LOG.md`.
-- Keep the Markdown handbook current, regenerate the Word copy after material updates, and do not leave an old copy looking authoritative.
+- Keep the Markdown handbook current. If a maintained Word copy is found in the repository or connected project files, update it after material changes; do not invent a missing copy or leave a known stale copy looking authoritative.
 
 ## Current source and release boundary
 
