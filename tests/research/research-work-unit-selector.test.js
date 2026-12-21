@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectNextResearchWorkUnit } from '../../src/research/research-work-unit-selector.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION } from '../../src/research/discussion-candidate-policy.js';
 
 const now = '2026-12-21T22:00:00.000Z';
 const heartbeatId = 'rusty-online-20261221214500000';
@@ -104,4 +105,68 @@ test('rejects invalid time, heartbeat identity and inventory shapes', () => {
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId: 'bad id' }), /stable safe identifier/u);
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId, workProfile: 'unknown' }), /workProfile must be a, b or all/u);
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId, conversations: {} }), /must be arrays/u);
+});
+
+
+test('honours editorial terminal skips and retries only after a prompt revision', () => {
+  const terminal = {
+    id: 'discussion-candidate:terminal-quality',
+    kind: 'discussion-candidate',
+    status: 'ai-skipped',
+    lastDraftReason: 'writing-quality-rejected',
+    draftQaAttemptCount: 1,
+    draftAttemptCount: 1,
+    draftPromptVersion: INITIAL_DISCUSSION_PROMPT_VERSION
+  };
+  assert.equal(selectNextResearchWorkUnit({
+    now, heartbeatId, candidates: [terminal], discoveryDue: false
+  }), null);
+
+  const revisedPromptRetry = {
+    ...terminal,
+    id: 'discussion-candidate:revised-prompt',
+    draftPromptVersion: 'older-prompt-version',
+    skipUntil: null
+  };
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, candidates: [revisedPromptRetry]
+  }), { kind: 'discussion-candidate', recordId: revisedPromptRetry.id });
+});
+
+test('honours candidate retry cooldowns but preserves the legacy one-time pipeline retry', () => {
+  const candidates = [
+    {
+      id: 'discussion-candidate:skip-until',
+      kind: 'discussion-candidate',
+      status: 'ai-skipped',
+      lastDraftReason: 'provider-timeout',
+      skipUntil: '2026-12-21T22:30:00.000Z'
+    },
+    {
+      id: 'discussion-candidate:deferred-next-attempt',
+      kind: 'discussion-candidate',
+      status: 'ai-deferred',
+      nextAttemptAt: '2026-12-21T22:30:00.000Z'
+    },
+    {
+      id: 'discussion-candidate:deferred-quality-cooldown',
+      kind: 'discussion-candidate',
+      status: 'ai-deferred',
+      draftQaAttemptCount: 1,
+      lastDraftAttemptAt: '2026-12-21T21:30:00.000Z'
+    },
+    {
+      id: 'discussion-candidate:legacy-pipeline',
+      kind: 'discussion-candidate',
+      status: 'ai-skipped',
+      lastDraftReason: 'ai-request-failed',
+      terminalSkip: false,
+      draftAttemptCount: 1,
+      draftQaAttemptCount: 0,
+      skipUntil: '2026-12-21T22:30:00.000Z'
+    }
+  ];
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, candidates
+  }), { kind: 'discussion-candidate', recordId: 'discussion-candidate:legacy-pipeline' });
 });
