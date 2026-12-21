@@ -412,7 +412,7 @@ function normalizedTextWithOffsets(value) {
 }
 
 function normalizedTextWithOffsetsUncached(value) {
-  const text = String(value ?? '').toLocaleLowerCase('en-US');
+  const text = String(value ?? '').toLowerCase();
   let normalized = '';
   const offsets = [];
   for (let index = 0; index < text.length; index += 1) {
