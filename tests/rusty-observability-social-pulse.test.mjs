@@ -368,7 +368,7 @@ test('extracts a safe exact-heartbeat work summary without actor IDs or private 
             notificationId: 'private-notification-id',
             actorName: 'PublicAccount',
             type: 'comment',
-            contentPreview: 'A public reply with token=do-not-leak',
+            contentPreview: 'A public reply with api_key=do-not-leak',
             replyStatus: 'awaiting reply',
             receivedAt: '2026-12-20T05:44:00.000Z'
           }]
@@ -395,7 +395,7 @@ test('extracts a safe exact-heartbeat work summary without actor IDs or private 
   assert.equal(summary.stepSummaries[0].notifications.pageCursorAdvanced, false);
   assert.equal(summary.stepSummaries[0].sharedCommentReplyBudget.sharedBudget.remaining, 15);
   assert.equal(summary.stepSummaries[0].socialPulse.recentInteractions[0].actorName, 'PublicAccount');
-  assert.equal(summary.stepSummaries[0].socialPulse.recentInteractions[0].contentPreview, 'A public reply with token=[redacted]');
+  assert.equal(summary.stepSummaries[0].socialPulse.recentInteractions[0].contentPreview, 'A public reply with api_key=[redacted]');
   const encoded = JSON.stringify(summary);
   assert.equal(encoded.includes('private-actor-id'), false);
   assert.equal(encoded.includes('private-notification-id'), false);
