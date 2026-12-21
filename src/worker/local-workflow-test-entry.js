@@ -57,18 +57,9 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         const discussions = await sources.listDiscussions({
           limit: 50, now: observedAt, workProfile
         });
-        const proofAt = new Date().toISOString();
-        await env.DB.prepare(`INSERT INTO rusty_runtime_records
-          (record_type,record_id,created_at,updated_at,payload_json)
-          VALUES ('isolated_workflow_test',?,?,?,?)
-          ON CONFLICT(record_type,record_id) DO NOTHING`)
-          .bind(markerId + ':discovery-proof', proofAt, proofAt, JSON.stringify({
-            markerId,
-            stubbedReadRequests,
-            publicWritesEnabled: runtime.publicWritesEnabled
-          })).run();
+        const candidateId = markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate';
         await repository.saveResearchRecord({
-          id: markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate',
+          id: candidateId,
           kind: 'discussion-candidate',
           lane: 'moltbook',
           subjectId: 'local-proof-post',
@@ -80,6 +71,30 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           status: 'discovered',
           evidence: { activityScore: 1 }
         });
+        const savedCandidates = await repository.listResearchRecords({
+          kind: 'discussion-candidate',
+          limit: 20
+        });
+        const nextCandidate = typeof repository.getNextDiscussionCandidateWorkUnit === 'function'
+          ? await repository.getNextDiscussionCandidateWorkUnit({
+              now: observedAt,
+              completedWorkUnitKeys: ['discussion-discovery:' + workUnit.recordId]
+            })
+          : null;
+        const proofAt = new Date().toISOString();
+        await env.DB.prepare(`INSERT INTO rusty_runtime_records
+          (record_type,record_id,created_at,updated_at,payload_json)
+          VALUES ('isolated_workflow_test',?,?,?,?)
+          ON CONFLICT(record_type,record_id) DO NOTHING`)
+          .bind(markerId + ':discovery-proof', proofAt, proofAt, JSON.stringify({
+            markerId,
+            candidateId,
+            savedCandidateIds: savedCandidates.map(item => item.id),
+            selectedCandidateId: nextCandidate?.id ?? null,
+            selectedCandidateKind: nextCandidate?.kind ?? null,
+            stubbedReadRequests,
+            publicWritesEnabled: runtime.publicWritesEnabled
+          })).run();
         const selectedCandidate = await repository.getNextDiscussionCandidateWorkUnit({
           now: observedAt,
           completedWorkUnitKeys: []
@@ -164,13 +179,18 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       });
       if (firstLoop.status !== 'step-limit' || firstLoop.executedSteps !== 1 ||
           firstLoop.envelope.workUnit?.kind !== 'discussion-candidate') {
+        const proofRow = await this.env.DB.prepare(
+          "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
+        ).bind(markerId + ':discovery-proof').first();
+        const proof = proofRow?.payload_json ? JSON.parse(proofRow.payload_json) : null;
         throw new Error(
           'Local research Workflow did not durably hand discovery to one saved candidate: ' +
           JSON.stringify({
             status: firstLoop.status,
             executedSteps: firstLoop.executedSteps,
             workUnit: firstLoop.envelope.workUnit,
-            completedWorkUnitKeys: firstLoop.envelope.completedWorkUnitKeys
+            completedWorkUnitKeys: firstLoop.envelope.completedWorkUnitKeys,
+            discoveryProof: proof
           })
         );
       }
