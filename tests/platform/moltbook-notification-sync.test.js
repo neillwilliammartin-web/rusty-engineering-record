@@ -4,6 +4,61 @@ import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltb
 import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
+test('home activity work unit uses the separate reader and returns compact post activity', async () => {
+  let homeReads = 0;
+  const repository = makeRepository();
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    homeReadClient: {
+      getBudgetSnapshot() { return { remaining: 1 }; },
+      async getHome() {
+        homeReads += 1;
+        return { activity_on_your_posts: [
+          { post_id: 'post-home-1', new_notification_count: 2, latest_at: '2026-12-21T22:40:00.000Z' },
+          { post_id: 'post-home-2', new_notification_count: 0, latest_at: '2026-12-21T22:39:00.000Z' }
+        ] };
+      }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.readHomeActivityWorkUnit();
+  assert.equal(result.status, 'available');
+  assert.deepEqual(result.rows, [{
+    postId: 'post-home-1',
+    newNotificationCount: 2,
+    latestAt: '2026-12-21T22:40:00.000Z'
+  }]);
+  assert.equal(homeReads, 1);
+});
+
+test('home activity work unit defers before transport when its protected read lane is exhausted', async () => {
+  let homeReads = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    homeReadClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getHome() { homeReads += 1; throw new Error('must-not-fetch'); }
+    },
+    repository: makeRepository(),
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.readHomeActivityWorkUnit();
+  assert.equal(result.status, 'deferred');
+  assert.deepEqual(result.rows, []);
+  assert.equal(homeReads, 0);
+});
+
 function makeRepository() {
   const notifications = new Map();
   let notificationDraftPacing = null;
