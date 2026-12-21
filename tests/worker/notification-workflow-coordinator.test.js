@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
-import { runNotificationHomeActivityStep, runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, runNotificationPostQueueSelectionStep, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
+import { runNotificationHomeActivityStep, runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, runNotificationPostQueueSelectionStep, runNotificationPostSelectionWorkflow, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0, coreUsed = 0 } = {}) {
   const limits = {
@@ -1005,6 +1005,164 @@ test('post queue saved-comment context is bounded across the whole durable inven
   assert.equal(outcome.posts[1].pendingNotifications.length, 5);
   assert.equal(outcome.posts[1].pendingNotificationCount, 25);
   assert.equal(outcome.posts[1].pendingNotificationsTruncated, true);
+});
+
+test('post selection processes one post through every comment page before committing the scan cursor', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const pendingNotifications = [{
+    commentId: 'saved-comment-1',
+    authorName: 'Ada',
+    content: 'A saved public comment',
+    receivedAt: '2026-12-21T22:40:00.000Z',
+    parentCommentId: null,
+    eventType: 'comment_reply'
+  }];
+  let commentReads = 0;
+  let commentCommits = 0;
+  let scanCursorCommits = 0;
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    homeActivityRows: [],
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 4, coreUsed: 1 }),
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit() {
+              return {
+                status: 'available',
+                posts: [{
+                  postId: 'post-queue-1',
+                  postNotifiedCommentIds: ['saved-comment-1'],
+                  homeReportedCount: 1,
+                  homeLatestAt: '2026-12-21T22:40:00.000Z',
+                  eventType: 'comment_reply',
+                  pageCursor: null,
+                  processedCommentIds: [],
+                  pendingNotifications,
+                  pendingNotificationCount: 1,
+                  pendingNotificationsTruncated: false
+                }],
+                hasMore: false,
+                remainingCount: 0,
+                nextScanCursor: 'post-queue-1'
+              };
+            },
+            async processCommentWorkUnit(input) {
+              commentReads += 1;
+              assert.equal(input.postId, 'post-queue-1');
+              assert.deepEqual(input.pendingNotifications, pendingNotifications);
+              assert.deepEqual(input.postNotifiedCommentIds, ['saved-comment-1']);
+              return {
+                status: 'processed',
+                processed: { commentId: 'saved-comment-1' },
+                checkpoint: commentReads === 1
+                  ? { cursor: null, nextCursor: 'comment-page-2', hasMoreSelected: false, hasMorePages: true, limit: 50 }
+                  : { cursor: 'comment-page-2', nextCursor: null, hasMoreSelected: false, hasMorePages: false, limit: 50 }
+              };
+            },
+            async commitCommentPageWorkUnit(input) {
+              commentCommits += 1;
+              assert.equal(input.postId, 'post-queue-1');
+              return {
+                status: 'committed',
+                committed: true,
+                cursor: commentCommits === 1 ? 'comment-page-2' : null,
+                hasMorePages: commentCommits === 1
+              };
+            },
+            async commitPostQueueWorkUnit(input) {
+              scanCursorCommits += 1;
+              assert.equal(input.nextScanCursor, 'post-queue-1');
+              return { status: 'committed', committed: true, scanCursor: 'post-queue-1' };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.postsProcessed, 1);
+  assert.equal(commentReads, 2);
+  assert.equal(commentCommits, 2);
+  assert.equal(scanCursorCommits, 1);
+  assert.equal(outcome.envelope.stepCount, 6);
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.completedWorkUnitKeys.length, 6);
+});
+
+test('a deferred post comment prevents both comment and global scan cursor advancement', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  let commentCommits = 0;
+  let scanCursorCommits = 0;
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 10 }),
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit() {
+              return {
+                status: 'available',
+                posts: [{
+                  postId: 'post-held',
+                  postNotifiedCommentIds: [],
+                  homeReportedCount: 0,
+                  pageCursor: null,
+                  processedCommentIds: [],
+                  pendingNotifications: []
+                }],
+                hasMore: false,
+                remainingCount: 0,
+                nextScanCursor: 'post-held'
+              };
+            },
+            async processCommentWorkUnit() {
+              return { status: 'deferred', reason: 'protected-request-budget-exhausted', checkpoint: null };
+            },
+            async commitCommentPageWorkUnit() {
+              commentCommits += 1;
+              return { status: 'committed', committed: true, cursor: null, hasMorePages: false };
+            },
+            async commitPostQueueWorkUnit() {
+              scanCursorCommits += 1;
+              return { status: 'committed', committed: true };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'deferred');
+  assert.equal(commentCommits, 0);
+  assert.equal(scanCursorCommits, 0);
+  assert.equal(outcome.envelope.workUnit.kind, 'notification-comment');
 });
 
 test('post queue selection replay reuses the saved inventory without another repository read', async () => {
