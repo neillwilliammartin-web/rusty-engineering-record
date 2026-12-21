@@ -1823,6 +1823,70 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
 });
 
+test('one-comment notification work units checkpoint each comment without advancing its source page early', async () => {
+  const repository = makeRepository();
+  const requests = [];
+  let now = '2026-12-07T12:05:00.000Z';
+  const comment = (id, minute) => ({
+    id, content: 'A useful point worth answering properly, mate.',
+    author: { name: 'Agent' + id }, created_at: '2026-12-07T12:' + minute + ':00.000Z'
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1, maxCommentsPerPost: 2,
+    maxNotificationItemsPerPost: 1,
+    clock: { now: () => now },
+    readClient: {
+      async getHome() {
+        return { data: { activity_on_your_posts: [
+          { post_id: 'post-comment-units', new_notification_count: 3, latest_at: '2026-12-07T12:04:00.000Z' }
+        ] } };
+      },
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-comment-units', comment_id: 'unit-comment-1' }] };
+      },
+      async getPostComments(_id, { cursor } = {}) {
+        requests.push(cursor ?? null);
+        if (!cursor) {
+          return {
+            comments: [comment('unit-comment-3', '04'), comment('unit-comment-2', '03')],
+            has_more: true, next_cursor: 'unit-comments-page-2'
+          };
+        }
+        return { comments: [comment('unit-comment-1', '02')], has_more: false };
+      }
+    },
+    async draftReply() {
+      return { text: 'That is a fair point, mate; I had not considered it properly.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 10, reservationId: 'comment-unit-test', usageVerified: true } };
+    }
+  });
+
+  const first = await sync.sync();
+  assert.equal(first.replyJobsCreated, 1);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
+    cursor: null, processedCommentIds: ['unit-comment-3'], retry: true
+  });
+
+  now = '2026-12-07T12:35:00.000Z';
+  const second = await sync.sync();
+  assert.equal(second.replyJobsCreated, 1);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
+    cursor: 'unit-comments-page-2',
+    processedCommentIds: ['unit-comment-3', 'unit-comment-2']
+  });
+
+  now = '2026-12-07T13:05:00.000Z';
+  const third = await sync.sync();
+  assert.equal(third.replyJobsCreated, 1);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
+    cursor: null,
+    processedCommentIds: ['unit-comment-3', 'unit-comment-2', 'unit-comment-1'],
+    retry: false
+  });
+  assert.deepEqual(requests, [null, null, 'unit-comments-page-2']);
+});
+
 test('expired home activity clears stale comment-page retries without pinning the current inbox page', async () => {
   const repository = makeRepository();
   await repository.setNotificationCommentPageState('old-post', {
