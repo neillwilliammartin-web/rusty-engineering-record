@@ -3,6 +3,7 @@ const MAX_WORKFLOW_STEPS = 45;
 const MAX_SUBREQUESTS = 50;
 const MAX_CURSOR_BYTES = 8_192;
 const MAX_PUBLIC_WRITES = 3;
+const MIN_PUBLIC_WRITE_GAP_MS = 21_000;
 const MAX_COMPLETED_UNITS = 45;
 
 const LANE_LIMITS = Object.freeze({
@@ -290,7 +291,7 @@ export function validateHeartbeatWorkflowEnvelope(envelope, expected = {}) {
   if (expected.workProfile !== undefined && validated.workProfile !== expected.workProfile) {
     throw new TypeError('Workflow envelope belongs to a different work profile');
   }
-  return Object.freeze(validated);
+  return deepFreeze(validated);
 }
 
 export function advanceHeartbeatWorkflowEnvelope(envelope, {
@@ -346,9 +347,21 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
   if (publicWrites > MAX_PUBLIC_WRITES) {
     throw new RangeError('Workflow public-write ceiling of three reached');
   }
-  if (publicWrites > current.publicWrites && current.lastPublicWriteAt &&
-      (!lastPublicWriteAt || Date.parse(lastPublicWriteAt) < Date.parse(current.lastPublicWriteAt))) {
-    throw new TypeError('Workflow public-write timestamp must advance with the write count');
+  if (publicWrites > current.publicWrites) {
+    if (!current.workUnit || !['notification-comment', 'notification-reply', 'scheduled-post', 'public-action'].includes(current.workUnit.kind)) {
+      throw new TypeError('public writes require an active public-action work unit');
+    }
+    if (nextSnapshot.lanes['public-actions'].used <= current.subrequestBudgetSnapshot.lanes['public-actions'].used) {
+      throw new TypeError('each public write must consume the protected public-actions request lane');
+    }
+    if (current.lastPublicWriteAt) {
+      const gapMs = Date.parse(lastPublicWriteAt) - Date.parse(current.lastPublicWriteAt);
+      if (!Number.isFinite(gapMs) || gapMs < MIN_PUBLIC_WRITE_GAP_MS) {
+        throw new RangeError('public writes must be separated by at least 21 seconds');
+      }
+    }
+  } else if (lastPublicWriteAt !== current.lastPublicWriteAt) {
+    throw new TypeError('Workflow public-write timestamp can change only when the write count increases');
   }
   if (current.lastPublicWriteAt && lastPublicWriteAt &&
       Date.parse(lastPublicWriteAt) < Date.parse(current.lastPublicWriteAt)) {
@@ -395,5 +408,7 @@ export const HEARTBEAT_WORKFLOW_LIMITS = Object.freeze({
   maxStepsPerHeartbeat: MAX_WORKFLOW_STEPS,
   maxSubrequestsPerHeartbeat: MAX_SUBREQUESTS,
   protectedSubrequestHeadroom: 1,
-  maxCursorBytes: MAX_CURSOR_BYTES
+  maxCursorBytes: MAX_CURSOR_BYTES,
+  minimumPublicWriteGapMs: MIN_PUBLIC_WRITE_GAP_MS,
+  maxPublicWritesPerHeartbeat: MAX_PUBLIC_WRITES
 });
