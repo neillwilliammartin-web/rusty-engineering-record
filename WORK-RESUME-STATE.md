@@ -1,3 +1,14 @@
+## 21 December 2026 02:49 UTC — restart evidence documented; next release-gate discrepancy
+
+- **Production checkpoint:** PR #944 deployed as Worker v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, 100% traffic; source `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; Cron `15,45 * * * *`. Bundle SHA-256 `5c76c53f057b4eda805738bdd6095f51fb4b7667067af60dfb0072aedbe59774`. See top of `CURRENT-STATUS.md` and `RUSTY-COMPLETION-REGISTER.md`.
+- **Local restart proof is genuinely green:** exact Source CI [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914), job 156494016996, logged `tests/integration/local-worker-restart.test.js` passing in 11,017.994852 ms. Full offline suite 1,774/1,774. The runner recursively includes this test; it is not under the replay exclusions. Details and safeguards are in `AGENTS.md` and Decision Log.
+- **Do not repeat the redundant work:** no new restart test harness is needed for the local two-process proof. PR #947 was closed unmerged after discovering the existing exact-SHA test; branch retained for audit.
+- **Outstanding distinction before the next production code release:** `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled. No Cloudflare isolated deployment/restart proof ran; only the isolated runtime build was dry-run. This is separate from the successful local restart test. `AGENTS.md` requires cross-isolate isolated runtime proof before promotion, so the policy/workflow mismatch is a release blocker until resolved. Do not bypass or quietly weaken it. First design a £0-safe proof with no production data/actions and explicit account-wide allowance cost review; only then propose a reviewed workflow change.
+- **Next operational evidence:** use the first natural post-v328 :15/:45 heartbeat and its ordinary public readback; do not replay or manually trigger anything. Follow the exact heartbeat reporting sequence if asked.
+- **Safety:** keep £0 / Cloudflare Free only, Gemma as Rusty's AI brain, no Barry Onions, no production resource use for engineering tests, no heartbeat/challenge replay, no uncertain public-write retry.
+
+---
+
 ## 19 December 2026 16:35 UTC — current resume point after v311 release
 
 - **Production:** PR #878 merged as `f2f70f750872a7cfb8d0496b861844230af824d9`. Worker `rusty-moltbook-live` v311, version `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, deployment `898316f6-1fdf-4678-9019-14e301a6288d`, 100% traffic. Bundle SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`. Cron unchanged: `15,45 * * * *`.
