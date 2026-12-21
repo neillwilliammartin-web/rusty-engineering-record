@@ -2242,6 +2242,7 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    workProfile: 'b',
     fetchImpl: async input => {
       const url = typeof input === 'string' ? input : input.url;
       requests.push(new URL(url).pathname);
