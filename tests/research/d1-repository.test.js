@@ -16,6 +16,15 @@ function fakeD1() {
               const [id, kind, lane, subjectId, createdAt, updatedAt, payload] = values;
               if (sql.includes('ON CONFLICT(id) DO NOTHING') && records.has(id)) changes = 0;
               else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
+            } else if (sql.startsWith('DELETE FROM rusty_research_records')) {
+              const [prefixLength, prefix, planId] = values;
+              for (const [id, record] of records) {
+                if ((record.kind === 'discussion-discovery-source' && id.slice(0, prefixLength) === prefix) ||
+                    (record.kind === 'discussion-discovery-plan' && id === planId)) {
+                  records.delete(id);
+                  changes += 1;
+                }
+              }
             } else if (sql.startsWith('UPDATE rusty_research_records')) {
               const [updatedAt, payload, id] = values;
               const current = records.get(id);
@@ -455,4 +464,29 @@ test('research cache uses deterministic bytewise ordering for equal timestamps',
     (await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id),
     ['record-c', 'record-b', 'record-a']
   );
+});
+
+test('discussion discovery cleanup deletes only source and plan checkpoints for one heartbeat', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T22:00:00.000Z' });
+  const heartbeatId = 'rusty-online-20261221214500000';
+  await repo.saveResearchRecord({
+    id: 'discussion-source:' + heartbeatId + ':posts:new',
+    kind: 'discussion-discovery-source', lane: 'owner_other',
+    createdAt: '2026-12-21T21:45:00.000Z', heartbeatId, sourceId: 'posts:new'
+  });
+  await repo.saveResearchRecord({
+    id: 'discussion-source-plan:' + heartbeatId,
+    kind: 'discussion-discovery-plan', lane: 'owner_other',
+    createdAt: '2026-12-21T21:45:00.000Z', heartbeatId
+  });
+  await repo.saveResearchRecord({
+    id: 'discussion-source:' + heartbeatId + ':posts:hot',
+    kind: 'discussion-discovery-source', lane: 'owner_other',
+    createdAt: '2026-12-21T21:45:00.000Z', heartbeatId: 'another-heartbeat', sourceId: 'posts:hot'
+  });
+  assert.equal(await repo.deleteDiscussionDiscoveryCheckpoints(heartbeatId), 2);
+  assert.equal(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
+  assert.equal(await repo.getResearchRecord('discussion-source-plan:' + heartbeatId), null);
+  assert.ok(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:hot'));
 });
