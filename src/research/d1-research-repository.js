@@ -358,7 +358,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
            AND NOT (
              (
-               json_type(payload_json, '$.terminalSkip') = 'true'
+               COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)
                OR (
                  json_extract(payload_json, '$.status') = 'ai-skipped'
                  AND (
