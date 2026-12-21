@@ -44,10 +44,12 @@ async function selectResearchUnit({ repository, envelope, now }) {
     }
   }
 
-  const candidates = await repository.listResearchRecords({
-    kind: 'discussion-candidate',
-    limit: 2000
-  });
+  const candidates = typeof repository.listDiscussionCandidateWorkUnits === 'function'
+    ? await repository.listDiscussionCandidateWorkUnits({ limit: 2000 })
+    : await repository.listResearchRecords({
+        kind: 'discussion-candidate',
+        limit: 2000
+      });
   const nextDiscussionScan = await repository.getSchedule('discussions');
   const nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
   const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
