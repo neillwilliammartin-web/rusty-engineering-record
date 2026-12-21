@@ -83,7 +83,7 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 
 ## 5. Immediate next steps — in order
 
-1. Wait for the independent **01:00 CPU watchdog** result. It should classify the four most recent natural slots, including the 00:45 post-v327 invocation. Do not trigger, replay or simulate the heartbeat.
+1. The **01:00 watchdog run was not visible** at the 01:00 checkpoint. Wait for the next scheduled window and investigate GitHub Actions schedule reliability separately. Do not manually dispatch, replay or simulate anything.
 2. The 00:45 CPU result is 1,386.090 ms, higher than the pre-release 00:15 result of 1,138.658 ms. Do not claim improvement.
 3. One on-demand 1,000 ms CPU-profile request against v327 returned Cloudflare code `10393: No recent executions were found for this Worker`; no profile was captured and no traffic/invocation was generated. Do not retry repeatedly or manufacture an invocation. Wait for a natural scheduled execution to provide a fresh isolate, then use the approved on-demand profiling path if permitted.
 4. If CPU remains high, use offline profiling of the exact production source to identify the next code hotspot. No live traffic generation or production profiling without separate approval.
