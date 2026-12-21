@@ -144,7 +144,8 @@ export function selectNotificationCommentWorkUnit(selectedComments, processedCom
   if (!(processedCommentIds instanceof Set)) throw new TypeError('processed notification comment IDs must be a Set');
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('notification comment work-unit limit must be from 1 to 200');
   const remaining = [...selectedComments.values()].filter(item =>
-    typeof item?.id === 'string' && item.id && !processedCommentIds.has(item.id)
+    typeof item?.id === 'string' && item.id &&
+    (!processedCommentIds.has(item.id) || item.resumePending === true)
   );
   return Object.freeze({
     items: remaining.slice(0, limit),
@@ -1567,9 +1568,13 @@ export function createMoltbookNotificationSynchronizer({
           const content = typeof saved.content === 'string' ? saved.content.trim() : '';
           const receivedAt = iso(saved.receivedAt);
           if (!id || deletedCommentIds.has(id) || !author || author === agentName || !content || !receivedAt) continue;
-          if (!eligibleById.has(id)) eligibleById.set(id, {
-            comment: { id, content, author: { name: author }, created_at: receivedAt },
-            id, author, content, receivedAt
+          const existing = eligibleById.get(id);
+          eligibleById.set(id, {
+            ...(existing ?? {
+              comment: { id, content, author: { name: author }, created_at: receivedAt },
+              id, author, content, receivedAt
+            }),
+            resumePending: true
           });
         }
         const allEligibleComments = [...eligibleById.values()];
@@ -1584,9 +1589,10 @@ export function createMoltbookNotificationSynchronizer({
         }
         // A captured comment is still reply-eligible while its notification is unacknowledged.
         for (const item of allEligibleComments) {
-          if (!processedCommentIds.has(item.id) &&
-              pendingNotificationsByPost.get(currentPostId)?.some(saved => saved.commentId === item.id)) {
-            selectedComments.set(item.id, item);
+          if (pendingNotificationsByPost.get(currentPostId)?.some(saved => saved.commentId === item.id)) {
+            // A saved notification with a held/retryable job is still due even
+            // if its source comment was already scanned in an earlier unit.
+            selectedComments.set(item.id, { ...item, resumePending: true });
           }
         }
         if (homeReportedCount > processedCommentIds.size + selectedComments.size) {
