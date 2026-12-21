@@ -1151,7 +1151,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
         successfulExamples: creativeContext.successfulReplyExamples,
         recentHistory: (creativeContext.recentHistory ?? []).slice(0, 40),
         instruction: [
-          'Answer this exact comment directly with a complete response of the length and structure the subject requires; no greeting, setup or meta-commentary.',
+          ...(creativeContextFallback
+            ? ['Optional creative context is unavailable; rely only on the exact notification source and saved quality brief; do not invent missing facts.']
+            : []),
+          'Reply directly to this exact comment, not the whole thread; no greeting or meta-commentary.',
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
           typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 180) : null
         ].filter(Boolean).join(' '),
