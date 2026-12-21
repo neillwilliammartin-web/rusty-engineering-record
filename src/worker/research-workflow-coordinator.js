@@ -184,7 +184,8 @@ export async function runResearchWorkflowUnitStep({
   const result = await runtime.ports.research.runCycle({
     now: observedAt,
     workProfile: current.workProfile,
-    workUnit
+    workUnit,
+    getSubrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot
   });
   if (!result || typeof result !== 'object' || Array.isArray(result)) {
     throw new TypeError('research Workflow work unit returned no summary');
