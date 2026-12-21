@@ -55,6 +55,33 @@ The 1,005 branch refs have 971 unique head commits. The following 20 groups (54 
 
 **Recommended review order:** first inspect the 15-way `aec42a...` group and the three-way `cd94d...` group; then the smaller pairs. For each branch, record any PR number/state, unique commits relative to both `main` and the production release branch, tags/artifacts that reference it, and whether it is a rollback or evidence source. Only then mark a branch safe to delete. The branch metadata reports `protected:false` on every ref; the rulesets endpoint returned an empty list, while classic branch-protection detail returned HTTP 403. Treat key branches as unprotected pending owner-level confirmation.
 
+### PR-association spot-check — largest duplicate-head groups (21 December 2026, 00:54 UTC)
+
+GitHub PR search by branch name found the following associations. States below are the PR's recorded historical state; a branch may have moved since that PR was opened, so do not assume its current head equals the PR head SHA.
+
+| Branch | Associated PR(s) | Recorded PR state |
+|---|---|---|
+| `candidate/allowance-lock-reset-hardening-20261213` | #176 | merged |
+| `candidate/fix-d1-replay-validation-order-20261212` | none returned | unverified; no result is not proof of no reference |
+| `candidate/notification-editorial-repair-feedback-20261213` | #185 | merged |
+| `candidate/operations-runbook-status-20261212` | none returned | unverified |
+| `candidate/operations-runbook-status-final-20261212` | none returned | unverified |
+| `candidate/revalidate-legacy-post-drafts-20261212` | none returned | unverified |
+| `candidate/rusty-v234-all-five-workstreams-20261216` | #552 | merged |
+| `rusty-one-release-candidate-20261219` | #877, #889, #892, #893 | all closed unmerged |
+| `rusty-one-release-candidate-final-20261219` | #878 | merged |
+| `rusty-one-release-candidate-read-retry-20261213` | #204 | merged |
+| `rusty-one-release-candidate-readback-v243-20261217` | none returned | unverified |
+| `rusty-one-release-candidate-scheduled-post-feedback-20261213` | #205 | merged |
+| `rusty-release-candidate-clean2-20261218` | none returned | unverified |
+| `rusty-release-candidate-current-base-20261218` | #802 | merged |
+| `rusty-release-candidate-read-retry-20261213` | none returned | unverified |
+| `rusty-first-pass-writing-quality-candidate-final-20261217` | #600 | merged |
+| `rusty-first-pass-writing-quality-final-v2-20261217` | #599 | closed unmerged |
+| `rusty-writing-candidate-isolated-20261217` | none returned | unverified |
+
+This is only the first PR-link pass for the largest two duplicate-head groups. It does **not** authorize deletion: still check whether each branch has unique commits relative to both retained lines, tag/release/workflow references, artifacts and rollback value. In particular, closed-unmerged PRs must remain represented in the audit even when another branch with a similar name or head was merged.
+
 ---
 
 ## Current branch and pull-request state — 21 December 2026, 00:40 UTC
