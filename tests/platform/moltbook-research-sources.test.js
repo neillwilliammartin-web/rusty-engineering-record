@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMoltbookResearchSources } from '../../src/platform/moltbook-research-sources.js';
+import { createMoltbookResearchSources, planDiscussionDiscoverySources } from '../../src/platform/moltbook-research-sources.js';
 
 test('research source extracts distinct agents from public posts without inventing a directory', async () => {
   const client = {
@@ -986,4 +986,45 @@ test('Profile B consumes exactly seven protected discovery reads: three global f
   });
   assert.equal(result.diagnostics.sources.length, 7);
   assert.equal(result.diagnostics.sources.every(source => source.status === 'available'), true);
+});
+
+
+test('discussion discovery source plan preserves Profile B seven-source order and Profile A four-source rotation', () => {
+  const profileB = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
+  });
+  assert.equal(profileB.length, 7);
+  assert.deepEqual(profileB.slice(0, 3).map(item => item.sourceId), [
+    'posts:new', 'posts:hot', 'posts:rising'
+  ]);
+  assert.deepEqual(profileB.slice(3, 5).map(item => item.type), ['search', 'search']);
+  assert.deepEqual(profileB.slice(5).map(item => item.type), ['submolt', 'submolt']);
+  assert.equal(new Set(profileB.map(item => item.sourceId)).size, 7);
+  assert.ok(Object.isFrozen(profileB));
+  assert.ok(profileB.every(Object.isFrozen));
+
+  const profileA = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'a'
+  });
+  assert.equal(profileA.length, 4);
+  assert.deepEqual(profileA.slice(0, 3).map(item => item.sourceId), [
+    'posts:new', 'posts:hot', 'posts:rising'
+  ]);
+  assert.equal(profileA[3].type, 'submolt');
+
+  const searchCycleA = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:15:00.000Z', workProfile: 'a'
+  });
+  assert.equal(searchCycleA.length, 4);
+  assert.equal(searchCycleA[3].type, 'search');
+  assert.equal(planDiscussionDiscoverySources({
+    now: '2026-12-21T20:15:00.000Z', workProfile: 'a', hasSearch: false
+  }).length, 3);
+});
+
+test('discussion discovery source plan is deterministic and rejects invalid scope', () => {
+  const options = { now: '2026-12-21T20:45:00.000Z', workProfile: 'b' };
+  assert.deepEqual(planDiscussionDiscoverySources(options), planDiscussionDiscoverySources(options));
+  assert.throws(() => planDiscussionDiscoverySources({ ...options, workProfile: 'c' }), /workProfile/u);
+  assert.throws(() => planDiscussionDiscoverySources({ ...options, now: 'not-a-date' }), /valid timestamp/u);
 });
