@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
-import { runNotificationInboxItemStep } from '../../src/worker/notification-workflow-coordinator.js';
+import { runNotificationInboxItemStep, runNotificationInboxPageReadStep } from '../../src/worker/notification-workflow-coordinator.js';
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0 } = {}) {
   const limits = {
@@ -155,4 +155,131 @@ test('notification Workflow item keeps an unfamiliar event durably recorded but 
   assert.equal(outcome.status, 'persisted-unclassified');
   assert.equal(outcome.itemResult.category, 'unclassified');
   assert.equal(outcome.envelope.completedWorkUnitKeys[0], 'notification-item:event-1');
+});
+
+
+function pageEnvelope({ scopeId = 'heartbeat-scope', workProfile = 'b',
+  subrequestBudgetSnapshot = snapshot({ scopeId, workProfile }) } = {}) {
+  return createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId,
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile,
+    phase: 'notification-page',
+    workUnit: { kind: 'notification-page', recordId: 'inbox-page' },
+    cursor: { pageCursor: 'page-current' },
+    subrequestBudgetSnapshot
+  });
+}
+
+test('notification inbox page read is one durable step and persists only deduplicated public events', async () => {
+  const step = durableStep();
+  const initial = pageEnvelope({ subrequestBudgetSnapshot: snapshot({ notificationUsed: 2 }) });
+  const factoryCalls = [];
+  const input = {
+    step,
+    envelope: initial,
+    cursor: 'page-current',
+    limit: 10,
+    checkedAt: '2026-12-21T22:45:01.000Z',
+    env: {},
+    runtimeFactory(_env, options) {
+      factoryCalls.push(options);
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: {
+          notifications: {
+            async readInboxPageWorkUnit(args) {
+              assert.deepEqual(args, { cursor: 'page-current', limit: 10 });
+              return {
+                status: 'available',
+                page: {
+                  publicItems: [
+                    { id: 'event-1', type: 'mention' },
+                    { id: 'event-1', type: 'mention' }
+                  ],
+                  nextCursor: 'page-next',
+                  hasMore: true
+                }
+              };
+            }
+          }
+        }
+      };
+    }
+  };
+  const outcome = await runNotificationInboxPageReadStep(input);
+  assert.equal(outcome.status, 'available');
+  assert.deepEqual(outcome.page.items, [{ id: 'event-1', type: 'mention' }]);
+  assert.equal(outcome.envelope.phase, 'notification-item');
+  assert.deepEqual(outcome.envelope.workUnit, { kind: 'notification-item', recordId: 'event-1' });
+  assert.deepEqual(outcome.envelope.cursor, {
+    pageCursorAtStart: 'page-current',
+    nextPageCursor: 'page-next',
+    hasMore: true,
+    itemIndex: 0,
+    itemCount: 1
+  });
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 3);
+  assert.equal(factoryCalls.length, 1);
+  assert.equal(factoryCalls[0].subrequestBudgetSnapshot.lanes.notifications.used, 2);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
+
+test('notification inbox page Workflow replay reuses the durable page without a second inbox read', async () => {
+  const step = durableStep();
+  let runtimeCreations = 0;
+  const input = {
+    step,
+    envelope: pageEnvelope(),
+    cursor: 'page-current',
+    env: {},
+    runtimeFactory() {
+      runtimeCreations += 1;
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 1 }),
+        ports: {
+          notifications: {
+            async readInboxPageWorkUnit() {
+              return {
+                status: 'available',
+                page: { publicItems: [{ id: 'event-1', type: 'mention' }], nextCursor: null, hasMore: false }
+              };
+            }
+          }
+        }
+      };
+    }
+  };
+  const first = await runNotificationInboxPageReadStep(input);
+  const replay = await runNotificationInboxPageReadStep(input);
+  assert.deepEqual(replay.page, first.page);
+  assert.deepEqual(replay.envelope, first.envelope);
+  assert.equal(runtimeCreations, 1);
+  assert.equal(step.calls.length, 2);
+});
+
+test('notification inbox page Workflow deferral keeps the inbox-page work unit active', async () => {
+  const outcome = await runNotificationInboxPageReadStep({
+    step: durableStep(),
+    envelope: pageEnvelope(),
+    cursor: 'page-current',
+    env: {},
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 10 }),
+        ports: {
+          notifications: {
+            async readInboxPageWorkUnit() {
+              return { status: 'deferred', reason: 'protected-request-budget-exhausted', notSent: true };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'deferred');
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.deepEqual(outcome.envelope.workUnit, { kind: 'notification-page', recordId: 'inbox-page' });
+  assert.equal(outcome.page, null);
 });
