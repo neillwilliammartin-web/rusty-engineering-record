@@ -3,11 +3,8 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import isolatedWorker from './isolated-test-entry.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
-import { runResearchWorkflowUnitStep } from './research-workflow-coordinator.js';
-import {
-  createHeartbeatWorkflowEnvelope,
-  getHeartbeatWorkflowStepOptions
-} from './workflow-envelope.js';
+import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
+import { createHeartbeatWorkflowEnvelope } from './workflow-envelope.js';
 
 function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now) {
   let stubbedReadRequests = 0;
@@ -105,83 +102,81 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
     if (typeof markerId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId)) {
       throw new TypeError('Invalid local Workflow persistence marker.');
     }
-    const phaseOne = await step.do(
-      'persist-phase-one-marker',
-      getHeartbeatWorkflowStepOptions(),
-      async () => {
-        try {
-          const now = new Date().toISOString();
-          const initialRuntime = createLocalResearchRuntime(this.env, markerId, null, now);
-          const initialEnvelope = createHeartbeatWorkflowEnvelope({
-            heartbeatId: markerId,
-            scopeId: markerId,
-            scheduledAt: now,
-            workProfile: 'b',
-            phase: 'research-discovery',
-            stepCount: 0,
-            subrequestBudgetSnapshot: initialRuntime.runtime.getSubrequestBudgetSnapshot()
-          });
-          let firstRuntime = null;
-          const firstOutcome = await runResearchWorkflowUnitStep({
-            envelope: initialEnvelope,
-            env: this.env,
-            now,
-            runtimeFactory: (_env, options) => {
-              firstRuntime = createLocalResearchRuntime(
-                this.env, markerId, options.subrequestBudgetSnapshot, now
-              );
-              return firstRuntime.runtime;
-            }
-          });
-          if (firstOutcome.status !== 'completed' ||
-              firstOutcome.workUnit?.kind !== 'discussion-discovery') {
-            throw new Error('Local research coordinator did not complete its discovery unit.');
-          }
-          const continuationEnvelope = firstOutcome.envelope;
-          const candidateUnit = continuationEnvelope.workUnit;
-          if (candidateUnit?.kind !== 'discussion-candidate' ||
-              candidateUnit.recordId !== markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate') {
-            throw new Error('Local research coordinator did not persist the next saved candidate unit.');
-          }
-          const discoveryUsed = continuationEnvelope.subrequestBudgetSnapshot
-            .lanes['research-discovery'].used;
-          if (discoveryUsed !== 7) {
-            throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
-          }
-        const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
-          (record_type,record_id,created_at,updated_at,payload_json)
-          VALUES ('isolated_workflow_test',?,?,?,?)
-          ON CONFLICT(record_type,record_id) DO NOTHING`)
-          .bind(markerId + ':phase-one', now, now, JSON.stringify({
-            markerId,
-            phase: 'one',
-            continuationEnvelope,
-            stubbedReadRequests: firstRuntime.getStubbedReadRequests(),
-            publicWritesEnabled: firstRuntime.runtime.publicWritesEnabled
-          })).run();
-          return {
-            markerId,
-            phase: 'one',
-            continuationEnvelope,
-            changes: result.meta?.changes ?? result.changes ?? 0
-          };
-        } catch (error) {
-          const failedAt = new Date().toISOString();
-          const failure = {
-            name: typeof error?.name === 'string' ? error.name.slice(0, 80) : 'Error',
-            code: typeof error?.code === 'string' ? error.code.slice(0, 80) : null,
-            message: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'Local Workflow phase one failed',
-            stack: typeof error?.stack === 'string' ? error.stack.slice(0, 1_200) : null
-          };
-          await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
-            (record_type,record_id,created_at,updated_at,payload_json)
-            VALUES ('isolated_workflow_test_error',?,?,?,?)
-            ON CONFLICT(record_type,record_id) DO NOTHING`)
-            .bind(markerId + ':phase-one-error', failedAt, failedAt, JSON.stringify(failure)).run();
-          throw error;
+
+    const firstNow = new Date().toISOString();
+    const initialRuntime = createLocalResearchRuntime(this.env, markerId, null, firstNow);
+    const initialEnvelope = createHeartbeatWorkflowEnvelope({
+      heartbeatId: markerId,
+      scopeId: markerId,
+      scheduledAt: firstNow,
+      workProfile: 'b',
+      phase: 'research-discovery',
+      stepCount: 0,
+      subrequestBudgetSnapshot: initialRuntime.runtime.getSubrequestBudgetSnapshot()
+    });
+    let firstRuntime = null;
+    let phaseOne;
+    try {
+      const firstLoop = await runResearchWorkflowLoop({
+        step,
+        envelope: initialEnvelope,
+        env: this.env,
+        now: firstNow,
+        maxSteps: 1,
+        runtimeFactory: (_env, options) => {
+          firstRuntime = createLocalResearchRuntime(
+            this.env, markerId, options.subrequestBudgetSnapshot, firstNow
+          );
+          return firstRuntime.runtime;
         }
+      });
+      if (firstLoop.status !== 'step-limit' || firstLoop.executedSteps !== 1 ||
+          firstLoop.envelope.workUnit?.kind !== 'discussion-candidate') {
+        throw new Error('Local research Workflow did not durably hand discovery to one saved candidate.');
       }
-    );
+      const discoveryUsed = firstLoop.envelope.subrequestBudgetSnapshot
+        .lanes['research-discovery'].used;
+      if (discoveryUsed !== 7) {
+        throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
+      }
+      if (!firstRuntime || firstRuntime.getStubbedReadRequests() < 7 ||
+          firstRuntime.runtime.publicWritesEnabled !== false) {
+        throw new Error('Local discovery step did not stay inside its read-only seven-request test adapter.');
+      }
+
+      const markerAt = new Date().toISOString();
+      const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,created_at,updated_at,payload_json)
+        VALUES ('isolated_workflow_test',?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING`)
+        .bind(markerId + ':phase-one', markerAt, markerAt, JSON.stringify({
+          markerId,
+          phase: 'one',
+          continuationEnvelope: firstLoop.envelope,
+          stubbedReadRequests: firstRuntime.getStubbedReadRequests(),
+          publicWritesEnabled: firstRuntime.runtime.publicWritesEnabled
+        })).run();
+      phaseOne = {
+        markerId,
+        phase: 'one',
+        continuationEnvelope: firstLoop.envelope,
+        changes: result.meta?.changes ?? result.changes ?? 0
+      };
+    } catch (error) {
+      const failedAt = new Date().toISOString();
+      const failure = {
+        name: typeof error?.name === 'string' ? error.name.slice(0, 80) : 'Error',
+        code: typeof error?.code === 'string' ? error.code.slice(0, 80) : null,
+        message: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'Local Workflow phase one failed',
+        stack: typeof error?.stack === 'string' ? error.stack.slice(0, 1_200) : null
+      };
+      await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,created_at,updated_at,payload_json)
+        VALUES ('isolated_workflow_test_error',?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING`)
+        .bind(markerId + ':phase-one-error', failedAt, failedAt, JSON.stringify(failure)).run();
+      throw error;
+    }
 
     // Persist a test-only checkpoint before waiting. The integration test polls
     // this durable marker instead of racing an ephemeral Workflow event subscription.
@@ -202,77 +197,77 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       throw new Error('Workflow resumed without the second-process continuation event.');
     }
 
-    return await step.do(
-      'persist-phase-two-marker',
-      getHeartbeatWorkflowStepOptions(),
-      async () => {
-        try {
-          if (phaseOne?.markerId !== markerId || !phaseOne.continuationEnvelope) {
-            throw new Error('Workflow restart did not reuse the saved phase-one continuation state.');
-          }
-          const now = new Date().toISOString();
-          let secondRuntime = null;
-          const secondOutcome = await runResearchWorkflowUnitStep({
-            envelope: phaseOne.continuationEnvelope,
-            env: this.env,
-            now,
-            runtimeFactory: (_env, options) => {
-              secondRuntime = createLocalResearchRuntime(
-                this.env, markerId, options.subrequestBudgetSnapshot, now
-              );
-              return secondRuntime.runtime;
-            }
-          });
-          if (secondOutcome.status !== 'completed' ||
-              secondOutcome.workUnit?.kind !== 'discussion-candidate') {
-            throw new Error('Local research coordinator did not complete the saved candidate unit.');
-          }
-          const continuationEnvelope = secondOutcome.envelope;
-          const nextSnapshot = continuationEnvelope.subrequestBudgetSnapshot;
-          const discoveryUsed = nextSnapshot.lanes['research-discovery'].used;
-          const threadReadsUsed = nextSnapshot.lanes['research-thread-reads'].used;
-          const stubbedReadRequests = secondRuntime.getStubbedReadRequests();
-          if (discoveryUsed !== 7 || threadReadsUsed !== 1 ||
-              continuationEnvelope.phase !== 'complete' || continuationEnvelope.workUnit !== null) {
-            throw new Error(
-              'The restarted runtime did not complete the saved candidate while preserving protected research lanes ' +
-              '(discovery=' + discoveryUsed + ', threadReads=' + threadReadsUsed +
-              ', stubbedRequests=' + stubbedReadRequests + ').'
-            );
-          }
-          const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
-            (record_type,record_id,created_at,updated_at,payload_json)
-            VALUES ('isolated_workflow_test',?,?,?,?)
-            ON CONFLICT(record_type,record_id) DO NOTHING`)
-            .bind(markerId + ':phase-two', now, now, JSON.stringify({
-              markerId,
-              phase: 'two',
-              continuationEnvelope,
-              stubbedReadRequests: secondRuntime.getStubbedReadRequests(),
-              publicWritesEnabled: secondRuntime.runtime.publicWritesEnabled
-            })).run();
-          return {
-            markerId,
-            phase: 'two',
-            continuationEnvelope,
-            changes: result.meta?.changes ?? result.changes ?? 0
-          };
-        } catch (error) {
-          const failedAt = new Date().toISOString();
-          const failure = {
-            name: typeof error?.name === 'string' ? error.name.slice(0, 80) : 'Error',
-            code: typeof error?.code === 'string' ? error.code.slice(0, 80) : null,
-            message: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'Local Workflow phase two failed'
-          };
-          await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
-            (record_type,record_id,created_at,updated_at,payload_json)
-            VALUES ('isolated_workflow_test_error',?,?,?,?)
-            ON CONFLICT(record_type,record_id) DO NOTHING`)
-            .bind(markerId + ':phase-two-error', failedAt, failedAt, JSON.stringify(failure)).run();
-          throw error;
-        }
+    try {
+      if (phaseOne?.markerId !== markerId || !phaseOne.continuationEnvelope) {
+        throw new Error('Workflow restart did not reuse the saved phase-one continuation state.');
       }
-    );
+      const secondNow = new Date().toISOString();
+      let secondRuntime = null;
+      const secondLoop = await runResearchWorkflowLoop({
+        step,
+        envelope: phaseOne.continuationEnvelope,
+        env: this.env,
+        now: secondNow,
+        maxSteps: 1,
+        runtimeFactory: (_env, options) => {
+          secondRuntime = createLocalResearchRuntime(
+            this.env, markerId, options.subrequestBudgetSnapshot, secondNow
+          );
+          return secondRuntime.runtime;
+        }
+      });
+      if (secondLoop.status !== 'complete' || secondLoop.executedSteps !== 1 ||
+          secondLoop.envelope.phase !== 'complete' || secondLoop.envelope.workUnit !== null) {
+        throw new Error('Local research Workflow did not complete its saved candidate after restart.');
+      }
+
+      const continuationEnvelope = secondLoop.envelope;
+      const nextSnapshot = continuationEnvelope.subrequestBudgetSnapshot;
+      const discoveryUsed = nextSnapshot.lanes['research-discovery'].used;
+      const threadReadsUsed = nextSnapshot.lanes['research-thread-reads'].used;
+      const stubbedReadRequests = secondRuntime?.getStubbedReadRequests() ?? 0;
+      if (discoveryUsed !== 7 || threadReadsUsed !== 1 || stubbedReadRequests < 1 ||
+          secondRuntime?.runtime.publicWritesEnabled !== false) {
+        throw new Error(
+          'The restarted Workflow did not preserve the discovery and thread-read budgets ' +
+          '(discovery=' + discoveryUsed + ', threadReads=' + threadReadsUsed +
+          ', stubbedRequests=' + stubbedReadRequests + ').'
+        );
+      }
+
+      const markerAt = new Date().toISOString();
+      const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,created_at,updated_at,payload_json)
+        VALUES ('isolated_workflow_test',?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING`)
+        .bind(markerId + ':phase-two', markerAt, markerAt, JSON.stringify({
+          markerId,
+          phase: 'two',
+          continuationEnvelope,
+          stubbedReadRequests: secondRuntime.getStubbedReadRequests(),
+          publicWritesEnabled: secondRuntime.runtime.publicWritesEnabled
+        })).run();
+      return {
+        markerId,
+        phase: 'two',
+        continuationEnvelope,
+        changes: result.meta?.changes ?? result.changes ?? 0
+      };
+    } catch (error) {
+      const failedAt = new Date().toISOString();
+      const failure = {
+        name: typeof error?.name === 'string' ? error.name.slice(0, 80) : 'Error',
+        code: typeof error?.code === 'string' ? error.code.slice(0, 80) : null,
+        message: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'Local Workflow phase two failed',
+        stack: typeof error?.stack === 'string' ? error.stack.slice(0, 1_200) : null
+      };
+      await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,created_at,updated_at,payload_json)
+        VALUES ('isolated_workflow_test_error',?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING`)
+        .bind(markerId + ':phase-two-error', failedAt, failedAt, JSON.stringify(failure)).run();
+      throw error;
+    }
   }
 }
 
