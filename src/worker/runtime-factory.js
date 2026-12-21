@@ -1305,7 +1305,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
     // Ten calls cover one inbox page and nine post-comment pages. The
-    // supplementary /home read waits until the primary inbox page is empty.
+    // /home activity summary is read first through the separate core-read lane.
     maxPosts: 9,
     maxCommentsPerPost: 50,
     // Process one selected comment per post work unit. The synchronizer
