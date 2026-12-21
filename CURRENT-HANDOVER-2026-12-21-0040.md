@@ -49,6 +49,9 @@ The release does **not** prove that production CPU is now within the Cloudflare 
 
 These were successful invocations with CPU overruns, not confirmed Worker terminations. The 00:15 sample is the last natural pre-v327 invocation before the 00:33:39 deployment. The independent CPU watchdog is scheduled at :00 and :30. The next check is **01:00 UTC**, covering the natural :15/:45 slots. The 00:45 heartbeat is the first natural heartbeat after v327; its scheduled slot has passed, but its completion and CPU result are **not yet independently confirmed** in this handover. Do not report its result early.
 
+
+**Watchdog scheduler note — 00:50 UTC:** GitHub Actions history contained no scheduled Cron/public watchdog run in the 00:25–00:40 creation window, so the expected 00:30 monitor run was not visible by 00:50. This is a possible GitHub Actions scheduling/delivery gap, **not evidence that Cloudflare missed Rusty's 00:15/00:45 wakes**. The 01:00 run is the next expected check; if it also fails to appear, track the monitor scheduler separately from Worker wake status.
+
 ## 4. Deployment queue and engineering queue
 
 **Open pull requests: 0.**
