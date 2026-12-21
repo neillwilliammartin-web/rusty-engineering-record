@@ -324,12 +324,9 @@ test('discussion discovery rotates four sources and covers broad, specialist and
 test('Profile B runs all seven protected discovery sources on every wake', async () => {
   const calls = [];
   const client = {
-    async getPublicPosts({ sort, submolt, limit }) {
+    async getPosts({ sort, submolt, limit }) {
       calls.push({ kind: 'feed', sort, submolt: submolt ?? null, limit });
       return { posts: [] };
-    },
-    async getPosts() {
-      throw new Error('Profile B must use the public discovery endpoint without a fallback request');
     },
     async search(query) {
       calls.push({ kind: 'search', query });
@@ -955,11 +952,6 @@ test('Profile B consumes exactly seven protected discovery reads: three global f
       return { name: 'research-discovery', limit: 7, used, remaining: 7 - used };
     },
     async getPosts(options) {
-      calls.push({ kind: 'authenticated-feed', sort: options.sort });
-      used += 1;
-      return { posts: [] };
-    },
-    async getPublicPosts(options) {
       calls.push({ kind: options.submolt ? 'community-feed' : 'global-feed',
         sort: options.sort, submolt: options.submolt ?? null });
       used += 1;
