@@ -193,8 +193,10 @@ export function formatSocialPulseSummary(result) {
   lines.push('- Query truncated: ' + (aggregate.queryTruncated ? 'YES' : 'NO'));
   lines.push('- Event payloads truncated: ' + aggregate.truncatedHeartbeats);
   lines.push('- Normalization incomplete: ' + (aggregate.normalizationIncomplete ? 'YES' : 'NO'));
+  const formatInteger = value => new Intl.NumberFormat('en-GB').format(Number(value) || 0);
+  lines.push('- Exact heartbeat: ' + (result.query.exactHeartbeatId ?? 'NOT AVAILABLE'));
   lines.push('- Query pages: ' + result.query.pages + '; rows returned: ' + result.query.rowsReturned);
-  lines.push('- Rows scanned: ' + result.query.rowsRead + '; bytes scanned: ' + result.query.bytesRead);
+  lines.push('- Rows scanned: ' + formatInteger(result.query.rowsRead) + '; bytes scanned: ' + formatInteger(result.query.bytesRead));
   lines.push('- Query budget exceeded: ' + (result.query.queryBudgetExceeded ? 'YES' : 'NO'));
   lines.push('- Cloudflare query elapsed: ' + result.query.elapsedSeconds + ' seconds');
   lines.push('- ' + aggregate.identityRule);
