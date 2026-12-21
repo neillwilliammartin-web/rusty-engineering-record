@@ -193,7 +193,7 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   const query = db.calls.at(-1);
   assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
   assert.match(query.sql, /lastDraftReason/u);
-  assert.match(query.sql, /COALESCE\\(json_type\\(payload_json, '\$\\.terminalSkip'\\) = 'true', 0\\)/u);
+  assert.ok(query.sql.includes("COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)"));
   assert.match(query.sql, /skipUntil/u);
   assert.match(query.sql, /nextAttemptAt/u);
   assert.match(query.sql, /json_each\(\?\)/u);
