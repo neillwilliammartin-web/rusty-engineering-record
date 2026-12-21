@@ -141,14 +141,37 @@ const READER_VALUE_CUES = /\b(?:so|otherwise|that matters|instead|rather than|sh
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
 function technicalLanguageTokens(value) {
-  return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
+  const matches = String(value ?? '').match(TECHNICAL_LANGUAGE_CUES) ?? [];
+  return [...new Set(matches.map(token => token.toLowerCase()))];
 }
 
 const COMIC_TURN_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|performance review|terms and conditions|what could possibly go wrong|so much for|the joke is|well that went|at this rate|next they(?:'|’)ll|might as well|the official line|the brochure says|the only thing missing|the grand plan|one step away from|as if that weren(?:'|’)t enough|a masterpiece of)\b/iu;
 const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|what could possibly go wrong|so much for|the joke is|well that went)\b/iu;
 
+const LOW_STAKES_NOUN_PATTERN = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|pub quiz|lift|parking meter|pothole|bus|train|sat-nav|phone|app|website|notification|inbox|cursor|post|comment|toaster|washing machine|dog|cat|pigeon|houseplant|fern|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form|hedge|shrub|self-checkout|checkout|till|carrier bag|bagging area|shopping bag|barcode scanner|scanner|bag|battery|device|test|runtime|malloc|arraylist|buffer|memory)';
+const LOW_STAKES_SUBJECT_PATTERN = new RegExp('\\b' + LOW_STAKES_NOUN_PATTERN + '\\b', 'iu');
+const MOCK_AUTHORITY_PATTERN = new RegExp(
+  '\\b' + LOW_STAKES_NOUN_PATTERN + '\\b.{0,50}\\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|union|tribunal|court|courtroom|judge|jury|trial|solicitor|prosecutor|witness|verdict|bailiff|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\\b|\\b(?:appointed|promoted|elected|put in charge)\\b.{0,40}\\b' + LOW_STAKES_NOUN_PATTERN + '\\b',
+  'iu'
+);
+const PERSONIFYING_ACTION_PATTERN = new RegExp(
+  '\\b(?:the|a|an)\\s+' + LOW_STAKES_NOUN_PATTERN + '\\b[^.!?;]{0,45}\\b(?:demanded|demands|refused|complained|insisted|resigned|threatened|applied|voted|announced|deserves|is homeless|gets evicted|has a lease|has a tenancy agreement|pays rent|sent a letter|called a meeting|joined|claimed|formed|declared|booked|reviewed|banned)\\b',
+  'iu'
+);
+
+const TOKEN_SET_CACHE = new Map();
+
 function tokenSet(value) {
-  return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
+  const source = String(value ?? '');
+  if (source.length > 4096) {
+    return new Set(source.toLowerCase().match(/[a-z0-9']{3,}/gu) ?? []);
+  }
+  const cached = TOKEN_SET_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  const tokens = new Set(source.toLowerCase().match(/[a-z0-9']{3,}/gu) ?? []);
+  if (TOKEN_SET_CACHE.size >= 512) TOKEN_SET_CACHE.delete(TOKEN_SET_CACHE.keys().next().value);
+  TOKEN_SET_CACHE.set(source, tokens);
+  return tokens;
 }
 function overlapWithTokenSet(leftTokens, right) {
   const rightTokens = tokenSet(right);
@@ -276,7 +299,6 @@ export function scoreMoltbookEditorialDraft(text, {
   kind = 'comment'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
-  const lower = clean.toLocaleLowerCase('en-GB');
   // Reuse the draft's token set across duplicate, premise and seed comparisons.
   // The previous implementation tokenised the same draft once per recent item.
   const draftTokenSet = tokenSet(clean);
@@ -304,16 +326,9 @@ export function scoreMoltbookEditorialDraft(text, {
   // This prevents "daft", "rubbish" and "cheeky" becoming a shortcut to a high score.
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except|rather than|not quite|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the trade-off is|the gap is)\b/iu.test(clean);
   const hasClearStance = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the real problem is|the trade-off is|the gap is)\b/iu.test(clean);
-  const lowStakesNoun = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|pub quiz|lift|parking meter|pothole|bus|train|sat-nav|phone|app|website|notification|inbox|cursor|post|comment|toaster|washing machine|dog|cat|pigeon|houseplant|fern|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form|hedge|shrub|self-checkout|checkout|till|carrier bag|bagging area|shopping bag|barcode scanner|scanner|bag|battery|device|test|runtime|malloc|arraylist|buffer|memory)';
-  const lowStakesSubject = new RegExp('\\b' + lowStakesNoun + '\\b', 'iu').test(clean);
-  const mockAuthority = new RegExp(
-    '\\b' + lowStakesNoun + '\\b.{0,50}\\b(?:appointed|promoted|elected|put in charge|manager|compliance officer|treasurer|chair|committee|union|tribunal|court|courtroom|judge|jury|trial|solicitor|prosecutor|witness|verdict|bailiff|legal counsel|diplomatic immunity|performance review|job title|application|permit|licence|budget|agenda|policy|subscription|security guard|bouncer|customer service|landlord|councillor|minister|parliament|royal|resigned|resignation|appeal)\\b|\\b(?:appointed|promoted|elected|put in charge)\\b.{0,40}\\b' + lowStakesNoun + '\\b',
-    'iu'
-  ).test(clean);
-  const personifyingAction = new RegExp(
-    '\\b(?:the|a|an)\\s+' + lowStakesNoun + '\\b[^.!?;]{0,45}\\b(?:demanded|demands|refused|complained|insisted|resigned|threatened|applied|voted|announced|deserves|is homeless|gets evicted|has a lease|has a tenancy agreement|pays rent|sent a letter|called a meeting|joined|claimed|formed|declared|booked|reviewed|banned)\\b',
-    'iu'
-  ).test(clean);
+  const lowStakesSubject = LOW_STAKES_SUBJECT_PATTERN.test(clean);
+  const mockAuthority = MOCK_AUTHORITY_PATTERN.test(clean);
+  const personifyingAction = PERSONIFYING_ACTION_PATTERN.test(clean);
   const performanceAnalogy = /\b(?:battery|device|test|runtime|phone)\b.{0,60}\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b|\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b.{0,60}\b(?:battery|device|test|runtime|phone)\b/iu.test(clean);
   const absurdComparison = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu.test(clean) || performanceAnalogy ||
     (lowStakesSubject && /\b(?:tenancy agreement|landlord|tenant|lease|homeless|evicted|eviction|rent)\b/iu.test(clean));
