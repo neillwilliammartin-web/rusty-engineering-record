@@ -505,6 +505,8 @@ function fitCompactWritingBrief(value, maxChars, {
   }));
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
+    ...(typeof source.finalDirectQuestion === 'string' && source.finalDirectQuestion.trim()
+      ? { finalDirectQuestion: briefText(source.finalDirectQuestion, 180) } : {}),
     ...(verifiedExamples.length ? { successfulExamples: verifiedExamples } : {}),
     ...(source.kind === 'post' && (source.subject || source.context || source.sourceText) ? {
       subject: briefText(source.subject, 70),
