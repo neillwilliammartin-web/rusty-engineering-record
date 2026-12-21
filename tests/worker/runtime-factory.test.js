@@ -122,6 +122,7 @@ test('runtime builder requires the Moltbook key and account identity', () => {
 test('production runtime research adapter forwards the shared public-action throttle state', async () => {
   const calls = [];
   const runtime = createTestRuntime(env(), {
+    workProfile: 'b',
     budgetScopeId: 'test-heartbeat-scope',
     researchCycle: async input => {
       calls.push(input);
@@ -159,6 +160,15 @@ test('production runtime research adapter forwards the shared public-action thro
   assert.ok(unitResult.subrequestBudgetSnapshot.lanes['research-discovery'],
     'the continuation result must expose the consumed protected request lanes');
   assert.deepEqual(unitResult.warnings, []);
+  await assert.rejects(
+    runtime.ports.research.runCycle({
+      now: '2026-12-15T18:34:30.000Z',
+      workProfile: 'a',
+      workUnit
+    }),
+    /research work profile must match the runtime subrequest budget profile/u
+  );
+  assert.equal(calls.length, 2, 'a mismatched profile must be rejected before the research adapter runs');
 });
 
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
