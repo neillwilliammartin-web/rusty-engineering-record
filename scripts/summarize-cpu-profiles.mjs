@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 function sourcePath(url) {
   if (typeof url !== 'string' || !url) return null;
@@ -135,4 +136,4 @@ function main() {
   process.stdout.write('Summarised ' + summary.profileCount + ' offline CPU profiles to ' + output + '\n');
 }
 
-if (import.meta.url === new URL(process.argv[1] ?? '', 'file://').href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
