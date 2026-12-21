@@ -108,9 +108,22 @@ function restoredBudgetUsage(snapshot, workProfile, name, limit) {
   return lane.used;
 }
 
-function makeSubrequestBudgetSnapshot(workProfile, lanes) {
+function validateSubrequestBudgetSnapshotScope(snapshot, workProfile, scopeId) {
+  if (snapshot === null || snapshot === undefined) return;
+  if (typeof scopeId !== 'string' || !scopeId.trim() ||
+      snapshot.scopeId !== scopeId.trim() ||
+      snapshot.workProfile !== workProfile) {
+    throw new TypeError('subrequest budget snapshot must match the active heartbeat scope and work profile');
+  }
+}
+
+function makeSubrequestBudgetSnapshot(workProfile, scopeId, lanes) {
+  if (typeof scopeId !== 'string' || !scopeId.trim()) {
+    throw new TypeError('subrequest budget snapshot requires a stable heartbeat scope ID');
+  }
   return Object.freeze({
     version: SUBREQUEST_BUDGET_SNAPSHOT_VERSION,
+    scopeId: scopeId.trim(),
     workProfile,
     lanes: Object.freeze(Object.fromEntries(Object.entries(lanes).map(([name, fetch]) =>
       [name, Object.freeze(fetch.getBudgetSnapshot())])))
@@ -319,12 +332,14 @@ export function createRustyWorkerRuntime(env, {
   researchOverride = null,
   workProfile = 'all',
   subrequestBudgetSnapshot = null,
+  budgetScopeId = null,
   buildSharedWritingMaterialsOverride = null
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
   }
   if (typeof fetchImpl !== 'function') throw new TypeError('Worker fetch is unavailable');
+  validateSubrequestBudgetSnapshotScope(subrequestBudgetSnapshot, workProfile, budgetScopeId);
   let blockedOutboundAttempts = 0;
   const runtimeFetch = env.RUSTY_ISOLATED_NO_NETWORK === 'true'
     ? async () => {
@@ -1306,7 +1321,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // post/comment work unable to see the accounted AI writer.
   Object.assign(runtime.ports, { writing, researchRepository });
   const runtimePorts = Object.freeze(runtime.ports);
-  const getSubrequestBudgetSnapshot = () => makeSubrequestBudgetSnapshot(workProfile, {
+  const getSubrequestBudgetSnapshot = () => makeSubrequestBudgetSnapshot(workProfile, budgetScopeId, {
     'core-reads': coreReadFetch,
     notifications: notificationFetch,
     'research-optional': researchOptionalFetch,
