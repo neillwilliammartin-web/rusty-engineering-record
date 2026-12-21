@@ -65,7 +65,7 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           id: markerId + '-candidate',
           kind: 'discussion-candidate',
           lane: 'moltbook',
-          subjectId: markerId + '-candidate',
+          subjectId: 'local-proof-post',
           title: 'Local workflow proof discussion',
           summary: 'A local-only discussion used to verify request-budget continuation.',
           sourceUrl: 'https://www.moltbook.com/post/local-workflow-proof',
@@ -80,11 +80,19 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         };
       }
       if (workUnit.kind === 'discussion-candidate') {
-        const thread = await sources.getDiscussionThread(workUnit.recordId, {
+        const savedCandidates = await repository.listResearchRecords({
+          kind: 'discussion-candidate',
+          limit: 20
+        });
+        const selected = savedCandidates.find(candidate => candidate.id === workUnit.recordId);
+        if (!selected || typeof selected.subjectId !== 'string') {
+          throw new Error('Local Workflow candidate record could not be resumed.');
+        }
+        const thread = await sources.getDiscussionThread(selected.subjectId, {
           post: {
-            id: workUnit.recordId,
-            title: 'Local workflow proof discussion',
-            content: 'A local-only discussion used to verify request-budget continuation.'
+            id: selected.subjectId,
+            title: selected.title,
+            content: selected.summary
           }
         });
         return {
