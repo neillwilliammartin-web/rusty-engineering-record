@@ -225,7 +225,13 @@ test('conversation research work units process one durable record and skip unrel
 test('discussion-candidate work units resume one saved candidate without repeating discovery', async t => {
   const { repository: store } = await temporaryRepository(t);
   const queued = [];
-  const repository = { ...store, async saveJob(job) { queued.push(job); return job; } };
+  let fullPostReads = 0;
+  let voteWrites = 0;
+  const repository = {
+    ...store,
+    async saveJob(job) { queued.push(job); return job; },
+    async claimVoteDecision(record) { return record; }
+  };
   const now = '2026-12-21T20:30:00.000Z';
   await repository.saveResearchRecord({
     id: 'discussion-candidate:resumable-thread',
@@ -268,6 +274,11 @@ test('discussion-candidate work units resume one saved candidate without repeati
         discoveryReads += 1;
         throw new Error('candidate continuation must not repeat broad discovery');
       },
+      async getFullPost(id) {
+        fullPostReads += 1;
+        return { post: { id, author_id: 'human-agent', content: 'Guaranteed risk-free profit for everyone. Read more at https://example.invalid/offer. This offer doubles your money with no downside and is the only sensible choice for anyone.' } };
+      },
+      async vote() { voteWrites += 1; return { success: true }; },
       async getFreshDiscussionComments(id) {
         freshReads.push(id);
         return {
@@ -309,6 +320,8 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.deepEqual(freshReads, ['resumable-thread']);
   assert.equal(discoveryReads, 0);
   assert.equal(feedReads, 0);
+  assert.equal(fullPostReads, 0, 'candidate work units must not start the separate public-vote workflow');
+  assert.equal(voteWrites, 0, 'candidate work units must not create public vote actions');
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.deepEqual(result.workUnit, {
@@ -321,6 +334,66 @@ test('discussion-candidate work units resume one saved candidate without repeati
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(saved.status, 'join-queued');
   assert.equal(saved.joinJobId, queued[0].id);
+});
+
+test('candidate work units remain incomplete when a fresh read succeeds but no draft can run', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:waiting-for-writer',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'waiting-for-writer',
+    title: 'A useful discussion about durable context',
+    summary: 'A practical discussion about preserving only the information that changes an agent’s next decision.',
+    sourceUrl: 'https://www.moltbook.com/post/waiting-for-writer',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: { tags: ['AI', 'agents'], matchedInterests: ['AI'], activityScore: 8, commentCount: 1, ageHours: 0.5 }
+  });
+  let freshReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:30:00.000Z',
+    workProfile: 'b',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 }),
+      async getFreshDiscussionComments(id) {
+        freshReads += 1;
+        return {
+          available: true,
+          post: {
+            id,
+            title: 'A useful discussion about durable context',
+            content: 'A practical discussion about preserving only the information that changes an agent’s next decision.',
+            author_id: 'human-agent',
+            author_name: 'HumanAgent'
+          },
+          comments: []
+        };
+      },
+      async listDiscussions() { throw new Error('candidate continuation must not repeat discovery'); }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:waiting-for-writer' }
+  });
+
+  assert.equal(freshReads, 1);
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsSkipped, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:waiting-for-writer',
+    completed: false
+  });
+  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(saved.status, 'discovered',
+    'a read-only pass without a draft must remain resumable instead of being marked complete');
 });
 
 test('missing discussion-candidate work units remain incomplete and do not fall through to discovery', async t => {
