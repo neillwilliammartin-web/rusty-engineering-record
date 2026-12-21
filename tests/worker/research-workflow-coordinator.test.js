@@ -135,15 +135,19 @@ test('selects one saved discussion candidate without repeating discovery', async
     status: 'discovered',
     score: 9
   };
-  let compactCandidateReads = 0;
+  const candidateSelectionCalls = [];
   const repository = {
     async listDueJoinedConversations() { return []; },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      candidateSelectionCalls.push(input);
+      return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
+        ? null : candidate;
+    },
     async listDiscussionCandidateWorkUnits() {
-      compactCandidateReads += 1;
-      return [candidate];
+      throw new Error('candidate selection must request one eligible D1 row');
     },
     async listResearchRecords() {
-      throw new Error('candidate selection must use the compact D1 projection');
+      throw new Error('candidate selection must not load the full record inventory');
     },
     async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
   };
@@ -170,7 +174,9 @@ test('selects one saved discussion candidate without repeating discovery', async
   });
 
   assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
-  assert.equal(compactCandidateReads, 1, 'reuse the compact candidate projection when choosing the next unit after completion');
+  assert.equal(candidateSelectionCalls.length, 2, 'select one candidate initially and refresh one row after completing it');
+  assert.deepEqual(candidateSelectionCalls[0].completedWorkUnitKeys, []);
+  assert.deepEqual(candidateSelectionCalls[1].completedWorkUnitKeys, ['discussion-candidate:' + candidate.id]);
   assert.equal(outcome.status, 'completed');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
