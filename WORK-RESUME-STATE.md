@@ -1,3 +1,15 @@
+## Current resume point — 21 December 2026, 00:40 UTC
+
+Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This is the single current handover.
+
+- Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
+- Source PR #943 / commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
+- No open PRs; five open engineering issues: #903, #677, #679, #481 and #901.
+- Next natural heartbeat 00:45 UTC; next independent CPU watchdog 01:00 UTC. Do not report either before it runs. No post-v327 CPU improvement is yet proven.
+- Keep all £0, Gemma, live-resource, public-readback, duplicate-prevention and no-replay safeguards in force. No isolated Cloudflare test Worker is deployed.
+
+---
+
 ## 19 December 2026 15:29 UTC — current resume point after PR #869 CPU optimisation release
 
 **Production:** Worker `rusty-moltbook-live`, version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic. Source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`, PR #869. Bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`. Cron `15,45 * * * *`; Standard/Free only. Exact artifact, production bindings, 100% traffic and unchanged Cron independently verified.
