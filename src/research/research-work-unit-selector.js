@@ -70,7 +70,9 @@ export function selectNextResearchWorkUnit({
   const candidate = candidates
     .filter(item => recordId(item, 'discussion-candidate') &&
       item.kind === 'discussion-candidate' &&
-      !isDiscussionCandidateTemporarilySkipped(item, nowMs))
+      !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
+      (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
+        Date.parse(item.nextAttemptAt) <= nowMs))
     .sort(compareCandidates)
     .find(item => !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
   if (candidate) {
