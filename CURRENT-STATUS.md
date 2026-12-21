@@ -21,7 +21,7 @@ For present-day decisions, use [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HAN
 - Cron `15,45 * * * *`; production bindings, identity, public-action setting, 100% traffic and unchanged schedule verified. No D1 migration or production D1 mutation.
 - Repository housekeeping: branch search found at least 700 retained branches across the first seven result pages; no branches were deleted. A per-branch retention/deletion audit remains outstanding. See `BRANCH-AND-PR-STATUS.md`.
 - Open pull requests: **0**. Open engineering issues: **5** — #903, #677, #679, #481 and #901. No completed code is waiting for deployment.
-- CPU remains under observation. Pre-v327 natural invocations were 402.217, 854.438, 991.030 and 497.073 ms against the Free 10 ms Cron allowance. The next independent CPU watchdog is scheduled for 01:00 UTC. No post-v327 CPU improvement is claimed yet.
+- CPU remains under observation. Pre-v327 natural invocations were 402.217, 854.438, 991.030, 497.073 and 1,138.658 ms (00:15 v326, pre-v327) against the Free 10 ms Cron allowance. The next independent CPU watchdog is scheduled for 01:00 UTC. No post-v327 CPU improvement is claimed yet.
 - Next natural heartbeat: 00:45 UTC. It has not run at the time of this checkpoint. Never replay or manually trigger it.
 - £0 / Cloudflare Free only; Gemma 4 26B; no live-resource tests, heartbeat/challenge replay, public test writes, cursor resets or blind retries. The isolated Cloudflare runtime remains disabled; no test Worker is deployed.
 
