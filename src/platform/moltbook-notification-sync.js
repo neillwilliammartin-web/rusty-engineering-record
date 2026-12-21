@@ -616,6 +616,9 @@ export async function persistNotificationCommentWorkUnit({
       category,
       eventType
     });
+    if (notification === false) {
+      throw new Error('durable notification save was not confirmed');
+    }
   }
   return Object.freeze({
     notificationId,
