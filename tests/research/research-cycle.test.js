@@ -3028,7 +3028,10 @@ test('Profile B supplementary-search preflight decision survives between separat
   const heartbeatId = 'rusty-online-20261221204500000';
   let readerCalls = 0;
   const sources = {
-    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 3, remaining: 3 }),
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
+    getDiscussionDiscoveryBudgetSnapshot: () => ({
+      name: 'research-discovery', limit: 7, used: 3, remaining: 3
+    }),
     async readDiscussionDiscoverySourceWorkUnit(input) {
       readerCalls += 1;
       return {
