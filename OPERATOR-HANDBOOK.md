@@ -11,7 +11,7 @@
 
 ---
 
-## 19 December 2026 15:29 UTC — current operating standard after PR #869
+## Historical operating standard — 19 December 2026 15:29 UTC after PR #869
 
 This section supersedes earlier interim snapshots below.
 
