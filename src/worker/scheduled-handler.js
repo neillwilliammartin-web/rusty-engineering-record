@@ -927,6 +927,11 @@ export function createScheduledHandler({
         errorName: last?.errorName ?? null,
         errorCode: last?.errorCode ?? null,
         errorDescription: last?.errorDescription ?? null,
+        failureStage: last?.failureStage === 'run-heartbeat-step' ? 'run-heartbeat-step' : null,
+        sourceErrorCode: typeof last?.sourceErrorCode === 'string' && /^[A-Z0-9_-]{1,64}$/u.test(last.sourceErrorCode)
+          ? last.sourceErrorCode : null,
+        sourceErrorFrame: typeof last?.sourceErrorFrame === 'string' && /^[A-Za-z0-9_.-]+\.js:\d+:\d+$/u.test(last.sourceErrorFrame)
+          ? last.sourceErrorFrame : null,
         heartbeatId,
         logicalHeartbeatClosed: last?.logicalHeartbeatClosed === true,
         logicalHeartbeatCloseReason: safeStepReasonCode(last?.logicalHeartbeatCloseReason),
