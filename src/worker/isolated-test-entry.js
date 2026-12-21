@@ -297,26 +297,29 @@ export default {
         } finally {
           if (typeof subscription[Symbol.dispose] === 'function') subscription[Symbol.dispose]();
         }
-        const [workflowStatus, phaseOne] = await Promise.all([
+        const [workflowStatus, phaseOne, phaseOneError] = await Promise.all([
           instance.status(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
-            .bind(markerId + ':phase-one').first()
+            .bind(markerId + ':phase-one').first(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
+            .bind(markerId + ':phase-one-error').first()
         ]);
         const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
+        const phaseOneErrorPayload = phaseOneError?.payload_json ? JSON.parse(phaseOneError.payload_json) : null;
         if (event.done || event.value?.type !== 'wait_started') {
           return Response.json({
             ok: false,
             error: 'Workflow did not enter its durable event wait',
             eventType: event.value?.type ?? null,
             workflowStatus: workflowStatus?.status ?? 'unknown',
-            workflowError: workflowStatus?.error
+            workflowError: phaseOneErrorPayload ?? (workflowStatus?.error
               ? {
                   name: typeof workflowStatus.error.name === 'string' ? workflowStatus.error.name.slice(0, 80) : null,
                   message: typeof workflowStatus.error.message === 'string'
                     ? workflowStatus.error.message.slice(0, 300) : null,
                   code: typeof workflowStatus.error.code === 'string' ? workflowStatus.error.code.slice(0, 80) : null
                 }
-              : null,
+              : null),
             phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
             phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null
           }, { status: 409 });
