@@ -308,6 +308,7 @@ function normalizeWorkersAiInterpretation(value) {
 }
 
 const NORMALIZED_EVIDENCE_CACHE = new Map();
+const NORMALIZED_TEXT_OFFSETS_CACHE = new Map();
 const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
 
@@ -404,6 +405,20 @@ const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, thirty: 30, forty: 40, fif
   sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
 
 function normalizedTextWithOffsets(value) {
+  const source = String(value ?? '');
+  // Repeated evidence checks often ask for offsets from the same source text.
+  // Keep this derived view in a small bounded cache; very long inputs bypass it
+  // so a single oversized challenge cannot occupy the cache.
+  if (source.length > 4096) return normalizedTextWithOffsetsUncached(source);
+  return boundedMemo(
+    NORMALIZED_TEXT_OFFSETS_CACHE,
+    source,
+    () => normalizedTextWithOffsetsUncached(source),
+    64
+  );
+}
+
+function normalizedTextWithOffsetsUncached(value) {
   const text = String(value ?? '').toLocaleLowerCase('en-US');
   let normalized = '';
   const offsets = [];
