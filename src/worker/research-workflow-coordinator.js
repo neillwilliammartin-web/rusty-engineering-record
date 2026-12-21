@@ -21,7 +21,7 @@ function validNow(value) {
   return new Date(timestamp).toISOString();
 }
 
-async function selectResearchUnit({ repository, envelope, now }) {
+async function loadResearchSelectionContext({ repository, envelope, now }) {
   for (const method of ['listResearchRecords', 'getSchedule']) {
     if (typeof repository?.[method] !== 'function') {
       throw new TypeError('research Workflow repository is missing ' + method);
@@ -52,16 +52,22 @@ async function selectResearchUnit({ repository, envelope, now }) {
       });
   const nextDiscussionScan = await repository.getSchedule('discussions');
   const nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
-  const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
-    nextDiscussionScanAt <= Date.parse(now);
+  return {
+    conversations,
+    candidates,
+    discoveryDue: !Number.isFinite(nextDiscussionScanAt) ||
+      nextDiscussionScanAt <= Date.parse(now)
+  };
+}
 
+function selectResearchUnit({ envelope, now, context }) {
   return selectNextResearchWorkUnit({
     now,
     heartbeatId: envelope.heartbeatId,
     workProfile: envelope.workProfile,
-    conversations,
-    candidates,
-    discoveryDue,
+    conversations: context.conversations,
+    candidates: context.candidates,
+    discoveryDue: context.discoveryDue,
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }
@@ -105,11 +111,15 @@ export async function runResearchWorkflowUnitStep({
     throw new TypeError('research Workflow runtime is missing its budget snapshot or research port');
   }
 
-  const workUnit = current.workUnit ?? await selectResearchUnit({
-    repository: runtime.researchRepository,
-    envelope: current,
-    now: observedAt
-  });
+  let selectionContext = null;
+  const workUnit = current.workUnit ?? await (async () => {
+    selectionContext = await loadResearchSelectionContext({
+      repository: runtime.researchRepository,
+      envelope: current,
+      now: observedAt
+    });
+    return selectResearchUnit({ envelope: current, now: observedAt, context: selectionContext });
+  })();
   const budgetBeforeExecution = runtime.getSubrequestBudgetSnapshot();
 
   if (!workUnit) {
@@ -157,10 +167,20 @@ export async function runResearchWorkflowUnitStep({
       ...current,
       completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey]
     });
-    nextWorkUnit = await selectResearchUnit({
-      repository: runtime.researchRepository,
+    // Reuse the selection projection for conversation/candidate completion.
+    // Discovery can create new candidates, so only that unit requires a fresh
+    // projection before selecting its continuation.
+    if (!selectionContext || workUnit.kind === 'discussion-discovery') {
+      selectionContext = await loadResearchSelectionContext({
+        repository: runtime.researchRepository,
+        envelope: selectionEnvelope,
+        now: observedAt
+      });
+    }
+    nextWorkUnit = selectResearchUnit({
       envelope: selectionEnvelope,
-      now: observedAt
+      now: observedAt,
+      context: selectionContext
     });
     nextPhase = nextWorkUnit ? PHASE_BY_WORK_UNIT[nextWorkUnit.kind] : 'complete';
   }
