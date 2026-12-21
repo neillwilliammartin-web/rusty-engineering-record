@@ -432,3 +432,23 @@ The full branch metadata read covered all 1,005 refs and found 971 unique head S
 For every branch in a duplicate-head group, check open/closed PR head/base references, tags/releases, workflow references, production/rollback provenance and whether the commit is reachable from a retained branch. Confirm ruleset coverage. Only then classify a branch as a deletion candidate; delete one at a time after explicit owner approval and verify the result.
 
 **Decision: preserve all branches for now.** This inventory makes a future cleanup controlled and evidence-based; it does not authorize deletion or branch-protection changes.
+
+
+### PR-association spot-check — final six duplicate-head groups (21 December 2026, 00:59 UTC)
+
+| Branch | PR | Recorded state |
+|---|---:|---|
+| `rusty-discussion-repair-diagnostic-20261218` | #771 | closed unmerged |
+| `rusty-discussion-repair-final-20261218b` | #773 | closed unmerged |
+| `rusty-held-post-intent-gate-20261213` | #239 | closed unmerged |
+| `rusty-held-post-intent-gate-final-20261213` | #242 | merged |
+| `rusty-moltbook-read-recovery-final-20261214` | #292 | closed unmerged |
+| `rusty-moltbook-read-recovery-release-final-20261214` | #294 | closed unmerged |
+| `rusty-one-release-candidate-qa-feedback-rss-final2-20261220` | #938 | merged |
+| `rusty-one-release-candidate-qa-feedback-rss-verified-20261220` | #937 | closed unmerged |
+| `rusty-readback-evidence-telemetry-current-20261217` | #667 | closed unmerged |
+| `rusty-readback-evidence-telemetry-v2-20261217` | #669 | merged |
+| `rusty-verification-speed-unit-20261212` | #117 | closed unmerged |
+| `rusty-verification-speed-unit-ci-20261212` | #118 | closed unmerged |
+
+**Duplicate-head PR-association search is now complete for all 54 refs across 20 groups.** It found at least one associated PR for 46 refs; eight returned no PR from the branch-head search and remain unverified rather than presumed disposable. Across the 50 PR records returned, 12 are merged and 38 are closed unmerged. These PR states do not establish whether the current branch pointer is identical to the historical PR head, nor do they settle tags, artifacts, unique commits or rollback value. Keep all 1,005 branches; the full per-branch retention decision remains open. No branch was deleted.
