@@ -1197,6 +1197,13 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
+    readInboxPageWorkUnit(input = {}) {
+      return readNotificationInboxPageWorkUnit({
+        readClient,
+        cursor: input.cursor ?? null,
+        limit: input.limit ?? 50
+      });
+    },
     processCommentWorkUnit(input = {}) {
       return processNotificationCommentWorkUnit({
         ...input,
