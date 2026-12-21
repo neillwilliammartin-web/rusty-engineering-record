@@ -331,7 +331,7 @@ function normalizeEvidence(value) {
 
 function normalizeEvidenceUncached(value) {
   return typeof value === 'string'
-    ? value.toLocaleLowerCase('en-US')
+    ? value.toLowerCase()
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
       // Preserve the plural noun "losses": collapsing its double s would turn
@@ -616,13 +616,23 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
   return previous[b.length] <= maximumDistance ? previous[b.length] : outsideWindow;
 }
 
+const COLLAPSED_REPEATED_LETTERS_CACHE = new Map();
+
 function collapseRepeatedLetters(value) {
-  return String(value ?? '')
-    .replace(/([a-df-km-np-z])\1+/gu, '$1')
-    .replace(/([elo])\1{2,}/gu, '$1$1');
+  const source = String(value ?? '');
+  if (source.length > 64) return collapseRepeatedLettersUncached(source);
+  const cached = COLLAPSED_REPEATED_LETTERS_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    COLLAPSED_REPEATED_LETTERS_CACHE, source, collapseRepeatedLettersUncached(source), 512
+  );
 }
 
-function numericEvidenceOccursInSource(source, evidence) {
+function collapseRepeatedLettersUncached(value) {
+  return value
+    .replace(/([a-df-km-np-z])\1+/gu, '$1')
+    .replace(/([elo])\1{2,}/gu, '$1$1');
+}function numericEvidenceOccursInSource(source, evidence) {
   // Models may render a spelled-out number as digits and a standard unit
   // abbreviation. Accept only one unique source number with the same
   // canonical physical unit; never substitute a different source unit.
