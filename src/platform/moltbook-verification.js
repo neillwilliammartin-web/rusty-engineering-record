@@ -3269,6 +3269,7 @@ export function createMoltbookVerificationHandler({
           challengeSloTargetPercent: 100,
           challengeSloVersion: 4,
           reconciliationRequired: result.reconciliationRequired === true,
+          verificationHttpStatusCode: Number.isInteger(result.statusCode) ? result.statusCode : null,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
           answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
@@ -3303,11 +3304,15 @@ export function createMoltbookVerificationHandler({
       }
       try {
         logger?.info?.('rusty-verification-result', JSON.stringify({
+          actionId,
+          contentId,
+          actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
           status: result.status ?? null,
           verified: result.verified === true,
           reason: result.reason ?? null,
           decision: result.decision ?? null,
-          statusCode: platformFeedback?.statusCode ?? result.statusCode ?? null,
+          statusCode: result.statusCode ?? platformFeedback?.statusCode ?? null,
+          verificationHttpStatusCode: Number.isInteger(result.statusCode) ? result.statusCode : null,
           platformFeedbackStatusCode: platformFeedback?.statusCode ?? null,
           attemptCount: verificationAttempts.length,
           challengeReliabilityClass,
@@ -3727,6 +3732,7 @@ export function createMoltbookVerificationHandler({
         status: 'verified',
         verified: true,
         decision: 'solvable-from-evidence',
+        statusCode: verificationResponse.status,
         contentType: typeof body.content_type === 'string' ? body.content_type : null,
         contentId: typeof body.content_id === 'string' ? body.content_id : contentId
       });
