@@ -66,6 +66,27 @@ function fakeD1() {
             return { results: [] };
           },
           async first() {
+            if (sql.includes("kind = 'discussion-candidate'") && sql.includes('LIMIT 1') && sql.includes('lastDraftReason')) {
+              const excluded = new Set(values.slice(4));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'discussion-candidate' && !excluded.has(item.id))
+                .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return null;
+              const payload = JSON.parse(record.payload_json);
+              return {
+                id: record.id, score: payload.score ?? null,
+                first_discovered_at: payload.firstDiscoveredAt ?? null,
+                created_at: record.created_at, status: payload.status ?? null,
+                last_draft_reason: payload.lastDraftReason ?? null,
+                draft_qa_attempt_count: payload.draftQaAttemptCount ?? null,
+                draft_attempt_count: payload.draftAttemptCount ?? null,
+                draft_prompt_version: payload.draftPromptVersion ?? null,
+                terminal_skip: payload.terminalSkip === true ? 1 : 0,
+                skip_until: payload.skipUntil ?? null,
+                next_attempt_at: payload.nextAttemptAt ?? null,
+                last_draft_attempt_at: payload.lastDraftAttemptAt ?? null
+              };
+            }
             if (sql.includes('rusty_research_records')) {
               const record = records.get(values[0]);
               return record ? { payload_json: record.payload_json } : null;
@@ -105,6 +126,37 @@ test('D1 adapter loads one selected research record by its primary key', async (
   assert.deepEqual(db.calls.at(-1).values, ['discussion-candidate:selected']);
   assert.equal(await repo.getResearchRecord('missing-record'), null);
   await assert.rejects(repo.getResearchRecord('bad\u0000id'), /valid research record ID/u);
+});
+
+test('D1 selects one eligible discussion candidate and excludes completed unit IDs', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T22:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'candidate:one', kind: 'discussion-candidate', lane: 'moltbook',
+    subjectId: 'post-one', createdAt: '2026-12-21T19:00:00.000Z',
+    score: 8.5, firstDiscoveredAt: '2026-12-21T18:00:00.000Z',
+    status: 'discovered', terminalSkip: false
+  });
+  const candidate = await repo.getNextDiscussionCandidateWorkUnit({
+    now: '2026-12-21T22:00:00.000Z',
+    completedWorkUnitKeys: ['conversation:thread:one', 'discussion-candidate:candidate:old']
+  });
+  assert.equal(candidate.id, 'candidate:one');
+  assert.equal(candidate.kind, 'discussion-candidate');
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /ORDER BY[\\s\\S]*LIMIT 1/u);
+  assert.match(query.sql, /lastDraftReason/u);
+  assert.match(query.sql, /skipUntil/u);
+  assert.match(query.sql, /nextAttemptAt/u);
+  assert.match(query.sql, /id NOT IN \\(\\?\\)/u);
+  assert.deepEqual(query.values, [
+    'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+    '2026-12-21T22:00:00.000Z',
+    '2026-12-21T22:00:00.000Z',
+    '2026-12-21T22:00:00.000Z',
+    'candidate:old'
+  ]);
+  await assert.rejects(repo.getNextDiscussionCandidateWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
 });
 
 test('D1 adapter returns compact candidate scheduling projections without loading payloads', async () => {
