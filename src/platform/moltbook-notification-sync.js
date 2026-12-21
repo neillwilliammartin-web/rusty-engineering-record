@@ -1534,6 +1534,12 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? 50
       });
     },
+    getInboxPageCursorWorkUnit() {
+      if (typeof repository.getNotificationPageCursor !== 'function') {
+        throw new TypeError('notification inbox cursor storage is unavailable');
+      }
+      return repository.getNotificationPageCursor();
+    },
     persistInboxItemWorkUnit(input = {}) {
       return persistNotificationInboxItemWorkUnit({
         ...input,
