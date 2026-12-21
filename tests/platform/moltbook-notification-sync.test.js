@@ -4184,6 +4184,22 @@ test('notification comment work units process one unprocessed comment and preser
 });
 
 
+test('synchronizer exposes the saved inbox page cursor for a fresh Workflow heartbeat', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('saved-page-7');
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:30:00.000Z' }
+  });
+  assert.equal(await sync.getInboxPageCursorWorkUnit(), 'saved-page-7');
+});
+
 test('synchronizer exposes the guarded inbox cursor commit as an independent work unit', async () => {
   const repository = makeRepository();
   const calls = [];
