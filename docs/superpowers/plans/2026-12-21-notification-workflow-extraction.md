@@ -167,3 +167,13 @@
 - Tests cover page read and event replay, cursor-last ordering, failed event save, budget preservation, D1 cursor recovery and no-starvation behaviour. Per-post comment cursor commits require explicit confirmation.
 - **Exact-head gates:** Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50914863553, 50914863450, 50914863544, 50914863555, 50914863466). Production/isolated build checks were dry-runs only.
 - **Not production-ready:** no Cloudflare WorkflowEntrypoint/resource binding or production Cron wiring. Reply draft/queue/acknowledgement and full research workflow integration remain. Offline CPU profiling does not prove live Cloudflare CPU compliance.
+
+
+## Per-post comment Workflow units — 2026-12-21T22:33Z
+
+- **Exact tested SHA:** `cf29d65ea578e7a917d4036061722ba30167f232`, PR #963 open/draft.
+- Added `runNotificationCommentWorkUnitStep()`: one selected public comment per zero-retry durable step, deterministic notification save, per-post processed-comment checkpoint and exact heartbeat request-budget handoff to a fresh runtime. If more selected comments remain, the next deterministic comment work unit is scheduled.
+- Added `runNotificationCommentCursorCommitStep()` as a separate durable commit. It accepts advancement only when both `status === 'committed'` and `committed === true`; held/unconfirmed state remains active and retains its budget snapshot.
+- The page workflow now restores the saved inbox cursor, persists one public inbox event per step, holds unclassified events without starving research, and commits the page cursor only after safe item completion.
+- Exact-head gates: Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50915366152, 50915365979, 50915365913, 50915365900, 50915366028). Production/isolated Wrangler builds and artifact checks were dry-runs only.
+- **Still outstanding:** a post-selection coordinator to feed eligible post IDs into the comment units; reply draft/queue/acknowledgement; public write and rendered readback orchestration; real Cloudflare WorkflowEntrypoint export/configuration and isolated runtime proof. Offline CPU profiling does not prove live CPU compliance.
