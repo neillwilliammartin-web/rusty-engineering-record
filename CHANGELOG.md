@@ -1,6 +1,6 @@
 ## RUSTY-20261221-002 — prevent duplicate persistence-test work and reconcile runtime evidence documentation
 
-- **Recorded:** 2026-12-21T02:49:19.362Z; **base release commit:** `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; **documentation PR:** created from the exact production-release branch head (see GitHub PR metadata for its immutable head/merge SHA).
+- **Recorded:** 2026-12-21T02:49:19.362Z; **base release commit:** `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; **documentation PR:** [#948](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/948), created from the exact production-release branch head (see GitHub PR metadata for its immutable head/merge SHA).
 - **Changed paths:** `AGENTS.md`, `RUSTY-COMPLETION-REGISTER.md`, `WORK-RESUME-STATE.md`, `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md`, `DECISION-LOG.md`, `CHANGELOG.md`, `RELEASE-RUNBOOK.md`, `README.md`, `OPERATOR-HANDBOOK.md`.
 - **Finding:** the deployed commit already contains `tests/integration/local-worker-restart.test.js`, collected by `scripts/run-tests.mjs` and included in the passing exact-commit Source CI run #50715005914.
 - **Correction:** the existing test proves local Wrangler process-restart persistence with a shared local D1 directory. It does not prove a remote Cloudflare two-version cross-isolate deployment. The current `deploy-isolated-runtime.yml` is disabled and `deploy-live-release.yml` says engineering validation is offline-only.
