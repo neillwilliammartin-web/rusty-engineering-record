@@ -1499,9 +1499,11 @@ export async function runHeartbeat(input, ports) {
     return selected;
   };
   const refreshOpenJobs = async () => {
-    if (typeof ports.storage.listOpenJobs !== 'function') return;
-    const refreshed = await ports.storage.listOpenJobs(500);
-    input.jobs.splice(0, input.jobs.length, ...refreshed);
+    const refreshed = typeof ports.storage.listDueJobs === 'function'
+      ? await ports.storage.listDueJobs(refreshClock(), 500)
+      : typeof ports.storage.listOpenJobs === 'function'
+        ? await ports.storage.listOpenJobs(500) : null;
+    if (refreshed) input.jobs.splice(0, input.jobs.length, ...refreshed);
   };
   // Re-read durable jobs after the inbox await. A retry can become due during
   // that read, and the in-memory snapshot may also be stale after a continuation.
