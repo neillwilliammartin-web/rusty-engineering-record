@@ -3063,6 +3063,8 @@ test('a reserved source read is not repeated if durable result persistence fails
   const repository = {
     async getResearchRecord(id) { return records.get(id) ?? null; },
     async listResearchRecords() { return [...records.values()]; },
+    async setSchedule() {},
+    async getSchedule() { return null; },
     async saveResearchRecord(record) {
       saves += 1;
       if (saves === 2) throw new Error('simulated durable result write failure');
