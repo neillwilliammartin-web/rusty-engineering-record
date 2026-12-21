@@ -197,6 +197,7 @@ export async function runScheduledHeartbeatStep({
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
   let logicalHeartbeatCloseReason = null;
+  let closedLogicalHeartbeatId = null;
   if (active) {
     // The scheduled slot is immutable across Worker restarts and continuations.
     // A refreshed step-start time must not extend one heartbeat indefinitely.
@@ -208,6 +209,7 @@ export async function runScheduledHeartbeatStep({
       : ageMs >= ageLimitMs ? logicalHeartbeatDeadlineReason() : null;
     if (closeReason) {
       logicalHeartbeatCloseReason = closeReason;
+      closedLogicalHeartbeatId = active.id;
       original = await closeAgedLogicalHeartbeat(
         repository, original, active, now, closeReason, ageMs
       );
@@ -254,7 +256,7 @@ export async function runScheduledHeartbeatStep({
   }
   if (!['start-normal-heartbeat', 'continue-logical-heartbeat'].includes(decision.action)) {
     if (decision.state !== original) await persist(repository, original, decision.state);
-    return { ...decision, ran: false, operationMode: decision.state?.mode ?? original.mode, logicalHeartbeatClosed };
+    return { ...decision, ran: false, operationMode: decision.state?.mode ?? original.mode, logicalHeartbeatClosed, logicalHeartbeatCloseReason, closedLogicalHeartbeatId };
   }
 
   let nextState = decision.state;
@@ -671,6 +673,8 @@ export async function runScheduledHeartbeatStep({
     operationMode: savedState.mode,
     firstOfficialHeartbeatAt: savedState.firstOfficialHeartbeatAt ?? null,
     logicalHeartbeatClosed,
+    logicalHeartbeatCloseReason,
+    closedLogicalHeartbeatId,
     // The Cron wrapper needs these values at the top level to enforce the
     // 21-second wait before a second step and avoid retrying uncertain writes.
     publicWrites: Math.max(0, Number(result?.publicWrites ?? 0)),
