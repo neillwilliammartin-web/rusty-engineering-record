@@ -273,8 +273,9 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
 
     const completed = await waitForStatus(
       phaseTwo,
-      status => status.workflowStatus === 'complete' &&
-        status.phaseOneMarkerCount === 1 && status.phaseTwoMarkerCount === 1,
+      status => status.workflowStatus === 'errored' ||
+        (status.workflowStatus === 'complete' &&
+          status.phaseOneMarkerCount === 1 && status.phaseTwoMarkerCount === 1),
       'completion after the second process starts',
       60_000
     );
