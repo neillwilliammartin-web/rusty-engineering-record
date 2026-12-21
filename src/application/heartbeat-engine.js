@@ -921,10 +921,23 @@ export async function completeHeartbeatAfterResearch(input, ports, heartbeatResu
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new TypeError('heartbeat completion input is required');
   }
-  const pending = input.pendingHeartbeatCompletion;
-  if (!pending || typeof pending !== 'object') {
+  const pending = input.pendingHeartbeatCompletion ??
+    heartbeatResult?.pendingHeartbeatCompletion ?? null;
+  if (!pending || typeof pending !== 'object' || Array.isArray(pending) ||
+      !Number.isFinite(Date.parse(pending.finishedAt ?? '')) ||
+      typeof pending.finalStatus !== 'string' ||
+      typeof pending.completionReason !== 'string' ||
+      typeof pending.deadlineReached !== 'boolean') {
     throw new Error('heartbeat-research-completion-is-not-pending');
   }
+  // The first durable Workflow step returns this compact completion contract.
+  // A fresh isolate can restore it without depending on the original input object.
+  input.pendingHeartbeatCompletion = Object.freeze({
+    finishedAt: new Date(Date.parse(pending.finishedAt)).toISOString(),
+    finalStatus: pending.finalStatus,
+    completionReason: pending.completionReason,
+    deadlineReached: pending.deadlineReached
+  });
   if (input.researchPhaseInvokedThisStep !== true) {
     throw new Error('heartbeat-research-phase-has-not-been-checkpointed');
   }
@@ -971,15 +984,18 @@ async function finish(input, ports, now, status, details = {}) {
     : details.reason ?? status;
   if (!skipResearch && input.deferResearchToCoordinator === true) {
     if (input.pendingHeartbeatCompletion) throw new Error('heartbeat-research-completion-already-pending');
-    input.pendingHeartbeatCompletion = {
+    input.pendingHeartbeatCompletion = Object.freeze({
       finishedAt,
       finalStatus,
       completionReason,
       deadlineReached
-    };
+    });
     return buildHeartbeatFinishResult(
       input, 'research-pending', details, finishedAt, completionReason, false,
-      { researchPhasePending: true }
+      {
+        researchPhasePending: true,
+        pendingHeartbeatCompletion: input.pendingHeartbeatCompletion
+      }
     );
   }
   if (!skipResearch) await runHeartbeatResearchPhase(input, ports, finishedAt);
