@@ -241,4 +241,10 @@ test('missing exact heartbeat identifiers remain missing instead of being invent
   });
   assert.equal(event.properties.heartbeat_id, null);
   assert.equal(event.properties.observability_event_timestamp_ms, null);
+  assert.equal(event.properties.step_count, null);
+  assert.equal(event.properties.public_writes, null);
+  assert.equal(event.properties.profile_a_attempted, null);
+  assert.equal(event.properties.profile_b_attempted, null);
+  assert.equal(event.properties.ordinary_comments_sent, null);
+  assert.equal(event.properties.research_discovery_sources, null);
 });
