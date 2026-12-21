@@ -67,7 +67,8 @@ function fakeD1() {
           },
           async first() {
             if (sql.includes("kind = 'discussion-candidate'") && sql.includes('LIMIT 1') && sql.includes('lastDraftReason')) {
-              const excluded = new Set(values.slice(4));
+              const completedKeys = JSON.parse(values[4] ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:')).map(key => key.slice('discussion-candidate:'.length)));
               const record = [...records.values()]
                 .filter(item => item.kind === 'discussion-candidate' && !excluded.has(item.id))
                 .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))[0];
@@ -148,13 +149,13 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   assert.match(query.sql, /lastDraftReason/u);
   assert.match(query.sql, /skipUntil/u);
   assert.match(query.sql, /nextAttemptAt/u);
-  assert.match(query.sql, /id NOT IN \(\?\)/u);
+  assert.match(query.sql, /json_each\(\?\)/u);
   assert.deepEqual(query.values, [
     'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
-    'candidate:old'
+    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old'])
   ]);
   await assert.rejects(repo.getNextDiscussionCandidateWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
 });
