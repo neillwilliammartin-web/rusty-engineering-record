@@ -736,3 +736,56 @@ test('rejects a missing heartbeat-scoped runtime before attempting research', as
   );
   assert.equal(runtimeCreated, true);
 });
+
+test('completed discovery source step advances to the next planned source with the same budget snapshot', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const currentSnapshot = snapshot({
+    scopeId: heartbeatId,
+    workProfile: 'a',
+    used: { 'research-discovery': 1 }
+  });
+  const current = envelope({
+    heartbeatId,
+    scopeId: heartbeatId,
+    workProfile: 'a',
+    phase: 'discussion-discovery',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' },
+    subrequestBudgetSnapshot: currentSnapshot
+  });
+  const repository = {
+    async listResearchRecords() { return []; },
+    async getSchedule() { return null; }
+  };
+  let runInput = null;
+  const runtime = {
+    researchRepository: repository,
+    getSubrequestBudgetSnapshot() { return currentSnapshot; },
+    ports: {
+      research: {
+        async runCycle(input) {
+          runInput = input;
+          return {
+            workUnit: { completed: true },
+            subrequestBudgetSnapshot: currentSnapshot
+          };
+        }
+      }
+    }
+  };
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: current,
+    env: {},
+    now,
+    runtimeFactory(_env, options) {
+      assert.deepEqual(options.subrequestBudgetSnapshot, currentSnapshot);
+      return runtime;
+    }
+  });
+  assert.equal(typeof runInput.getSubrequestBudgetSnapshot, 'function');
+  assert.deepEqual(outcome.nextWorkUnit, {
+    kind: 'discussion-source',
+    recordId: heartbeatId + ':posts:hot'
+  });
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+  assert.equal(outcome.status, 'completed');
+});
