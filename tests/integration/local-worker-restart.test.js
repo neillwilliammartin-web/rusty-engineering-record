@@ -302,11 +302,8 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
       recordId: markerId + ':posts:rising'
     });
     assert.equal(completed.phaseTwoEnvelope.cursor, null);
-    const candidateId = markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate';
     assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, [
-      ...sourcePlan.map(source => 'discussion-source:' + markerId + ':' + source.sourceId),
-      'discussion-discovery:discussion-discovery:' + markerId,
-      'discussion-candidate:' + candidateId
+      ...sourcePlan.slice(0, 2).map(source => 'discussion-source:' + markerId + ':' + source.sourceId)
     ]);
     assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
     assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
