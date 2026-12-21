@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -3603,4 +3604,21 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
   assert.equal(draftCalls, 0);
   assert.deepEqual(originalJobs.map(job => repository.jobs.get(job.id)), originalJobs,
     'all three pending jobs retain their exact state and identity');
+});
+
+
+test('notification inbox page classification is pure, deduplicated and separates private and unknown typed events', () => {
+  const mention = { id: 'mention-1', type: 'mention', post_id: 'post-1', comment_id: 'comment-1' };
+  const unknown = { id: 'unknown-1', type: 'new_reaction_type', post_id: 'post-2', comment_id: 'comment-2' };
+  const privateMessage = { id: 'private-1', type: 'direct_message', message_id: 'message-1' };
+  const page = [mention, { ...mention }, unknown, privateMessage];
+
+  const result = classifyNotificationInboxPage(page);
+
+  assert.deepEqual(result.notifications, [mention, unknown, privateMessage]);
+  assert.deepEqual(result.noReplyNotifications, []);
+  assert.deepEqual(result.unclassifiedTypedNotifications, [unknown]);
+  assert.deepEqual(page, [mention, { ...mention }, unknown, privateMessage],
+    'classification does not mutate the fetched page');
+  assert.throws(() => classifyNotificationInboxPage(null), /must be an array/);
 });
