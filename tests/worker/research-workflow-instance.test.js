@@ -53,12 +53,37 @@ function runtimeFactoryCalls() {
   };
   const factory = (_env, options) => {
     calls.push(options);
+    let currentSnapshot = options.subrequestBudgetSnapshot ??
+      budgetSnapshot(options.budgetScopeId, options.workProfile);
     return {
       researchRepository: repository,
       getSubrequestBudgetSnapshot() {
-        return budgetSnapshot(options.budgetScopeId, options.workProfile);
+        return currentSnapshot;
       },
       ports: {
+        notifications: {
+          async readInboxPageWorkUnit() {
+            const lane = currentSnapshot.lanes.notifications;
+            currentSnapshot = {
+              ...currentSnapshot,
+              lanes: {
+                ...currentSnapshot.lanes,
+                notifications: {
+                  ...lane,
+                  used: lane.used + 1,
+                  remaining: lane.remaining - 1
+                }
+              }
+            };
+            return {
+              status: 'available',
+              page: { publicItems: [], nextCursor: null, hasMore: false }
+            };
+          },
+          async commitInboxPageWorkUnit() {
+            return { status: 'committed', pageCursorHasMore: false };
+          }
+        },
         research: {
           async runCycle() {
             throw new Error('no research work is due in this test');
@@ -85,7 +110,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 1);
+  assert.equal(outcome.envelope.stepCount, 3);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
@@ -114,7 +139,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 2);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 4);
 });
 
 test('rejects missing, malformed or mismatched Workflow payloads before creating a runtime', async () => {
