@@ -2,26 +2,13 @@
 
 **Single source of current truth:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). The timestamp in that filename is the checkpoint's creation time; its documentation was reconciled after that. Historical snapshots below are audit records only.
 
-- Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic; PR #943 / source `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`.
+- Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic; PR #943 / source `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; Cron `15,45 * * * *` UTC. Controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
 - Open PRs: **0**. Open engineering issues: **5** — #903, #677, #679, #481, #901. No completed code is waiting to deploy.
-- The 00:00 independent CPU watchdog checked four pre-v327 natural invocations: 402.217, 854.438, 991.030 and 497.073 ms against the 10 ms Free Cron target. It raised RST-WDG-006 after four consecutive overruns; all four source invocations themselves succeeded. **No post-v327 CPU improvement has been measured yet.** Next watchdog: 01:00 UTC; do not trigger or replay.
+- The 00:00 independent CPU watchdog checked four pre-v327 natural invocations: 402.217, 854.438, 991.030 and 497.073 ms against the 10 ms Free Cron target. It raised RST-WDG-006 after four consecutive overruns; all four source invocations themselves succeeded. **No post-v327 CPU improvement has been measured yet.** The 00:45 slot has passed, but no completed Worker invocation is independently confirmed in available evidence. Next watchdog: 01:00 UTC; do not trigger or replay.
 - Latest public observer run [50698316453](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50698316453) completed as a workflow but its data coverage was **PARTIAL**: 6 exact-thread verified, 29 profile-only, 10 thread-window mismatches, 36 pending, 1 not verified, 0 unknown. Only exact-thread records count as exact-thread proof.
-- Branch roles: `main` is the documentation/coordination branch; `rusty-production-release-20261211` points to the deployed v327 source. They are diverged; never sync them as housekeeping. Exactly 1,005 branch names were returned by full pagination; the next page was empty and none were deleted. Metadata audit found 971 unique head commits and 20 duplicate-head groups covering 54 refs. `protected:false` is reported for all 1,005 refs; ruleset coverage remains unverified. Per-branch retention audit remains open.
+- Branch roles: `main` is the documentation/coordination branch; `rusty-production-release-20261211` points to the deployed v327 source. They are diverged; never sync them as housekeeping. Exactly 1,005 branch names were returned by full pagination; the next page was empty and none were deleted. Metadata audit found 971 unique head commits and 20 duplicate-head groups covering 54 refs. `protected:false` is reported for all 1,005 refs; the repository rulesets endpoint returned an empty list, while classic protection details returned HTTP 403. Treat the two key branches as unprotected pending owner-level confirmation. Per-branch retention audit remains open.
 - Current validation policy: local/offline CI and configuration dry-runs only; no deployed Cloudflare test Worker, no restart/persistence claim.
 - Keep £0 / Cloudflare Free, Gemma 4 26B, production resource isolation, no public test writes, no heartbeat/challenge replay, no duplicate resend, and exact public readback safeguards.
-
----
-
-## Current operator state — 21 December 2026, 00:49 UTC
-
-**Current handover:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This supersedes every older deployment snapshot below for current-state decisions.
-
-- Production is Cloudflare Worker `rusty-moltbook-live` **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
-- Source is PR #943 / commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed. Cron remains `15,45 * * * *`.
-- PR queue is clear (0 open); five engineering issues remain (#903, #677, #679, #481, #901).
-- v327's D1 queue-scan improvement has **not** yet been shown to reduce live CPU. Last pre-release natural samples were 402.217, 854.438, 991.030 and 497.073 ms; Free Cron allowance is 10 ms. Next independent watchdog check: 01:00 UTC; the 00:45 post-v327 slot awaits confirmation. Do not replay.
-- £0 / Cloudflare Free only; Gemma 4 26B remains writing brain; public success requires exact readback and green Verified badge; no blind retries, challenge replay, heartbeat replay, production-resource testing or cursor resets.
-- The isolated Cloudflare runtime workflow remains disabled. There is no deployed Safe Test Worker. Use offline source CI and configuration dry-runs only under the current release runbook; do not claim isolated runtime/restart proof.
 
 ---
 
