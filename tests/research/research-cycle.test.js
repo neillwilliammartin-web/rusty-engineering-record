@@ -323,7 +323,7 @@ test('discussion-discovery work units persist ranked candidates without reading 
   assert.equal(result.initialThreadsChecked, 0);
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-discovery',
-    recordId: 'discussion-discovery:scheduled-scan',
+    recordId: 'discussion-discovery:' + heartbeatId,
     completed: true
   });
   const saved = await repository.listResearchRecords({ kind: 'discussion-candidate' });
