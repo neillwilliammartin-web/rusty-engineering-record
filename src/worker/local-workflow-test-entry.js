@@ -14,7 +14,13 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
   let stubbedReadRequests = 0;
   const fetchImpl = async input => {
     stubbedReadRequests += 1;
-    const url = new URL(typeof input === 'string' ? input : input.url);
+    const requestUrl = typeof input === 'string'
+      ? input
+      : input instanceof URL ? input.href : input?.url;
+    if (typeof requestUrl !== 'string' || !requestUrl) {
+      throw new TypeError('Local Workflow fetch received an unsupported request URL.');
+    }
+    const url = new URL(requestUrl);
     const segments = url.pathname.split('/').filter(Boolean);
     const postId = decodeURIComponent(segments.at(-1) ?? 'local-workflow-post');
     const post = { id: postId, title: 'Local workflow proof discussion', content: 'A local-only discussion used to verify request-budget continuation.' };
