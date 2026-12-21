@@ -222,16 +222,15 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(startProof.ok, true, JSON.stringify(startProof));
     assert.equal(startProof.instanceId, instanceId);
 
-    const waitUrl = 'http://127.0.0.1:' + port + '/workflow-wait?instance_id=' +
-      encodeURIComponent(instanceId) + '&marker_id=' + encodeURIComponent(markerId);
-    const waitResponse = await fetch(waitUrl, {
-      headers: { 'x-rusty-isolated-test-token': token },
-      signal: AbortSignal.timeout(35_000)
-    });
-    const waiting = await waitResponse.json();
-    assert.equal(waitResponse.status, 200, JSON.stringify(waiting));
+    const waiting = await waitForStatus(
+      phaseOne,
+      status => status.workflowStatus === 'running' &&
+        status.phaseOneMarkerCount === 1 && status.waitMarkerCount === 1,
+      'durable event wait',
+      35_000
+    );
     assert.equal(waiting.ok, true, JSON.stringify(waiting));
-    assert.equal(waiting.eventType, 'wait_started');
+    assert.equal(waiting.waitMarkerCount, 1);
     assert.equal(waiting.phaseOneMarkerCount, 1);
     assert.equal(waiting.phaseOneEnvelope.heartbeatId, markerId);
     assert.equal(waiting.phaseOneEnvelope.scopeId, markerId);
