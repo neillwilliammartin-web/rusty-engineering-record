@@ -7,6 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { planDiscussionDiscoverySources } from '../../src/platform/moltbook-research-sources.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const phaseOneConfig = resolve(root, 'wrangler.local-test.phase-one.jsonc');
@@ -235,17 +236,26 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(waiting.phaseOneEnvelope.heartbeatId, markerId);
     assert.equal(waiting.phaseOneEnvelope.scopeId, markerId);
     assert.equal(waiting.phaseOneEnvelope.workProfile, 'b');
-    assert.equal(waiting.phaseOneEnvelope.phase, 'discussion-candidate');
+    assert.equal(waiting.phaseOneEnvelope.phase, 'discussion-discovery');
     assert.equal(waiting.phaseOneEnvelope.stepCount, 1);
-    assert.equal(waiting.phaseOneEnvelope.workUnit.kind, 'discussion-candidate');
+    assert.deepEqual(waiting.phaseOneEnvelope.workUnit, {
+      kind: 'discussion-source',
+      recordId: markerId + ':posts:hot'
+    });
     assert.deepEqual(waiting.phaseOneEnvelope.completedWorkUnitKeys, [
-      'discussion-discovery:discussion-discovery:' + markerId
+      'discussion-source:' + markerId + ':posts:new'
     ]);
+    const sourcePlan = planDiscussionDiscoverySources({
+      now: waiting.phaseOneEnvelope.scheduledAt,
+      workProfile: 'b',
+      hasSearch: true
+    });
+    assert.equal(sourcePlan.length, 7);
     assert.equal(waiting.phaseOneEnvelope.publicWrites, 0);
-    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
-    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 0);
+    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 6);
     assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 0);
-    assert.ok(waiting.phaseOneStubbedReadRequests >= 7);
+    assert.ok(waiting.phaseOneStubbedReadRequests >= 1);
     assert.equal(waiting.phaseOnePublicWritesEnabled, false);
     assert.equal(waiting.publicWritesEnabled, false);
     assert.equal(waiting.externalFetchAttempts, 0);
@@ -286,13 +296,14 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(completed.phaseTwoEnvelope.scopeId, markerId);
     assert.equal(completed.phaseTwoEnvelope.workProfile, 'b');
     assert.equal(completed.phaseTwoEnvelope.phase, 'complete');
-    assert.equal(completed.phaseTwoEnvelope.stepCount, 2);
+    assert.equal(completed.phaseTwoEnvelope.stepCount, 9);
     assert.equal(completed.phaseTwoEnvelope.workUnit, null);
     assert.equal(completed.phaseTwoEnvelope.cursor, null);
-    assert.equal(completed.phaseTwoEnvelope.completedWorkUnitKeys.length, 2);
+    const candidateId = markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate';
     assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, [
+      ...sourcePlan.map(source => 'discussion-source:' + markerId + ':' + source.sourceId),
       'discussion-discovery:discussion-discovery:' + markerId,
-      'discussion-candidate:' + markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate'
+      'discussion-candidate:' + candidateId
     ]);
     assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
     assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
