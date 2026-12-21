@@ -2029,6 +2029,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
     discussionContext: { post: { id: 'queue-reliability', title: 'Trusted source mismatch', content: source }, comments: [] },
     writingBrief: {
       instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice.',
+      rules: ['Preserve one source-grounded contrast and one concrete consequence; do not add unsupported claims.'],
       writingFeedbackRules: lessons,
       recentHistory
     },
@@ -2064,6 +2065,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Every non-skipped reply must include a clear stance, one useful reader-value point/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
+  assert.match(prompt, /Preserve one source-grounded contrast and one concrete consequence/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
