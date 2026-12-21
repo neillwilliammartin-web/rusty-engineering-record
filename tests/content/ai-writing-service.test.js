@@ -1894,7 +1894,8 @@ test('notification replies repair one output-limited response within the same bo
   assert.doesNotMatch(inputs[0].messages[0].content, /I reckon|I think/i);
   assert.match(inputs[0].messages[0].content, /obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and repeated openings/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a useful consequence or fair contrast, with a clear point of view/i);
+  assert.match(inputs[1].messages[0].content, /Answer the exact comment with one precise detail and a concrete consequence or pointed question/i);
+  assert.match(inputs[1].messages[0].content, /Make the point of view clear/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
