@@ -76,7 +76,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           cursor: { item: 1 },
           completedWorkUnit: true,
           subrequestBudgetSnapshot: nextBudgetSnapshot
-        }, { completedWorkUnit: true });
+        });
         const now = new Date().toISOString();
         const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,created_at,updated_at,payload_json)
