@@ -139,9 +139,14 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       if (discoveryUsed !== 7) {
         throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
       }
-      if (!firstRuntime || firstRuntime.getStubbedReadRequests() < 7 ||
-          firstRuntime.runtime.publicWritesEnabled !== false) {
-        throw new Error('Local discovery step did not stay inside its read-only seven-request test adapter.');
+      const firstStubbedReadRequests = firstRuntime?.getStubbedReadRequests() ?? 0;
+      const firstPublicWritesEnabled = firstRuntime?.runtime?.publicWritesEnabled ?? null;
+      if (!firstRuntime || firstStubbedReadRequests < 7 || firstPublicWritesEnabled !== false) {
+        throw new Error(
+          'Local discovery step escaped its read-only seven-request test adapter ' +
+          '(stubbedReads=' + firstStubbedReadRequests +
+          ', publicWritesEnabled=' + String(firstPublicWritesEnabled) + ').'
+        );
       }
 
       const markerAt = new Date().toISOString();
