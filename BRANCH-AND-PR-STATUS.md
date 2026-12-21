@@ -1,6 +1,6 @@
 ## Branch retention audit — 21 December 2026, 00:44 UTC
 
-- A paginated GitHub branch search returned **at least 1,000 branch names across the first ten pages**, with another page cursor still available. Exact repository total is not established. The exact repository total has not been established.
+- A paginated GitHub branch search returned **at least 1,000 branch names across the first ten pages**, with another page cursor still available. The exact repository total is not established.
 - The list contains many dated `candidate/`, `fix/`, `feat/`, `docs/` and backup branches from earlier work. Their names alone do not prove they are disposable: some may contain unique recovery evidence, release provenance or unmerged work even though the current open-PR count is zero.
 - **No branches were deleted or rewritten.** This was a read-only inventory.
 - Branch cleanup is now a separate housekeeping item: enumerate all pages; compare each branch with current `main` and `rusty-production-release-20261211`; identify branches referenced by open/closed PRs, tags, release workflows and rollback evidence; then classify as active, retain-for-recovery, merged-history or safe-to-delete. Delete only after a per-branch diff/commit audit and confirmation that no protected or recovery role remains.
