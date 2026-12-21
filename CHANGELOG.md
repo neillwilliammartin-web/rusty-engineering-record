@@ -1,3 +1,14 @@
+## RUSTY-20261221-009 — resumable external subrequest budget snapshots
+
+- **Recorded:** 2026-12-21T19:46:12.4136551Z. Candidate head `fb1c592d1b22422f1e1b4bebdc3e883aec2550e9`; source commits `18dd6493e8d9f051c3e5270113efd43a43e9cfd3` and `fb1c592d1b22422f1e1b4bebdc3e883aec2550e9`; test commit `01df3d8bec3844ffc0246edc76afc2b5fb9b77e7`.
+- **Changed paths:** `src/worker/runtime-factory.js`, `tests/worker/runtime-factory.test.js`.
+- **Change:** subrequest lanes accept validated prior usage; the runtime restores all eight protected lanes and exposes a serializable snapshot for a Workflow coordinator. Snapshot version, heartbeat scope and work profile are explicit. Incompatible profile/scope, missing lane, changed lane limit and invalid usage are rejected, preventing silent allowance reset.
+- **Exact-SHA checks:** Source CI run `50883816675` passed the full offline suite **1,800 passed / 0 failed**, exact-SHA acceptance proof, production build dry run, byte-for-byte reproducibility, deployable asset hash/archive, exact-artifact dry run and isolated build dry runs. First-pass writing run `50883816852`: **103 passed / 0 failed**. Offline verification run `50883816691`: main fixture suite **195 passed / 0 failed**, plus its parser/fixture checks. Fast PR feedback run `50883816673`: **1,800 passed / 0 failed**. Offline CPU profile run `50883816797`: matched writing score **64.9% lower** (0.0768 to 0.0270 ms/call) and London-time conversion **66.7% lower** (21.377 to 7.119 ms per 1,825 conversions), with exact output equality.
+- **Boundary:** this is a tested runtime-factory interface only. The production Workflow coordinator does not yet persist/restore snapshots between actual heartbeat steps. No production Workflow resource, D1 operation/migration, Worker change, AI call, Moltbook request/action, Cron change or deployment occurred. Offline Node profiles do not prove Cloudflare CPU compliance; the 18:45 v331 logical failure and CPU root cause remain unresolved.
+- **Safety:** Worker v331 remains live and untouched; £0 / Cloudflare Free, Gemma 4 26B and the existing :15/:45 schedule remain unchanged. PR #963 remains draft.
+
+---
+
 ## RUSTY-20261221-008 — offline CPU profile hotspot evidence
 
 - **Recorded:** 2026-12-21T19:29:31.091Z. GitHub Actions run `50880611077`, artifact `17471109285`, candidate code SHA `7c9d4238d31017f57e260707754ed6fbea06e97f`.
