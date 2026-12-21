@@ -149,7 +149,7 @@ export function selectNotificationPostWorkUnit(postIds, processedPostIds, limit 
   const remaining = [];
   for (const value of postIds) {
     const id = typeof value === 'string' ? value.trim() : '';
-    if (!id || id.length > 160 || /[\\u0000-\\u001f]/u.test(id) ||
+    if (!id || id.length > 160 || /[\u0000-\u001f]/u.test(id) ||
         seen.has(id) || processedPostIds.has(id)) continue;
     seen.add(id);
     remaining.push(id);
