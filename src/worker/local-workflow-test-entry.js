@@ -107,8 +107,9 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       'persist-phase-one-marker',
       getHeartbeatWorkflowStepOptions(),
       async () => {
-        const now = new Date().toISOString();
-        const discoveryUnit = selectNextResearchWorkUnit({
+        try {
+          const now = new Date().toISOString();
+          const discoveryUnit = selectNextResearchWorkUnit({
           now,
           heartbeatId: markerId,
           conversations: [],
@@ -173,12 +174,26 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
             stubbedReadRequests: firstRuntime.getStubbedReadRequests(),
             publicWritesEnabled: firstRuntime.runtime.publicWritesEnabled
           })).run();
-        return {
-          markerId,
-          phase: 'one',
-          continuationEnvelope,
-          changes: result.meta?.changes ?? result.changes ?? 0
-        };
+          return {
+            markerId,
+            phase: 'one',
+            continuationEnvelope,
+            changes: result.meta?.changes ?? result.changes ?? 0
+          };
+        } catch (error) {
+          const failedAt = new Date().toISOString();
+          const failure = {
+            name: typeof error?.name === 'string' ? error.name.slice(0, 80) : 'Error',
+            code: typeof error?.code === 'string' ? error.code.slice(0, 80) : null,
+            message: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'Local Workflow phase one failed'
+          };
+          await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
+            (record_type,record_id,created_at,updated_at,payload_json)
+            VALUES ('isolated_workflow_test_error',?,?,?,?)
+            ON CONFLICT(record_type,record_id) DO NOTHING`)
+            .bind(markerId + ':phase-one-error', failedAt, failedAt, JSON.stringify(failure)).run();
+          throw error;
+        }
       }
     );
 
