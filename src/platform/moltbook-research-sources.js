@@ -412,7 +412,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         }
       }));
       const sourceDiagnostics = sourceResults.map(({ posts, ...diagnostic }) => diagnostic);
-      const broadDiscoveryIds = new Set(sourceResults[3].posts
+      const searchDiscoveryIds = new Set(sourceResults.slice(3, 5).flatMap(result => result.posts)
         .map(post => post?.id ?? post?.post_id)
         .filter(id => typeof id === 'string' && id.trim()));
 
@@ -439,7 +439,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
-        const broadDiscovery = broadDiscoveryIds.has(id);
+        const broadDiscovery = searchDiscoveryIds.has(id);
         const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
         return [{

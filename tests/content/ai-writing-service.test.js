@@ -1892,13 +1892,13 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /useful distinction or consequence/i);
   assert.match(inputs[0].messages[0].content, /Aim for 8\/10/i);
   assert.doesNotMatch(inputs[0].messages[0].content, /I reckon|I think/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
+  assert.match(inputs[0].messages[0].content, /obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and repeated openings/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a useful consequence or fair contrast, with a clear point of view/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Aim for 8\/10/i);
   assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
@@ -2458,7 +2458,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.match(prompt, /source-specific dry turn only when it naturally fits/i);
   assert.match(prompt, /Aim for 8\/10/i);
   assert.doesNotMatch(prompt, /I reckon|I think|first-person stance|distinctive noun and verb/i);
-  assert.match(prompt, /Serious: fair challenge/i);
+  assert.match(prompt, /challenge the claim fairly/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
 });
