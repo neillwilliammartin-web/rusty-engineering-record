@@ -4389,3 +4389,112 @@ test('notification inbox page classification is pure, deduplicated and separates
     'classification does not mutate the fetched page');
   assert.throws(() => classifyNotificationInboxPage(null), /must be an array/);
 });
+
+
+test('post comment cursor commit refuses to advance while selected comments remain', async () => {
+  let writes = 0;
+  const state = {
+    cursor: 'comment-page-1',
+    limit: 20,
+    processedCommentIds: ['comment-1'],
+    pendingCommentIds: ['comment-1'],
+    nextCursor: 'comment-page-2',
+    hasMoreSelected: true,
+    hasMorePages: true
+  };
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() { return state; },
+      async setNotificationCommentPageState() { writes += 1; return true; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-1'
+  });
+  assert.equal(result.status, 'pending-comments');
+  assert.equal(result.committed, false);
+  assert.equal(result.cursor, 'comment-page-1');
+  assert.equal(writes, 0);
+});
+
+test('post comment cursor commit advances only after page work is complete', async () => {
+  const writes = [];
+  const state = {
+    cursor: 'comment-page-1',
+    limit: 20,
+    processedCommentIds: ['comment-1', 'comment-2'],
+    pendingCommentIds: [],
+    nextCursor: 'comment-page-2',
+    hasMoreSelected: false,
+    hasMorePages: true
+  };
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() { return state; },
+      async setNotificationCommentPageState(value) { writes.push(value); return true; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-1'
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.committed, true);
+  assert.equal(result.cursor, 'comment-page-2');
+  assert.equal(result.hasMorePages, true);
+  assert.deepEqual(writes, [{
+    cursor: 'comment-page-2',
+    limit: 20,
+    processedCommentIds: ['comment-1', 'comment-2'],
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: true
+  }]);
+});
+
+test('post comment cursor commit refuses stale checkpoints without writing', async () => {
+  let writes = 0;
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() {
+        return {
+          cursor: 'comment-page-newer',
+          limit: 20,
+          processedCommentIds: [],
+          pendingCommentIds: [],
+          nextCursor: null,
+          hasMoreSelected: false,
+          hasMorePages: false
+        };
+      },
+      async setNotificationCommentPageState() { writes += 1; return true; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-old'
+  });
+  assert.equal(result.status, 'stale-checkpoint');
+  assert.equal(result.committed, false);
+  assert.equal(writes, 0);
+});
+
+test('post comment cursor commit leaves the checkpoint unchanged when durable save is not confirmed', async () => {
+  let writes = 0;
+  await assert.rejects(commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() {
+        return {
+          cursor: 'comment-page-1',
+          limit: 20,
+          processedCommentIds: ['comment-1'],
+          pendingCommentIds: [],
+          nextCursor: null,
+          hasMoreSelected: false,
+          hasMorePages: false
+        };
+      },
+      async setNotificationCommentPageState() { writes += 1; return false; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-1'
+  }), /cursor-commit-not-confirmed/u);
+  assert.equal(writes, 1);
+});
