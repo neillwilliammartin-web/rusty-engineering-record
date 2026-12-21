@@ -40,6 +40,7 @@ export function selectNextResearchWorkUnit({
   conversations = [],
   candidates = [],
   discoveryDue = false,
+  discoverySources = [],
   completedWorkUnitKeys = []
 } = {}) {
   const nowMs = Date.parse(now ?? '');
@@ -52,7 +53,7 @@ export function selectNextResearchWorkUnit({
     throw new TypeError('workProfile must be a, b or all');
   }
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
-      !Array.isArray(completedWorkUnitKeys)) {
+      !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys)) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
@@ -80,6 +81,12 @@ export function selectNextResearchWorkUnit({
   }
 
   if (discoveryDue === true) {
+    for (const source of discoverySources) {
+      if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
+          source.sourceId.length > 80 || /[\\u0000-\\u001f]/u.test(source.sourceId)) continue;
+      const unit = { kind: 'discussion-source', recordId: heartbeatId + ':' + source.sourceId };
+      if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+    }
     const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId };
     if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
   }
