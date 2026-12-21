@@ -595,7 +595,7 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
   }
 }
 
-export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null, workUnit = null }) {
+export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null, workUnit = null, getSubrequestBudgetSnapshot = null }) {
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
