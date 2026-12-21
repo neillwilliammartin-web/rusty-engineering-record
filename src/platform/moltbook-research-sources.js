@@ -136,9 +136,8 @@ async function readPublicPostsWithFallback(client, options, { fallbackClient = c
     return await primaryRead(options);
   } catch (primaryError) {
     if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
-    // The three primary feeds are attempted first. A public fallback is used
-    // only for an eligible read failure and consumes the same protected slot;
-    // the rotating supplementary source is then explicitly deferred.
+    // A fallback uses only its separate lower-priority request lane. It never
+    // borrows from the protected discovery pool; supplementary work stays deferred.
     const budget = typeof fallbackClient.getBudgetSnapshot === 'function'
       ? fallbackClient.getBudgetSnapshot() : null;
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
@@ -333,9 +332,10 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       // Profile A retains its rotating four-source pattern. Fresh-thread reads
       // remain in their own separate three-request pool.
       const profileB = workProfile === 'b';
-      const readDiscoveryPosts = async options => {
-        return readPublicPostsWithFallback(client, options, { fallbackClient });
-      };
+      const readDiscoveryPosts = async options => readPublicPostsWithFallback(client, options, {
+        fallbackClient,
+        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+      });
       const baseFeedResults = await Promise.allSettled([
         readDiscoveryPosts({ sort: 'new', limit }),
         readDiscoveryPosts({ sort: 'hot', limit }),
