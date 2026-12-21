@@ -17,6 +17,7 @@ function fakeD1() {
               if (sql.includes('ON CONFLICT(id) DO NOTHING') && records.has(id)) changes = 0;
               else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
             } else if (sql.startsWith('DELETE FROM rusty_research_records')) {
+              changes = 0;
               const [prefixLength, prefix, planId] = values;
               for (const [id, record] of records) {
                 if ((record.kind === 'discussion-discovery-source' && id.slice(0, prefixLength) === prefix) ||
