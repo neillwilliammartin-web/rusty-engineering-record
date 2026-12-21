@@ -23,9 +23,13 @@ on:
       - 'tests/worker/runtime-factory.test.js'
       - 'src/application/heartbeat-engine.js'
       - 'src/application/heartbeat-scheduler.js'
+      - 'src/domain/time.js'
+      - 'src/domain/post-slots.js'
       - 'src/worker/runtime-factory.js'
       - 'tests/unit/heartbeat-engine.test.js'
       - 'tests/unit/heartbeat-scheduler.test.js'
+      - 'tests/unit/time.test.js'
+      - 'tests/unit/post-slots.test.js'
       - 'src/application/heartbeat-reporting.js'
       - 'tests/unit/heartbeat-reporting.test.js'
       - 'migrations/**'
@@ -72,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p profile/heartbeat-runtime
-          node --cpu-prof --cpu-prof-dir=profile/heartbeat-runtime --test --test-concurrency=1 tests/worker/runtime-factory.test.js tests/unit/heartbeat-engine.test.js tests/unit/heartbeat-scheduler.test.js
+          node --cpu-prof --cpu-prof-dir=profile/heartbeat-runtime --test --test-concurrency=1 tests/worker/runtime-factory.test.js tests/unit/heartbeat-engine.test.js tests/unit/heartbeat-scheduler.test.js tests/unit/time.test.js tests/unit/post-slots.test.js
       - name: Profile writing, notification and Challenge Check units (offline only)
         if: github.event_name == 'pull_request'
         run: |
