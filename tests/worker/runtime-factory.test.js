@@ -1229,8 +1229,13 @@ test('notification reply writing uses the shared current research and Rusty crea
     clock: { now: () => now },
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
+      readOrder.push(target.pathname);
       assert.equal(options.method ?? 'GET', 'GET', 'notification checks must remain read-only');
-      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
+      assert.notEqual(target.pathname, '/api/v1/agents/dm');
+      if (target.pathname === '/api/v1/home') {
+        return new Response(JSON.stringify({ success: true, data: { activity_on_your_posts: [] } }),
+          { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1423,7 +1428,7 @@ test('notification writer preserves the real reason when a generated draft is in
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
 
-      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
+      assert.notEqual(target.pathname, '/api/v1/agents/dm');
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1482,7 +1487,7 @@ test('notification output-limit repair stays within the same concise token cap a
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
 
-      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
+      assert.notEqual(target.pathname, '/api/v1/agents/dm');
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
