@@ -126,6 +126,7 @@ export async function runNotificationPostQueueSelectionStep({
   env,
   now,
   homeActivityRows = [],
+  currentPagePostIds = [],
   limit = 9,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
@@ -140,8 +141,11 @@ export async function runNotificationPostQueueSelectionStep({
   if (current.phase !== 'notification-page' || current.workUnit !== null) {
     throw new TypeError('notification post queue must follow inbox processing with no active work unit');
   }
-  if (!Array.isArray(homeActivityRows) || homeActivityRows.length > 200) {
-    throw new TypeError('notification post queue home activity rows are invalid');
+  if (!Array.isArray(homeActivityRows) || homeActivityRows.length > 200 ||
+      !Array.isArray(currentPagePostIds) || currentPagePostIds.length > 200 ||
+      currentPagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
+        id.length > 160 || /[\u0000-\u001f]/u.test(id))) {
+    throw new TypeError('notification post queue home activity or current-page post IDs are invalid');
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > 9) {
     throw new RangeError('notification post queue limit must be from 1 to 9');
@@ -178,6 +182,7 @@ export async function runNotificationPostQueueSelectionStep({
       const result = await runtime.ports.notifications.selectPostQueueWorkUnit({
         checkedAt,
         homeActivityRows,
+        currentPagePostIds,
         limit
       });
       if (!result || typeof result.status !== 'string') {
@@ -272,6 +277,7 @@ export async function runNotificationPostQueueSelectionStep({
           processedCommentIds: Object.freeze(processed.map(id => id.trim()).slice(-500)),
           pendingNotifications: Object.freeze(pendingNotifications),
           pendingNotificationCount,
+          isPrioritizedRetry: post.isPrioritizedRetry === true,
           pendingNotificationsTruncated: post.pendingNotificationsTruncated === true ||
             pendingNotificationCount > pendingNotifications.length
         });
@@ -653,11 +659,12 @@ export async function runNotificationPostSelectionWorkflow({
   env,
   now,
   homeActivityRows = [],
+  currentPagePostIds = [],
   limit = 9,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
   const selected = await runNotificationPostQueueSelectionStep({
-    step, envelope, env, now, homeActivityRows, limit, runtimeFactory
+    step, envelope, env, now, homeActivityRows, currentPagePostIds, limit, runtimeFactory
   });
   let current = selected.envelope;
   if (selected.status !== 'available') {
