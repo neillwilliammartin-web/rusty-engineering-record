@@ -1,3 +1,13 @@
+## RUSTY-20261221-008 — offline CPU profile hotspot evidence
+
+- **Recorded:** 2026-12-21T19:29:31.091Z. GitHub Actions run `50880611077`, artifact `17471109285`, candidate code SHA `7c9d4238d31017f57e260707754ed6fbea06e97f`.
+- **Result:** 29 offline Node CPU profiles completed. The test profile aggregate shows `normalizeEvidence` as the largest sampled app function (330.7 ms aggregate self time across baseline/candidate verification tests); `scoreMoltbookEditorialDraft` 70.7 ms; notification sync top function 18.9 ms in its test area; research cycle 16.0 ms; heartbeat-engine scorer 12.8 ms; runtime-factory scorer 13.9 ms; writing scorer 19.2 ms.
+- **Other matched benchmarks:** modern London time conversion improved 61.4% with exact output equality; writing-quality scoring improved 66.4% with exact output equality.
+- **Interpretation:** offline profiles are not Cloudflare CPU and do not prove production root cause. The one-heartbeat fixture sampled `runHeartbeat` at 1.1 ms self time and does not reproduce the production workload. Live root cause remains unknown.
+- **Safety:** no source runtime code, production resource, D1 data/schema, secret, model, Cron, public Moltbook action or deployment changed.
+
+---
+
 ## RUSTY-20261221-007 — source-level CPU slicing map
 
 - **Recorded:** 2026-12-21T19:27:17.351Z. Inspected the exact candidate source tree at `16179986f275d9169b2dd50d9f2488123a428cff`.
