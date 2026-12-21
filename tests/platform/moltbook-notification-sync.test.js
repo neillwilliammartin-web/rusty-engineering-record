@@ -4601,3 +4601,15 @@ test('inbox item persistence fails closed when the durable save cannot be confir
     checkedAt: '2026-12-21T22:00:00.000Z'
   }), /durable inbox notification save was not confirmed/u);
 });
+
+
+test('inbox item persistence accepts the event_id identity used by its Workflow coordinator', async () => {
+  const repository = makeRepository();
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: { event_id: 'event-alias-1', type: 'mention' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'persisted');
+  assert.equal(result.notificationId, 'moltbook-inbox-notification:event-alias-1');
+});
