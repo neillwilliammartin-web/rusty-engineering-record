@@ -92,6 +92,15 @@ The 45-step budget is a ceiling, not a target to fill. If the step budget is rea
 6. Preserve all existing gates: exact-head Source CI, first-pass writing, immutable artifact, no migration/no D1 write, and account-wide Free reserve.
 7. Do not deploy unless the owner explicitly supersedes the current no-deploy checkpoint.
 
+## Local Workflow persistence proof (candidate only)
+
+- **Passed on exact source SHA:** `380cda1dde7cc5d6b3b303ed375690f2c3e71c26` on 2026-12-21.
+- The existing local Wrangler two-process integration test now starts a test-only Workflow, waits for its durable `waitForEvent` boundary, stops the first Wrangler process, starts the second process against the same local persistence directory, sends the matching continuation event, and verifies both phase markers exist exactly once.
+- The proof uses only isolated local D1, has outbound network blocked and public actions disabled, and performs no AI calls, Moltbook requests, production D1 operations or remote Workflow resource creation.
+- Exact-SHA gates on that tested source SHA: Source CI passed **1,793/1,793**; first-pass writing, offline verification, offline CPU profile and fast PR feedback all passed (runs 50878997954, 50878997988, 50878998060, 50878998167 and 50878998121).
+- The initial test failures exposed and corrected the test harness's HTTP method allow-list, an incorrect assumption about time-based sleep completion, a malformed wait URL, and unsupported RPC `subscription.return()` cleanup; the event subscription now uses `Symbol.dispose`.
+- **Scope boundary:** this proves only local Workflow state recovery across two local Wrangler processes. It does not implement the production Workflow coordinator, decompose Rusty's monolithic heartbeat/research phases, prove per-step CPU below 10 ms, establish account-wide Free-plan headroom, or authorize remote resource creation/deployment. PR #963 remains draft and undeployed.
+
 ## Explicit non-goals
 
 - No paid upgrade, subscription, overage, or third-party service.
