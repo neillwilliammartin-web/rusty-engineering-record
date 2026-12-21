@@ -222,6 +222,88 @@ test('conversation research work units process one durable record and skip unrel
   assert.equal(untouched.lastCheckedAt, '2026-12-21T18:00:00.000Z');
 });
 
+test('discussion-discovery work units persist ranked candidates without reading or drafting them', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const queued = [];
+  const repository = { ...store, async saveJob(job) { queued.push(job); return job; } };
+  const now = '2026-12-21T21:00:00.000Z';
+  const discussions = [
+    {
+      id: 'discovery-unit-thread-a',
+      title: 'Why agent memory needs a return visit',
+      summary: 'A detailed discussion about autonomous agents retaining the right context and returning to useful conversations after a restart.',
+      tags: ['AI', 'agents'],
+      activityScore: 9,
+      createdAt: '2026-12-21T20:30:00.000Z',
+      commentCount: 2,
+      url: 'https://www.moltbook.com/post/discovery-unit-thread-a',
+      authorId: 'human-a',
+      authorName: 'HumanA',
+      submolt: 'technology'
+    },
+    {
+      id: 'discovery-unit-thread-b',
+      title: 'How should agents handle old conversations?',
+      summary: 'A practical discussion about preserving useful context without repeating old replies or losing the latest human contribution.',
+      tags: ['AI', 'agents'],
+      activityScore: 8,
+      createdAt: '2026-12-21T20:25:00.000Z',
+      commentCount: 1,
+      url: 'https://www.moltbook.com/post/discovery-unit-thread-b',
+      authorId: 'human-b',
+      authorName: 'HumanB',
+      submolt: 'agents'
+    }
+  ];
+  let discoveryReads = 0;
+  let freshThreadReads = 0;
+  let draftCalls = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: { interests: ['AI', 'agents'], discussionCandidatesPerCycle: 5 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot() {
+        return { name: 'research-discovery', limit: 7, used: 0, remaining: 7 };
+      },
+      async listDiscussions({ workProfile }) {
+        discoveryReads += 1;
+        assert.equal(workProfile, 'b');
+        return discussions;
+      },
+      async getFreshDiscussionComments() {
+        freshThreadReads += 1;
+        throw new Error('discovery must not fetch candidate comments');
+      }
+    },
+    writing: {
+      async draftComment() {
+        draftCalls += 1;
+        throw new Error('discovery must not invoke the writer');
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:scheduled-scan' }
+  });
+
+  assert.equal(discoveryReads, 1);
+  assert.equal(freshThreadReads, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(queued.length, 0);
+  assert.equal(result.discussionsFound, 2);
+  assert.equal(result.discussionCandidatesSaved, 2);
+  assert.equal(result.initialThreadsChecked, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-discovery',
+    recordId: 'discussion-discovery:scheduled-scan',
+    completed: true
+  });
+  const saved = await repository.listResearchRecords({ kind: 'discussion-candidate' });
+  assert.equal(saved.length, 2);
+  assert.ok(saved.every(candidate => candidate.status === 'discovered'));
+  assert.equal(saved.find(candidate => candidate.subjectId === 'discovery-unit-thread-a').submolt, 'technology');
+});
+
 test('discussion-candidate work units resume one saved candidate without repeating discovery', async t => {
   const { repository: store } = await temporaryRepository(t);
   const queued = [];
