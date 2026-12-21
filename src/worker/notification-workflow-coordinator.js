@@ -187,6 +187,7 @@ export async function runNotificationPostQueueSelectionStep({
       if (result.status === 'available' && (!posts || posts.length > limit)) {
         throw new TypeError('notification post queue returned an invalid bounded inventory');
       }
+      let pendingNotificationContextRemaining = 30;
       const safePosts = (posts ?? []).map(post => {
         const validId = value => typeof value === 'string' && value.trim() &&
           value.length <= 160 && !/[\u0000-\u001f]/u.test(value);
@@ -220,7 +221,9 @@ export async function runNotificationPostQueueSelectionStep({
         if (!Array.isArray(pending) || pending.length > 100) {
           throw new TypeError('notification post queue contains an invalid saved-comment inventory');
         }
-        const pendingNotifications = pending.map(saved => {
+        const selectedPending = pending.slice(0, pendingNotificationContextRemaining);
+        pendingNotificationContextRemaining -= selectedPending.length;
+        const pendingNotifications = selectedPending.map(saved => {
           if (!saved || !validId(saved.commentId)) {
             throw new TypeError('notification post queue contains an invalid saved comment ID');
           }
@@ -254,7 +257,7 @@ export async function runNotificationPostQueueSelectionStep({
             eventType: savedEventType
           });
         });
-        const pendingNotificationCount = post.pendingNotificationCount ?? pendingNotifications.length;
+        const pendingNotificationCount = post.pendingNotificationCount ?? pending.length;
         if (!Number.isInteger(pendingNotificationCount) ||
             pendingNotificationCount < pendingNotifications.length || pendingNotificationCount > 500) {
           throw new TypeError('notification post queue contains an invalid saved comment count');
