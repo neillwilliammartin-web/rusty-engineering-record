@@ -643,16 +643,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
   if (workUnit?.kind === 'discussion-source') {
-    const separator = workUnit.recordId.indexOf(':');
-    const prefix = separator > 0 ? workUnit.recordId.slice(0, separator) : '';
-    const sourceId = separator > 0 ? workUnit.recordId.slice(separator + 1) : '';
-    if (!prefix || !sourceId || prefix.length > 128) {
-      throw new TypeError('discussion source work-unit identity is invalid');
-    }
     const descriptors = planDiscussionDiscoverySources({
       now: observedAt, workProfile, hasSearch: true
     });
-    const source = descriptors.find(item => item.sourceId === sourceId);
+    // Both heartbeat IDs and source IDs may contain colons (for example an
+    // ISO timestamp plus "posts:new"). Match a known source suffix instead
+    // of splitting at the first colon, which corrupts timestamped IDs.
+    const source = descriptors.find(item => workUnit.recordId.endsWith(':' + item.sourceId));
+    const prefix = source
+      ? workUnit.recordId.slice(0, -(source.sourceId.length + 1))
+      : '';
+    if (!prefix || prefix.length > 128) {
+      throw new TypeError('discussion source work-unit identity is invalid');
+    }
     if (!source || typeof sources.readDiscussionDiscoverySourceWorkUnit !== 'function') {
       throw new TypeError('discussion source work unit does not match a supported planned source');
     }
