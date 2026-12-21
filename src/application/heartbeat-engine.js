@@ -936,6 +936,10 @@ export async function completeHeartbeatAfterResearch(input, ports, heartbeatResu
   const {
     status: ignoredStatus,
     researchPhasePending: ignoredPending,
+    research: ignoredResearch,
+    researchProfileAttempted: ignoredProfileAttempted,
+    researchProfileCompleted: ignoredProfileCompleted,
+    researchProfileStatus: ignoredProfileStatus,
     ...details
   } = heartbeatResult && typeof heartbeatResult === 'object' ? heartbeatResult : {};
   return finalizeHeartbeatAfterResearch(input, ports, pending, details);
@@ -1662,7 +1666,9 @@ export async function runHeartbeat(input, ports) {
     // Continue through the independent research lane before reporting the hold.
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
-    await runResearchCycleOnce(input, ports, now);
+    if (input.deferResearchToCoordinator !== true) {
+      await runHeartbeatResearchPhase(input, ports, now);
+    }
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
     // Reload unconditionally: research may have queued work, and a previously
     // deferred job may have crossed its due time while the cycle was running.
