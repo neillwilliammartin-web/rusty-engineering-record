@@ -244,6 +244,47 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       );
       return rows.map(decode).filter(Boolean);
     },
+    async listDiscussionCandidateWorkUnits({ limit = 2000 } = {}) {
+      const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
+      if (bounded === 0) return [];
+      const rows = await all(
+        `SELECT
+           id,
+           json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.status') AS status,
+           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
+           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
+           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
+           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
+           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
+           json_extract(payload_json, '$.skipUntil') AS skip_until,
+           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
+           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
+           created_at
+         FROM rusty_research_records
+         WHERE kind = 'discussion-candidate'
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+        bounded
+      );
+      return rows.map(row => ({
+        id: row.id,
+        kind: 'discussion-candidate',
+        score: row.score,
+        firstDiscoveredAt: row.first_discovered_at,
+        createdAt: row.created_at,
+        status: row.status,
+        lastDraftReason: row.last_draft_reason,
+        draftQaAttemptCount: row.draft_qa_attempt_count,
+        draftAttemptCount: row.draft_attempt_count,
+        draftPromptVersion: row.draft_prompt_version,
+        terminalSkip: row.terminal_skip === 1,
+        skipUntil: row.skip_until,
+        nextAttemptAt: row.next_attempt_at,
+        lastDraftAttemptAt: row.last_draft_attempt_at
+      }));
+    },
     async getResearchRecord(id) {
       if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
         throw new TypeError('valid research record ID is required');
