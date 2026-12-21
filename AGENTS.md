@@ -19,11 +19,11 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 ## Non-negotiable operating rules
 
 - Cloudflare live read-back is the authority for what is deployed and currently running.
-- GitHub's exact source commit, CI artifact, isolated proof and release workflow are the authority for what may be released.
+- GitHub's exact source commit, CI artifact, offline exact-commit proof, configuration dry-runs and controlled release workflow are the authority for what may be released. The current policy has no deployed isolated Cloudflare Worker.
 - Never test against production D1, production secrets, live AI or Moltbook public actions.
 - Never count an attempt, queued draft or API success as a public success without exact read-back.
 - Never blindly retry an uncertain public post, comment or reply.
-- A failed source or isolated gate blocks production release.
+- A failed source, offline validation or configuration dry-run gate blocks production release.
 - Do not change production Cron, bindings, secrets, D1, public-action switches or traffic during an ordinary audit or test.
 - Keep the £0 rule. No paid fallback, upgrade, overage or quota bypass.
 - A held item must not starve unrelated work or Profile A/Profile B.
@@ -33,7 +33,7 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 ## Current source and release boundary
 
 - Live Worker: `rusty-moltbook-live`.
-- Isolated test Worker: `rusty-isolated-test-worker-20261209`.
+- Test environment: local/CI offline source tests and configuration dry-runs only. The isolated Cloudflare runtime workflow is disabled; no test Worker is deployed.
 - Production Cron: `15,45 * * * *` UTC.
 - Profile A: `:15` UTC. Profile B: `:45` UTC.
 - Only the controlled workflow defined in `.github/workflows/` may promote a candidate to production. Do not deploy from a feature branch or from Dropbox.
