@@ -17,6 +17,7 @@
     "id": "f5d978ef948d4d09a92e8ef26c6a4c34"
   }],
   "vars": {
+    "MOLTBOOK_API_KEY": "ISOLATED_TEST_ONLY_NOT_A_REAL_KEY",
     "MOLTBOOK_AGENT_NAME": "isolated-test-agent",
     "MOLTBOOK_AGENT_ID": "00000000-0000-4000-8000-000000000000",
     "MOLTBOOK_DEFAULT_SUBMOLT": "isolated-test",
