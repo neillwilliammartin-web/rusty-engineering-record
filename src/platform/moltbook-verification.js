@@ -1291,7 +1291,15 @@ const ANCHORED_CUE_PATTERN_CACHE = new WeakMap();
 function anchoredCuePattern(pattern) {
   let anchored = ANCHORED_CUE_PATTERN_CACHE.get(pattern);
   if (!anchored) {
-    anchored = new RegExp('^(?:' + pattern.source + ')
+    anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
+    ANCHORED_CUE_PATTERN_CACHE.set(pattern, anchored);
+  }
+  return anchored;
+}
+
+function findOperationCue(pattern, value) {
+  const tokens = normalizeCueTokens(value);
+  const anchored = anchoredCuePattern(pattern);
   for (let start = 0; start < tokens.length; start += 1) {
     let joined = '';
     for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
