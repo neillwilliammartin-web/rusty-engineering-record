@@ -524,7 +524,7 @@ function fitCompactWritingBrief(value, maxChars, {
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
     ...(typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
       ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
-    rules: compactDiscussionPrompt ? [] : briefStrings(source.rules, 2, 48),
+    rules: compactDiscussionPrompt ? briefStrings(source.rules, 2, 200) : briefStrings(source.rules, 2, 48),
     writingFeedbackRules: compactNotificationPrompt && maxChars > 300
       ? (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, feedbackItems)
         .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : [])
@@ -605,7 +605,7 @@ function fitCompactWritingBrief(value, maxChars, {
         }))
       : compact.recentHistory.slice(0, 2);
   }
-  if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
+  if (JSON.stringify(compact).length > maxChars && !compactDiscussionPrompt) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
   if (JSON.stringify(compact).length > maxChars && !preserveHistory) delete compact.recentHistory;
   if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactDiscussionPrompt && !compactScheduledPostPrompt && !compactNotificationPrompt) delete compact.research;
