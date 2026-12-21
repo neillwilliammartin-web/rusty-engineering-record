@@ -1252,10 +1252,14 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   assert.equal(researchCalls, 0, 'the public-work phase must not run research inline');
   assert.equal(h.heartbeatState.activeRun?.runId, input.runId, 'the lease remains held across the phase boundary');
   assert.ok(input.pendingHeartbeatCompletion);
+  assert.deepEqual(pending.pendingHeartbeatCompletion, input.pendingHeartbeatCompletion);
 
   const phase = await engine.runHeartbeatResearchPhase(input, h.ports, h.clock.now());
   assert.equal(phase.attempted, true);
   assert.equal(researchCalls, 1);
+  // Simulate a new Workflow isolate: only the returned durable completion
+  // contract crosses the boundary, not the original mutable input object.
+  delete input.pendingHeartbeatCompletion;
   const completed = await engine.completeHeartbeatAfterResearch(input, h.ports, pending);
   assert.equal(completed.status, 'idle');
   assert.equal(completed.researchProfileCompleted, 'b');
