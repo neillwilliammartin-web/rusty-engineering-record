@@ -250,11 +250,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45) {
         throw new TypeError('completed candidate work-unit keys must be an array of at most 45 entries');
       }
-      const completedIds = [...new Set(completedWorkUnitKeys
-        .filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:'))
-        .map(key => key.slice('discussion-candidate:'.length))
-        .filter(id => id.length > 0 && id.length <= 160 && !/[\u0000-\u001f]/u.test(id)))];
-      const exclusions = completedIds.length ? ' AND id NOT IN (' + completedIds.map(() => '?').join(', ') + ')' : '';
+      const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
       const nowIso = new Date(nowMs).toISOString();
       const row = await first(
         `SELECT id,
@@ -316,7 +312,12 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
              AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
              AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?)
-           )${exclusions}
+           )
+           AND id NOT IN (
+             SELECT substr(value, length('discussion-candidate:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
+           )
          ORDER BY
            CASE WHEN json_type(payload_json, '$.score') IN ('integer', 'real')
              THEN CAST(json_extract(payload_json, '$.score') AS REAL) ELSE 0 END DESC,
@@ -326,7 +327,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            id COLLATE BINARY ASC
          LIMIT 1`,
         'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
-        nowIso, nowIso, nowIso, ...completedIds
+        nowIso, nowIso, nowIso, completedKeysJson
       );
       if (!row) return null;
       return {
