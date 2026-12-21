@@ -4,6 +4,8 @@ import {
   advanceHeartbeatWorkflowEnvelope,
   createHeartbeatWorkflowEnvelope,
   HEARTBEAT_WORKFLOW_LIMITS,
+  getHeartbeatWorkflowStepName,
+  getHeartbeatWorkflowStepOptions,
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 
@@ -173,5 +175,89 @@ export async function runResearchWorkflowUnitStep({
     workUnit,
     nextWorkUnit: completed ? nextWorkUnit : workUnit,
     result
+  });
+}
+
+
+/**
+ * Run a durable sequence of one-unit Workflow steps. Each step returns only a
+ * compact status/envelope checkpoint; the research summary is not persisted as
+ * Workflow output. An incomplete unit stops the loop so it is carried forward
+ * rather than retried repeatedly in the same heartbeat.
+ */
+export async function runResearchWorkflowLoop({
+  step,
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime,
+  maxSteps = HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat
+} = {}) {
+  let current = validateHeartbeatWorkflowEnvelope(envelope);
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('research Workflow loop requires a durable step.do function');
+  }
+  if (!Number.isInteger(maxSteps) || maxSteps < 1 ||
+      maxSteps > HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) {
+    throw new RangeError('research Workflow loop maxSteps must be between 1 and the heartbeat step ceiling');
+  }
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      executedSteps: 0,
+      outcomes: []
+    });
+  }
+
+  const outcomes = [];
+  let status = current.phase === 'complete' ? 'complete' : 'step-limit';
+  while (current.phase !== 'complete' &&
+      current.stepCount < HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat &&
+      outcomes.length < maxSteps) {
+    const stepName = getHeartbeatWorkflowStepName(current);
+    const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+      const outcome = await runResearchWorkflowUnitStep({
+        envelope: current,
+        env,
+        now,
+        runtimeFactory
+      });
+      return {
+        status: outcome.status,
+        envelope: outcome.envelope,
+        workUnit: outcome.workUnit,
+        nextWorkUnit: outcome.nextWorkUnit ?? null
+      };
+    });
+    if (!persisted || typeof persisted !== 'object' ||
+        typeof persisted.status !== 'string' || !persisted.envelope) {
+      throw new TypeError('durable research Workflow step returned an invalid checkpoint');
+    }
+    current = validateHeartbeatWorkflowEnvelope(persisted.envelope);
+    outcomes.push(Object.freeze({
+      stepName,
+      status: persisted.status,
+      workUnitKind: persisted.workUnit?.kind ?? null,
+      nextWorkUnitKind: persisted.nextWorkUnit?.kind ?? null,
+      stepCount: current.stepCount
+    }));
+
+    if (persisted.status !== 'completed') {
+      status = persisted.status;
+      break;
+    }
+    status = current.phase === 'complete' ? 'complete' : 'in-progress';
+  }
+
+  if (current.phase === 'complete') status = 'complete';
+  else if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) status = 'step-ceiling';
+  else if (outcomes.length >= maxSteps) status = 'step-limit';
+
+  return Object.freeze({
+    status,
+    envelope: current,
+    executedSteps: outcomes.length,
+    outcomes: Object.freeze(outcomes)
   });
 }
