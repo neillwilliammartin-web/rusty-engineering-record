@@ -447,3 +447,42 @@ test('inbox page Workflow replay reuses page, item and cursor step results witho
   assert.equal(calls.runtimeOptions.length, 4);
   assert.equal(step.calls.length, 8, 'the four named steps are replayed from durable results');
 });
+
+
+test('held inbox page keeps the consumed request budget while leaving the durable cursor unchanged', async () => {
+  const step = durableStep();
+  let persisted = 0;
+  let committed = 0;
+  const outcome = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: pageEnvelope({ notificationUsed: 1 }),
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory(_env, options) {
+      const next = snapshot({
+        scopeId: options.budgetScopeId,
+        workProfile: options.workProfile,
+        notificationUsed: options.subrequestBudgetSnapshot.lanes.notifications.used + 1
+      });
+      return {
+        getSubrequestBudgetSnapshot: () => next,
+        ports: {
+          notifications: {
+            async readInboxPageWorkUnit() {
+              return { status: 'failed', reason: 'notification-inbox-read-failed' };
+            },
+            async persistInboxItemWorkUnit() { persisted += 1; return { status: 'persisted' }; },
+            async commitInboxPageWorkUnit() { committed += 1; return { status: 'committed' }; }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'failed');
+  assert.equal(outcome.envelope.stepCount, 1);
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-1');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 2);
+  assert.equal(persisted, 0);
+  assert.equal(committed, 0);
+});
