@@ -320,6 +320,10 @@ function pageRuntimeFactory({ events, calls, commitResult } = {}) {
       getSubrequestBudgetSnapshot: () => currentSnapshot,
       ports: {
         notifications: {
+          async getInboxPageCursorWorkUnit() {
+            calls.cursorReads.push(true);
+            return 'page-1';
+          },
           async readInboxPageWorkUnit(input) {
             calls.reads.push(input);
             currentSnapshot = snapshot({
@@ -360,8 +364,40 @@ function pageRuntimeFactory({ events, calls, commitResult } = {}) {
 }
 
 function pageCalls() {
-  return { runtimeOptions: [], reads: [], persisted: [], commits: [] };
+  return { runtimeOptions: [], cursorReads: [], reads: [], persisted: [], commits: [] };
 }
+
+test('fresh notification Workflow restores its saved inbox cursor before the first page GET', async () => {
+  const step = durableStep();
+  const calls = pageCalls();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'preflight',
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const outcome = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory: pageRuntimeFactory({
+      events: [{ id: 'event-resumed', type: 'mention' }],
+      calls
+    })
+  });
+  assert.equal(outcome.status, 'completed');
+  assert.deepEqual(calls.cursorReads, [true]);
+  assert.deepEqual(calls.reads, [{ cursor: 'page-1', limit: 10 }]);
+  assert.deepEqual(calls.commits, [{
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-1',
+    nextPageCursor: 'page-2',
+    hasMore: true
+  }]);
+});
 
 test('inbox page Workflow persists each public event in its own step and commits cursor last', async () => {
   const step = durableStep();
@@ -548,5 +584,7 @@ test('unclassified inbox events remain durable and prevent the page cursor from 
   assert.deepEqual(calls.persisted, ['unknown-event']);
   assert.equal(calls.commits.length, 1);
   assert.equal(calls.commits[0].pageFullyProcessed, false);
-  assert.ok(outcome.envelope.workUnit.recordId.startsWith('commit:inbox-page:'));
+  assert.equal(outcome.envelope.workUnit, null,
+    'a durably recorded unknown event holds the inbox cursor without blocking unrelated research work');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-1');
 });
