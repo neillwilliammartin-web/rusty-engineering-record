@@ -193,6 +193,7 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       step_count: safeCount(result?.stepBatch?.stepCount) ??
         (Array.isArray(result?.steps) ? result.steps.length : null),
       public_writes: safeCount(result?.stepBatch?.publicWrites ?? result?.publicWrites),
+      preflight_wall_ms: safeCount(result?.stepBatch?.preflightDurationMs),
       runtime_init_wall_ms: safeCount(result?.stepBatch?.runtimeInitDurationMs),
       step_batch_wall_ms: safeCount(result?.stepBatch?.stepBatchDurationMs),
       runtime_and_steps_wall_ms: safeCount(result?.stepBatch?.durationMs),
