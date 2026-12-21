@@ -985,3 +985,7 @@ The next model decision must be supported by a clear comparison of public first-
 ## Deployment follow-up — exact-source gate (2026-12-16T06:58Z)
 
 The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13c139c` completed successfully, including D1/network-guard checks, fresh-isolate restart persistence, and removal of temporary diagnostic access. The controlled production release correctly refused to deploy that candidate because the release branch had advanced to `4d92e0b0f6e76e704e19597484cc3c11fd21241f` after the validation, due to this decision-log update. No model-routing candidate was promoted by that refused release. Re-run exact-source CI and isolated validation against the current release-branch head before production promotion; preserve the all-Gemma live assignments until performance evidence supports a change.
+
+## Hold promotion after 13:15 live heartbeat — 2026-12-21
+
+Do not promote PR #962 while the live heartbeat records 595 ms CPU and one visible-but-unverified public comment. Keep the unverified comment held; do not retry or resubmit. Preserve the live v330 Worker, 100% traffic, Gemma 4 26B assignment, Cloudflare Free configuration and :15/:45 Cron schedule. Promotion requires exact-head gates, verified public readback and credible CPU evidence; no production experiment or synthetic heartbeat is permitted.

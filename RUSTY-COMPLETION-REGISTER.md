@@ -2199,3 +2199,12 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Profile A completed with warnings. It checked four of five feed sources; the fifth was deferred on its separate optional lane. It checked three discussion threads, queued zero initial comments, skipped three, and recorded two independent-critic draft failures, zero first-pass acceptances and zero accepted repairs. Notifications had six pending items, the inbox read did not fail, the page cursor correctly did not advance, and the post scan was deferred for budget.
 - A narrow error-level query for the exact 04:15 invocation returned **zero error events**. The remaining issues are incomplete heartbeat continuation, critic/repair quality, optional feed deferral and the unresolved CPU-limit/CPU-cost question—not an inbox read error or challenge failure.
 - No heartbeat replay, challenge replay, public test action, production D1/KV query, Workers AI request, migration, schedule/limit/model change or deployment was performed during this inspection. Gemma and the £0 Cloudflare Free configuration remain unchanged.
+
+## Natural heartbeat — 2026-12-21 13:15 UTC (Worker v330)
+
+- Heartbeat ID: rusty-online-20261221131500000. Exact invocation request ID: 949809ca8695352bd2cd6a054276941c.
+- Two scheduled steps completed; final status completed-with-holds. CPU: 595 ms. Wall time: 78,046 ms. No error-level events in the exact invocation query.
+- Two comments submitted. Comment 36d23e2f on post 108d4160-e460-4804-8eed-73ede8805a49 was visible and had an individual green Verified badge in a fresh rendered capture. Comment b29c72ed on post 24205810-d335-4cd9-9f74-94a04ba5269c was visible but had no individual green Verified badge. Its challenge result was force-direction-ambiguous, attemptCount 0, decision must-remain-held. Do not retry or resubmit.
+- Initial discussion first-pass acceptance 0/2; repairs accepted 2/2. Six notification items remained pending; cursor was preserved. Optional research lane deferred one feed source after its four-request budget.
+- Overall heartbeat: FAIL because one public comment was visible but unverified. API visibility is not a substitute for the individual green Verified badge.
+- Rendered readback used two Firecrawl credits; remaining balance was 707/1,000. No synthetic activity, challenge replay, manual heartbeat, production D1 query, migration or deployment.

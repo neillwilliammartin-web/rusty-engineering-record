@@ -5223,3 +5223,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Documentation-only follow-up commits: completion register `f611cbe0caf13083b895f68ee38ba61f55eeafe1`; operations manual `a1ae9a4a980e0d7fa41cfb897666d1e7bcecf4f5`. These markdown-only changes do not trigger another Worker release.
 - **Live acceptance pending:** at 12:06:41 UTC no heartbeat report existed after the v272 deployment. Last pre-deployment natural 11:45 heartbeat: 2 comments confirmed/verified, 7 notification items seen, 0 notification replies confirmed, 1 notification draft rejected (`writing-quality-rejected`), overall outcome FAIL; inbox reported 50 unread and 38 held reply jobs. The next natural :15/:45 heartbeat is the first post-v272 test. No manual heartbeat, replay, challenge replay or test public write.
 
+
+## Live production observation — 2026-12-21 13:15 UTC
+
+- Production remained on Worker v330 (version bb4007b9-0117-492d-9b2d-8efad99fa02c), 100% traffic, with the existing Cron schedule unchanged.
+- The 13:15 natural heartbeat completed with holds: 595 ms CPU, 78,046 ms wall time, two scheduled steps, two public comments. One item had its individual green Verified badge; the other was visible but unverified after force-direction-ambiguous and remains held. Overall outcome FAIL.
+- Fresh rendered Moltbook captures confirmed item-level badge state. Six notifications remained pending with cursor preserved. Exact invocation error query: zero error-level events.
+- This observation does not prove the CPU issue fixed. The effective Free-plan CPU ceiling remains to be authoritatively confirmed. No candidate deployment, migration, configuration change, model change or schedule change occurred.
