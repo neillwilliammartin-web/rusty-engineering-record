@@ -26,6 +26,13 @@ test('converts normal, skipped and repeated London local times safely', () => {
   });
 });
 
+test('keeps UK local dates and scheduled slots correct at the calendar-year boundary', () => {
+  assert.equal(time.getLondonDate('2026-12-31T23:30:00.000Z'), '2026-12-31');
+  assert.deepEqual(time.getUtcInstantForLondonSlot('2027-01-01', 9, 0), {
+    ok: true, utcIso: '2027-01-01T09:00:00.000Z'
+  });
+});
+
 test('rejects invalid local dates and times instead of guessing', () => {
   assert.deepEqual(time.getUtcInstantForLondonSlot('2026-02-30', 9, 0), {
     ok: false, reason: 'invalid-local-date'
