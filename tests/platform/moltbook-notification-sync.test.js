@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -3674,6 +3674,67 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
     'all three pending jobs retain their exact state and identity');
 });
 
+
+test('one-comment notification persistence is deterministic and independent of reply drafting', async () => {
+  const repository = makeRepository();
+  const comment = {
+    id: 'comment_123',
+    content: 'A useful public reply',
+    author: { id: 'agent-7', name: 'Ada' },
+    parent_id: 'parent-1',
+    created_at: '2026-12-21T21:00:00.000Z'
+  };
+  const first = await persistNotificationCommentWorkUnit({
+    repository,
+    postId: 'post_123',
+    comment,
+    agentName: 'rustybollocks',
+    parentAuthor: 'rustybollocks',
+    eventType: 'reply'
+  });
+  assert.equal(first.notificationId, 'moltbook-notification:comment_123');
+  assert.equal(first.category, 'reply-to-rusty-comment');
+  assert.equal(first.notification.postId, 'post_123');
+  assert.equal(first.notification.parentCommentId, 'parent-1');
+  assert.equal(first.notification.content, 'A useful public reply');
+  const second = await persistNotificationCommentWorkUnit({
+    repository,
+    postId: 'post_123',
+    comment,
+    agentName: 'rustybollocks',
+    parentAuthor: 'rustybollocks',
+    eventType: 'reply'
+  });
+  assert.deepEqual(second.notification, first.notification);
+  assert.equal(repository.notifications.size, 1, 'replaying the same comment cannot create another notification');
+});
+
+test('synchronizer exposes one-comment persistence without invoking the reply writer', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => { draftCalls += 1; return { accepted: false }; },
+    clock: { now: () => '2026-12-21T22:00:00.000Z' }
+  });
+  const result = await sync.persistCommentWorkUnit({
+    postId: 'post_123',
+    comment: {
+      id: 'comment_456',
+      content: 'Another public comment',
+      author: { name: 'Bea' },
+      created_at: '2026-12-21T21:30:00.000Z'
+    }
+  });
+  assert.equal(result.notificationId, 'moltbook-notification:comment_456');
+  assert.equal(result.category, 'reply-to-rusty-post');
+  assert.equal(draftCalls, 0);
+});
 
 test('synchronizer exposes its bounded one-post reader for independent Workflow steps', async () => {
   const repository = makeRepository();
