@@ -17,6 +17,17 @@ const REQUIRED_BUDGET_LANES = Object.freeze([
   'readback-recovery'
 ]);
 
+const REQUIRED_LANE_LIMITS = Object.freeze({
+  'core-reads': 5,
+  notifications: 10,
+  'research-optional': Object.freeze({ a: 4, b: 1, all: 4 }),
+  'research-discovery': Object.freeze({ a: 4, b: 7, all: 4 }),
+  'research-thread-reads': 3,
+  'public-actions': 8,
+  'authoritative-readback': 7,
+  'readback-recovery': 8
+});
+
 function requireText(value, name) {
   if (typeof value !== 'string' || !value.trim()) {
     throw new TypeError(name + ' must be a non-empty string');
@@ -52,20 +63,35 @@ function validateBudgetSnapshot(snapshot, { heartbeatId, workProfile, previous =
       REQUIRED_BUDGET_LANES.some(name => !Object.hasOwn(snapshot.lanes, name))) {
     throw new TypeError('research Workflow budget snapshot is missing a protected request lane');
   }
+  let totalLimit = 0;
+  let totalUsed = 0;
+  const lanes = {};
   for (const name of REQUIRED_BUDGET_LANES) {
+    const configuredLimit = REQUIRED_LANE_LIMITS[name];
+    const expectedLimit = typeof configuredLimit === 'number' ? configuredLimit : configuredLimit[workProfile];
     const lane = snapshot.lanes[name];
-    if (!lane || lane.name !== name ||
-        !Number.isSafeInteger(lane.limit) || lane.limit < 1 ||
-        !Number.isSafeInteger(lane.used) || lane.used < 0 || lane.used > lane.limit ||
-        !Number.isSafeInteger(lane.remaining) || lane.remaining !== lane.limit - lane.used) {
-      throw new TypeError('research Workflow budget lane is malformed: ' + name);
+    if (!lane || lane.name !== name || lane.limit !== expectedLimit ||
+        !Number.isSafeInteger(lane.used) || lane.used < 0 || lane.used > expectedLimit ||
+        !Number.isSafeInteger(lane.remaining) || lane.remaining !== expectedLimit - lane.used) {
+      throw new TypeError('research Workflow budget lane is malformed or incompatible: ' + name);
     }
     const previousLane = previous?.lanes?.[name];
     if (previousLane && (lane.limit !== previousLane.limit || lane.used < previousLane.used)) {
       throw new TypeError('research Workflow budget lane reset or changed limit: ' + name);
     }
+    totalLimit += lane.limit;
+    totalUsed += lane.used;
+    lanes[name] = Object.freeze({ name, limit: lane.limit, used: lane.used, remaining: lane.remaining });
   }
-  return snapshot;
+  if (totalLimit !== 49 || totalUsed > totalLimit) {
+    throw new TypeError('research Workflow budget must retain the 49-request protected plan and one request of headroom');
+  }
+  return Object.freeze({
+    version: SNAPSHOT_VERSION,
+    scopeId: heartbeatId,
+    workProfile,
+    lanes: Object.freeze(lanes)
+  });
 }
 
 export function createResearchWorkflowState({
