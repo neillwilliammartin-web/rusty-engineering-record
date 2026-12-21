@@ -83,7 +83,7 @@ export function selectNextResearchWorkUnit({
   if (discoveryDue === true) {
     for (const source of discoverySources) {
       if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
-          source.sourceId.length > 80 || /[\\u0000-\\u001f]/u.test(source.sourceId)) continue;
+          source.sourceId.length > 80 || /[\u0000-\u001f]/u.test(source.sourceId)) continue;
       const unit = { kind: 'discussion-source', recordId: heartbeatId + ':' + source.sourceId };
       if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
     }
