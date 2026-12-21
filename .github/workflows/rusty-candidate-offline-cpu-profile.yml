@@ -22,7 +22,13 @@ on:
       - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/runtime-factory.test.js'
       - 'src/application/heartbeat-reporting.js'
+      - 'src/worker/scheduled-handler.js'
+      - 'src/worker/posthog-telemetry.js'
+      - 'scripts/rusty-observability-social-pulse-watchdog.mjs'
       - 'tests/unit/heartbeat-reporting.test.js'
+      - 'tests/worker/posthog-telemetry.test.js'
+      - 'tests/rusty-observability-social-pulse-watchdog.test.mjs'
+      - 'tests/rusty-cron-watchdog.test.mjs'
       - 'migrations/**'
       - '.github/workflows/rusty-candidate-offline-cpu-profile.yml'
 
@@ -60,8 +66,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
-          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js
-          node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
+          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
+          node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs
       - name: Profile writing, notification and Challenge Check units (offline only)
         if: github.event_name == 'pull_request'
         run: |
