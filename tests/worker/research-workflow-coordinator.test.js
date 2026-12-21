@@ -90,6 +90,45 @@ function fakeRuntime({
   };
 }
 
+test('coordinator requests one due conversation using completed Workflow IDs', async () => {
+  const conversation = {
+    id: 'conversation:one', kind: 'joined-conversation',
+    status: 'active', nextCheckAt: '2026-12-21T20:30:00.000Z',
+    followUpCount: 1
+  };
+  const calls = [];
+  const repository = {
+    async getNextJoinedConversationWorkUnit(input) {
+      calls.push(input);
+      return input.completedWorkUnitKeys.includes('conversation:' + conversation.id)
+        ? null : conversation;
+    },
+    async listDueJoinedConversations() {
+      throw new Error('coordinator must not load a conversation inventory');
+    },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => ({
+      workUnit: { ...input.workUnit, completed: true },
+      subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+    })
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ completedWorkUnitKeys: ['conversation:already-done'] }),
+    env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.deepEqual(calls, [{
+    now, maxFollowUps: 3,
+    completedWorkUnitKeys: ['conversation:already-done']
+  }]);
+  assert.deepEqual(outcome.envelope.completedWorkUnitKeys, [
+    'conversation:already-done', 'conversation:conversation:one'
+  ]);
+});
+
 test('selects and completes one due conversation as a durable bounded unit', async () => {
   const conversation = {
     id: 'conversation:one',
