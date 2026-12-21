@@ -2018,7 +2018,7 @@ export function createMoltbookNotificationSynchronizer({
         if (usedSavedNotificationFallback) {
           const retryState = {
             cursor: commentPageState?.cursor ?? null,
-            processedCommentIds: [...new Set([...processedCommentIds, ...selectedComments.keys()])].slice(-500),
+            processedCommentIds: [...new Set([...processedCommentIds, ...commentsToProcess.map(item => item.id)])].slice(-500),
             retry: true
           };
           try {
