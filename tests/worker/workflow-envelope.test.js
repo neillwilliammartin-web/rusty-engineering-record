@@ -225,9 +225,17 @@ test('enforces no more than one public write per step and three per heartbeat', 
       used: { 'public-actions': 2 }
     })
   }), /at most one public write/u);
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(wroteOnce, {
+    publicWrites: 2,
+    lastPublicWriteAt: '2026-12-21T20:16:20.999Z',
+    subrequestBudgetSnapshot: budgetSnapshot({
+      scopeId: first.scopeId,
+      used: { 'public-actions': 2 }
+    })
+  }), /at least 21 seconds/u);
   const two = advanceHeartbeatWorkflowEnvelope(wroteOnce, {
     publicWrites: 2,
-    lastPublicWriteAt: '2026-12-21T20:17:00.000Z',
+    lastPublicWriteAt: '2026-12-21T20:16:21.000Z',
     subrequestBudgetSnapshot: budgetSnapshot({
       scopeId: first.scopeId,
       used: { 'public-actions': 2 }
@@ -235,7 +243,7 @@ test('enforces no more than one public write per step and three per heartbeat', 
   });
   const three = advanceHeartbeatWorkflowEnvelope(two, {
     publicWrites: 3,
-    lastPublicWriteAt: '2026-12-21T20:18:00.000Z',
+    lastPublicWriteAt: '2026-12-21T20:16:42.000Z',
     subrequestBudgetSnapshot: budgetSnapshot({
       scopeId: first.scopeId,
       used: { 'public-actions': 3 }
