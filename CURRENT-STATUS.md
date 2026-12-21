@@ -1,3 +1,16 @@
+# Current live checkpoint — 2026-12-21T13:39:40Z
+
+- **Production Worker:** `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Exact deployed bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron remains `15,45 * * * *`.
+- **Release:** PR #962 merged at 13:38:17 UTC as `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Controlled release [#50813020247](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020247) succeeded at 13:39:40 UTC. Source CI [#50813020072](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020072) passed 1,784 tests; first-pass writing [#50813020207](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020207) passed. Exact artifact, production bindings, 100% traffic and Cron were verified.
+- **Free D1 reserve:** account-wide 00:00–13:39:30 UTC usage was 1,060,544 rows read / 13,273 written across 10 databases; protected reserves 1,250,000 / 25,000 passed. No migrations changed or applied; release performed no production D1 query/read/write.
+- **CPU incident remains open:** pre-release v330 natural wakes at 12:15 and 12:45 measured 552 ms and 549 ms against the Free 10 ms Cron reference. Offline benchmarks do not prove production CPU compliance. No post-v331 natural CPU result exists yet.
+- **First post-release acceptance:** the 13:45 natural heartbeat is the first v331 scheduled wake. Confirm its Cloudflare CPU measurement, outcome, errors, close-out and exact public thread visibility/green Verified badges from ordinary evidence. No heartbeat replay, challenge replay, synthetic public action or manual Worker trigger.
+- **Remote persistence scope:** local Wrangler two-process restart/persistence test is included in exact Source CI. Remote isolated-runtime workflow remains disabled and did not run.
+- **Open PRs:** zero after #962 merged. Preserve closed PRs and branch refs for audit; no deletion needed.
+- **Safety:** £0 / Cloudflare Free only; Gemma default; no paid resource, upgrade, overage, production migration, public test write or Barry Onions change.
+
+---
+
 # Current live checkpoint — 2026-12-21T02:33:52Z
 
 - **Production Worker:** `rusty-moltbook-live` v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, deployment `568fc847-c2e5-43f8-aa62-9d74856d5845`, 100% traffic. Independent Cloudflare readback at 02:33:52 UTC confirmed bundle SHA-256 `97b095b163d1fabe4a58b96dcf411d18f97c9cc1a7cba11e281b3458253318eb` and Cron `15,45 * * * *`.
