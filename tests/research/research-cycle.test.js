@@ -3075,7 +3075,10 @@ test('a reserved source read is not repeated if durable result persistence fails
   };
   const budgetSnapshot = {
     version: 1, scopeId: heartbeatId, workProfile: 'a',
-    lanes: { 'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 } }
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+    }
   };
   let reads = 0;
   const input = {
@@ -3101,6 +3104,7 @@ test('a reserved source read is not repeated if durable result persistence fails
   assert.equal(reads, 1);
   assert.equal(resumed.discussionSourceDiagnostics[0].errorCode, 'source-read-outcome-uncertain');
   assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
 });
 
 test('completed discovery finalization marker makes Workflow replay idempotent and retries checkpoint cleanup', async () => {
