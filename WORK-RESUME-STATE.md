@@ -1,16 +1,3 @@
-## Current resume point — 21 December 2026, 00:46 UTC
-
-Read [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) first. This is the sole current operator handover; older entries below are historical.
-
-- Production: Worker v327, PR #943, 100% traffic. No open PRs; five open engineering issues (#903, #677, #679, #481, #901).
-- 00:00 CPU watchdog raised repeated pre-v327 overrun alert; four source invocations succeeded. No post-v327 CPU improvement measured. Next watchdog 01:00 UTC.
-- Public observer's latest data is PARTIAL, not a complete pass: 6 exact-thread verified, 29 profile-only, 10 mismatches, 36 pending, 1 not verified.
-- Branch roles are separate: `main` for current documentation/coordination; `rusty-production-release-20261211` for deployed v327 source. Diverged; no casual sync.
-- Branch audit saw 1,005 branch names; no deletion. Audit each unique commit, PR association, protection and rollback value before pruning.
-- No deployed Cloudflare test Worker. Use offline CI and configuration dry-runs only. No heartbeat replay, production test writes, AI/D1/KV consumption for diagnostics, or public resend.
-
----
-
 ## Current resume point — 21 December 2026, 00:50 UTC
 
 Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This is the single current handover.
@@ -18,7 +5,7 @@ Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-004
 - Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
 - Source PR #943 / commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
 - No open PRs; five open engineering issues: #903, #677, #679, #481 and #901.
-- Branch housekeeping: at least 1,000 retained branches appeared in the first ten search pages; no branches were deleted. `main` is the documentation branch; `rusty-production-release-20261211` is the deployed v327 source branch. They are diverged and must not be casually synced. A full per-branch retention audit remains outstanding; see `BRANCH-AND-PR-STATUS.md`.
+- Branch housekeeping: 1,005 branch names were returned across all 12 search pages; no branches were deleted. `main` is the documentation branch; `rusty-production-release-20261211` is the deployed v327 source branch. They are diverged and must not be casually synced. A full per-branch retention audit remains outstanding; see `BRANCH-AND-PR-STATUS.md`.
 - The 00:45 post-v327 natural heartbeat slot has passed; completion and CPU remain awaiting independent confirmation by the 01:00 watchdog. No post-v327 CPU improvement is yet proven. Do not replay or manually trigger it.
 - Keep all £0, Gemma, live-resource, public-readback, duplicate-prevention and no-replay safeguards in force. No isolated Cloudflare test Worker is deployed.
 
