@@ -143,7 +143,7 @@ test('queries one exact Worker heartbeat and preserves every batch in its summar
   assert.equal(RUSTY_WORKER_SCRIPT_NAME, 'rusty-moltbook-live');
   assert.equal(request.body.limit, MAX_QUERY_EVENTS);
   assert.equal(request.body.dry, true);
-  assert.equal(result.ok, true, 'a successful partial query should still save its checkpoint');
+  assert.equal(result.ok, true, 'a successful exact heartbeat query should save its checkpoint');
   assert.equal(result.status, 'checked');
   assert.equal(result.heartbeatSummary.heartbeatId, HEARTBEAT_ID);
   assert.equal(result.heartbeatSummary.stepSummaries.length, 2);
