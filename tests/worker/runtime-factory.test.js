@@ -1234,6 +1234,60 @@ test('notification reply writing uses the shared current research and Rusty crea
 });
 
 
+test('notification drafting falls back to the exact source when optional creative context fails before inference', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return {
+        response: 'That kettle still needs a human off switch; clever software cannot unplug itself.',
+        usage: { neurons: 23 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    buildSharedWritingMaterialsOverride: async () => {
+      const error = new Error('optional creative material unavailable');
+      error.stage = 'creative-context';
+      error.providerInvoked = false;
+      throw error;
+    },
+    fetchImpl: async url => {
+      const target = new URL(url);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'fallback-post', comment_id: 'fallback-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/fallback-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'fallback-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
+  assert.equal(result.draftFailures, 0, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1, JSON.stringify(result));
+  const prompt = aiCalls[0].input.messages.map(message => message.content).join('\\n');
+  assert.match(prompt, /The kettle is now run by an autonomous AI agent/u);
+  assert.match(prompt, /Optional creative context is unavailable/u);
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.payload.creativeContext.fallbackUsed, true);
+  assert.equal(job.payload.creativeContext.fallbackReason, 'creative-context-unavailable');
+});
+
 test('notification reply prompts use comment lessons and exclude post-only feedback', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
