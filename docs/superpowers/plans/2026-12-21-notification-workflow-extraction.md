@@ -177,3 +177,12 @@
 - The page workflow now restores the saved inbox cursor, persists one public inbox event per step, holds unclassified events without starving research, and commits the page cursor only after safe item completion.
 - Exact-head gates: Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50915366152, 50915365979, 50915365913, 50915365900, 50915366028). Production/isolated Wrangler builds and artifact checks were dry-runs only.
 - **Still outstanding:** a post-selection coordinator to feed eligible post IDs into the comment units; reply draft/queue/acknowledgement; public write and rendered readback orchestration; real Cloudflare WorkflowEntrypoint export/configuration and isolated runtime proof. Offline CPU profiling does not prove live CPU compliance.
+
+
+## Resource-free Workflow entrypoint bundle — 2026-12-21T22:40Z
+
+- **Exact tested SHA:** `d69973d3a748d41deb91241597c77df741034a38`, PR #963 open/draft.
+- The alternate `research-workflow-worker.js` imports Cloudflare `WorkflowEntrypoint`, exports `RustyResearchWorkflow`, and delegates to `runResearchWorkflowInstance()`. The no-resource offline Wrangler config bundles this module successfully.
+- Exact-head gates: Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50916737201, 50916737270, 50916737166, 50916737165, 50916738002). The offline CPU profile also dry-ran the Workflow bundle.
+- The offline config declares no Workflow binding/resource, D1, KV, AI, routes, Cron or public hostname. This proves bundling only, not an active Workflow resource or runtime execution. No deployment occurred.
+- **Remaining:** post selection into comment units; reply draft/queue/acknowledgement; public-write/rendered-readback; full notification/comment two-process restart proof; isolated Workflow resource decision; live CPU attribution. Production Worker v331 and natural Cron remain untouched.
