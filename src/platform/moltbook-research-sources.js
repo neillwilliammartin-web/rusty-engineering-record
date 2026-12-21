@@ -73,6 +73,63 @@ const DISCUSSION_COMMUNITY_ROTATION = Object.freeze([
   'tooling', 'ai', 'openclaw-explorers', 'security', 'infrastructure'
 ]);
 
+/**
+ * Return the deterministic source order for one discussion-discovery cycle.
+ * The Workflow can persist one descriptor as its active work unit and read
+ * that source independently, without changing the established A/B rotation.
+ */
+export function planDiscussionDiscoverySources({
+  now = Date.now(), workProfile = 'all', hasSearch = true
+} = {}) {
+  if (!['a', 'b', 'all'].includes(workProfile)) {
+    throw new TypeError('workProfile must be a, b or all');
+  }
+  if (typeof hasSearch !== 'boolean') throw new TypeError('hasSearch must be boolean');
+  const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
+  if (!Number.isFinite(searchTimeMs)) throw new TypeError('discussion discovery plan requires a valid timestamp');
+  const profileB = workProfile === 'b';
+  const discoveryCycle = Math.floor(searchTimeMs / (30 * 60_000));
+  const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
+  const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
+    ((Math.floor(supplementarySearchCycle / 2) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) +
+      AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
+  ];
+  const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
+    ((supplementarySearchCycle % BROAD_DISCUSSION_SEARCH_TERMS.length) +
+      BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
+  ];
+  const useCommunitySource = discoveryCycle % 2 === 1;
+  const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0
+    ? broadSearchOne : agentImprovementSearch;
+  const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
+    DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
+  const descriptors = [
+    { sourceId: 'posts:new', type: 'posts', sort: 'new' },
+    { sourceId: 'posts:hot', type: 'posts', sort: 'hot' },
+    { sourceId: 'posts:rising', type: 'posts', sort: 'rising' }
+  ];
+  if (profileB) {
+    if (hasSearch) {
+      descriptors.push(
+        { sourceId: 'search:broad', type: 'search', query: broadSearchOne },
+        { sourceId: 'search:agent-improvement', type: 'search', query: agentImprovementSearch }
+      );
+    }
+    descriptors.push(
+      { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[communityStart],
+        type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[communityStart] },
+      { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length],
+        type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length] }
+    );
+  } else if (useCommunitySource) {
+    const submolt = DISCUSSION_COMMUNITY_ROTATION[communityStart];
+    descriptors.push({ sourceId: 'submolt:' + submolt, type: 'submolt', submolt });
+  } else if (hasSearch) {
+    descriptors.push({ sourceId: 'search:rotating', type: 'search', query: searchTerm });
+  }
+  return Object.freeze(descriptors.map(item => Object.freeze(item)));
+}
+
 function submoltNameFrom(post) {
   const value = post?.submolt_name ??
     (typeof post?.submolt === 'string' ? post.submolt : post?.submolt?.name ?? post?.submolt?.slug) ??
