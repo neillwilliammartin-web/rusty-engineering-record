@@ -244,6 +244,16 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       );
       return rows.map(decode).filter(Boolean);
     },
+    async getResearchRecord(id) {
+      if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\\u0000-\\u001f]/u.test(id)) {
+        throw new TypeError('valid research record ID is required');
+      }
+      const row = await first(
+        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
+        id
+      );
+      return decode(row);
+    },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       const updatedAt = clock();
