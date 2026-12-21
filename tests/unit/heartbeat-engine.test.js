@@ -1168,6 +1168,44 @@ test('heartbeat research can run as an explicit, idempotent phase', async () => 
   assert.equal(calls.length, 1, 'a persisted attempted phase must not invoke research twice');
 });
 
+test('explicit heartbeat research phase forwards one durable discussion work unit', async () => {
+  const now = '2026-12-21T20:45:00.000Z';
+  const workUnit = {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:resume-this-thread'
+  };
+  const input = {
+    runId: 'explicit-research-unit-phase',
+    scheduledSlot: now,
+    researchCycleAllowed: true,
+    researchWorkUnit: workUnit,
+    heartbeatState: { activeRun: { runId: 'explicit-research-unit-phase' } },
+    researchProfilesCompleted: [],
+    researchProfilesAttempted: []
+  };
+  const calls = [];
+  const ports = {
+    research: {
+      async runCycle(options) {
+        calls.push(options);
+        return {
+          workUnit: { ...workUnit, completed: true },
+          discussionsFound: 1,
+          initialThreadsChecked: 1,
+          warnings: []
+        };
+      }
+    }
+  };
+
+  const result = await engine.runHeartbeatResearchPhase(input, ports, now);
+  assert.equal(result.attempted, true);
+  assert.equal(result.profile, 'b');
+  assert.strictEqual(calls[0].workUnit, workUnit);
+  assert.equal(calls[0].workProfile, 'b');
+  assert.equal(result.summary.workUnit.completed, true);
+});
+
 test('explicit heartbeat research phase isolates non-D1 failures and records a failed phase result', async () => {
   const now = '2026-12-07T09:15:00.000Z';
   const input = {
