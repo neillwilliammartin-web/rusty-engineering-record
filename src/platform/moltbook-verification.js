@@ -325,7 +325,7 @@ function boundedMemo(cache, key, compute, maximumEntries) {
 }
 
 function normalizeEvidence(value) {
-  if (typeof value !== 'string') return '';
+  if (typeof value !== 'string') return value;
   if (value.length > 512) return normalizeEvidenceUncached(value);
   return boundedMemo(
     NORMALIZED_EVIDENCE_CACHE,
