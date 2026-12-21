@@ -48,8 +48,14 @@ test('content-free event exposes exact heartbeat, research, notification and bud
         stepCount: 2,
         publicWrites: 2,
         finished: true,
+        runtimeInitDurationMs: 7,
+        stepBatchDurationMs: 30,
+        stepDurationMsTotal: 25,
+        stepDurationMsMax: 15,
+        durationMs: 37,
         stepSummaries: [{
           status: 'completed-with-holds',
+          durationMs: 15,
           publicWrites: 2,
           ordinaryCommentsSent: 1,
           researchProfile: 'b',
@@ -116,6 +122,13 @@ test('content-free event exposes exact heartbeat, research, notification and bud
   assert.equal(event.properties.heartbeat_id, 'rusty-online-20261221-024500');
   assert.equal(event.properties.scheduled_time, '2026-12-21T02:45:00.000Z');
   assert.equal(event.properties.batch_finished, true);
+  assert.equal(event.properties.runtime_init_wall_ms, 7);
+  assert.equal(event.properties.step_batch_wall_ms, 30);
+  assert.equal(event.properties.total_handler_wall_ms, 37);
+  assert.equal(event.properties.step_wall_ms_total, 25);
+  assert.equal(event.properties.step_wall_ms_max, 15);
+  assert.equal(event.properties.profile_b_wall_ms, 15);
+  assert.equal(event.properties.profile_a_wall_ms, null);
   assert.equal(event.properties.profile_b_attempted, true);
   assert.equal(event.properties.profile_b_status, 'completed-with-warnings');
   assert.equal(event.properties.profile_a_attempted, false);
