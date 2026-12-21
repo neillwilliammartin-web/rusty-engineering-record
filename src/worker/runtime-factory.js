@@ -1287,8 +1287,8 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // inference and settle from usage.neurons; missing usage is charged at the
   // full reservation. Without AI, replies remain safely held.
   // Keep inbox and post-comment pagination on their own ten-request lane.
-  // /home uses the separately protected core-read lane and is read first;
-  // it cannot consume notification or research capacity.
+  // The release decision deliberately omits supplementary /home reads while
+  // the primary inbox is being drained; notifications remain the source of truth.
   const notificationSyncReadClient = Object.freeze({
     getNotifications: input => notificationReadClient.getNotifications(input),
     getPostComments: (postId, options) => notificationReadClient.getPostComments(postId, options),
@@ -1298,14 +1298,13 @@ function actionableWritingLessonReasons(reasons, contentType) {
   });
   runtime.ports.notifications = notificationsOverride ?? createMoltbookNotificationSynchronizer({
     readClient: notificationSyncReadClient,
-    homeReadClient: readClient,
     repository: runtime.repository,
     agentName,
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Ten calls cover one inbox page and nine post-comment pages. The
-    // /home activity summary is read first through the separate core-read lane.
+    // Ten calls cover one inbox page and nine post-comment pages. Do not
+    // add a supplementary /home read until the primary inbox is drained.
     maxPosts: 9,
     maxCommentsPerPost: 50,
     // Process one selected comment per post work unit. The synchronizer
