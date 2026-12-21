@@ -2140,15 +2140,17 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   const fetchImpl = async input => {
     const url = new URL(String(input));
     calls.push(url.pathname);
-    const payload = url.pathname === '/api/v1/notifications'
-      ? { success: true, notifications: Array.from({ length: 9 }, (_, index) => ({
-          id: 'notification-budget-' + index,
-          post_id: 'post-budget-' + index,
-          comment_id: 'comment-budget-' + index
-        })), has_more: false }
-      : url.pathname.endsWith('/comments')
-        ? { success: true, comments: [] }
-        : null;
+    const payload = url.pathname === '/api/v1/home'
+      ? { success: true, posts_from_accounts_you_follow: { posts: [] } }
+      : url.pathname === '/api/v1/notifications'
+        ? { success: true, notifications: Array.from({ length: 9 }, (_, index) => ({
+            id: 'notification-budget-' + index,
+            post_id: 'post-budget-' + index,
+            comment_id: 'comment-budget-' + index
+          })), has_more: false }
+        : url.pathname.endsWith('/comments')
+          ? { success: true, comments: [] }
+          : null;
     if (!payload) throw new Error('Unexpected notification request: ' + url.pathname);
     return new Response(JSON.stringify(payload), {
       status: 200, headers: { 'content-type': 'application/json' }
@@ -2162,14 +2164,19 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   const first = await runtime.ports.notifications.sync({ now: '2026-12-18T14:45:00.000Z' });
   assert.equal(first.notificationPagesRead, 1);
   assert.equal(first.postsChecked, 9);
-  assert.equal(calls.length, 10, 'one inbox page and nine comment pages consume the protected lane');
+  const notificationCalls = () => calls.filter(path =>
+    path === '/api/v1/notifications' || path.endsWith('/comments'));
+  const homeCalls = () => calls.filter(path => path === '/api/v1/home');
+  assert.equal(notificationCalls().length, 10, 'one inbox page and nine comment pages consume the protected notification lane');
+  assert.equal(homeCalls().length, 1, '/home uses the separate protected core-read lane');
 
   const second = await runtime.ports.notifications.sync({ now: '2026-12-18T14:48:00.000Z' });
   assert.equal(second.notificationInboxReadFailed, false);
   assert.equal(second.notificationInboxReadDeferredForBudget, true);
   assert.equal(second.postsChecked, 0);
   assert.equal(second.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
-  assert.equal(calls.length, 10, 'the next heartbeat step must defer before another fetch is attempted');
+  assert.equal(notificationCalls().length, 10, 'the next heartbeat step must defer before another notification-lane fetch is attempted');
+  assert.equal(homeCalls().length, 2, 'the second /home check spends only the independent core-read lane');
 });
 
 test('runtime outcome telemetry records the single corrective comment repair', async () => {
