@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p profile/discovery
-          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js tests/unit/heartbeat-engine.test.js tests/worker/runtime-factory.test.js
+          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/research-cycle.test.js tests/research/autonomy.test.js tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js tests/unit/heartbeat-engine.test.js tests/worker/runtime-factory.test.js
       - name: Write plain-English CPU profile summary
         run: node scripts/summarize-cpu-profiles.mjs profile profile/CPU-PROFILE-SUMMARY.md
       - name: Determine matched benchmark scopes
