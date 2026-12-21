@@ -1,4 +1,5 @@
 // Local-only proof entrypoint. Production Worker configuration never references this file.
+// This fixture performs D1 marker writes and a durable sleep only: no public action, AI call or outbound fetch.
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import isolatedWorker from './isolated-test-entry.js';
 
