@@ -12,7 +12,7 @@ function validateWorkflowPayload(payload) {
   }
   const { heartbeatId, scheduledAt, workProfile } = payload;
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
-      heartbeatId.length > 120 || /[\\u0000-\\u001f]/u.test(heartbeatId)) {
+      heartbeatId.length > 120 || /[\u0000-\u001f]/u.test(heartbeatId)) {
     throw new TypeError('research Workflow heartbeatId is invalid');
   }
   const timestamp = Date.parse(scheduledAt ?? '');
