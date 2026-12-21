@@ -3160,3 +3160,27 @@ test('completed discovery finalization marker makes Workflow replay idempotent a
   assert.equal(cleanupCalls, 2);
   assert.equal(sourceReads, 0);
 });
+
+test('an exhausted discovery lane defers a source before primary or fallback transport', async t => {
+  const { repository } = await temporaryRepository(t, 'discovery-budget-held.json');
+  let reads = 0;
+  const heartbeatId = 'rusty-online-20261221201500000';
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:15:00.000Z',
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 4, remaining: 0 }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('no transport is allowed after the lane is exhausted');
+      }
+    },
+    repository,
+    workProfile: 'a',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' }
+  });
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.discussionSourceDiagnostics[0].status, 'deferred');
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
+});
