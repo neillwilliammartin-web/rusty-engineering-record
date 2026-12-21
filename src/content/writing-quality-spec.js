@@ -239,7 +239,8 @@ function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null) {
     required: false, passed: true, matchedTokens: Object.freeze([]), questionTokenCount: 0,
     requiredMatches: 0, failure: null
   });
-  const draftTokens = new Set(Array.isArray(draftConcreteTokenValues)\n    ? draftConcreteTokenValues : concreteTokens(text));
+  const draftTokens = new Set(Array.isArray(draftConcreteTokenValues)
+    ? draftConcreteTokenValues : concreteTokens(text));
   const questionTokens = concreteTokens(question);
   const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\?$/iu);
   if (optionsMatch) {
