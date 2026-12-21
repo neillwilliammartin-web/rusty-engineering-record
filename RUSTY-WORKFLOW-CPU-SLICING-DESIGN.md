@@ -173,3 +173,14 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - **CPU evidence:** 29 offline Node profiles. Matched writing-scoring median improved from 0.0756 to 0.0266 ms/call; London-time conversion median improved from 18.262 to 7.234 ms per 1,825 conversions, with exact output equality. These are isolated Node results only, not Cloudflare CPU evidence.
 - **Remaining:** per-notification item persistence is not yet its own durable unit; the compatibility `sync()` still owns the live sequence. The extracted inbox/post/comment/cursor units are not yet orchestrated as Workflow steps. The same request-budget snapshot still needs to be carried and restored across every notification Workflow runtime recreation. No production integration.
 - **Safety:** production v331, natural :15/:45 schedule, D1/KV, secrets, Gemma 4 26B and Moltbook activity remain untouched. No production Workflow resource/binding, migration, live API call, public write, challenge replay, manual heartbeat or deployment. £0 / Cloudflare Free unchanged.
+
+
+## 2026-12-21 — guarded notification cursor-commit work units
+
+- **Exact tested source SHA:** `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`, PR #963 remains open/draft.
+- **Inbox cursor commit:** `commitNotificationInboxPageWorkUnit()` is a separately callable guard. It refuses incomplete pages and missing/repeated next cursors, uses the atomic D1 paired page/post cursor method where available, and explicitly reports partial state for the legacy fallback.
+- **Post-comment cursor commit:** `commitNotificationPostCommentPageWorkUnit()` validates the expected cursor and durable selected-comment checkpoint before writing the next comment-page cursor. Pending selected comments, stale state and unconfirmed writes prevent advancement.
+- **Exact-SHA validation:** Source CI passed 1,889/1,889; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50910814561, 50910814488, 50910815592, 50910814707, 50910815031). All build checks were dry-run only.
+- **Remaining integration:** the compatibility `sync()` path remains authoritative; the standalone inbox/post/comment/cursor operations are not yet separate Workflow coordinator steps. Durable inbox-event item persistence and reply draft/queue/acknowledgement still need extraction, with the same request-budget snapshot carried across every fresh runtime. No production Workflow activation is authorised.
+- **CPU boundary:** offline profiling is diagnostic and does not prove live Cloudflare CPU compliance.
+- **Safety:** production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding, migration, live API call/write, challenge replay or deployment. £0 / Cloudflare Free unchanged.
