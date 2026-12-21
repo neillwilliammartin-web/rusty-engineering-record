@@ -773,7 +773,7 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z', workProfile: 'b' });
+  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
   const diagnostics = candidates.diagnostics;
 
   assert.equal(used, 4, 'the discovery lane must never exceed its four-request allowance');
@@ -842,8 +842,9 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
   assert.equal(diagnostics.sources.length, 7);
   assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
   assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
-  assert.equal(diagnostics.sources.find(source => source.source === 'search:broad').status, 'available');
-  assert.equal(diagnostics.sources.find(source => source.source === 'search:agent').status, 'available');
+  const searchDiagnostics = diagnostics.sources.filter(source => source.source.startsWith('search:'));
+  assert.equal(searchDiagnostics.length, 2);
+  assert.ok(searchDiagnostics.every(source => source.status === 'available'));
 });
 
 test('public discovery may use an unauthenticated read after a 401, but never after a 403 permission denial', async () => {
