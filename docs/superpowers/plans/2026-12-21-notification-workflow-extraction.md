@@ -131,3 +131,15 @@
 - Stable event IDs support `id`, `event_id`, `eventId`, `notification_id` and `notificationId`.
 - Exact-SHA gates: Source CI 1,900/1,900; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50912046965, 50912046883, 50912046953, 50912046929, 50912046890). Production and isolated Wrangler builds were dry-runs only.
 - **Not yet integrated:** no sequential inbox-page Workflow loop, reply drafting/queue/acknowledgement orchestration or production Cron/Workflow binding. Keep the inbox cursor held until all page items and reply work are durably complete. The legacy `sync()` path remains the compatibility implementation.
+
+
+## Notification-first Workflow integration — 2026-12-21T22:24Z
+
+- **Exact code-tested SHA:** `0fb9ef786936ad15b01cd2be0c7621acb130c566`; PR #963 remains open/draft. Branch head after documentation-only updates: `b3f9bd9d1183e7db8adc45b4105848644e35afee`.
+- Added `runNotificationInboxPageWorkflow()` and connected it to `runResearchWorkflowInstance()` before research. The Workflow reads one bounded page, persists each deduplicated public event through its own zero-retry durable step, then commits the inbox cursor only after all event work completes.
+- Durable page snapshots contain only public events; private-message content is discarded before Workflow history. Event saves use deterministic IDs and are replay-safe.
+- The same heartbeat-scoped request-budget snapshot is passed into each fresh runtime and returned after each durable step. Failed/deferred reads keep the cursor unchanged; unclassified event types are saved as unclassified and hold the page cursor rather than being silently advanced.
+- Exact-head gates: Source CI 1,908/1,908; first-pass writing, offline verification, fast PR feedback and offline CPU profile all passed (runs 50913762072, 50913761962, 50913762141, 50913762004, 50913762033). Build/archive/upload checks were dry-runs only.
+- **Remaining:** per-post comment Workflow steps; notification reply draft/queue/acknowledgement; public-write/readback orchestration; true Cloudflare `WorkflowEntrypoint` export/configuration and isolated-runtime proof. Production scheduled `sync()` remains the compatibility path and is untouched.
+- **CPU boundary:** offline component benchmarks are diagnostic only and do not prove live Cloudflare CPU compliance.
+- **Safety:** Worker v331 and natural :15/:45 Cron untouched; no production Workflow resource/binding, deployment, D1/KV operation, migration, live Moltbook request/write, AI inference, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
