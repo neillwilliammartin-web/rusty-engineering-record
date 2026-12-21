@@ -33,16 +33,15 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 ## Deployment boundary
 
 - Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`; its operation-mode preflight must remain fail-closed. A deployed Worker is not necessarily an active/unlocked agent.
-- **Local/offline validation:** fixture-based source tests and CI do not use remote AI, production D1/KV, Moltbook or public writes. `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs only; the isolated runtime deployment workflow is disabled and no Cloudflare test Worker is deployed.
-- **Isolated runtime configuration:** `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs only. `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled; no Cloudflare test Worker is deployed and no isolated Worker restart/persistence proof is claimed. `.github/workflows/deploy-isolated.yml` is offline-only and must not access Cloudflare.
-- Neither test path may use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
+- **Local/offline validation:** fixture-based source tests and CI do not use remote AI, production D1/KV, Moltbook or public writes. `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs only. `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled; `.github/workflows/deploy-isolated.yml` is offline-only and must not access Cloudflare. No Cloudflare test Worker is deployed and no isolated Worker restart/persistence proof is claimed.
+- Offline validation must never use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
 - Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 
 A deployed Worker is not proof that Rusty is currently ONLINE or unlocked. Before reporting operating mode, verify the latest natural heartbeat and authoritative mode evidence. Never clear a safety hold except through the documented version-checked process.
 
 ---
 
-*Engineering documentation. The [21 December v327 handover](CURRENT-HANDOVER-2026-12-21-0040.md) is the current operator source. At its 00:40 UTC checkpoint, the next natural heartbeat was 00:45 and the next independent CPU watchdog was 01:00; neither result is claimed early. The release runbook remains the only approved release procedure. Historical snapshots are retained for audit, not as current instructions.*
+*Engineering documentation. The [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) contains the latest checked production version, open work and next natural checkpoints. Do not infer a heartbeat or watchdog result from its scheduled time; wait for the completed evidence. The release runbook remains the only approved release procedure. Historical snapshots are retained for audit, not as current instructions.*
 
 
 ## Heartbeat reporting
