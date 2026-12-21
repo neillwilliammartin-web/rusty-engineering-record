@@ -921,7 +921,7 @@ test('post queue selection is one zero-retry durable step and keeps post invento
   assert.equal(outcome.envelope.stepCount, initial.stepCount + 1);
   assert.equal(outcome.envelope.phase, 'notification-page');
   assert.equal(outcome.envelope.workUnit, null);
-  assert.equal(outcome.envelope.subrequestBudgetSnapshot, nextSnapshot);
+  assert.deepEqual(outcome.envelope.subrequestBudgetSnapshot, nextSnapshot);
   assert.equal(JSON.stringify(outcome.envelope).includes('comment-1'), false);
   assert.equal(JSON.stringify(outcome.envelope).includes('home-post-1'), false);
 });
