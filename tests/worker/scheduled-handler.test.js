@@ -1028,3 +1028,36 @@ test('scheduled batch telemetry records the exact logical heartbeat closed at a 
   assert.equal(batch.logicalHeartbeatCloseReason, 'logical-heartbeat-slot-window-ended');
   assert.equal(batch.closedLogicalHeartbeatId, 'rusty-online-20261221144500000');
 });
+test('batch failure telemetry includes only an allow-listed source frame and stage', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: false,
+          action: 'step-error-kept-online',
+          status: 'failed',
+          heartbeatStatus: 'failed',
+          logicalHeartbeatId: 'rusty-online-20261221154500000',
+          errorName: 'Error',
+          errorCode: 'RST-RUN-001',
+          errorDescription: 'The heartbeat step failed and needs investigation.',
+          failureStage: 'run-heartbeat-step',
+          sourceErrorCode: null,
+          sourceErrorFrame: 'index.js:123:45'
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+
+  await handler(tick(Date.parse('2026-12-21T15:45:00.000Z')), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.failureStage, 'run-heartbeat-step');
+  assert.equal(batch.sourceErrorCode, null);
+  assert.equal(batch.sourceErrorFrame, 'index.js:123:45');
+  assert.doesNotMatch(JSON.stringify(batch), /private provider text|Bearer secret/u);
+});
