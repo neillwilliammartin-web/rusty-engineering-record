@@ -1061,3 +1061,33 @@ test('batch failure telemetry includes only an allow-listed source frame and sta
   assert.equal(batch.sourceErrorFrame, 'index.js:123:45');
   assert.doesNotMatch(JSON.stringify(batch), /private provider text|Bearer secret/u);
 });
+
+test('scheduled batch telemetry drops unallow-listed source frames', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: false,
+          action: 'step-error-kept-online',
+          status: 'failed',
+          heartbeatStatus: 'failed',
+          logicalHeartbeatId: 'rusty-online-20261221161500000',
+          errorName: 'Error',
+          errorCode: 'RST-RUN-001',
+          failureStage: 'run-heartbeat-step',
+          sourceErrorFrame: '../../private/provider.js:123:45?token=secret'
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+
+  await handler(tick(Date.parse('2026-12-21T16:15:00.000Z')), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  assert.equal(batch.sourceErrorFrame, null);
+  assert.doesNotMatch(JSON.stringify(batch), /private|provider|token|secret/u);
+});
