@@ -195,3 +195,13 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - 29 offline CPU profiles: text-scoring median 0.0756 to 0.0266 ms/call with exact result equality; London-time conversion median 18.262 to 7.234 ms per 1,825 conversions with exact result equality. These are Node/offline workloads, not Cloudflare CPU measurements.
 - Inbox item persistence and end-to-end Workflow orchestration remain outstanding. No production integration.
 - Worker v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free configuration remain untouched. PR #963 remains draft and undeployed.
+
+
+## 2026-12-21 — durable inbox event Workflow step
+
+- **Exact tested SHA:** `5f18a9a6543c17f12ffffd126a9df36f1ee330df`, PR #963 open/draft.
+- Added `persistInboxItemWorkUnit()` to the synchroniser facade and `runNotificationInboxItemStep()` to the Workflow coordinator layer. Each step processes one inbox event, uses zero automatic retries, restores the existing heartbeat-scoped request-budget snapshot, and returns the updated snapshot in the next envelope.
+- Persistence uses a deterministic event ID. Workflow callback replay reuses the stored step output; a repeated persistence callback reuses the existing durable notification record. Private messages are excluded; unfamiliar typed events are stored as unclassified; unconfirmed saves fail closed.
+- Exact-head Source CI passed 1,900/1,900; first-pass writing, offline verification, fast feedback and offline CPU profile passed (runs 50912046965, 50912046883, 50912046953, 50912046929, 50912046890). Wrangler build checks were dry-runs only.
+- **Remaining:** page read and sequential item orchestration, reply draft/queue/acknowledgement, and page-level cursor commit are not yet wired into a single Workflow loop. The compatibility synchroniser remains the production path. Do not create a production Workflow resource or binding until the complete budget-preserving loop and all restart gates are proven.
+- Offline CPU profiling does not prove live CPU compliance. Production Worker v331 and natural :15/:45 Cron remain untouched; no production D1/KV, Moltbook, AI or public action was used. £0 / Cloudflare Free only.
