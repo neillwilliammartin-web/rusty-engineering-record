@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
-import { runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow } from '../../src/worker/notification-workflow-coordinator.js';
+import { runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0 } = {}) {
   const limits = {
@@ -46,6 +46,42 @@ function durableStep() {
       return saved.get(name);
     }
   };
+}
+
+const COMMENT_POST_ID = 'post-comment-workflow-1';
+
+function commentEnvelope({
+  ordinal = 0,
+  pageCursor = null,
+  postNotifiedCommentIds = ['comment-1'],
+  homeReportedCount = 0,
+  homeLatestAt = null,
+  notificationUsed = 2,
+  phase = 'notification-comment',
+  workUnitKind = 'notification-comment'
+} = {}) {
+  const state = {
+    postId: COMMENT_POST_ID,
+    pageCursor,
+    ordinal,
+    postNotifiedCommentIds,
+    homeReportedCount,
+    homeLatestAt,
+    eventType: 'comment_reply'
+  };
+  const recordId = workUnitKind === 'notification-comment'
+    ? notificationCommentWorkUnitId(COMMENT_POST_ID, pageCursor, ordinal)
+    : notificationCommentWorkUnitId(COMMENT_POST_ID, pageCursor, 'commit');
+  return createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase,
+    workUnit: { kind: workUnitKind, recordId },
+    cursor: { notificationComment: state },
+    subrequestBudgetSnapshot: snapshot({ notificationUsed })
+  });
 }
 
 test('notification inbox item is one zero-retry durable step and carries its budget snapshot', async () => {
@@ -587,4 +623,125 @@ test('unclassified inbox events remain durable and prevent the page cursor from 
   assert.equal(outcome.envelope.workUnit, null,
     'a durably recorded unknown event holds the inbox cursor without blocking unrelated research work');
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-1');
+});
+
+
+test('one public post comment is one zero-retry Workflow unit and carries the budget snapshot', async () => {
+  const step = durableStep();
+  const initial = commentEnvelope();
+  const factoryCalls = [];
+  const outcome = await runNotificationCommentWorkUnitStep({
+    step, envelope: initial, postId: COMMENT_POST_ID,
+    now: '2026-12-21T22:45:02.000Z', env: {},
+    runtimeFactory(_env, options) {
+      factoryCalls.push(options);
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: { notifications: { async processCommentWorkUnit(input) {
+          assert.equal(input.postId, COMMENT_POST_ID);
+          assert.equal(input.limit, 50);
+          assert.deepEqual(input.postNotifiedCommentIds, ['comment-1']);
+          assert.equal(input.homeReportedCount, 0);
+          return {
+            status: 'processed',
+            processed: { commentId: 'comment-1', notificationId: 'notification-comment:comment-1' },
+            checkpoint: { cursor: null, nextCursor: 'comment-next', hasMoreSelected: false, hasMorePages: true, limit: 50 }
+          };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'processed');
+  assert.equal(outcome.envelope.phase, 'notification-cursor-commit');
+  assert.equal(outcome.envelope.workUnit.kind, 'notification-page');
+  assert.equal(outcome.envelope.cursor.notificationComment.expectedCursor, null);
+  assert.equal(outcome.envelope.cursor.notificationComment.nextCursor, 'comment-next');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 3);
+  assert.equal(factoryCalls[0].subrequestBudgetSnapshot.lanes.notifications.used, 2);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
+
+test('a processed comment with more selected comments schedules the next deterministic comment unit', async () => {
+  const outcome = await runNotificationCommentWorkUnitStep({
+    step: durableStep(), envelope: commentEnvelope(), postId: COMMENT_POST_ID,
+    now: '2026-12-21T22:45:02.000Z', env: {},
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: { notifications: { async processCommentWorkUnit() {
+          return {
+            status: 'processed',
+            processed: { commentId: 'comment-1' },
+            checkpoint: { cursor: 'comment-page-1', nextCursor: 'comment-page-2', hasMoreSelected: true, hasMorePages: true, limit: 50 }
+          };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'processed');
+  assert.equal(outcome.envelope.phase, 'notification-comment');
+  assert.equal(outcome.envelope.workUnit.kind, 'notification-comment');
+  assert.equal(outcome.envelope.cursor.notificationComment.ordinal, 1);
+  assert.equal(outcome.envelope.cursor.notificationComment.pageCursor, 'comment-page-1');
+});
+
+test('a deferred comment unit retains its work identity and consumed request budget', async () => {
+  const initial = commentEnvelope();
+  const outcome = await runNotificationCommentWorkUnitStep({
+    step: durableStep(), envelope: initial, postId: COMMENT_POST_ID,
+    now: '2026-12-21T22:45:02.000Z', env: {},
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 10 }),
+        ports: { notifications: { async processCommentWorkUnit() {
+          return { status: 'deferred', reason: 'protected-request-budget-exhausted', checkpoint: null };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'deferred');
+  assert.deepEqual(outcome.envelope.workUnit, initial.workUnit);
+  assert.equal(outcome.envelope.stepCount, 1);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 10);
+});
+
+test('comment cursor commit is a separate guarded durable step', async () => {
+  const step = durableStep();
+  const initial = commentEnvelope({ phase: 'notification-cursor-commit', workUnitKind: 'notification-page' });
+  const outcome = await runNotificationCommentCursorCommitStep({
+    step, envelope: initial, env: {},
+    runtimeFactory(_env, options) {
+      return {
+        getSubrequestBudgetSnapshot: () => options.subrequestBudgetSnapshot,
+        ports: { notifications: { async commitCommentPageWorkUnit(input) {
+          assert.equal(input.postId, COMMENT_POST_ID);
+          assert.equal(input.expectedCursor, null);
+          return { status: 'committed', committed: true, cursor: 'comment-next', hasMorePages: true };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'committed');
+  assert.equal(outcome.envelope.phase, 'notification-comment');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.cursor.notificationComment.pageCursor, 'comment-next');
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
+
+test('a blocked comment cursor commit leaves the commit work unit active', async () => {
+  const initial = commentEnvelope({ phase: 'notification-cursor-commit', workUnitKind: 'notification-page' });
+  const outcome = await runNotificationCommentCursorCommitStep({
+    step: durableStep(), envelope: initial, env: {},
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 2 }),
+        ports: { notifications: { async commitCommentPageWorkUnit() {
+          return { status: 'pending-comments', committed: false };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'pending-comments');
+  assert.deepEqual(outcome.envelope.workUnit, initial.workUnit);
+  assert.equal(outcome.envelope.phase, 'notification-cursor-commit');
 });
