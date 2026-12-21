@@ -217,3 +217,15 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - **Still outstanding:** per-post comment orchestration, notification reply draft/queue/acknowledgement, public-write/readback, true Cloudflare WorkflowEntrypoint export/configuration and isolated-runtime proof. No production Workflow activation.
 - **CPU boundary:** offline component benchmarks do not prove live Cron CPU overrun resolution.
 - **Safety:** production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding, deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+
+## 2026-12-21 — durable per-post comment Workflow units
+
+- **Exact tested source SHA:** `ee6ded454d308ef709dd22895e5f909c7b9b4926`; PR #963 remains open/draft.
+- `runNotificationCommentWorkUnitStep()` processes one selected public comment per zero-retry durable Workflow step. It restores the same heartbeat-scoped request-budget snapshot, calls the synchroniser's one-comment processor, and returns only bounded identifiers/checkpoint state. The synchroniser persists the deterministic notification and processed-ID marker before the step is acknowledged.
+- If more selected comments remain, the coordinator schedules the next deterministic per-post comment unit. Deferred/failed work retains its active identity and budget snapshot.
+- `runNotificationCommentCursorCommitStep()` commits the post comment cursor separately and only when the synchroniser explicitly confirms completion. Pending/stale/unconfirmed commits remain held.
+- The comment units do not draft replies or perform public writes and are not yet connected to the main Workflow's post selector. Reply drafting/queue/acknowledgement and public-write/readback remain outstanding.
+- Exact-SHA validation: Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50914863553, 50914863450, 50914863544, 50914863555, 50914863466). Production/isolated builds and upload checks were dry-runs only.
+- **CPU boundary:** offline component profiling is not proof of live Cron CPU compliance.
+- **Safety:** production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding, deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
