@@ -3,7 +3,7 @@ import { isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-
 
 function recordId(record) {
   const id = record?.id;
-  return typeof id === 'string' && id.trim() ? id : null;
+  return typeof id === 'string' && id.trim() && id.length <= 160 && !/[\\u0000-\\u001f]/u.test(id) ? id : null;
 }
 
 function workUnitKey(unit) {
@@ -45,7 +45,7 @@ export function selectNextResearchWorkUnit({
   const nowMs = Date.parse(now ?? '');
   if (!Number.isFinite(nowMs)) throw new TypeError('now must be a valid timestamp');
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
-      heartbeatId.length > 160 || /[^A-Za-z0-9:_-]/u.test(heartbeatId)) {
+      heartbeatId.length > 128 || /[^A-Za-z0-9:_-]/u.test(heartbeatId)) {
     throw new TypeError('heartbeatId must be a stable safe identifier');
   }
   if (!['a', 'b', 'all'].includes(workProfile)) {
