@@ -65,12 +65,12 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
     clock,
     fetchImpl: async () => { throw new Error('external network must not be used by this offline integration'); },
     platformOverride: platform,
-    communityActionsOverride: communityActions
+    communityActionsOverride: communityActions,
+    notificationsOverride: {
+      async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] }; }
+    },
+    researchOverride: { async runCycle() { return { warnings: [] }; } }
   });
-  runtime.ports.notifications = {
-    async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] }; }
-  };
-  runtime.ports.research = { async runCycle() { return { warnings: [] }; } };
 
   const firstAt = clock.now();
   await runtime.repository.saveNotification({
