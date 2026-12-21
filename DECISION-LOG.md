@@ -1,3 +1,17 @@
+## Decision 050 — No deployed Cloudflare test Worker; offline-only validation is current policy
+
+**Recorded:** 2026-12-21T00:48:00Z  
+**Scope:** engineering validation, release gates and production-resource protection.
+
+- The isolated Cloudflare runtime deployment workflow is permanently disabled. No separate Safe Test Rusty / isolated test Worker is deployed or part of the current release gate.
+- Validation uses exact-commit offline source tests, CI, reproducible builds and Wrangler configuration dry-runs. These do not prove fresh-isolate runtime restart/persistence; never claim that proof.
+- Production D1, KV, Workers AI and Moltbook credentials/public actions must not be used for development tests or synthetic monitoring. £0 / Cloudflare Free only.
+- The controlled production release remains the only deployment path and must verify exact artifact provenance, Free resource reserves, production bindings, deployed bundle hash, 100% traffic and unchanged Cron. Worker releases do not apply D1 migrations.
+- Historical Decision 049 records the previous auto-promotion process that depended on isolated runtime proof. It is retained for audit but is **superseded** wherever it conflicts with this current policy and the current [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+- No production configuration, data, secret, schedule or Worker was changed by recording this decision.
+
+---
+
 ## 2026-12-19 — Deploy low-risk CPU optimisation; retain natural watchdog proof
 
 **Recorded:** 2026-12-19T15:29:35Z  
