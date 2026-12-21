@@ -4300,6 +4300,8 @@ test('notification inbox page work unit reads and classifies one page without wr
   assert.equal(result.status, 'available');
   assert.deepEqual(requested, [{ limit: 25, cursor: 'inbox-current' }]);
   assert.equal(result.page.items.length, 3);
+  assert.deepEqual(result.page.publicItems.map(item => item.id), ['inbox-work-1'],
+    'durable Workflow snapshots contain deduplicated public events only');
   assert.equal(result.page.nextCursor, 'inbox-next');
   assert.equal(result.page.hasMore, true);
   assert.equal(result.classified.notifications.length, 2);
