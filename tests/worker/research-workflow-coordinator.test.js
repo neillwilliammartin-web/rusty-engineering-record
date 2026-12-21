@@ -269,6 +269,11 @@ test('an incomplete unit remains active and carries consumed budgets into the ne
   assert.deepEqual(observedRestore, initial.subrequestBudgetSnapshot);
 
   const second = fakeRuntime({
+    repository: {
+      async listDueJoinedConversations() { return []; },
+      async listResearchRecords() { return []; },
+      async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+    },
     initialSnapshot: afterRead,
     result: async () => ({
       workUnit: { ...activeUnit, completed: true },
@@ -290,6 +295,68 @@ test('an incomplete unit remains active and carries consumed budgets into the ne
   assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
     'discussion-candidate:discussion-candidate:resume'
   ]);
+});
+
+test('a completed discovery unit selects one saved candidate for the next durable step', async () => {
+  const candidate = {
+    id: 'discussion-candidate:created-by-discovery',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 9
+  };
+  let savedCandidates = [];
+  const repository = {
+    async listDueJoinedConversations() { return []; },
+    async listResearchRecords() { return savedCandidates; },
+    async getSchedule() { return null; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      if (input.workUnit.kind === 'discussion-discovery') savedCandidates = [candidate];
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({
+          scopeId: 'heartbeat-scope',
+          used: input.workUnit.kind === 'discussion-discovery'
+            ? { 'research-discovery': 7 }
+            : { 'research-discovery': 7, 'research-thread-reads': 1 }
+        })
+      };
+    }
+  });
+
+  const first = await runResearchWorkflowUnitStep({
+    envelope: envelope(),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+  assert.equal(first.workUnit.kind, 'discussion-discovery');
+  assert.deepEqual(first.envelope.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: candidate.id
+  });
+  assert.equal(first.envelope.phase, 'discussion-candidate');
+  assert.deepEqual(first.envelope.completedWorkUnitKeys, [
+    'discussion-discovery:discussion-discovery:rusty-online-20261221204500000'
+  ]);
+
+  const second = await runResearchWorkflowUnitStep({
+    envelope: first.envelope,
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+  assert.equal(second.workUnit.kind, 'discussion-candidate');
+  assert.equal(second.envelope.phase, 'complete');
+  assert.equal(second.envelope.workUnit, null);
+  assert.deepEqual(second.envelope.completedWorkUnitKeys, [
+    'discussion-discovery:discussion-discovery:rusty-online-20261221204500000',
+    'discussion-candidate:' + candidate.id
+  ]);
+  assert.equal(second.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(second.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
 });
 
 test('an envelope with no remaining research work completes without invoking the research port', async () => {
