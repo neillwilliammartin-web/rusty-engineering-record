@@ -785,12 +785,38 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         subrequestBudgetSnapshot: currentBudgetSnapshot()
       });
     }
-    const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
-      source,
-      limit: settings.discussionScanLimit ?? 50,
-      workProfile,
-      allowSearches
-    });
+    const sourceResult = !canSendRequest
+      ? {
+          sourceId: source.sourceId,
+          status: 'deferred',
+          posts: [],
+          broadDiscovery: source.broadDiscovery === true,
+          diagnostic: {
+            source: source.sourceId,
+            status: 'deferred',
+            itemCount: 0,
+            reason: 'supplementary-search-budget-reserved'
+          }
+        }
+      : !requestCanBeReserved
+        ? {
+            sourceId: source.sourceId,
+            status: 'deferred',
+            posts: [],
+            broadDiscovery: source.broadDiscovery === true,
+            diagnostic: {
+              source: source.sourceId,
+              status: 'deferred',
+              itemCount: 0,
+              reason: 'discovery-request-budget-exhausted'
+            }
+          }
+        : await sources.readDiscussionDiscoverySourceWorkUnit({
+            source,
+            limit: settings.discussionScanLimit ?? 50,
+            workProfile,
+            allowSearches
+          });
     const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
       .slice(0, source.type === 'submolt' ? 12 : source.type === 'search' ? 10 : 50)
       .flatMap(post => {
