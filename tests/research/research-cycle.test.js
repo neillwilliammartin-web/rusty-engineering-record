@@ -3085,3 +3085,47 @@ test('a reserved source read is not repeated if durable result persistence fails
   assert.equal(resumed.discussionSourceDiagnostics[0].errorCode, 'source-read-outcome-uncertain');
   assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
 });
+
+test('completed discovery finalization marker makes Workflow replay idempotent and retries checkpoint cleanup', async () => {
+  const heartbeatId = 'rusty-online-20261221214500000';
+  const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
+  let cleanupCalls = 0;
+  let sourceReads = 0;
+  const marker = {
+    id: finalizationId,
+    heartbeatId,
+    workProfile: 'b',
+    discussionCandidatesSaved: 4,
+    sourceDiagnostics: [{ source: 'posts:new', status: 'available', itemCount: 2 }],
+    subrequestBudgetSnapshot: { version: 1, scopeId: heartbeatId, workProfile: 'b', lanes: {} }
+  };
+  const repository = {
+    async getResearchRecord(id) { return id === finalizationId ? marker : null; },
+    async listResearchRecords() { return []; },
+    async saveResearchRecord() { throw new Error('finalization should not be repeated'); },
+    async setSchedule() { throw new Error('finalization schedule should not be repeated'); },
+    async getSchedule() { return null; },
+    async deleteDiscussionDiscoveryCheckpoints(id) {
+      assert.equal(id, heartbeatId);
+      cleanupCalls += 1;
+      if (cleanupCalls === 1) throw new Error('temporary cleanup failure');
+      return 7;
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T21:45:00.000Z',
+    settings: {},
+    sources: {
+      async listDiscussions() { sourceReads += 1; return []; }
+    },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  });
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.discussionDiscoveryCompleted, true);
+  assert.equal(result.discussionCandidatesSaved, 4);
+  assert.equal(result.warnings[0], 'discussion-checkpoint-cleanup:Error');
+  assert.equal(cleanupCalls, 1);
+  assert.equal(sourceReads, 0);
+});
