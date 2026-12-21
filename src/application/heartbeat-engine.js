@@ -787,7 +787,12 @@ async function runResearchCycleOnce(input, ports, now) {
   input.researchCycleAttemptedThisStep = true;
   input.researchProfileAttempted = workProfile;
   try {
-    const summary = await ports.research.runCycle({ now, workProfile, publicActionState: input.heartbeatState });
+    const summary = await ports.research.runCycle({
+      now,
+      workProfile,
+      publicActionState: input.heartbeatState,
+      workUnit: input.researchWorkUnit ?? null
+    });
     if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new Error('research-cycle-returned-no-summary');
     input.researchSummary = summary;
     input.researchProfileStatus = summary.failed === true ? 'failed' :
