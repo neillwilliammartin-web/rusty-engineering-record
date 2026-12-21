@@ -723,16 +723,31 @@ export async function processNotificationCommentWorkUnit({
     limit: 1
   });
   const selected = selection.items[0];
-  if (!selected) return Object.freeze({
-    status: 'no-eligible-comment',
-    reason: null,
-    read,
-    processed: null,
-    selection,
-    checkpoint: savedState ?? null,
-    nextCursor: read.page.nextCursor,
-    hasMorePages: read.page.hasMore
-  });
+  if (!selected) {
+    const hasMoreSelected = homeReportedCount > alreadyProcessed.size;
+    const checkpoint = {
+      cursor: effectiveCursor ?? null,
+      limit: effectiveLimit,
+      processedCommentIds: [...alreadyProcessed].slice(-500),
+      pendingCommentIds: [],
+      nextCursor: read.page.nextCursor,
+      hasMoreSelected,
+      hasMorePages: read.page.hasMore,
+      retry: hasMoreSelected || read.page.hasMore
+    };
+    const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
+    if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
+    return Object.freeze({
+      status: 'no-eligible-comment',
+      reason: null,
+      read,
+      processed: null,
+      selection,
+      checkpoint: saved === true || saved === undefined ? checkpoint : saved,
+      nextCursor: read.page.nextCursor,
+      hasMorePages: read.page.hasMore
+    });
+  }
   const parentCommentId = selected.comment?.parent_id ?? selected.comment?.parentId ?? null;
   const parentComment = parentCommentId
     ? selection.flattenedComments.find(item => commentId(item) === parentCommentId) : null;
@@ -751,10 +766,15 @@ export async function processNotificationCommentWorkUnit({
   const nextProcessed = [...new Set([...alreadyProcessed, selected.id])].slice(-500);
   const hasMore = selection.hasMore || read.page.hasMore ||
     homeReportedCount > nextProcessed.length;
+  const hasMoreSelected = selection.hasMore || homeReportedCount > nextProcessed.length;
   const checkpoint = {
     cursor: effectiveCursor ?? null,
     limit: effectiveLimit,
     processedCommentIds: nextProcessed,
+    pendingCommentIds: [selected.id],
+    nextCursor: read.page.nextCursor,
+    hasMoreSelected,
+    hasMorePages: read.page.hasMore,
     retry: hasMore
   };
   const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
@@ -769,6 +789,78 @@ export async function processNotificationCommentWorkUnit({
     nextCursor: read.page.nextCursor,
     hasMorePages: hasMore,
     pageCursorAdvanced: false
+  });
+}
+
+/**
+ * Commit a post's comment-page cursor only after every selected comment from
+ * that page has a durable processed-ID marker. This is a separate Workflow
+ * unit so an unfinished comment can never be skipped by cursor advancement.
+ */
+export async function commitNotificationPostCommentPageWorkUnit({
+  repository,
+  postId,
+  expectedCursor = null
+} = {}) {
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\u0000-\u001f]/u.test(postId)) {
+    throw new TypeError('notification comment cursor commit requires a valid post ID');
+  }
+  if (!repository || typeof repository.getNotificationCommentPageState !== 'function' ||
+      typeof repository.setNotificationCommentPageState !== 'function') {
+    throw new TypeError('notification comment cursor commit requires durable checkpoint storage');
+  }
+  const state = await repository.getNotificationCommentPageState(postId);
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    return Object.freeze({ status: 'missing-checkpoint', committed: false, cursor: null });
+  }
+  if ((state.cursor ?? null) !== expectedCursor) {
+    return Object.freeze({ status: 'stale-checkpoint', committed: false, cursor: state.cursor ?? null });
+  }
+  const processed = Array.isArray(state.processedCommentIds) ? state.processedCommentIds : null;
+  const pending = Array.isArray(state.pendingCommentIds) ? state.pendingCommentIds : null;
+  if (!processed || !pending ||
+      processed.some(id => typeof id !== 'string' || !id.trim()) ||
+      pending.some(id => typeof id !== 'string' || !id.trim()) ||
+      typeof state.hasMoreSelected !== 'boolean' ||
+      typeof state.hasMorePages !== 'boolean' ||
+      !Number.isInteger(state.limit) || state.limit < 1 || state.limit > 200) {
+    throw new TypeError('saved notification comment cursor checkpoint is invalid');
+  }
+  if (state.hasMoreSelected || pending.some(id => !processed.includes(id))) {
+    return Object.freeze({
+      status: 'pending-comments',
+      committed: false,
+      cursor: state.cursor ?? null,
+      pendingCommentIds: pending
+    });
+  }
+  if (state.hasMorePages && (typeof state.nextCursor !== 'string' || !state.nextCursor.trim())) {
+    return Object.freeze({
+      status: 'cursor-unavailable',
+      committed: false,
+      cursor: state.cursor ?? null
+    });
+  }
+  const nextCursor = state.hasMorePages ? state.nextCursor : null;
+  const checkpoint = {
+    cursor: nextCursor,
+    limit: state.limit,
+    processedCommentIds: processed.slice(-500),
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: Boolean(nextCursor)
+  };
+  const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
+  if (saved === false) throw new Error('notification-comment-cursor-commit-not-confirmed');
+  return Object.freeze({
+    status: 'committed',
+    committed: true,
+    cursor: nextCursor,
+    hasMorePages: Boolean(nextCursor),
+    checkpoint: saved === true || saved === undefined ? checkpoint : saved
   });
 }
 
