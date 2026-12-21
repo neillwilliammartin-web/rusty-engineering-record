@@ -238,7 +238,7 @@ export default {
       }
     }
     if (request.method !== 'GET' &&
-        !['/d1-replay', '/lease-concurrency-check', '/workflow-start'].includes(url.pathname)) {
+        !['/d1-replay', '/lease-concurrency-check', '/workflow-start', '/workflow-continue'].includes(url.pathname)) {
       return new Response('Method not allowed', { status: 405 });
     }
     if (url.pathname === '/health') {
@@ -314,6 +314,30 @@ export default {
       }
     }
 
+    if (url.pathname === '/workflow-continue') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (!env.WORKFLOW_TEST || typeof env.WORKFLOW_TEST.get !== 'function') {
+        return Response.json({ ok: false, error: 'Local Workflow binding missing' }, { status: 500 });
+      }
+      let body;
+      try { body = await request.json(); } catch {
+        return Response.json({ ok: false, error: 'Invalid Workflow continuation payload' }, { status: 400 });
+      }
+      const instanceId = body?.instanceId;
+      if (typeof instanceId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId)) {
+        return Response.json({ ok: false, error: 'Invalid local Workflow continuation identifier' }, { status: 400 });
+      }
+      try {
+        const instance = await env.WORKFLOW_TEST.get(instanceId);
+        await instance.sendEvent({
+          type: 'continue-local-proof',
+          payload: { resumedAfterRestart: true }
+        });
+        return Response.json({ ok: true, instanceId });
+      } catch (error) {
+        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
+      }
+    }
     if (url.pathname === '/workflow-status') {
       if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
       if (!env.DB || typeof env.DB.prepare !== 'function' ||
