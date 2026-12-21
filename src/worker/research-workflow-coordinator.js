@@ -1,0 +1,161 @@
+import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
+import { createRustyWorkerRuntime } from './runtime-factory.js';
+import {
+  advanceHeartbeatWorkflowEnvelope,
+  createHeartbeatWorkflowEnvelope,
+  HEARTBEAT_WORKFLOW_LIMITS,
+  validateHeartbeatWorkflowEnvelope
+} from './workflow-envelope.js';
+
+const PHASE_BY_WORK_UNIT = Object.freeze({
+  conversation: 'conversation',
+  'discussion-discovery': 'discussion-discovery',
+  'discussion-candidate': 'discussion-candidate'
+});
+
+function validNow(value) {
+  const timestamp = Date.parse(value ?? '');
+  if (!Number.isFinite(timestamp)) throw new TypeError('research Workflow step requires a valid timestamp');
+  return new Date(timestamp).toISOString();
+}
+
+async function selectResearchUnit({ repository, envelope, now }) {
+  for (const method of ['listResearchRecords', 'getSchedule']) {
+    if (typeof repository?.[method] !== 'function') {
+      throw new TypeError('research Workflow repository is missing ' + method);
+    }
+  }
+
+  let conversations = [];
+  if (envelope.workProfile !== 'a') {
+    if (typeof repository.listDueJoinedConversations === 'function') {
+      conversations = await repository.listDueJoinedConversations({
+        now,
+        limit: 100,
+        maxFollowUps: 3
+      });
+    } else {
+      conversations = await repository.listResearchRecords({
+        kind: 'joined-conversation',
+        limit: 2000
+      });
+    }
+  }
+
+  const candidates = await repository.listResearchRecords({
+    kind: 'discussion-candidate',
+    limit: 2000
+  });
+  const nextDiscussionScan = await repository.getSchedule('discussions');
+  const nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
+  const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
+    nextDiscussionScanAt <= Date.parse(now);
+
+  return selectNextResearchWorkUnit({
+    now,
+    heartbeatId: envelope.heartbeatId,
+    workProfile: envelope.workProfile,
+    conversations,
+    candidates,
+    discoveryDue,
+    completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  });
+}
+
+/**
+ * Execute one bounded research unit with a heartbeat-scoped request budget.
+ *
+ * The returned envelope is the durable Workflow step output. The caller must
+ * persist/return it from step.do before creating the next runtime instance.
+ * No public Moltbook write is performed by this coordinator.
+ */
+export async function runResearchWorkflowUnitStep({
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const observedAt = validNow(now);
+
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      workUnit: current.workUnit,
+      result: null
+    });
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('research Workflow runtime factory is required');
+  }
+
+  const runtime = runtimeFactory(env, {
+    workProfile: current.workProfile,
+    budgetScopeId: current.scopeId,
+    subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+  });
+  if (!runtime || typeof runtime !== 'object' ||
+      typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+      typeof runtime.ports?.research?.runCycle !== 'function') {
+    throw new TypeError('research Workflow runtime is missing its budget snapshot or research port');
+  }
+
+  const workUnit = current.workUnit ?? await selectResearchUnit({
+    repository: runtime.researchRepository,
+    envelope: current,
+    now: observedAt
+  });
+  const budgetBeforeExecution = runtime.getSubrequestBudgetSnapshot();
+
+  if (!workUnit) {
+    const completed = advanceHeartbeatWorkflowEnvelope(current, {
+      phase: 'complete',
+      workUnit: null,
+      subrequestBudgetSnapshot: budgetBeforeExecution
+    });
+    return Object.freeze({
+      status: 'complete',
+      envelope: completed,
+      workUnit: null,
+      result: null
+    });
+  }
+
+  const phase = PHASE_BY_WORK_UNIT[workUnit.kind];
+  if (!phase) throw new TypeError('unsupported research Workflow work unit');
+
+  const activeEnvelope = current.workUnit
+    ? current
+    : createHeartbeatWorkflowEnvelope({
+        ...current,
+        phase,
+        workUnit
+      });
+
+  const result = await runtime.ports.research.runCycle({
+    now: observedAt,
+    workProfile: current.workProfile,
+    workUnit
+  });
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    throw new TypeError('research Workflow work unit returned no summary');
+  }
+
+  const budgetAfterExecution = result.subrequestBudgetSnapshot ??
+    runtime.getSubrequestBudgetSnapshot();
+  const completed = result.workUnit?.completed === true;
+  const nextEnvelope = advanceHeartbeatWorkflowEnvelope(activeEnvelope, {
+    phase,
+    workUnit: completed ? null : workUnit,
+    completedWorkUnit: completed,
+    subrequestBudgetSnapshot: budgetAfterExecution
+  });
+
+  return Object.freeze({
+    status: completed ? 'completed' : 'incomplete',
+    envelope: nextEnvelope,
+    workUnit,
+    result
+  });
+}
