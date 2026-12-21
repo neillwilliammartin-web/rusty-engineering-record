@@ -74,6 +74,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           phase: 'discussion-candidate',
           workUnit: { kind: 'discussion-candidate', recordId: markerId + ':candidate-two' },
           cursor: { item: 1 },
+          completedWorkUnit: true,
           subrequestBudgetSnapshot: nextBudgetSnapshot
         }, { completedWorkUnit: true });
         const now = new Date().toISOString();
