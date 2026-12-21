@@ -103,6 +103,25 @@ The next six two-branch groups were also checked by GitHub PR head-branch search
 
 This raises the PR-association pass to **30 of 54 refs** across eight duplicate-head groups. No branch deletion is proposed. PR head SHAs are historical snapshots and may differ from current branch pointers; the remaining ten groups still need the same review.
 
+### PR-association spot-check — next six duplicate-head groups (21 December 2026, 00:59 UTC)
+
+| Branch | PR | Recorded state |
+|---|---:|---|
+| `fix/rusty-cockney-voice-ci-20261218` | #718 | closed unmerged |
+| `fix/rusty-cockney-voice-final-20261218` | #721 | closed unmerged |
+| `fix/rusty-cockney-voice-diagnostics-20261218` | #724 | closed unmerged |
+| `fix/rusty-cockney-voice-typeerror-check-20261218` | #726 | closed unmerged |
+| `fix/rusty-draft-slo-counts-completed-rejections-20261215` | #404 | closed unmerged |
+| `fix/rusty-draft-slo-v5-verified-20261215` | #407 | closed unmerged |
+| `fix/rusty-gemma-inbox-research-quality-20261215` | #450 | closed unmerged |
+| `fix/rusty-release-candidate-20261215` | #459 | closed unmerged |
+| `fix-comment-first-pass-short-form-clean-20261219` | #816 | closed unmerged |
+| `fix-comment-first-pass-short-form-clean-v2-20261219` | #818 | closed unmerged |
+| `rusty-behaviour-recovery-20261212` | #95 | closed unmerged |
+| `rusty-recovery-ci-check-20261212` | #101 | closed unmerged |
+
+This raises the PR-association pass to **42 of 54 refs** across 14 duplicate-head groups. The last six refs in three groups remain to check. No deletion is proposed.
+
 ---
 
 ## Current branch and pull-request state — 21 December 2026, 00:40 UTC
