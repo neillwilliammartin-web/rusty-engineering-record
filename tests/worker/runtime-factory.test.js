@@ -1462,7 +1462,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     notificationsOverride: { async sync() { return { available: true, pendingWork: [] }; } },
     researchOverride: { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } }
   };
-  const firstRuntime = createTestRuntime(env({ DB: db, AI: ai, RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+  const firstRuntime = createTestRuntime(env({ DB: db, AI: ai, RUSTY_PUBLIC_ACTIONS_ENABLED: 'true', RUSTY_AI_WRITING_ENABLED: 'true' }), {
     clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
     ...offlinePorts
   });
@@ -1479,7 +1479,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   // A fresh runtime instance uses the same persisted D1 state, just like a
   // stateless Worker starting on the next natural Cron wake.
   currentTime = '2026-12-09T09:15:00.000Z';
-  const restartedRuntime = createTestRuntime(env({ DB: db, AI: ai, RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+  const restartedRuntime = createTestRuntime(env({ DB: db, AI: ai, RUSTY_PUBLIC_ACTIONS_ENABLED: 'true', RUSTY_AI_WRITING_ENABLED: 'true' }), {
     clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
     ...offlinePorts
   });
