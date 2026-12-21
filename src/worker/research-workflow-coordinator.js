@@ -30,7 +30,14 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
 
   let conversations = [];
   if (envelope.workProfile !== 'a') {
-    if (typeof repository.listDueJoinedConversations === 'function') {
+    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
+      const conversation = await repository.getNextJoinedConversationWorkUnit({
+        now,
+        maxFollowUps: 3,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys
+      });
+      if (conversation) conversations = [conversation];
+    } else if (typeof repository.listDueJoinedConversations === 'function') {
       conversations = await repository.listDueJoinedConversations({
         now,
         limit: 100,
