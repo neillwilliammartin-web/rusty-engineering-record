@@ -292,7 +292,7 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(completed.phaseTwoEnvelope.completedWorkUnitKeys.length, 2);
     assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, [
       'discussion-discovery:discussion-discovery:' + markerId,
-      'discussion-candidate:' + markerId + ':candidate'
+      'discussion-candidate:' + markerId + '-candidate'
     ]);
     assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
     assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
