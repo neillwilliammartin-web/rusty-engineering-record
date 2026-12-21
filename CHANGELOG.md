@@ -1,3 +1,12 @@
+## RUSTY-20261221-007 — source-level CPU slicing map
+
+- **Recorded:** 2026-12-21T19:27:17.351Z. Inspected the exact candidate source tree at `16179986f275d9169b2dd50d9f2488123a428cff`.
+- **Finding:** the scheduled handler's one-step runner still calls the full `runHeartbeat`; its shared `finish()` path invokes the full research cycle; notification sync is also called inline before job selection. Research itself includes joined-conversation, fresh-discussion, RSS, agent/follow and recommendation loops.
+- **Documentation:** added exact file/line extraction boundaries and a safe order: explicit research lane; bounded notification page/item/post/reply phases; bounded research conversation/candidate/feed/agent phases; draft/intent/submit/readback phases; then Workflow coordinator.
+- **Safety:** no production path or source code changed. No live heartbeat, public action, challenge replay, D1 query/migration, remote Workflow, or deployment was run. PR #963 remains draft. This is source inspection and design only, not a CPU fix or proof of per-step CPU compliance.
+
+---
+
 ## RUSTY-20261221-006 — local Workflow restart proof repair (PR #963)
 
 - **Recorded:** 2026-12-21T19:20:40.384Z. Candidate source tested: `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`; PR #963 remains draft.
