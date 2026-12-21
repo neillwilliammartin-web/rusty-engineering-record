@@ -235,9 +235,14 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
   });
   assert.equal(first.action, 'step-error-kept-online');
   assert.equal(first.operationMode, 'online');
+  assert.equal(first.failureStage, 'run-heartbeat-step');
+  assert.match(first.sourceErrorFrame, /heartbeat-scheduler\.test\.js:\d+:\d+$/u);
+  assert.doesNotMatch(first.sourceErrorFrame, /Profile check failed/u);
   assert.equal(store.state.mode, 'online');
   assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
   assert.match(store.events.at(-1).details.reason, /Profile check failed/);
+  assert.equal(store.events.at(-1).details.failureStage, 'run-heartbeat-step');
+  assert.match(store.events.at(-1).details.sourceErrorFrame, /heartbeat-scheduler\.test\.js:\d+:\d+$/u);
 
   const resumed = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T16:15:00.000Z', runId: 'worker-after-fix',
