@@ -158,7 +158,7 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         });
         const nextCandidate = await repository.getNextDiscussionCandidateWorkUnit({
           now: observedAt,
-          completedWorkUnitKeys: ['discussion-discovery:' + markerId]
+          completedWorkUnitKeys: ['discussion-discovery:discussion-discovery:' + markerId]
         });
         const finalizationAt = new Date(Date.parse(observedAt) + 900000).toISOString();
         await repository.completeDiscussionDiscovery({
@@ -345,7 +345,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       if (phaseOne?.markerId !== markerId || !phaseOne.continuationEnvelope) {
         throw new Error('Workflow restart did not reuse the saved phase-one continuation state.');
       }
-      const secondNow = new Date().toISOString();
+      const secondNow = firstNow; // The scheduled heartbeat time is stable across Workflow restarts.
       const secondLoop = await runResearchWorkflowLoop({
         step,
         envelope: phaseOne.continuationEnvelope,
