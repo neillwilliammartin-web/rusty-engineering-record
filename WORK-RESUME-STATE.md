@@ -2052,3 +2052,15 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - 29 offline Node CPU profiles: writing score median 0.1045 to 0.0358 ms/call, exact result equality; London-time conversion 26.727 to 9.918 ms per 1,825 conversions, exact result equality. These are offline Node measurements, not Cloudflare production CPU readings.
 - The current runner is still an orchestration function, not yet a Cloudflare `WorkflowEntrypoint` bound in a deployment configuration. No Workflow resource or production binding has been created.
 - Worker v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free configuration remain untouched. PR #963 remains draft and undeployed.
+
+
+### Resumable per-post comment Workflow units — exact candidate proof
+
+- Exact code/test SHA: `ee6ded454d308ef709dd22895e5f909c7b9b4926`.
+- Added `runNotificationCommentWorkUnitStep`: one selected public comment per zero-retry durable step, with fresh runtime restoration of the same heartbeat request-budget snapshot. The existing synchroniser remains responsible for deterministic comment persistence and per-post processed-ID checkpoints.
+- Added a separate `runNotificationCommentCursorCommitStep`. It only completes the Workflow unit when the synchroniser returns both `status: committed` and `committed: true`; pending/stale/missing checkpoints keep the commit unit active. Missing cursors are normalised to explicit nulls before envelope persistence.
+- Five focused tests cover one-comment processing, next-comment continuation, request-budget deferral, separate cursor commit, and blocked commit preservation.
+- All five exact-SHA gates passed: Source CI `50914863553` (1,916/1,916 tests, zero failures; production-candidate, isolated and isolated-runtime Wrangler dry-runs passed); fast PR feedback `50914863555`; offline verification `50914863544`; first-pass writing `50914863450`; offline CPU profile `50914863466`.
+- 29 offline Node CPU profiles: writing score median 0.0898 to 0.0303 ms/call with exact result equality; London-time conversion 20.082 to 8.347 ms per 1,825 conversions with exact result equality. These are offline Node measurements, not live Cloudflare CPU evidence.
+- These comment Workflow units are not yet wired into the top-level instance runner; inbox-page Workflow still runs before research. No production Workflow resource or binding has been created.
+- Worker v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free configuration remain untouched. PR #963 remains draft and undeployed.
