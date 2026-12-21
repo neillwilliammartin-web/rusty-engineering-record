@@ -313,13 +313,7 @@ const CANONICAL_UNIT_WORD_CACHE = new Map();
 const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
 
-function boundedMemo(cache, key, compute, maximumEntries) {
-  // All current callers cache strings, numbers, null or objects (never
-  // undefined), so one Map lookup is sufficient for a hit. This avoids the
-  // second lookup from has()+get() on the challenge parser's hot path.
-  const cached = cache.get(key);
-  if (cached !== undefined) return cached;
-  const value = compute();
+function rememberBounded(cache, key, value, maximumEntries) {
   if (cache.size >= maximumEntries) cache.delete(cache.keys().next().value);
   cache.set(key, value);
   return value;
@@ -328,11 +322,10 @@ function boundedMemo(cache, key, compute, maximumEntries) {
 function normalizeEvidence(value) {
   if (typeof value !== 'string') return value;
   if (value.length > 512) return normalizeEvidenceUncached(value);
-  return boundedMemo(
-    NORMALIZED_EVIDENCE_CACHE,
-    value,
-    () => normalizeEvidenceUncached(value),
-    512
+  const cached = NORMALIZED_EVIDENCE_CACHE.get(value);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NORMALIZED_EVIDENCE_CACHE, value, normalizeEvidenceUncached(value), 512
   );
 }
 
@@ -411,11 +404,10 @@ function normalizedTextWithOffsets(value) {
   // Keep this derived view in a small bounded cache; very long inputs bypass it
   // so a single oversized challenge cannot occupy the cache.
   if (source.length > 4096) return normalizedTextWithOffsetsUncached(source);
-  return boundedMemo(
-    NORMALIZED_TEXT_OFFSETS_CACHE,
-    source,
-    () => normalizedTextWithOffsetsUncached(source),
-    64
+  const cached = NORMALIZED_TEXT_OFFSETS_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NORMALIZED_TEXT_OFFSETS_CACHE, source, normalizedTextWithOffsetsUncached(source), 64
   );
 }
 
@@ -569,11 +561,10 @@ function editDistanceWithin(a, b, maximumDistance) {
   const left = a < b ? a : b;
   const right = a < b ? b : a;
   const key = maximumDistance + '\u0000' + left + '\u0000' + right;
-  return boundedMemo(
-    EDIT_DISTANCE_CACHE,
-    key,
-    () => editDistanceWithinUncached(a, b, maximumDistance),
-    2048
+  const cached = EDIT_DISTANCE_CACHE.get(key);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    EDIT_DISTANCE_CACHE, key, editDistanceWithinUncached(a, b, maximumDistance), 2048
   );
 }
 
@@ -739,11 +730,10 @@ function containsNoisyTerm(value, terms) {
 
 function numberWordMatch(tokens, start) {
   const key = tokens.slice(start, start + 4).join('\u0001');
-  return boundedMemo(
-    NUMBER_WORD_MATCH_CACHE,
-    key,
-    () => numberWordMatchUncached(tokens, start),
-    1024
+  const cached = NUMBER_WORD_MATCH_CACHE.get(key);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NUMBER_WORD_MATCH_CACHE, key, numberWordMatchUncached(tokens, start), 1024
   );
 }
 
@@ -873,11 +863,10 @@ function canonicalUnitWord(token) {
   // Canonicalisation is deterministic and callers only read the returned
   // string/null value, so bounded reuse cannot alter verification decisions.
   if (typeof token !== 'string' || token.length > 32) return canonicalUnitWordUncached(token);
-  return boundedMemo(
-    CANONICAL_UNIT_WORD_CACHE,
-    token,
-    () => canonicalUnitWordUncached(token),
-    256
+  const cached = CANONICAL_UNIT_WORD_CACHE.get(token);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    CANONICAL_UNIT_WORD_CACHE, token, canonicalUnitWordUncached(token), 256
   );
 }
 
@@ -918,11 +907,10 @@ function unitSignature(value) {
   // local validators. Reuse the deterministic signature within the bounded
   // cache; long inputs retain the original uncached path.
   if (value.length > 4096) return unitSignatureUncached(value);
-  return boundedMemo(
-    UNIT_SIGNATURE_CACHE,
-    value,
-    () => unitSignatureUncached(value),
-    128
+  const cached = UNIT_SIGNATURE_CACHE.get(value);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    UNIT_SIGNATURE_CACHE, value, unitSignatureUncached(value), 128
   );
 }
 
@@ -1219,11 +1207,10 @@ const NORMALIZED_CUE_TOKENS_CACHE = new Map();
 function normalizeCueTokens(value) {
   const source = String(value ?? '');
   if (source.length > 4096) return normalizeCueTokensUncached(source);
-  return boundedMemo(
-    NORMALIZED_CUE_TOKENS_CACHE,
-    source,
-    () => Object.freeze(normalizeCueTokensUncached(source)),
-    128
+  const cached = NORMALIZED_CUE_TOKENS_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NORMALIZED_CUE_TOKENS_CACHE, source, Object.freeze(normalizeCueTokensUncached(source)), 128
   );
 }
 
