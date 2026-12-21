@@ -276,6 +276,44 @@ export default {
         return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
       }
     }
+    if (url.pathname === '/workflow-sleep') {
+      if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+      if (!env.WORKFLOW_TEST || typeof env.WORKFLOW_TEST.get !== 'function' ||
+          !env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Local Workflow or D1 binding missing' }, { status: 500 });
+      }
+      const instanceId = url.searchParams.get('instance_id');
+      const markerId = url.searchParams.get('marker_id');
+      if (!instanceId || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId) ||
+          !markerId || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId)) {
+        return Response.json({ ok: false, error: 'Invalid local Workflow sleep parameters' }, { status: 400 });
+      }
+      try {
+        const instance = await env.WORKFLOW_TEST.get(instanceId);
+        const subscription = await instance.subscribe({ filter: ['sleep_started'] });
+        let event;
+        try {
+          event = await subscription.next();
+        } finally {
+          if (typeof subscription.return === 'function') await subscription.return();
+        }
+        if (event.done || event.value?.type !== 'sleep_started') {
+          return Response.json({ ok: false, error: 'Workflow did not enter its durable sleep' }, { status: 409 });
+        }
+        const phaseOne = await env.DB.prepare("SELECT COUNT(*) AS total FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+          .bind(markerId + ':phase-one').first();
+        return Response.json({
+          ok: true,
+          eventType: event.value.type,
+          phaseOneMarkerCount: Number(phaseOne?.total ?? 0),
+          publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
+          externalFetchAttempts: blockedFetchCalls
+        });
+      } catch (error) {
+        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
+      }
+    }
+
     if (url.pathname === '/workflow-status') {
       if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
       if (!env.DB || typeof env.DB.prepare !== 'function' ||
