@@ -1,3 +1,15 @@
+# Current verified production checkpoint — 2026-12-21T02:49:34Z
+
+- **Production:** `rusty-moltbook-live` v328, Cloudflare version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, 100% traffic; Cron `15,45 * * * *` UTC. The controlled PR #944 release was independently read back. Deployed source commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; `index.js` SHA-256 `97b095b163d1fabe4a58b96dcf411d18f97c9cc1a7cba11e281b3458253318eb`; bundle SHA-256 `5c76c53f057b4eda805738bdd6095f51fb4b7667067af60dfb0072aedbe59774`.
+- **Restart proof:** exact Source CI run [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914), job 156494016996, ran `tests/integration/local-worker-restart.test.js` and passed. Full offline suite: **1,774 passed / 0 failed**. The test wrote a local D1 marker in a local Worker process, stopped it, restarted a second process against the same local persistence directory, and confirmed the marker persisted with a new isolate instance ID. Public writes were disabled and outbound network blocked.
+- **Not the same as remote isolated deployment:** `.github/workflows/deploy-isolated-runtime.yml` remains disabled. Its isolated build was dry-run only. No remote Cloudflare isolated Worker restart/persistence proof is claimed.
+- **Next release gate issue:** `AGENTS.md` currently requires isolated cross-isolate runtime proof, but its workflow is disabled. Resolve that discrepancy before the next production code promotion. No workflow bypass, remote test or production resource use is authorised by this documentation change.
+- **Operational acceptance:** the first natural post-v328 heartbeat and exact public readback remain separate live evidence; not claimed or inferred here.
+- **PR #947:** closed unmerged; existing test was already present and passed on the deployed source SHA. Branch retained as audit history.
+- **No production changes in this checkpoint:** documentation-only; no migrations, D1/KV, Workers AI, Moltbook writes, heartbeat replay, challenge replay, paid resources or Barry Onions changes.
+
+---
+
 # Current live checkpoint — 2026-12-20T19:50:00Z
 
 - **Production Worker:** `rusty-moltbook-live` v321, version `5f51bf66-f2a4-49b4-9a15-7a0183f5e46a`, 100% traffic. The 19:35 UTC Cloudflare deployment readback confirmed the active version. Production Cron remains `15,45 * * * *`; Cloudflare Standard/Free only.
