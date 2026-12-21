@@ -450,7 +450,7 @@ test('open and due job lists include only held intent conflicts with a saved unc
     'the diagnostic held-job listing is broad; listOpenJobs/listDueJobs enforce the execution safety gate');
 });
 
-test('due-job recovery never revives deferred or held posts after their scheduled UTC slot day', async () => {
+test('due-job listing leaves London-day post expiry and carry-over decisions to the heartbeat engine', async () => {
   const { repository } = fixture();
   const yesterdayHeld = createJob({
     ...job('post-yesterday-held', 'post'),
@@ -483,10 +483,11 @@ test('due-job recovery never revives deferred or held posts after their schedule
   for (const item of [yesterdayHeld, yesterdayDeferred, todayHeld, todayQueued]) {
     await repository.saveJob(item);
   }
-  // A fresh same-priority post must not wait behind an older readback-only post.
+  // Previous-day posts must reach the engine for London-date expiry/carry-over.
+  // A fresh same-priority post still precedes held readback-only recovery.
   assert.deepEqual(
     (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
-    ['post-today-queued', 'post-today-held']
+    ['post-yesterday-deferred', 'post-today-queued', 'post-yesterday-held', 'post-today-held']
   );
 });
 
