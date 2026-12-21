@@ -10,6 +10,7 @@
 - Runtime code changes must follow the production release branch/PR process. `main` is used for operator documentation/coordination and is diverged from `rusty-production-release-20261211`; never merge/rebase/cherry-pick/reset between them as housekeeping.
 - Branch safety: all 1,005 branch metadata records currently report `protected:false`; the repository rulesets endpoint returned an empty list and classic protection details returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not alter branch protection until an authorized review confirms a policy that will not break controlled release and hands-off operation.
 - Current queue: 0 open PRs; 5 open engineering issues (#903, #677, #679, #481, #901). The issues are future engineering work, not completed code awaiting deployment.
+- Release-marker note: the default-branch `RELEASE-MARKER.txt` states no release is pending. The production-branch copy retains historical 20 December PR #922 marker text; it is not an independent authorization. The workflow requires a new owner-merged PR on the dedicated branch, exact-commit Source CI and first-pass writing success. Do not edit the marker on the release branch casually: it is included in the workflow push-path filter and can start the guarded workflow.
 - CPU compliance remains unresolved: the 00:00 watchdog flagged four pre-v327 natural samples above the 10 ms Free Cron target. No post-v327 improvement is proven. Await the 01:00 scheduled watchdog; never manufacture an invocation.
 
 ---
