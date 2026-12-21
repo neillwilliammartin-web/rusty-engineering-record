@@ -204,6 +204,9 @@ export function advanceWorkflowContinuationEnvelope(currentInput, nextInput, {
   if (next.publicWrites < current.publicWrites) {
     throw new TypeError('workflow public-write count cannot decrease');
   }
+  if (next.publicWrites > current.publicWrites + 1) {
+    throw new RangeError('workflow step may record at most one public write');
+  }
   if (next.publicWrites > current.publicWrites &&
       (!next.lastPublicWriteAt || (current.lastPublicWriteAt &&
         Date.parse(next.lastPublicWriteAt) < Date.parse(current.lastPublicWriteAt)))) {
