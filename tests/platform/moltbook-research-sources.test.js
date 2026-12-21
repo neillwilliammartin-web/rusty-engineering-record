@@ -785,12 +785,12 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
 });
 
 
-test('a public-feed fallback uses the optional lane without stealing any of the seven protected sources', async () => {
+test('a Profile B public-feed fallback uses the optional lane without stealing protected discovery requests', async () => {
   let discoveryUsed = 0;
   let optionalUsed = 0;
-  const authenticatedCalls = [];
+  const primaryPublicCalls = [];
   const communityCalls = [];
-  const publicCalls = [];
+  const fallbackCalls = [];
   const searchCalls = [];
   const makePost = sort => ({
     id: 'coffee-' + sort,
@@ -805,13 +805,16 @@ test('a public-feed fallback uses the optional lane without stealing any of the 
     getBudgetSnapshot() {
       return { name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed };
     },
-    async getPosts(options) {
+    async getPosts() {
+      throw new Error('Profile B must use the public discovery endpoint.');
+    },
+    async getPublicPosts(options) {
       discoveryUsed += 1;
       if (options.submolt) {
         communityCalls.push(options.submolt);
         return { posts: [] };
       }
-      authenticatedCalls.push(options.sort);
+      primaryPublicCalls.push(options.sort);
       if (options.sort === 'hot') throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
       return { posts: [] };
     },
@@ -822,17 +825,19 @@ test('a public-feed fallback uses the optional lane without stealing any of the 
   };
   const fallbackClient = {
     getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }; },
-    async getPublicPosts(options) { optionalUsed += 1; publicCalls.push(options); return { posts: [makePost(options.sort)] }; }
+    async getPublicPosts(options) { optionalUsed += 1; fallbackCalls.push(options); return { posts: [makePost(options.sort)] }; }
   };
   const sources = createMoltbookResearchSources({ client, fallbackClient, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
+  const candidates = await sources.listDiscussions({
+    workProfile: 'b', limit: 10, now: '2026-12-14T22:00:00.000Z'
+  });
   const diagnostics = candidates.diagnostics;
   assert.equal(discoveryUsed, 7);
   assert.equal(optionalUsed, 1);
-  assert.deepEqual(authenticatedCalls, ['new', 'hot', 'rising']);
+  assert.deepEqual(primaryPublicCalls, ['new', 'hot', 'rising']);
   assert.equal(communityCalls.length, 2);
   assert.equal(searchCalls.length, 2);
-  assert.deepEqual(publicCalls.map(call => call.sort), ['hot']);
+  assert.deepEqual(fallbackCalls.map(call => call.sort), ['hot']);
   assert.ok(candidates.some(candidate => candidate.id === 'coffee-hot'));
   assert.equal(diagnostics.sources.length, 7);
   assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
