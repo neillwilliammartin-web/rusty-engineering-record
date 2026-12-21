@@ -1489,7 +1489,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     ['completed', 'completed-with-holds'].includes(nextWake.heartbeatStatus),
     'a safe hold elsewhere must not discard the successfully processed scheduled post'
   );
-  assert.equal(nextWake.result.status, 'processed');
+  assert.equal(nextWake.result.status, 'processed', JSON.stringify({ result: nextWake.result, heartbeatStatus: nextWake.heartbeatStatus }));
   const completedPost = await restartedRuntime.repository.getJob(postId);
   assert.equal(completedPost.state, 'completed');
   assert.notEqual(completedPost.reason, 'slot-before-live-launch');
