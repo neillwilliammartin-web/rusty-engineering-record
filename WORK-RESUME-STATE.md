@@ -1,3 +1,15 @@
+## 2026-12-21T19:29:41.405Z — offline CPU profile hotspots added to the plan
+
+- **Current PR head before this handover update:** `4deb367d36b8062f6cd0d103a1b5bf3056a9a637`. PR #963 remains draft; no runtime code changed in the latest docs commits.
+- **Offline profile artifact:** Actions run `50880611077`, artifact `17471109285`, candidate code SHA `7c9d4238d31017f57e260707754ed6fbea06e97f`; 29 isolated Node CPU profiles completed.
+- **Largest sampled functions:** verification `normalizeEvidence` 330.7 ms aggregate self time across baseline/candidate tests; `scoreMoltbookEditorialDraft` 70.7 ms; notification sync 18.9 ms in its fixture; research cycle 16.0 ms; heartbeat engine scorer 12.8 ms; runtime-factory scorer 13.9 ms; writing scorer 19.2 ms.
+- **Benchmarks:** London-time conversion improvement 61.4% (14.593 to 5.633 ms / 1,825 conversions); writing-score improvement 66.4% (0.0655 to 0.0220 ms/call); both matched outputs exactly.
+- **Interpretation:** these are offline Node sample aggregates, not Cloudflare CPU time. The one-heartbeat fixture sampled `runHeartbeat` at 1.1 ms and does not reproduce production. The 18:45 production root cause remains unknown. Do not label any profile result a production fix.
+- **Next implementation priority:** first add instrumentation-free deterministic unit extraction for one notification post/page and one research candidate, with cursor/idempotency tests; then measure each bounded unit under offline Worker CPU profiling. Avoid rewriting challenge evidence normalisation until a focused exact-output test shows a safe improvement.
+- **Production boundary:** no new Workflow binding/resource, Worker config, Cron, D1 schema/data, secrets, AI call, Moltbook request/public action, remote test or deployment. £0, Cloudflare Free, Gemma 4 26B and PR #963 remain hard constraints. The current docs head requires exact-SHA gates before validation is claimed.
+
+---
+
 ## 2026-12-21T19:27:41.473Z — source-level CPU slicing boundaries mapped
 
 - **Candidate head before this handover update:** `099d66ff45895aeff071113e798f8d962d7fbb74`; PR #963 remains draft.
