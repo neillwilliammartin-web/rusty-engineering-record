@@ -1,4 +1,8 @@
-# Rusty isolated deployment automation and verification — 2026-12-10
+> **Historical deployment record — 10 December 2026.** This describes the old isolated-test-Worker deployment route, which is now disabled. Do not use its instructions or its `rusty-isolated-test-worker-20261209` deployment as current procedure. Current policy is offline source CI plus configuration dry-runs; no isolated Cloudflare test Worker is deployed. Follow [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+
+---
+
+# Historical: Rusty isolated deployment automation and verification — 2026-12-10
 
 ## User-facing issue and correction
 
