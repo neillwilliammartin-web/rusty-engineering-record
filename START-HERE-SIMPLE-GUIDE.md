@@ -28,7 +28,7 @@ Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not chang
 - `main` is the home for the current handover and operator documentation.
 - `rusty-production-release-20261211` is the production source branch for the deployed v327 Worker. These branches are diverged; never merge or sync them as routine tidy-up.
 - The repository currently has 0 open PRs and 5 open engineering issues. There is no finished code waiting to deploy.
-- The first ten pages of the branch inventory returned at least 1,000 branch names. None have been deleted; each needs a commit/PR/recovery audit before cleanup.
+- **Branch inventory:** GitHub pagination returned exactly **1,005 branch names** (ten full pages plus five final entries; the next page was empty). No branches were deleted. Per-branch unique-commit, PR, protection and rollback-value review remains outstanding. Do not clean up by age or branch prefix.
 
 ## Where the important things are
 
