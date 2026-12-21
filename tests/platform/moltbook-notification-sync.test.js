@@ -3675,6 +3675,32 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
 });
 
 
+test('synchronizer exposes its bounded one-post reader for independent Workflow steps', async () => {
+  const repository = makeRepository();
+  const calls = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments(id, options) {
+        calls.push({ id, options });
+        return { comments: [{ id: 'comment-one', content: 'A public reply' }] };
+      },
+      getBudgetSnapshot() { return { remaining: 3 }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:00:00.000Z' },
+    maxCommentsPerPost: 30
+  });
+  const result = await sync.readPostWorkUnit({ postId: 'post-one', cursor: 'resume-here' });
+  assert.equal(result.status, 'available');
+  assert.deepEqual(calls, [{
+    id: 'post-one',
+    options: { sort: 'new', limit: 30, cursor: 'resume-here' }
+  }]);
+});
+
 test('one-post notification reader normalises one bounded comment page with its saved cursor', async () => {
   const calls = [];
   const response = {
