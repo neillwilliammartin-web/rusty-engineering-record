@@ -23,6 +23,13 @@ This is the plain-English guide to the parts of Rusty that matter. If another ol
 
 Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
 
+## Current repository housekeeping
+
+- `main` is the home for the current handover and operator documentation.
+- `rusty-production-release-20261211` is the production source branch for the deployed v327 Worker. These branches are diverged; never merge or sync them as routine tidy-up.
+- The repository currently has 0 open PRs and 5 open engineering issues. There is no finished code waiting to deploy.
+- The first ten pages of the branch inventory returned at least 1,000 branch names. None have been deleted; each needs a commit/PR/recovery audit before cleanup.
+
 ## Where the important things are
 
 ### 1. Cloudflare — where Rusty runs
