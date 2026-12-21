@@ -229,3 +229,15 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - Exact-SHA validation: Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50914863553, 50914863450, 50914863544, 50914863555, 50914863466). Production/isolated builds and upload checks were dry-runs only.
 - **CPU boundary:** offline component profiling is not proof of live Cron CPU compliance.
 - **Safety:** production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding, deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+
+## 2026-12-21 — notification-first page Workflow and cursor recovery
+
+- **Exact tested SHA:** `ee6ded454d308ef709dd22895e5f909c7b9b4926`, PR #963 open/draft.
+- The offline Workflow instance now runs a bounded notification inbox page before research. It persists one deduplicated public event per zero-retry durable step, then performs a separate page cursor decision.
+- Private-message content is excluded from Workflow page snapshots. Unknown typed events are durably retained as unclassified and hold the page cursor; the held decision clears the active unit so unrelated research is not starved.
+- A fresh Workflow restores the saved inbox cursor from D1 before reading the next page. The request-budget snapshot is carried through page read, each item save, cursor decision and research selection.
+- Exact-head Source CI passed 1,916/1,916; first-pass writing, offline verification, fast feedback and offline CPU profile passed (runs 50914863553, 50914863450, 50914863544, 50914863555, 50914863466). Wrangler build checks were dry-runs only.
+- Per-post comment cursor commit now requires an explicitly confirmed commit result.
+- This is not a deployed Cloudflare WorkflowEntrypoint/resource or production Cron integration. Reply draft/queue/acknowledgement and complete research orchestration remain outstanding. Offline CPU profiling does not prove live CPU compliance.
+- Production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity remain untouched. £0 / Cloudflare Free only.
