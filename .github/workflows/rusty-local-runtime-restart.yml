@@ -1,6 +1,17 @@
 name: Rusty local runtime restart and persistence proof
 
 on:
+  push:
+    branches: [rusty-production-release-20261211]
+    paths:
+      - ".github/workflows/rusty-local-runtime-restart.yml"
+      - "src/worker/isolated-test-entry.js"
+      - "src/worker/runtime-factory.js"
+      - "src/repositories/**"
+      - "migrations/**"
+      - "tests/worker/run-isolated-runtime-restart-proof.mjs"
+      - ".github/configs/wrangler.local-runtime-phase-*.jsonc"
+      - "package-lock.json"
   workflow_dispatch:
 
 permissions:
