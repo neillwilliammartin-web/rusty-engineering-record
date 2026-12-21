@@ -147,6 +147,11 @@ test('queries one exact Worker heartbeat and preserves every batch in its summar
   assert.equal(result.status, 'checked');
   assert.equal(result.heartbeatSummary.heartbeatId, HEARTBEAT_ID);
   assert.equal(result.heartbeatSummary.stepSummaries.length, 2);
+  assert.equal(result.heartbeatSummary.runtimeInitDurationMs, 10);
+  assert.equal(result.heartbeatSummary.stepBatchDurationMs, 20);
+  assert.equal(result.heartbeatSummary.stepDurationMsTotal, 14);
+  assert.equal(result.heartbeatSummary.stepDurationMsMax, 7);
+  assert.equal(result.heartbeatSummary.durationMs, 30);
   assert.equal(result.aggregate.historyGap, true);
   assert.equal(result.aggregate.uniqueInteractionCount, 2);
   assert.equal(result.aggregate.repeatActors[0].interactions, 2);
@@ -156,6 +161,7 @@ test('queries one exact Worker heartbeat and preserves every batch in its summar
   assert.match(result.summary, /RUSTY SOCIAL PULSE/);
   assert.match(result.summary, /Current heartbeat record: CHECKED/);
   assert.match(result.summary, /HEARTBEAT WORK/);
+  assert.match(result.summary, /Wall time \(not CPU\)/);
 });
 
 test('restored checkpoint uses the exact heartbeat window and reports a complete bounded lookup', async () => {
