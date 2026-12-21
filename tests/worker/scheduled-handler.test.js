@@ -926,3 +926,48 @@ test('scheduled error telemetry preserves a safe nested cause without exposing t
   assert.equal(logged[0].errorCode, 'RST-NET-005');
   assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer/);
 });
+
+
+test('scheduled step telemetry separates attempted comments from visible comments and includes safe readback IDs', async () => {
+  const events = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          action: 'continue-logical-heartbeat',
+          heartbeatReport: { status: 'in-progress' },
+          publicWrites: 1,
+          ordinaryCommentsAttempted: 1,
+          ordinaryCommentsSent: 0,
+          publicReadback: 'unavailable',
+          submittedCommentId: 'comment-abc123',
+          submittedAt: '2026-12-21T03:15:46.000Z',
+          job: {
+            kind: 'thread-participation',
+            payload: { threadId: 'post-abc123', commentText: 'PRIVATE COMMENT BODY' }
+          }
+        };
+      }
+    }),
+    logger: { info(event) { events.push(event); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+
+  await handler(tick(), {});
+  const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
+  assert.ok(batch);
+  const step = batch.stepSummaries[0];
+  assert.equal(step.ordinaryCommentsAttempted, 1);
+  assert.equal(step.ordinaryCommentsSent, 0);
+  assert.equal(step.publicWritesAttempted, 1);
+  assert.equal(step.publicActionKind, 'thread-participation');
+  assert.equal(step.publicActionAttempted, 1);
+  assert.equal(step.publicActionVisible, false);
+  assert.equal(step.publicReadbackStatus, 'unavailable');
+  assert.equal(step.publicCommentId, 'comment-abc123');
+  assert.equal(step.threadPostId, 'post-abc123');
+  assert.equal(step.submittedAt, '2026-12-21T03:15:46.000Z');
+  assert.equal(JSON.stringify(batch).includes('PRIVATE COMMENT BODY'), false);
+});
