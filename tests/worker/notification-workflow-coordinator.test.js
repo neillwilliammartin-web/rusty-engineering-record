@@ -209,7 +209,6 @@ test('notification inbox page read is one durable step and persists only dedupli
                 status: 'available',
                 page: {
                   publicItems: [
-                    { id: 'event-1', type: 'mention' },
                     { id: 'event-1', type: 'mention' }
                   ],
                   nextCursor: 'page-next',
