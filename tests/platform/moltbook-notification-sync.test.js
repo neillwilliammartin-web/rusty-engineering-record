@@ -1,8 +1,69 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostQueueWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
+
+test('notification post queue prioritises home activity and interleaves durable retries', () => {
+  const result = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    limit: 3,
+    lastPostId: 'post-old',
+    homeActivityRows: [{
+      postId: 'post-home', newNotificationCount: 2, latestAt: '2026-12-21T22:40:00.000Z'
+    }],
+    pendingNotifications: [
+      { postId: 'post-old', commentId: 'comment-old', eventType: 'comment_reply', receivedAt: '2026-12-21T22:40:00.000Z' },
+      { postId: 'post-new', commentId: 'comment-new', eventType: 'comment_reply', receivedAt: '2026-12-21T22:41:00.000Z' }
+    ],
+    retryStates: [{ postId: 'post-retry', cursor: 'cursor-2', processedCommentIds: ['comment-done'], retry: true }]
+  });
+  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-new', 'post-retry']);
+  assert.equal(result.posts[0].homeReportedCount, 2);
+  assert.deepEqual(result.posts[1].postNotifiedCommentIds, ['comment-new']);
+  assert.equal(result.posts[2].pageCursor, 'cursor-2');
+  assert.deepEqual(result.posts[2].processedCommentIds, ['comment-done']);
+  assert.equal(result.hasMore, true);
+  assert.equal(result.nextScanCursor, 'post-retry');
+});
+
+test('synchronizer post selection derives a bounded queue from saved notifications and retry markers', async () => {
+  const repository = makeRepository();
+  await repository.saveNotification({
+    id: 'saved-notification-1',
+    postId: 'post-saved',
+    commentId: 'comment-saved',
+    eventType: 'comment_reply',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  await repository.setNotificationCommentPageState('post-retry', {
+    cursor: 'cursor-next', processedCommentIds: ['comment-previous'], retry: true
+  });
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' },
+    maxPosts: 3
+  });
+  const result = await synchronizer.selectPostQueueWorkUnit({
+    checkedAt: '2026-12-21T22:45:00.000Z',
+    homeActivityRows: [{
+      postId: 'post-home',
+      newNotificationCount: 1,
+      latestAt: '2026-12-21T22:42:00.000Z'
+    }],
+    limit: 3
+  });
+  assert.equal(result.status, 'available');
+  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-retry', 'post-saved']);
+  assert.deepEqual(result.posts.find(item => item.postId === 'post-saved').postNotifiedCommentIds, ['comment-saved']);
+  assert.equal(result.posts.find(item => item.postId === 'post-retry').pageCursor, 'cursor-next');
+});
 
 test('home activity work unit uses the separate reader and returns compact post activity', async () => {
   let homeReads = 0;
