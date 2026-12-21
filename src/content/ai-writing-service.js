@@ -665,7 +665,12 @@ function fitCompactWritingBrief(value, maxChars, {
           openingKey: briefText(item.openingKey, 16)
         }))
       : [];
-    compact.research = [];
+    compact.research = compactNotificationRepair
+      ? []
+      : (Array.isArray(source.research) ? source.research.slice(0, 1).map(item => ({
+          title: briefText(item?.title, 48),
+          summary: briefText(item?.summary, 40)
+        })).filter(item => item.title || item.summary) : []);
     compact.writingFeedbackRules = compactNotificationRepair
       ? briefStrings(source.writingFeedbackRules, 2, 60)
       : (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, 3)
