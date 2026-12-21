@@ -1190,7 +1190,9 @@ for (const scenario of [
       purpose: scenario.purpose,
       subject: 'Join discussion: an unchecked API response causes duplicate actions',
       context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
-      sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+      sourceText: scenario.purpose === 'initial-discussion-comment'
+        ? 'The worker repeats the same API action because nobody checks whether the first result was saved. What should we check before taking sides?'
+        : 'The worker repeats the same API action because nobody checks whether the first result was saved.',
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
       writingBrief: {
         instruction: 'Answer the actual point in one useful sentence.',
@@ -1243,8 +1245,10 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('which-means')));
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(brief.recentStyleGuard.avoidOpenings.length > 0);
+      assert.equal(brief.finalDirectQuestion, 'What should we check before taking sides?');
+    } else {
+      assert.equal(brief.finalDirectQuestion, undefined);
     }
-    assert.equal(brief.finalDirectQuestion, undefined);
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
