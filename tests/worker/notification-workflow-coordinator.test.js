@@ -676,8 +676,23 @@ test('one public post comment is one zero-retry Workflow unit and carries the bu
   const step = durableStep();
   const initial = commentEnvelope();
   const factoryCalls = [];
+  const postWorkItem = {
+    postId: COMMENT_POST_ID,
+    postNotifiedCommentIds: ['comment-1', 'comment-2'],
+    homeReportedCount: 2,
+    homeLatestAt: '2026-12-21T22:40:00.000Z',
+    eventType: 'comment_reply',
+    pendingNotifications: [{
+      commentId: 'comment-2',
+      authorName: 'Ada',
+      content: 'Saved public comment context',
+      receivedAt: '2026-12-21T22:40:00.000Z',
+      parentCommentId: null,
+      eventType: 'comment_reply'
+    }]
+  };
   const outcome = await runNotificationCommentWorkUnitStep({
-    step, envelope: initial, postId: COMMENT_POST_ID,
+    step, envelope: initial, postId: COMMENT_POST_ID, postWorkItem,
     now: '2026-12-21T22:45:02.000Z', env: {},
     runtimeFactory(_env, options) {
       factoryCalls.push(options);
@@ -686,8 +701,10 @@ test('one public post comment is one zero-retry Workflow unit and carries the bu
         ports: { notifications: { async processCommentWorkUnit(input) {
           assert.equal(input.postId, COMMENT_POST_ID);
           assert.equal(input.limit, 50);
-          assert.deepEqual(input.postNotifiedCommentIds, ['comment-1']);
-          assert.equal(input.homeReportedCount, 0);
+          assert.deepEqual(input.postNotifiedCommentIds, ['comment-1', 'comment-2']);
+          assert.equal(input.homeReportedCount, 2);
+          assert.deepEqual(input.pendingNotifications, postWorkItem.pendingNotifications);
+          assert.equal(input.homeLatestAt, '2026-12-21T22:40:00.000Z');
           return {
             status: 'processed',
             processed: { commentId: 'comment-1', notificationId: 'notification-comment:comment-1' },
@@ -937,6 +954,57 @@ test('post queue selection is one zero-retry durable step and keeps post invento
   assert.equal(JSON.stringify(outcome.envelope).includes('comment-1'), false);
   assert.equal(JSON.stringify(outcome.envelope).includes('home-post-1'), false);
   assert.equal(JSON.stringify(outcome.envelope).includes('A saved public comment'), false);
+});
+
+test('post queue saved-comment context is bounded across the whole durable inventory', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const posts = Array.from({ length: 2 }, (_, postIndex) => ({
+    postId: 'bounded-post-' + postIndex,
+    postNotifiedCommentIds: [],
+    homeReportedCount: 0,
+    homeLatestAt: null,
+    eventType: null,
+    pageCursor: null,
+    processedCommentIds: [],
+    pendingNotificationCount: 25,
+    pendingNotifications: Array.from({ length: 25 }, (_, commentIndex) => ({
+      commentId: 'saved-' + postIndex + '-' + commentIndex,
+      authorName: 'Public author',
+      content: 'Saved public comment ' + commentIndex,
+      receivedAt: '2026-12-21T22:40:00.000Z',
+      parentCommentId: null,
+      eventType: 'comment_reply'
+    }))
+  }));
+  const outcome = await runNotificationPostQueueSelectionStep({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: { notifications: { async selectPostQueueWorkUnit() {
+          return { status: 'available', posts, hasMore: false, remainingCount: 0, nextScanCursor: null };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.posts.reduce((sum, post) => sum + post.pendingNotifications.length, 0), 30);
+  assert.equal(outcome.posts[0].pendingNotifications.length, 25);
+  assert.equal(outcome.posts[0].pendingNotificationsTruncated, false);
+  assert.equal(outcome.posts[1].pendingNotifications.length, 5);
+  assert.equal(outcome.posts[1].pendingNotificationCount, 25);
+  assert.equal(outcome.posts[1].pendingNotificationsTruncated, true);
 });
 
 test('post queue selection replay reuses the saved inventory without another repository read', async () => {
