@@ -295,9 +295,12 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(completed.phaseTwoEnvelope.heartbeatId, markerId);
     assert.equal(completed.phaseTwoEnvelope.scopeId, markerId);
     assert.equal(completed.phaseTwoEnvelope.workProfile, 'b');
-    assert.equal(completed.phaseTwoEnvelope.phase, 'complete');
-    assert.equal(completed.phaseTwoEnvelope.stepCount, 9);
-    assert.equal(completed.phaseTwoEnvelope.workUnit, null);
+    assert.equal(completed.phaseTwoEnvelope.phase, 'discussion-discovery');
+    assert.equal(completed.phaseTwoEnvelope.stepCount, 2);
+    assert.deepEqual(completed.phaseTwoEnvelope.workUnit, {
+      kind: 'discussion-source',
+      recordId: markerId + ':posts:rising'
+    });
     assert.equal(completed.phaseTwoEnvelope.cursor, null);
     const candidateId = markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate';
     assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, [
@@ -307,10 +310,10 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     ]);
     assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
     assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
-    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
-    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 0);
-    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
-    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 2);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 2);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 5);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 0);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
     assert.ok(completed.phaseTwoStubbedReadRequests >= 1);
     assert.equal(completed.phaseTwoPublicWritesEnabled, false);
     assert.equal(completed.publicWritesEnabled, false);
