@@ -405,13 +405,16 @@ export function createD1HeartbeatRuntime({
         const liveStartedAt = input.liveStartedAt ?? await ensureLiveStartedAt(repository, now, configuredLiveStartedAt);
         await ensureDailyPostJobs({ repository, at: now, liveStartedAt });
       }
-      const initialJobs = await repository.listOpenJobs(maxJobs);
+      const listDueJobsAt = (at, limit) => typeof repository.listDueJobs === 'function'
+        ? repository.listDueJobs(at, limit)
+        : repository.listOpenJobs(limit);
+      const initialJobs = await listDueJobsAt(now, maxJobs);
       const scheduledPostRecoveryJobs = [];
       if (typeof repository.listHeldJobs === 'function') {
         const recoverableKinds = new Set(RECOVERABLE_HELD_JOB_KINDS);
         const recoverableReasons = new Set(RECOVERABLE_HELD_JOB_REASONS);
         const held = typeof repository.listRecoverableHeldJobs === 'function'
-          ? await repository.listRecoverableHeldJobs(maxJobs)
+          ? await repository.listRecoverableHeldJobs(maxJobs, now)
           : await repository.listHeldJobs(maxJobs);
         for (const heldJob of held) {
           if (!recoverableKinds.has(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
@@ -519,7 +522,7 @@ export function createD1HeartbeatRuntime({
         await saveHeartbeatProgress(repository, {
           heartbeatId: logicalHeartbeatId, startedAt, at: failedAt,
           status: 'failed', scheduledSlot, event: failureEvent,
-          pendingWork: describePending(dueJobs(await repository.listOpenJobs(maxJobs), failedAt)),
+          pendingWork: describePending(dueJobs(await listDueJobsAt(failedAt, maxJobs), failedAt)),
           problems: [safeFailure.errorDescription],
           resourceUsage: await resourceSnapshot(failedAt)
         });
@@ -903,7 +906,7 @@ export function createD1HeartbeatRuntime({
         await repository.recordHeartbeatEvent(actionEvent);
       }
 
-      const remainingJobs = dueJobs(await repository.listOpenJobs(maxJobs), finishedAt);
+      const remainingJobs = dueJobs(await listDueJobsAt(finishedAt, maxJobs), finishedAt);
       const resources = await resourceSnapshot(finishedAt);
       let communityBudgetSnapshot = null;
       try {
