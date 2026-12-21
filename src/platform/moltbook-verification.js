@@ -309,6 +309,7 @@ function normalizeWorkersAiInterpretation(value) {
 
 const NORMALIZED_EVIDENCE_CACHE = new Map();
 const NORMALIZED_TEXT_OFFSETS_CACHE = new Map();
+const CANONICAL_UNIT_WORD_CACHE = new Map();
 const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
 
@@ -869,6 +870,16 @@ const UNIT_WORDS = Object.freeze({
 });
 
 function canonicalUnitWord(token) {
+  if (typeof token !== 'string' || token.length > 32) return canonicalUnitWordUncached(token);
+  return boundedMemo(
+    CANONICAL_UNIT_WORD_CACHE,
+    token,
+    () => canonicalUnitWordUncached(token),
+    256
+  );
+}
+
+function canonicalUnitWordUncached(token) {
   if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
   if (/^mee+ters?$/u.test(token)) return 'metre';
   if (/^see+conds?$/u.test(token)) return 'second';
