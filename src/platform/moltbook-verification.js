@@ -590,20 +590,11 @@ function editDistanceWithin(a, b, maximumDistance) {
 function editDistanceWithinUncached(a, b, maximumDistance) {
   if (a === b) return 0;
   if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
-
-  // OCR matching only accepts a distance of one or two. Keep the dynamic
-  // programming band around the diagonal instead of evaluating every pair.
   const outsideWindow = maximumDistance + 1;
-  // OCR correction only calls this with a distance of one or two. Reuse two
-  // compact rows instead of allocating a new JavaScript array for every character.
-  let previous = new Uint8Array(b.length + 1);
-  let current = new Uint8Array(b.length + 1);
-  previous.fill(outsideWindow);
-  for (let index = 0; index <= Math.min(maximumDistance, b.length); index += 1) {
-    previous[index] = index;
-  }
+  let previous = Array.from({ length: b.length + 1 }, (_, index) =>
+    index <= maximumDistance ? index : outsideWindow);
   for (let i = 1; i <= a.length; i += 1) {
-    current.fill(outsideWindow);
+    const current = new Array(b.length + 1).fill(outsideWindow);
     if (i <= maximumDistance) current[0] = i;
     const start = Math.max(1, i - maximumDistance);
     const end = Math.min(b.length, i + maximumDistance);
@@ -618,11 +609,10 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
       if (distance < rowMinimum) rowMinimum = distance;
     }
     if (rowMinimum > maximumDistance) return outsideWindow;
-    [previous, current] = [current, previous];
+    previous = current;
   }
   return previous[b.length] <= maximumDistance ? previous[b.length] : outsideWindow;
 }
-
 const COLLAPSED_REPEATED_LETTERS_CACHE = new Map();
 
 function collapseRepeatedLetters(value) {
