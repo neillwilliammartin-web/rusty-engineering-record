@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
-import { runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
+import { runNotificationHomeActivityStep, runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
 
-function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0 } = {}) {
+function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0, coreUsed = 0 } = {}) {
   const limits = {
     'core-reads': 5,
     notifications: 10,
@@ -15,7 +15,7 @@ function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notification
     'readback-recovery': 8
   };
   const lanes = Object.fromEntries(Object.entries(limits).map(([name, limit]) => {
-    const used = name === 'notifications' ? notificationUsed : 0;
+    const used = name === 'notifications' ? notificationUsed : name === 'core-reads' ? coreUsed : 0;
     return [name, { name, limit, used, remaining: limit - used }];
   }));
   return { version: 1, scopeId, workProfile, lanes };
@@ -83,6 +83,52 @@ function commentEnvelope({
     subrequestBudgetSnapshot: snapshot({ notificationUsed })
   });
 }
+
+test('notification home activity is read first in its own zero-retry step and carries core-read usage', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'preflight',
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const factoryCalls = [];
+  const outcome = await runNotificationHomeActivityStep({
+    step,
+    envelope: initial,
+    env: {},
+    runtimeFactory(_env, options) {
+      factoryCalls.push(options);
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ coreUsed: 1 }),
+        ports: {
+          notifications: {
+            async readHomeActivityWorkUnit() {
+              return {
+                status: 'available',
+                rows: [{ postId: 'post-home-1', newNotificationCount: 2, latestAt: '2026-12-21T22:40:00.000Z' }]
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+  assert.equal(factoryCalls[0].subrequestBudgetSnapshot.lanes['core-reads'].used, 0);
+  assert.equal(outcome.status, 'available');
+  assert.deepEqual(outcome.homeActivityRows, [{
+    postId: 'post-home-1', newNotificationCount: 2, latestAt: '2026-12-21T22:40:00.000Z'
+  }]);
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.stepCount, initial.stepCount + 1);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['core-reads'].used, 1);
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes('notification-home:home'));
+});
 
 test('notification inbox item is one zero-retry durable step and carries its budget snapshot', async () => {
   const step = durableStep();
