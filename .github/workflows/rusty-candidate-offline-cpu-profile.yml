@@ -26,6 +26,7 @@ on:
       - 'src/worker/posthog-telemetry.js'
       - 'scripts/rusty-observability-social-pulse-watchdog.mjs'
       - 'tests/unit/heartbeat-reporting.test.js'
+      - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/posthog-telemetry.test.js'
       - 'tests/rusty-observability-social-pulse-watchdog.test.mjs'
       - 'tests/rusty-cron-watchdog.test.mjs'
