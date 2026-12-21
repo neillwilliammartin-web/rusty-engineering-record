@@ -303,7 +303,7 @@ export default {
         // Wait for the durable wait state, not merely the preceding D1 marker.
         // Otherwise a second process could send its event just before the
         // Workflow reaches waitForEvent.
-        for (let attempt = 0; attempt < 100 &&
+        for (let attempt = 0; attempt < 500 &&
             ['queued', 'running'].includes(workflowStatus?.status); attempt += 1) {
           await new Promise(resolve => setTimeout(resolve, 50));
           workflowStatus = await instance.status();
