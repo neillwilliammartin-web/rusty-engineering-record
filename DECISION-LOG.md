@@ -1,3 +1,18 @@
+## 2026-12-21 — Durable source-by-source discovery uses existing D1 records and atomic finalisation
+
+**Decision ID:** RUSTY-20261221-019  
+**Recorded:** 2026-12-21T23:21:36Z  
+**Scope:** candidate Workflow research orchestration only; production remains inactive.
+
+- Reuse `rusty_research_records` for heartbeat-scoped source-result checkpoints and the one-time supplementary-search preflight decision. Do not add a D1 table or migration for this extraction. Keep post collections out of the Workflow envelope.
+- Select one deterministic discovery source per Workflow step. Preserve Profile A/B source order and request caps. Primary feed/search/community reads must use the protected `research-discovery` client; optional research is reserved for its existing fallback/optional work and must not become the primary discovery pool.
+- Persist the live request-budget snapshot with every completed source result. Pass the snapshot callback into the research cycle and preserve a saved snapshot when replay returns an existing checkpoint. Reserve before transport; if a reservation exists without a result, do not repeat the read and conservatively account for the discovery plus possible optional fallback request. If the discovery lane is exhausted, defer before attempting primary or fallback transport.
+- Commit the discovery completion marker and next schedule in one D1 atomic batch. Only after that commit may temporary source/plan records be deleted. On replay, the marker proves finalisation already happened and cleanup can be retried without another feed read.
+- The local two-process Workflow proof must respect the isolated config's four-step ceiling. A bounded first-source/next-source proof is sufficient for restart continuity; the full seven-source Profile B sequence is tested in offline coordinator/research tests. Never raise the local test ceiling by modifying production configuration.
+- **Permanent safety boundary:** these changes remain candidate-only. Do not create or bind a production Workflow, alter Cron/Worker config, use production D1/KV, migrate, deploy, or call live Moltbook/AI/public actions based on offline test or CPU evidence. Cloudflare Free / £0 and the existing Gemma 4 26B brain remain unchanged.
+
+---
+
 ## 2026-12-21 — Existing-test inventory is mandatory before declaring an evidence gap
 
 **Recorded:** 2026-12-21T02:49:19.362Z  
