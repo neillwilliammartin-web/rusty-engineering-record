@@ -378,6 +378,7 @@ test('extracts a safe exact-heartbeat work summary without actor IDs or private 
           sharedBudget: { used: 40, dailyLimit: 55, remaining: 15 }
         },
         notificationReplyBudget: { actionBudget: { used: 3, dailyLimit: 15, remaining: 12 } },
+        sharedCommentReplyBudget: { sharedBudget: { used: 40, dailyLimit: 55, remaining: 15 } },
         scheduledPost: { editorialTotal: 8.5, editorialPassed: true, qaFailures: { repeatedOpening: 1 } }
       }]
     }
