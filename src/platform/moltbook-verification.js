@@ -2733,7 +2733,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
   let used = 0;
   for (const lesson of lessons) {
     const cost = lesson.length + (bounded.length ? 1 : 0);
-    if (used + cost > Math.max(0, maximumCharacters)) return null;
+    if (used + cost > Math.max(0, maximumCharacters)) break;
     bounded.push(lesson);
     used += cost;
   }
