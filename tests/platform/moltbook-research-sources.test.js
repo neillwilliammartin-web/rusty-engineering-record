@@ -1189,5 +1189,5 @@ test('combines durable per-source results with community priority, deduplication
   assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
     'posts:new', 'submolt:technology', 'search:broad'
   ]);
-  assert.equal(results.diagnostics.sourcePostCount, 2);
+  assert.equal(results.diagnostics.sourcePostCount, 3);
 });
