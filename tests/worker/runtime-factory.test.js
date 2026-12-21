@@ -1204,7 +1204,7 @@ test('notification reply writing uses the shared current research and Rusty crea
     }
   });
 
-  await runtime.researchRepository.saveResearchRecord({
+  await runtime.ports.researchRepository.saveResearchRecord({
     id: 'rss-notification-research',
     kind: 'rss-item',
     lane: 'rusty_self',

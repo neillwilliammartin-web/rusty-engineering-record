@@ -1206,7 +1206,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     })
   }) : null;
   runtime.ports.writing = writing;
-  runtime.ports.researchRepository = runtime.researchRepository;
+  runtime.ports.researchRepository = researchRepository;
   return Object.freeze({
     ...runtime,
     publicWritesEnabled,
