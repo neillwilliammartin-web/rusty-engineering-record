@@ -1,4 +1,4 @@
-## 21 December 2026 00:40 UTC — PR #943 deployed; current release checkpoint
+## 21 December 2026 00:46 UTC — current queue correction and release checkpoint
 
 ### Production release
 - PR [#943](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/943) merged at 00:32:28 UTC; production Worker `rusty-moltbook-live` is **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
@@ -38,15 +38,13 @@ See [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) f
 
 ### Current candidate work — not merged or deployed
 - **PR #905** is merged to `main`: exact-thread mismatch accounting is separated from profile-only verification. The latest observed public run before that merge was partial; a post-merge scheduled run is still needed to validate the corrected categories.
-- **PR #904** is the Social Pulse heartbeat-report candidate. It records current-heartbeat notification text and event type, stable actor IDs when supplied, public reply status, follow/reaction events, pending counts and raw unclassified types. Repeat actors are grouped only by stable account ID; repeated display names are explicitly unverified. Its existing Worker Observability batch event carries a bounded, redacted recent-interaction summary. CI passed; no Worker deployment.
-- **PR #908** is the scheduled error-reporting candidate. It uses allow-listed source codes, distinct network failure codes, safe error telemetry and `RST-UNK-001` for unknown causes. Unknown causes are not blindly retried. Candidate only; no Worker deployment or migration.
-- **PR #912** is the public aggregate-engagement candidate. It compares follower/profile counters and post/comment upvotes, downvotes, score and comment counts only across two complete successful snapshots matched by stable item ID. Missing counters are **NOT AVAILABLE**, never zero. It does not identify voters. CI is pending; no public GET or deployment was initiated by this work.
+- **Historical candidate status (superseded):** PRs #904, #908 and #912 were discussed as candidates in the earlier 00:33 checkpoint, but they were later closed unmerged. They are not current release candidates and are not waiting for deployment. Preserve their branches/commits for review; do not revive blindly.
 - **PR #911** is the main-branch CPU-profile workflow safety change. It removes the integrated 48-wake replay and profiles isolated unit suites only. Draft; no merge.
 - **PR #906** was closed in favour of PR #904. **PR #907** was closed in favour of PR #908.
 
 ### CPU-profile workflow incident and correction
 - The old release-branch candidate CPU-profile workflow automatically ran integrated 48-wake offline workload [run #50577651568](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50577651568) after a watched PR path changed. I did not trigger it, did not inspect or use its profile artifact, and it had no live Cloudflare/Moltbook credentials. It did not touch production, but it violated the owner's explicit no-heartbeat-replay rule.
-- The release-candidate workflow was changed in PR #904 to run isolated scheduled-handler/reporting unit suites and discovery/fake-D1 regressions only. The subsequent candidate profile run [#50578026806](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50578026806) passed using those isolated steps; no 48-wake replay ran.
+- Historical note: PR #904's candidate validation and profile run [#50578026806](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50578026806) are retained as evidence only. Its PR is closed unmerged; do not treat that branch or run as current approval.
 - PR #911 makes the same no-replay correction to the main-branch CPU-profile workflow. Until it merges, do not manually dispatch or use the old integrated workload workflow.
 
 ### Public watchdog evidence
