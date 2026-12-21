@@ -335,7 +335,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // Four rotating feed-discovery reads have their own protected pool.
+    // Profile B's seven-source discovery pool is protected from optional work.
     // Earlier conversation/follow/RSS work cannot consume these requests.
     connectionRetries: 0
   });
