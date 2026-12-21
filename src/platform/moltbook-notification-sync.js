@@ -1826,7 +1826,7 @@ export function createMoltbookNotificationSynchronizer({
     async commitPostQueueWorkUnit({ nextScanCursor = null } = {}) {
       if (nextScanCursor !== null &&
           (typeof nextScanCursor !== 'string' || !nextScanCursor.trim() ||
-            nextScanCursor.length > 160 || /[\\u0000-\\u001f]/u.test(nextScanCursor))) {
+            nextScanCursor.length > 160 || /[\u0000-\u001f]/u.test(nextScanCursor))) {
         throw new TypeError('nextScanCursor must be null or a valid post ID');
       }
       if (nextScanCursor === null) {
