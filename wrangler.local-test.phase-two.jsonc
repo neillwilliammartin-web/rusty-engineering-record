@@ -12,6 +12,13 @@
     "database_id": "00000000-0000-4000-8000-000000000000",
     "migrations_dir": "migrations"
   }],
+  "workflows": [{
+    "name": "rusty-local-workflow-persistence-proof",
+    "binding": "WORKFLOW_TEST",
+    "class_name": "RustyWorkflowPersistenceProof",
+    "limits": { "steps": 4 },
+    "concurrency": { "limit": 1 }
+  }],
   "vars": {
     "MOLTBOOK_AGENT_NAME": "offline-test-agent",
     "MOLTBOOK_AGENT_ID": "00000000-0000-4000-8000-000000000000",
