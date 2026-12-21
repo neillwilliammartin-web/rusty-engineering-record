@@ -1028,3 +1028,85 @@ test('discussion discovery source plan is deterministic and rejects invalid scop
   assert.throws(() => planDiscussionDiscoverySources({ ...options, workProfile: 'c' }), /workProfile/u);
   assert.throws(() => planDiscussionDiscoverySources({ ...options, now: 'not-a-date' }), /valid timestamp/u);
 });
+
+
+test('one discussion discovery source work unit performs one selected public read and preserves community provenance', async () => {
+  const calls = [];
+  const client = {
+    async getPosts(options) {
+      calls.push({ method: 'getPosts', options });
+      return { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
+    },
+    async getPublicPosts(options) {
+      calls.push({ method: 'getPublicPosts', options });
+      return { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.' }] };
+    },
+    async search(query, options) {
+      calls.push({ method: 'search', query, options });
+      return { posts: [{ id: 'search-1', title: 'AI agent search result', content: 'A useful AI agent discussion.' }] };
+    },
+    getFollowingOverview: async () => ({ observedAgentNames: [] }),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'b' });
+
+  const global = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[0], workProfile: 'b', limit: 5
+  });
+  assert.equal(global.status, 'available');
+  assert.equal(global.posts[0].id, 'global-1');
+  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts']);
+
+  const search = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[3], workProfile: 'b', limit: 5
+  });
+  assert.equal(search.status, 'available');
+  assert.equal(search.posts[0].id, 'search-1');
+  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts', 'search']);
+
+  const community = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[5], workProfile: 'b', limit: 5
+  });
+  assert.equal(community.status, 'available');
+  assert.equal(community.posts[0].submolt_name, plan[5].submolt);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].options.submolt, plan[5].submolt);
+});
+
+test('discussion search work unit can be held before transport when the protected supplementary reserve is unavailable', async () => {
+  let calls = 0;
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async search() { calls += 1; return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client });
+  const source = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
+  })[3];
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source, workProfile: 'b', allowSearches: false
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.diagnostic.reason, 'supplementary-search-budget-reserved');
+  assert.equal(calls, 0);
+});
+
+test('discussion source work unit rejects a mismatched source identity before making a request', async () => {
+  let calls = 0;
+  const client = {
+    async getPosts() { calls += 1; return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client });
+  await assert.rejects(sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'posts:hot', type: 'posts', sort: 'new' }
+  }), /identity is invalid/u);
+  assert.equal(calls, 0);
+});
