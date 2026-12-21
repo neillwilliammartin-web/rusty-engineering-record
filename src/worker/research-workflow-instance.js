@@ -5,7 +5,7 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
-import { runNotificationInboxPageWorkflow } from './notification-workflow-coordinator.js';
+import { runNotificationHomeActivityStep, runNotificationInboxPageWorkflow } from './notification-workflow-coordinator.js';
 
 function validateWorkflowPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -80,9 +80,15 @@ export async function runResearchWorkflowInstance({
     scopeId: payload.scopeId,
     workProfile: payload.workProfile
   });
-  const notificationOutcome = await runNotificationInboxPageWorkflow({
+  const homeOutcome = await runNotificationHomeActivityStep({
     step,
     envelope,
+    env,
+    runtimeFactory
+  });
+  const notificationOutcome = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: homeOutcome.envelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory,
@@ -95,6 +101,8 @@ export async function runResearchWorkflowInstance({
     return Object.freeze({
       status: notificationOutcome.status,
       notificationStatus: notificationOutcome.status,
+      homeActivityStatus: homeOutcome.status,
+      homeActivityPostsAvailable: homeOutcome.homeActivityRows.length,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
       executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount,
@@ -113,6 +121,8 @@ export async function runResearchWorkflowInstance({
   return Object.freeze({
     status: outcome.status,
     notificationStatus: notificationOutcome.status,
+    homeActivityStatus: homeOutcome.status,
+    homeActivityPostsAvailable: homeOutcome.homeActivityRows.length,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
     executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
