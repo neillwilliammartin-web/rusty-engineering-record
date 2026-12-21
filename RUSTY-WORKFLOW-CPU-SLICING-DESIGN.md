@@ -184,3 +184,14 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - **Remaining integration:** the compatibility `sync()` path remains authoritative; the standalone inbox/post/comment/cursor operations are not yet separate Workflow coordinator steps. Durable inbox-event item persistence and reply draft/queue/acknowledgement still need extraction, with the same request-budget snapshot carried across every fresh runtime. No production Workflow activation is authorised.
 - **CPU boundary:** offline profiling is diagnostic and does not prove live Cloudflare CPU compliance.
 - **Safety:** production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding, migration, live API call/write, challenge replay or deployment. £0 / Cloudflare Free unchanged.
+
+
+## 2026-12-21 — durable post-comment cursor commit
+
+- Exact code/test SHA: `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`.
+- Added `commitNotificationPostCommentPageWorkUnit` as a distinct operation after one-comment processing. It validates the saved checkpoint, checks the expected cursor to reject stale work, refuses advancement while selected comments remain, and requires a valid next cursor when more pages exist. A false durable-save result is an error.
+- Four focused tests cover pending comments, successful advancement, stale checkpoints, and unconfirmed saves.
+- Exact-SHA gates all passed: Source CI `50910814561` (1,889/1,889 tests, zero failures; offline acceptance proof and production/isolated dry-runs passed); fast PR feedback `50910814707`; offline verification `50910815592`; first-pass writing `50910814488`; offline CPU profile `50910815031`.
+- 29 offline CPU profiles: text-scoring median 0.0756 to 0.0266 ms/call with exact result equality; London-time conversion median 18.262 to 7.234 ms per 1,825 conversions with exact result equality. These are Node/offline workloads, not Cloudflare CPU measurements.
+- Inbox item persistence and end-to-end Workflow orchestration remain outstanding. No production integration.
+- Worker v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free configuration remain untouched. PR #963 remains draft and undeployed.
