@@ -305,7 +305,9 @@ export async function runObservabilitySocialPulseWatchdog({
   const previousLastQueried = parseIso(previousState?.lastQueriedTo);
   let historyGapSince = parseIso(previousState?.historyGapSince);
   const missingCheckpoint = historyStatus !== 'restored' || previousLastQueried === null;
-  if (missingCheckpoint && historyGapSince === null) historyGapSince = nowMs;
+  const checkpointGap = previousLastQueried !== null &&
+    eventTimestampMs - previousLastQueried > MAX_CHECKPOINT_GAP_MS;
+  if ((missingCheckpoint || checkpointGap) && historyGapSince === null) historyGapSince = nowMs;
   if (merged.trimmed || queryTruncated || normalized.stats.normalizationIncomplete ||
       normalized.stats.normalisedHeartbeats === 0 || queryBudgetExceeded) {
     historyGapSince = nowMs;
