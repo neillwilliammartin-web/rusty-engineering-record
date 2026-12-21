@@ -1,3 +1,14 @@
+## 21 December 2026 01:00 UTC — first v327 CPU sample and watchdog scheduling gap
+
+- **Natural Cloudflare invocation:** 00:45:46 scheduled / 00:45:47 actual; status success; CPU **1,386.090 ms**; Cron `15,45 * * * *` unchanged.
+- Compared with the final pre-v327 00:15 sample (1,138.658 ms), CPU is 247.432 ms (**21.7% higher**). v327 has not demonstrated CPU improvement; one sample does not establish root cause or a trend. Do not claim compliance with the Free 10 ms Cron allowance.
+- **01:00 GitHub Actions watchdog:** no 01:00 or 00:30 run was visible. The workflow file is present on `main` and configured for `0,30 * * * *`; this is a watchdog scheduling/delivery/visibility gap, not evidence of a missed Cloudflare Cron wake. The 00:00 watchdog run [50697908799](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50697908799) remains the latest visible run and raised `RST-WDG-006`.
+- Next expected watchdog: **01:30 UTC**. Do not dispatch manually, replay a heartbeat or generate production traffic. Investigate GitHub Actions schedule delivery separately.
+- **Repository housekeeping:** complete REST pagination confirms exactly 1,005 branch refs; 971 unique head commits; 20 duplicate-head groups across 54 refs; all 1,005 report `protected:false`. No branches were deleted. Open PRs: 0; open engineering issues: 5. Detailed review is in `BRANCH-AND-PR-STATUS.md`.
+- No production Worker, D1, KV, Workers AI, Moltbook state, Cron or automation settings were changed during this checkpoint.
+
+---
+
 ## 21 December 2026 00:58 UTC — current queue, CPU and repository-hygiene checkpoint
 
 ### Production release
