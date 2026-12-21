@@ -146,8 +146,19 @@ function safeStepSummary(step, index) {
       discovery_requests_used: optionalCount(budget?.used),
       discovery_requests_limit: optionalCount(budget?.limit),
       discovery_requests_remaining: optionalCount(budget?.remaining),
+      optional_research_budget: safeOperationalSnapshot(research.requestBudgets?.optionalResearch),
+      fresh_thread_reads_budget: safeOperationalSnapshot(research.requestBudgets?.freshThreadReads),
       sources: safeDiscoverySources(research)
     } : null,
+    internal_action_budget: safeOperationalSnapshot(
+      result?.resourceBudgetDiagnostics ?? step?.resourceBudgetDiagnostics
+    ),
+    notification_reply_budget: safeOperationalSnapshot(
+      result?.notificationReplyBudgetDiagnostics ?? step?.notificationReplyBudgetDiagnostics
+    ),
+    shared_comment_reply_budget: safeOperationalSnapshot(
+      result?.sharedCommentReplyBudget ?? step?.sharedCommentReplyBudget
+    ),
     notifications: notification && typeof notification === 'object' ? {
       available: typeof notification.available === 'boolean' ? notification.available : null,
       reply_jobs_created: optionalCount(notification.replyJobsCreated),
@@ -230,6 +241,10 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     step?.notificationSync || step?.notifications)?.notificationSync ??
     [...stepResults].reverse().find(step => step?.notifications)?.notifications ?? null;
   const discoveryBudget = latestResearch?.requestBudgets?.discussionDiscovery;
+  const optionalResearchBudget = latestResearch?.requestBudgets?.optionalResearch;
+  const freshThreadReadsBudget = latestResearch?.requestBudgets?.freshThreadReads;
+  const latestRawStep = rawSteps.at(-1);
+  const latestStepResult = stepResults.at(-1);
   const notification = latestNotification && typeof latestNotification === 'object' ? latestNotification : {};
   const scheduledPost = report?.counts ? safeOperationalSnapshot({
     models: report.counts.scheduledPostModels,
@@ -274,7 +289,22 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       research_discovery_requests_used: optionalCount(discoveryBudget?.used),
       research_discovery_requests_limit: optionalCount(discoveryBudget?.limit),
       research_discovery_requests_remaining: optionalCount(discoveryBudget?.remaining),
+      research_optional_requests_used: optionalCount(optionalResearchBudget?.used),
+      research_optional_requests_limit: optionalCount(optionalResearchBudget?.limit),
+      research_optional_requests_remaining: optionalCount(optionalResearchBudget?.remaining),
+      research_fresh_thread_reads_used: optionalCount(freshThreadReadsBudget?.used),
+      research_fresh_thread_reads_limit: optionalCount(freshThreadReadsBudget?.limit),
+      research_fresh_thread_reads_remaining: optionalCount(freshThreadReadsBudget?.remaining),
       research_discovery_sources: latestResearch ? safeDiscoverySources(latestResearch) : null,
+      internal_action_budget: safeOperationalSnapshot(
+        latestStepResult?.resourceBudgetDiagnostics ?? latestRawStep?.resourceBudgetDiagnostics
+      ),
+      notification_reply_budget: safeOperationalSnapshot(
+        latestStepResult?.notificationReplyBudgetDiagnostics ?? latestRawStep?.notificationReplyBudgetDiagnostics
+      ),
+      shared_comment_reply_budget: safeOperationalSnapshot(
+        latestStepResult?.sharedCommentReplyBudget ?? latestRawStep?.sharedCommentReplyBudget
+      ),
       notification_draft_attempts: optionalCount(notification.draftAttempts),
       notification_draft_accepted: optionalCount(notification.draftAccepted),
       notification_draft_failures: optionalCount(notification.draftFailures),
