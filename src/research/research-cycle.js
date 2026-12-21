@@ -600,9 +600,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
   if (workUnit !== null && (!workUnit || typeof workUnit !== 'object' ||
-      !['conversation', 'discussion-candidate'].includes(workUnit.kind) ||
+      !['conversation', 'discussion-candidate', 'discussion-discovery'].includes(workUnit.kind) ||
       typeof workUnit.recordId !== 'string' || !workUnit.recordId.trim())) {
-    throw new TypeError('workUnit must be null or a conversation/discussion-candidate unit with a recordId');
+    throw new TypeError('workUnit must be null or a conversation/discussion discovery/candidate unit with a recordId');
   }
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
@@ -613,7 +613,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       totalScoreSum: 0,
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
-    }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+    }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let rustyResearchContext = null;
   const getRustyResearchContext = async () => {
     if (rustyResearchContext !== null) return rustyResearchContext;
@@ -1004,8 +1004,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // conversations so unseen human replies are preserved, but stop lower-
   // priority discovery until the next daily reset.
   const candidateWorkUnit = workUnit?.kind === 'discussion-candidate';
-  const discussionsDue = (workUnit === null || candidateWorkUnit) && !aiBudgetUnavailable &&
-    (candidateWorkUnit || Boolean(sources.listDiscussions)) &&
+  const discussionDiscoveryWorkUnit = workUnit?.kind === 'discussion-discovery';
+  const discussionsDue = (workUnit === null || candidateWorkUnit || discussionDiscoveryWorkUnit) &&
+    !aiBudgetUnavailable && (candidateWorkUnit || Boolean(sources.listDiscussions)) &&
     (candidateWorkUnit || await due('discussions'));
   const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
@@ -1162,7 +1163,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
-      if (typeof repository.getBudgetSnapshot === 'function' &&
+      if (!discussionDiscoveryWorkUnit &&
+          typeof repository.getBudgetSnapshot === 'function' &&
           typeof repository.getCommunityActionBudgetSnapshot === 'function') {
         const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
         if (!sharedBudget.ok) {
@@ -1199,6 +1201,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
+        if (discussionDiscoveryWorkUnit) {
+          summary.discussionCandidatesSaved += 1;
+          continue;
+        }
         const commentsOnlyReader = typeof sources.getFreshDiscussionComments === 'function' ||
           typeof sources.getDiscussionComments === 'function';
         const discussionReader = sources.getFreshDiscussionComments ??
@@ -1452,7 +1458,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       summary.discussionsFound = ranked.length;
       // Votes are independent public actions, not part of a single-candidate
-      // processing unit. Keep them on the ordinary full research-cycle path.
+      // processing or discovery unit. Keep them on the ordinary full research-cycle path.
       if (workUnit === null) {
         // A vote is optional research too. Keep four requests in reserve so the
         // due RSS scan still has a fair chance after discussion-thread reads.
@@ -1477,7 +1483,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         } else {
           summary.voteDeferredByPriorityResearch = true;
         }
+      }
+      if (workUnit === null || discussionDiscoveryWorkUnit) {
         await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
+        if (discussionDiscoveryWorkUnit) summary.discussionDiscoveryCompleted = true;
       }
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
@@ -1962,7 +1971,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       recordId: workUnit.recordId,
       completed: workUnit.kind === 'conversation'
         ? summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
-        : summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0
+        : workUnit.kind === 'discussion-candidate'
+          ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0
+          : summary.discussionDiscoveryCompleted === true
     };
   }
   return summary;
