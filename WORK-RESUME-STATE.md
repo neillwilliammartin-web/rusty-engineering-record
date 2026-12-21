@@ -1,3 +1,18 @@
+## 2026-12-21T22:15:47Z — durable inbox event Workflow step
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `5f18a9a6543c17f12ffffd126a9df36f1ee330df`. PR remains open and draft.
+- **Exact-head gates:** all five passed. Source CI [50912046965] passed **1,900/1,900, 0 failed**. First-pass writing [50912046883], offline verification [50912046953], fast PR feedback [50912046929], and offline CPU profile [50912046890] all passed. Source CI also passed the exact-SHA production and isolated Wrangler dry-run builds and reproducible artifact checks.
+- **Inbox event persistence:** `persistNotificationInboxItemWorkUnit()` stores one public inbox event using a deterministic ID; replay returns the existing record. Private messages are excluded without storing their content; unfamiliar typed events are durably stored as unclassified rather than guessed into a reply/no-reply category; a save that cannot be confirmed fails closed.
+- **Synchroniser facade:** added `persistInboxItemWorkUnit()`, using the runtime clock when the caller does not supply `checkedAt`. It does not draft a reply or perform a public action.
+- **Durable Workflow step:** added `runNotificationInboxItemStep()`. It validates the event ID against the active `notification-item` work unit, runs inside a zero-retry `step.do`, recreates the runtime with the exact heartbeat-scoped budget snapshot, persists one event, and returns the updated snapshot in the next envelope. Workflow replay reuses the stored step result; deterministic event persistence makes a callback replay safe if the record save happened before the step result was committed.
+- **Identity compatibility:** stable inbox event IDs now accept the API's `id`, `event_id`, `eventId`, `notification_id` and `notificationId` forms, matching the Workflow work-unit identity validation.
+- **Scope boundary:** this is a tested durable item step, not a complete notification Workflow loop. It does not yet orchestrate page acquisition, sequential item steps, reply drafting/queue/acknowledgement or final inbox cursor commit. The legacy `sync()` remains the compatibility/production path. No Cloudflare Workflow resource/binding or production Cron integration exists.
+- **CPU:** offline CPU profile passed; this is not evidence that live Cloudflare CPU overrun is fixed.
+- **Safety:** Worker v331 and natural :15/:45 Cron remain untouched. No production Workflow resource/binding, deployment, production D1/KV operation, migration, AI inference, Moltbook request/write, manual heartbeat/restart or Cron change. £0 / Cloudflare Free and Gemma 4 26B remain unchanged.
+- **Next:** build a durable page-read step and sequential page-item coordinator that carries the page result and the same budget snapshot across every step, then extract reply draft/queue/acknowledgement. Keep the page cursor held until every item has been safely completed and the page-level guard authorises commit.
+
+---
+
 ## 2026-12-21T22:09Z — guarded inbox and post-comment cursor commits
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`. PR remains open and draft.
