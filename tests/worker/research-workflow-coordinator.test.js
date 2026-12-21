@@ -120,10 +120,15 @@ test('coordinator requests one due conversation using completed Workflow IDs', a
     envelope: envelope({ completedWorkUnitKeys: ['conversation:already-done'] }),
     env: {}, now, runtimeFactory: fake.factory
   });
-  assert.deepEqual(calls, [{
+  assert.equal(calls.length, 2, 'refresh the one-row selector after completing the conversation');
+  assert.deepEqual(calls[0], {
     now, maxFollowUps: 3,
     completedWorkUnitKeys: ['conversation:already-done']
-  }]);
+  });
+  assert.deepEqual(calls[1], {
+    now, maxFollowUps: 3,
+    completedWorkUnitKeys: ['conversation:already-done', 'conversation:conversation:one']
+  });
   assert.deepEqual(outcome.envelope.completedWorkUnitKeys, [
     'conversation:already-done', 'conversation:conversation:one'
   ]);
