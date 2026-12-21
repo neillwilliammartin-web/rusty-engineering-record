@@ -1372,8 +1372,8 @@ const WORKFLOW_RESERVED_HEADROOM = 1;
 const WORKFLOW_MAX_BUDGETED_SUBREQUESTS = WORKFLOW_MAX_SUBREQUESTS - WORKFLOW_RESERVED_HEADROOM;
 const WORKFLOW_PHASES = new Set(['research', 'notifications', 'public-actions', 'readback', 'complete']);
 const WORKFLOW_UNIT_KINDS = new Set([
-  'conversation', 'discussion-candidate', 'notification-comment',
-  'notification-reply', 'post', 'public-action-readback'
+  'conversation', 'discussion-discovery', 'discussion-candidate',
+  'notification-comment', 'notification-reply', 'post', 'public-action-readback'
 ]);
 const WORKFLOW_BUDGET_LANES = Object.freeze([
   'core-reads', 'notifications', 'research-optional', 'research-discovery',
