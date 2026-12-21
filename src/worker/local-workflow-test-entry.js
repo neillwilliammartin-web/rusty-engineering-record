@@ -3,6 +3,7 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import isolatedWorker from './isolated-test-entry.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
+import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
 import {
   createHeartbeatWorkflowEnvelope,
   advanceHeartbeatWorkflowEnvelope,
@@ -48,10 +49,23 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
     workProfile: 'b',
     budgetScopeId: markerId,
     subrequestBudgetSnapshot,
-    researchCycle: async ({ sources, workUnit, now: observedAt, workProfile }) => {
+    researchCycle: async ({ sources, repository, workUnit, now: observedAt, workProfile }) => {
       if (workUnit.kind === 'discussion-discovery') {
         const discussions = await sources.listDiscussions({
           limit: 50, now: observedAt, workProfile
+        });
+        await repository.saveResearchRecord({
+          id: markerId + ':candidate',
+          kind: 'discussion-candidate',
+          lane: 'moltbook',
+          subjectId: markerId + ':candidate',
+          title: 'Local workflow proof discussion',
+          summary: 'A local-only discussion used to verify request-budget continuation.',
+          sourceUrl: 'https://www.moltbook.com/post/local-workflow-proof',
+          firstDiscoveredAt: observedAt,
+          createdAt: observedAt,
+          status: 'discovered',
+          evidence: { activityScore: 1 }
         });
         return {
           workUnit: { ...workUnit, completed: Array.isArray(discussions) },
@@ -88,8 +102,16 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       getHeartbeatWorkflowStepOptions(),
       async () => {
         const now = new Date().toISOString();
-        const discoveryUnit = { kind: 'discussion-discovery', recordId: markerId + ':discovery' };
-        const candidateUnit = { kind: 'discussion-candidate', recordId: markerId + ':candidate' };
+        const discoveryUnit = selectNextResearchWorkUnit({
+          now,
+          heartbeatId: markerId,
+          conversations: [],
+          candidates: [],
+          discoveryDue: true
+        });
+        if (discoveryUnit?.kind !== 'discussion-discovery') {
+          throw new Error('Local Workflow selector did not choose the due discovery unit.');
+        }
         const firstRuntime = createLocalResearchRuntime(this.env, markerId, null, now);
         const firstResult = await firstRuntime.runtime.ports.research.runCycle({
           now,
@@ -102,6 +124,20 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         const discoveryUsed = firstResult.subrequestBudgetSnapshot?.lanes?.['research-discovery']?.used;
         if (discoveryUsed !== 7) {
           throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
+        }
+        const savedCandidates = await firstRuntime.runtime.researchRepository.listResearchRecords({
+          kind: 'discussion-candidate',
+          limit: 20
+        });
+        const candidateUnit = selectNextResearchWorkUnit({
+          now,
+          heartbeatId: markerId,
+          candidates: savedCandidates,
+          completedWorkUnitKeys: [discoveryUnit.kind + ':' + discoveryUnit.recordId]
+        });
+        if (candidateUnit?.kind !== 'discussion-candidate' ||
+            candidateUnit.recordId !== markerId + ':candidate') {
+          throw new Error('Local Workflow selector did not choose the saved candidate after discovery.');
         }
         const initialEnvelope = createHeartbeatWorkflowEnvelope({
           heartbeatId: markerId,
