@@ -31,6 +31,7 @@ const row = (id, heartbeatId, at, interactions = []) => ({
   source: {
     event: RUSTY_HEARTBEAT_EVENT,
     heartbeatId,
+    scheduledTime: SCHEDULED_TIME,
     stepSummaries: [{
       socialPulse: {
         status: 'checked',
@@ -42,7 +43,7 @@ const row = (id, heartbeatId, at, interactions = []) => ({
 });
 const HEARTBEAT_ID = 'heartbeat-1';
 const SCHEDULED_TIME = '2026-12-20T05:45:00.000Z';
-const runLookup = options => runLookup({
+const runLookup = options => runObservabilitySocialPulseWatchdog({
   heartbeatId: HEARTBEAT_ID,
   scheduledTime: SCHEDULED_TIME,
   ...options
@@ -153,7 +154,7 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.match(result.summary, /RUSTY SOCIAL PULSE/);
 });
 
-test('restored checkpoint uses a small overlap and reports a complete bounded window', async () => {
+test('restored checkpoint uses the exact heartbeat window and reports a complete bounded lookup', async () => {
   const previousState = {
     version: 1,
     lastQueriedTo: '2026-12-20T05:30:00.000Z',
@@ -303,7 +304,7 @@ test('uses the same narrow exact window even when the saved checkpoint is stale'
   assert.equal(result.nextState.lastQueriedTo, '2026-12-20T06:00:00.000Z');
 });
 
-test('stops pagination on a scan-budget breach and does not advance the checkpoint', async () => {
+test('stops after the single exact lookup on a scan-budget breach and does not advance the checkpoint', async () => {
   const previousState = {
     version: 1,
     lastQueriedTo: '2026-12-20T05:30:00.000Z',
