@@ -163,6 +163,144 @@ export function selectNotificationPostWorkUnit(postIds, processedPostIds, limit 
   };
 }
 
+/**
+ * Build the bounded post order for the resumable notification Workflow.
+ * /home posts lead; saved notification replies and retry markers are
+ * interleaved so one stale post cannot starve fresh work.
+ */
+export function planNotificationPostQueueWorkUnit({
+  homeActivityRows = [],
+  pendingNotifications = [],
+  retryStates = [],
+  lastPostId = null,
+  now,
+  limit = 9
+} = {}) {
+  const checkedAt = iso(now);
+  if (!checkedAt) throw new TypeError('notification post queue requires a valid checked-at timestamp');
+  if (!Array.isArray(homeActivityRows) || !Array.isArray(pendingNotifications) ||
+      !Array.isArray(retryStates)) {
+    throw new TypeError('notification post queue inputs must be arrays');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new TypeError('notification post queue limit must be from 1 to 100');
+  }
+  if (lastPostId !== null && (typeof lastPostId !== 'string' || !lastPostId.trim())) {
+    throw new TypeError('notification post queue cursor must be null or a non-empty post ID');
+  }
+
+  const homeByPost = new Map();
+  for (const row of homeActivityRows) {
+    const id = typeof row?.postId === 'string' ? row.postId.trim() : '';
+    const count = row?.newNotificationCount;
+    if (!id || id.length > 160 || /[\u0000-\u001f]/u.test(id) ||
+        !Number.isSafeInteger(count) || count < 1 || count > 200 ||
+        isNotificationReplyExpired(row.latestAt, checkedAt)) continue;
+    homeByPost.set(id, {
+      postId: id,
+      newNotificationCount: count,
+      latestAt: iso(row.latestAt)
+    });
+  }
+
+  const notificationsByPost = new Map();
+  for (const item of pendingNotifications) {
+    if (!item || item.acknowledgedAt || item.expiredAt || item.retiredAt ||
+        isNotificationReplyExpired(item.receivedAt, checkedAt)) continue;
+    const post = typeof item.postId === 'string' ? item.postId.trim() : '';
+    const comment = typeof item.commentId === 'string' ? item.commentId.trim() : '';
+    if (!post || post.length > 160 || /[\u0000-\u001f]/u.test(post) ||
+        !comment || comment.length > 160 || /[\u0000-\u001f]/u.test(comment)) continue;
+    if (!notificationsByPost.has(post)) notificationsByPost.set(post, []);
+    const list = notificationsByPost.get(post);
+    if (!list.some(entry => entry.commentId === comment)) {
+      list.push({
+        commentId: comment,
+        eventType: typeof item.eventType === 'string' ? item.eventType : null
+      });
+    }
+  }
+
+  const retryByPost = new Map();
+  for (const state of retryStates) {
+    const id = typeof state?.postId === 'string' ? state.postId.trim() : '';
+    if (!id || id.length > 160 || /[\u0000-\u001f]/u.test(id)) continue;
+    retryByPost.set(id, state);
+  }
+  const homeIds = [...homeByPost.keys()];
+  const notificationIds = [...notificationsByPost.keys()];
+  const retryIds = [...retryByPost.keys()];
+  const postIds = [...new Set([...notificationIds, ...homeIds, ...retryIds])];
+  const homePriority = new Set(homeIds);
+  const orderedPostIds = postIds.slice().sort((a, b) =>
+    Number(homePriority.has(b)) - Number(homePriority.has(a))
+  );
+  const cursorIndex = lastPostId === null ? -1 : orderedPostIds.indexOf(lastPostId);
+  const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+  const retryPostIds = [...new Set([...homeIds, ...retryIds, ...notificationIds])]
+    .filter(id => orderedPostIds.includes(id))
+    .slice(0, limit > 2 ? Math.floor(limit / 3) : 1);
+  const retryPriority = new Set(retryPostIds);
+  const pendingBeforeCursor = cursorIndex >= 0
+    ? orderedPostIds.slice(0, cursorIndex + 1).filter(id =>
+        retryByPost.has(id) || notificationsByPost.has(id))
+    : [];
+  const normalScanOrder = [
+    ...afterCursor.filter(id => !retryPriority.has(id)),
+    ...pendingBeforeCursor.filter(id => !retryPriority.has(id))
+  ];
+  const scanOrder = [];
+  let retryIndex = 0;
+  let normalPostsSinceRetry = 0;
+  const firstHomePriorityRetry = retryPostIds.find(id => homePriority.has(id)) ?? null;
+  if (firstHomePriorityRetry) {
+    scanOrder.push(firstHomePriorityRetry);
+    retryIndex = retryPostIds.indexOf(firstHomePriorityRetry) + 1;
+  }
+  if (limit <= 1 && retryIndex === 0 && retryPostIds.length > 0) {
+    scanOrder.push(retryPostIds[retryIndex++]);
+  }
+  const normalPostsBeforeRetry = limit > 2 ? 2 : 1;
+  for (const id of normalScanOrder) {
+    scanOrder.push(id);
+    normalPostsSinceRetry += 1;
+    if (normalPostsSinceRetry >= normalPostsBeforeRetry && retryIndex < retryPostIds.length) {
+      scanOrder.push(retryPostIds[retryIndex++]);
+      normalPostsSinceRetry = 0;
+    }
+  }
+  while (retryIndex < retryPostIds.length) scanOrder.push(retryPostIds[retryIndex++]);
+
+  const selected = selectNotificationPostWorkUnit(scanOrder, new Set(), limit);
+  const posts = selected.items.map(postIdValue => {
+    const home = homeByPost.get(postIdValue);
+    const notifications = notificationsByPost.get(postIdValue) ?? [];
+    const retry = retryByPost.get(postIdValue);
+    return Object.freeze({
+      postId: postIdValue,
+      postNotifiedCommentIds: Object.freeze(notifications.map(item => item.commentId).slice(0, 200)),
+      homeReportedCount: home?.newNotificationCount ?? 0,
+      homeLatestAt: home?.latestAt ?? null,
+      eventType: notifications.find(item => item.eventType)?.eventType ?? null,
+      pageCursor: retry?.cursor ?? null,
+      processedCommentIds: Object.freeze(Array.isArray(retry?.processedCommentIds)
+        ? retry.processedCommentIds.filter(id => typeof id === 'string').slice(-500) : [])
+    });
+  });
+  return Object.freeze({
+    posts: Object.freeze(posts),
+    hasMore: selected.hasMore,
+    remainingCount: selected.remainingCount,
+    orderedPostIds: Object.freeze(orderedPostIds),
+    scanOrder: Object.freeze(scanOrder),
+    nextScanCursor: posts.length ? posts[posts.length - 1].postId : lastPostId,
+    expiredHomeActivityPostIds: Object.freeze(homeActivityRows
+      .filter(row => isNotificationReplyExpired(row?.latestAt, checkedAt))
+      .map(row => typeof row?.postId === 'string' ? row.postId.trim() : '')
+      .filter(Boolean))
+  });
+}
+
 export function selectNotificationCommentWorkUnit(selectedComments, processedCommentIds, limit = 1) {
   if (!(selectedComments instanceof Map)) throw new TypeError('selected notification comments must be a Map');
   if (!(processedCommentIds instanceof Set)) throw new TypeError('processed notification comment IDs must be a Set');
@@ -1534,6 +1672,93 @@ export function createMoltbookNotificationSynchronizer({
           reason: error?.code ?? error?.name ?? 'home-read-failed'
         });
       }
+    },
+    async selectPostQueueWorkUnit(input = {}) {
+      const checkedAt = iso(input.checkedAt ?? clock.now());
+      if (!checkedAt) throw new TypeError('notification post selection requires a valid checked-at timestamp');
+      const limit = input.limit ?? maxPosts;
+      const listPending = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (!listPending) throw new TypeError('notification post selection cannot read saved notification records');
+      const pendingRecords = await listPending(500);
+      if (!Array.isArray(pendingRecords)) throw new TypeError('saved notification records are invalid');
+      const recoverable = await pendingNotificationsNeedingRecovery(pendingRecords, repository, checkedAt);
+      const activePending = recoverable.filter(item =>
+        !isNotificationReplyExpired(item?.receivedAt, checkedAt)
+      );
+      let retryStates = [];
+      if (typeof repository.listPendingNotificationCommentPageStates === 'function') {
+        retryStates = await repository.listPendingNotificationCommentPageStates(100);
+        if (!Array.isArray(retryStates)) throw new TypeError('notification comment retry state list is invalid');
+      }
+      const expiredHomeIds = new Set((input.homeActivityRows ?? [])
+        .filter(row => isNotificationReplyExpired(row?.latestAt, checkedAt))
+        .map(row => typeof row?.postId === 'string' ? row.postId.trim() : '')
+        .filter(Boolean));
+      const activeNotificationPostIds = new Set(activePending
+        .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+        .filter(Boolean));
+      const retainedRetryStates = [];
+      for (const state of retryStates) {
+        const id = typeof state?.postId === 'string' ? state.postId.trim() : '';
+        if (!id || !expiredHomeIds.has(id) || activeNotificationPostIds.has(id) ||
+            typeof repository.setNotificationCommentPageState !== 'function') {
+          retainedRetryStates.push(state);
+          continue;
+        }
+        try {
+          const cleared = await repository.setNotificationCommentPageState(id, null);
+          if (cleared === false) retainedRetryStates.push(state);
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          retainedRetryStates.push(state);
+        }
+      }
+      let lastPostId = null;
+      if (typeof repository.getNotificationScanCursor === 'function') {
+        try {
+          const saved = await repository.getNotificationScanCursor();
+          lastPostId = typeof saved === 'string' ? saved : saved?.postId ?? null;
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+        }
+      }
+      const queue = planNotificationPostQueueWorkUnit({
+        homeActivityRows: Array.isArray(input.homeActivityRows) ? input.homeActivityRows : [],
+        pendingNotifications: activePending,
+        retryStates: retainedRetryStates,
+        lastPostId,
+        now: checkedAt,
+        limit
+      });
+      const statesByPost = new Map();
+      if (queue.posts.length && typeof repository.getNotificationCommentPageStates === 'function') {
+        const states = await repository.getNotificationCommentPageStates(queue.posts.map(item => item.postId));
+        if (!Array.isArray(states)) throw new TypeError('notification comment-page state batch is invalid');
+        for (const state of states) {
+          if (typeof state?.postId === 'string') statesByPost.set(state.postId, state);
+        }
+      }
+      const posts = queue.posts.map(item => {
+        const saved = statesByPost.get(item.postId);
+        return Object.freeze({
+          ...item,
+          pageCursor: saved?.cursor ?? item.pageCursor ?? null,
+          processedCommentIds: Object.freeze(Array.isArray(saved?.processedCommentIds)
+            ? saved.processedCommentIds.filter(id => typeof id === 'string').slice(-500)
+            : [...item.processedCommentIds])
+        });
+      });
+      return Object.freeze({
+        status: 'available',
+        ...queue,
+        posts: Object.freeze(posts),
+        pendingNotificationRecordsLoaded: pendingRecords.length,
+        pendingNotificationsSelected: activePending.length,
+        retryStatesLoaded: retryStates.length
+      });
     },
     selectPostWorkUnit(input = {}) {
       return selectNotificationPostWorkUnit(
