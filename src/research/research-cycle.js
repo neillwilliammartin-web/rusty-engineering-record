@@ -1401,8 +1401,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       summary.discussionsFound = ranked.length;
-      // A vote is optional research too. Keep four requests in reserve so the
-      // due RSS scan still has a fair chance after discussion-thread reads.
+      // A vote is optional research too. Keep the single lower-priority request
+      // for RSS or a public-feed fallback; Profile B discovery stays protected.
       const voteBudget = typeof sources.getBudgetSnapshot === 'function'
         ? sources.getBudgetSnapshot() : null;
       if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
@@ -1850,8 +1850,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   }
 
   // Capture each request lane after the cycle. Profile B's protected
-  // seven-request discovery allowance is four source reads plus three fresh
-  // thread-comment reads; optional conversation/RSS work must remain separate.
+  // seven protected source-discovery reads and three separate fresh-thread
+  // comment reads; optional conversation/RSS work must remain separate.
   const safeSubrequestBudget = snapshot => {
     if (!snapshot || typeof snapshot !== 'object') return null;
     const numeric = value => Number.isFinite(Number(value)) ? Number(value) : null;

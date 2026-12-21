@@ -275,10 +275,10 @@ export function createRustyWorkerRuntime(env, {
   // readback without stealing fresh public-action or profile capacity.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
-  // Keep Profile B's seven-request discussion-research allowance in physically
-  // separate pools: four feed-discovery requests and three fresh-thread reads.
-  // Optional conversations, follow planning and RSS use their own four-request
-  // pool; they cannot consume either dedicated discussion-research pool.
+  // Keep Profile B's seven source-discovery requests in their own protected pool;
+  // three fresh-thread comment reads have a separate protected pool.
+  // Optional conversations, follow planning, RSS and any public-feed fallback
+  // share one lower-priority request and cannot consume either protected pool.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
@@ -309,7 +309,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional conversations, RSS and follow research are bounded to four requests.
+    // Optional research has one request; a public fallback may use it before RSS.
     connectionRetries: 0
   });
   const researchThreadReadClient = createMoltbookReadClient({
@@ -319,7 +319,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // Four rotating feed-discovery reads have their own protected pool.
+    // All seven source-discovery reads have their own protected pool.
     // Earlier conversation/follow/RSS work cannot consume these requests.
     connectionRetries: 0
   });
