@@ -165,7 +165,7 @@ test('local Wrangler Worker persists isolated D1 proof across a full process res
 });
 
 
-// Separate from the D1 marker proof above: this exercises Workflow instance state and durable sleep recovery.
+// Separate from the D1 marker proof above: this exercises Workflow instance state and durable event-wait recovery.
 test('local Wrangler Workflow state survives a two-process restart and resumes from its saved step', { timeout: 150_000 }, async () => {
   const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-workflow-restart-'));
   const persistDir = resolve(temp, 'wrangler-state');
@@ -222,19 +222,19 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(startProof.ok, true, JSON.stringify(startProof));
     assert.equal(startProof.instanceId, instanceId);
 
-    const sleepUrl = 'http://127.0.0.1:' + port + '/workflow-sleep?instance_id=' +
+    const waitUrl = 'http://127.0.0.1:' + port + '/workflow-wait?instance_id='
       encodeURIComponent(instanceId) + '&marker_id=' + encodeURIComponent(markerId);
-    const sleepResponse = await fetch(sleepUrl, {
+    const waitResponse = await fetch(waitUrl, {
       headers: { 'x-rusty-isolated-test-token': token },
       signal: AbortSignal.timeout(35_000)
     });
-    const sleeping = await sleepResponse.json();
-    assert.equal(sleepResponse.status, 200, JSON.stringify(sleeping));
-    assert.equal(sleeping.ok, true, JSON.stringify(sleeping));
-    assert.equal(sleeping.eventType, 'sleep_started');
-    assert.equal(sleeping.phaseOneMarkerCount, 1);
-    assert.equal(sleeping.publicWritesEnabled, false);
-    assert.equal(sleeping.externalFetchAttempts, 0);
+    const waiting = await waitResponse.json();
+    assert.equal(waitResponse.status, 200, JSON.stringify(waiting));
+    assert.equal(waiting.ok, true, JSON.stringify(waiting));
+    assert.equal(waiting.eventType, 'wait_started');
+    assert.equal(waiting.phaseOneMarkerCount, 1);
+    assert.equal(waiting.publicWritesEnabled, false);
+    assert.equal(waiting.externalFetchAttempts, 0);
 
     await stopWorker(phaseOne);
     phaseOne = null;
