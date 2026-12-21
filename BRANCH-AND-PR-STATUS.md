@@ -1,3 +1,14 @@
+## 2026-12-21T21:18Z — PR #963 post-selector and replay-proof checkpoint
+
+- Production branch: rusty-production-release-20261211. Live Worker remains v331 at 100% traffic; Cron remains 15,45 * * * *.
+- Active candidate: PR #963, branch candidate/rusty-cpu-20261221, exact head 4288f68750ebe30d93ec4ea58d822e06661ba658, open / draft / mergeable / undeployed.
+- Exact-head gates: Source CI [50901140504] and fast feedback [50901140474] passed 1,849/1,849; first-pass writing [50901140457], offline verification [50901140499] and offline CPU profile [50901140661] all passed on the same SHA.
+- New checkpoint: bounded notification post selection now complements pure inbox classification and one-comment work-unit selection. The local Workflow restart proof uses durable isolated-D1 evidence rather than process-local variables after replay. A heartbeat completion regression protects the phase-boundary contract.
+- Evidence boundary: post selection is not yet a standalone durable post-processing operation. Notification sync remains monolithic. Conversation/discovery/candidate research units and compact candidate D1 projection are tested; feed, agent/follow and recommendation units remain outstanding. Local Workflow restart and offline CPU benchmarks are not production CPU or production Workflow proof.
+- Release boundary: no production Workflow resource/binding, remote isolated test, production D1/KV operation, migration, secret change, public action, Cron change or deployment. Keep PR #963 draft. £0 / Cloudflare Free, Gemma 4 26B and Worker v331 remain unchanged. No Barry Onions changes.
+
+---
+
 ## 2026-12-21T21:18:01Z — PR #963 completion-metadata handoff validated
 
 - **Active candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`, exact tested head `4288f68750ebe30d93ec4ea58d822e06661ba658`, **open / draft / mergeable / undeployed**.
