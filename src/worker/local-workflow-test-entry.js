@@ -107,13 +107,15 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           posts: sourceResult.posts,
           subrequestBudgetSnapshot: budgetSnapshot
         });
-        if (source.sourceId === 'posts:new') {
+        if (source.sourceId === 'posts:new' || source.sourceId === 'posts:hot') {
           const proofAt = new Date().toISOString();
+          const proofRecordId = source.sourceId === 'posts:new'
+            ? markerId + ':discovery-proof' : markerId + ':phase-two-source-proof';
           await env.DB.prepare(`INSERT INTO rusty_runtime_records
             (record_type,record_id,created_at,updated_at,payload_json)
             VALUES ('isolated_workflow_test',?,?,?,?)
             ON CONFLICT(record_type,record_id) DO NOTHING`)
-            .bind(markerId + ':discovery-proof', proofAt, proofAt, JSON.stringify({
+            .bind(proofRecordId, proofAt, proofAt, JSON.stringify({
               markerId,
               sourceId: source.sourceId,
               stubbedReadRequests,
@@ -351,32 +353,34 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         envelope: phaseOne.continuationEnvelope,
         env: this.env,
         now: secondNow,
-        maxSteps: 8,
+        maxSteps: 1,
         runtimeFactory: (_env, options) => createLocalResearchRuntime(
           this.env, markerId, options.subrequestBudgetSnapshot, secondNow
         ).runtime
       });
-      if (secondLoop.status !== 'complete' || secondLoop.executedSteps !== 8 ||
-          secondLoop.envelope.phase !== 'complete' || secondLoop.envelope.workUnit !== null) {
-        throw new Error('Local research Workflow did not resume the remaining source units and candidate after restart.');
+      if (secondLoop.status !== 'step-limit' || secondLoop.executedSteps !== 1 ||
+          secondLoop.envelope.stepCount !== 2 ||
+          secondLoop.envelope.workUnit?.kind !== 'discussion-source' ||
+          secondLoop.envelope.workUnit?.recordId !== markerId + ':posts:rising') {
+        throw new Error('Local research Workflow did not resume at the exact next source after restart.');
       }
 
       const continuationEnvelope = secondLoop.envelope;
       const nextSnapshot = continuationEnvelope.subrequestBudgetSnapshot;
       const discoveryUsed = nextSnapshot.lanes['research-discovery'].used;
       const threadReadsUsed = nextSnapshot.lanes['research-thread-reads'].used;
-      const candidateProofRow = await this.env.DB.prepare(
+      const sourceProofRow = await this.env.DB.prepare(
         "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
-      ).bind(markerId + ':candidate-proof').first();
-      const candidateProof = candidateProofRow?.payload_json
-        ? JSON.parse(candidateProofRow.payload_json) : null;
-      const stubbedReadRequests = candidateProof?.stubbedReadRequests ?? 0;
-      if (discoveryUsed !== 7 || threadReadsUsed !== 1 || stubbedReadRequests < 1 ||
-          candidateProof?.publicWritesEnabled !== false) {
+      ).bind(markerId + ':phase-two-source-proof').first();
+      const sourceProof = sourceProofRow?.payload_json
+        ? JSON.parse(sourceProofRow.payload_json) : null;
+      const stubbedReadRequests = sourceProof?.stubbedReadRequests ?? 0;
+      if (discoveryUsed !== 2 || threadReadsUsed !== 0 || sourceProof?.sourceId !== 'posts:hot' ||
+          stubbedReadRequests < 1 || sourceProof?.publicWritesEnabled !== false) {
         throw new Error(
-          'The restarted Workflow did not preserve the discovery and thread-read budgets ' +
+          'The restarted Workflow did not preserve the next source and budget snapshot ' +
           '(discovery=' + discoveryUsed + ', threadReads=' + threadReadsUsed +
-          ', stubbedRequests=' + stubbedReadRequests + ').'
+          ', source=' + sourceProof?.sourceId + ', stubbedRequests=' + stubbedReadRequests + ').'
         );
       }
 
