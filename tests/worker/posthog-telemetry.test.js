@@ -53,7 +53,7 @@ test('content-free event exposes exact heartbeat, research, notification and bud
           publicWrites: 2,
           ordinaryCommentsSent: 1,
           researchProfile: 'b',
-          researchProfileStatus: 'completed',
+          researchProfileStatus: 'completed-with-warnings',
           research: {
             discussionsFound: 5,
             threadsChecked: 3,
@@ -117,7 +117,7 @@ test('content-free event exposes exact heartbeat, research, notification and bud
   assert.equal(event.properties.scheduled_time, '2026-12-21T02:45:00.000Z');
   assert.equal(event.properties.batch_finished, true);
   assert.equal(event.properties.profile_b_attempted, true);
-  assert.equal(event.properties.profile_b_status, 'completed');
+  assert.equal(event.properties.profile_b_status, 'completed-with-warnings');
   assert.equal(event.properties.profile_a_attempted, false);
   assert.equal(event.properties.profile_a_status, 'not-run');
   assert.equal(event.properties.profile_b_feed_scans_attempted, 3);
