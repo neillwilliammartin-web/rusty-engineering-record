@@ -1165,6 +1165,92 @@ test('a deferred post comment prevents both comment and global scan cursor advan
   assert.equal(outcome.envelope.workUnit.kind, 'notification-comment');
 });
 
+test('a later deferred prioritised retry does not undo an earlier normal post cursor commit', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const scanCursorWrites = [];
+  const commentCursorWrites = [];
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit() {
+              return {
+                status: 'available',
+                posts: [
+                  {
+                    postId: 'post-normal',
+                    postNotifiedCommentIds: [],
+                    homeReportedCount: 0,
+                    pageCursor: null,
+                    processedCommentIds: [],
+                    pendingNotifications: [],
+                    isPrioritizedRetry: false
+                  },
+                  {
+                    postId: 'post-prioritised-retry',
+                    postNotifiedCommentIds: [],
+                    homeReportedCount: 0,
+                    pageCursor: null,
+                    processedCommentIds: [],
+                    pendingNotifications: [],
+                    isPrioritizedRetry: true
+                  }
+                ],
+                hasMore: false,
+                remainingCount: 0,
+                nextScanCursor: 'post-normal'
+              };
+            },
+            async processCommentWorkUnit(input) {
+              if (input.postId === 'post-prioritised-retry') {
+                return { status: 'deferred', reason: 'protected-request-budget-exhausted', checkpoint: null };
+              }
+              return {
+                status: 'no-eligible-comment',
+                checkpoint: {
+                  cursor: null,
+                  nextCursor: null,
+                  hasMoreSelected: false,
+                  hasMorePages: false,
+                  limit: 50
+                }
+              };
+            },
+            async commitCommentPageWorkUnit(input) {
+              commentCursorWrites.push(input.postId);
+              return { status: 'committed', committed: true, cursor: null, hasMorePages: false };
+            },
+            async commitPostQueueWorkUnit(input) {
+              scanCursorWrites.push(input.nextScanCursor);
+              return { status: 'committed', committed: true, scanCursor: input.nextScanCursor };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'deferred');
+  assert.deepEqual(commentCursorWrites, ['post-normal']);
+  assert.deepEqual(scanCursorWrites, ['post-normal']);
+  assert.equal(outcome.envelope.workUnit.kind, 'notification-comment');
+  assert.equal(outcome.envelope.cursor.notificationComment.postId, 'post-prioritised-retry');
+});
+
 test('post queue selection replay reuses the saved inventory without another repository read', async () => {
   const step = durableStep();
   const initial = createHeartbeatWorkflowEnvelope({
