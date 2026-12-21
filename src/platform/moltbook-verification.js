@@ -870,6 +870,8 @@ const UNIT_WORDS = Object.freeze({
 });
 
 function canonicalUnitWord(token) {
+  // Canonicalisation is deterministic and callers only read the returned
+  // string/null value, so bounded reuse cannot alter verification decisions.
   if (typeof token !== 'string' || token.length > 32) return canonicalUnitWordUncached(token);
   return boundedMemo(
     CANONICAL_UNIT_WORD_CACHE,
