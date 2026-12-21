@@ -95,6 +95,15 @@ function runtimeFactoryCalls() {
           async commitInboxPageWorkUnit() {
             return { status: 'committed', pageCursorHasMore: false };
           }
+          async selectPostQueueWorkUnit() {
+            return {
+              status: 'available',
+              posts: [],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: null
+            };
+          }
         },
         research: {
           async runCycle() {
@@ -122,7 +131,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 4);
+  assert.equal(outcome.envelope.stepCount, 5);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
@@ -153,7 +162,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 5);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 6);
 });
 
 test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
@@ -221,6 +230,15 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
               pageCursorHasMore: true
             };
           }
+          async selectPostQueueWorkUnit() {
+            return {
+              status: 'available',
+              posts: [],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: null
+            };
+          }
         },
         research: {
           async runCycle() {
@@ -242,8 +260,8 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
-  assert.equal(outcome.executedSteps, 5);
-  assert.equal(factoryCalls.length, 6,
+  assert.equal(outcome.executedSteps, 6);
+  assert.equal(factoryCalls.length, 7,
     'initialisation, page read, item persistence, cursor decision and research selection each use the expected runtime');
 });
 
