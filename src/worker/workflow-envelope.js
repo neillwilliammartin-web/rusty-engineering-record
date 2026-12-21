@@ -299,8 +299,12 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
   publicWrites = envelope?.publicWrites ?? 0,
   lastPublicWriteAt = envelope?.lastPublicWriteAt ?? null,
   subrequestBudgetSnapshot,
-  completedWorkUnit = false
-} = {}) {
+  completedWorkUnit: completedWorkUnitInput = false
+} = {}, options = {}) {
+  const completedWorkUnit = options.completedWorkUnit ?? completedWorkUnitInput;
+  if (typeof completedWorkUnit !== 'boolean') {
+    throw new TypeError('completedWorkUnit must be a boolean');
+  }
   const current = validateEnvelopeShape(envelope);
   if (current.phase === 'complete') throw new TypeError('a completed Workflow envelope cannot advance');
   if (current.stepCount >= MAX_WORKFLOW_STEPS) {
