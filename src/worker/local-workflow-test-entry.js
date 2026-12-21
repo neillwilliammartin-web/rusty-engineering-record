@@ -158,7 +158,7 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         });
         const nextCandidate = await repository.getNextDiscussionCandidateWorkUnit({
           now: observedAt,
-          completedWorkUnitKeys: ['discussion-discovery:' + workUnit.recordId]
+          completedWorkUnitKeys: ['discussion-discovery:' + markerId]
         });
         const finalizationAt = new Date(Date.parse(observedAt) + 900000).toISOString();
         await repository.completeDiscussionDiscovery({
@@ -262,7 +262,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         ).bind(markerId + ':discovery-proof').first();
         const proof = proofRow?.payload_json ? JSON.parse(proofRow.payload_json) : null;
         throw new Error(
-          'Local research Workflow did not durably hand discovery to one saved candidate: ' +
+          'Local research Workflow did not durably advance to the next discovery source: ' +
           JSON.stringify({
             status: firstLoop.status,
             executedSteps: firstLoop.executedSteps,
