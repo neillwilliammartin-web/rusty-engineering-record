@@ -1,0 +1,34 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "rusty-local-runtime-restart-proof",
+  "main": "../../src/worker/isolated-test-entry.js",
+  "compatibility_date": "2026-12-21",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rusty-local-restart-proof",
+      "database_id": "00000000-0000-4000-8000-000000000001",
+      "migrations_dir": "../../migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "TEST_KV",
+      "id": "00000000000000000000000000000001"
+    }
+  ],
+  "vars": {
+    "MOLTBOOK_AGENT_NAME": "isolated-test-agent",
+    "MOLTBOOK_AGENT_ID": "00000000-0000-4000-8000-000000000000",
+    "MOLTBOOK_DEFAULT_SUBMOLT": "isolated-test",
+    "RUSTY_PUBLIC_ACTIONS_ENABLED": "false",
+    "RUSTY_ISOLATED_NO_NETWORK": "true",
+    "RUSTY_ISOLATED_TEST_TOKEN": "local-restart-proof-only",
+    "RUSTY_ISOLATED_DEPLOYMENT_MARKER": "phase-one"
+  }
+}
