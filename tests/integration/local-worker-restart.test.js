@@ -244,6 +244,19 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     const secondHealth = await (await fetch('http://127.0.0.1:' + port + '/health')).json();
     assert.notEqual(secondHealth.isolateInstanceId, firstHealth.isolateInstanceId);
 
+    const continueResponse = await fetch('http://127.0.0.1:' + port + '/workflow-continue', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-rusty-isolated-test-token': token
+      },
+      body: JSON.stringify({ instanceId }),
+      signal: AbortSignal.timeout(10_000)
+    });
+    const continueProof = await continueResponse.json();
+    assert.equal(continueResponse.status, 200, JSON.stringify(continueProof));
+    assert.equal(continueProof.ok, true, JSON.stringify(continueProof));
+
     const completed = await waitForStatus(
       phaseTwo,
       status => status.workflowStatus === 'complete' &&
