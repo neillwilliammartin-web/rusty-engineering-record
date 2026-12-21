@@ -143,3 +143,15 @@
 - **Remaining:** per-post comment Workflow steps; notification reply draft/queue/acknowledgement; public-write/readback orchestration; true Cloudflare `WorkflowEntrypoint` export/configuration and isolated-runtime proof. Production scheduled `sync()` remains the compatibility path and is untouched.
 - **CPU boundary:** offline component benchmarks are diagnostic only and do not prove live Cloudflare CPU compliance.
 - **Safety:** Worker v331 and natural :15/:45 Cron untouched; no production Workflow resource/binding, deployment, D1/KV operation, migration, live Moltbook request/write, AI inference, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+
+## Per-post comment Workflow units — 2026-12-21T22:31Z
+
+- **Exact tested source SHA:** `ee6ded454d308ef709dd22895e5f909c7b9b4926`; PR #963 remains open/draft.
+- Added `runNotificationCommentWorkUnitStep()`: one selected public comment per zero-retry durable step. The synchroniser saves the deterministic notification record and processed-ID checkpoint; the coordinator restores and returns the same heartbeat-scoped request-budget snapshot for each fresh runtime.
+- When more selected comments remain, the step schedules the next deterministic comment work unit. Deferred/failed work retains the same active work identity and budget snapshot.
+- Added `runNotificationCommentCursorCommitStep()` as a separate guarded durable step. Pending/stale checkpoints remain held; a cursor advances only after an explicit confirmed commit.
+- These comment units are independently callable but are not yet wired to a post selector/main Workflow loop. Reply draft/queue/acknowledgement and public-write/readback remain outstanding.
+- Exact-head gates: Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile all passed (runs 50914863553, 50914863450, 50914863544, 50914863555, 50914863466). Build/archive/upload checks were dry-runs only.
+- **Still outstanding:** post-selection orchestration, reply workflow, real `WorkflowEntrypoint` export/configuration, isolated runtime proof and live CPU diagnosis. No production activation.
+- **Safety:** Worker v331 and natural :15/:45 Cron untouched; no production Workflow resource/binding, deployment, D1/KV operation, migration, live Moltbook request/write, AI inference, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
