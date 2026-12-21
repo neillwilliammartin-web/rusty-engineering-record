@@ -18,6 +18,7 @@ export const MAX_QUERY_ROWS_READ = 50_000;
 export const MAX_QUERY_BYTES_READ = 5_000_000;
 export const MAX_HISTORY_HEARTBEATS = 2_000;
 export const HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
+export const AGGREGATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1_000;
 export const MAX_QUERY_WINDOW_MS = 1_000;
 export const QUERY_TIME_TOLERANCE_MS = 500;
 
@@ -234,7 +235,7 @@ export async function runObservabilitySocialPulseWatchdog({
       queryWindow: { from: null, to: null },
       query: { pages: 0, rowsReturned: 0, rowsRead: 0, bytesRead: 0, elapsedSeconds: 0, queryBudgetExceeded: false },
       aggregate: aggregateObservabilitySocialPulse([], {
-        from: iso(Math.max(0, nowMs - HISTORY_RETENTION_MS)), to: current.toISOString(),
+        from: iso(Math.max(0, nowMs - AGGREGATION_WINDOW_MS)), to: current.toISOString(),
         historyGap: true, normalizationIncomplete: true
       }),
       nextState: previousState ?? { version: 2, lastQueriedTo: null, heartbeats: [] }
@@ -311,8 +312,13 @@ export async function runObservabilitySocialPulseWatchdog({
   }
   if (historyGapSince !== null && nowMs - historyGapSince >= HISTORY_RETENTION_MS) historyGapSince = null;
   const historyGap = historyGapSince !== null;
-  const aggregate = aggregateObservabilitySocialPulse(merged.heartbeats, {
-    from: iso(Math.max(nowMs - HISTORY_RETENTION_MS, 0)),
+  const aggregationFromMs = Math.max(nowMs - AGGREGATION_WINDOW_MS, 0);
+  const aggregationHeartbeats = merged.heartbeats.filter(item => {
+    const observedMs = parseIso(item.observedAt);
+    return observedMs !== null && observedMs >= aggregationFromMs;
+  });
+  const aggregate = aggregateObservabilitySocialPulse(aggregationHeartbeats, {
+    from: iso(aggregationFromMs),
     to,
     queryTruncated,
     historyLimitReached: merged.trimmed,
