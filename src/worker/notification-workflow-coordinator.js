@@ -38,6 +38,297 @@ function deduplicateInboxItems(items) {
   return unique;
 }
 
+function notificationCommentWorkUnitId(postId, cursor, ordinal) {
+  const identity = postId + '|' + (cursor ?? 'first-page') + '|' + ordinal;
+  let hash = 2166136261;
+  for (let index = 0; index < identity.length; index += 1) {
+    hash ^= identity.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 'post-comment:' + (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function notificationCommentCommitWorkUnitId(postId, cursor) {
+  return notificationCommentWorkUnitId(postId, cursor, 'commit');
+}
+
+function validatePostId(postId) {
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\u0000-\u001f]/u.test(postId)) {
+    throw new TypeError('notification Workflow comment requires a valid post ID');
+  }
+  return postId.trim();
+}
+
+/**
+ * Run exactly one selected public comment as a durable Workflow unit.
+ *
+ * The existing synchroniser owns the deterministic comment record and its
+ * per-post processed-ID checkpoint. This wrapper adds Workflow replay safety
+ * and carries the same heartbeat request-budget snapshot into each fresh
+ * runtime. It never drafts a reply or performs a public write.
+ */
+export async function runNotificationCommentWorkUnitStep({
+  step,
+  envelope,
+  postId,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification Workflow comment requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const safePostId = validatePostId(postId);
+  const observedAt = validTimestamp(now);
+  const state = current.cursor?.notificationComment;
+  if (current.phase !== 'notification-comment' ||
+      current.workUnit?.kind !== 'notification-comment' ||
+      !state || state.postId !== safePostId ||
+      current.workUnit.recordId !== notificationCommentWorkUnitId(
+        safePostId, state.pageCursor ?? null, state.ordinal
+      )) {
+    throw new TypeError('notification Workflow comment envelope does not identify the supplied post unit');
+  }
+  if (!Number.isInteger(state.ordinal) || state.ordinal < 0 || state.ordinal >= 45 ||
+      (state.pageCursor !== null && (typeof state.pageCursor !== 'string' ||
+        state.pageCursor.length > 512 || /[\u0000-\u001f]/u.test(state.pageCursor))) ||
+      !Array.isArray(state.postNotifiedCommentIds) ||
+      state.postNotifiedCommentIds.some(id => typeof id !== 'string' || !id.trim() ||
+        id.length > 160 || /[\u0000-\u001f]/u.test(id)) ||
+      !Number.isInteger(state.homeReportedCount) || state.homeReportedCount < 0 ||
+      state.homeReportedCount > 200 ||
+      (state.homeLatestAt !== null && !Number.isFinite(Date.parse(state.homeLatestAt)))) {
+    throw new TypeError('notification Workflow comment continuation state is invalid');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, commentResult: null });
+  }
+
+  const stepName = getHeartbeatWorkflowStepName(current);
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const runtime = runtimeFactory(env, {
+      workProfile: current.workProfile,
+      budgetScopeId: current.scopeId,
+      subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+    });
+    if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+        typeof runtime.ports?.notifications?.processCommentWorkUnit !== 'function') {
+      throw new TypeError('notification Workflow runtime is missing comment processing or budget snapshot support');
+    }
+    const result = await runtime.ports.notifications.processCommentWorkUnit({
+      postId: safePostId,
+      cursor: state.pageCursor,
+      limit: 50,
+      postNotifiedCommentIds: state.postNotifiedCommentIds,
+      homeReportedCount: state.homeReportedCount,
+      pendingNotifications: [],
+      homeLatestAt: state.homeLatestAt,
+      eventType: state.eventType ?? null
+    });
+    if (!result || typeof result.status !== 'string') {
+      throw new TypeError('notification Workflow comment processor returned an invalid result');
+    }
+    const checkpoint = result.checkpoint && typeof result.checkpoint === 'object'
+      ? result.checkpoint : null;
+    return {
+      status: result.status,
+      reason: result.reason ?? null,
+      commentId: result.processed?.commentId ?? null,
+      notificationId: result.processed?.notificationId ?? null,
+      checkpoint: checkpoint ? {
+        cursor: checkpoint.cursor ?? null,
+        nextCursor: checkpoint.nextCursor ?? null,
+        hasMoreSelected: checkpoint.hasMoreSelected === true,
+        hasMorePages: checkpoint.hasMorePages === true,
+        limit: checkpoint.limit ?? 50
+      } : null,
+      subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+    };
+  });
+
+  if (!persisted || typeof persisted !== 'object' ||
+      typeof persisted.status !== 'string' || !persisted.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification Workflow comment step returned an invalid checkpoint');
+  }
+  if (!['processed', 'no-eligible-comment', 'deferred', 'failed'].includes(persisted.status)) {
+    throw new TypeError('notification Workflow comment step returned an unsupported status');
+  }
+  const checkpoint = persisted.checkpoint;
+  if (['processed', 'no-eligible-comment'].includes(persisted.status) && !checkpoint) {
+    throw new TypeError('notification Workflow comment completion lacks its durable checkpoint');
+  }
+
+  if (persisted.status === 'deferred' || persisted.status === 'failed' ||
+      (persisted.status === 'no-eligible-comment' && checkpoint.hasMoreSelected)) {
+    const held = advanceHeartbeatWorkflowEnvelope(current, {
+      phase: 'notification-comment',
+      workUnit: current.workUnit,
+      cursor: current.cursor,
+      completedWorkUnit: false,
+      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    });
+    return Object.freeze({
+      status: persisted.status === 'no-eligible-comment' ? 'held' : persisted.status,
+      reason: persisted.reason ?? (checkpoint?.hasMoreSelected
+        ? 'reported-comments-remain-but-none-are-visible-yet' : null),
+      envelope: held,
+      commentResult: Object.freeze({
+        commentId: persisted.commentId,
+        notificationId: persisted.notificationId,
+        checkpoint
+      }),
+      stepName
+    });
+  }
+
+  const nextState = {
+    ...state,
+    pageCursor: checkpoint.cursor,
+    ordinal: state.ordinal + 1
+  };
+  const nextWorkUnit = persisted.status === 'processed' && checkpoint.hasMoreSelected
+    ? {
+        kind: 'notification-comment',
+        recordId: notificationCommentWorkUnitId(safePostId, nextState.pageCursor, nextState.ordinal)
+      }
+    : {
+        kind: 'notification-page',
+        recordId: notificationCommentCommitWorkUnitId(safePostId, checkpoint.cursor)
+      };
+  const nextPhase = nextWorkUnit.kind === 'notification-comment'
+    ? 'notification-comment' : 'notification-cursor-commit';
+  const nextCursor = nextWorkUnit.kind === 'notification-comment'
+    ? { ...current.cursor, notificationComment: nextState }
+    : {
+        ...current.cursor,
+        notificationComment: {
+          ...state,
+          pageCursor: checkpoint.cursor,
+          expectedCursor: checkpoint.cursor,
+          nextCursor: checkpoint.nextCursor,
+          hasMorePages: checkpoint.hasMorePages
+        }
+      };
+  const nextEnvelope = advanceHeartbeatWorkflowEnvelope(current, {
+    phase: nextPhase,
+    workUnit: nextWorkUnit,
+    cursor: nextCursor,
+    completedWorkUnit: true,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.status,
+    envelope: nextEnvelope,
+    commentResult: Object.freeze({
+      commentId: persisted.commentId,
+      notificationId: persisted.notificationId,
+      checkpoint
+    }),
+    stepName
+  });
+}
+
+/**
+ * Commit a post's comment cursor in its own durable step, only after the
+ * synchroniser confirms that every selected comment has a processed marker.
+ */
+export async function runNotificationCommentCursorCommitStep({
+  step,
+  envelope,
+  env,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification Workflow comment cursor commit requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const state = current.cursor?.notificationComment;
+  if (current.phase !== 'notification-cursor-commit' ||
+      current.workUnit?.kind !== 'notification-page' ||
+      !state || typeof state.postId !== 'string' ||
+      current.workUnit.recordId !== notificationCommentCommitWorkUnitId(
+        state.postId, state.expectedCursor ?? null
+      )) {
+    throw new TypeError('notification Workflow cursor commit envelope does not identify a post checkpoint');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, commitResult: null });
+  }
+
+  const stepName = getHeartbeatWorkflowStepName(current);
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const runtime = runtimeFactory(env, {
+      workProfile: current.workProfile,
+      budgetScopeId: current.scopeId,
+      subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+    });
+    if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+        typeof runtime.ports?.notifications?.commitCommentPageWorkUnit !== 'function') {
+      throw new TypeError('notification Workflow runtime is missing comment cursor commit or budget snapshot support');
+    }
+    const committed = await runtime.ports.notifications.commitCommentPageWorkUnit({
+      postId: state.postId,
+      expectedCursor: state.expectedCursor ?? null
+    });
+    return {
+      committed,
+      subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+    };
+  });
+  if (!persisted || typeof persisted !== 'object' ||
+      !persisted.committed || typeof persisted.committed.status !== 'string' ||
+      !persisted.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification comment cursor commit returned an invalid checkpoint');
+  }
+  if (persisted.committed.status !== 'committed') {
+    const held = advanceHeartbeatWorkflowEnvelope(current, {
+      phase: 'notification-cursor-commit',
+      workUnit: current.workUnit,
+      cursor: current.cursor,
+      completedWorkUnit: false,
+      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    });
+    return Object.freeze({
+      status: persisted.committed.status,
+      reason: persisted.committed.reason ?? null,
+      envelope: held,
+      commitResult: persisted.committed,
+      stepName
+    });
+  }
+  const nextEnvelope = advanceHeartbeatWorkflowEnvelope(current, {
+    phase: 'complete',
+    workUnit: null,
+    cursor: {
+      ...current.cursor,
+      notificationComment: {
+        ...state,
+        pageCursor: persisted.committed.cursor,
+        expectedCursor: null,
+        nextCursor: null,
+        hasMorePages: false,
+        ordinal: 0
+      }
+    },
+    completedWorkUnit: true,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: 'committed',
+    envelope: nextEnvelope,
+    commitResult: persisted.committed,
+    stepName
+  });
+}
+
 /**
  * Read and freeze one public inbox page as a durable Workflow step.
  *
