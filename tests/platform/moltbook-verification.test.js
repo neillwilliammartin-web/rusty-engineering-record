@@ -940,7 +940,7 @@ test('a rejected answer and feedback are saved for the next independent solve', 
     challengeText: 'A box has six marbles and two are removed. How many remain?',
     answerSubmitted: '8.00',
     reason: 'moltbook-rejected-verification',
-    platformFeedback: { hint: 'The answer should use subtraction.' }
+    platformFeedback: { statusCode: 400, hint: 'The answer should use subtraction.' }
   };
   const solverContexts = [];
   const writes = [];
