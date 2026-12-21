@@ -5,6 +5,7 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
+import { runNotificationInboxPageWorkflow } from './notification-workflow-coordinator.js';
 
 function validateWorkflowPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -31,7 +32,7 @@ function validateWorkflowPayload(payload) {
 }
 
 /**
- * Run one research-only heartbeat as a durable Workflow instance.
+ * Run one bounded notification-inbox page followed by research as a durable Workflow instance.
  *
  * The Workflow payload deliberately contains identifiers and scheduling
  * metadata only: credentials and request-budget counters are never passed
@@ -79,9 +80,31 @@ export async function runResearchWorkflowInstance({
     scopeId: payload.scopeId,
     workProfile: payload.workProfile
   });
-  const outcome = await runResearchWorkflowLoop({
+  const notificationOutcome = await runNotificationInboxPageWorkflow({
     step,
     envelope,
+    env,
+    now: payload.scheduledAt,
+    runtimeFactory,
+    pageLimit: 10
+  });
+
+  // An unfinished notification unit (for example, an unclassified event whose
+  // page cursor must remain open) is never handed to the research coordinator.
+  if (notificationOutcome.envelope.workUnit !== null) {
+    return Object.freeze({
+      status: notificationOutcome.status,
+      notificationStatus: notificationOutcome.status,
+      heartbeatId: payload.heartbeatId,
+      workProfile: payload.workProfile,
+      executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount,
+      envelope: notificationOutcome.envelope
+    });
+  }
+
+  const outcome = await runResearchWorkflowLoop({
+    step,
+    envelope: notificationOutcome.envelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory
@@ -89,9 +112,10 @@ export async function runResearchWorkflowInstance({
 
   return Object.freeze({
     status: outcome.status,
+    notificationStatus: notificationOutcome.status,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: outcome.executedSteps,
+    executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
     envelope: outcome.envelope
   });
 }
