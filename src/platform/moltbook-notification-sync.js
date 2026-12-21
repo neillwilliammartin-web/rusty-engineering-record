@@ -172,6 +172,7 @@ export function planNotificationPostQueueWorkUnit({
   homeActivityRows = [],
   pendingNotifications = [],
   retryStates = [],
+  currentPagePostIds = [],
   lastPostId = null,
   now,
   limit = 9
@@ -179,7 +180,7 @@ export function planNotificationPostQueueWorkUnit({
   const checkedAt = iso(now);
   if (!checkedAt) throw new TypeError('notification post queue requires a valid checked-at timestamp');
   if (!Array.isArray(homeActivityRows) || !Array.isArray(pendingNotifications) ||
-      !Array.isArray(retryStates)) {
+      !Array.isArray(retryStates) || !Array.isArray(currentPagePostIds)) {
     throw new TypeError('notification post queue inputs must be arrays');
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
@@ -237,6 +238,10 @@ export function planNotificationPostQueueWorkUnit({
   );
   const cursorIndex = lastPostId === null ? -1 : orderedPostIds.indexOf(lastPostId);
   const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+  const retryPrioritySet = new Set([...homeIds, ...retryIds, ...notificationIds]);
+  const currentPagePostIdSet = new Set(currentPagePostIds
+    .filter(id => typeof id === 'string' && id.trim())
+    .map(id => id.trim()));
   const retryPostIds = [...new Set([...homeIds, ...retryIds, ...notificationIds])]
     .filter(id => orderedPostIds.includes(id))
     .slice(0, limit > 2 ? Math.floor(limit / 3) : 1);
@@ -284,7 +289,9 @@ export function planNotificationPostQueueWorkUnit({
       eventType: notifications.find(item => item.eventType)?.eventType ?? null,
       pageCursor: retry?.cursor ?? null,
       processedCommentIds: Object.freeze(Array.isArray(retry?.processedCommentIds)
-        ? retry.processedCommentIds.filter(id => typeof id === 'string').slice(-500) : [])
+        ? retry.processedCommentIds.filter(id => typeof id === 'string').slice(-500) : []),
+      isPrioritizedRetry: retryPrioritySet.has(postIdValue) &&
+        (!currentPagePostIdSet.has(postIdValue) || retryByPost.has(postIdValue))
     });
   });
   return Object.freeze({
@@ -293,7 +300,10 @@ export function planNotificationPostQueueWorkUnit({
     remainingCount: selected.remainingCount,
     orderedPostIds: Object.freeze(orderedPostIds),
     scanOrder: Object.freeze(scanOrder),
-    nextScanCursor: posts.length ? posts[posts.length - 1].postId : lastPostId,
+    nextScanCursor: (() => {
+      const normalPosts = posts.filter(post => post.isPrioritizedRetry !== true);
+      return normalPosts.length ? normalPosts[normalPosts.length - 1].postId : null;
+    })(),
     expiredHomeActivityPostIds: Object.freeze(homeActivityRows
       .filter(row => isNotificationReplyExpired(row?.latestAt, checkedAt))
       .map(row => typeof row?.postId === 'string' ? row.postId.trim() : '')
@@ -1724,10 +1734,22 @@ export function createMoltbookNotificationSynchronizer({
           lastPostId = typeof saved === 'string' ? saved : saved?.postId ?? null;
         } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
+          return Object.freeze({
+            status: 'unavailable',
+            reason: 'notification-scan-cursor-read-failed',
+            posts: Object.freeze([]),
+            hasMore: false,
+            remainingCount: 0,
+            nextScanCursor: null,
+            pendingNotificationRecordsLoaded: pendingRecords.length,
+            pendingNotificationsSelected: activePending.length,
+            retryStatesLoaded: retryStates.length
+          });
         }
       }
       const queue = planNotificationPostQueueWorkUnit({
         homeActivityRows: Array.isArray(input.homeActivityRows) ? input.homeActivityRows : [],
+        currentPagePostIds: Array.isArray(input.currentPagePostIds) ? input.currentPagePostIds : [],
         pendingNotifications: activePending,
         retryStates: retainedRetryStates,
         lastPostId,
@@ -1814,6 +1836,14 @@ export function createMoltbookNotificationSynchronizer({
         return Object.freeze({ status: 'not-supported', committed: false, scanCursor: null });
       }
       const committed = await repository.setNotificationScanCursor(nextScanCursor.trim());
+      if (committed === false) {
+        return Object.freeze({
+          status: 'failed',
+          committed: false,
+          reason: 'notification-scan-cursor-not-confirmed',
+          scanCursor: null
+        });
+      }
       return Object.freeze({
         status: 'committed',
         committed: true,
