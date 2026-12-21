@@ -18,11 +18,11 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-19-1026.md](CURRENT-HANDOVER-2026-12-19-1026.md) — latest v300 production release, independent Cloudflare readback, strict verification and next safe checkpoint.
-2. [HEARTBEAT-REPORT-2026-12-19-0915.md](HEARTBEAT-REPORT-2026-12-19-0915.md) — last confirmed heartbeat report in the current handover; historical evidence, not a post-v300 result.
+1. [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) — **single current handover** for v327, deployment evidence, open work and next safe checkpoint.
+2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit. Older entries are historical.
 3. [CURRENT-HANDOVER-2026-12-19-0915.md](CURRENT-HANDOVER-2026-12-19-0915.md) — previous v297 handover and evidence.
 4. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological operator handover and release history.
-5. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
+5. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence; newest entry first.
 6. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
 7. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
 8. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
@@ -42,7 +42,7 @@ A candidate's offline test pass does not clear a production safety pause. After 
 
 ---
 
-*Engineering documentation. The latest dated [current handover](CURRENT-HANDOVER-2026-12-19-1026.md) is the immediate source for v300 and the 10:25 deployment readback. The next post-v300 result must come from the natural 10:45 heartbeat; do not replay or manually trigger it. The completion register and status file retain the chronological audit; older version snapshots are superseded by the newest dated handover. RELEASE-RUNBOOK.md remains the operating procedure.*
+*Engineering documentation. The [21 December v327 handover](CURRENT-HANDOVER-2026-12-21-0040.md) is the current operator source. At its 00:40 UTC checkpoint, the next natural heartbeat was 00:45 and the next independent CPU watchdog was 01:00; neither result is claimed early. The release runbook remains the only approved release procedure. Historical snapshots are retained for audit, not as current instructions.*
 
 
 ## Heartbeat reporting
