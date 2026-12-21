@@ -1149,6 +1149,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       now,
       publicActionState,
       workUnit,
+      getSubrequestBudgetSnapshot,
       settings: researchSettings,
       sources: researchSources,
       repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
