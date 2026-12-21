@@ -300,12 +300,14 @@ export default {
         if (event.done || event.value?.type !== 'wait_started') {
           return Response.json({ ok: false, error: 'Workflow did not enter its durable event wait' }, { status: 409 });
         }
-        const phaseOne = await env.DB.prepare("SELECT COUNT(*) AS total FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+        const phaseOne = await env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
           .bind(markerId + ':phase-one').first();
+        const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
         return Response.json({
           ok: true,
           eventType: event.value.type,
-          phaseOneMarkerCount: Number(phaseOne?.total ?? 0),
+          phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
+          phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
           publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
           externalFetchAttempts: blockedFetchCalls
         });
@@ -353,17 +355,21 @@ export default {
       try {
         const [instance, phaseOne, phaseTwo] = await Promise.all([
           env.WORKFLOW_TEST.get(instanceId),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-one').first(),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-two').first()
         ]);
         const status = await instance.status();
+        const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
+        const phaseTwoPayload = phaseTwo?.payload_json ? JSON.parse(phaseTwo.payload_json) : null;
         return Response.json({
           ok: true,
           workflowStatus: status?.status ?? 'unknown',
-          phaseOneMarkerCount: Number(phaseOne?.total ?? 0),
-          phaseTwoMarkerCount: Number(phaseTwo?.total ?? 0),
+          phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
+          phaseTwoMarkerCount: phaseTwoPayload?.continuationEnvelope ? 1 : 0,
+          phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
+          phaseTwoEnvelope: phaseTwoPayload?.continuationEnvelope ?? null,
           publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
           externalFetchAttempts: blockedFetchCalls
         });
