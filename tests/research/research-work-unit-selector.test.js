@@ -121,7 +121,7 @@ test('rejects invalid time, heartbeat identity and inventory shapes', () => {
   assert.equal(selectNextResearchWorkUnit({
     now,
     heartbeatId,
-    conversations: [{ id: 'conversation:unsafe\\nrecord', status: 'active' }]
+    conversations: [{ id: 'conversation:unsafe\nrecord', status: 'active' }]
   }), null);
   assert.equal(selectNextResearchWorkUnit({
     now,
