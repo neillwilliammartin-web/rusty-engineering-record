@@ -128,7 +128,12 @@ function isTransientPublicReadFailure(error) {
 
 async function readPublicPostsWithFallback(client, options, { fallbackClient = client } = {}) {
   try {
-    return await client.getPosts(options);
+    // Discovery prefers Moltbook's unauthenticated public-feed route when it
+    // is available. Authenticated reads remain the primary route only for
+    // clients that do not expose that public endpoint.
+    const primaryRead = typeof client.getPublicPosts === 'function'
+      ? client.getPublicPosts.bind(client) : client.getPosts.bind(client);
+    return await primaryRead(options);
   } catch (primaryError) {
     if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
     // The three primary feeds are attempted first. A public fallback is used
