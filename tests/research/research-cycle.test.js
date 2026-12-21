@@ -2966,3 +2966,122 @@ test('Profile B records seven discovery requests and three fresh-thread reads in
   });
   assert.equal(discoveryReads + freshThreadReads, 8);
 });
+
+test('discussion source work units checkpoint one bounded read and reuse it after runtime recreation', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-source.json');
+  const heartbeatId = 'rusty-online-20261221201500000';
+  const workUnit = { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' };
+  const budgetSnapshot = {
+    version: 1, scopeId: heartbeatId, workProfile: 'a',
+    lanes: { 'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 } }
+  };
+  let reads = 0;
+  const sources = {
+    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 0, remaining: 4 }),
+    async readDiscussionDiscoverySourceWorkUnit(input) {
+      reads += 1;
+      assert.equal(input.source.sourceId, 'posts:new');
+      return {
+        sourceId: 'posts:new', status: 'available', broadDiscovery: false,
+        diagnostic: { source: 'posts:new', status: 'available', itemCount: 1 },
+        posts: [{ id: 'post-1', title: 'AI memory', content: 'A useful AI memory discussion.', author: { id: 'agent-1', name: 'Agent One' } }]
+      };
+    }
+  };
+  const input = {
+    now: '2026-12-21T20:15:00.000Z',
+    settings: { discussionScanLimit: 50 },
+    sources,
+    repository,
+    workProfile: 'a',
+    workUnit,
+    getSubrequestBudgetSnapshot: () => budgetSnapshot
+  };
+  const first = await runAutonomousResearchCycle(input);
+  const resumed = await runAutonomousResearchCycle(input);
+  assert.equal(first.workUnit.completed, true);
+  assert.equal(resumed.workUnit.completed, true);
+  assert.equal(reads, 1);
+  assert.deepEqual(resumed.subrequestBudgetSnapshot, budgetSnapshot);
+  const saved = await repository.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new');
+  assert.equal(saved.posts[0].id, 'post-1');
+  assert.equal(saved.heartbeatId, heartbeatId);
+});
+
+test('Profile B supplementary-search preflight decision survives between separate source steps', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-search-plan.json');
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const allowValues = [];
+  const sources = {
+    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 3, remaining: 3 }),
+    async readDiscussionDiscoverySourceWorkUnit(input) {
+      allowValues.push(input.allowSearches);
+      return {
+        sourceId: input.source.sourceId,
+        status: input.allowSearches ? 'available' : 'deferred',
+        broadDiscovery: input.source.broadDiscovery === true,
+        diagnostic: { source: input.source.sourceId, status: input.allowSearches ? 'available' : 'deferred', itemCount: 0 },
+        posts: []
+      };
+    }
+  };
+  const run = sourceId => runAutonomousResearchCycle({
+    now: '2026-12-21T20:45:00.000Z',
+    settings: {},
+    sources,
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':' + sourceId }
+  });
+  await run('search:broad');
+  await run('search:agent-improvement');
+  assert.deepEqual(allowValues, [false, false]);
+  const plan = await repository.getResearchRecord('discussion-source-plan:' + heartbeatId);
+  assert.equal(plan.allowSearches, false);
+  assert.equal(plan.requiredSupplementaryRequests, 4);
+});
+
+test('a reserved source read is not repeated if durable result persistence fails after the GET', async () => {
+  const heartbeatId = 'rusty-online-20261221201500000';
+  const records = new Map();
+  let saves = 0;
+  const repository = {
+    async getResearchRecord(id) { return records.get(id) ?? null; },
+    async listResearchRecords() { return [...records.values()]; },
+    async saveResearchRecord(record) {
+      saves += 1;
+      if (saves === 2) throw new Error('simulated durable result write failure');
+      const saved = { ...record, updatedAt: '2026-12-21T20:15:00.000Z' };
+      records.set(record.id, saved);
+      return saved;
+    }
+  };
+  const budgetSnapshot = {
+    version: 1, scopeId: heartbeatId, workProfile: 'a',
+    lanes: { 'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 } }
+  };
+  let reads = 0;
+  const input = {
+    now: '2026-12-21T20:15:00.000Z',
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 0, remaining: 4 }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        return {
+          sourceId: 'posts:new', status: 'available', posts: [],
+          diagnostic: { source: 'posts:new', status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'a',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' },
+    getSubrequestBudgetSnapshot: () => budgetSnapshot
+  };
+  await assert.rejects(runAutonomousResearchCycle(input), /simulated durable result write failure/u);
+  const resumed = await runAutonomousResearchCycle(input);
+  assert.equal(reads, 1);
+  assert.equal(resumed.discussionSourceDiagnostics[0].errorCode, 'source-read-outcome-uncertain');
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+});
