@@ -231,18 +231,26 @@ test('normalizes structured Workers Observability heartbeat rows and preserves q
 test('normalizes JSON-string sources and ignores unrelated or invalid rows explicitly', () => {
   const rows = [
     { timestamp: Date.parse('2026-12-20T05:15:00.000Z'), source: JSON.stringify({
-      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-string',
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-string', scheduledTime: '2026-12-20T05:15:00.000Z',
       stepSummaries: [{ socialPulse: { recentInteractions: [interaction()], recentInteractionsOmitted: 0 } }]
     }) },
     { timestamp: Date.now(), source: { event: 'rusty-error-detected' } },
     { timestamp: Date.now(), source: '{not-json' },
-    { timestamp: Date.now(), source: { event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-no-pulse', stepSummaries: [] } }
+    { timestamp: Date.now(), source: { event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-no-pulse', scheduledTime: '2026-12-20T05:15:00.000Z', stepSummaries: [] } }
   ];
   const normalized = normalizeObservabilitySocialPulseRows(rows);
   assert.equal(normalized.heartbeats.length, 1);
   assert.deepEqual(normalized.stats, {
-    inputRows: 4, normalisedHeartbeats: 1, ignoredRows: 1,
-    invalidSourceRows: 1, rowsWithoutSocialPulse: 1, truncatedRows: 0,
+    inputRows: 4,
+    normalisedHeartbeats: 1,
+    normalisedSummaryRows: 2,
+    ignoredRows: 1,
+    invalidSourceRows: 1,
+    rowsWithoutSocialPulse: 1,
+    rowsWithoutHeartbeatId: 0,
+    rowsWithoutScheduledTime: 0,
+    rowsWithoutObservationTime: 0,
+    truncatedRows: 0,
     normalizationIncomplete: true
   });
 });
@@ -250,7 +258,7 @@ test('normalizes JSON-string sources and ignores unrelated or invalid rows expli
 test('does not treat an absent or malformed timestamp as a real observation time', () => {
   const normalized = normalizeObservabilitySocialPulseRows([{
     source: {
-      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-no-time',
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-no-time', scheduledTime: '2026-12-20T05:15:00.000Z',
       stepSummaries: [{ socialPulse: { recentInteractions: [interaction()], recentInteractionsOmitted: 0 } }]
     }
   }]);
@@ -264,7 +272,7 @@ test('counts a checked empty inbox as a Social Pulse heartbeat without inventing
   const normalized = normalizeObservabilitySocialPulseRows([{
     timestamp: Date.parse('2026-12-20T05:20:00.000Z'),
     source: {
-      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-empty',
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-empty', scheduledTime: '2026-12-20T05:20:00.000Z',
       stepSummaries: [{ socialPulse: { status: 'checked', recentInteractions: [], recentInteractionsOmitted: 0 } }]
     }
   }]);
@@ -281,6 +289,7 @@ test('normalizes bounded Observability event rows and preserves heartbeat, times
   const source = {
     event: 'rusty-worker-step-batch-finished',
     heartbeatId: 'hb-normalized',
+    scheduledTime: '2026-12-20T05:30:00.000Z',
     stepSummaries: [{
       socialPulse: {
         recentInteractions: [interaction({ notificationId: 'n-normalized', eventId: 'e-normalized' })],
@@ -305,15 +314,106 @@ test('normalizes bounded Observability event rows and preserves heartbeat, times
   assert.equal(result.heartbeats[0].recentInteractionsOmitted, 3);
 });
 
+test('extracts a safe exact-heartbeat work summary without actor IDs or private identifiers', () => {
+  const result = normalizeObservabilitySocialPulseRows([{
+    timestamp: Date.parse('2026-12-20T05:45:02.000Z'),
+    source: {
+      event: 'rusty-worker-step-batch-finished',
+      eventId: 'event-batch-1',
+      heartbeatId: 'hb-summary-1',
+      scheduledTime: '2026-12-20T05:45:00.000Z',
+      cron: '15,45 * * * *',
+      status: 'completed-with-holds',
+      operationMode: 'online',
+      finished: true,
+      stepCount: 2,
+      publicWrites: 2,
+      stepSummaries: [{
+        step: 1,
+        status: 'completed-with-holds',
+        action: 'discussion-first',
+        researchProfile: 'b',
+        researchProfileStatus: 'completed-with-warnings',
+        publicWrites: 2,
+        ordinaryCommentsSent: 1,
+        research: {
+          discussionsFound: 5,
+          threadsChecked: 3,
+          commentsQueued: 2,
+          commentsSkipped: 1,
+          firstPassAccepted: 1,
+          firstPassFailures: 1,
+          repairedAccepted: 0,
+          feedScans: { attempted: 3, checked: 2, deferred: 1 },
+          discussionSources: [{ source: 'search', status: 'available' }, { source: 'community', status: 'deferred' }]
+        },
+        notifications: {
+          replyJobsCreated: 1,
+          draftAttempts: 1,
+          draftAccepted: 0,
+          draftFailures: 1,
+          pendingWork: 2,
+          pageCursorPersisted: true,
+          pageCursorAdvanced: false,
+          pageCursorHasMore: true,
+          inboxReadFailed: false
+        },
+        socialPulse: {
+          interactions: 3,
+          repeatActors: 1,
+          newFollowers: 1,
+          pendingCount: 2,
+          recentInteractions: [{
+            actorId: 'private-actor-id',
+            notificationId: 'private-notification-id',
+            actorName: 'PublicAccount',
+            type: 'comment',
+            contentPreview: 'A public reply with token=do-not-leak',
+            replyStatus: 'awaiting reply',
+            receivedAt: '2026-12-20T05:44:00.000Z'
+          }]
+        },
+        internalActionBudget: {
+          actionBudget: { used: 12, dailyLimit: 45, remaining: 33 },
+          sharedBudget: { used: 40, dailyLimit: 55, remaining: 15 }
+        },
+        notificationReplyBudget: { actionBudget: { used: 3, dailyLimit: 15, remaining: 12 } },
+        scheduledPost: { editorialTotal: 8.5, editorialPassed: true, qaFailures: { repeatedOpening: 1 } }
+      }]
+    }
+  }]);
+  const summary = result.heartbeatSummaries[0];
+  assert.equal(summary.heartbeatId, 'hb-summary-1');
+  assert.equal(summary.scheduledTime, '2026-12-20T05:45:00.000Z');
+  assert.equal(summary.observedAt, '2026-12-20T05:45:02.000Z');
+  assert.equal(summary.publicWrites, 2);
+  assert.equal(summary.stepSummaries[0].researchProfile, 'b');
+  assert.equal(summary.stepSummaries[0].researchProfileStatus, 'completed-with-warnings');
+  assert.equal(summary.stepSummaries[0].research.discussionsFound, 5);
+  assert.equal(summary.stepSummaries[0].research.feedScans.attempted, 3);
+  assert.equal(summary.stepSummaries[0].research.discussionSources.length, 2);
+  assert.equal(summary.stepSummaries[0].notifications.pageCursorAdvanced, false);
+  assert.equal(summary.stepSummaries[0].sharedCommentReplyBudget.sharedBudget.remaining, 15);
+  assert.equal(summary.stepSummaries[0].socialPulse.recentInteractions[0].actorName, 'PublicAccount');
+  assert.equal(summary.stepSummaries[0].socialPulse.recentInteractions[0].contentPreview, 'A public reply with token=[redacted]');
+  const encoded = JSON.stringify(summary);
+  assert.equal(encoded.includes('private-actor-id'), false);
+  assert.equal(encoded.includes('private-notification-id'), false);
+  assert.equal(encoded.includes('do-not-leak'), false);
+});
+
 test('normalizer ignores unrelated events and reports rows without Social Pulse telemetry', () => {
   const result = normalizeObservabilitySocialPulseRows([
     { timestamp: Date.now(), source: { event: 'some-other-event' } },
-    { timestamp: Date.now(), source: { event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-empty', stepSummaries: [] } }
+    { timestamp: Date.now(), source: { event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-empty', scheduledTime: '2026-12-20T05:45:00.000Z', stepSummaries: [] } }
   ]);
   assert.equal(result.heartbeats.length, 0);
+  assert.equal(result.heartbeatSummaries.length, 1);
+  assert.equal(result.heartbeatSummaries[0].heartbeatId, 'hb-empty');
   assert.equal(result.stats.ignoredRows, 1);
   assert.equal(result.stats.rowsWithoutSocialPulse, 1);
   assert.equal(result.stats.invalidSourceRows, 0);
+  assert.equal(result.stats.normalizationIncomplete, false);
 });
 
 test('normalizer marks malformed source JSON instead of silently inventing heartbeat data', () => {
@@ -332,7 +432,7 @@ test('marks truncated Cloudflare event payloads as partial relationship evidence
     timestamp: Date.parse('2026-12-20T05:25:00.000Z'),
     $workers: { truncated: true },
     source: {
-      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-truncated',
+      event: 'rusty-worker-step-batch-finished', heartbeatId: 'hb-truncated', scheduledTime: '2026-12-20T05:25:00.000Z',
       stepSummaries: [{ socialPulse: { recentInteractions: [interaction()], recentInteractionsOmitted: 0 } }]
     }
   }]);
