@@ -29,6 +29,30 @@ function fakeD1() {
             return { success: true, meta: { changes } };
           },
           async all() {
+            if (sql.includes("json_extract(payload_json, '$.score')")) {
+              return { results: [...records.values()]
+                .filter(x => x.kind === 'discussion-candidate')
+                .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+                .slice(0, values[0])
+                .map(x => {
+                  const payload = JSON.parse(x.payload_json);
+                  return {
+                    id: x.id,
+                    score: payload.score ?? null,
+                    first_discovered_at: payload.firstDiscoveredAt ?? null,
+                    created_at: x.created_at,
+                    status: payload.status ?? null,
+                    last_draft_reason: payload.lastDraftReason ?? null,
+                    draft_qa_attempt_count: payload.draftQaAttemptCount ?? null,
+                    draft_attempt_count: payload.draftAttemptCount ?? null,
+                    draft_prompt_version: payload.draftPromptVersion ?? null,
+                    terminal_skip: payload.terminalSkip === true ? 1 : 0,
+                    skip_until: payload.skipUntil ?? null,
+                    next_attempt_at: payload.nextAttemptAt ?? null,
+                    last_draft_attempt_at: payload.lastDraftAttemptAt ?? null
+                  };
+                }) };
+            }
             if (sql.includes('rusty_research_records')) {
               let rows = [...records.values()];
               let index = 0;
@@ -69,6 +93,37 @@ test('D1 adapter loads one selected research record by its primary key', async (
   assert.deepEqual(db.calls.at(-1).values, ['discussion-candidate:selected']);
   assert.equal(await repo.getResearchRecord('missing-record'), null);
   await assert.rejects(repo.getResearchRecord('bad\u0000id'), /valid research record ID/u);
+});
+
+test('D1 adapter returns compact candidate scheduling projections without loading payloads', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'candidate:one', kind: 'discussion-candidate', lane: 'moltbook',
+    subjectId: 'post-one', createdAt: '2026-12-21T19:00:00.000Z',
+    score: 8.5, firstDiscoveredAt: '2026-12-21T18:00:00.000Z',
+    status: 'ai-skipped', lastDraftReason: 'ai-request-failed',
+    draftAttemptCount: 1, draftQaAttemptCount: 0,
+    draftPromptVersion: 'old', terminalSkip: false,
+    skipUntil: '2026-12-21T19:30:00.000Z',
+    nextAttemptAt: '2026-12-21T19:45:00.000Z'
+  });
+  const rows = await repo.listDiscussionCandidateWorkUnits({ limit: 10 });
+  assert.deepEqual(rows, [{
+    id: 'candidate:one', kind: 'discussion-candidate', score: 8.5,
+    firstDiscoveredAt: '2026-12-21T18:00:00.000Z',
+    createdAt: '2026-12-21T19:00:00.000Z', status: 'ai-skipped',
+    lastDraftReason: 'ai-request-failed', draftQaAttemptCount: 0,
+    draftAttemptCount: 1, draftPromptVersion: 'old', terminalSkip: false,
+    skipUntil: '2026-12-21T19:30:00.000Z',
+    nextAttemptAt: '2026-12-21T19:45:00.000Z',
+    lastDraftAttemptAt: null
+  }]);
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /json_extract\(payload_json, '\$\.score'\)/u);
+  assert.match(query.sql, /WHERE kind = 'discussion-candidate'/u);
+  assert.deepEqual(query.values, [10]);
+  assert.deepEqual(await repo.listDiscussionCandidateWorkUnits({ limit: 0 }), []);
 });
 
 test('D1 adapter saves and filters research with bound values', async () => {
