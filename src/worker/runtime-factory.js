@@ -524,6 +524,27 @@ export function createRustyWorkerRuntime(env, {
   let sharedRecentAcceptedComments = [];
   let sharedCreativeHistory;
   let sharedWritingLessons;
+  // Refresh the shared research snapshot after a new record is saved in this
+  // isolate. Otherwise a research cycle that ran earlier in the wake can leave
+  // notification drafting with an empty/stale RSS context. This invalidates
+  // the existing one-per-wake read; it does not add a read to every draft.
+  const originalResearchRepository = runtime.researchRepository;
+  if (originalResearchRepository && typeof originalResearchRepository.saveResearchRecord === 'function') {
+    runtime.researchRepository = new Proxy(originalResearchRepository, {
+      get(target, property) {
+        if (property === 'saveResearchRecord') {
+          return async (...args) => {
+            const saved = await Reflect.apply(target.saveResearchRecord, target, args);
+            sharedResearchRecordsPromise = null;
+            sharedCreativeHistory = null;
+            return saved;
+          };
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+  }
   const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}, contentType = null) => {
     const now = Number.isFinite(Date.parse(input.checkedAt ?? '')) ? input.checkedAt : clock.now();
     sharedDraftHistoryPromise ??= (async () => {

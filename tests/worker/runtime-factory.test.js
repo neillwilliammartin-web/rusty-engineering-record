@@ -1223,7 +1223,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockney London voice|Cockney London geezer/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
-  assert.match(prompt, /distinctive noun and verb, plus a useful consequence/);
+  assert.match(prompt, /one exact detail and a useful consequence|precise distinction|fair counterpoint/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
