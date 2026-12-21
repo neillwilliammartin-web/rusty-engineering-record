@@ -347,7 +347,7 @@ export function scoreMoltbookEditorialDraft(text, {
     clean, premise, seed, kind === 'post' ? 1 : minimumPremiseTokens, draftConcreteTokenValues
   );
   const questionAlignment = kind === 'comment' && requirePremiseAlignment === true
-    ? scoreQuestionAlignment(clean, seed)
+    ? scoreQuestionAlignment(clean, seed, draftConcreteTokenValues)
     : Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]),
       questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({
