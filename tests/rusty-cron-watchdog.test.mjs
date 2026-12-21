@@ -5,6 +5,7 @@ import {
   RUSTY_CRON,
   RUSTY_ENVIRONMENT,
   RUSTY_WORKER_NAME,
+  FREE_PLAN_CRON_CPU_LIMIT_US,
   WATCHDOG_ERRORS,
   buildScheduledInvocationsQuery,
   classifyScheduledEvents,
@@ -391,4 +392,30 @@ test('summary labels pending telemetry without calling it a missed wake', () => 
   });
   assert.match(summary, /TELEMETRY STILL ARRIVING/u);
   assert.match(summary, /pending telemetry, not a confirmed missed wake/u);
+});
+
+
+test('the Free Cron CPU ceiling is exactly 10,000 microseconds and the boundary is inclusive', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const [event] = makeEvents(slots);
+  event.cpuTimeUs = 10_000;
+  const report = classifyScheduledEvents([event], slots);
+
+  assert.equal(FREE_PLAN_CRON_CPU_LIMIT_US, 10_000);
+  assert.equal(report.checks[0].cpuTimeUs, 10_000);
+  assert.equal(report.checks[0].cpuTimeMs, 10);
+  assert.equal(report.checks[0].cpuBudgetStatus, 'within-free-plan-limit');
+  assert.equal(report.warnings.length, 0);
+});
+
+test('one microsecond above the Free Cron CPU ceiling is reported as an overrun', () => {
+  const slots = getExpectedSlots(NOW, { count: 1 });
+  const [event] = makeEvents(slots);
+  event.cpuTimeUs = 10_001;
+  const report = classifyScheduledEvents([event], slots);
+
+  assert.equal(report.checks[0].cpuTimeUs, 10_001);
+  assert.equal(report.checks[0].cpuTimeMs, 10.001);
+  assert.equal(report.checks[0].cpuBudgetStatus, 'above-free-plan-limit');
+  assert.equal(report.warnings.length, 1);
 });
