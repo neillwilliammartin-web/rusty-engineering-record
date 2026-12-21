@@ -1,3 +1,15 @@
+## RUSTY-20261221-013 — guarded notification cursor-commit work units
+
+- Recorded: 2026-12-21T22:09Z. Exact tested source SHA: `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`. PR #963 remains open and draft.
+- Added `commitNotificationInboxPageWorkUnit()` and synchronizer facade `commitInboxPageWorkUnit()`. It refuses to commit an incomplete page or a missing/repeated next cursor, prefers the atomic D1 paired page/post cursor update, and reports partial state on the legacy non-atomic fallback.
+- Added/extended `commitNotificationPostCommentPageWorkUnit()` and facade coverage so per-post comment cursors advance only after selected comment work is durably complete; stale checkpoints and unconfirmed writes fail closed.
+- The inbox page reader, one-post reader, one-comment processor and cursor-commit operations are independently callable, but are not yet separate steps in the Workflow coordinator. The legacy synchroniser remains the compatibility/production path.
+- Exact-SHA validation: Source CI [50910814561] passed **1,889/1,889**; first-pass writing [50910814488], offline verification [50910815592], fast PR feedback [50910814707], and offline CPU profile [50910815031] passed. Wrangler production/isolated build checks were dry-runs only.
+- Offline CPU evidence does not prove the live Cloudflare CPU overrun is fixed.
+- Safety: Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding or deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+---
+
 ## RUSTY-20261221-012 — independently resumable notification comment unit
 
 - Recorded: 2026-12-21T22:03Z. Exact tested source SHA: `418baf247273baeea8d865c7d09edae921f90506`. PR #963 remains open and draft.
