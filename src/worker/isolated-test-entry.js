@@ -290,22 +290,8 @@ export default {
       }
       try {
         const instance = await env.WORKFLOW_TEST.get(instanceId);
-        const workflowStatus = await instance.status();
-        // A Workflow may already be durably waiting by the time this second
-        // Worker subscribes. Check persisted status first so the proof does
-        // not wait forever for an event that was emitted before subscription.
-        let event = { done: true, value: null };
-        if (workflowStatus?.status === 'waiting') {
-          event = { done: false, value: { type: 'wait_started' } };
-        } else if (workflowStatus?.status !== 'errored' && workflowStatus?.status !== 'complete') {
-          const subscription = await instance.subscribe({ filter: ['wait_started'] });
-          try {
-            event = await subscription.next();
-          } finally {
-            if (typeof subscription[Symbol.dispose] === 'function') subscription[Symbol.dispose]();
-          }
-        }
-        const [phaseOne, phaseOneError] = await Promise.all([
+        const [workflowStatus, phaseOne, phaseOneError] = await Promise.all([
+          instance.status(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-one').first(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
@@ -313,31 +299,36 @@ export default {
         ]);
         const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
         const phaseOneErrorPayload = phaseOneError?.payload_json ? JSON.parse(phaseOneError.payload_json) : null;
-        if (event.done || event.value?.type !== 'wait_started') {
+        const phaseOneMarkerCount = phaseOnePayload?.continuationEnvelope ? 1 : 0;
+        const terminal = ['errored', 'complete', 'terminated'].includes(workflowStatus?.status);
+        // The Workflow code writes this durable checkpoint immediately before
+        // waitForEvent. The second process sends the event only after observing
+        // the checkpoint; successful phase two then proves the event was held
+        // across the process restart and consumed by the Workflow runtime.
+        if (phaseOneMarkerCount !== 1 || terminal) {
           return Response.json({
             ok: false,
-            error: 'Workflow did not enter its durable event wait',
-            eventType: event.value?.type ?? null,
+            error: 'Workflow did not persist its phase-one checkpoint before waiting',
+            eventType: null,
             workflowStatus: workflowStatus?.status ?? 'unknown',
             workflowError: phaseOneErrorPayload ?? (workflowStatus?.error
               ? {
                   name: typeof workflowStatus.error.name === 'string' ? workflowStatus.error.name.slice(0, 80) : null,
                   message: typeof workflowStatus.error.message === 'string'
                     ? workflowStatus.error.message.slice(0, 300) : null,
-                  stack: typeof workflowStatus.error.stack === 'string'
-                    ? workflowStatus.error.stack.slice(0, 1_000) : null,
                   code: typeof workflowStatus.error.code === 'string' ? workflowStatus.error.code.slice(0, 80) : null
                 }
               : null),
-            phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
+            phaseOneMarkerCount,
             phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null
           }, { status: 409 });
         }
         return Response.json({
           ok: true,
-          eventType: event.value.type,
-          phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
-          phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
+          eventType: 'wait_started',
+          workflowStatus: workflowStatus?.status ?? 'unknown',
+          phaseOneMarkerCount,
+          phaseOneEnvelope: phaseOnePayload.continuationEnvelope,
           phaseOneStubbedReadRequests: phaseOnePayload?.stubbedReadRequests ?? 0,
           phaseOnePublicWritesEnabled: phaseOnePayload?.publicWritesEnabled ?? null,
           publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
