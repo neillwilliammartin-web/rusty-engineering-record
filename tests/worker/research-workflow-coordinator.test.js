@@ -135,9 +135,16 @@ test('selects one saved discussion candidate without repeating discovery', async
     status: 'discovered',
     score: 9
   };
+  let compactCandidateReads = 0;
   const repository = {
     async listDueJoinedConversations() { return []; },
-    async listResearchRecords() { return [candidate]; },
+    async listDiscussionCandidateWorkUnits() {
+      compactCandidateReads += 1;
+      return [candidate];
+    },
+    async listResearchRecords() {
+      throw new Error('candidate selection must use the compact D1 projection');
+    },
     async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
   };
   let observedUnit;
@@ -163,6 +170,7 @@ test('selects one saved discussion candidate without repeating discovery', async
   });
 
   assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
+  assert.equal(compactCandidateReads, 1);
   assert.equal(outcome.status, 'completed');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
