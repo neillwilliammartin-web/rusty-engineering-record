@@ -1996,3 +1996,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - 29 offline Node profiles: writing score median 0.0527 to 0.0193 ms/call; London-time conversion 14.442 to 5.268 ms per 1,825 conversions; exact outputs in both comparisons. No Cloudflare CPU measurement.
 - Still outstanding: a durable one-page inbox-read step, orchestration of the page's item steps and guarded cursor commit, then per-post comment units under the same budget snapshot. The new item step is not yet called by the Workflow entrypoint or production Cron.
 - Production v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free remain untouched. PR #963 remains draft and undeployed.
+
+
+### Notification-first Workflow integration — exact candidate proof
+
+- Exact candidate SHA: `0fb9ef786936ad15b01cd2be0c7621acb130c566`.
+- The candidate Workflow instance now runs one bounded, durable inbox page before the research loop. Each public inbox event is persisted in its own zero-retry step; the page cursor is committed only after every event is durably handled. Unclassified events hold the page cursor; private-message content is excluded from Workflow history. Duplicate public event IDs are removed at both the source reader and Workflow boundary.
+- Every fresh runtime restores the same heartbeat-scoped request-budget snapshot. The notification page step and cursor commit complete before research begins; if notification work remains held, the instance stops rather than moving on to research.
+- Exact-SHA gates all passed: Source CI `50913762072` (1,908/1,908 tests, zero failures; candidate production, isolated and isolated-runtime Wrangler dry-runs passed); fast PR feedback `50913762004`; offline verification `50913762141`; first-pass writing `50913761962`; offline CPU profile `50913762033`.
+- 29 offline Node CPU profiles: writing score median 0.1045 to 0.0358 ms/call, exact result equality; London-time conversion 26.727 to 9.918 ms per 1,825 conversions, exact result equality. These are offline Node measurements, not Cloudflare production CPU readings.
+- The current runner is still an orchestration function, not yet a Cloudflare `WorkflowEntrypoint` bound in a deployment configuration. No Workflow resource or production binding has been created.
+- Worker v331, natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and Cloudflare Free configuration remain untouched. PR #963 remains draft and undeployed.
