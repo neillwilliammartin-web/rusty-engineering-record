@@ -32,13 +32,14 @@ test('one Cron wake can run the bounded saved-step batch with a full 21-second g
   assert.deepEqual(calls.map((call) => call.scheduledTime), Array(4).fill(tick().scheduledTime));
   assert.equal(new Set(calls.map((call) => call.runId)).size, 4);
   assert.deepEqual(sleeps, [21_000, 21_000, 21_000]);
-  assert.deepEqual(result.stepBatch, {
-    stepCount: 4,
-    publicWrites: 3,
-    maxStepsPerCron: 4,
-    publicWriteGapMs: 21_000,
-    finished: true
-  });
+  assert.equal(result.stepBatch.stepCount, 4);
+  assert.equal(result.stepBatch.publicWrites, 3);
+  assert.equal(result.stepBatch.maxStepsPerCron, 4);
+  assert.equal(result.stepBatch.publicWriteGapMs, 21_000);
+  assert.equal(result.stepBatch.finished, true);
+  assert.equal(result.stepBatch.heartbeatId, 'rusty-normal-1');
+  assert.equal(result.stepBatch.scheduledTime, tick().scheduledTime);
+  assert.deepEqual(result.stepBatch.stepSummaries.map(step => step.publicWrites), [1, 1, 1, 0]);
 });
 
 test('replayed Cron deliveries at the same scheduled time get distinct worker run IDs', async () => {
