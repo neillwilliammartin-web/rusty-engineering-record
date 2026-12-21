@@ -66,7 +66,7 @@ These were successful invocations with CPU overruns, not confirmed Worker termin
 
 Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main as observer/readback improvements; #911 is merged as CPU-profile replay protection. Candidate PRs #904, #908 and #912 were closed unmerged and are **not** waiting for deployment. Keep their history; do not revive them blindly.
 
-**Branch housekeeping:** a complete paginated branch search returned exactly 1,005 branch names (ten full pages plus five final entries); the next cursor was empty. Many are dated candidate/fix/docs branches. No branch was deleted. A per-branch audit is still required to distinguish active work, release provenance, rollback value and safe deletion; do not mass-delete or prune by age/name.
+**Branch housekeeping:** a complete paginated branch search returned exactly 1,005 branch names (ten full pages plus five final entries); the next cursor was empty. Many are dated candidate/fix/docs branches. No branch was deleted. The metadata audit found 971 unique head commits, 20 duplicate-head groups covering 54 branch refs, and no branch protection on the 1,005 refs. Identical heads are only a cleanup shortlist, not deletion proof; check PR associations, tags, release provenance and rollback value before any removal.
 
 ## 5. Immediate next steps — in order
 
