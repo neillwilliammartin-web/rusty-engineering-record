@@ -1,3 +1,13 @@
+## RUSTY-20261221-002 — prevent duplicate persistence-test work and reconcile runtime evidence documentation
+
+- **Recorded:** 2026-12-21T02:49:19.362Z; **base release commit:** `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; **documentation PR:** created from the exact production-release branch head (see GitHub PR metadata for its immutable head/merge SHA).
+- **Changed paths:** `AGENTS.md`, `RUSTY-COMPLETION-REGISTER.md`, `WORK-RESUME-STATE.md`, `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md`, `DECISION-LOG.md`, `CHANGELOG.md`, `RELEASE-RUNBOOK.md`, `README.md`, `OPERATOR-HANDBOOK.md`.
+- **Finding:** the deployed commit already contains `tests/integration/local-worker-restart.test.js`, collected by `scripts/run-tests.mjs` and included in the passing exact-commit Source CI run #50715005914.
+- **Correction:** the existing test proves local Wrangler process-restart persistence with a shared local D1 directory. It does not prove a remote Cloudflare two-version cross-isolate deployment. The current `deploy-isolated-runtime.yml` is disabled and `deploy-live-release.yml` says engineering validation is offline-only.
+- **Action:** PR #947 was closed without merge after the duplicate was identified. Permanent test-inventory and proof-scope rules were added to the mandatory first-read instructions and handover. No production Worker, database, secret, KV, AI, Cron or public action was changed by this documentation work.
+
+---
+
 ## RUSTY-20261221-001 — due-job index and London-day scheduled-post recovery
 
 - **Event:** `2026-12-21T00:21:40Z`; candidate code commit `32d2b69e98136fe5a314e79e4efe68c7e54f4837`.

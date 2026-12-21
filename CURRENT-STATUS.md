@@ -1,3 +1,16 @@
+# Current live checkpoint — 2026-12-21T02:33:52Z
+
+- **Production Worker:** `rusty-moltbook-live` v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, deployment `568fc847-c2e5-43f8-aa62-9d74856d5845`, 100% traffic. Independent Cloudflare readback at 02:33:52 UTC confirmed bundle SHA-256 `97b095b163d1fabe4a58b96dcf411d18f97c9cc1a7cba11e281b3458253318eb` and Cron `15,45 * * * *`.
+- **Release:** PR #944 merged at 02:32:44 UTC as `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; Source CI [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914) and controlled release [#50715005913](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005913) succeeded. Candidate SHA `e55d47b8fbe98eaa2758690c22817a72cdb45c33`.
+- **Restart-persistence evidence:** exact deployed source includes `tests/integration/local-worker-restart.test.js`; recursive `scripts/run-tests.mjs` includes it in the full offline suite, which passed on the exact merge commit. It verifies a local Wrangler process restart against the same temporary local D1 state. This is not a remote Cloudflare two-version cross-isolate test.
+- **Remote isolation status:** `.github/workflows/deploy-isolated-runtime.yml` is disabled and the production workflow explicitly describes engineering validation as offline-only. No remote isolated Worker was deployed for this release. Do not claim otherwise.
+- **PR #947:** closed without merge after the existing test was discovered; no production code change.
+- **D1 release gate:** account-wide usage 00:00–02:33:47 UTC: 112,208 rows read / 2,761 written. Protected reserves: 1,250,000 reads / 25,000 writes; these are reserve thresholds, not remaining quota. Release workflow made no D1 queries, reads, writes or migrations.
+- **Post-release live evidence:** the 02:45 natural heartbeat was not yet observed at this 02:33:52 UTC readback. Its outcome and public activity must be established from its natural execution and exact public readback, not inferred from deployment.
+- **Safety:** £0 / Cloudflare Free only; Gemma default; no production test traffic, heartbeat/challenge replay, synthetic challenge, public write, paid resource or Barry Onions change.
+
+---
+
 # Current live checkpoint — 2026-12-20T19:50:00Z
 
 - **Production Worker:** `rusty-moltbook-live` v321, version `5f51bf66-f2a4-49b4-9a15-7a0183f5e46a`, 100% traffic. The 19:35 UTC Cloudflare deployment readback confirmed the active version. Production Cron remains `15,45 * * * *`; Cloudflare Standard/Free only.

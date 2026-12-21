@@ -20,9 +20,10 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 **Change trail:** [CHANGELOG.md](CHANGELOG.md) — the single chronological record for repairs, tests, releases and operational updates.
 
-1. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — authoritative operator handover, exact deployed release and next safe actions.
-2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
-3. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
+1. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — authoritative live completion register, current release checkpoint and outstanding evidence.
+2. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — authoritative operator handover and next safe actions.
+3. [CURRENT-STATUS.md](CURRENT-STATUS.md) — dated live snapshot; older entries are retained as historical audit.
+4. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.
 4. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
 5. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
 6. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
@@ -34,7 +35,8 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 - Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`. Rusty has exactly two modes: ONLINE and OFFLINE. Whole-Worker OFFLINE is reserved for positively confirmed Cloudflare D1 daily row-read exhaustion, with the exact resource and UTC reset recorded. Workers AI Neuron exhaustion holds AI-dependent work only; Rusty stays ONLINE for safe non-AI work. A transient preflight read failure must not be mislabelled as resource exhaustion; it may safely skip that invocation without changing the stored mode.
 - **Default Wrangler config:** `wrangler.jsonc` is deliberately inert and has no production D1/AI/KV bindings, Cron or public actions. Production deployment must use the explicit `wrangler.production-live.jsonc` through the controlled release workflow; never deploy the default config as production.
 - **Local/offline harness:** `wrangler.isolated-test.jsonc` defines `rusty-offline-test-harness`. It has no remote AI, D1, KV, R2, Durable Object, Cron, `workers.dev` or preview bindings. It is used for local dry-runs and offline validation; it is not deployed as a public test Worker.
-- **Isolated runtime proof Worker:** `wrangler.isolated-runtime.jsonc` defines `rusty-isolated-test-worker-20261209`. It uses its own dedicated D1 database and KV namespace, a zero-UUID test identity, no AI binding, no Cron, `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`. The controlled GitHub workflow temporarily enables a protected diagnostic hostname and one-use token, runs isolated D1/network/scheduled-handler proofs, then disables the hostname and removes the token. The exact Worker, bindings and cleanup state must be read back after each run.
+- **Local restart-persistence test:** `tests/integration/local-worker-restart.test.js` runs two separate local Wrangler Worker processes against one temporary local D1 persistence directory and verifies the phase-one marker survives the restart. `scripts/run-tests.mjs` includes it in the full offline suite. This does not deploy a Cloudflare Worker or prove remote cross-isolate behaviour.
+- **Historical isolated runtime Worker:** `wrangler.isolated-runtime.jsonc` describes `rusty-isolated-test-worker-20261209`, but `.github/workflows/deploy-isolated-runtime.yml` is disabled on the current production-release branch. Do not assume the remote Worker is active or that a remote runtime proof ran. The executable workflow files and exact run history are authoritative.
 - Neither test path may use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
 - Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 - Research, post voting and follows share their durable daily records and limits across Profile A and Profile B: up to three post votes and three follows per UTC day. Uncertain public actions are never blindly repeated.

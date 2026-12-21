@@ -1,3 +1,17 @@
+## 2026-12-21 — Existing-test inventory is mandatory before declaring an evidence gap
+
+**Recorded:** 2026-12-21T02:49:19.362Z  
+**Scope:** engineering investigation, test selection, release evidence and continuity; no production runtime change.
+
+- Before saying a test or proof is missing, inspect the exact commit's repository tree, existing test files, test helpers, local/isolated configs, package scripts/test collector, relevant workflow definitions and exact-SHA Actions results.
+- The deployed commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6` already contains `tests/integration/local-worker-restart.test.js`. The recursive `scripts/run-tests.mjs` collector includes it in the full offline suite; Source CI run [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914) passed on that exact commit.
+- That test proves local Wrangler process-restart persistence using the same temporary local D1 directory across two separate Worker processes. It checks the marker, fresh instance ID, public-action disablement, outbound-network block and lease concurrency.
+- A local process restart is not the same as a remote Cloudflare two-version cross-isolate deployment. The current release branch's `deploy-isolated-runtime.yml` is disabled and `deploy-live-release.yml` explicitly says engineering validation is offline-only. No remote isolated Worker was deployed for PR #944.
+- PR #947 was therefore closed without merge as a duplicate test implementation. Preserve its history; do not delete the branch or discussion.
+- **Permanent rule:** do not create a new test or PR until the inventory is complete and existing coverage is checked against the exact requirement. Do not silently treat disabled workflows as completed gates, and do not describe local proof as remote proof. Any future remote isolated proof must first demonstrate strict isolation and quantify account-wide Cloudflare Free allowance impact; no production D1/KV/AI/public actions, heartbeat replay or synthetic challenge.
+
+---
+
 ## 2026-12-19 — Keep opening repetition at the ten-comment cooldown
 
 **Recorded:** 2026-12-19T15:31:00Z  
