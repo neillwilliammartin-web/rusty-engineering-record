@@ -312,12 +312,9 @@ const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
 
 function boundedMemo(cache, key, compute, maximumEntries) {
-  if (cache.has(key)) {
-    const value = cache.get(key);
-    cache.delete(key);
-    cache.set(key, value);
-    return value;
-  }
+  // FIFO eviction avoids two extra Map writes on every cache hit. The fixed
+  // entry caps keep isolate memory bounded without changing solver results.
+  if (cache.has(key)) return cache.get(key);
   const value = compute();
   if (cache.size >= maximumEntries) cache.delete(cache.keys().next().value);
   cache.set(key, value);
