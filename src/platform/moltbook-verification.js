@@ -330,36 +330,11 @@ function normalizeEvidence(value) {
   );
 }
 
-const OCR_EVIDENCE_WORD_REPLACEMENTS = Object.freeze({
-  twenenty: 'twenty',
-  tweenty: 'twenty',
-  seeven: 'seven',
-  seveen: 'seven',
-  threety: 'thirty',
-  meeters: 'meters',
-  seecond: 'second',
-  totaal: 'total',
-  whaat: 'what',
-  foorce: 'force',
-  foorcee: 'force',
-  loobster: 'lobster',
-  loobsteer: 'lobster',
-  lobor: 'lobster',
-  lobors: 'lobster',
-  lobsteer: 'lobster',
-  foour: 'four',
-  tootall: 'total',
-  reduceespeedby: 'reducespeedby',
-  aceleratesby: 'acceleratesby',
-  increeases: 'increases'
-});
-const OCR_EVIDENCE_WORD_PATTERN = /(?:reduceespeedby|aceleratesby|increeases|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|totaal|whaat|foorcee|foorce|loobsteer|loobster|lobors|lobor|lobsteer|foour|tootall)/gu;
-
 function normalizeEvidenceUncached(value) {
   return typeof value === 'string'
     ? value.toLowerCase()
-      // One pass handles both OCR digit substitutions without changing token boundaries.
-      .replace(/(?<=[a-z])[01](?=[a-z])/gu, digit => digit === '0' ? 'o' : 'i')
+      .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
+      .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
       // Preserve the plural noun "losses": collapsing its double s would turn
       // it into the subtraction verb "loses" and invent an operation cue.
       .replace(/\blosses\b/gu, 'lozses')
@@ -369,16 +344,39 @@ function normalizeEvidenceUncached(value) {
       .replace(/([a-df-km-np-z])\1+/gu, '$1')
       .replace(/lozses/gu, 'losses')
       .replace(/([elo])\1{2,}/gu, '$1$1')
-      // These operation variants are mutually exclusive; collapse them in one pass.
-      .replace(/(?:ga+i+n+s+|multipl+i+es|multipl+i+e+d|multipl+i+e{2,}d)/gu, match =>
-        match.startsWith('g') ? 'gains' : match.endsWith('es') ? 'multiplies' : 'multiplied')
-      // Combine independent exact OCR corrections to avoid rescanning the full evidence string.
-      .replace(OCR_EVIDENCE_WORD_PATTERN, match => OCR_EVIDENCE_WORD_REPLACEMENTS[match] ?? match)
-      .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|neuwtoons?)/gu, 'newtons')
-      // Keep twoo correction after unit matching: the trailing o can belong to
-      // the OCR-spelled unit prefix "oneeutons" and must not be swallowed.
+      .replace(/ga+i+n+s+/gu, 'gains')
+      .replace(/multipl+i+es/gu, 'multiplies')
+      .replace(/multipl+i+e+d/gu, 'multiplied')
+      .replace(/multipl+i+e{2,}d/gu, 'multiplied')
+      .replace(/twenenty|tweenty/gu, 'twenty')
+      .replace(/seveen|seeven/gu, 'seven')
+      // Moltbook OCR can render "thirty" as "threety"; normalise only
+      // this exact number-word error so source-grounded evidence still matches.
+      .replace(/threety/gu, 'thirty')
+      .replace(/meeters/gu, 'meters')
+      .replace(/seecond/gu, 'second')
+      // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
+      // These corrections normalise evidence matching only; numeric values,
+      // units and operation direction are still checked independently.
+      .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/twoo/gu, 'two')
+      .replace(/totaal/gu, 'total')
+      .replace(/whaat/gu, 'what')
+      .replace(/foorcee?/gu, 'force')
+      .replace(/loobster/gu, 'lobster')
+      .replace(/loobsteer/gu, 'lobster')
+      .replace(/lobors?/gu, 'lobster')
+      .replace(/lobsteer/gu, 'lobster')
+      .replace(/foorcee/gu, 'force')
+      .replace(/neuwtoons?/gu, 'newtons')
+      .replace(/foour/gu, 'four')
+      .replace(/tootall/gu, 'total')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
+      .replace(/reduceespeedby/gu, 'reducespeedby')
+      .replace(/aceleratesby/gu, 'acceleratesby')
+      // The live OCR challenge duplicated the second e in “increases”. Keep
+      // this correction narrow so ordinary double-e words remain untouched.
+      .replace(/increeases/gu, 'increases')
     : '';
 }
 
