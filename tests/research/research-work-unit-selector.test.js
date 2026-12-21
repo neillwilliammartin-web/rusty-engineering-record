@@ -45,7 +45,7 @@ test('selects the highest-scoring eligible saved discussion candidate after conv
       { id: 'discussion-candidate:high', kind: 'discussion-candidate', status: 'discovered', score: 12 },
       { id: 'discussion-candidate:queued', kind: 'discussion-candidate', status: 'join-queued', score: 100 },
       { id: 'discussion-candidate:terminal', kind: 'discussion-candidate', status: 'discovered', terminalSkip: true, score: 90 },
-      { id: 'discussion-candidate:future', kind: 'discussion-candidate', status: 'discovered', nextAttemptAt: '2026-12-21T22:30:00.000Z', score: 80 }
+      { id: 'discussion-candidate:future', kind: 'discussion-candidate', status: 'ai-deferred', nextAttemptAt: '2026-12-21T22:30:00.000Z', score: 80 }
     ]
   });
   assert.deepEqual(selected, { kind: 'discussion-candidate', recordId: 'discussion-candidate:high' });
