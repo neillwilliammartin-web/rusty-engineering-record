@@ -1925,3 +1925,11 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The inbox page is not yet persisted item-by-item; post cursor finalisation and Workflow orchestration remain outstanding. Budget snapshots still need to be passed through every notification Workflow step and restored before each fresh runtime. The compatibility `sync()` path remains in place.
 - Production Worker v331 and its natural :15/:45 Cron remain untouched. PR #963 remains draft and undeployed. No production Workflow resource/binding, D1/KV operation, migration, secret change, Moltbook API call/write, AI inference, challenge replay or manual heartbeat. £0 / Cloudflare Free and Gemma 4 26B remain unchanged.
 - **Next:** extract notification-page persistence as a one-item durable unit; then add a cursor-commit unit that can advance only after all page items and per-post work are durably complete. Wire these through the Workflow envelope only after preserving every request-lane counter across fresh runtime instances.
+
+
+### Notification comment-page cursor commit (candidate-only)
+
+- Added `commitNotificationPostCommentPageWorkUnit` as a separate durable operation. It validates the post ID and saved checkpoint, rejects stale expected cursors, refuses to advance while selected comments remain, and requires a valid next cursor before advancing a page that has more content.
+- The commit operation writes the next cursor and checkpoint state together through the repository's durable per-post checkpoint method. A false save result is an error; the old cursor must remain authoritative.
+- Added offline tests for pending work, successful advancement, stale checkpoints, and unconfirmed durable saves.
+- This remains unconnected to production Cron and the live Worker. Full exact-head CI for this addition is pending; do not mark it validated until the checks complete on the exact branch SHA.
