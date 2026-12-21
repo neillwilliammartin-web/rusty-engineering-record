@@ -654,9 +654,18 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.instruction = briefText(source.instruction, compactNotificationRepair ? 120 : 220);
     compact.voice = [];
     compact.rules = [];
-    compact.inspiration = [];
-    compact.cockneyVocabulary = [];
-    compact.ideaPromptPool = [];
+    compact.inspiration = compactNotificationRepair ? [] : (Array.isArray(source.inspiration)
+      ? source.inspiration.slice(0, 1).map(item => ({
+          kind: briefText(item?.kind, 24), guidance: briefText(item?.guidance, 32)
+        })).filter(item => item.kind || item.guidance) : []);
+    compact.cockneyVocabulary = compactNotificationRepair ? [] : (Array.isArray(source.cockneyVocabulary)
+      ? source.cockneyVocabulary.slice(0, 1).map(item => ({
+          phrase: briefText(item?.phrase, 14), meaning: briefText(item?.meaning, 18)
+        })).filter(item => item.phrase || item.meaning) : []);
+    compact.ideaPromptPool = compactNotificationRepair ? [] : (Array.isArray(source.ideaPromptPool)
+      ? source.ideaPromptPool.slice(0, 1).map(item => ({
+          category: briefText(item?.category, 16)
+        })).filter(item => item.category) : []);
     compact.recentHistory = !compactNotificationRepair && preserveHistory && Array.isArray(compact.recentHistory)
       ? compact.recentHistory.slice(0, 4).map(item => ({
           text: briefText(item.text, 48),
