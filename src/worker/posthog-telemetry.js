@@ -195,7 +195,7 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       public_writes: safeCount(result?.stepBatch?.publicWrites ?? result?.publicWrites),
       runtime_init_wall_ms: safeCount(result?.stepBatch?.runtimeInitDurationMs),
       step_batch_wall_ms: safeCount(result?.stepBatch?.stepBatchDurationMs),
-      total_handler_wall_ms: safeCount(result?.stepBatch?.durationMs),
+      runtime_and_steps_wall_ms: safeCount(result?.stepBatch?.durationMs),
       step_wall_ms_total: safeCount(result?.stepBatch?.stepDurationMsTotal) ?? stepDurationTotal,
       step_wall_ms_max: safeCount(result?.stepBatch?.stepDurationMsMax) ?? stepDurationMax,
       profile_a_wall_ms: safeCount(profileStep(steps, 'a')?.durationMs),
