@@ -1,3 +1,14 @@
+## 2026-12-21T19:26:24.351Z — PR #963 active; local Workflow proof validated
+
+- **Production branch:** `rusty-production-release-20261211`, last recorded release merge `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Live Worker remains v331 at 100% traffic; Cron `15,45 * * * *`.
+- **Active candidate:** [PR #963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`, head `bc6f50bac0f044293cbef3d58a1b23bfb97fa215`, **open / draft / undeployed**.
+- **Exact-head gates:** Source CI [50879740679] passed 1,793/1,793; first-pass writing [50879740658], offline verification [50879740695], offline CPU profile [50879740569] and fast PR feedback [50879740570] all passed on `bc6f50bac0f044293cbef3d58a1b23bfb97fa215`.
+- **Local Workflow proof:** test-only Workflow persisted phase one, waited on a durable event, survived two separate local Wrangler processes sharing the same local state, resumed from a continuation event and wrote phase two exactly once. Public actions were disabled and outbound network blocked.
+- **Open engineering work:** production heartbeat orchestration and research phases are not yet decomposed; no per-step CPU below 10 ms proof; account-wide Workflows Free headroom is unknown. The 18:45 natural Profile B heartbeat on v331 failed its logical step before research/public work; CPU 822 ms; root cause unavailable.
+- **Release boundary:** no production Workflow resource/binding, remote isolated test, D1 change, Cron change, secret change, public action or deployment. Keep PR #963 draft. No Barry Onions changes.
+
+---
+
 ## 2026-12-21T13:39:40Z — PR #962 merged and v331 deployed
 
 - **Production branch:** `rusty-production-release-20261211`, merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Subsequent documentation-only checkpoint commits do not alter Worker source.
