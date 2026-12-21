@@ -20,7 +20,7 @@ const LANE_LIMITS = Object.freeze({
 const WORK_UNIT_KINDS = new Set([
   'conversation', 'discussion-discovery', 'discussion-source', 'discussion-candidate', 'feed',
   'agent-profile', 'follow-planning', 'recommendation',
-  'notification-page', 'notification-item', 'notification-comment', 'notification-reply',
+  'notification-home', 'notification-page', 'notification-item', 'notification-comment', 'notification-reply',
   'scheduled-post', 'public-action', 'public-readback'
 ]);
 
@@ -39,6 +39,7 @@ const WORKFLOW_PHASES = new Set([
   'agent-discovery',
   'follow-planning',
   'recommendation',
+  'notification-home',
   'notification-page',
   'notification-item',
   'notification-comment',
