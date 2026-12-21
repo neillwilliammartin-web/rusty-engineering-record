@@ -3026,11 +3026,11 @@ test('discussion source work units checkpoint one bounded read and reuse it afte
 test('Profile B supplementary-search preflight decision survives between separate source steps', async t => {
   const { repository } = await temporaryRepository(t, 'discussion-search-plan.json');
   const heartbeatId = 'rusty-online-20261221204500000';
-  const allowValues = [];
+  let readerCalls = 0;
   const sources = {
     getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 3, remaining: 3 }),
     async readDiscussionDiscoverySourceWorkUnit(input) {
-      allowValues.push(input.allowSearches);
+      readerCalls += 1;
       return {
         sourceId: input.source.sourceId,
         status: input.allowSearches ? 'available' : 'deferred',
@@ -3050,10 +3050,12 @@ test('Profile B supplementary-search preflight decision survives between separat
   });
   await run('search:broad');
   await run('search:agent-improvement');
-  assert.deepEqual(allowValues, [false, false]);
+  assert.equal(readerCalls, 0, 'held supplementary searches must not reach transport');
   const plan = await repository.getResearchRecord('discussion-source-plan:' + heartbeatId);
   assert.equal(plan.allowSearches, false);
   assert.equal(plan.requiredSupplementaryRequests, 4);
+  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:broad')).status, 'deferred');
+  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:agent-improvement')).status, 'deferred');
 });
 
 test('a reserved source read is not repeated if durable result persistence fails after the GET', async () => {
