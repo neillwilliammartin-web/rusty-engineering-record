@@ -101,6 +101,36 @@ The 45-step budget is a ceiling, not a target to fill. If the step budget is rea
 - The initial test failures exposed and corrected the test harness's HTTP method allow-list, an incorrect assumption about time-based sleep completion, a malformed wait URL, and unsupported RPC `subscription.return()` cleanup; the event subscription now uses `Symbol.dispose`.
 - **Scope boundary:** this proves only local Workflow state recovery across two local Wrangler processes. It does not implement the production Workflow coordinator, decompose Rusty's monolithic heartbeat/research phases, prove per-step CPU below 10 ms, establish account-wide Free-plan headroom, or authorize remote resource creation/deployment. PR #963 remains draft and undeployed.
 
+## Source-level decomposition map (inspection only; no runtime refactor yet)
+
+The current call graph confirms why a wrapper Workflow step is insufficient:
+
+- `scheduled-handler.js:821-830` loops over `runtime.runScheduledStep`; `d1-heartbeat-runtime.js:1032-1064` routes each one into `runScheduledHeartbeatStep`, whose callback at `heartbeat-scheduler.js:333` calls the full `this.run(...)`.
+- `d1-heartbeat-runtime.js:502-510` invokes the complete `runHeartbeat(...)` inside that one scheduled step.
+- `heartbeat-engine.js:1190-1209` calls the entire notification synchronizer before job selection. The synchronizer begins at `moltbook-notification-sync.js:539`; its current pass handles inbox and home reads, notification normalization/retirement, saved-backlog recovery, post/comment-page scans, and reply drafting/queueing. Its per-post loop and comment pagination must become resumable bounded work items; cursor advancement must remain the final commit only after the page's item work is durable.
+- `heartbeat-engine.js:804-850` calls `runResearchCycleOnce` from the shared `finish()` path. That means a normal job completion can also run the complete research cycle in the same invocation. The first orchestration refactor must make this lane explicit and prevent duplicate calls from both the legacy finish path and Workflow coordinator.
+- `research-cycle.js:701-981` revisits joined conversations and may draft/queue replies inside the conversation loop. Persist one conversation cursor/result at a time.
+- `research-cycle.js:1011-1403` fetches discussion discovery, loads/ranks history and processes multiple fresh-thread candidates; the fresh-thread read and each candidate's AI draft/save must be separate resumable units. Preserve the seven Profile B protected discovery requests separately from its three fresh-thread reads.
+- `research-cycle.js:1443-1584` scans profile RSS feeds and saves each returned item/task. Split by feed request, then bounded item batches; persist feed offset/cursor only after the batch is committed.
+- `research-cycle.js:1600-1680` performs agent discovery, followed-overview inspection and follow planning. Separate discovery, one profile check at a time, and follow-job planning.
+- `research-cycle.js:1699-1855` creates optional recommendations and records diagnostics. Keep this lowest priority and outside the public-work critical path.
+- `heartbeat-engine.js:1697-2240` prepares scheduled posts and saves the immutable draft payload; `2240+` handles intent, budget reservation, submission and outcome/readback. These are already partly protected by D1 intent/outcome records, but must be exposed as distinct phases: draft/save, reserve+intent, submit once, then readback-only reconciliation. An uncertain submit must never be retried as a new public write.
+
+### Required extraction order
+
+1. **Remove hidden work from `finish()`:** introduce an explicit, separately callable research-phase contract and preserve existing heartbeat completion/report semantics. First add regression tests proving the legacy path runs research exactly once and the Workflow path runs it exactly once, never both.
+2. **Notification sync:** split the synchronizer into page acquisition, bounded notification record processing, one-post comment-page processing, one-reply draft/queue, and final cursor commit. A failed/interrupted batch must leave the forward cursor unchanged and be safe to resume by deterministic item IDs.
+3. **Research:** split joined-conversation visits, discussion discovery, each fresh-thread candidate, each RSS feed/item batch, agent discovery/follow planning and recommendations. Store phase cursor plus compact output in D1; no in-memory array may be the only record of unfinished work.
+4. **Public action:** split saved draft preparation, intent+budget reservation, one public submission with Workflow retries disabled, and readback-only reconciliation. Preserve exact immutable payload and existing three-per-heartbeat / 55-per-day / 15-notification-per-day limits.
+5. **Coordinator:** only after the extracted units exist, add deterministic Workflow steps and lease/deadline checks. Every side-effect step uses zero retries; durable waits enforce the 21-second gap. Enforce the 45-step ceiling without advancing unfinished cursors.
+
+### What this inspection rules out
+
+- Do not put `runHeartbeat`, `runAutonomousResearchCycle` or `createMoltbookNotificationSynchronizer.sync()` inside a single Workflow `step.do`; each remains a large monolithic unit.
+- Do not simply call the existing research cycle once in a separate Workflow step and declare CPU fixed; it is itself a 1,925-line pipeline with multiple loops and AI/D1 operations.
+- Do not use one large `Promise.all` to hide the same work in a different invocation. Split by durable, bounded item and preserve source request budgets.
+- Do not run public write, challenge replay, or live heartbeat tests to validate the decomposition.
+
 ## Explicit non-goals
 
 - No paid upgrade, subscription, overage, or third-party service.
