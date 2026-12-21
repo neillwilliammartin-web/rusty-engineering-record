@@ -45,7 +45,7 @@ A failed, stale or mismatched required gate blocks promotion. Never manually inv
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, 100% traffic (verify live read-back before each operation) |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | At the 2026-12-21T02:33:52Z readback: v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, 100% traffic. Re-read live before each operation. |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
 | Local restart-persistence validation | `tests/integration/local-worker-restart.test.js` via local Wrangler + temporary local D1 state | Two local Worker processes share the same local persistence directory; no Cloudflare API, remote Worker, AI, public actions or production resources |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
@@ -96,7 +96,7 @@ Both provenance modes use the same exact-SHA technical gates in the current cont
 
 ## 4. Reliability acceptance criteria
 
-A release candidate is not accepted until tests and isolated evidence cover all of these:
+A release candidate is not accepted until the exact-SHA offline suite and the required runtime/public-evidence checks cover all of these. Do not assume a remote isolated-runtime proof exists; the current workflow is offline-only.
 
 - A held notification/reply never starves the scheduled research allocation for Profile A or Profile B.
 - Retry timing handles work becoming due during an invocation without an unbounded retry loop or duplicate public post.
