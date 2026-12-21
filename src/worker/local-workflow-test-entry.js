@@ -3,10 +3,9 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import isolatedWorker from './isolated-test-entry.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
-import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
+import { runResearchWorkflowUnitStep } from './research-workflow-coordinator.js';
 import {
   createHeartbeatWorkflowEnvelope,
-  advanceHeartbeatWorkflowEnvelope,
   getHeartbeatWorkflowStepOptions
 } from './workflow-envelope.js';
 
@@ -112,60 +111,43 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       async () => {
         try {
           const now = new Date().toISOString();
-          const discoveryUnit = selectNextResearchWorkUnit({
-          now,
-          heartbeatId: markerId,
-          conversations: [],
-          candidates: [],
-          discoveryDue: true
-        });
-        if (discoveryUnit?.kind !== 'discussion-discovery') {
-          throw new Error('Local Workflow selector did not choose the due discovery unit.');
-        }
-        const firstRuntime = createLocalResearchRuntime(this.env, markerId, null, now);
-        const firstResult = await firstRuntime.runtime.ports.research.runCycle({
-          now,
-          workProfile: 'b',
-          workUnit: discoveryUnit
-        });
-        if (firstResult?.workUnit?.completed !== true) {
-          throw new Error('Local discovery work unit did not complete.');
-        }
-        const discoveryUsed = firstResult.subrequestBudgetSnapshot?.lanes?.['research-discovery']?.used;
-        if (discoveryUsed !== 7) {
-          throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
-        }
-        const savedCandidates = await firstRuntime.runtime.researchRepository.listResearchRecords({
-          kind: 'discussion-candidate',
-          limit: 20
-        });
-        const candidateUnit = selectNextResearchWorkUnit({
-          now,
-          heartbeatId: markerId,
-          candidates: savedCandidates,
-        });
-        if (candidateUnit?.kind !== 'discussion-candidate' ||
-            candidateUnit.recordId !== markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate') {
-          throw new Error('Local Workflow selector did not choose the saved candidate after discovery.');
-        }
-        const initialEnvelope = createHeartbeatWorkflowEnvelope({
-          heartbeatId: markerId,
-          scopeId: markerId,
-          scheduledAt: now,
-          workProfile: 'b',
-          phase: 'research-discovery',
-          workUnit: discoveryUnit,
-          cursor: { item: 0 },
-          stepCount: 0,
-          subrequestBudgetSnapshot: firstResult.subrequestBudgetSnapshot
-        });
-        const continuationEnvelope = advanceHeartbeatWorkflowEnvelope(initialEnvelope, {
-          phase: 'discussion-candidate',
-          workUnit: candidateUnit,
-          cursor: { item: 1 },
-          completedWorkUnit: true,
-          subrequestBudgetSnapshot: firstResult.subrequestBudgetSnapshot
-        });
+          const initialRuntime = createLocalResearchRuntime(this.env, markerId, null, now);
+          const initialEnvelope = createHeartbeatWorkflowEnvelope({
+            heartbeatId: markerId,
+            scopeId: markerId,
+            scheduledAt: now,
+            workProfile: 'b',
+            phase: 'research-discovery',
+            stepCount: 0,
+            subrequestBudgetSnapshot: initialRuntime.runtime.getSubrequestBudgetSnapshot()
+          });
+          let firstRuntime = null;
+          const firstOutcome = await runResearchWorkflowUnitStep({
+            envelope: initialEnvelope,
+            env: this.env,
+            now,
+            runtimeFactory: (_env, options) => {
+              firstRuntime = createLocalResearchRuntime(
+                this.env, markerId, options.subrequestBudgetSnapshot, now
+              );
+              return firstRuntime.runtime;
+            }
+          });
+          if (firstOutcome.status !== 'completed' ||
+              firstOutcome.workUnit?.kind !== 'discussion-discovery') {
+            throw new Error('Local research coordinator did not complete its discovery unit.');
+          }
+          const continuationEnvelope = firstOutcome.envelope;
+          const candidateUnit = continuationEnvelope.workUnit;
+          if (candidateUnit?.kind !== 'discussion-candidate' ||
+              candidateUnit.recordId !== markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate') {
+            throw new Error('Local research coordinator did not persist the next saved candidate unit.');
+          }
+          const discoveryUsed = continuationEnvelope.subrequestBudgetSnapshot
+            .lanes['research-discovery'].used;
+          if (discoveryUsed !== 7) {
+            throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
+          }
         const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,created_at,updated_at,payload_json)
           VALUES ('isolated_workflow_test',?,?,?,?)
@@ -229,39 +211,35 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
             throw new Error('Workflow restart did not reuse the saved phase-one continuation state.');
           }
           const now = new Date().toISOString();
-          const candidateUnit = phaseOne.continuationEnvelope.workUnit;
-          const secondRuntime = createLocalResearchRuntime(
-            this.env,
-            markerId,
-            phaseOne.continuationEnvelope.subrequestBudgetSnapshot,
-            now
-          );
-          const secondResult = await secondRuntime.runtime.ports.research.runCycle({
+          let secondRuntime = null;
+          const secondOutcome = await runResearchWorkflowUnitStep({
+            envelope: phaseOne.continuationEnvelope,
+            env: this.env,
             now,
-            workProfile: 'b',
-            workUnit: candidateUnit
+            runtimeFactory: (_env, options) => {
+              secondRuntime = createLocalResearchRuntime(
+                this.env, markerId, options.subrequestBudgetSnapshot, now
+              );
+              return secondRuntime.runtime;
+            }
           });
-          if (secondResult?.workUnit?.completed !== true) {
-            throw new Error('Local discussion-candidate work unit did not complete.');
+          if (secondOutcome.status !== 'completed' ||
+              secondOutcome.workUnit?.kind !== 'discussion-candidate') {
+            throw new Error('Local research coordinator did not complete the saved candidate unit.');
           }
-          const nextSnapshot = secondResult.subrequestBudgetSnapshot;
+          const continuationEnvelope = secondOutcome.envelope;
+          const nextSnapshot = continuationEnvelope.subrequestBudgetSnapshot;
           const discoveryUsed = nextSnapshot.lanes['research-discovery'].used;
           const threadReadsUsed = nextSnapshot.lanes['research-thread-reads'].used;
           const stubbedReadRequests = secondRuntime.getStubbedReadRequests();
-          if (discoveryUsed !== 7 || threadReadsUsed !== 1) {
+          if (discoveryUsed !== 7 || threadReadsUsed !== 1 ||
+              continuationEnvelope.phase !== 'complete' || continuationEnvelope.workUnit !== null) {
             throw new Error(
-              'The restarted runtime budget snapshot did not preserve the protected research lanes ' +
+              'The restarted runtime did not complete the saved candidate while preserving protected research lanes ' +
               '(discovery=' + discoveryUsed + ', threadReads=' + threadReadsUsed +
               ', stubbedRequests=' + stubbedReadRequests + ').'
             );
           }
-          const continuationEnvelope = advanceHeartbeatWorkflowEnvelope(phaseOne.continuationEnvelope, {
-            phase: 'complete',
-            workUnit: null,
-            cursor: { item: 2 },
-            completedWorkUnit: true,
-            subrequestBudgetSnapshot: nextSnapshot
-          });
           const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
             (record_type,record_id,created_at,updated_at,payload_json)
             VALUES ('isolated_workflow_test',?,?,?,?)
