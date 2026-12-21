@@ -1,3 +1,19 @@
+## 2026-12-21 — Reuse proven local restart test; never conflate local and remote isolated proof
+
+**Recorded:** 2026-12-21T02:49:34.548Z  
+**Change:** RUSTY-20261221-0249-001  
+**Evidence source:** exact production-release commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; Source CI run [50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914), job 156494016996.
+
+- The repository already contains `tests/integration/local-worker-restart.test.js`. The exact release commit's full offline suite ran it and logged a pass in 11,017.994852 ms. The suite completed 1,774 passed / 0 failed.
+- The test uses two local Wrangler Worker processes and one temporary local D1 persistence directory; phase one writes a marker, the process stops, phase two starts with a fresh isolate ID and reads the marker. It checks public writes disabled, outbound network blocked and one-winner heartbeat lease concurrency.
+- Do not create duplicate restart-test infrastructure unless source inspection proves the existing test does not cover the requirement. Inspect runner discovery/exclusions and exact CI logs before deciding.
+- The Cloudflare isolated-runtime deployment workflow is currently disabled (`if: false`); no remote isolated deployment/restart test ran. A local two-process pass is not evidence of remote cross-deployment persistence.
+- The release policy currently requires remote isolated cross-isolate proof while its workflow is disabled. This mismatch must be resolved before the next production code promotion. Do not silently waive the gate, falsely mark it passed, or re-enable remote tests without a £0-safe resource-cost and cleanup review.
+- PR #947 was closed unmerged after the existing test was found. Its early candidate workflow runs had no usable jobs and were not proof. Keep its branch as audit history. Future PRs must be created from the exact intended base and checked immediately for unexpected compare counts or unrelated files.
+- No production resource, public Moltbook action, heartbeat replay, simulated challenge, paid service or Worker deployment was used for this documentation change.
+
+---
+
 ## 2026-12-19 — Keep opening repetition at the ten-comment cooldown
 
 **Recorded:** 2026-12-19T15:31:00Z  
