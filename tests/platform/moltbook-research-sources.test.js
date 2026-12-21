@@ -773,7 +773,7 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
     async getPostPerformance(id) { return { postId: id }; }
   };
   const sources = createMoltbookResearchSources({ client, interests: ['coffee'] });
-  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z' });
+  const candidates = await sources.listDiscussions({ limit: 10, now: '2026-12-14T22:00:00.000Z', workProfile: 'b' });
   const diagnostics = candidates.diagnostics;
 
   assert.equal(used, 4, 'the discovery lane must never exceed its four-request allowance');
