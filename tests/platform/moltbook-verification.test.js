@@ -3531,6 +3531,36 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
   assert.ok(prompt.includes('quote the exact source cue'));
 });
 
+test('persisted 400 operation feedback reaches the solver as a safe classification only', async () => {
+  const seen = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-learning-redaction',
+    clock: () => Date.parse('2026-12-08T01:50:00.000Z'),
+    loadLearning: async () => [{
+      status: 'failed',
+      reason: 'moltbook-rejected-verification',
+      platformFeedback: {
+        statusCode: 400,
+        error: 'private provider wording mentioning operation',
+        hint: 'Re-read the operation before solving.'
+      },
+      solverAttempts: []
+    }],
+    solveChallenge: async (_text, { previousFailures }) => {
+      seen.push(previousFailures[0]);
+      return s;
+    },
+    fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'safe-learning-redaction' })
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'safe-learning-redaction', kind: 'comment' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].platformRejectedOperationCue, true);
+  assert.equal(Object.hasOwn(seen[0], 'platformFeedback'), false);
+  assert.doesNotMatch(JSON.stringify(seen), /private provider wording|Re-read the operation/);
+});
+
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
   const challengeText = "A] LoO-bBsSt-Er] ClAaW^ FoRrCe] Is] ThIrTy] TwOo] NeOwOtOnS] umm] ~] aNd] iT]s] OxThEr] ClAaW] Is] SeVeNtEeN] NeOwOtOnS] {] -] WhAaT] IiS] ThE] ToTaAal] FoRrCe] < > ?";
   const interpretation = {

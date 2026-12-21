@@ -1207,7 +1207,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment' ? /Target 8\/10/iu : /Target 7\/10/iu);
+    assert.match(firstPrompt, /Target 8\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /obey recentStyleGuard and failed-category lessons/i
