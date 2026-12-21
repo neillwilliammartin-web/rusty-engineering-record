@@ -2164,3 +2164,11 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Notification inbox read was available; no inbox read failure was recorded. The home-activity read is `not-supported`; the cursor did not advance, and pending work reduced from six to four across the two steps. The batch stopped at its configured two-step-per-Cron limit and remained in progress for the next natural scheduled continuation.
 - A narrow read-only error-level query for 03:40–04:00 UTC returned zero `error`-level events. The heartbeat still had warning/hold conditions above; zero error-level events does not mean the heartbeat completed or that public writes were independently verified.
 - No production D1 query, mutation, migration, heartbeat replay, challenge submission or public test action was performed during this telemetry inspection. Observability queries were read-only.
+
+
+### 21 December 2026 — CPU limit configuration cross-check
+
+- Read-only Cloudflare Worker settings for `rusty-moltbook-live` report `usage_model: standard`, but return no explicit `limits.cpu_ms` value. The checked-in `wrangler.production-live.jsonc` also contains no `limits.cpu_ms` entry.
+- Cloudflare's current Workers limits documentation lists 10 ms CPU per Cron invocation on Workers Free, and a 30-second default on Workers Paid (configurable up to five minutes). See [Workers CPU limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) and [Wrangler limits configuration](https://developers.cloudflare.com/workers/wrangler/configuration/#limits).
+- This creates an important evidence mismatch: the 273 ms and 668 ms invocations both reported `outcome: ok`, not `exceededCpu`. `usage_model: standard` alone does not establish whether the account is Free or Paid, and no billing-plan check was performed. Do not assume that 10 ms is the effective enforced limit until the account plan/default is independently confirmed.
+- Do not change the CPU limit or plan. Keep the £0 policy. The next CPU investigation must establish why the recorded CPU values and invocation outcomes do not match the assumed Free-plan limit, then optimise the actual hot path.
