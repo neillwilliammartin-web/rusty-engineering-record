@@ -148,7 +148,15 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       });
       if (firstLoop.status !== 'step-limit' || firstLoop.executedSteps !== 1 ||
           firstLoop.envelope.workUnit?.kind !== 'discussion-candidate') {
-        throw new Error('Local research Workflow did not durably hand discovery to one saved candidate.');
+        throw new Error(
+          'Local research Workflow did not durably hand discovery to one saved candidate: ' +
+          JSON.stringify({
+            status: firstLoop.status,
+            executedSteps: firstLoop.executedSteps,
+            workUnit: firstLoop.envelope.workUnit,
+            completedWorkUnitKeys: firstLoop.envelope.completedWorkUnitKeys
+          })
+        );
       }
       const discoveryUsed = firstLoop.envelope.subrequestBudgetSnapshot
         .lanes['research-discovery'].used;
