@@ -143,6 +143,21 @@ test('production runtime research adapter forwards the shared public-action thro
   assert.ok(calls[0].repository);
   assert.equal(typeof calls[0].repository.listOutstandingJobs, 'function',
     'follow planning must receive held jobs as well as queued and deferred jobs');
+
+  const workUnit = { kind: 'conversation', recordId: 'conversation:resume-me' };
+  const unitResult = await runtime.ports.research.runCycle({
+    now: '2026-12-15T18:34:20.000Z',
+    workProfile: 'b',
+    workUnit
+  });
+  assert.strictEqual(calls[1].workUnit, workUnit,
+    'the runtime research adapter must forward the durable unit identity');
+  assert.equal(unitResult.subrequestBudgetSnapshot.version, 1);
+  assert.equal(unitResult.subrequestBudgetSnapshot.workProfile, 'b');
+  assert.equal(typeof unitResult.subrequestBudgetSnapshot.scopeId, 'string');
+  assert.ok(unitResult.subrequestBudgetSnapshot.lanes['research-discovery'],
+    'the continuation result must expose the consumed protected request lanes');
+  assert.deepEqual(unitResult.warnings, []);
 });
 
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
