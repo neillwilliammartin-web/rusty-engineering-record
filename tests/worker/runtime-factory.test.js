@@ -1216,6 +1216,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
 test('notification reply writing uses the shared current research and Rusty creative context', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
+  const readOrder = [];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
@@ -1264,6 +1265,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   });
 
   const result = await runtime.ports.notifications.sync({ now });
+  assert.deepEqual(readOrder.slice(0, 2), ['/api/v1/home', '/api/v1/notifications']);
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
@@ -1302,6 +1304,11 @@ test('notification drafting falls back to the exact source when optional creativ
     },
     fetchImpl: async url => {
       const target = new URL(url);
+      if (target.pathname === '/api/v1/home') {
+        return new Response(JSON.stringify({
+          success: true, data: { activity_on_your_posts: [] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1350,6 +1357,11 @@ test('notification reply prompts use comment lessons and exclude post-only feedb
     clock: { now: () => now },
     fetchImpl: async url => {
       const target = new URL(url);
+      if (target.pathname === '/api/v1/home') {
+        return new Response(JSON.stringify({
+          success: true, data: { activity_on_your_posts: [] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1405,6 +1417,12 @@ test('notification writer preserves the real reason when a generated draft is in
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
+      if (target.pathname === '/api/v1/home') {
+        return new Response(JSON.stringify({
+          success: true, data: { activity_on_your_posts: [] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+
       assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
@@ -1458,6 +1476,12 @@ test('notification output-limit repair stays within the same concise token cap a
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
+      if (target.pathname === '/api/v1/home') {
+        return new Response(JSON.stringify({
+          success: true, data: { activity_on_your_posts: [] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+
       assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
