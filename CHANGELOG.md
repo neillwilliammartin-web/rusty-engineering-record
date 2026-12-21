@@ -1,3 +1,15 @@
+## RUSTY-20261221-010 — durable heartbeat research completion handoff
+
+- **Recorded:** 2026-12-21T21:18:01Z. Source change commit `3dc34b617a5d99f149a3e00e3e4e64e3f661d5f1` at `21:16:49Z`; regression test commit `4288f68750ebe30d93ec4ea58d822e06661ba658` at `21:16:52Z`. Exact tested candidate head: `4288f68750ebe30d93ec4ea58d822e06661ba658`.
+- **Changed paths:** `src/application/heartbeat-engine.js`, `tests/unit/heartbeat-engine.test.js`.
+- **Change:** when the existing heartbeat engine is explicitly asked to defer research, its returned `research-pending` result now carries a compact, JSON-safe `pendingHeartbeatCompletion` contract (finish timestamp, final status, completion reason and deadline flag). `completeHeartbeatAfterResearch()` can restore that contract from the returned Workflow checkpoint in a fresh isolate and validates its shape before finalising the existing heartbeat lease.
+- **Regression:** extended the existing heartbeat-engine deferral test to remove the original mutable input's pending state after the research phase, then complete using only the returned checkpoint. This verifies the handoff does not depend on an in-memory object surviving a Workflow boundary.
+- **Exact-SHA gates:** Source CI [50901140504] passed **1,849/1,849** tests, zero failures, including reproducible build and dry-run artifact checks; first-pass writing [50901140457], offline verification [50901140499], fast PR feedback [50901140474] and offline CPU profile [50901140661] all passed on the same SHA. All five runs started `2026-12-21T21:16:56Z`; Source CI completed `2026-12-21T21:18:01Z`.
+- **Boundary:** this is a durable completion-metadata handoff only. It does not serialize the complete heartbeat input/jobs/state, wire the normal scheduled path to a Workflow, split notifications/public actions, or change the existing monolithic research phase. It is not a production CPU fix or proof of Cloudflare per-step CPU compliance.
+- **Safety:** PR #963 remains open/draft/mergeable and undeployed. Worker v331, natural `:15`/`:45` Cron, Gemma 4 26B, £0 / Cloudflare Free, request budgets, public-action caps, production D1/KV/secrets and Moltbook activity remain untouched. No production Workflow resource/binding or remote test was created.
+
+---
+
 ## RUSTY-20261221-009 — resumable external subrequest budget snapshots
 
 - **Recorded:** 2026-12-21T19:46:12.4136551Z. Candidate head `fb1c592d1b22422f1e1b4bebdc3e883aec2550e9`; source commits `18dd6493e8d9f051c3e5270113efd43a43e9cfd3` and `fb1c592d1b22422f1e1b4bebdc3e883aec2550e9`; test commit `01df3d8bec3844ffc0246edc76afc2b5fb9b77e7`.
