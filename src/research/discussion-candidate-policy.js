@@ -43,8 +43,7 @@ export function isDiscussionCandidateTemporarilySkipped(item, nowMs) {
   if (item.status === 'ai-skipped' && item.skipUntil &&
       Date.parse(item.skipUntil) > nowMs &&
       !isLegacyMisclassifiedPipelineCandidate(item)) return true;
-  if (item.status === 'ai-deferred' && item.nextAttemptAt &&
-      Date.parse(item.nextAttemptAt) > nowMs) return true;
+  if (item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) return true;
   if (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
       Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
       Date.parse(item.lastDraftAttemptAt) + 24 * 60 * 60_000 > nowMs) return true;
