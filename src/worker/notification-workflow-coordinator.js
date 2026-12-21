@@ -355,30 +355,30 @@ export async function runNotificationInboxPageWorkflow({
       typeof pageOutcome.status !== 'string' || !pageOutcome.subrequestBudgetSnapshot) {
     throw new TypeError('durable notification inbox page step returned an invalid checkpoint');
   }
-  if (pageOutcome.status !== 'available') {
+  const holdPageCursor = (status, reason) => {
+    const heldEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'notification-page',
+      workUnit: null,
+      completedWorkUnit: true,
+      cursor: { notificationPageCursor: pageCursorAtStart },
+      subrequestBudgetSnapshot: pageOutcome.subrequestBudgetSnapshot
+    });
     return Object.freeze({
-      status: pageOutcome.status,
-      reason: pageOutcome.reason ?? null,
-      envelope: current,
+      status,
+      reason: reason ?? null,
+      envelope: heldEnvelope,
       processedItems: 0
     });
+  };
+  if (pageOutcome.status !== 'available') {
+    return holdPageCursor(pageOutcome.status, pageOutcome.reason);
   }
   if (!Array.isArray(pageOutcome.publicItems) || pageOutcome.publicItems.length > readLimit) {
-    return Object.freeze({
-      status: 'page-overflow',
-      reason: 'inbox-page-exceeded-requested-work-unit-limit',
-      envelope: current,
-      processedItems: 0
-    });
+    return holdPageCursor('page-overflow', 'inbox-page-exceeded-requested-work-unit-limit');
   }
   if (pageOutcome.hasMore &&
       (!pageOutcome.nextCursor || pageOutcome.nextCursor === pageCursorAtStart)) {
-    return Object.freeze({
-      status: 'cursor-unavailable',
-      reason: 'next-inbox-page-cursor-unavailable',
-      envelope: current,
-      processedItems: 0
-    });
+    return holdPageCursor('cursor-unavailable', 'next-inbox-page-cursor-unavailable');
   }
 
   const items = pageOutcome.publicItems;
