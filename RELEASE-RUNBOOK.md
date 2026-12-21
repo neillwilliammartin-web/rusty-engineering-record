@@ -1,13 +1,15 @@
-# D1 daily allowance exhaustion — controlled recovery (added 2026-12-15)
+# D1 daily allowance exhaustion — historical controlled recovery procedure (added 2026-12-15)
 
-This procedure applies when Cloudflare reports the account-wide D1 Free daily rows-read or rows-written limit has been reached.
+**Current-workflow clarification — 2026-12-21:** this dated procedure contains references to the former remote isolated-runtime proof. On the current production-release branch, `deploy-isolated-runtime.yml` is disabled and the controlled release workflow is offline-only. Do not execute the historical remote-isolated steps below as if they were active. The current persistence regression is the local two-process test documented in the main runbook and completion register. Any future remote isolated proof requires a separate approved change and an account-wide Free-allowance impact check.
+
+This historical procedure applies when Cloudflare reports the account-wide D1 Free daily rows-read or rows-written limit has been reached.
 
 - Treat the D1 limit as account-wide: isolated/test databases can consume the same account allowance. Stop all unnecessary D1 queries, tests and diagnostics until reset.
 - Use Cloudflare D1 Insights/Analytics for usage and query attribution. Do not use production SELECTs to check whether the allowance has reset.
 - The current Free limits are 5,000,000 rows read/day and 100,000 rows written/day, resetting at 00:00 UTC. DDL operations such as index creation can contribute to both read and write usage; check the per-statement D1 response metadata.
 - Keep schema migrations separate from the production Worker release. The controlled Worker workflow does not apply D1 migrations and rejects new migration files other than its explicitly reviewed historical exception. Never merge a new D1 migration into `rusty-production-release-20261211` merely to apply it.
 - The current candidate has 16 indexes across four tables. First verify that the isolated D1 actually contains all four target tables and required columns; it has fewer tables than production, so do not assume schema parity. Apply indexes one statement at a time, checking each response's `rows_read` and `rows_written`; verify schema and `EXPLAIN QUERY PLAN` uses before production. Apply to production only if the isolated proof passes and the remaining daily read/write headroom is safe. Stop if usage approaches the free limit.
-- After the database change, rerun the exact isolated runtime/restart/network-guard proof. Only a successful exact-head isolated run may trigger the controlled production release. Verify the exact deployed bundle, 100% traffic, bindings and Cron.
+- After any future database change, first run the exact local migration and restart-persistence tests with isolated local state. A remote isolated runtime/network-guard proof is not part of the current executable workflow; do not invoke one unless a separate workflow is approved and its shared Free-resource cost is established. Production promotion still requires the controlled workflow and independent readback.
 - When the resource lock expires at midnight, Rusty should resume on the next natural official Cron slot at 00:15 UTC. Verify that live heartbeat; never simulate or replay it.
 
 For the 15 December 2026 incident, see the dated handover at the top of `RUSTY-COMPLETION-REGISTER.md` and the draft SQL/test source in PR #478.
