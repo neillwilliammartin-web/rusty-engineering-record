@@ -1,3 +1,17 @@
+## 2026-12-21T23:22Z — durable per-source discovery integration and restart proof
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source head before this documentation refresh: `daf2982894721802f1d18704ae0c6750a9854271`. PR remains open/draft/unmerged.
+- **Exact-head gates:** all five passed. Source CI [50924176153] passed **1,934/1,934, zero failures**; fast PR feedback [50924176155], offline verification [50924176330], first-pass writing [50924176288], and candidate offline CPU profile [50924176171] passed.
+- **Implemented:** discussion discovery now runs as one planned source per durable Workflow step. A heartbeat/source-scoped D1 record is reserved before the public GET; the bounded posts and diagnostics are saved before the step reports completion. Replays reuse completed records. If a read was reserved but its result could not be saved, the next attempt records an uncertain outcome and does not blindly repeat the GET.
+- **Aggregation:** a distinct `discussion-discovery` unit waits until all planned source records exist, then combines/deduplicates/ranks them and persists candidates using stable IDs before finalisation. The source collection is not stored in the 8 KB Workflow envelope.
+- **Budget and profile preservation:** Profile B's seven-source order (three global feeds, two searches, two rotating communities) and Profile A's four-source rotating plan remain intact. The first supplementary-search reserve decision and the exact eight-lane request-budget snapshot survive fresh runtime instances. A later parser fix matches known source suffixes so heartbeat IDs containing colons are not truncated.
+- **Restart proof:** the local two-process Wrangler Workflow test completes `posts:new` in process one, restarts against the same local state, and resumes exactly at `posts:hot` in process two. The discovery budget advances from one used request to two, proving it was carried rather than reset. The local test Workflow retains its original four-step ceiling; no remote Workflow resource or production binding is used.
+- **Offline CPU diagnostics:** exact-output writing scorer median 0.0675 to 0.0238 ms/call; London-time conversion median 13.968 to 5.820 ms per 1,825 conversions. These are offline Node comparisons only. Live Cloudflare CPU overrun and the v331 logical failure remain unresolved.
+- **Next engineering action:** build the notification post-selection coordinator around the extracted inbox and one-comment units. Preserve the existing `/home`-first contract; produce a bounded durable post inventory from home activity, saved notifications and retry markers; process one post/comment unit at a time; and commit the comment cursor only after selected work is durably complete. Then extract reply draft/queue/acknowledgement and public-write/readback phases.
+- **Safety:** Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B, Moltbook activity and production configuration untouched. No production Workflow resource/binding, migration, live API request/write, challenge replay, manual heartbeat/restart or deployment. £0 / Cloudflare Free only.
+
+---
+
 ## 2026-12-21T23:21:36Z — durable per-source discovery Workflow units validated
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested code-bearing SHA: `daf2982894721802f1d18704ae0c6750a9854271`. PR remains open/draft/unmerged.
