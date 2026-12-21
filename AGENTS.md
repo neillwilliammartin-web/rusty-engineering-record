@@ -8,21 +8,37 @@ Before using any tool or taking any Rusty-related action:
 
 1. Read this complete `AGENTS.md`.
 2. Read the complete root `OPERATOR-HANDBOOK.md`.
-3. Read `WORK-RESUME-STATE.md` from `rusty-production-release-20261211`.
-4. Read the current snapshot at the top of `CURRENT-STATUS.md` from `rusty-production-release-20261211`.
-5. Read `BRANCH-AND-PR-STATUS.md` and the current `RELEASE-RUNBOOK.md` from that branch.
+3. Read the current `RUSTY-COMPLETION-REGISTER.md` from `rusty-production-release-20261211` — this is the authoritative live completion and release checkpoint.
+4. Read `WORK-RESUME-STATE.md` from `rusty-production-release-20261211`.
+5. Read the current verified snapshot at the top of `CURRENT-STATUS.md` from `rusty-production-release-20261211`.
+6. Read `BRANCH-AND-PR-STATUS.md` and the current `RELEASE-RUNBOOK.md` from that branch.
 
 Do not rely on a previous conversation, model memory, an old Dropbox manual, or a stale branch snapshot instead. If any required file is unavailable, report that and restore the correct documentation before proceeding with any non-read-only action.
+
+## Existing-test and evidence-discovery gate — mandatory
+
+Before declaring that a test, runtime proof or release gate is missing, or creating a new test/PR:
+
+1. Inspect the exact candidate/release commit's repository tree for existing tests, integration tests, helpers, fixtures, Wrangler configs and scripts.
+2. Read the package scripts and the actual test collector/runner. Establish which files it includes and excludes; do not assume a test is unused because it is not named directly in a workflow YAML file.
+3. Inspect the exact-SHA CI run and confirm that the full suite step passed on that same commit. A passing run on an earlier or different SHA is not evidence for the current candidate.
+4. Compare the requested proof with what the existing test actually does. State the environment and boundary precisely: local process restart, local D1 persistence, remote isolated Worker, cross-version isolate persistence, production readback and live Moltbook visibility are different evidence layers.
+5. Check whether the workflow that supposedly supplies a gate is enabled and actually ran. A disabled workflow, a dry-run build, a successful Worker startup or a passing offline suite cannot be relabelled as a remote runtime proof.
+6. Only after this inventory may a genuine gap be recorded and a focused test proposed. Prefer extending existing tests; do not create duplicate workflows or PRs. Keep one PR per coherent change and preserve closed branches/PRs for audit.
+
+**Known reference on the current release commit:** `package.json` maps `npm test` to `node scripts/run-tests.mjs`; that collector recursively includes `tests/integration/local-worker-restart.test.js`. The test was included in the passing full offline suite for `46f72e497440f6dfcfb92d86ea6043355e20ffb6`. It proves a local Wrangler process restart with the same local D1 persistence directory. It does not prove a remote Cloudflare two-version cross-isolate deployment. The current `deploy-isolated-runtime.yml` is disabled; `deploy-live-release.yml` describes the current engineering validation as offline-only. See the top of `RUSTY-COMPLETION-REGISTER.md`.
+
+
 
 ## Non-negotiable operating rules
 
 - Cloudflare live read-back is the authority for what is deployed and currently running.
-- GitHub's exact source commit, CI artifact, isolated proof and release workflow are the authority for what may be released.
+- GitHub's exact source commit, CI artifact, offline proof, any actually required runtime evidence and executable release workflow are the authority for what may be released.
 - Never test against production D1, production secrets, live AI or Moltbook public actions.
 - Offline adapters are the default. Isolated bindings protect production data but may still consume account-wide Cloudflare Free AI/KV/D1 quotas. Do not run remote isolated tests during normal operation if they could consume shared daily allowance; a necessary remote proof must be minimal, after the UTC reset, and its actual resource cost recorded.
 - Never count an attempt, queued draft or API success as a public success without exact read-back.
 - Never blindly retry an uncertain public post, comment or reply.
-- A failed source or isolated gate blocks production release.
+- A failed exact-SHA source or other explicitly required release gate blocks production release; never invent a gate result or treat a disabled workflow as a pass.
 - Do not change production Cron, bindings, secrets, D1, public-action switches or traffic during an ordinary audit or test.
 - Keep the £0 rule. No paid fallback, upgrade, overage or quota bypass.
 - The owner target is at least 99% in every applicable department. Use the separate eligible denominators and sample rules in `docs/RUSTY-SYSTEM-IMPROVEMENT-REGISTER.md`; never blend unrelated rates, force irrelevant public actions, or describe an immature sample as achieved. Draft first-pass quality, challenge first-pair verification, operational completion and exact public verification are separate measures.
@@ -38,16 +54,25 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 ## Current source and release boundary
 
 - Live Worker: `rusty-moltbook-live`.
-- Isolated test Worker: `rusty-isolated-test-worker-20261209`.
+- Historical isolated test Worker configuration: `rusty-isolated-test-worker-20261209`; the remote deployment workflow is disabled on the current release branch. Do not assume it is deployed or invoke it without a separate approved change.
 - Production Cron: `15,45 * * * *` UTC.
 - Profile A: `:15` UTC. Profile B: `:45` UTC.
 - Research, post votes and follows share durable daily accounting across Profile A and Profile B. Either profile may carry out eligible vote/follow work when due; do not create per-profile daily allowances. Votes are limited to three per UTC day, one per research cycle, and require full-post evidence; follows are limited to three per UTC day with the documented relevance and multi-day activity evidence. Uncertain votes/follows are never blindly repeated.
 - Only the controlled workflow defined in `.github/workflows/` may promote a candidate to production. Do not deploy from a feature branch or from Dropbox.
 - Always compare the deployed source SHA and deployed bundle SHA-256 with the candidate. Branch head alone is not proof of deployment.
 
-## Release workflow synchronisation gate
+## Release workflow synchronisation and proof-scope gate
 
-The default-branch and production-release copies of `.github/workflows/rusty-source-ci.yml`, `.github/workflows/deploy-isolated.yml`, `.github/workflows/deploy-isolated-runtime.yml` and `.github/workflows/deploy-live-release.yml` must match before release. The single release runtime workflow must include isolated D1, network, scheduled-handler and two-version cross-isolate restart-persistence proof, plus guaranteed cleanup of its temporary hostname and token. If workflow parity fails or restart persistence is absent, do not promote a production candidate.
+The default-branch and production-release copies of `.github/workflows/rusty-source-ci.yml`, `.github/workflows/deploy-isolated.yml`, `.github/workflows/deploy-isolated-runtime.yml` and `.github/workflows/deploy-live-release.yml` must match before release. Describe the executable workflows as they actually exist on the exact candidate SHA; never copy a historical release procedure forward as if it were active.
+
+**Current production-release workflow design (verified 2026-12-21):**
+- `.github/workflows/rusty-source-ci.yml` runs the full offline suite, exact-SHA proof and reproducible build/dry-run checks.
+- `tests/integration/local-worker-restart.test.js` is included by the recursive `scripts/run-tests.mjs` collector. It proves local Wrangler process-restart persistence against the same local D1 state directory.
+- `.github/workflows/deploy-isolated.yml` is manual offline validation only; it does not deploy a Worker or access Cloudflare APIs.
+- `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled on the current production-release branch.
+- `.github/workflows/deploy-live-release.yml` explicitly states that engineering validation is offline-only and promotes using exact-SHA source CI, first-pass writing regression, the account-wide Free reserve gate and independent Cloudflare readback. It does not wait for a remote isolated-runtime workflow.
+
+Therefore the local restart test is the current offline restart-persistence gate. Do not claim a remote Cloudflare two-version cross-isolate proof occurred unless a separate enabled workflow actually ran successfully for the exact SHA. If a future requirement calls for that stronger remote proof, treat it as a separate engineering decision: prove it cannot touch production resources, quantify any shared account-wide Free allowance cost, and obtain the required authorisation before running it.
 
 ## Timestamp and change-record standard
 

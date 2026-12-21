@@ -1,3 +1,15 @@
+## 21 December 2026 — existing-test discovery and restart-persistence evidence
+
+Before proposing a test, declaring a release-evidence gap or opening a PR, read the current `AGENTS.md` and `RUSTY-COMPLETION-REGISTER.md`, then inspect the exact commit's test inventory, test collector, local configs, workflow state and exact-SHA CI result.
+
+The current deployed source commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6` contains `tests/integration/local-worker-restart.test.js`. The recursive `scripts/run-tests.mjs` collector includes it in the full offline suite; Source CI run #50715005914 passed on that exact commit. The test uses two local Wrangler Worker processes and the same temporary local D1 persistence directory. It verifies that the phase-one marker survives process shutdown/restart, a new instance ID is created, public actions remain disabled, outbound network is blocked and lease concurrency is safe.
+
+Do not confuse this local process-restart test with a remote Cloudflare two-version cross-isolate deployment. The current production-release branch has `.github/workflows/deploy-isolated-runtime.yml` disabled; `.github/workflows/deploy-live-release.yml` states that engineering validation is offline-only. No remote isolated Worker was deployed for PR #944. PR #947 was closed without merging after the existing local test was discovered.
+
+This rule is permanent: inspect existing coverage before creating new test infrastructure; preserve exact-SHA evidence; never label a disabled workflow as passed; never use production D1/KV/AI, public Moltbook actions, heartbeat replay or simulated challenges for tests. Any future remote isolated proof needs a separate safety and account-wide Free-quota review before it is authorised.
+
+---
+
 ## 19 December 2026 15:31 UTC — current writing-quality investigation
 
 - The current live Worker is PR #869 version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, 100% traffic; Cron `15,45 * * * *`.

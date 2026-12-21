@@ -1,3 +1,16 @@
+## 2026-12-21T02:33:52Z — current resume point after PR #944 / Worker v328
+
+- **Production:** PR #944 merged as `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; Worker `rusty-moltbook-live` v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, deployment `568fc847-c2e5-43f8-aa62-9d74856d5845`, 100% traffic. Bundle SHA-256 `97b095b163d1fabe4a58b96dcf411d18f97c9cc1a7cba11e281b3458253318eb`. Cron `15,45 * * * *`.
+- **Release proof:** Source CI run [50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914) and controlled release run [50715005913](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005913) succeeded for exact merge commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; independent Cloudflare readback confirmed v328, 100% traffic, expected bundle and unchanged Cron.
+- **Important existing test:** `tests/integration/local-worker-restart.test.js` already proves local process-restart D1 persistence and is included by the recursive `scripts/run-tests.mjs` full offline suite. That exact suite passed on the deployed commit. It is local Wrangler evidence, not a remote Cloudflare two-version cross-isolate test.
+- **Workflow reality:** `.github/workflows/deploy-isolated-runtime.yml` is disabled; `.github/workflows/deploy-live-release.yml` explicitly says engineering validation is offline-only. Do not claim a remote isolated Worker deployment/test occurred. Align documentation with executable workflows, not stale descriptions.
+- **PR #947:** closed unmerged as a duplicate after discovering the existing test. No production change. Preserve branch and discussion for audit.
+- **Next safe action:** no additional persistence test implementation is needed for the current local offline gate. Do not run remote isolated tests or touch production resources merely to repeat the proof. If a future requirement explicitly demands Cloudflare cross-isolate evidence, treat it as a separate proposal and first assess account-wide Free allowance cost, isolation and approval.
+- **Live operation:** the first natural post-v328 heartbeat was pending at the 02:33:52 UTC deployment readback. Do not infer its status; inspect its natural execution and normal public evidence only when requested.
+- **Hard limits unchanged:** £0 / Cloudflare Free only; Gemma remains Rusty's AI brain; no production test traffic, heartbeat replay, simulated challenge, public test write, paid upgrade or Barry Onions changes.
+
+---
+
 ## 19 December 2026 16:35 UTC — current resume point after v311 release
 
 - **Production:** PR #878 merged as `f2f70f750872a7cfb8d0496b861844230af824d9`. Worker `rusty-moltbook-live` v311, version `db28f8a5-0ee8-454c-afc6-959a1b12e17f`, deployment `898316f6-1fdf-4678-9019-14e301a6288d`, 100% traffic. Bundle SHA-256 `0d11173fe55c58c6842eb847abdf62f6a1661a76132ab87a9d5b86bb6447040f`. Cron unchanged: `15,45 * * * *`.

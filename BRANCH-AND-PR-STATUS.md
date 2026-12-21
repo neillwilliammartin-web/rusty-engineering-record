@@ -1,3 +1,13 @@
+## 2026-12-21T02:48:20Z — current release branch and PR audit
+
+- **Production branch:** `rusty-production-release-20261211`, head `46f72e497440f6dfcfb92d86ea6043355e20ffb6`.
+- **Merged and deployed:** [PR #944](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/944), merge commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; Worker v328 confirmed by independent Cloudflare readback.
+- **Closed without merge:** [PR #947](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/947). It duplicated the existing local process-restart persistence test. No code from #947 was merged or deployed; retain its branch and discussion for audit.
+- **Do not infer remote isolated proof:** `deploy-isolated-runtime.yml` is disabled; PR #944's validation was the exact-SHA offline suite/build and controlled production release, not a remote Cloudflare isolated Worker deployment.
+- **No code candidate is created by this note.** The documentation update should remain a docs-only PR and must not trigger a production deployment.
+
+---
+
 ## 19 December 2026 16:35 UTC — v311 release complete; no open candidates
 
 - **Production branch:** `rusty-production-release-20261211`, head `f2f70f750872a7cfb8d0496b861844230af824d9`.
