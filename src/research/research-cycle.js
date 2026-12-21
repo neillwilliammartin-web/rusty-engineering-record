@@ -1024,8 +1024,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     try {
       let discussions;
       if (candidateWorkUnit) {
-        const savedCandidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
-        const selected = savedCandidates.find(candidate => candidate.id === workUnit.recordId);
+        const selected = typeof repository.getResearchRecord === 'function'
+          ? await repository.getResearchRecord(workUnit.recordId)
+          : (await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 }))
+            .find(candidate => candidate.id === workUnit.recordId);
         if (!selected) {
           summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
           discussions = [];
