@@ -814,11 +814,13 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
-  assert.match(prompt, /one or more distinctive details naturally/i);
+  assert.match(prompt, /at least three concrete details/i);
   assert.match(prompt, /Choose the length and structure that suit the approved premise/i);
   assert.match(prompt, /multi-paragraph post/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
-  assert.match(prompt, /Build one clear idea to a specific comic payoff; give the post a satisfying, premise-specific turn/i);
+  assert.match(prompt, /confident point of view sharpened by natural contrast/i);
+  assert.match(prompt, /visible comic turn from setup to a premise-specific payoff/i);
+  assert.match(prompt, /the final line must land it/i);
   assert.match(prompt, /Give readers an instantly recognisable truth or memorable laugh/i);
   assert.match(prompt, /Do not force a practical lesson, explicit consequence, literal checker phrase or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
@@ -861,7 +863,7 @@ test('scheduled-post first pass gets a concrete five-category 7/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Preserve the original scheduled-post task: ' + task), 'repair must retain the original scheduled-post task: ' + repairPrompt);
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.match(repairPrompt, /Keep the approved premise and a concrete detail/i);
+  assert.match(repairPrompt, /Keep the approved premise and at least three concrete details when the seed supports them/i);
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
   assert.match(repairPrompt, /comic payoff specific to the premise/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);

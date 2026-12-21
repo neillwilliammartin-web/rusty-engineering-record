@@ -26,6 +26,10 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
+const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
+  'public-readback-not-confirmed',
+  'public-readback-unavailable'
+]);
 
 function isNotificationOnlyBudgetDiagnostics(diagnostics) {
   if (diagnostics?.actionKind !== 'notification-reply' || diagnostics.sharedBudget) return false;
@@ -541,7 +545,7 @@ function previousLondonDate(value) {
   return date.toISOString().slice(0, 10);
 }
 
-async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
+async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent = undefined) {
   const scheduledLondonDate = getLondonDate(candidate.scheduledAt);
   if (scheduledLondonDate !== previousLondonDate(todayLondon)) return false;
   if (!['ai-post-exhausted', 'ai-post-daily-neuron-quota-exhausted'].includes(candidate.reason) ||
@@ -552,9 +556,11 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
   const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
   const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
   const hasDraftArtifact = Boolean(payload.postDraftId || payload.text || payload.content);
-  const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+  const publicIntent = savedIntent === undefined
+    ? await ports.storage.getPublicActionIntent(candidate.id)
+    : savedIntent;
   if (draftAttempts !== 0 || technicalRetries !== 0 || recoveryAttempts !== 0 ||
-      hasDraftArtifact || savedIntent) return false;
+      hasDraftArtifact || publicIntent) return false;
   const queued = transitionJob(candidate, 'queued', {
     reason: 'scheduled-post-next-day-recovery-ready',
     nextAttemptAt: null
@@ -577,8 +583,11 @@ async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
   const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
+    const queuedOrDeferred = ['queued', 'deferred'].includes(candidate.state);
+    const heldForReadback = candidate.state === 'held' &&
+      READBACK_HELD_POST_EXPIRY_REASONS.has(candidate.reason);
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
-        !['queued', 'deferred'].includes(candidate.state)) continue;
+        (!queuedOrDeferred && !heldForReadback)) continue;
     let scheduledLondonDate = null;
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
@@ -592,11 +601,26 @@ async function expireStaleScheduledPosts(input, ports, now) {
       if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
-    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
-    const expired = transitionJob(candidate, 'held', {
-      reason: 'scheduled-post-slot-expired',
-      nextAttemptAt: null
-    });
+
+    // An existing public intent must always be reconciled by readback, never
+    // expired or converted into a fresh scheduled-post attempt.
+    let savedIntent;
+    try {
+      if (typeof ports.storage.getPublicActionIntent !== 'function') continue;
+      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      continue;
+    }
+    if (savedIntent) continue;
+    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent)) continue;
+
+    const expired = candidate.state === 'held'
+      ? createJob({ ...candidate, reason: 'scheduled-post-slot-expired', nextAttemptAt: null })
+      : transitionJob(candidate, 'held', {
+        reason: 'scheduled-post-slot-expired',
+        nextAttemptAt: null
+      });
     await replaceAndSave(input, ports, candidate, expired);
   }
 }
@@ -605,15 +629,18 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   // Recover held scheduled posts up to twice within the six-hour same-day window
   // or the immediately following London day (strictly under 24 hours old). The
   // existing UTC daily cap still applies, so recovery never adds allowance.
-  if (typeof ports.storage.listHeldJobs !== 'function' ||
-      typeof ports.storage.getPublicActionIntent !== 'function') return;
-  let heldJobs;
-  try {
-    heldJobs = await ports.storage.listHeldJobs(200);
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    // If the durable held-job list cannot be read, fail closed.
-    return;
+  if (typeof ports.storage.getPublicActionIntent !== 'function') return;
+  let heldJobs = Array.isArray(input.scheduledPostRecoveryJobs)
+    ? input.scheduledPostRecoveryJobs : null;
+  if (!heldJobs) {
+    if (typeof ports.storage.listHeldJobs !== 'function') return;
+    try {
+      heldJobs = await ports.storage.listHeldJobs(200);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      // If the durable held-job list cannot be read, fail closed.
+      return;
+    }
   }
   const todayLondon = getLondonDate(now);
   // Recover technical failures only. Editorial and structural failures have
@@ -1215,12 +1242,8 @@ export async function runHeartbeat(input, ports) {
     if (notificationSync.available === true || durableNotificationBacklogAvailable) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
-      if ((notificationSync.replyJobsCreated > 0 || notificationSync.replyJobsResumed > 0 ||
-           notificationSync.expiredReplyJobs > 0 || durableNotificationBacklogAvailable) &&
-          typeof ports.storage.listOpenJobs === 'function') {
-        const refreshed = await ports.storage.listOpenJobs(500);
-        input.jobs.splice(0, input.jobs.length, ...refreshed);
-      }
+      // The single refresh immediately before job selection incorporates any
+      // notification jobs created or resumed above; avoid a second full D1 queue scan.
       if (durableNotificationBacklogAvailable) {
         input.notificationSyncSummary = {
           ...input.notificationSyncSummary,
@@ -1500,9 +1523,11 @@ export async function runHeartbeat(input, ports) {
     return selected;
   };
   const refreshOpenJobs = async () => {
-    if (typeof ports.storage.listOpenJobs !== 'function') return;
-    const refreshed = await ports.storage.listOpenJobs(500);
-    input.jobs.splice(0, input.jobs.length, ...refreshed);
+    const refreshed = typeof ports.storage.listDueJobs === 'function'
+      ? await ports.storage.listDueJobs(refreshClock(), 500)
+      : typeof ports.storage.listOpenJobs === 'function'
+        ? await ports.storage.listOpenJobs(500) : null;
+    if (refreshed) input.jobs.splice(0, input.jobs.length, ...refreshed);
   };
   // Re-read durable jobs after the inbox await. A retry can become due during
   // that read, and the in-memory snapshot may also be stale after a continuation.
@@ -1877,7 +1902,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original post from the approved premise in a cheeky London voice. Use British English, an occasional natural East End idiom and a varied opening. Choose the length and structure the approved premise deserves; include a distinctive detail naturally and take a clear point of view. Give readers recognition, a sharp observation or an amusing truth; do not bolt on a lesson or a generic question. Build a specific comic payoff through a visible turn that changes the meaning or stakes—reversal, escalation, self-own, personification, absurd status or mock authority. The final sentence must deliver the payoff, not explain it. The joke must be a concrete event or consequence, not merely a funny adjective, generic comparison or rhetorical question. Vary the comic mechanism; avoid stock catchphrases, forced slang, fake phonetic accent and invented facts. If the premise cannot support a genuine payoff, choose another approved seed or hold.' +
+        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with three concrete premise details; never pad or invent facts. Build a comic turn—setup, reversal, escalation, self-own or personification—with a concrete final-line payoff. If the seed cannot support it, choose another or hold.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {

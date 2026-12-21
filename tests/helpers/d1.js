@@ -9,7 +9,9 @@ export function createD1() {
     'migrations/0003_persistent_heartbeat_runtime.sql',
     'migrations/0004_ai_usage_source.sql',
     'migrations/0005_post_slot_day_index.sql',
-    'migrations/0006_error_event_classifications.sql'
+    'migrations/0006_error_event_classifications.sql',
+    'migrations/0007_daily_read_efficiency.sql',
+    'migrations/0008_remaining_heartbeat_read_paths.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     prepare(sql) {

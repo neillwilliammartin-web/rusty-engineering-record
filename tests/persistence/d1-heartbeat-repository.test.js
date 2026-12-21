@@ -15,7 +15,10 @@ function sqliteD1() {
     'migrations/0002_community_action_budgets.sql',
     'migrations/0003_persistent_heartbeat_runtime.sql',
     'migrations/0004_ai_usage_source.sql',
-    'migrations/0005_post_slot_day_index.sql'
+    'migrations/0005_post_slot_day_index.sql',
+    'migrations/0006_error_event_classifications.sql',
+    'migrations/0007_daily_read_efficiency.sql',
+    'migrations/0008_remaining_heartbeat_read_paths.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     database,
@@ -71,6 +74,66 @@ function job(id, kind = 'ordinary-comment', priority = 2) {
 test('D1 heartbeat repository implements the full repository contract', () => {
   const { repository } = fixture();
   assertD1HeartbeatRepository(repository);
+});
+
+test('due job query uses the existing composite due index', async () => {
+  const f = fixture();
+  const statements = [];
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    let values = [];
+    return {
+      bind(...args) { values = args; statement.bind(...args); return this; },
+      async all() {
+        statements.push({ sql, values: [...values] });
+        return statement.all();
+      },
+      async first() { return statement.first(); },
+      async run() { return statement.run(); }
+    };
+  };
+  await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  const query = statements.find(item => item.sql.includes('job.next_attempt_at') &&
+    item.sql.includes('FROM rusty_runtime_records AS job'));
+  assert.ok(query, 'the repository should issue its due-job query');
+  const plan = f.database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
+    .map(row => row.detail).join('\n');
+  assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+  assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+});
+
+test('due-job ordering puts fresh work before same-priority saved-intent recovery', async () => {
+  const { repository } = fixture();
+  const recovery = createJob({
+    ...job('saved-intent-recovery', 'post', 2),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    scheduledAt: '2026-12-07T09:00:00.000Z',
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  const fresh = createJob({
+    ...job('fresh-comment', 'ordinary-comment', 2),
+    state: 'queued',
+    reason: 'new-community-comment',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  await repository.saveJob(recovery);
+  await repository.saveJob(fresh);
+  await repository.saveIntent(createPublicActionIntent({
+    id: recovery.id,
+    idempotencyKey: recovery.idempotencyKey,
+    kind: recovery.kind,
+    sourceId: recovery.sourceId,
+    payload: recovery.payload,
+    createdAt: recovery.createdAt
+  }));
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  assert.deepEqual(due.map(item => item.id), [fresh.id, recovery.id],
+    'fresh same-priority work must precede an older saved-intent recovery even when the recovery is scheduled earlier');
 });
 
 test('jobs survive repository recreation and due jobs retain priority order', async () => {
@@ -213,6 +276,39 @@ test('intent-conflict holds are loaded for readback-only recovery, not public re
   assert.deepEqual(await f.repository.listHeldJobs(10), [held, missingIntent]);
   assert.deepEqual(await f.repository.listRecoverableHeldJobs(10), [held, missingIntent],
     'held-job diagnostics remain broad; the heartbeat engine must enforce the saved-intent and uncertain-outcome gate before readback or submission');
+});
+
+test('recoverable held listing includes technical scheduled-post retries but excludes editorial rejection', async () => {
+  const { repository } = fixture();
+  const reasons = [
+    'ai-post-ai-provider-error',
+    'ai-post-ai-response-output-limited',
+    'scheduled-post-slot-expired'
+  ];
+  const technical = reasons.map((reason, index) => createJob({
+    ...job('technical-held-post-' + index, 'post', 1),
+    state: 'held',
+    reason,
+    nextAttemptAt: null
+  }));
+  const editorial = createJob({
+    ...job('editorial-held-post', 'post', 1),
+    state: 'held',
+    reason: 'ai-post-writing-quality-rejected',
+    nextAttemptAt: null
+  });
+  const future = createJob({
+    ...job('future-held-post', 'post', 1),
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    scheduledAt: '2026-12-07T13:00:00.000Z',
+    nextAttemptAt: null
+  });
+  for (const item of [...technical, editorial, future]) await repository.saveJob(item);
+
+  const listed = await repository.listRecoverableHeldJobs(20, '2026-12-07T12:00:00.000Z');
+  assert.deepEqual(listed.map(item => item.id).sort(), technical.map(item => item.id).sort());
+  assert.equal(RECOVERABLE_HELD_JOB_REASONS.includes('ai-post-writing-quality-rejected'), false);
 });
 
 test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
@@ -387,7 +483,7 @@ test('open and due job lists include only held intent conflicts with a saved unc
     'the diagnostic held-job listing is broad; listOpenJobs/listDueJobs enforce the execution safety gate');
 });
 
-test('due-job recovery never revives deferred or held posts after their scheduled UTC slot day', async () => {
+test('due-job listing leaves London-day post expiry and carry-over decisions to the heartbeat engine', async () => {
   const { repository } = fixture();
   const yesterdayHeld = createJob({
     ...job('post-yesterday-held', 'post'),
@@ -420,10 +516,11 @@ test('due-job recovery never revives deferred or held posts after their schedule
   for (const item of [yesterdayHeld, yesterdayDeferred, todayHeld, todayQueued]) {
     await repository.saveJob(item);
   }
-  // A fresh same-priority post must not wait behind an older readback-only post.
+  // Previous-day posts must reach the engine for London-date expiry/carry-over.
+  // A fresh same-priority post still precedes held readback-only recovery.
   assert.deepEqual(
     (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
-    ['post-today-queued', 'post-today-held']
+    ['post-yesterday-deferred', 'post-today-queued', 'post-yesterday-held', 'post-today-held']
   );
 });
 

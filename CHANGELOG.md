@@ -1,3 +1,14 @@
+## RUSTY-20261221-001 — due-job index and London-day scheduled-post recovery
+
+- **Event:** `2026-12-21T00:21:40Z`; candidate code commit `32d2b69e98136fe5a314e79e4efe68c7e54f4837`.
+- **Changed paths:** `src/application/heartbeat-engine.js`, `src/persistence/d1-heartbeat-repository.js`, `tests/helpers/d1.js`, `tests/persistence/d1-heartbeat-repository.test.js`.
+- **Diagnosis:** the UTC-date predicate hid previous-London-day posts before the engine could apply its one-day carry-over or terminal-expiry rules. The due-query ordering expression also prevented SQLite from using the existing `idx_rusty_runtime_jobs_priority_due` index, while the local test fixture did not apply migrations 0007/0008.
+- **Fix:** previous-day posts now reach the heartbeat engine for London-date classification; saved public-action intents are never expired; stale held readback-only posts without an intent become terminal holds. The D1 query follows the composite-index order and applies fresh-before-recovery ordering to its bounded result in memory. Test fixtures now apply migrations 0001–0008 and assert the actual due index is used without a temporary sort.
+- **Validation:** exact-head Source CI for `32d2b69e98136fe5a314e79e4efe68c7e54f4837` passed 1,763/1,764 tests; the sole failure was the old repository assertion that expected previous-day posts to be hidden. This follow-up updates that expectation to the engine-owned London-date policy. New exact-head CI is pending.
+- **Release state:** PR #943 remains open and undeployed. No production resource, Worker, D1, KV, secret, schedule or public action was changed. CPU attribution and the release-instructions/workflow discrepancy remain open.
+
+---
+
 ## RUSTY-20261219-1531-004 — align repeated-opening QA with ten-comment cooldown (candidate)
 
 - **Observed:** 15:15 Profile A heartbeat had 3 first-pass failures, 1 repair success and 2 final draft failures; QA recorded two `repeated-opening` failures.

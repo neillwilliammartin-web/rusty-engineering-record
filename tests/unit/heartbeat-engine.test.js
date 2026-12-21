@@ -958,11 +958,11 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('Choose post length and structure from the approved idea')));
-  assert.match(writingInput.writingBrief.instruction, /length and structure the approved premise deserves/u);
+  assert.match(writingInput.writingBrief.instruction, /three concrete premise details/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /20–60|8–19-word|one sentence/u);
-  assert.match(writingInput.writingBrief.instruction, /include a distinctive detail naturally/u);
+  assert.match(writingInput.writingBrief.instruction, /confident stance sharpened by contrast/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /specific comic payoff/u);
+  assert.match(writingInput.writingBrief.instruction, /comic turn.*concrete final-line payoff/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
@@ -970,8 +970,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.',
-    'For an original post, let entertainment, recognition or a memorable opinion provide reader value; do not bolt on a lesson, consequence or question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
-    'For an original post, strengthen the natural comic payoff and tie it to the approved premise; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a fair contrast or pointed challenge; humour is optional.'
+    'For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff; do not bolt on a lesson or generic question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
+    'For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff. Avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a fair contrast or pointed challenge; humour is optional.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
@@ -3452,7 +3452,9 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       scheduledAt: slot.scheduledAtUtc,
       createdAt: slot.scheduledAtUtc
     });
-    h.storage.listHeldJobs = async () => [held];
+    h.storage.listHeldJobs = async () => {
+      throw new Error('scheduled post recovery should use the supplied held-job snapshot');
+    };
     const limits = createLimitTable({
       aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
       aiCalls: { dailyLimit: null },
@@ -3483,6 +3485,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       leaseMs: 60_000,
       jobs: [],
       heartbeatState: h.heartbeatState,
+      scheduledPostRecoveryJobs: [held],
       utcDateCount: 0
     }, {
       ...h.ports,
@@ -3686,6 +3689,56 @@ test('previous-day scheduled-post jobs expire instead of being backfilled on an 
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
   assert.equal(h.storage.jobs.some(job => job.reason === 'scheduled-post-next-day-recovery-ready'), false);
+});
+
+test('a stale held scheduled post with a saved public intent is never expired or redrafted', async () => {
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-16T00:15:00.000Z';
+  const slot = createDailyPostSlots('2026-12-15').find(item => item.name === 'participation');
+  assert.ok(slot);
+  const scheduled = createJob({
+    id: 'saved-intent-stale-scheduled-post',
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, text: 'The original saved public post.' },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  await h.storage.saveJob(scheduled);
+  h.storage.intents.push(createPublicActionIntent({
+    id: scheduled.id,
+    idempotencyKey: scheduled.idempotencyKey,
+    kind: 'post',
+    sourceId: scheduled.sourceId,
+    payload: scheduled.payload,
+    createdAt: scheduled.createdAt
+  }));
+  let draftCalls = 0;
+  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'must not be redrafted' }; } };
+  h.ports.platform.readPublic = async () => ({
+    available: false, visible: false, verificationStatus: 'unknown',
+    evidence: 'temporary-readback-unavailable'
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'stale-held-post-saved-intent-readback-only',
+    leaseMs: 60_000,
+    jobs: [scheduled],
+    heartbeatState: h.heartbeatState
+  }, { ...h.ports, writing });
+
+  const saved = h.storage.jobs.find(item => item.id === scheduled.id);
+  assert.notEqual(saved.reason, 'scheduled-post-slot-expired', 'a saved public intent must be reconciled, never expired');
+  assert.equal(draftCalls, 0, 'saved public content must never be replaced with a new draft');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 1);
 });
 
 test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot', async () => {
