@@ -65,11 +65,14 @@ export function buildNotificationQualityFeedbackRules(reasons) {
     .filter(Boolean);
 }
 
-export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
+export function createSubrequestBudgetFetch(fetchImpl, { limit, name, initialUsed = 0 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('subrequest fetch implementation is required');
   if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new TypeError('subrequest budget must be between 1 and 50');
+  if (!Number.isInteger(initialUsed) || initialUsed < 0 || initialUsed > limit) {
+    throw new TypeError('initial subrequest usage must be an integer within the lane limit');
+  }
   const budgetName = typeof name === 'string' && name.trim() ? name.trim() : 'external';
-  let used = 0;
+  let used = initialUsed;
   const budgetedFetch = async (...args) => {
     if (used >= limit) {
       const error = new Error('Protected external subrequest lane exhausted (' + budgetName + ').');
@@ -85,6 +88,33 @@ export function createSubrequestBudgetFetch(fetchImpl, { limit, name } = {}) {
   };
   budgetedFetch.getBudgetSnapshot = () => ({ name: budgetName, limit, used, remaining: Math.max(0, limit - used) });
   return budgetedFetch;
+}
+
+const SUBREQUEST_BUDGET_SNAPSHOT_VERSION = 1;
+
+function restoredBudgetUsage(snapshot, workProfile, name, limit) {
+  if (snapshot === null || snapshot === undefined) return 0;
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
+      snapshot.version !== SUBREQUEST_BUDGET_SNAPSHOT_VERSION ||
+      snapshot.workProfile !== workProfile ||
+      !snapshot.lanes || typeof snapshot.lanes !== 'object' || Array.isArray(snapshot.lanes)) {
+    throw new TypeError('subrequest budget snapshot is invalid or belongs to a different work profile');
+  }
+  const lane = snapshot.lanes[name];
+  if (!lane || lane.name !== name || lane.limit !== limit ||
+      !Number.isInteger(lane.used) || lane.used < 0 || lane.used > limit) {
+    throw new TypeError('subrequest budget snapshot lane is missing or incompatible: ' + name);
+  }
+  return lane.used;
+}
+
+function makeSubrequestBudgetSnapshot(workProfile, lanes) {
+  return Object.freeze({
+    version: SUBREQUEST_BUDGET_SNAPSHOT_VERSION,
+    workProfile,
+    lanes: Object.freeze(Object.fromEntries(Object.entries(lanes).map(([name, fetch]) =>
+      [name, Object.freeze(fetch.getBudgetSnapshot())])))
+  });
 }
 
 // Cloudflare Workers Free permits 50 external subrequests per invocation.
@@ -109,7 +139,7 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   readbackRecovery: 8
 });
 
-export function createResearchSubrequestBudgetPools(fetchImpl, { workProfile = 'all' } = {}) {
+export function createResearchSubrequestBudgetPools(fetchImpl, { workProfile = 'all', budgetSnapshot = null } = {}) {
   const profileB = workProfile === 'b';
   const optionalLimit = profileB
     ? WORKER_SUBREQUEST_BUDGET_PLAN.researchOptionalProfileB
@@ -118,18 +148,33 @@ export function createResearchSubrequestBudgetPools(fetchImpl, { workProfile = '
     ? WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery
     : WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscoveryProfileA;
   return Object.freeze({
-    optionalFetch: createSubrequestBudgetFetch(fetchImpl, { limit: optionalLimit, name: 'research-optional' }),
-    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: discoveryLimit, name: 'research-discovery' }),
-    threadReadFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, name: 'research-thread-reads' })
+    optionalFetch: createSubrequestBudgetFetch(fetchImpl, {
+      limit: optionalLimit, name: 'research-optional',
+      initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'research-optional', optionalLimit)
+    }),
+    discoveryFetch: createSubrequestBudgetFetch(fetchImpl, {
+      limit: discoveryLimit, name: 'research-discovery',
+      initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'research-discovery', discoveryLimit)
+    }),
+    threadReadFetch: createSubrequestBudgetFetch(fetchImpl, {
+      limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, name: 'research-thread-reads',
+      initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'research-thread-reads', WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads)
+    })
   });
 }
 
-export function createReadbackSubrequestBudgetPools(fetchImpl) {
+export function createReadbackSubrequestBudgetPools(fetchImpl, { workProfile = 'all', budgetSnapshot = null } = {}) {
   return Object.freeze({
-    immediateFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback' }),
+    immediateFetch: createSubrequestBudgetFetch(fetchImpl, {
+      limit: WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback, name: 'authoritative-readback',
+      initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'authoritative-readback', WORKER_SUBREQUEST_BUDGET_PLAN.authoritativeReadback)
+    }),
     // Eight requests reserve two held actions' two-endpoint/two-host recovery
     // paths; anything else stays held for the next wake.
-    recoveryFetch: createSubrequestBudgetFetch(fetchImpl, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery' })
+    recoveryFetch: createSubrequestBudgetFetch(fetchImpl, {
+      limit: WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery, name: 'readback-recovery',
+      initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'readback-recovery', WORKER_SUBREQUEST_BUDGET_PLAN.readbackRecovery)
+    })
   });
 }
 
@@ -273,6 +318,7 @@ export function createRustyWorkerRuntime(env, {
   notificationsOverride = null,
   researchOverride = null,
   workProfile = 'all',
+  subrequestBudgetSnapshot = null,
   buildSharedWritingMaterialsOverride = null
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
@@ -289,8 +335,14 @@ export function createRustyWorkerRuntime(env, {
   // The maximum per-profile research allocation is 11, so the full plan
   // remains at 49 with one request of platform headroom. Four recovery
   // requests complete one held action's two-endpoint/two-host readback.
-  const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads' });
-  const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications' });
+  const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, {
+    limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads',
+    initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'core-reads', WORKER_SUBREQUEST_BUDGET_PLAN.coreReads)
+  });
+  const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, {
+    limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications',
+    initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'notifications', WORKER_SUBREQUEST_BUDGET_PLAN.notifications)
+  });
   // Profile B's seven discovery sources and three fresh-thread reads have
   // separate protected pools. Its optional conversation/RSS/follow pool is
   // capped at one; Profile A retains four optional, four discovery and three
@@ -299,9 +351,13 @@ export function createRustyWorkerRuntime(env, {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
     threadReadFetch: researchThreadReadFetch
-  } = createResearchSubrequestBudgetPools(runtimeFetch, { workProfile });
-  const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, { limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions' });
-  const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } = createReadbackSubrequestBudgetPools(runtimeFetch);
+  } = createResearchSubrequestBudgetPools(runtimeFetch, { workProfile, budgetSnapshot: subrequestBudgetSnapshot });
+  const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, {
+    limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions',
+    initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'public-actions', WORKER_SUBREQUEST_BUDGET_PLAN.publicActions)
+  });
+  const { immediateFetch: readbackFetch, recoveryFetch: readbackRecoveryFetch } =
+    createReadbackSubrequestBudgetPools(runtimeFetch, { workProfile, budgetSnapshot: subrequestBudgetSnapshot });
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
@@ -1250,12 +1306,23 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // post/comment work unable to see the accounted AI writer.
   Object.assign(runtime.ports, { writing, researchRepository });
   const runtimePorts = Object.freeze(runtime.ports);
+  const getSubrequestBudgetSnapshot = () => makeSubrequestBudgetSnapshot(workProfile, {
+    'core-reads': coreReadFetch,
+    notifications: notificationFetch,
+    'research-optional': researchOptionalFetch,
+    'research-discovery': researchDiscoveryFetch,
+    'research-thread-reads': researchThreadReadFetch,
+    'public-actions': publicActionFetch,
+    'authoritative-readback': readbackFetch,
+    'readback-recovery': readbackRecoveryFetch
+  });
   return Object.freeze({
     ...runtime,
     researchRepository,
     ports: runtimePorts,
     publicWritesEnabled,
     writing,
+    getSubrequestBudgetSnapshot,
     networkGuard: Object.freeze({
       enabled: env.RUSTY_ISOLATED_NO_NETWORK === 'true',
       get blockedAttempts() { return blockedOutboundAttempts; }
