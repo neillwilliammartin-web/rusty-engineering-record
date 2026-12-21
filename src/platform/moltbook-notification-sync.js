@@ -1077,6 +1077,16 @@ export function createMoltbookNotificationSynchronizer({
   }
 
   return Object.freeze({
+    selectPostWorkUnit(input = {}) {
+      return selectNotificationPostWorkUnit(
+        input.postIds,
+        input.processedPostIds,
+        input.limit ?? 1
+      );
+    },
+    selectPostCommentWorkUnit(input = {}) {
+      return selectNotificationPostCommentWorkUnit(input);
+    },
     readPostWorkUnit(input = {}) {
       return readNotificationPostWorkUnit({
         readClient,
