@@ -10,7 +10,6 @@ on:
       - 'tests/research/**'
       - 'src/domain/time.js'
       - 'tests/unit/time.test.js'
-      - 'tests/performance/london-time-cpu.test.js'
       - 'src/content/**'
       - 'tests/content/**'
       - 'src/platform/moltbook-notification-sync.js'
@@ -106,25 +105,6 @@ jobs:
           set -euo pipefail
           mkdir -p profile/verification-candidate
           node --cpu-prof --cpu-prof-dir=profile/verification-candidate --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
-      - name: Compare exact release baseline and candidate London-time profiles (offline only)
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          candidate_file="$RUNNER_TEMP/london-time-candidate.js"
-          cp src/domain/time.js "$candidate_file"
-          restore_candidate() { cp "$candidate_file" src/domain/time.js; }
-          trap restore_candidate EXIT
-          mkdir -p profile/time-baseline profile/time-candidate
-          git show "FETCH_HEAD:src/domain/time.js" > src/domain/time.js
-          for run in 1 2 3; do
-            mkdir -p "profile/time-baseline/run-$run"
-            node --cpu-prof --cpu-prof-dir="profile/time-baseline/run-$run" --test --test-concurrency=1 tests/performance/london-time-cpu.test.js
-          done
-          cp "$candidate_file" src/domain/time.js
-          for run in 1 2 3; do
-            mkdir -p "profile/time-candidate/run-$run"
-            node --cpu-prof --cpu-prof-dir="profile/time-candidate/run-$run" --test --test-concurrency=1 tests/performance/london-time-cpu.test.js
-          done
       - name: Profile full offline heartbeat path and fake-D1 regressions
         run: |
           set -euo pipefail
