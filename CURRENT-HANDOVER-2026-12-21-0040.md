@@ -72,6 +72,9 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 
 **Branch housekeeping:** a complete paginated branch search returned exactly 1,005 branch names (ten full pages plus five final entries); the next cursor was empty. Many are dated candidate/fix/docs branches. No branch was deleted. The metadata audit found 971 unique head commits, 20 duplicate-head groups covering 54 branch refs, and `protected:false` metadata on all 1,005 refs; the repository rulesets endpoint returned an empty list; classic branch-protection details returned HTTP 403, so treat the key branches as unprotected pending owner-level confirmation. Identical heads are only a cleanup shortlist, not deletion proof; check PR associations, tags, release provenance and rollback value before any removal.
 
+
+**Release-marker clarification:** the default-branch `RELEASE-MARKER.txt` says no release is pending. The production-branch copy still contains the historical 20 December PR #922 marker text. That text alone is **not** a pending deployment or authorization: v327 / PR #943 is live, there are 0 open PRs, and the release workflow validates the exact owner-merged PR metadata plus exact-SHA Source CI and first-pass gates. Do not edit/reset the production-branch marker casually; `RELEASE-MARKER.txt` is in the controlled workflow's push-path filter, so changing it on the release branch can start the guarded workflow.
+
 ## 5. Immediate next steps — in order
 
 1. Wait for the independent **01:00 CPU watchdog** result. It should classify the four most recent natural slots, including the 00:45 post-v327 invocation. Do not trigger, replay or simulate the heartbeat.
