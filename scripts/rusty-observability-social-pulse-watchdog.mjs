@@ -157,6 +157,7 @@ export function formatSocialPulseSummary(result) {
     'Heartbeat ID: ' + (result.heartbeatId ?? 'not supplied'),
     'Scheduled: ' + (result.heartbeatSummary?.scheduledTime ?? 'not recorded') +
       '; observed: ' + (result.heartbeatSummary?.observedAt ?? 'not recorded'),
+    'Cross-heartbeat history: ' + (aggregate.historyGap ? 'INCOMPLETE' : 'complete within the saved window'),
     'Query window (UTC): ' + result.queryWindow.from + ' to ' + result.queryWindow.to,
     'Heartbeats with Social Pulse: ' + aggregate.heartbeatsWithSocialPulse,
     'Unique interactions: ' + aggregate.uniqueInteractionCount,
