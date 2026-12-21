@@ -177,6 +177,7 @@ export function formatSocialPulseSummary(result) {
       '; ' + (heartbeat.publicWrites ?? 'public writes not recorded') + ' public writes across ' +
       (heartbeat.stepCount ?? 'an unrecorded number of') + ' steps.');
     const wallParts = [];
+    if (heartbeat.preflightDurationMs !== null) wallParts.push('preflight ' + heartbeat.preflightDurationMs + ' ms');
     if (heartbeat.runtimeInitDurationMs !== null) wallParts.push('runtime setup ' + heartbeat.runtimeInitDurationMs + ' ms');
     if (heartbeat.stepDurationMsTotal !== null) wallParts.push('step work ' + heartbeat.stepDurationMsTotal + ' ms');
     if (heartbeat.stepDurationMsMax !== null) wallParts.push('longest step ' + heartbeat.stepDurationMsMax + ' ms');
@@ -423,6 +424,7 @@ export async function runObservabilitySocialPulseWatchdog({
     observedAt: lastHeartbeatSummary.observedAt,
     stepCount: completeSum(matchingHeartbeatSummaries.map(item => item.stepCount)),
     publicWrites: completeSum(matchingHeartbeatSummaries.map(item => item.publicWrites)),
+    preflightDurationMs: completeSum(matchingHeartbeatSummaries.map(item => item.preflightDurationMs)),
     runtimeInitDurationMs: completeSum(matchingHeartbeatSummaries.map(item => item.runtimeInitDurationMs)),
     stepBatchDurationMs: completeSum(matchingHeartbeatSummaries.map(item => item.stepBatchDurationMs)),
     stepDurationMsTotal: completeSum(matchingHeartbeatSummaries.map(item => item.stepDurationMsTotal)),
