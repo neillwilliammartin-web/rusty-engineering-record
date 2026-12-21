@@ -213,8 +213,8 @@ export function createD1HeartbeatRuntime({
   });
   const researchAdapter = research ?? (
     researchSettings && researchSources
-      ? { runCycle: ({ now, workProfile = 'all', publicActionState = null }) => runAutonomousResearchCycle({
-          now, workProfile, publicActionState,
+      ? { runCycle: ({ now, workProfile = 'all', publicActionState = null, workUnit = null, getSubrequestBudgetSnapshot = null }) => runAutonomousResearchCycle({
+          now, workProfile, publicActionState, workUnit, getSubrequestBudgetSnapshot,
           settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchCycleRepository
         }) }
       : null
