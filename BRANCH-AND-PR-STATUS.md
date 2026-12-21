@@ -1,3 +1,17 @@
+## Current branch and pull-request state — 21 December 2026, 00:40 UTC
+
+- Production source branch: `rusty-production-release-20261211`; deployed release commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` (PR #943).
+- Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
+- **Open pull requests: 0.** There is no completed candidate waiting to be deployed.
+- **Open issues: 5** — [#903 master plan](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/903), [#677 CPU](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/677), [#679 public watchdog](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/679), [#481 error reporting](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/481), [#901 Social Pulse](https://github.com/neillwilliammartin-web/rusty-engineering-record/issues/901).
+- PR #943 is merged/deployed. #927, #911 and #905 are merged to main. PRs #904, #908 and #912 were closed unmerged; they are historical candidates, not active release work.
+- The independent CPU watchdog is scheduled at :00 and :30. The next check is 01:00 UTC; compare natural post-v327 CPU only. No heartbeat replay or generated traffic.
+- Keep old branches and release evidence until individually checked for unique commits, rollback value and dependencies. Do not mass-delete branches.
+
+See [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) for the current engineering priorities and operating boundaries.
+
+---
+
 ## 19 December 2026 15:29 UTC — PR #869 deployed; CPU watchdog attention alert active
 
 - **Release branch:** `rusty-production-release-20261211`, source head `acc6ce2da5b4387ca4370ed5fd84547e7a682834`.
