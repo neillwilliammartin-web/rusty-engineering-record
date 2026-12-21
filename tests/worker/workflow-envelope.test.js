@@ -1,0 +1,181 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  advanceHeartbeatWorkflowEnvelope,
+  createHeartbeatWorkflowEnvelope,
+  getHeartbeatWorkflowStepName,
+  getHeartbeatWorkflowStepOptions,
+  HEARTBEAT_WORKFLOW_LIMITS,
+  validateHeartbeatWorkflowEnvelope
+} from '../../src/worker/workflow-envelope.js';
+
+const LANE_LIMITS = {
+  'core-reads': 5,
+  notifications: 10,
+  'research-optional': 1,
+  'research-discovery': 7,
+  'research-thread-reads': 3,
+  'public-actions': 8,
+  'authoritative-readback': 7,
+  'readback-recovery': 8
+};
+
+function budgetSnapshot({
+  profile = 'b',
+  scopeId = 'rusty-online-20261221201500000',
+  used = {}
+} = {}) {
+  const limits = {
+    ...LANE_LIMITS,
+    'research-optional': profile === 'b' ? 1 : 4,
+    'research-discovery': profile === 'b' ? 7 : 4
+  };
+  return {
+    version: 1,
+    scopeId,
+    workProfile: profile,
+    lanes: Object.fromEntries(Object.entries(limits).map(([name, limit]) => {
+      const laneUsed = used[name] ?? 0;
+      return [name, { name, limit, used: laneUsed, remaining: limit - laneUsed }];
+    }))
+  };
+}
+
+function envelope(overrides = {}) {
+  const heartbeatId = 'rusty-online-20261221201500000';
+  const scopeId = heartbeatId;
+  return createHeartbeatWorkflowEnvelope({
+    heartbeatId,
+    scopeId,
+    scheduledAt: '2026-12-21T20:15:00.000Z',
+    workProfile: 'b',
+    phase: 'conversation',
+    workUnit: { kind: 'conversation', recordId: 'joined:123' },
+    cursor: { afterId: 'joined:122', offset: 4 },
+    stepCount: 2,
+    subrequestBudgetSnapshot: budgetSnapshot({ scopeId }),
+    ...overrides
+  });
+}
+
+test('creates a versioned heartbeat-scoped envelope with a complete protected budget snapshot', () => {
+  const state = envelope();
+  assert.equal(state.version, 1);
+  assert.equal(state.heartbeatId, state.scopeId);
+  assert.equal(state.workProfile, 'b');
+  assert.equal(state.phase, 'conversation');
+  assert.deepEqual(state.workUnit, { kind: 'conversation', recordId: 'joined:123' });
+  assert.deepEqual(state.cursor, { afterId: 'joined:122', offset: 4 });
+  assert.equal(state.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
+  assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
+  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 45);
+  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxSubrequestsPerHeartbeat, 50);
+  assert.equal(Object.values(state.subrequestBudgetSnapshot.lanes).reduce((sum, lane) => sum + lane.limit, 0), 49);
+});
+
+test('validates the heartbeat, scope and profile before resuming', () => {
+  const state = envelope();
+  assert.equal(validateHeartbeatWorkflowEnvelope(state, {
+    heartbeatId: state.heartbeatId,
+    scopeId: state.scopeId,
+    workProfile: 'b'
+  }).stepCount, 2);
+  assert.throws(() => validateHeartbeatWorkflowEnvelope(state, { heartbeatId: 'another-heartbeat' }), /different heartbeat/u);
+  assert.throws(() => validateHeartbeatWorkflowEnvelope(state, { scopeId: 'another-scope' }), /different budget scope/u);
+  assert.throws(() => validateHeartbeatWorkflowEnvelope(state, { workProfile: 'a' }), /different work profile/u);
+});
+
+test('rejects unknown versions, malformed cursors, missing lanes and incompatible profile limits', () => {
+  const state = envelope();
+  assert.throws(() => validateHeartbeatWorkflowEnvelope({ ...state, version: 2 }), /version is unsupported/u);
+  assert.throws(() => envelope({ cursor: { notJson: undefined } }), /undefined values/u);
+  assert.throws(() => envelope({ cursor: { nested: { too: { deep: { value: 'x' } } } } }), /nesting depth/u);
+  const missingLane = budgetSnapshot({ scopeId: state.scopeId });
+  delete missingLane.lanes.notifications;
+  assert.throws(() => envelope({ subrequestBudgetSnapshot: missingLane }), /complete protected lane set/u);
+  const wrongLimit = budgetSnapshot({ scopeId: state.scopeId });
+  wrongLimit.lanes['research-discovery'].limit = 4;
+  wrongLimit.lanes['research-discovery'].remaining = 4;
+  assert.throws(() => envelope({ subrequestBudgetSnapshot: wrongLimit }), /lane is invalid or incompatible/u);
+});
+
+test('advances one durable unit and preserves non-decreasing request allowances', () => {
+  const first = envelope();
+  const nextBudget = budgetSnapshot({
+    scopeId: first.scopeId,
+    used: { 'research-thread-reads': 1, 'research-discovery': 7 }
+  });
+  const next = advanceHeartbeatWorkflowEnvelope(first, {
+    phase: 'discussion-candidate',
+    workUnit: { kind: 'discussion-candidate', recordId: 'candidate:456' },
+    cursor: { candidateOffset: 2 },
+    subrequestBudgetSnapshot: nextBudget
+  });
+  assert.equal(next.stepCount, first.stepCount + 1);
+  assert.equal(next.phase, 'discussion-candidate');
+  assert.deepEqual(next.workUnit, { kind: 'discussion-candidate', recordId: 'candidate:456' });
+  assert.deepEqual(next.cursor, { candidateOffset: 2 });
+  assert.equal(next.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+  assert.equal(next.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(first.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 0);
+});
+
+test('rejects a continuation that resets any consumed request lane', () => {
+  const first = envelope();
+  const alreadySpent = budgetSnapshot({
+    scopeId: first.scopeId,
+    used: { 'research-discovery': 4, notifications: 2 }
+  });
+  const prior = advanceHeartbeatWorkflowEnvelope(first, {
+    subrequestBudgetSnapshot: alreadySpent
+  });
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(prior, {
+    subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId, used: { notifications: 1 } })
+  }), /cannot decrease/u);
+});
+
+test('refuses to advance after the 45-step ceiling or after completion', () => {
+  const atLimit = envelope({ stepCount: 45 });
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(atLimit, {
+    subrequestBudgetSnapshot: atLimit.subrequestBudgetSnapshot
+  }), /step ceiling reached/u);
+  const completed = advanceHeartbeatWorkflowEnvelope(envelope(), {
+    phase: 'complete',
+    workUnit: null,
+    cursor: null,
+    subrequestBudgetSnapshot: budgetSnapshot({ scopeId: envelope().scopeId })
+  });
+  assert.throws(() => advanceHeartbeatWorkflowEnvelope(completed, {
+    subrequestBudgetSnapshot: completed.subrequestBudgetSnapshot
+  }), /completed Workflow envelope cannot advance/u);
+});
+
+test('produces stable deterministic step names from heartbeat, sequence, phase and work-unit identity', () => {
+  const state = envelope();
+  const first = getHeartbeatWorkflowStepName(state);
+  assert.equal(first, getHeartbeatWorkflowStepName(validateHeartbeatWorkflowEnvelope(state)));
+  assert.match(first, /rusty-online-20261221201500000:02:conversation:conversation:joined%3A123/u);
+  assert.notEqual(first, getHeartbeatWorkflowStepName(envelope({ stepCount: 3 })));
+  assert.notEqual(first, getHeartbeatWorkflowStepName(envelope({
+    workUnit: { kind: 'conversation', recordId: 'joined:other' }
+  })));
+});
+
+test('all Workflow step callbacks explicitly disable automatic retries', () => {
+  assert.deepEqual(getHeartbeatWorkflowStepOptions(), {
+    retries: { limit: 0, delay: 0, backoff: 'constant' }
+  });
+  assert.equal(getHeartbeatWorkflowStepOptions().retries.limit, 0);
+});
+
+test('Profile A and Profile B envelopes retain their distinct discovery and optional lane ceilings', () => {
+  const profileA = envelope({
+    workProfile: 'a',
+    subrequestBudgetSnapshot: budgetSnapshot({ profile: 'a', scopeId: 'rusty-online-20261221201500000' })
+  });
+  const profileB = envelope();
+  assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 4);
+  assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-optional'].limit, 4);
+  assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 7);
+  assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-optional'].limit, 1);
+});
