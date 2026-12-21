@@ -615,9 +615,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
     }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   if (workUnit?.kind === 'discussion-source') {
-    const prefix = workUnit.recordId.slice(0, workUnit.recordId.indexOf(':'));
-    const sourceId = workUnit.recordId.startsWith(workUnit.recordId.slice(0, workUnit.recordId.indexOf(':')) + ':')
-      ? workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1) : '';
+    const separator = workUnit.recordId.indexOf(':');
+    const prefix = separator > 0 ? workUnit.recordId.slice(0, separator) : '';
+    const sourceId = separator > 0 ? workUnit.recordId.slice(separator + 1) : '';
     if (!prefix || !sourceId || prefix.length > 128) {
       throw new TypeError('discussion source work-unit identity is invalid');
     }
@@ -635,10 +635,54 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
     const loadRecord = async id => {
       if (typeof repository.getResearchRecord === 'function') return repository.getResearchRecord(id);
-      const records = await repository.listResearchRecords({ kind: 'discussion-discovery-source', limit: 2000 });
+      const records = await repository.listResearchRecords({ limit: 2000 });
       return records.find(item => item.id === id) ?? null;
     };
+    const currentBudgetSnapshot = () =>
+      typeof getSubrequestBudgetSnapshot === 'function' ? getSubrequestBudgetSnapshot() : null;
+    const chargeReservedDiscoveryRequest = snapshot => {
+      if (!snapshot || !snapshot.lanes || !snapshot.lanes['research-discovery']) return snapshot;
+      const lanes = { ...snapshot.lanes };
+      const lane = lanes['research-discovery'];
+      if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) || lane.used >= lane.limit) {
+        return snapshot;
+      }
+      lanes['research-discovery'] = {
+        ...lane,
+        used: lane.used + 1,
+        remaining: lane.limit - lane.used - 1
+      };
+      return { ...snapshot, lanes };
+    };
     const existing = await loadRecord(checkpointId);
+    if (existing?.status === 'reserved') {
+      // A prior attempt durably reserved this read but did not durably record
+      // its result. Never repeat the GET: charge one request conservatively and
+      // keep the source unavailable for this heartbeat.
+      const snapshot = chargeReservedDiscoveryRequest(
+        existing.subrequestBudgetSnapshot ?? currentBudgetSnapshot()
+      );
+      const uncertain = await repository.saveResearchRecord({
+        ...existing,
+        status: 'unavailable',
+        diagnostic: {
+          source: source.sourceId,
+          status: 'unavailable',
+          itemCount: 0,
+          errorCode: 'source-read-outcome-uncertain',
+          reason: 'durable-reservation-existed-without-result; source was not reread'
+        },
+        posts: [],
+        subrequestBudgetSnapshot: snapshot
+      });
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [uncertain.diagnostic],
+        workUnit: { completed: true },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
+    }
     if (existing) {
       return {
         observedAt,
@@ -647,8 +691,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         workUnit: { completed: true },
         ...(existing.subrequestBudgetSnapshot ? {
           subrequestBudgetSnapshot: existing.subrequestBudgetSnapshot
-        } : typeof getSubrequestBudgetSnapshot === 'function' ? {
-          subrequestBudgetSnapshot: getSubrequestBudgetSnapshot()
+        } : currentBudgetSnapshot() ? {
+          subrequestBudgetSnapshot: currentBudgetSnapshot()
         } : {})
       };
     }
@@ -679,6 +723,36 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
         allowSearches = planCheckpoint.allowSearches;
       }
+    }
+    const beforeBudget = typeof sources.getBudgetSnapshot === 'function'
+      ? sources.getBudgetSnapshot() : null;
+    const canSendRequest = source.type !== 'search' || allowSearches;
+    const requestCanBeReserved = canSendRequest &&
+      (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
+    let reservation = null;
+    if (requestCanBeReserved) {
+      reservation = await repository.saveResearchRecord({
+        id: checkpointId,
+        kind: 'discussion-discovery-source',
+        lane: 'owner_other',
+        subjectId: source.sourceId,
+        createdAt: observedAt,
+        heartbeatId: prefix,
+        workProfile,
+        sourceId: source.sourceId,
+        type: source.type,
+        broadDiscovery: source.broadDiscovery === true,
+        status: 'reserved',
+        diagnostic: {
+          source: source.sourceId,
+          status: 'pending',
+          itemCount: 0,
+          reason: 'source-read-reserved-before-network-request'
+        },
+        posts: [],
+        reservedRequestLane: 'research-discovery',
+        subrequestBudgetSnapshot: currentBudgetSnapshot()
+      });
     }
     const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
       source,
@@ -718,9 +792,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           permalink: post.permalink ?? null
         }];
       });
-    const budgetSnapshot = typeof getSubrequestBudgetSnapshot === 'function'
-      ? getSubrequestBudgetSnapshot() : null;
+    const budgetSnapshot = currentBudgetSnapshot();
     const saved = await repository.saveResearchRecord({
+      ...(reservation ?? {}),
       id: checkpointId,
       kind: 'discussion-discovery-source',
       lane: 'owner_other',
