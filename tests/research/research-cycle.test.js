@@ -240,6 +240,18 @@ test('discussion-discovery work units persist ranked candidates without reading 
   const queued = [];
   const repository = { ...store, async saveJob(job) { queued.push(job); return job; } };
   const now = '2026-12-21T21:00:00.000Z';
+  const heartbeatId = 'rusty-online-20261221210000000';
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  for (const source of sourcePlan) {
+    await repository.saveResearchRecord({
+      id: 'discussion-source:' + heartbeatId + ':' + source.sourceId,
+      kind: 'discussion-discovery-source', lane: 'owner_other', createdAt: now,
+      heartbeatId, sourceId: source.sourceId, type: source.type,
+      broadDiscovery: source.broadDiscovery === true, status: 'available', posts: [],
+      diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 }
+    });
+  }
   const discussions = [
     {
       id: 'discovery-unit-thread-a',
@@ -279,9 +291,12 @@ test('discussion-discovery work units persist ranked candidates without reading 
       getDiscussionDiscoveryBudgetSnapshot() {
         return { name: 'research-discovery', limit: 7, used: 0, remaining: 7 };
       },
-      async listDiscussions({ workProfile }) {
+      async listDiscussions() {
+        throw new Error('durable discovery finalization must not reread the aggregate feed path');
+      },
+      combineDiscussionDiscoverySourceResults({ sourceResults }) {
         discoveryReads += 1;
-        assert.equal(workProfile, 'b');
+        assert.equal(sourceResults.length, 7);
         return discussions;
       },
       async getFreshDiscussionComments() {
@@ -296,7 +311,7 @@ test('discussion-discovery work units persist ranked candidates without reading 
       }
     },
     repository,
-    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:scheduled-scan' }
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
   });
 
   assert.equal(discoveryReads, 1);
