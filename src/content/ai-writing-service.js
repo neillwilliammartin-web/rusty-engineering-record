@@ -1665,7 +1665,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? {
               kind: 'comment',
               instruction: briefText(brief.instruction, 520),
-               rules: briefStrings(brief.rules, 2, 200),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 52)) : [],
               ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
