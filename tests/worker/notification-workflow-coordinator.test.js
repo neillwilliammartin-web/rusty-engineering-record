@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
-import { runNotificationHomeActivityStep, runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
+import { runNotificationHomeActivityStep, runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, runNotificationPostQueueSelectionStep, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0, coreUsed = 0 } = {}) {
   const limits = {
@@ -846,4 +846,121 @@ test('home activity is its own durable step and carries the core-read budget sna
   assert.equal(outcome.envelope.phase, 'notification-page');
   assert.equal(outcome.envelope.workUnit, null);
   assert.deepEqual(outcome.envelope.subrequestBudgetSnapshot, nextSnapshot);
+});
+
+
+test('post queue selection is one zero-retry durable step and keeps post inventories out of the envelope', async () => {
+  const step = durableStep();
+  const initialSnapshot = snapshot({ notificationUsed: 2, coreUsed: 1 });
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: 'page-2' },
+    subrequestBudgetSnapshot: initialSnapshot
+  });
+  const homeActivityRows = [{
+    postId: 'home-post-1',
+    newNotificationCount: 2,
+    latestAt: '2026-12-21T22:40:00.000Z'
+  }];
+  const posts = [{
+    postId: 'home-post-1',
+    postNotifiedCommentIds: ['comment-1', 'comment-2'],
+    homeReportedCount: 2,
+    homeLatestAt: '2026-12-21T22:40:00.000Z',
+    eventType: 'comment_reply',
+    pageCursor: null,
+    processedCommentIds: []
+  }];
+  const nextSnapshot = snapshot({ notificationUsed: 2, coreUsed: 1 });
+  const factoryCalls = [];
+  const outcome = await runNotificationPostQueueSelectionStep({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    homeActivityRows,
+    runtimeFactory(_env, options) {
+      factoryCalls.push(options);
+      return {
+        getSubrequestBudgetSnapshot: () => nextSnapshot,
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit(input) {
+              assert.equal(input.checkedAt, '2026-12-21T22:45:01.000Z');
+              assert.equal(input.limit, 9);
+              assert.deepEqual(input.homeActivityRows, homeActivityRows);
+              return {
+                status: 'available',
+                posts,
+                hasMore: false,
+                remainingCount: 0,
+                nextScanCursor: 'home-post-1',
+                pendingNotificationRecordsLoaded: 4,
+                pendingNotificationsSelected: 2,
+                retryStatesLoaded: 1
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+  assert.deepEqual(factoryCalls[0].subrequestBudgetSnapshot, initialSnapshot);
+  assert.equal(outcome.status, 'available');
+  assert.deepEqual(outcome.posts, posts);
+  assert.equal(outcome.hasMore, false);
+  assert.equal(outcome.nextScanCursor, 'home-post-1');
+  assert.equal(outcome.envelope.stepCount, initial.stepCount + 1);
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot, nextSnapshot);
+  assert.equal(JSON.stringify(outcome.envelope).includes('comment-1'), false);
+  assert.equal(JSON.stringify(outcome.envelope).includes('home-post-1'), false);
+});
+
+test('post queue selection replay reuses the saved inventory without another repository read', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  let selections = 0;
+  const input = {
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    homeActivityRows: [],
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: { notifications: { async selectPostQueueWorkUnit() {
+          selections += 1;
+          return { status: 'available', posts: [], hasMore: false, remainingCount: 0, nextScanCursor: null };
+        } } }
+      };
+    }
+  };
+  const first = await runNotificationPostQueueSelectionStep(input);
+  const replay = await runNotificationPostQueueSelectionStep({
+    ...input,
+    runtimeFactory() { throw new Error('replay must reuse the durable queue selection'); }
+  });
+  assert.deepEqual(replay, first);
+  assert.equal(selections, 1);
+  assert.equal(step.calls.filter(call => call.options.retries.limit === 0).length, 2);
 });
