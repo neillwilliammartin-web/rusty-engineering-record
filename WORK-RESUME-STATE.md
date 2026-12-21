@@ -1,3 +1,16 @@
+## Current resume point — 21 December 2026, 00:46 UTC
+
+Read [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) first. This is the sole current operator handover; older entries below are historical.
+
+- Production: Worker v327, PR #943, 100% traffic. No open PRs; five open engineering issues (#903, #677, #679, #481, #901).
+- 00:00 CPU watchdog raised repeated pre-v327 overrun alert; four source invocations succeeded. No post-v327 CPU improvement measured. Next watchdog 01:00 UTC.
+- Public observer's latest data is PARTIAL, not a complete pass: 6 exact-thread verified, 29 profile-only, 10 mismatches, 36 pending, 1 not verified.
+- Branch roles are separate: `main` for current documentation/coordination; `rusty-production-release-20261211` for deployed v327 source. Diverged; no casual sync.
+- Branch audit saw at least 700 branch names; no deletion. Audit each unique commit, PR association, protection and rollback value before pruning.
+- No deployed Cloudflare test Worker. Use offline CI and configuration dry-runs only. No heartbeat replay, production test writes, AI/D1/KV consumption for diagnostics, or public resend.
+
+---
+
 ## Current resume point — 21 December 2026, 00:40 UTC
 
 Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This is the single current handover.
