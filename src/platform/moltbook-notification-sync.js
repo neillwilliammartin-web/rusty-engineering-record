@@ -976,6 +976,8 @@ export function createMoltbookNotificationSynchronizer({
         draftFailures: 0,
         draftAccepted: 0,
         draftFailureReasons: {},
+        draftFailureDetails: [],
+        notificationRequestBudget: null,
         expiredNotifications,
         expiredReplyJobs,
         deletedCommentNotificationsSkipped: 0,
@@ -1851,11 +1853,16 @@ export function createMoltbookNotificationSynchronizer({
           } catch (error) {
           if (isD1DailyRowReadLimitError(error)) throw error;
             recordNotificationDraftFailure(summary, error?.code ?? error?.name ?? 'unknown');
+            const failureDiagnostics = captureNotificationDraftFailureDiagnostics(error);
+            summary.draftFailureDetails.push({
+              reason: String(error?.code ?? error?.name ?? 'unknown').toLowerCase().slice(0, 80),
+              diagnostics: sanitizeDraftDiagnostics(failureDiagnostics)
+            });
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
               failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
-              failureDiagnostics: captureNotificationDraftFailureDiagnostics(error),
+              failureDiagnostics,
               attemptAlreadyReserved: true
             });
             summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
@@ -2209,6 +2216,8 @@ export function createMoltbookNotificationSynchronizer({
         pendingNotificationRecords.length > 0 &&
         pendingNotificationReadFailed !== true;
       summary.pendingWorkCount = Array.isArray(summary.pendingWork) ? summary.pendingWork.length : 0;
+      summary.notificationRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
       return summary;
     }
   });
