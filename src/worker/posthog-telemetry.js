@@ -52,6 +52,19 @@ function safeCode(value) {
   return typeof value === 'string' && SAFE_CODE.test(value) ? value : null;
 }
 
+function safePublicId(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value) ? value : null;
+}
+
+function safePublicReadback(value) {
+  return ['visible', 'visible-unverified', 'not-visible', 'unavailable'].includes(value) ? value : null;
+}
+
+function safeTimestamp(value) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return null;
+  return new Date(Date.parse(value)).toISOString();
+}
+
 function getStepResult(step) {
   return step?.result && typeof step.result === 'object' ? step.result : step;
 }
@@ -131,6 +144,14 @@ function safeStepSummary(step, index) {
       : ['a', 'b'].includes(result?.researchProfileCompleted) ? result.researchProfileCompleted : null,
     public_writes: optionalCount(result?.publicWrites),
     ordinary_comments_sent: optionalCount(result?.ordinaryCommentsSent),
+    ordinary_comments_attempted: optionalCount(result?.ordinaryCommentsAttempted ?? result?.ordinaryCommentsSent),
+    public_action_kind: safeCode(result?.job?.kind ?? result?.jobKind),
+    public_action_attempted: optionalCount(result?.publicWrites),
+    public_action_visible: ['visible', 'visible-unverified'].includes(result?.publicReadback),
+    public_readback_status: safePublicReadback(result?.publicReadback),
+    public_comment_id: safePublicId(result?.submittedCommentId ?? result?.publicReadbackEvidence?.remoteId),
+    thread_post_id: safePublicId(result?.job?.payload?.threadId ?? result?.job?.payload?.postId ?? result?.job?.sourceId),
+    submitted_at: safeTimestamp(result?.submittedAt),
     research: research ? {
       discussions_found: optionalCount(research.discussionsFound),
       source_posts: optionalCount(research.discussionSourceDiagnostics?.sourcePostCount),
@@ -224,6 +245,8 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     step?.researchProfileAttempted === 'b' || step?.researchProfileCompleted === 'b') : null;
   const ordinaryCommentsSent = stepResults.length
     ? sumOptional(stepResults.map(step => optionalCount(step?.ordinaryCommentsSent))) : null;
+  const ordinaryCommentsAttempted = stepResults.length
+    ? sumOptional(stepResults.map(step => optionalCount(step?.ordinaryCommentsAttempted ?? step?.ordinaryCommentsSent))) : null;
   const researchCommentsQueued = stepResults.length ? sumOptional(stepResults.map(step =>
     optionalCount(step?.research?.initialCommentsQueued ?? step?.research?.commentsQueued))) : null;
   const researchFirstPassAccepted = stepResults.length ? sumOptional(stepResults.map(step =>
@@ -281,7 +304,9 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       heartbeat_duration_ms: durationMs,
       step_count: optionalCount(result?.stepBatch?.stepCount ?? (rawSteps.length ? rawSteps.length : null)),
       public_writes: publicWrites,
+      public_writes_attempted: publicWrites,
       ordinary_comments_sent: ordinaryCommentsSent,
+      ordinary_comments_attempted: ordinaryCommentsAttempted,
       research_comments_queued: researchCommentsQueued,
       research_first_pass_accepted: researchFirstPassAccepted,
       notification_reply_jobs_created: notificationRepliesCreated,

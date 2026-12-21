@@ -15,8 +15,30 @@ test('PostHog summary contains only bounded operational fields and no content', 
       publicWrites: 2,
       stepBatch: { stepCount: 2, publicWrites: 2 },
       steps: [
-        { researchProfileAttempted: 'a', ordinaryCommentsSent: 1, research: { initialCommentsQueued: 3, initialCommentsFirstPassAccepted: 2 }, body: 'PRIVATE POST TEXT' },
-        { researchProfileCompleted: 'b', ordinaryCommentsSent: 1, notificationSync: { replyJobsCreated: 1 }, title: 'PRIVATE COMMENT TEXT' }
+        {
+          researchProfileAttempted: 'a',
+          ordinaryCommentsAttempted: 1,
+          ordinaryCommentsSent: 0,
+          publicWrites: 1,
+          publicReadback: 'unavailable',
+          submittedCommentId: 'comment-123',
+          submittedAt: '2026-12-20T17:45:10.000Z',
+          job: { kind: 'thread-participation', payload: { threadId: 'post-123', commentText: 'PRIVATE POST TEXT' } },
+          research: { initialCommentsQueued: 3, initialCommentsFirstPassAccepted: 2 },
+          body: 'PRIVATE POST TEXT'
+        },
+        {
+          researchProfileCompleted: 'b',
+          ordinaryCommentsAttempted: 1,
+          ordinaryCommentsSent: 1,
+          publicWrites: 1,
+          publicReadback: 'visible-unverified',
+          submittedCommentId: 'comment-456',
+          submittedAt: '2026-12-20T17:45:40.000Z',
+          job: { kind: 'thread-participation', payload: { threadId: 'post-456', commentText: 'PRIVATE COMMENT TEXT' } },
+          notificationSync: { replyJobsCreated: 1 },
+          title: 'PRIVATE COMMENT TEXT'
+        }
       ]
     }
   });
@@ -27,7 +49,17 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(event.properties.status, 'completed-with-holds');
   assert.equal(event.properties.operation_mode, 'online');
   assert.equal(event.properties.public_writes, 2);
-  assert.equal(event.properties.ordinary_comments_sent, 2);
+  assert.equal(event.properties.ordinary_comments_sent, 1);
+  assert.equal(event.properties.ordinary_comments_attempted, 2);
+  assert.equal(event.properties.public_writes_attempted, 2);
+  assert.equal(event.properties.step_summaries[0].public_readback_status, 'unavailable');
+  assert.equal(event.properties.step_summaries[0].public_action_visible, false);
+  assert.equal(event.properties.step_summaries[0].public_comment_id, 'comment-123');
+  assert.equal(event.properties.step_summaries[0].thread_post_id, 'post-123');
+  assert.equal(event.properties.step_summaries[1].public_readback_status, 'visible-unverified');
+  assert.equal(event.properties.step_summaries[1].public_action_visible, true);
+  assert.equal(event.properties.step_summaries[1].public_comment_id, 'comment-456');
+  assert.equal(event.properties.step_summaries[1].thread_post_id, 'post-456');
   assert.equal(event.properties.research_comments_queued, 3);
   assert.equal(event.properties.research_first_pass_accepted, 2);
   assert.equal(event.properties.notification_reply_jobs_created, 1);

@@ -686,7 +686,13 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     verificationReason: submissionEvidence.verificationReason ?? null,
     publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
     publicWrites: attempted ? 1 : 0,
-    ordinaryCommentsSent: job.kind === 'thread-participation' && attempted ? 1 : 0,
+    // Keep the per-heartbeat cap charged on attempts, but only call a comment
+    // "sent" after authoritative public readback confirms it is visible.
+    ordinaryCommentsAttempted: job.kind === 'thread-participation' && attempted ? 1 : 0,
+    ordinaryCommentsSent: job.kind === 'thread-participation' && attempted &&
+      ['visible', 'visible-unverified'].includes(publicReadback) ? 1 : 0,
+    submittedCommentId: submissionEvidence.remoteId ?? null,
+    submittedAt: submissionEvidence.submittedAt ?? null,
     followsSent: job.kind === 'follow-agent' && attempted ? 1 : 0,
     budgetSaved,
     outcomeSaved,

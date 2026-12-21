@@ -165,6 +165,10 @@ test('community executor passes submission verification into readback and persis
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 1);
+  assert.equal(result.ordinaryCommentsAttempted, 1);
+  assert.equal(result.ordinaryCommentsSent, 1, 'a publicly visible comment counts as sent');
+  assert.equal(result.submittedCommentId, 'comment-123');
+  assert.equal(result.submittedAt, now);
   assert.equal(outcomes.length, 1);
   assert.deepEqual(outcomes[0].submissionEvidence, {
     accepted: true,
@@ -385,5 +389,90 @@ test('uncertain follow with unavailable readback stays held without a false loca
   assert.equal(result.outcomeSaved, true);
   assert.equal(result.publicWrites, 1);
   assert.equal(result.followsSent, 1);
+  assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
+
+async function runThreadActionWithReadback(readback) {
+  const now = '2026-12-21T03:15:46.000Z';
+  const job = createJob({
+    id: 'thread-comment-accounting-' + (readback?.visible ? 'visible' : 'uncertain'),
+    idempotencyKey: 'thread-comment-accounting-key-' + (readback?.visible ? 'visible' : 'uncertain'),
+    priority: 2,
+    state: 'queued',
+    reason: 'join a relevant discussion',
+    kind: 'thread-participation',
+    sourceId: 'post-accounting-123',
+    payload: { threadId: 'post-accounting-123', commentText: 'A useful contribution.' },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const updatedJobs = [];
+  const outcomes = [];
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction({ idempotencyKey }) {
+      return { ok: true, reservation: { idempotencyKey } };
+    },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; },
+    async saveResearchRecord() { return true; }
+  };
+  const communityActions = {
+    async submit() {
+      return {
+        accepted: true,
+        submittedAt: now,
+        verificationRequired: readback?.verified === false,
+        verificationStatus: readback?.verificationStatus ?? 'not-required',
+        verified: readback?.verified === true,
+        remoteId: 'comment-accounting-123',
+        result: { data: { comment: { id: 'comment-accounting-123', created_at: now } } }
+      };
+    },
+    async readback() { return readback; }
+  };
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+  return { result, updatedJobs, outcomes };
+}
+
+test('an attempted thread comment with unavailable public readback is not counted as sent', async () => {
+  const { result, updatedJobs } = await runThreadActionWithReadback({
+    available: false,
+    authoritative: false,
+    visible: false,
+    evidence: 'public-readback-unavailable'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.publicReadback, 'unavailable');
+  assert.equal(result.publicWrites, 1, 'the attempt still starts the public-write gap');
+  assert.equal(result.ordinaryCommentsAttempted, 1, 'the attempt still counts against the heartbeat comment ceiling');
+  assert.equal(result.ordinaryCommentsSent, 0, 'uncertain visibility must not be reported as a sent comment');
+  assert.equal(result.submittedCommentId, 'comment-accounting-123');
+  assert.equal(result.job.state, 'held');
+  assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
+test('a visible but unverified thread comment counts as sent but remains held for verification', async () => {
+  const { result, updatedJobs } = await runThreadActionWithReadback({
+    available: true,
+    authoritative: true,
+    visible: true,
+    verified: false,
+    verificationStatus: 'pending',
+    remoteId: 'comment-accounting-123',
+    evidence: 'public-comment-visible-but-green-verification-not-confirmed'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.ordinaryCommentsAttempted, 1);
+  assert.equal(result.ordinaryCommentsSent, 1, 'public visibility counts even while the green badge is pending');
+  assert.equal(result.job.state, 'held');
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
