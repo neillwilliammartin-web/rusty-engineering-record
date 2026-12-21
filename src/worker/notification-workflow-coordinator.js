@@ -477,11 +477,11 @@ export async function runNotificationCommentWorkUnitStep({
       typeof persisted.status !== 'string' || !persisted.subrequestBudgetSnapshot) {
     throw new TypeError('durable notification Workflow comment step returned an invalid checkpoint');
   }
-  if (!['processed', 'no-eligible-comment', 'deferred', 'failed'].includes(persisted.status)) {
+  if (!['processed', 'no-eligible-comment', 'retry-marked', 'deferred', 'failed'].includes(persisted.status)) {
     throw new TypeError('notification Workflow comment step returned an unsupported status');
   }
   const checkpoint = persisted.checkpoint;
-  if (['processed', 'no-eligible-comment'].includes(persisted.status) && !checkpoint) {
+  if (['processed', 'no-eligible-comment', 'retry-marked'].includes(persisted.status) && !checkpoint) {
     throw new TypeError('notification Workflow comment completion lacks its durable checkpoint');
   }
 
@@ -724,7 +724,7 @@ export async function runNotificationPostSelectionWorkflow({
           runtimeFactory
         });
         current = comment.envelope;
-        if (!['processed', 'no-eligible-comment'].includes(comment.status)) {
+        if (!['processed', 'no-eligible-comment', 'retry-marked'].includes(comment.status)) {
           return Object.freeze({
             status: comment.status,
             reason: comment.reason ?? null,
