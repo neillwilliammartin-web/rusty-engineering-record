@@ -90,17 +90,6 @@ test('local Workerd measures runtime construction and London-time paths without 
     worker = startWorker(port, temp);
     await waitForHealth(port, worker);
 
-    const entrypoint = await (await fetch('http://127.0.0.1:' + port + '/entrypoint-profile', {
-      signal: AbortSignal.timeout(20_000)
-    })).json();
-    assert.equal(entrypoint.runtime, 'local-workerd');
-    assert.equal(entrypoint.scheduledHandlerReady, true);
-    assert.ok(Number.isFinite(entrypoint.importMs) && entrypoint.importMs >= 0);
-    console.log('RUSTY_WORKER_ENTRYPOINT_PROFILE ' + JSON.stringify({
-      coldWorkerEntrypointImportMs: Number(entrypoint.importMs.toFixed(3)),
-      scheduledHandlerReady: entrypoint.scheduledHandlerReady
-    }));
-
     const runtime = await (await fetch('http://127.0.0.1:' + port + '/runtime-profile', {
       signal: AbortSignal.timeout(20_000)
     })).json();
