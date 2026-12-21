@@ -771,6 +771,7 @@ test('comment cursor commit is a separate guarded durable step', async () => {
   assert.equal(outcome.envelope.phase, 'notification-comment');
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationComment.pageCursor, 'comment-next');
+  assert.equal(outcome.envelope.cursor.notificationComment.hasMorePages, true);
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
 
