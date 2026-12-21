@@ -1,3 +1,16 @@
+## RUSTY-20261221-016 — durable per-post comment Workflow units
+
+- Recorded: 2026-12-21T22:31Z. Exact tested source SHA: `ee6ded454d308ef709dd22895e5f909c7b9b4926`. PR #963 remains open/draft.
+- Added `runNotificationCommentWorkUnitStep()`: one selected public comment per zero-retry Workflow step; deterministic notification save and per-post processed-ID checkpoint remain owned by the synchroniser; fresh runtime receives the prior heartbeat budget snapshot.
+- More selected comments schedule the next deterministic work unit. Deferred/failed comment reads retain the active work identity and budget snapshot.
+- Added `runNotificationCommentCursorCommitStep()` as a separate guarded durable step. Pending, stale or unconfirmed checkpoints do not advance. Cursor commit requires explicit confirmation that the repository operation committed.
+- Comment steps do not draft replies or perform public writes. The inbox page Workflow remains integrated before research; per-post comment units are independently callable but not yet selected/orchestrated by the main Workflow instance.
+- Exact-SHA gates: Source CI [50914863553] passed 1,916/1,916; first-pass writing [50914863450], offline verification [50914863544], fast PR feedback [50914863555], and offline CPU profile [50914863466] passed. Build/archive/upload checks were dry-runs only.
+- Offline CPU evidence does not prove live Cloudflare CPU compliance.
+- Production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+---
+
 ## RUSTY-20261221-015 — notification-first durable Workflow page
 
 - Recorded: 2026-12-21T22:24Z. Exact code-tested SHA: `0fb9ef786936ad15b01cd2be0c7621acb130c566`; current branch head after documentation-only updates: `b3f9bd9d1183e7db8adc45b4105848644e35afee`. PR #963 remains open/draft.
