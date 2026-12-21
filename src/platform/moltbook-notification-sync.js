@@ -549,6 +549,124 @@ export async function persistNotificationCommentWorkUnit({
   });
 }
 
+/**
+ * Process exactly one public comment from one fetched post page.
+ *
+ * The notification record is persisted first, then its comment ID is added
+ * to the durable per-post checkpoint. The comment-page cursor is deliberately
+ * never advanced here; the caller may advance it only after every selected
+ * comment on this page is complete.
+ */
+export async function processNotificationCommentWorkUnit({
+  readClient,
+  repository,
+  postId,
+  cursor = null,
+  limit = 100,
+  processedCommentIds = null,
+  postNotifiedCommentIds = [],
+  homeReportedCount = 0,
+  pendingNotifications = [],
+  agentName,
+  homeLatestAt = null,
+  eventType = null
+} = {}) {
+  if (!repository ||
+      typeof repository.getNotificationCommentPageState !== 'function' ||
+      typeof repository.setNotificationCommentPageState !== 'function') {
+    throw new TypeError('resumable notification comment work requires durable per-post checkpoint storage');
+  }
+  const savedState = await repository.getNotificationCommentPageState(postId);
+  const savedProcessed = Array.isArray(savedState?.processedCommentIds)
+    ? savedState.processedCommentIds : [];
+  if (processedCommentIds !== null && !Array.isArray(processedCommentIds) &&
+      !(processedCommentIds instanceof Set)) {
+    throw new TypeError('processed comment IDs must be an array, Set or null');
+  }
+  const alreadyProcessed = new Set([
+    ...savedProcessed,
+    ...(processedCommentIds instanceof Set ? [...processedCommentIds] : processedCommentIds ?? [])
+  ]);
+  const effectiveCursor = savedState && Object.hasOwn(savedState, 'cursor')
+    ? savedState.cursor : cursor;
+  const read = await readNotificationPostWorkUnit({
+    readClient, postId, cursor: effectiveCursor, limit
+  });
+  if (read.status !== 'available') return Object.freeze({
+    status: read.status,
+    reason: read.reason,
+    read,
+    processed: null,
+    checkpoint: savedState ?? null
+  });
+  if (!Array.isArray(read.page?.items)) {
+    return Object.freeze({
+      status: 'failed',
+      reason: 'invalid-comment-page',
+      read,
+      processed: null,
+      checkpoint: savedState ?? null
+    });
+  }
+  const selection = selectNotificationPostCommentWorkUnit({
+    comments: read.page.items,
+    postNotifiedCommentIds,
+    processedCommentIds: alreadyProcessed,
+    homeReportedCount,
+    pendingNotifications,
+    agentName,
+    homeLatestAt,
+    limit: 1
+  });
+  const selected = selection.items[0];
+  if (!selected) return Object.freeze({
+    status: 'no-eligible-comment',
+    reason: null,
+    read,
+    processed: null,
+    selection,
+    checkpoint: savedState ?? null,
+    nextCursor: read.page.nextCursor,
+    hasMorePages: read.page.hasMore
+  });
+  const parentCommentId = selected.comment?.parent_id ?? selected.comment?.parentId ?? null;
+  const parentComment = parentCommentId
+    ? selection.flattenedComments.find(item => commentId(item) === parentCommentId) : null;
+  const persisted = await persistNotificationCommentWorkUnit({
+    repository,
+    postId,
+    comment: selected.comment,
+    commentId: selected.id,
+    author: selected.author,
+    content: selected.content,
+    receivedAt: selected.receivedAt,
+    parentAuthor: parentComment ? authorName(parentComment) : null,
+    agentName,
+    eventType
+  });
+  const nextProcessed = [...new Set([...alreadyProcessed, selected.id])].slice(-500);
+  const hasMore = selection.hasMore || read.page.hasMore ||
+    homeReportedCount > nextProcessed.length;
+  const checkpoint = {
+    cursor: effectiveCursor ?? null,
+    processedCommentIds: nextProcessed,
+    retry: hasMore
+  };
+  const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
+  if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
+  return Object.freeze({
+    status: 'processed',
+    reason: null,
+    read,
+    processed: persisted,
+    selection,
+    checkpoint: saved === true || saved === undefined ? checkpoint : saved,
+    nextCursor: read.page.nextCursor,
+    hasMorePages: hasMore,
+    pageCursorAdvanced: false
+  });
+}
+
 function iso(value) {
   const ms = Date.parse(value ?? '');
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
