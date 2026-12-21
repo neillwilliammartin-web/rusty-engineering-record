@@ -23,8 +23,14 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       }
     );
 
-    // Sleep is durable and survives local process restart; it is not a busy wait.
-    await step.sleep('pause-for-second-local-process', '15 seconds');
+    // Hold at a durable event boundary until the second local Worker process is ready.
+    const resume = await step.waitForEvent('wait-for-second-local-process', {
+      type: 'continue-local-proof',
+      timeout: '5 minutes'
+    });
+    if (resume?.payload?.resumedAfterRestart !== true) {
+      throw new Error('Workflow resumed without the second-process continuation event.');
+    }
 
     return await step.do(
       'persist-phase-two-marker',
