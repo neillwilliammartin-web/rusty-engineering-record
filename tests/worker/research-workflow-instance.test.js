@@ -62,6 +62,7 @@ function runtimeFactoryCalls() {
       },
       ports: {
         notifications: {
+          async getInboxPageCursorWorkUnit() { return null; },
           async readInboxPageWorkUnit() {
             const lane = currentSnapshot.lanes.notifications;
             currentSnapshot = {
@@ -140,6 +141,86 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
   assert.equal(new Set(step.calls.map(call => call.name)).size, 4);
+});
+
+test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
+  const step = durableStepStore();
+  const researchRepository = {
+    async getNextJoinedConversationWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const factoryCalls = [];
+  const runtimeFactory = (_env, options) => {
+    factoryCalls.push(options);
+    let currentSnapshot = options.subrequestBudgetSnapshot ?? budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      researchRepository,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
+      ports: {
+        notifications: {
+          async getInboxPageCursorWorkUnit() { return 'saved-page-1'; },
+          async readInboxPageWorkUnit(input) {
+            assert.equal(input.cursor, 'saved-page-1');
+            const lane = currentSnapshot.lanes.notifications;
+            currentSnapshot = {
+              ...currentSnapshot,
+              lanes: {
+                ...currentSnapshot.lanes,
+                notifications: { ...lane, used: lane.used + 1, remaining: lane.remaining - 1 }
+              }
+            };
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'unknown-event', type: 'future_event_type' }],
+                nextCursor: 'saved-page-2',
+                hasMore: true
+              }
+            };
+          },
+          async persistInboxItemWorkUnit() {
+            return {
+              status: 'persisted-unclassified',
+              persisted: true,
+              notificationId: 'moltbook-inbox-notification:unknown-event',
+              category: 'unclassified'
+            };
+          },
+          async commitInboxPageWorkUnit(input) {
+            assert.equal(input.pageFullyProcessed, false);
+            return {
+              status: 'held',
+              reason: 'inbox-page-work-incomplete',
+              pageCursorPersisted: null,
+              pageCursorHasMore: true
+            };
+          }
+        },
+        research: {
+          async runCycle() {
+            throw new Error('no research work is due in this test');
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.notificationStatus, 'held');
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
+  assert.equal(outcome.executedSteps, 4);
+  assert.equal(factoryCalls.length, 3,
+    'the page read, item persistence and cursor decision each get a fresh budget-restoring runtime');
 });
 
 test('rejects missing, malformed or mismatched Workflow payloads before creating a runtime', async () => {
