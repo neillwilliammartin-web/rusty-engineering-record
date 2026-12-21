@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, selectNotificationCommentWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
