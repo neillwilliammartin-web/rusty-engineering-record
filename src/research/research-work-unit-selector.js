@@ -3,7 +3,7 @@ import { isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-
 
 function recordId(record) {
   const id = record?.id;
-  return typeof id === 'string' && id.trim() && id.length <= 160 && !/[\\u0000-\\u001f]/u.test(id) ? id : null;
+  return typeof id === 'string' && id.trim() && id.length <= 160 && !/[\u0000-\u001f]/u.test(id) ? id : null;
 }
 
 function workUnitKey(unit) {
