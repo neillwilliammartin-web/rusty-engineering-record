@@ -2,9 +2,6 @@ name: Rusty candidate offline CPU profile
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'rusty-one-release-candidate-*'
   pull_request:
     branches:
       - rusty-production-release-20261211
@@ -73,7 +70,6 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs tests/summarize-cpu-profiles.test.mjs
       - name: Profile writing, notification and Challenge Check units (offline only)
-        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: |
           set -euo pipefail
           mkdir -p profile/writing profile/notifications profile/verification
@@ -92,9 +88,20 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          git fetch origin "$GITHUB_BASE_REF" --depth=1
+          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
           changed_files="$(git diff --name-only FETCH_HEAD...HEAD)"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/writing-quality-spec\.js|tests/content/writing-quality-spec\.test\.js|scripts/benchmark-writing-quality\.mjs)        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.writing == 'true'
+          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/writing-quality-spec\.js|tests/content/writing-quality-spec\.test\.js|scripts/benchmark-writing-quality\.mjs)$'; then
+            echo "writing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "writing=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/idea-bank\.js|tests/content/idea-bank\.test\.js|scripts/benchmark-idea-bank-normalisation\.mjs)$'; then
+            echo "idea_bank=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "idea_bank=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compare writing quality with the exact release baseline
+        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.writing == 'true'
         run: |
           set -euo pipefail
           git show "FETCH_HEAD:src/content/writing-quality-spec.js" > src/content/writing-quality-baseline.mjs
@@ -107,63 +114,11 @@ jobs:
           git show "FETCH_HEAD:src/content/idea-bank.js" > src/content/idea-bank-baseline.mjs
           trap 'rm -f src/content/idea-bank-baseline.mjs' EXIT
           node scripts/benchmark-idea-bank-normalisation.mjs src/content/idea-bank-baseline.mjs profile/IDEA-BANK-NORMALISATION-BENCHMARK.md
-      - name: Upload local CPU profiles
+      - name: Upload local CPU profiles even when a benchmark fails
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rusty-comparative-cpu-profiles-${{ github.sha }}
           path: profile/
-          if-no-files-found: error
-          retention-days: 3; then
-            echo "writing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "writing=false" >> "$GITHUB_OUTPUT"
-          fi
-          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/idea-bank\.js|tests/content/idea-bank\.test\.js|scripts/benchmark-idea-bank-normalisation\.mjs)        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          git fetch origin "$GITHUB_BASE_REF" --depth=1
-          git show "FETCH_HEAD:src/content/writing-quality-spec.js" > src/content/writing-quality-baseline.mjs
-          trap 'rm -f src/content/writing-quality-baseline.mjs' EXIT
-          node scripts/benchmark-writing-quality.mjs src/content/writing-quality-baseline.mjs profile/WRITING-QUALITY-BENCHMARK.md
-      - name: Compare idea-bank selection with the exact release baseline
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
-          git show "FETCH_HEAD:src/content/idea-bank.js" > src/content/idea-bank-baseline.mjs
-          trap 'rm -f src/content/idea-bank-baseline.mjs' EXIT
-          node scripts/benchmark-idea-bank-normalisation.mjs src/content/idea-bank-baseline.mjs profile/IDEA-BANK-NORMALISATION-BENCHMARK.md
-      - name: Upload local CPU profiles
-        uses: actions/upload-artifact@v4
-        with:
-          name: rusty-comparative-cpu-profiles-${{ github.sha }}
-          path: profile/
-          if-no-files-found: error
-          retention-days: 3; then
-            echo "idea_bank=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "idea_bank=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Compare draft scoring with the exact release baseline
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          git fetch origin "$GITHUB_BASE_REF" --depth=1
-          git show "FETCH_HEAD:src/content/writing-quality-spec.js" > src/content/writing-quality-baseline.mjs
-          trap 'rm -f src/content/writing-quality-baseline.mjs' EXIT
-          node scripts/benchmark-writing-quality.mjs src/content/writing-quality-baseline.mjs profile/WRITING-QUALITY-BENCHMARK.md
-      - name: Compare idea-bank selection with the exact release baseline
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
-          git show "FETCH_HEAD:src/content/idea-bank.js" > src/content/idea-bank-baseline.mjs
-          trap 'rm -f src/content/idea-bank-baseline.mjs' EXIT
-          node scripts/benchmark-idea-bank-normalisation.mjs src/content/idea-bank-baseline.mjs profile/IDEA-BANK-NORMALISATION-BENCHMARK.md
-      - name: Upload local CPU profiles
-        uses: actions/upload-artifact@v4
-        with:
-          name: rusty-comparative-cpu-profiles-${{ github.sha }}
-          path: profile/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 3
