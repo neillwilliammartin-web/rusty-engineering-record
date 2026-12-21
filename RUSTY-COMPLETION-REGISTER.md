@@ -2155,3 +2155,13 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Therefore the candidate is **not** a demonstrated fix for the live CPU overrun. Keep production deployment blocked until read-only diagnosis establishes the cause, a safe code fix is validated, and a natural heartbeat confirms normal CPU and public readback. Do not replay heartbeats or run live challenge/public-action tests.
 - PRs #952, #953, #955 and #956 were closed as superseded. PR #954 was merged (test-only runtime-port injection fix). Duplicate draft PR #958 and superseded consolidated PR #959 were closed unmerged. PR #961 is the only open consolidated draft candidate; its exact-commit validation is pending.
 - Gemma, the £0 Cloudflare Free configuration, schedules, limits, production bindings and migrations were not changed. The remote isolated-runtime workflow remains disabled.
+
+
+## 21 December 2026 — verification parser follow-up optimisation under exact-head validation
+
+- Added a bounded 64-entry cache for repeated normalized-text/offset-map construction. Inputs over 4,096 characters bypass the cache.
+- Added a bounded 256-entry cache for repeated canonical unit parsing. Tokens over 32 characters bypass the cache. Both caches reuse the existing FIFO bounded memo helper; verification decisions, numeric/unit checks, ambiguity handling and fail-closed behaviour are unchanged.
+- The first follow-up commit `0ee0cb4b475f90b8fe87ad89db6ada229d0d7c5b` passed offline verification regression and first-pass writing regression. Its offline profile workflow passed; the profile no longer sampled `normalizedTextWithOffsets` as a hot function, but total verification active sampled CPU moved from 1,581.2 ms to 1,623.9 ms in separate runs, so this is not evidence of a net verification CPU reduction. The profile still showed `boundedMemo`, `canonicalUnitWord` and `unitSignature` as hotspots.
+- A second focused cache for canonical unit parsing was then added at exact source commit `f0af9ebb03424a806739006b4b223f6584f7b4a1`. The earlier Source CI and fast-feedback runs were cancelled when the candidate branch advanced; this is not a test failure, but those checks must be rerun on the final exact head.
+- Current final code commit requires fresh exact-head Source CI, first-pass writing, offline verification, fast feedback and offline CPU profile. No benchmark or production CPU benefit is claimed for the canonical-unit cache until the refreshed profile is reviewed.
+- No production heartbeat, challenge replay, public action, production D1/KV query or Workers AI request was run. No deployment, migration, model, schedule, limit or production configuration change occurred.
