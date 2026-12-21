@@ -1849,9 +1849,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  // Capture each request lane after the cycle. Profile B's protected
-  // seven-request discovery allowance is four source reads plus three fresh
-  // thread-comment reads; optional conversation/RSS work must remain separate.
+  // Capture each request lane after the cycle. Profile B's seven protected
+  // discovery reads (three post feeds, two search sources, two community feeds)
+  // are separate from its three fresh-thread reads; optional work stays separate.
   const safeSubrequestBudget = snapshot => {
     if (!snapshot || typeof snapshot !== 'object') return null;
     const numeric = value => Number.isFinite(Number(value)) ? Number(value) : null;
