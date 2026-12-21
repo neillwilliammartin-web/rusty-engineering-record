@@ -1161,7 +1161,8 @@ test('heartbeat research can run as an explicit, idempotent phase', async () => 
   assert.equal(calls[0].workProfile, 'b');
   assert.equal(calls[0].publicActionState, input.heartbeatState);
 
-  const second = await engine.runHeartbeatResearchPhase(input, ports, now);
+  const resumedInput = JSON.parse(JSON.stringify(input));
+  const second = await engine.runHeartbeatResearchPhase(resumedInput, ports, now);
   assert.equal(second.attempted, false);
   assert.equal(second.profile, 'b');
   assert.equal(calls.length, 1, 'a persisted attempted phase must not invoke research twice');
