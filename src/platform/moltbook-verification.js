@@ -543,6 +543,24 @@ for (const [tensWord, tensValue] of Object.entries(TENS_NUMBER_WORDS)) {
     if (unitValue > 0 && unitValue < 10) NUMBER_WORD_VALUES.set(tensWord + unitWord, tensValue + unitValue);
   }
 }
+// This grammar is immutable. Build its normalized word alternatives and
+// compiled matchers once, rather than re-normalizing every number word and
+// recompiling both expressions for every challenge verification pass.
+const REPEATED_FORCE_NUMBER_WORDS = [...new Set(
+  [...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence)
+)]
+  .sort((left, right) => right.length - left.length)
+  .map(word => word.replace(/[.*+?^\${}()|[\]\\]/gu, '\\$&'));
+const REPEATED_FORCE_NUMBER_PATTERN = '(?:' +
+  REPEATED_FORCE_NUMBER_WORDS.join('|') + '|\\d+(?:\\.\\d+)?)';
+const REPEATED_FORCE_STRUCTURE_PATTERN = new RegExp(
+  'eachlobster(?:um)?has(' + REPEATED_FORCE_NUMBER_PATTERN +
+  ')newtons?clawforceand(' + REPEATED_FORCE_NUMBER_PATTERN + ')lobsters?pushtogether',
+  'u'
+);
+const REPEATED_FORCE_NUMBER_MATCH_PATTERN = new RegExp(
+  REPEATED_FORCE_NUMBER_PATTERN, 'gu'
+);
 const NORMALIZED_NUMBER_WORD_VALUES = new Map([...NUMBER_WORD_VALUES]
   .map(([word, number]) => [normalizeEvidence(word), number]).filter(([word]) => word));
 const NUMBER_WORDS_BY_PREFIX = new Map();
@@ -1789,14 +1807,8 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const rawQuestion = String(challengeText ?? '').match(/what[^?]*\?/iu)?.[0] ?? null;
   const question = rawQuestion || derivedQuestion || questionEvidence;
-  const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
-    .sort((left, right) => right.length - left.length)
-    .map(word => word.replace(/[.*+?^\${}()|[\]\\]/gu, '\\$&'));
-  const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
-  const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
-    ')newtons?clawforceand(' + numberPattern + ')lobsters?pushtogether', 'u');
-  const match = structure.exec(normalizedSource);
-  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
+  const match = REPEATED_FORCE_STRUCTURE_PATTERN.exec(normalizedSource);
+  const numberMatches = normalizedSource.match(REPEATED_FORCE_NUMBER_MATCH_PATTERN) ?? [];
   if (!match || numberMatches.length !== 2 || !question ||
       !normalizedSource.includes('whatstotalforce')) return null;
   const operandA = parseLeadingNumberEvidence(match[1]);
