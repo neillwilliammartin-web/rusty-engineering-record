@@ -73,6 +73,32 @@ test('D1 heartbeat repository implements the full repository contract', () => {
   assertD1HeartbeatRepository(repository);
 });
 
+test('due job query uses the existing composite due index', async () => {
+  const f = fixture();
+  const statements = [];
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    let values = [];
+    return {
+      bind(...args) { values = args; statement.bind(...args); return this; },
+      async all() {
+        statements.push({ sql, values: [...values] });
+        return statement.all();
+      },
+      async first() { return statement.first(); },
+      async run() { return statement.run(); }
+    };
+  };
+  await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  const query = statements.find(item => item.sql.includes('job.next_attempt_at') &&
+    item.sql.includes('FROM rusty_runtime_records AS job'));
+  assert.ok(query, 'the repository should issue its due-job query');
+  const plan = f.database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
+    .map(row => row.detail).join('\n');
+  assert.match(plan, /idx_rusty_runtime_jobs_due/u);
+});
+
 test('jobs survive repository recreation and due jobs retain priority order', async () => {
   const f = fixture();
   const later = job('job-later', 'ordinary-comment', 3);
@@ -234,9 +260,16 @@ test('recoverable held listing includes technical scheduled-post retries but exc
     reason: 'ai-post-writing-quality-rejected',
     nextAttemptAt: null
   });
-  for (const item of [...technical, editorial]) await repository.saveJob(item);
+  const future = createJob({
+    ...job('future-held-post', 'post', 1),
+    state: 'held',
+    reason: 'ai-post-ai-provider-error',
+    scheduledAt: '2026-12-07T13:00:00.000Z',
+    nextAttemptAt: null
+  });
+  for (const item of [...technical, editorial, future]) await repository.saveJob(item);
 
-  const listed = await repository.listRecoverableHeldJobs(20);
+  const listed = await repository.listRecoverableHeldJobs(20, '2026-12-07T12:00:00.000Z');
   assert.deepEqual(listed.map(item => item.id).sort(), technical.map(item => item.id).sort());
   assert.equal(RECOVERABLE_HELD_JOB_REASONS.includes('ai-post-writing-quality-rejected'), false);
 });
