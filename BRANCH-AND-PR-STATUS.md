@@ -1,3 +1,13 @@
+## 21 December 2026 02:49 UTC — PR #947 closed unmerged; existing restart test documented
+
+- PR #947 was a duplicate local restart-test candidate. Repository inspection found `tests/integration/local-worker-restart.test.js` already present in exact release commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6`, and Source CI run [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914) proves it ran and passed. Full suite: 1,774/1,774.
+- PR #947 is closed without merge; its branch is retained as audit history. It contributed no production code or deployment.
+- Early PR #947 workflow attempts returned no usable job evidence; none were counted as passes. The actual proof came from the existing exact-commit Source CI run, not the candidate workflow.
+- Lesson: inspect existing test coverage and CI runner exclusions before creating new test infrastructure; create branches from the exact intended base; inspect compare counts, commits and changed files immediately; stop on unexpectedly broad diffs.
+- Separate release-gate issue: the Cloudflare isolated runtime workflow is disabled; only the local restart test is proven. This mismatch with the release policy is recorded as a blocker before the next production code promotion.
+
+---
+
 ## 19 December 2026 16:35 UTC — v311 release complete; no open candidates
 
 - **Production branch:** `rusty-production-release-20261211`, head `f2f70f750872a7cfb8d0496b861844230af824d9`.
