@@ -80,6 +80,22 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           status: 'discovered',
           evidence: { activityScore: 1 }
         });
+        const selectedCandidate = await repository.getNextDiscussionCandidateWorkUnit({
+          now: observedAt,
+          completedWorkUnitKeys: []
+        });
+        if (!selectedCandidate) {
+          const savedCandidates = await repository.listResearchRecords({
+            kind: 'discussion-candidate',
+            limit: 20
+          });
+          throw new Error('Local D1 candidate selector could not find the newly saved record: ' +
+            JSON.stringify(savedCandidates.map(item => ({
+              id: item.id, kind: item.kind, status: item.status,
+              terminalSkip: item.terminalSkip, nextAttemptAt: item.nextAttemptAt,
+              skipUntil: item.skipUntil
+            }))));
+        }
         return {
           workUnit: { ...workUnit, completed: Array.isArray(discussions) },
           warnings: []
