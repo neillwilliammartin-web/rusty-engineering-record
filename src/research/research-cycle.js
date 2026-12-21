@@ -1015,8 +1015,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     // Once the free AI allowance is exhausted, preserve unseen human replies
     // and stop lower-priority new-thread discovery until the UTC reset.
     summary.warnings.push('discussion-discovery-deferred-ai-neuron-quota');
-  } else if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
-      discussionBudget.remaining < 7) {
+  } else if (discussionsDue && !candidateWorkUnit && workProfile === 'b' &&
+      Number.isFinite(discussionBudget?.remaining) && discussionBudget.remaining < 7) {
     summary.warnings.push('discussion-discovery-deferred-to-preserve-seven-source-scan');
   } else if (discussionsDue) {
     try {
@@ -1043,6 +1043,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             createdAt: selected.sourceCreatedAt ?? selected.firstDiscoveredAt ?? selected.createdAt,
             tags: Array.isArray(evidence.tags) ? evidence.tags : [],
             matchedInterests: Array.isArray(evidence.matchedInterests) ? evidence.matchedInterests : [],
+            submolt: selected.submolt ?? null,
             communityPrompt: evidence.communityPrompt === true,
             broadDiscovery: evidence.broadDiscovery === true,
             activityScore: evidence.activityScore ?? null,
