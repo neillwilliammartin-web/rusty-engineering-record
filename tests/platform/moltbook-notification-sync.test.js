@@ -1659,10 +1659,12 @@ test('/home unread counts recover recent comments missing from the notifications
   assert.equal(repository.jobs.size, 1);
 
   now = '2026-12-07T12:35:00.000Z';
+  sync = createSync();
   const second = await sync.sync();
   assert.equal(second.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 2);
   now = '2026-12-07T13:05:00.000Z';
+  sync = createSync();
   const third = await sync.sync();
   assert.equal(third.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 3);
@@ -1831,7 +1833,7 @@ test('one-comment notification work units checkpoint each comment without advanc
     id, content: 'A useful point worth answering properly, mate.',
     author: { name: 'Agent' + id }, created_at: '2026-12-07T12:' + minute + ':00.000Z'
   });
-  const sync = createMoltbookNotificationSynchronizer({
+  const createSync = () => createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', maxPosts: 1, maxCommentsPerPost: 2,
     maxNotificationItemsPerPost: 1,
     clock: { now: () => now },
@@ -1862,6 +1864,8 @@ test('one-comment notification work units checkpoint each comment without advanc
     }
   });
 
+  // Recreate the synchronizer after every unit to model a fresh Workflow isolate.
+  let sync = createSync();
   const first = await sync.sync();
   assert.equal(first.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
