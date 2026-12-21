@@ -1,4 +1,5 @@
 import { conversationFollowUpLimitReached } from './conversation-policy.js';
+import { isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
 
 function recordId(record) {
   const id = record?.id;
@@ -69,9 +70,7 @@ export function selectNextResearchWorkUnit({
   const candidate = candidates
     .filter(item => recordId(item, 'discussion-candidate') &&
       item.kind === 'discussion-candidate' &&
-      item.status !== 'join-queued' &&
-      item.terminalSkip !== true &&
-      (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) || Date.parse(item.nextAttemptAt) <= nowMs))
+      !isDiscussionCandidateTemporarilySkipped(item, nowMs))
     .sort(compareCandidates)
     .find(item => !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
   if (candidate) {
