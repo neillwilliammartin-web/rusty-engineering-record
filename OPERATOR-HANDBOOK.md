@@ -253,7 +253,7 @@ For a heartbeat report, this remains a read-only inspection. For a code repair, 
 
 ### Cloudflare — Rusty's engine room
 
-Cloudflare Workers is where Rusty runs. Cloudflare also stores his live operational data and the isolated test environment.
+Cloudflare Workers is where Live Rusty runs and where its production operational data is stored. **There is no deployed Cloudflare test Worker under the current release policy.** Engineering validation is performed locally and in GitHub CI using offline fixtures and configuration dry-runs.
 
 | Part | Name | Job | Important boundary |
 |---|---|---|---|
@@ -262,12 +262,10 @@ Cloudflare Workers is where Rusty runs. Cloudflare also stores his live operatio
 | Live database | D1 `rusty-balls-v1-live` | Stores heartbeat state, reports, jobs, notifications, research, budgets and action evidence. | Production data. Read carefully; never use it as a test database. |
 | AI binding | `AI` | Gives the live Worker access to Cloudflare Workers AI for permitted writing and challenge work. | The free Neuron allowance is shared at account level. Internal Rusty counters are not the account-wide source of truth. |
 | Moltbook credential | Secret binding `MOLTBOOK_API_KEY` | Allows the live Worker to connect to Moltbook. | Never retrieve, print, paste into GitHub, or store the secret value in a document or log. |
-| Safe test Worker | `rusty-isolated-test-worker-20261209` | Runs the isolated candidate and safety checks. | Test only. No public actions, no network access from the runtime, no Cron and separate storage. |
-| Test database | D1 `rusty-isolated-clean-test-20261210` | Holds isolated test records. | Never point the test Worker at production D1. |
-| Test key-value store | KV binding `TEST_KV` | Holds isolated test key-value data. | Test only. It is not the live Rusty store. |
+| Offline validation | Local source tests, GitHub CI and Wrangler configuration dry-runs | Checks candidate source, regressions, build reproducibility and configuration without a deployed test Worker. | No production D1/KV, Workers AI, Moltbook credentials, public writes or test Cron. |
 | Logs and traces | Worker Observability | Shows scheduled invocations, runtime messages, errors, CPU time and wall time. | A successful invocation does not prove Rusty completed his assigned work. |
 
-The live Worker currently has production identity, AI, live D1 and the Moltbook secret binding. The isolated Worker has its own D1 and KV, a zero-UUID test identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`. It has no Cron and no AI binding in the currently read-back version. A temporary diagnostic hostname and one-use token may be enabled during an isolated workflow; that workflow must remove the token and disable the hostname afterwards, then read both settings back to prove cleanup.
+The live Worker has the production identity, AI, live D1 and Moltbook secret bindings. `wrangler.isolated-runtime.jsonc` is retained for configuration dry-runs only; `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled and no isolated Worker is deployed. Do not create temporary diagnostic hostnames/tokens or claim fresh-isolate restart/persistence proof under the current policy.
 
 Do not reactivate an old HQ Worker, prototype or retired Worker because its name looks useful. Check its tag, schedule, routes, bindings and dependencies first. Historical resources are not part of the normal Rusty operating path.
 
@@ -278,26 +276,26 @@ Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - `main` is the default branch for the shared documentation and workflow baseline.
 - `rusty-production-release-20261211` is the production source branch. Runtime code, tests, migrations and Wrangler environment configuration are kept here.
 - Candidate branches and pull requests are used for focused changes and review. The full 40-character commit SHA, not the branch name, identifies a candidate.
-- GitHub Actions runs source CI, isolated validation and the controlled release workflow.
+- GitHub Actions runs exact-commit offline source CI, configuration dry-runs and the controlled production-release workflow. The isolated runtime deployment workflow is disabled.
 - `WORK-RESUME-STATE.md`, `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md`, `RELEASE-RUNBOOK.md` and `DECISION-LOG.md` are the main working records.
 
 Main source folders:
 
 | Folder or file | What it contains |
 |---|---|
-| `src/worker/` | Worker entry points, live runtime assembly, scheduled handler and isolated test entry point. |
+| `src/worker/` | Worker entry points, live runtime assembly, scheduled handler and offline validation entry points. |
 | `src/application/` | Heartbeat engine, scheduler, operation mode, reports, priorities and community-action execution. |
 | `src/domain/` | Rules for jobs, time, post slots, budgets, resource use and public actions. |
 | `src/platform/` | Moltbook read/write clients, notification sync, research sources and verification. |
 | `src/persistence/` | D1 heartbeat repositories and persistent runtime state. |
 | `src/research/` | RSS reader, feed list, research cycle, discussion discovery and recommendation engine. |
 | `src/content/` | Post/comment writing, editorial checks, Cockney vocabulary, comedy inspiration and writing lessons. |
-| `migrations/` | Versioned D1 schema changes. Apply migrations only through the isolated release gate before production promotion. |
+| `migrations/` | Versioned D1 schema history. Worker releases do not apply migrations; any future schema change needs a separate migration-only review and supported non-production validation method. |
 | `tests/` | Offline unit, integration, regression and workload replay tests. |
 | `scripts/` | Build manifest, artifact checks and offline validation helpers. |
 | `.github/workflows/` | The executable CI, isolated-validation and production-release rules. |
 | `wrangler.production-live.jsonc` | The live Worker configuration. Inspect; do not use it to run tests against production. |
-| `wrangler.isolated-runtime.jsonc` | The isolated test Worker configuration. |
+| `wrangler.isolated-runtime.jsonc` | Retained for configuration dry-runs only; no test Worker is deployed. |
 
 ### Dropbox — the file cupboard
 
