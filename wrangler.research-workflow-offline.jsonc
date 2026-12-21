@@ -8,6 +8,15 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
+  "exports": {
+    "RustyResearchWorkflow": {
+      "type": "workflow",
+      "name": "rusty-research-workflow-offline",
+      "limits": {
+        "steps": 46
+      }
+    }
+  },
   "vars": {
     "MOLTBOOK_AGENT_NAME": "offline-test-agent",
     "MOLTBOOK_AGENT_ID": "00000000-0000-4000-8000-000000000000",
