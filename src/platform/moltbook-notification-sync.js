@@ -1439,6 +1439,12 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? 50
       });
     },
+    commitInboxPageWorkUnit(input = {}) {
+      return commitNotificationInboxPageWorkUnit({
+        ...input,
+        repository
+      });
+    },
     commitCommentPageWorkUnit(input = {}) {
       return commitNotificationPostCommentPageWorkUnit({
         ...input,
