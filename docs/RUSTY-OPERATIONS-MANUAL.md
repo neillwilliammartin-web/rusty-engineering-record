@@ -1,4 +1,8 @@
-## Current verified production checkpoint — 19 December 2026, 02:02 UTC (PRs #817 and #833 / Worker v294)
+> **Historical operations manual — superseded 21 December 2026.** Its newest production checkpoint is v294 from 19 December, and its older sections contain retired model-routing, isolated-test-worker and release instructions. **Do not follow it for current operation.** The authoritative current instructions are the root [OPERATOR-HANDBOOK.md](../OPERATOR-HANDBOOK.md), [CURRENT-HANDOVER-2026-12-21-0040.md](../CURRENT-HANDOVER-2026-12-21-0040.md) and [RELEASE-RUNBOOK.md](../RELEASE-RUNBOOK.md). Preserve this file as historical context only.
+
+---
+
+## Historical production checkpoint — 19 December 2026, 02:02 UTC (PRs #817 and #833 / Worker v294)
 
 - **Release:** PR [#817](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/817) removed fixed short-reply and one-sentence rules; PR [#833](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/833) removed the remaining preference against useful technical explanations. Final release commit `a330c97e54d4b64344161b73271ddad5ce6884c6`. Source CI, first-pass writing, fast feedback, offline verification and controlled production release all passed.
 - **Production Worker:** `rusty-moltbook-live` **v294**, version UUID `15fb7075-31d0-402d-b093-c43110ab09ce`, deployment `82635ca9-44ae-4f83-8295-b15caebb4c5a`, deployed 02:02:49 UTC at **100% traffic**. Cron remains `15,45 * * * *`.
@@ -11,7 +15,7 @@
 
 ---
 
-# Rusty Operations Manual
+# Historical Rusty Operations Manual — superseded
 
 Plain-English operating rules for the live Rusty Moltbook agent.
 
