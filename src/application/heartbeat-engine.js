@@ -801,6 +801,29 @@ async function runResearchCycleOnce(input, ports, now) {
   if (input.researchProfileStatus !== 'failed') input.researchProfileCompleted = workProfile;
 }
 
+/**
+ * Run the heartbeat's research lane as an explicit phase.
+ *
+ * The legacy finish() path still calls this phase inline for now. The
+ * Workflow coordinator will call the same contract as a separate durable
+ * step once the research cycle itself has been decomposed into bounded units.
+ */
+export async function runHeartbeatResearchPhase(input, ports, now) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new TypeError('heartbeat research phase input is required');
+  }
+  const phaseNow = timestamp(now);
+  const alreadyAttempted = input.researchCycleAttemptedThisStep === true;
+  await runResearchCycleOnce(input, ports, phaseNow);
+  return {
+    attempted: !alreadyAttempted && input.researchCycleAttemptedThisStep === true,
+    profile: input.researchProfileAttempted ?? null,
+    completedProfile: input.researchProfileCompleted ?? null,
+    status: input.researchProfileStatus ?? null,
+    summary: input.researchSummary ?? null
+  };
+}
+
 async function finish(input, ports, now, status, details = {}) {
   // Public work can consume enough time for a scheduled research task to
   // become due. Use the live finish time for the research pass, rather than
@@ -816,7 +839,7 @@ async function finish(input, ports, now, status, details = {}) {
   const deadlineMs = Date.parse(input.deadlineAt ?? '');
   const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
   const skipResearch = details.skipResearch === true || deadlineReached;
-  if (!skipResearch) await runResearchCycleOnce(input, ports, finishedAt);
+  if (!skipResearch) await runHeartbeatResearchPhase(input, ports, finishedAt);
   const finalStatus = deadlineReached ? 'safe-work-pending' : status;
   const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
     : finalStatus === 'failed' ? 'failed' : 'completed';
