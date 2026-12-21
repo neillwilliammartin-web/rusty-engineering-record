@@ -788,7 +788,7 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
 test('a Profile B public-feed fallback uses the optional lane without stealing protected discovery requests', async () => {
   let discoveryUsed = 0;
   let optionalUsed = 0;
-  const primaryPublicCalls = [];
+  const primaryFeedCalls = [];
   const communityCalls = [];
   const fallbackCalls = [];
   const searchCalls = [];
@@ -805,16 +805,13 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
     getBudgetSnapshot() {
       return { name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed };
     },
-    async getPosts() {
-      throw new Error('Profile B must use the public discovery endpoint.');
-    },
-    async getPublicPosts(options) {
+    async getPosts(options) {
       discoveryUsed += 1;
       if (options.submolt) {
         communityCalls.push(options.submolt);
         return { posts: [] };
       }
-      primaryPublicCalls.push(options.sort);
+      primaryFeedCalls.push(options.sort);
       if (options.sort === 'hot') throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
       return { posts: [] };
     },
@@ -834,7 +831,7 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
   const diagnostics = candidates.diagnostics;
   assert.equal(discoveryUsed, 7);
   assert.equal(optionalUsed, 1);
-  assert.deepEqual(primaryPublicCalls, ['new', 'hot', 'rising']);
+  assert.deepEqual(primaryFeedCalls, ['new', 'hot', 'rising']);
   assert.equal(communityCalls.length, 2);
   assert.equal(searchCalls.length, 2);
   assert.deepEqual(fallbackCalls.map(call => call.sort), ['hot']);
