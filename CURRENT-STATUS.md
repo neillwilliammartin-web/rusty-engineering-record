@@ -1,3 +1,31 @@
+# Current production and candidate status — 2026-12-21T23:22Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains live at 100% traffic; the natural Cron remains `:15` and `:45` UTC.
+- The latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The Worker invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; CPU was 822 ms. No public action or write occurred. Root cause remains unknown.
+- The live CPU incident is OPEN. Offline Node profiles are diagnostic only and do not prove Cloudflare CPU compliance.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains open, draft and unmerged on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`.
+- Exact tested head: `daf2982894721802f1d18704ae0c6750a9854271`. All five exact-head gates passed:
+  - Rusty source CI `50924176153`: **1,934/1,934 tests, zero failures**, including local two-process Workflow persistence and production/isolated Wrangler dry-run builds.
+  - Fast PR feedback `50924176155`.
+  - Offline verification regression checks `50924176330`.
+  - First-pass writing regression `50924176288`.
+  - Candidate offline CPU profile `50924176171`.
+- Discussion discovery is now integrated as durable source work units: one planned public source per Workflow step, heartbeat/source-scoped D1 checkpoints, request reservation before transport, result persistence before step completion, and a separate aggregation/ranking/finalisation unit that waits for every planned source. A saved result is reused on replay; an uncertain reserved read is not blindly repeated.
+- Profile B's seven-source order and Profile A's four-source rotation remain intact. The supplementary-search preflight decision and all request-budget counters are carried across runtime recreation. Source IDs are matched by known suffix so heartbeat IDs containing colons remain valid.
+- The local two-process Workflow proof now checks the restart boundary directly: process one completes `posts:new`; process two resumes at `posts:hot`; the discovery lane moves from one used request to two rather than resetting. It remains local-only and within the original four-step test Workflow limit.
+- Offline benchmark comparisons on this candidate preserved exact outputs: writing scorer median 0.0675 to 0.0238 ms/call; London-time conversion 13.968 to 5.820 ms per 1,825 conversions. These are Node measurements, not live Cloudflare CPU evidence.
+
+## Release boundary and next work
+- Keep PR #963 draft/unmerged and Worker v331 live. No production deployment or Workflow activation is authorised.
+- Next engineering priority: build the notification post-selection coordinator around the already-extracted inbox and per-comment units. Restore `/home` as the first check-in read; build a bounded durable post inventory from home activity, saved notifications and retry markers; process one post/comment unit at a time; and commit comment cursors only after all selected work is durable. Then extract reply draft/queue/acknowledgement and public-write/readback phases.
+- Preserve the existing notification request lane, all eight request-budget lanes, public-only handling, zero automatic side-effect retries, the 45-step/50-subrequest ceilings, and all current public-action caps.
+- Production Worker v331, Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and traffic settings remain untouched. No production Workflow resource/binding, migration, live API request/write, challenge replay, manual heartbeat/restart or deployment occurred. £0 / Cloudflare Free only.
+
+---
+
 # Current production and candidate status — 2026-12-21T21:53Z
 
 ## Live production
