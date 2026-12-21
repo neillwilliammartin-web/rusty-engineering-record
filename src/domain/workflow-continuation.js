@@ -188,7 +188,7 @@ export function advanceWorkflowContinuationEnvelope(currentInput, nextInput, {
   if (WORKFLOW_PHASES.indexOf(next.phase) < WORKFLOW_PHASES.indexOf(current.phase)) {
     throw new TypeError('workflow phase cannot move backwards');
   }
-  if (!completedWorkUnit && workflowWorkUnitKey(next.workUnit) !== currentKey) {
+  if (!completedWorkUnit && currentKey && workflowWorkUnitKey(next.workUnit) !== currentKey) {
     throw new TypeError('workflow cannot replace an unfinished work unit');
   }
   if (currentKey && next.phase !== current.phase && !completedWorkUnit) {
