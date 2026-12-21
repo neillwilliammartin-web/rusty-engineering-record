@@ -68,7 +68,7 @@ GitHub PR search by branch name found the following associations. States below a
 | `candidate/operations-runbook-status-final-20261212` | none returned | unverified |
 | `candidate/revalidate-legacy-post-drafts-20261212` | none returned | unverified |
 | `candidate/rusty-v234-all-five-workstreams-20261216` | #552 | merged |
-| `rusty-one-release-candidate-20261219` | #877, #889, #892, #893 | all closed unmerged |
+| `rusty-one-release-candidate-20261219` | #877 | closed unmerged (exact head ref) |
 | `rusty-one-release-candidate-final-20261219` | #878 | merged |
 | `rusty-one-release-candidate-read-retry-20261213` | #204 | merged |
 | `rusty-one-release-candidate-readback-v243-20261217` | none returned | unverified |
@@ -80,7 +80,7 @@ GitHub PR search by branch name found the following associations. States below a
 | `rusty-first-pass-writing-quality-final-v2-20261217` | #599 | closed unmerged |
 | `rusty-writing-candidate-isolated-20261217` | none returned | unverified |
 
-This is only the first PR-link pass for the largest two duplicate-head groups. It does **not** authorize deletion: still check whether each branch has unique commits relative to both retained lines, tag/release/workflow references, artifacts and rollback value. In particular, closed-unmerged PRs must remain represented in the audit even when another branch with a similar name or head was merged.
+Search by GitHub's `head:` qualifier also returned three similarly named PRs (#889, #892 and #893), but their recorded head refs are `rusty-one-release-candidate-20261219-1845` or `rusty-one-release-candidate-20261219-1845-all-fixes`, not this exact branch. Do not count them as direct associations. PR #703 likewise belongs to the `fix/public-activity-schedule-20261218-ci` branch, not the similarly named non-CI branch. This is only the first PR-link pass for the largest two duplicate-head groups. It does **not** authorize deletion: still check whether each branch has unique commits relative to both retained lines, tag/release/workflow references, artifacts and rollback value. In particular, closed-unmerged PRs must remain represented in the audit even when another branch with a similar name or head was merged.
 
 ### PR-association spot-check — next six duplicate-head groups (21 December 2026, 00:58 UTC)
 
@@ -99,9 +99,9 @@ The next six two-branch groups were also checked by GitHub PR head-branch search
 | `fix/held-post-recovery-d1-cpu-20261220` | #934 | closed unmerged |
 | `fix/held-post-recovery-d1-cpu-final-20261220` | #939 | closed unmerged |
 | `fix/public-activity-schedule-20261218-ci` | #703 | closed unmerged |
-| `fix/public-activity-schedule-20261218` | #703, #702 | both closed unmerged |
+| `fix/public-activity-schedule-20261218` | #702 | closed unmerged (exact head ref) |
 
-This raises the PR-association pass to **30 of 54 refs** across eight duplicate-head groups. No branch deletion is proposed. PR head SHAs are historical snapshots and may differ from current branch pointers; the remaining ten groups still need the same review.
+This raises the PR-association pass to **30 of 54 refs** across eight duplicate-head groups. Search results are matched against the PR's actual recorded head ref; prefix matches are excluded. No branch deletion is proposed. PR head SHAs are historical snapshots and may differ from current branch pointers; the remaining ten groups still need the same review.
 
 ### PR-association spot-check — next six duplicate-head groups (21 December 2026, 00:59 UTC)
 
@@ -451,7 +451,7 @@ For every branch in a duplicate-head group, check open/closed PR head/base refer
 | `rusty-verification-speed-unit-20261212` | #117 | closed unmerged |
 | `rusty-verification-speed-unit-ci-20261212` | #118 | closed unmerged |
 
-**Duplicate-head PR-association search is now complete for all 54 refs across 20 groups.** It found at least one associated PR for 46 refs; eight returned no PR from the branch-head search and remain unverified rather than presumed disposable. Across the 50 PR records returned, 12 are merged and 38 are closed unmerged. These PR states do not establish whether the current branch pointer is identical to the historical PR head, nor do they settle tags, artifacts, unique commits or rollback value. Keep all 1,005 branches; the full per-branch retention decision remains open. No branch was deleted.
+**Duplicate-head PR-association search is now complete for all 54 refs across 20 groups.** After checking each PR's actual recorded head ref and excluding prefix-only matches, 46 refs have at least one directly associated PR; eight returned no exact PR result and remain unverified rather than presumed disposable. The 46 distinct directly associated PRs comprise 12 merged and 34 closed unmerged records. These PR states do not establish whether the current branch pointer is identical to the historical PR head, nor do they settle tags, artifacts, unique commits or rollback value. Keep all 1,005 branches; the full per-branch retention decision remains open. No branch was deleted.
 
 
 ### PR-association pass 2 — additional duplicate-head groups (21 December 2026, 00:57 UTC)
