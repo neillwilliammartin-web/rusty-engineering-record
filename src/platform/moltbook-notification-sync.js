@@ -543,6 +543,97 @@ export async function readNotificationPostWorkUnit({
 }
 
 /**
+ * Persist exactly one public inbox event as a deterministic notification row.
+ * This unit does not retire, reply to, or advance any cursor; a Workflow caller
+ * records its completion before scheduling the next inbox item.
+ */
+export async function persistNotificationInboxItemWorkUnit({
+  repository,
+  item,
+  checkedAt
+} = {}) {
+  if (!object(item)) throw new TypeError('notification inbox item must be an object');
+  if (!repository || typeof repository.saveNotification !== 'function') {
+    throw new TypeError('notification inbox item work unit requires durable notification storage');
+  }
+  if (typeof checkedAt !== 'string' || !Number.isFinite(Date.parse(checkedAt))) {
+    throw new TypeError('notification inbox item work unit requires a valid checked-at timestamp');
+  }
+  if (isPrivateMessageNotification(item)) {
+    return Object.freeze({
+      status: 'private-excluded',
+      persisted: false,
+      notificationId: null,
+      reason: 'private-message-not-public-work'
+    });
+  }
+  const eventId = stableNotificationEventId(item);
+  if (!eventId || eventId.length > 160 || /[\u0000-\u001f]/u.test(eventId)) {
+    throw new TypeError('notification inbox item requires a stable valid event ID');
+  }
+  const type = normalizedNotificationType(item);
+  const knownNoReplyCategory = noReplyNotificationCategory(item);
+  const category = knownNoReplyCategory ?? (type && REPLY_NOTIFICATION_TYPES.has(type)
+    ? 'reply' : 'unclassified');
+  const receivedAt = iso(
+    item.created_at ?? item.createdAt ?? item.received_at ?? item.receivedAt
+  ) ?? checkedAt;
+  const rawPostId = item.post_id ?? item.post?.id ?? item.target_post_id ?? item.target?.post_id ?? null;
+  const rawCommentId = item.comment_id ?? item.comment?.id ?? item.target_comment_id ?? item.target?.comment_id ?? null;
+  const validOptionalId = value => value === null ||
+    (typeof value === 'string' && value.trim().length > 0 && value.length <= 160 &&
+     !/[\u0000-\u001f]/u.test(value));
+  if (!validOptionalId(rawPostId) || !validOptionalId(rawCommentId)) {
+    throw new TypeError('notification inbox item contains an invalid post or comment ID');
+  }
+  const recordId = deterministicId('moltbook-inbox-notification', eventId);
+  const existing = typeof repository.getNotification === 'function'
+    ? await repository.getNotification(recordId) : null;
+  if (existing) {
+    return Object.freeze({
+      status: 'already-persisted',
+      persisted: true,
+      notificationId: recordId,
+      category: existing.category ?? category,
+      eventType: existing.eventType ?? type,
+      notification: existing
+    });
+  }
+  const actorName = authorName(item) ?? item.actor?.name ?? item.agent?.name ?? null;
+  const actorId = item.actor?.id ?? item.agent?.id ?? item.author?.id ?? item.author_id ?? null;
+  const content = typeof item.content === 'string' ? item.content : null;
+  const record = {
+    id: recordId,
+    receivedAt,
+    source: 'moltbook-inbox-event',
+    eventId,
+    eventType: type,
+    category,
+    postId: rawPostId,
+    commentId: rawCommentId,
+    authorName: actorName,
+    authorId: actorId,
+    content
+  };
+  const saved = await repository.saveNotification(record);
+  let confirmed = saved && typeof saved === 'object' ? saved : null;
+  if (!confirmed && typeof repository.getNotification === 'function') {
+    confirmed = await repository.getNotification(recordId);
+  }
+  if (saved === false || !confirmed) {
+    throw new Error('durable inbox notification save was not confirmed');
+  }
+  return Object.freeze({
+    status: category === 'unclassified' ? 'persisted-unclassified' : 'persisted',
+    persisted: true,
+    notificationId: recordId,
+    category,
+    eventType: type,
+    notification: confirmed
+  });
+}
+
+/**
  * Persist one selected public comment as its deterministic notification record.
  * This is deliberately separate from reply drafting and public actions.
  */
