@@ -887,3 +887,47 @@ test('public feed permission denials are recorded and never retried through anot
     'an explicit account restriction must never be routed around with another endpoint');
   assert.ok(restrictedCandidates.diagnostics.sources.every(source => source.fallbackUsed !== true));
 });
+
+test('Profile B consumes exactly seven protected discovery reads: three global feeds, two searches and two community feeds', async () => {
+  const calls = [];
+  let used = 0;
+  const client = {
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 7, used, remaining: 7 - used };
+    },
+    async getPosts(options) {
+      calls.push({ kind: 'authenticated-feed', sort: options.sort });
+      used += 1;
+      return { posts: [] };
+    },
+    async getPublicPosts(options) {
+      calls.push({ kind: options.submolt ? 'community-feed' : 'global-feed',
+        sort: options.sort, submolt: options.submolt ?? null });
+      used += 1;
+      return { posts: [] };
+    },
+    async search(query) {
+      calls.push({ kind: 'search', query });
+      used += 1;
+      return { posts: [] };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const result = await sources.listDiscussions({
+    limit: 10, now: '2026-12-21T00:45:00.000Z', workProfile: 'b'
+  });
+
+  assert.equal(calls.length, 7);
+  assert.equal(calls.filter(call => call.kind === 'global-feed').length, 3);
+  assert.equal(calls.filter(call => call.kind === 'search').length, 2);
+  assert.equal(calls.filter(call => call.kind === 'community-feed').length, 2);
+  assert.equal(used, 7);
+  assert.deepEqual(sources.getBudgetSnapshot(), {
+    name: 'research-discovery', limit: 7, used: 7, remaining: 0
+  });
+  assert.equal(result.diagnostics.sources.length, 7);
+  assert.equal(result.diagnostics.sources.every(source => source.status === 'available'), true);
+});
