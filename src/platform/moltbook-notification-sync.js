@@ -371,6 +371,8 @@ export async function readNotificationInboxPageWorkUnit({
       notSent: false,
       page: Object.freeze({
         items: page.items,
+        // Workflow page snapshots must not retain private-message content.
+        publicItems: Object.freeze(page.items.filter(item => !isPrivateMessageNotification(item))),
         nextCursor: page.nextCursor,
         hasMore: page.hasMore
       }),
