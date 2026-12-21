@@ -138,6 +138,8 @@ function safeStepSummary(step) {
   const output = {};
   const stepNumber = safeCount(step.step);
   if (stepNumber !== null) output.step = stepNumber;
+  const durationMs = safeCount(step.stepDurationMs);
+  if (durationMs !== null) output.durationMs = durationMs;
   for (const key of ['status', 'action', 'reasonCode', 'jobKind', 'researchProfile', 'researchProfileStatus']) {
     const item = safeText(step[key]);
     if (item) output[key] = item;
@@ -178,6 +180,11 @@ function safeHeartbeatSummary(source, row, observedAt, truncated) {
     finished: safeBoolean(source.finished),
     stepCount: safeCount(source.stepCount),
     publicWrites: safeCount(source.publicWrites),
+    runtimeInitDurationMs: safeCount(source.runtimeInitDurationMs),
+    stepBatchDurationMs: safeCount(source.stepBatchDurationMs),
+    stepDurationMsTotal: safeCount(source.stepDurationMsTotal),
+    stepDurationMsMax: safeCount(source.stepDurationMsMax),
+    durationMs: safeCount(source.durationMs),
     truncated,
     stepSummaries: steps.map(safeStepSummary).filter(Boolean)
   };
