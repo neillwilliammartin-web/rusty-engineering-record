@@ -91,8 +91,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin "$GITHUB_BASE_REF" --depth=1
-          git show "FETCH_HEAD:src/content/writing-quality-spec.js" > profile/writing-quality-baseline.mjs
-          node scripts/benchmark-writing-quality.mjs profile/writing-quality-baseline.mjs profile/WRITING-QUALITY-BENCHMARK.md
+          git show "FETCH_HEAD:src/content/writing-quality-spec.js" > src/content/writing-quality-baseline.mjs
+          trap 'rm -f src/content/writing-quality-baseline.mjs' EXIT
+          node scripts/benchmark-writing-quality.mjs src/content/writing-quality-baseline.mjs profile/WRITING-QUALITY-BENCHMARK.md
       - name: Upload local CPU profiles
         uses: actions/upload-artifact@v4
         with:
