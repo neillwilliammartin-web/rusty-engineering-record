@@ -191,7 +191,7 @@ export async function runNotificationCommentWorkUnitStep({
 
   const nextState = {
     ...state,
-    pageCursor: checkpoint.cursor,
+    pageCursor: checkpoint.cursor ?? null,
     ordinal: state.ordinal + 1
   };
   const nextWorkUnit = persisted.status === 'processed' && checkpoint.hasMoreSelected
@@ -211,9 +211,9 @@ export async function runNotificationCommentWorkUnitStep({
         ...current.cursor,
         notificationComment: {
           ...state,
-          pageCursor: checkpoint.cursor,
-          expectedCursor: checkpoint.cursor,
-          nextCursor: checkpoint.nextCursor,
+          pageCursor: checkpoint.cursor ?? null,
+          expectedCursor: checkpoint.cursor ?? null,
+          nextCursor: checkpoint.nextCursor ?? null,
           hasMorePages: checkpoint.hasMorePages
         }
       };
