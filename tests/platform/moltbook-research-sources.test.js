@@ -324,6 +324,7 @@ test('discussion discovery rotates four sources and covers broad, specialist and
 test('Profile B runs all seven protected discovery sources on every wake', async () => {
   const calls = [];
   const client = {
+    async getPosts() { return { posts: [] }; },
     async getPublicPosts({ sort, submolt, limit }) {
       calls.push({ kind: 'feed', sort, submolt: submolt ?? null, limit });
       return { posts: [] };
@@ -954,6 +955,7 @@ test('Profile B consumes exactly seven protected discovery reads: three global f
     getBudgetSnapshot() {
       return { name: 'research-discovery', limit: 7, used, remaining: 7 - used };
     },
+    async getPosts() { return { posts: [] }; },
     async getPublicPosts(options) {
       calls.push({ kind: options.submolt ? 'community-feed' : 'global-feed',
         sort: options.sort, submolt: options.submolt ?? null });
