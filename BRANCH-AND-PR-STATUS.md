@@ -1,3 +1,14 @@
+## 2026-12-21T21:13:00Z — PR #963 candidate gates green; production unchanged
+
+- **Production branch:** `rusty-production-release-20261211`. Live Worker remains v331 at 100% traffic; Cron remains `15,45 * * * *`.
+- **Active candidate:** [PR #963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`, exact head `fe673451c4273c34399dfd203f0f2df6e248fcc5`, **open / draft / mergeable / undeployed**.
+- **Exact-head gates:** Source CI [50900158665] passed **1,848/1,848**; first-pass writing [50900158339], offline verification [50900158222], offline CPU profile [50900158315] and fast PR feedback [50900158261] all passed on the same SHA.
+- **Engineering completed in this candidate:** notification inbox classification and resumable comment work units; conversation/discovery/candidate research work-unit selection; compact candidate D1 scheduling projections; primary-key lookup for the selected candidate; candidate-inventory omission during selected-candidate execution; heartbeat-scoped budget snapshot restoration; and a two-process local Wrangler Workflow proof using durable isolated-D1 evidence rather than process-local references.
+- **Evidence boundary:** local Workflow restart/budget persistence and offline CPU benchmarks are proven only in isolated tests. The normal scheduled heartbeat is not yet wired to a production Workflow. Feed, agent/follow and recommendation work remain outside individual durable units. Live v331 CPU overrun / `RST-RUN-001` remains unresolved.
+- **Release boundary:** no production Workflow binding/resource, remote isolated test, production D1/KV operation, migration, secret change, public action, Cron change or deployment. Keep PR #963 draft. £0 / Cloudflare Free and Gemma 4 26B remain unchanged. No Barry Onions changes.
+
+---
+
 ## 2026-12-21T19:26:24.351Z — PR #963 active; local Workflow proof validated
 
 - **Production branch:** `rusty-production-release-20261211`, last recorded release merge `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Live Worker remains v331 at 100% traffic; Cron `15,45 * * * *`.
