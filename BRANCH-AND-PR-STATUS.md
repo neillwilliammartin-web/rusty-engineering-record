@@ -1,3 +1,15 @@
+## 2026-12-21T21:36Z — PR #963 D1 selection and legacy candidate fix checkpoint
+
+- Active candidate: PR #963, branch candidate/rusty-cpu-20261221, exact code/test SHA ce62fe68b8a0fec92f479a61bebb257c85651e6c, open / draft / mergeable / undeployed.
+- Exact-SHA gates: Source CI [50904381865] and fast feedback [50904381845] passed 1,853/1,853; workflow YAML checks 11/11; first-pass writing [50904381920], offline verification [50904381849] and offline CPU profile [50904381837] passed.
+- Research work-unit progress: one due conversation and one eligible candidate are selected directly in D1; completed Workflow IDs are excluded using a bound JSON set; the selected full record is fetched by primary key. After a conversation completes, the coordinator refreshes and can select the next candidate.
+- Correctness fix: D1 eligibility now handles absent status/terminalSkip fields as false rather than SQL NULL. Local two-process Workflow proof verifies a legacy-shaped candidate can be selected and resumed.
+- Notification progress: pure inbox classification, one-comment selection and bounded post selection are present; the actual post-processing operation is not yet a standalone durable Workflow step.
+- Offline CPU profiles show identical outputs and faster isolated writing/time-conversion workloads. They are not production CPU evidence. Live CPU issue remains unresolved.
+- Production boundary unchanged by this candidate: no production Workflow resource/binding, D1/KV write, migration, AI call, Moltbook request/write, manual trigger/restart, Cron change or deployment. Keep PR #963 draft; £0 / Cloudflare Free and Gemma 4 26B remain in force.
+
+---
+
 ## 2026-12-21T21:18Z — PR #963 post-selector and replay-proof checkpoint
 
 - Production branch: rusty-production-release-20261211. Live Worker remains v331 at 100% traffic; Cron remains 15,45 * * * *.
