@@ -1244,11 +1244,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
       previousDraftFeedback: null
     })
   }) : null;
-  const runtimePorts = Object.freeze({
-    ...runtime.ports,
-    writing,
-    researchRepository
-  });
+  // runScheduledStep closes over the original ports object created by
+  // createD1HeartbeatRuntime. Attach these runtime-factory ports to that
+  // same object before freezing it; a copied wrapper would leave scheduled
+  // post/comment work unable to see the accounted AI writer.
+  Object.assign(runtime.ports, { writing, researchRepository });
+  const runtimePorts = Object.freeze(runtime.ports);
   return Object.freeze({
     ...runtime,
     researchRepository,
