@@ -360,6 +360,85 @@ export async function readNotificationPostWorkUnit({
   }
 }
 
+/**
+ * Persist one selected public comment as its deterministic notification record.
+ * This is deliberately separate from reply drafting and public actions.
+ */
+export async function persistNotificationCommentWorkUnit({
+  repository,
+  postId,
+  comment,
+  commentId: suppliedCommentId = null,
+  author: suppliedAuthor = null,
+  content: suppliedContent = null,
+  receivedAt: suppliedReceivedAt = null,
+  parentAuthor = null,
+  eventType = null,
+  existingNotification = undefined
+} = {}) {
+  if (!repository || typeof repository.saveNotification !== 'function') {
+    throw new TypeError('notification comment work unit requires durable notification storage');
+  }
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\\u0000-\\u001f]/u.test(postId)) {
+    throw new TypeError('notification comment work unit requires a valid post ID');
+  }
+  const id = typeof suppliedCommentId === 'string' && suppliedCommentId.trim()
+    ? suppliedCommentId.trim() : commentId(comment);
+  const author = typeof suppliedAuthor === 'string' && suppliedAuthor.trim()
+    ? suppliedAuthor.trim() : authorName(comment);
+  const content = typeof suppliedContent === 'string' ? suppliedContent.trim() : commentText(comment)?.trim();
+  const receivedAt = iso(suppliedReceivedAt ?? comment?.created_at ?? comment?.createdAt);
+  if (!id || id.length > 160 || /[\\u0000-\\u001f]/u.test(id) ||
+      !author || author.length > 160 || /[\\u0000-\\u001f]/u.test(author) ||
+      typeof content !== 'string' || !content ||
+      !receivedAt) {
+    throw new TypeError('notification comment work unit requires a complete public comment');
+  }
+  const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
+  if (parentCommentId !== null && (typeof parentCommentId !== 'string' ||
+      parentCommentId.length > 160 || /[\\u0000-\\u001f]/u.test(parentCommentId))) {
+    throw new TypeError('notification comment parent ID is invalid');
+  }
+  const category = eventType === 'mention' ? 'mention'
+    : !parentCommentId ? 'reply-to-rusty-post'
+      : parentAuthor === agentNameForParent(parentAuthor) ? 'reply-in-rusty-post-thread'
+        : 'reply-in-rusty-post-thread';
+  const notificationId = deterministicId('moltbook-notification', id);
+  let notification = existingNotification ?? null;
+  if (existingNotification === undefined && typeof repository.getNotification === 'function') {
+    notification = await repository.getNotification(notificationId);
+  }
+  if (!notification) {
+    notification = await repository.saveNotification({
+      id: notificationId,
+      receivedAt,
+      source: 'moltbook-post-comment',
+      postId,
+      commentId: id,
+      parentCommentId,
+      authorName: author,
+      authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
+      content,
+      category,
+      eventType
+    });
+  }
+  return Object.freeze({
+    notificationId,
+    notification,
+    category,
+    eventType,
+    postId,
+    commentId: id,
+    parentCommentId,
+    authorName: author,
+    authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
+    receivedAt,
+    content
+  });
+}
+
 function iso(value) {
   const ms = Date.parse(value ?? '');
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
