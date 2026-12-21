@@ -116,6 +116,7 @@ test('advances one durable unit and preserves non-decreasing request allowances'
     phase: 'discussion-candidate',
     workUnit: { kind: 'discussion-candidate', recordId: 'candidate:456' },
     cursor: { candidateOffset: 2 },
+    completedWorkUnit: true,
     subrequestBudgetSnapshot: nextBudget
   });
   assert.equal(next.stepCount, first.stepCount + 1);
@@ -150,6 +151,7 @@ test('refuses to advance after the 45-step ceiling or after completion', () => {
     phase: 'complete',
     workUnit: null,
     cursor: null,
+    completedWorkUnit: true,
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: envelope().scopeId })
   });
   assert.throws(() => advanceHeartbeatWorkflowEnvelope(completed, {
@@ -175,7 +177,7 @@ test('tracks completed work units and refuses to skip an unfinished unit', () =>
     workUnit: { kind: 'discussion-candidate', recordId: 'candidate:456' },
     cursor: { candidateOffset: 2 },
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
-  }), /cannot replace an unfinished work unit/u);
+  }), /cannot replace an unfinished Workflow work unit/u);
   assert.throws(() => advanceHeartbeatWorkflowEnvelope(first, {
     phase: 'discussion-candidate',
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
@@ -185,8 +187,9 @@ test('tracks completed work units and refuses to skip an unfinished unit', () =>
     phase: 'discussion-candidate',
     workUnit: { kind: 'discussion-candidate', recordId: 'candidate:456' },
     cursor: { candidateOffset: 2 },
+    completedWorkUnit: true,
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
-  }, { completedWorkUnit: true });
+  });
   assert.deepEqual(next.completedWorkUnitKeys, ['conversation:joined:123']);
   assert.equal(next.workUnit.kind, 'discussion-candidate');
   const candidateCompleted = advanceHeartbeatWorkflowEnvelope(next, {
