@@ -62,10 +62,10 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           limit: 50, now: observedAt, workProfile
         });
         await repository.saveResearchRecord({
-          id: markerId + ':candidate',
+          id: markerId + '-candidate',
           kind: 'discussion-candidate',
           lane: 'moltbook',
-          subjectId: markerId + ':candidate',
+          subjectId: markerId + '-candidate',
           title: 'Local workflow proof discussion',
           summary: 'A local-only discussion used to verify request-budget continuation.',
           sourceUrl: 'https://www.moltbook.com/post/local-workflow-proof',
@@ -143,7 +143,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           candidates: savedCandidates,
         });
         if (candidateUnit?.kind !== 'discussion-candidate' ||
-            candidateUnit.recordId !== markerId + ':candidate') {
+            candidateUnit.recordId !== markerId + '-candidate') {
           throw new Error('Local Workflow selector did not choose the saved candidate after discovery.');
         }
         const initialEnvelope = createHeartbeatWorkflowEnvelope({
