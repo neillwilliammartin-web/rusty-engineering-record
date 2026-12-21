@@ -1,3 +1,36 @@
+# Restart/persistence test evidence and release gate distinction — 21 December 2026
+
+## Proven local restart test
+
+- Exact release commit: `46f72e497440f6dfcfb92d86ea6043355e20ffb6`.
+- Test: `tests/integration/local-worker-restart.test.js`.
+- Exact Source CI: [run #50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914), job 156494016996.
+- Result: named local restart test passed in 11,017.994852 ms; full offline suite passed 1,774/1,774.
+- It runs two distinct local Wrangler Worker processes against one temporary local persistence directory, writes a local D1 marker before shutdown, starts a fresh process with a new isolate ID, then reads the marker after restart. It also asserts public writes disabled, outbound network blocked and concurrent lease protection.
+- The test is included by `scripts/run-tests.mjs`, which recursively discovers tests under `tests/`; it excludes replay tests only. The exact CI log is the evidence that it actually ran.
+
+## Separate remote isolated-runtime gate
+
+- `.github/workflows/deploy-isolated-runtime.yml` is disabled (`workflow_dispatch` only and job `if: false`). Source CI's isolated runtime build is a dry-run, not an actual remote deployment.
+- No Cloudflare isolated Worker deployment/restart/persistence test was performed for the 21 December release. Do not describe local Wrangler proof as remote Cloudflare proof.
+- `AGENTS.md` requires isolated D1/network/scheduled-handler/two-version cross-isolate persistence proof before production promotion. This requirement and the disabled workflow are inconsistent. Treat remote isolated proof as NOT RUN and resolve this policy/workflow discrepancy before the next production code release.
+- Any proposed remote test must be separately reviewed for Cloudflare Free account-wide D1/KV/Workers AI/CPU/request consumption, no production binding/data, no public actions, blocked outbound network where required, and guaranteed cleanup. Never spend Rusty's live allowances for engineering tests or use paid resources.
+- Do not merge a candidate or promote production while a required isolated gate is disabled or unverified.
+
+## Prevention: inspect before building
+
+1. Search the exact base commit for existing tests by behaviour.
+2. Read the test runner's recursive discovery and exclusions.
+3. Confirm exact-SHA CI log contains the named test and suite totals.
+4. Inspect whether the relevant workflow is enabled and whether it ran actual jobs; dry-run build and zero-job workflow are not runtime evidence.
+5. Create the branch from the exact intended base SHA and set the PR base at creation.
+6. Immediately inspect compare ahead/behind counts, commit list and every changed path. Stop if unrelated history/files appear.
+7. Reuse existing passing coverage and document it rather than building duplicate test workflows.
+
+PR #947 is the case study: it was closed unmerged after the existing local restart test was found. Its branch remains for audit; no production change came from it.
+
+---
+
 # D1 daily allowance exhaustion — controlled recovery (added 2026-12-15)
 
 This procedure applies when Cloudflare reports the account-wide D1 Free daily rows-read or rows-written limit has been reached.
