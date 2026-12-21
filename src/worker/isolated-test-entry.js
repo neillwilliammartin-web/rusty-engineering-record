@@ -309,8 +309,14 @@ export default {
             error: 'Workflow did not enter its durable event wait',
             eventType: event.value?.type ?? null,
             workflowStatus: workflowStatus?.status ?? 'unknown',
-            workflowError: typeof workflowStatus?.error === 'string'
-              ? workflowStatus.error.slice(0, 300) : null,
+            workflowError: workflowStatus?.error
+              ? {
+                  name: typeof workflowStatus.error.name === 'string' ? workflowStatus.error.name.slice(0, 80) : null,
+                  message: typeof workflowStatus.error.message === 'string'
+                    ? workflowStatus.error.message.slice(0, 300) : null,
+                  code: typeof workflowStatus.error.code === 'string' ? workflowStatus.error.code.slice(0, 80) : null
+                }
+              : null,
             phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
             phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null
           }, { status: 409 });
