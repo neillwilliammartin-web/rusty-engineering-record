@@ -875,7 +875,17 @@ test('post queue selection is one zero-retry durable step and keeps post invento
     homeLatestAt: '2026-12-21T22:40:00.000Z',
     eventType: 'comment_reply',
     pageCursor: null,
-    processedCommentIds: []
+    processedCommentIds: [],
+    pendingNotifications: [{
+      commentId: 'comment-1',
+      authorName: 'Ada',
+      content: 'A saved public comment',
+      receivedAt: '2026-12-21T22:40:00.000Z',
+      parentCommentId: null,
+      eventType: 'comment_reply'
+    }],
+    pendingNotificationCount: 1,
+    pendingNotificationsTruncated: false
   }];
   const nextSnapshot = snapshot({ notificationUsed: 2, coreUsed: 1 });
   const factoryCalls = [];
@@ -923,8 +933,10 @@ test('post queue selection is one zero-retry durable step and keeps post invento
   assert.equal(outcome.envelope.phase, 'notification-page');
   assert.equal(outcome.envelope.workUnit, null);
   assert.deepEqual(outcome.envelope.subrequestBudgetSnapshot, nextSnapshot);
+  assert.equal(outcome.posts[0].pendingNotifications[0].content, 'A saved public comment');
   assert.equal(JSON.stringify(outcome.envelope).includes('comment-1'), false);
   assert.equal(JSON.stringify(outcome.envelope).includes('home-post-1'), false);
+  assert.equal(JSON.stringify(outcome.envelope).includes('A saved public comment'), false);
 });
 
 test('post queue selection replay reuses the saved inventory without another repository read', async () => {
