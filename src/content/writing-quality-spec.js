@@ -219,7 +219,7 @@ const QUESTION_TERM_ALIASES = Object.freeze({
   dark: ['silence', 'silent', 'cutoff', 'cut-off', 'stopped', 'missing']
 });
 
-function extractFinalDirectQuestion(seed) {
+export function extractFinalDirectQuestion(seed) {
   const source = String(seed ?? '').replace(/\s+/gu, ' ').trim();
   const end = source.lastIndexOf('?');
   if (end < 0) return '';

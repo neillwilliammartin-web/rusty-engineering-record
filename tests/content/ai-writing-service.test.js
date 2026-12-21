@@ -1241,7 +1241,8 @@ for (const scenario of [
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('because-led')));
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('which-means')));
-    assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
+    assert.ok(brief.recentStyleGuard.avoidOpenings.includes('that bit about recent'));
+  assert.equal(brief.finalDirectQuestion, 'What should we check before taking sides?');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
@@ -2022,7 +2023,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
       openingKey: 'that-bit-about'
     };
   });
-  const source = 'The post asks what to do when a trusted source does not match a claim. Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
+  const source = 'The post asks what to do when a trusted source does not match a claim. Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL. What should we check before taking sides?';
   const result = await writer.draft({
     kind: 'comment',
     purpose: 'initial-discussion-comment',
@@ -2054,6 +2055,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
+  assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
+  assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
