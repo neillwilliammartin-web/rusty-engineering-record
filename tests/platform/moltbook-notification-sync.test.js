@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -3775,6 +3775,72 @@ test('one-comment notification persistence is deterministic and independent of r
   });
   assert.deepEqual(second.notification, first.notification);
   assert.equal(repository.notifications.size, 1, 'replaying the same comment cannot create another notification');
+});
+
+test('one-comment Workflow unit resumes from a durable checkpoint in a fresh runtime without advancing the page cursor', async () => {
+  const repository = makeRepository();
+  const comments = [
+    { id: 'comment-resume-1', content: 'First public reply', author: { name: 'Ada' }, created_at: '2026-12-21T21:00:00.000Z' },
+    { id: 'comment-resume-2', content: 'Second public reply', author: { name: 'Bea' }, created_at: '2026-12-21T21:01:00.000Z' }
+  ];
+  const readClient = {
+    getBudgetSnapshot() { return { remaining: 4 }; },
+    async getPostComments(postId, options) {
+      assert.equal(postId, 'post-resume');
+      assert.deepEqual(options, { sort: 'new', limit: 20, cursor: 'page-cursor-1' });
+      return { comments, pagination: { has_more: true, next_cursor: 'page-cursor-2' } };
+    }
+  };
+  const first = await processNotificationCommentWorkUnit({
+    readClient, repository, postId: 'post-resume', cursor: 'page-cursor-1',
+    limit: 20, agentName: 'rustybollocks', homeReportedCount: 2
+  });
+  assert.equal(first.status, 'processed');
+  assert.equal(first.processed.commentId, 'comment-resume-1');
+  assert.deepEqual(first.checkpoint.processedCommentIds, ['comment-resume-1']);
+  assert.equal(first.checkpoint.cursor, 'page-cursor-1');
+  assert.equal(first.pageCursorAdvanced, false);
+  assert.equal(first.nextCursor, 'page-cursor-2');
+
+  // A new isolate receives no in-memory selection state, only the repository.
+  const second = await processNotificationCommentWorkUnit({
+    readClient, repository, postId: 'post-resume',
+    agentName: 'rustybollocks', homeReportedCount: 2
+  });
+  assert.equal(second.status, 'processed');
+  assert.equal(second.processed.commentId, 'comment-resume-2');
+  assert.deepEqual(second.checkpoint.processedCommentIds, ['comment-resume-1', 'comment-resume-2']);
+  assert.equal(second.checkpoint.cursor, 'page-cursor-1');
+  assert.equal(second.pageCursorAdvanced, false);
+  assert.equal(repository.notifications.size, 2);
+});
+
+test('comment notification replay recovers after the durable completion marker fails', async () => {
+  const repository = makeRepository();
+  const originalSet = repository.setNotificationCommentPageState.bind(repository);
+  let failOnce = true;
+  repository.setNotificationCommentPageState = async (postId, state) => {
+    if (failOnce) { failOnce = false; return false; }
+    return originalSet(postId, state);
+  };
+  const readClient = {
+    async getPostComments() {
+      return { comments: [
+        { id: 'comment-marker-retry', content: 'A retryable public reply', author: { name: 'Cal' }, created_at: '2026-12-21T21:10:00.000Z' }
+      ] };
+    }
+  };
+  const input = {
+    readClient, repository, postId: 'post-marker-retry',
+    cursor: 'same-page-cursor', agentName: 'rustybollocks', homeReportedCount: 1
+  };
+  await assert.rejects(processNotificationCommentWorkUnit(input), /checkpoint-not-confirmed/u);
+  assert.equal(repository.notifications.size, 1);
+  const replay = await processNotificationCommentWorkUnit(input);
+  assert.equal(replay.status, 'processed');
+  assert.equal(replay.processed.notificationId, 'moltbook-notification:comment-marker-retry');
+  assert.equal(repository.notifications.size, 1, 'deterministic notification ID prevents duplicate persistence');
+  assert.deepEqual(replay.checkpoint.processedCommentIds, ['comment-marker-retry']);
 });
 
 test('synchronizer exposes one-comment persistence without invoking the reply writer', async () => {
