@@ -381,6 +381,7 @@ export function selectNotificationPostCommentWorkUnit({
         content,
         receivedAt
       }),
+      eventType: typeof saved.eventType === 'string' ? saved.eventType : null,
       resumePending: true
     });
   }
@@ -994,7 +995,7 @@ export async function processNotificationCommentWorkUnit({
     receivedAt: selected.receivedAt,
     parentAuthor: parentComment ? authorName(parentComment) : null,
     agentName,
-    eventType
+    eventType: selected.eventType ?? eventType
   });
   const nextProcessed = [...new Set([...alreadyProcessed, selected.id])].slice(-500);
   const hasMore = selection.hasMore || read.page.hasMore ||
@@ -1741,14 +1742,36 @@ export function createMoltbookNotificationSynchronizer({
           if (typeof state?.postId === 'string') statesByPost.set(state.postId, state);
         }
       }
+      const selectedPostIds = new Set(queue.posts.map(item => item.postId));
+      const pendingByPost = new Map();
+      for (const notification of activePending) {
+        const postId = typeof notification?.postId === 'string' ? notification.postId.trim() : '';
+        const commentId = typeof notification?.commentId === 'string' ? notification.commentId.trim() : '';
+        if (!selectedPostIds.has(postId) || !commentId) continue;
+        if (!pendingByPost.has(postId)) pendingByPost.set(postId, []);
+        const records = pendingByPost.get(postId);
+        if (records.some(item => item.commentId === commentId)) continue;
+        records.push(Object.freeze({
+          commentId,
+          authorName: typeof notification.authorName === 'string' ? notification.authorName : null,
+          content: typeof notification.content === 'string' ? notification.content : null,
+          receivedAt: iso(notification.receivedAt),
+          parentCommentId: typeof notification.parentCommentId === 'string' ? notification.parentCommentId : null,
+          eventType: typeof notification.eventType === 'string' ? notification.eventType : null
+        }));
+      }
       const posts = queue.posts.map(item => {
         const saved = statesByPost.get(item.postId);
+        const pendingNotifications = pendingByPost.get(item.postId) ?? [];
         return Object.freeze({
           ...item,
           pageCursor: saved?.cursor ?? item.pageCursor ?? null,
           processedCommentIds: Object.freeze(Array.isArray(saved?.processedCommentIds)
             ? saved.processedCommentIds.filter(id => typeof id === 'string').slice(-500)
-            : [...item.processedCommentIds])
+            : [...item.processedCommentIds]),
+          pendingNotifications: Object.freeze(pendingNotifications.slice(0, 100)),
+          pendingNotificationCount: pendingNotifications.length,
+          pendingNotificationsTruncated: pendingNotifications.length > 100
         });
       });
       return Object.freeze({
