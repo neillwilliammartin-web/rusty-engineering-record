@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  MAX_CHECKPOINT_GAP_MS,
   MAX_QUERY_BYTES_READ,
   MAX_QUERY_EVENTS,
   MAX_QUERY_PAGES,
@@ -249,4 +250,24 @@ test('summary reports the actual scan cost and exact heartbeat reference', async
   assert.match(result.summary, /56,789/u);
   assert.equal(result.query.exactHeartbeatId, HEARTBEAT_ID);
   assert.equal(result.query.queryWindowMs, 1_000);
+});
+
+
+test('a stale checkpoint is marked as a history gap without widening the exact query', async () => {
+  const previousState = {
+    ...restoredState,
+    lastQueriedTo: new Date(EVENT_MS - MAX_CHECKPOINT_GAP_MS - 1).toISOString()
+  };
+  let body;
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now: NOW, previousState, historyStatus: 'restored',
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
+      return response([row('gap', HEARTBEAT_ID, EVENT_MS, [interaction('gap')])]);
+    }
+  });
+  assert.equal(body.timeframe.to - body.timeframe.from, MAX_QUERY_WINDOW_MS);
+  assert.equal(result.status, 'partial');
+  assert.equal(result.aggregate.historyGap, true);
+  assert.equal(result.nextState.lastQueriedTo, new Date(EVENT_MS + 500).toISOString());
 });
