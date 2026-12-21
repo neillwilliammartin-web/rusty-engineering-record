@@ -14,6 +14,14 @@ function iso(value, label) {
   return new Date(ms).toISOString();
 }
 
+function safeErrorFrame(error) {
+  const stack = typeof error?.stack === 'string' ? error.stack : '';
+  for (const line of stack.split('\n').slice(1, 9)) {
+    const match = line.match(/([^/\\\s()]+\.js):(\d+):(\d+)\)?$/u);
+    if (match) return `${match[1]}:${match[2]}:${match[3]}`;
+  }
+  return null;
+}
 function logicalId(mode, slot) {
   return `rusty-${mode}-${slot.replace(/[^0-9]/g, '')}`;
 }
@@ -406,6 +414,7 @@ export async function runScheduledHeartbeatStep({
       ? String(error.message)
       : 'unclassified-runtime-error';
     const classifiedSourceCode = safeErrorSourceCodeFromError(error);
+    const sourceErrorFrame = safeErrorFrame(error);
     const classified = classifyErrorDetails('worker-step-failed', {
       error: true,
       reason: safeReason,
@@ -424,6 +433,7 @@ export async function runScheduledHeartbeatStep({
           details: {
             workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
             errorName, operationMode: heartbeat.mode,
+            failureStage: 'run-heartbeat-step', sourceErrorFrame,
             ...classified,
             reason: safeReason
           }
@@ -442,6 +452,8 @@ export async function runScheduledHeartbeatStep({
       status: 'failed',
       reason: safeReason,
       errorName,
+      failureStage: 'run-heartbeat-step',
+      sourceErrorFrame,
       ...classified
     };
   }
