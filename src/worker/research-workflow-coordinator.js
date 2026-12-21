@@ -145,9 +145,24 @@ export async function runResearchWorkflowUnitStep({
   const budgetAfterExecution = result.subrequestBudgetSnapshot ??
     runtime.getSubrequestBudgetSnapshot();
   const completed = result.workUnit?.completed === true;
+  let nextWorkUnit = workUnit;
+  let nextPhase = phase;
+  if (completed) {
+    const completedKey = workUnit.kind + ':' + workUnit.recordId;
+    const selectionEnvelope = Object.freeze({
+      ...current,
+      completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey]
+    });
+    nextWorkUnit = await selectResearchUnit({
+      repository: runtime.researchRepository,
+      envelope: selectionEnvelope,
+      now: observedAt
+    });
+    nextPhase = nextWorkUnit ? PHASE_BY_WORK_UNIT[nextWorkUnit.kind] : 'complete';
+  }
   const nextEnvelope = advanceHeartbeatWorkflowEnvelope(activeEnvelope, {
-    phase,
-    workUnit: completed ? null : workUnit,
+    phase: nextPhase,
+    workUnit: completed ? nextWorkUnit : workUnit,
     completedWorkUnit: completed,
     subrequestBudgetSnapshot: budgetAfterExecution
   });
@@ -156,6 +171,7 @@ export async function runResearchWorkflowUnitStep({
     status: completed ? 'completed' : 'incomplete',
     envelope: nextEnvelope,
     workUnit,
+    nextWorkUnit: completed ? nextWorkUnit : workUnit,
     result
   });
 }
