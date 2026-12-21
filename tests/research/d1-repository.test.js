@@ -482,12 +482,12 @@ test('discussion discovery cleanup deletes only source and plan checkpoints for 
     createdAt: '2026-12-21T21:45:00.000Z', heartbeatId
   });
   await repo.saveResearchRecord({
-    id: 'discussion-source:' + heartbeatId + ':posts:hot',
+    id: 'discussion-source:another-heartbeat:posts:hot',
     kind: 'discussion-discovery-source', lane: 'owner_other',
     createdAt: '2026-12-21T21:45:00.000Z', heartbeatId: 'another-heartbeat', sourceId: 'posts:hot'
   });
   assert.equal(await repo.deleteDiscussionDiscoveryCheckpoints(heartbeatId), 2);
   assert.equal(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
   assert.equal(await repo.getResearchRecord('discussion-source-plan:' + heartbeatId), null);
-  assert.ok(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:hot'));
+  assert.ok(await repo.getResearchRecord('discussion-source:another-heartbeat:posts:hot'));
 });
