@@ -1,3 +1,17 @@
+## 2026-12-21T22:09Z — guarded inbox and post-comment cursor commits
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`. PR remains open and draft.
+- **Exact-head gates:** all five passed. Source CI [50910814561] passed **1,889/1,889, 0 failed**, including the local Workflow persistence test and production/isolated build dry-runs. First-pass writing [50910814488], offline verification [50910815592], fast PR feedback [50910814707], and candidate offline CPU profile [50910815031] all passed.
+- **Inbox page work:** `readNotificationInboxPageWorkUnit()` reads/classifies one bounded page and respects the protected request budget. `commitNotificationInboxPageWorkUnit()`, exposed as `commitInboxPageWorkUnit()`, refuses to commit until the caller reports the page fully processed, refuses missing/repeated next cursors, and prefers the atomic D1 paired-cursor method. Its legacy adapter path reports a partial commit if the page cursor saves but the post-scan cursor reset fails.
+- **Post comment cursor:** `commitNotificationPostCommentPageWorkUnit()` validates the saved checkpoint and expected cursor, refuses to advance while selected comments remain, and persists the next page cursor only after all selected comment IDs are completed. Stale checkpoints and unconfirmed writes fail closed.
+- **Comment restart:** `processNotificationCommentWorkUnit()` restores page size, cursor and processed IDs, processes one comment, persists the deterministic notification first, then records its completion. Failed notification saves leave the prior checkpoint unchanged; failed completion-marker saves replay safely without duplicate notification records. The operation does not draft or create reply jobs.
+- **Still outstanding:** the legacy `sync()` remains the production compatibility path. The new inbox/post/comment read, process and cursor-commit units are not yet wired as separate Workflow coordinator steps; inbox-event persistence, reply draft/queue/acknowledgement and final coordinator-owned cursor commit still need extraction and end-to-end local restart coverage.
+- **CPU:** the offline CPU profile passed. It is diagnostic only and does not prove the live Cloudflare CPU overrun is fixed.
+- **Safety:** production Worker v331 and natural :15/:45 Cron remain untouched. No production Workflow resource/binding, deployment, D1/KV operation, migration, live Moltbook request/write, AI inference, manual heartbeat/restart or Cron change. £0 / Cloudflare Free and Gemma 4 26B remain unchanged.
+- **Next:** add durable inbox-event item handling and wire notification phases through the existing Workflow envelope, preserving all request-budget counters at each runtime recreation. Do not activate production Workflow until the end-to-end restart, step/subrequest and CPU evidence is complete.
+
+---
+
 ## 2026-12-21T22:03Z — resumable notification comment work unit
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `418baf247273baeea8d865c7d09edae921f90506`. PR remains open and draft.
