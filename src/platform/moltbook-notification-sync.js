@@ -1206,18 +1206,41 @@ export function createMoltbookNotificationSynchronizer({
       const commentPageStates = new Map();
       const pendingCommentPagePostIds = new Set();
       const cursorReadFailures = new Set();
-      if (typeof repository.getNotificationCommentPageState === 'function') {
+      const recordCommentPageState = (id, state) => {
+        if (!state) return;
+        commentPageStates.set(id, state);
+        if ((typeof state.cursor === 'string' && state.cursor) ||
+            state.retry === true ||
+            (Array.isArray(state.processedCommentIds) && state.processedCommentIds.length > 0)) {
+          pendingCommentPagePostIds.add(id);
+        }
+      };
+      if (typeof repository.getNotificationCommentPageStates === 'function') {
+        try {
+          const states = await repository.getNotificationCommentPageStates(orderedPostIds);
+          if (!Array.isArray(states)) throw new TypeError('invalid-notification-comment-page-state-batch');
+          for (const entry of states) {
+            const id = typeof entry?.postId === 'string' && entry.postId.trim() ? entry.postId : null;
+            if (!id) continue;
+            const state = { ...entry };
+            delete state.postId;
+            recordCommentPageState(id, state);
+          }
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          for (const id of orderedPostIds) {
+            cursorReadFailures.add(id);
+            pendingCommentPagePostIds.add(id);
+          }
+          summary.warnings.push('notification-comment-page-state-batch-read-failed');
+        }
+      } else if (typeof repository.getNotificationCommentPageState === 'function') {
         for (const id of orderedPostIds) {
           try {
             const state = await repository.getNotificationCommentPageState(id);
-            if (state) commentPageStates.set(id, state);
-            if (state && ((typeof state.cursor === 'string' && state.cursor) ||
-                state.retry === true ||
-                (Array.isArray(state.processedCommentIds) && state.processedCommentIds.length > 0))) {
-              pendingCommentPagePostIds.add(id);
-            }
+            recordCommentPageState(id, state);
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyRowReadLimitError(error)) throw error;
             cursorReadFailures.add(id);
             pendingCommentPagePostIds.add(id);
             summary.warnings.push('The comment-page cursor for post ' + id + ' could not be read; it will be retried safely.');
