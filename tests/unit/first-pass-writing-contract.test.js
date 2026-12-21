@@ -91,7 +91,7 @@ test('scheduled-post guidance allows natural length and treats entertainment as 
   assert.match(rules, /Build a visible comic turn from setup to a premise-specific payoff/u);
   assert.match(rules, /at least three concrete details/u);
   assert.match(rules, /confident point of view sharpened by natural contrast/u);
-  assert.match(rules, /approved premise or seed as the starting point/u);
+  assert.match(rules, /at least three concrete details from the approved premise or familiar everyday context/u);
   assert.match(rules, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(rules, /explicit reader-useful consequence or practical distinction/u);
 });
