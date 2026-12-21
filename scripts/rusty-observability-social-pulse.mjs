@@ -1,4 +1,187 @@
 const text = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+
+const safeText = value => text(value)?.slice(0, 160) ?? null;
+const safeCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+const safeBoolean = value => typeof value === 'boolean' ? value : null;
+
+function safeCountMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const output = {};
+  for (const [key, raw] of Object.entries(value)) {
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/iu.test(key)) continue;
+    const count = safeCount(raw);
+    if (count !== null) output[key] = count;
+  }
+  return Object.keys(output).length ? output : null;
+}
+
+function safeBudgetSnapshot(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const output = {};
+  for (const key of ['used', 'dailyLimit', 'remaining', 'pending', 'uncertain', 'committed',
+    'sharedLedgerCommitted', 'joinedDiscussionCommitted']) {
+    const count = safeCount(value[key]);
+    if (count !== null) output[key] = count;
+  }
+  for (const key of ['resetAt', 'scope', 'actionBucket', 'parentBucket', 'limitingBucket']) {
+    const item = safeText(value[key]);
+    if (item) output[key] = item;
+  }
+  return Object.keys(output).length ? output : null;
+}
+
+function safeBudget(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const output = {};
+  for (const key of ['scope', 'actionBucket', 'parentBucket', 'limitingBucket']) {
+    const item = safeText(value[key]);
+    if (item) output[key] = item;
+  }
+  const actionBudget = safeBudgetSnapshot(value.actionBudget);
+  const sharedBudget = safeBudgetSnapshot(value.sharedBudget);
+  if (actionBudget) output.actionBudget = actionBudget;
+  if (sharedBudget) output.sharedBudget = sharedBudget;
+  return Object.keys(output).length ? output : null;
+}
+
+function safeResearch(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const output = {};
+  for (const key of ['discussionsFound', 'threadsChecked', 'commentsQueued', 'commentsSkipped',
+    'draftFailures', 'firstPassAccepted', 'firstPassFailures', 'repairedAccepted', 'unavailableSources',
+    'warningCount']) {
+    const count = safeCount(value[key]);
+    if (count !== null) output[key] = count;
+  }
+  const scans = value.feedScans;
+  if (scans && typeof scans === 'object' && !Array.isArray(scans)) {
+    const safeScans = {};
+    for (const key of ['attempted', 'checked', 'unavailable', 'deferred']) {
+      const count = safeCount(scans[key]);
+      if (count !== null) safeScans[key] = count;
+    }
+    if (Object.keys(safeScans).length) output.feedScans = safeScans;
+  }
+  if (Array.isArray(value.discussionSources)) {
+    output.discussionSources = value.discussionSources.slice(0, 20).map(source => ({
+      name: safeText(source?.name ?? source?.source ?? source?.label),
+      status: safeText(source?.status),
+      type: safeText(source?.type ?? source?.kind)
+    })).filter(source => source.name || source.status || source.type);
+  }
+  const failureReasons = safeCountMap(value.failureReasons ?? value.initialCommentDraftFailureReasons);
+  const qaFailures = safeCountMap(value.qaFailures ?? value.initialCommentDraftQaFailures);
+  if (failureReasons) output.failureReasons = failureReasons;
+  if (qaFailures) output.qaFailures = qaFailures;
+  return Object.keys(output).length ? output : null;
+}
+
+function safeNotifications(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const output = {};
+  for (const key of ['replyJobsCreated', 'replyJobsResumed', 'draftAttempts', 'draftAccepted',
+    'draftFailures', 'pendingWork', 'pagesRead', 'postsChecked', 'commentsChecked']) {
+    const count = safeCount(value[key]);
+    if (count !== null) output[key] = count;
+  }
+  for (const [key, raw] of [
+    ['pageCursorPersisted', value.pageCursorPersisted],
+    ['pageCursorAdvanced', value.pageCursorAdvanced],
+    ['pageCursorHasMore', value.pageCursorHasMore],
+    ['inboxReadFailed', value.inboxReadFailed]
+  ]) {
+    const flag = safeBoolean(raw);
+    if (flag !== null) output[key] = flag;
+  }
+  return Object.keys(output).length ? output : null;
+}
+
+function safeSocialPulse(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const output = {};
+  for (const key of ['interactions', 'repeatActors', 'newFollowers', 'pendingCount',
+    'unclassifiedNotificationsHeld', 'recentInteractionsOmitted']) {
+    const count = safeCount(value[key]);
+    if (count !== null) output[key] = count;
+  }
+  const recent = Array.isArray(value.recentInteractions) ? value.recentInteractions.slice(-5) : [];
+  if (recent.length) {
+    output.recentInteractions = recent.map(item => ({
+      actorName: safeText(item?.actorName),
+      type: safeText(item?.type),
+      contentPreview: safePreview(item?.contentPreview),
+      replyStatus: safeText(item?.replyStatus),
+      receivedAt: timestamp(item?.receivedAt)
+    }));
+  }
+  return Object.keys(output).length ? output : null;
+}
+
+function safeScheduledPost(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const output = {};
+  if (Number.isFinite(value.editorialTotal)) output.editorialTotal = Number(value.editorialTotal);
+  const passed = safeBoolean(value.editorialPassed);
+  if (passed !== null) output.editorialPassed = passed;
+  const qaFailures = safeCountMap(value.qaFailures);
+  const failedCategories = safeCountMap(value.failedCategories);
+  if (qaFailures) output.qaFailures = qaFailures;
+  if (failedCategories) output.failedCategories = failedCategories;
+  if (Array.isArray(value.models)) {
+    output.models = value.models.map(safeText).filter(Boolean).slice(0, 4);
+  }
+  return Object.keys(output).length ? output : null;
+}
+
+function safeStepSummary(step) {
+  if (!step || typeof step !== 'object' || Array.isArray(step)) return null;
+  const output = {};
+  const stepNumber = safeCount(step.step);
+  if (stepNumber !== null) output.step = stepNumber;
+  for (const key of ['status', 'action', 'reasonCode', 'jobKind', 'researchProfile', 'researchProfileStatus']) {
+    const item = safeText(step[key]);
+    if (item) output[key] = item;
+  }
+  for (const key of ['publicWrites', 'ordinaryCommentsSent']) {
+    const count = safeCount(step[key]);
+    if (count !== null) output[key] = count;
+  }
+  const research = safeResearch(step.research);
+  const notifications = safeNotifications(step.notifications);
+  const socialPulse = safeSocialPulse(step.socialPulse);
+  const scheduledPost = safeScheduledPost(step.scheduledPost);
+  const internalActionBudget = safeBudget(step.internalActionBudget);
+  const notificationReplyBudget = safeBudget(step.notificationReplyBudget);
+  const sharedCommentReplyBudget = safeBudget(step.sharedCommentReplyBudget);
+  if (research) output.research = research;
+  if (notifications) output.notifications = notifications;
+  if (socialPulse) output.socialPulse = socialPulse;
+  if (scheduledPost) output.scheduledPost = scheduledPost;
+  if (internalActionBudget) output.internalActionBudget = internalActionBudget;
+  if (notificationReplyBudget) output.notificationReplyBudget = notificationReplyBudget;
+  if (sharedCommentReplyBudget) output.sharedCommentReplyBudget = sharedCommentReplyBudget;
+  return output;
+}
+
+function safeHeartbeatSummary(source, row, observedAt, truncated) {
+  const steps = Array.isArray(source.stepSummaries) ? source.stepSummaries.slice(0, 4) : [];
+  const heartbeatId = text(source.heartbeatId);
+  const scheduledTime = timestamp(source.scheduledTime);
+  return {
+    eventId: text(source.eventId) ?? text(row?.$metadata?.id),
+    heartbeatId,
+    scheduledTime,
+    observedAt,
+    cron: safeText(source.cron),
+    status: safeText(source.status),
+    operationMode: safeText(source.operationMode),
+    finished: safeBoolean(source.finished),
+    stepCount: safeCount(source.stepCount),
+    publicWrites: safeCount(source.publicWrites),
+    truncated,
+    stepSummaries: steps.map(safeStepSummary).filter(Boolean)
+  };
+}
 const timestamp = value => {
   const parsed = typeof value === 'string' ? Date.parse(value) : NaN;
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
@@ -51,10 +234,15 @@ function conversationReference(item) {
 export function normalizeObservabilitySocialPulseRows(rows) {
   if (!Array.isArray(rows)) throw new TypeError('Observability rows must be an array');
   const heartbeats = [];
+  const heartbeatSummaries = [];
   let ignoredRows = 0;
   let invalidSourceRows = 0;
   let rowsWithoutSocialPulse = 0;
+  let rowsWithoutHeartbeatId = 0;
+  let rowsWithoutScheduledTime = 0;
+  let rowsWithoutObservationTime = 0;
   let truncatedRows = 0;
+
   for (const row of rows) {
     let source = row?.source;
     if (typeof source === 'string') {
@@ -66,14 +254,20 @@ export function normalizeObservabilitySocialPulseRows(rows) {
       ignoredRows += 1;
       continue;
     }
+
     const rowTruncated = row?.$workers?.truncated === true;
     if (rowTruncated) truncatedRows += 1;
+    const observedAt = Number.isFinite(row.timestamp) ? new Date(row.timestamp).toISOString() : null;
+    const summary = safeHeartbeatSummary(source, row, observedAt, rowTruncated);
+    heartbeatSummaries.push(summary);
+    if (!summary.heartbeatId) rowsWithoutHeartbeatId += 1;
+    if (!summary.scheduledTime) rowsWithoutScheduledTime += 1;
+    if (!summary.observedAt) rowsWithoutObservationTime += 1;
+
     const steps = Array.isArray(source.stepSummaries) ? source.stepSummaries : [];
     const socialSteps = steps.filter(step => step?.socialPulse && typeof step.socialPulse === 'object');
-    if (socialSteps.length === 0) {
-      rowsWithoutSocialPulse += 1;
-      continue;
-    }
+    if (socialSteps.length === 0) rowsWithoutSocialPulse += 1;
+
     const recentInteractions = [];
     let recentInteractionsOmitted = 0;
     for (const step of socialSteps) {
@@ -83,22 +277,36 @@ export function normalizeObservabilitySocialPulseRows(rows) {
         recentInteractionsOmitted += pulse.recentInteractionsOmitted;
       }
     }
-    const observedAt = Number.isFinite(row.timestamp) ? new Date(row.timestamp).toISOString() : null;
-    heartbeats.push({
-      eventId: text(source.eventId) ?? text(row?.$metadata?.id),
-      heartbeatId: text(source.heartbeatId),
-      observedAt,
-      hasSocialPulse: true,
-      truncated: rowTruncated,
-      recentInteractions,
-      recentInteractionsOmitted
-    });
+    if (socialSteps.length > 0) {
+      heartbeats.push({
+        eventId: text(source.eventId) ?? text(row?.$metadata?.id),
+        heartbeatId: text(source.heartbeatId),
+        observedAt,
+        hasSocialPulse: true,
+        truncated: rowTruncated,
+        recentInteractions,
+        recentInteractionsOmitted
+      });
+    }
   }
+
   return {
     heartbeats,
-    stats: { inputRows: rows.length, normalisedHeartbeats: heartbeats.length,
-      ignoredRows, invalidSourceRows, rowsWithoutSocialPulse, truncatedRows,
-      normalizationIncomplete: invalidSourceRows > 0 || rowsWithoutSocialPulse > 0 || truncatedRows > 0 }
+    heartbeatSummaries,
+    stats: {
+      inputRows: rows.length,
+      normalisedHeartbeats: heartbeats.length,
+      normalisedSummaryRows: heartbeatSummaries.length,
+      ignoredRows,
+      invalidSourceRows,
+      rowsWithoutSocialPulse,
+      rowsWithoutHeartbeatId,
+      rowsWithoutScheduledTime,
+      rowsWithoutObservationTime,
+      truncatedRows,
+      normalizationIncomplete: invalidSourceRows > 0 || rowsWithoutHeartbeatId > 0 ||
+        rowsWithoutScheduledTime > 0 || rowsWithoutObservationTime > 0 || truncatedRows > 0
+    }
   };
 }
 
