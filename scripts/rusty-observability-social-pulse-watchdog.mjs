@@ -19,6 +19,8 @@ export const MAX_QUERY_BYTES_READ = 5_000_000;
 export const MAX_HISTORY_HEARTBEATS = 2_000;
 export const HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
 export const AGGREGATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1_000;
+// A gap beyond 45 minutes means at least one :15/:45 scheduled checkpoint was missed.
+export const MAX_CHECKPOINT_GAP_MS = 45 * 60 * 1_000;
 export const MAX_QUERY_WINDOW_MS = 1_000;
 export const QUERY_TIME_TOLERANCE_MS = 500;
 
