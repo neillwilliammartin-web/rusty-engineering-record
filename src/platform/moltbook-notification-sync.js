@@ -571,12 +571,29 @@ export async function processNotificationCommentWorkUnit({
   homeLatestAt = null,
   eventType = null
 } = {}) {
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\u0000-\u001f]/u.test(postId)) {
+    throw new TypeError('resumable notification comment work requires a valid post ID');
+  }
+  if (typeof agentName !== 'string' || !agentName.trim()) {
+    throw new TypeError('resumable notification comment work requires the Rusty agent name');
+  }
   if (!repository ||
       typeof repository.getNotificationCommentPageState !== 'function' ||
       typeof repository.setNotificationCommentPageState !== 'function') {
     throw new TypeError('resumable notification comment work requires durable per-post checkpoint storage');
   }
   const savedState = await repository.getNotificationCommentPageState(postId);
+  if (savedState !== null && savedState !== undefined &&
+      (typeof savedState !== 'object' || Array.isArray(savedState))) {
+    throw new TypeError('saved notification comment checkpoint is invalid');
+  }
+  if (savedState?.processedCommentIds !== undefined &&
+      (!Array.isArray(savedState.processedCommentIds) ||
+       savedState.processedCommentIds.some(id => typeof id !== 'string' || !id.trim() ||
+         id.length > 160 || /[\u0000-\u001f]/u.test(id)))) {
+    throw new TypeError('saved notification processed comment IDs are invalid');
+  }
   const savedProcessed = Array.isArray(savedState?.processedCommentIds)
     ? savedState.processedCommentIds : [];
   if (processedCommentIds !== null && !Array.isArray(processedCommentIds) &&
