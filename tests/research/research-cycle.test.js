@@ -184,13 +184,16 @@ test('conversation research work units process one durable record and skip unrel
   }
   let selectedRecordReads = 0;
   const getResearchRecord = repository.getResearchRecord.bind(repository);
-  repository.getResearchRecord = async id => {
-    selectedRecordReads += 1;
-    return getResearchRecord(id);
-  };
-  repository.listDueJoinedConversations = async () => {
-    throw new Error('a selected conversation must be loaded by primary key');
-  };
+  const selectedRecordRepository = Object.freeze({
+    ...repository,
+    async getResearchRecord(id) {
+      selectedRecordReads += 1;
+      return getResearchRecord(id);
+    },
+    async listDueJoinedConversations() {
+      throw new Error('a selected conversation must be loaded by primary key');
+    }
+  });
   const threadReads = [];
   let discoveryReads = 0;
   let feedReads = 0;
@@ -211,7 +214,7 @@ test('conversation research work units process one durable record and skip unrel
       async readFeed() { feedReads += 1; throw new Error('feed scanning must be a separate work unit'); },
       async listAgents() { agentReads += 1; throw new Error('agent discovery must be a separate work unit'); }
     },
-    repository,
+    repository: selectedRecordRepository,
     workUnit: { kind: 'conversation', recordId: 'conversation:selected' }
   });
 
