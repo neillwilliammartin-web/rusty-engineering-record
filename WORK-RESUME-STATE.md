@@ -1,3 +1,25 @@
+## 2026-12-21T16:17Z — heartbeat failures and consolidated CPU candidate
+
+### Production state (read-only evidence)
+- Live Worker remains v331; natural cron remains `:15` / `:45` UTC. No production Worker, schedule, D1 or model changes were made during this investigation.
+- 14:45 heartbeat `rusty-online-20261221144500000`: CPU **1,194.984 ms** against the 10 ms Free reference. Profile B completed useful discovery and submitted two comments. The 15:01 rendered public capture showed one comment with the green Verified badge and one visible comment without it. Its scheduled original post was safely held after a 6/10 editorial score. Challenge verification eventually passed after two attempts; this is not first-attempt success. Notification page remained incomplete and cursor did not advance.
+- 15:15 heartbeat `rusty-online-20261221151500000`: CPU **458.167 ms**. Shared internal comment/reply cap was 55/55; no public writes were made. Two notification items remained pending; read/defer behaviour preserved the cursor. This is an internal policy limit, not Cloudflare quota exhaustion.
+- 15:45 heartbeat `rusty-online-20261221154500000`: CPU **217 ms**. Worker invocation status was `ok`, but its only logical step failed with `RST-RUN-001` / `unclassified-runtime-error`, `errorName=Error`, and zero public writes. Exact request had no error-level log or safe source frame; cause cannot be recovered from current Worker telemetry. No production D1 diagnostic query was made.
+- Earlier successful over-limit CPU observations: 13:45 **1,113.498 ms**; 14:15 **1,128.511 ms**. All five listed CPU readings exceed the 10 ms reference; the 15:45 reading is a logical failure, not a successful heartbeat.
+
+### Candidate PR #963
+- Draft PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963
+- Candidate branch: `candidate/rusty-cpu-20261221`; last code-bearing head reviewed before this handover: `4d3fcf261f29e3a5d962f1c63790ace31562992a`. This handover update itself will create a new docs-only head, which must receive exact-SHA checks.
+- Offline matched profiles against the exact release baseline: Challenge Check average **560.1 → 506.2 ms (9.6% lower)**; writing scorer median **0.0734 → 0.0251 ms/call (65.8% lower)**; London-time 1,825-slot median **16.795 → 7.249 ms (56.8% lower)** with exact output equality.
+- Candidate includes bounded full-source challenge-normalisation caching, safe lowercase/regex reuse, common-prefix/suffix trimming before bounded edit distance, writing-score token reuse, UK DST arithmetic for 1996–2035 with Intl fallback and exhaustive date comparison, lazy RSS/creative-context reads when no draft can run, verification receipt correlation, logical-heartbeat close-out telemetry, and allow-listed source-frame/stage telemetry for future step failures.
+- Offline profiles now cover one heartbeat, Profile A, Profile B, one bounded notification sync, one runtime-post, reporting, scheduled work and challenge verification. These are isolated local profiles, not proof that Cloudflare production CPU is below 10 ms.
+- First-pass writing, offline verification and CPU-profile gates passed on the last code-bearing head. Source CI was still pending on that exact head at handover; no full-gate PASS is claimed.
+
+### Hard release boundary and next work
+- The current completion checkpoint explicitly says no further production deployment is authorised. Keep PR #963 draft/unmerged and Worker v331 live. Do not deploy, change Cron, query production D1, trigger/replay a heartbeat, or run a live profiler.
+- £0 budget, Cloudflare Free only, Gemma 4 26B remains default. No migrations, paid services, retries/backfills, synthetic public activity or extra observer jobs.
+- Next: finish exact-SHA CI; review the 15:45 failure instrumentation and the new RSS no-draft regression; keep investigating aggregate CPU without production experiments; update this handover after the final candidate head is validated. Request fresh explicit deployment authorisation only if the owner wants a production release after all gates.
+
 ## 2026-12-21T13:39:40Z — current resume point after consolidated PR #962 / Worker v331
 
 - **Production:** Worker `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron unchanged: `15,45 * * * *`.
