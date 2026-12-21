@@ -288,7 +288,7 @@ test('selects a due discovery unit only after no conversation or saved candidate
         workUnit: { ...input.workUnit, completed: true },
         subrequestBudgetSnapshot: snapshot({
           scopeId: 'heartbeat-scope',
-          used: { 'research-discovery': 7 }
+          used: { 'research-discovery': 1 }
         })
       };
     }
