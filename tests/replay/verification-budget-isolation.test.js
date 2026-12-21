@@ -33,16 +33,7 @@ test('exhausting verification-check AI allowance does not stop notification writ
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
     RUSTY_ISOLATED_NO_NETWORK: 'true',
     AI: { async run() { return { response: 'That memory note needs its source timestamp, mate; otherwise nobody can tell which version is current.', usage: { neurons: 18.25 } }; } }
-  }, {
-    clock,
-    fetchImpl: async () => { throw new Error('offline test must not use network'); },
-    enforceEditorialScore: false,
-    platformOverride: platform,
-    notificationsOverride: {
-      async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [], warnings: [] }; }
-    },
-    researchOverride: { async runCycle() { return { warnings: [] }; } }
-  });
+  }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); }, enforceEditorialScore: false, platformOverride: platform });
 
   const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
   const verificationAllowance = verificationBudget.dailyLimit;
@@ -63,6 +54,11 @@ test('exhausting verification-check AI allowance does not stop notification writ
   });
   assert.equal(notificationDraft.accepted, true, 'notification replies use their own AI allowance');
   assert.equal(notificationDraft.neurons, 18.25);
+
+  runtime.ports.notifications = {
+    async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [], warnings: [] }; }
+  };
+  runtime.ports.research = { async runCycle() { return { warnings: [] }; } };
 
   const comment = createJob({
     id: 'ordinary-comment-after-verification-cap',
