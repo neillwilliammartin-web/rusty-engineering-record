@@ -5,7 +5,7 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
-import { runNotificationHomeActivityStep, runNotificationInboxPageWorkflow, runNotificationPostSelectionWorkflow } from './notification-workflow-coordinator.js';
+import { runNotificationInboxPageWorkflow, runNotificationPostSelectionWorkflow } from './notification-workflow-coordinator.js';
 
 function validateWorkflowPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -80,15 +80,12 @@ export async function runResearchWorkflowInstance({
     scopeId: payload.scopeId,
     workProfile: payload.workProfile
   });
-  const homeOutcome = await runNotificationHomeActivityStep({
-    step,
-    envelope,
-    env,
-    runtimeFactory
-  });
+  // The release decision defers supplementary /home reads while the
+  // primary inbox is being drained. This Workflow uses only the saved inbox,
+  // current page IDs and durable comment retry markers for post selection.
   const notificationOutcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope: homeOutcome.envelope,
+    envelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory,
@@ -101,8 +98,8 @@ export async function runResearchWorkflowInstance({
     return Object.freeze({
       status: notificationOutcome.status,
       notificationStatus: notificationOutcome.status,
-      homeActivityStatus: homeOutcome.status,
-      homeActivityPostsAvailable: homeOutcome.homeActivityRows.length,
+      homeActivityStatus: 'deferred',
+      homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
       executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount,
@@ -115,7 +112,7 @@ export async function runResearchWorkflowInstance({
     envelope: notificationOutcome.envelope,
     env,
     now: payload.scheduledAt,
-    homeActivityRows: homeOutcome.homeActivityRows,
+    homeActivityRows: [],
     currentPagePostIds: notificationOutcome.pagePostIds ?? [],
     runtimeFactory
   });
@@ -129,8 +126,8 @@ export async function runResearchWorkflowInstance({
       notificationStatus: notificationOutcome.status,
       postQueueStatus: postQueueOutcome.status,
       postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      homeActivityStatus: homeOutcome.status,
-      homeActivityPostsAvailable: homeOutcome.homeActivityRows.length,
+      homeActivityStatus: 'deferred',
+      homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
       executedSteps: postQueueOutcome.envelope.stepCount - envelope.stepCount,
@@ -151,8 +148,8 @@ export async function runResearchWorkflowInstance({
     notificationStatus: notificationOutcome.status,
     postQueueStatus: postQueueOutcome.status,
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-    homeActivityStatus: homeOutcome.status,
-    homeActivityPostsAvailable: homeOutcome.homeActivityRows.length,
+    homeActivityStatus: 'deferred',
+    homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
     executedSteps: postQueueOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
