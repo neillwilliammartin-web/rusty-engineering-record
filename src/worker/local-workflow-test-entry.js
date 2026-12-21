@@ -57,6 +57,16 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         const discussions = await sources.listDiscussions({
           limit: 50, now: observedAt, workProfile
         });
+        const proofAt = new Date().toISOString();
+        await env.DB.prepare(`INSERT INTO rusty_runtime_records
+          (record_type,record_id,created_at,updated_at,payload_json)
+          VALUES ('isolated_workflow_test',?,?,?,?)
+          ON CONFLICT(record_type,record_id) DO NOTHING`)
+          .bind(markerId + ':discovery-proof', proofAt, proofAt, JSON.stringify({
+            markerId,
+            stubbedReadRequests,
+            publicWritesEnabled: runtime.publicWritesEnabled
+          })).run();
         await repository.saveResearchRecord({
           id: markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate',
           kind: 'discussion-candidate',
@@ -85,6 +95,16 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           throw new Error('Local Workflow candidate record could not be resumed.');
         }
         const comments = await sources.getFreshDiscussionComments(selected.subjectId);
+        const proofAt = new Date().toISOString();
+        await env.DB.prepare(`INSERT INTO rusty_runtime_records
+          (record_type,record_id,created_at,updated_at,payload_json)
+          VALUES ('isolated_workflow_test',?,?,?,?)
+          ON CONFLICT(record_type,record_id) DO NOTHING`)
+          .bind(markerId + ':candidate-proof', proofAt, proofAt, JSON.stringify({
+            markerId,
+            stubbedReadRequests,
+            publicWritesEnabled: runtime.publicWritesEnabled
+          })).run();
         return {
           workUnit: { ...workUnit, completed: comments?.available === true },
           warnings: []
@@ -114,7 +134,6 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       stepCount: 0,
       subrequestBudgetSnapshot: initialRuntime.runtime.getSubrequestBudgetSnapshot()
     });
-    let firstRuntime = null;
     let phaseOne;
     try {
       const firstLoop = await runResearchWorkflowLoop({
@@ -123,12 +142,9 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         env: this.env,
         now: firstNow,
         maxSteps: 1,
-        runtimeFactory: (_env, options) => {
-          firstRuntime = createLocalResearchRuntime(
-            this.env, markerId, options.subrequestBudgetSnapshot, firstNow
-          );
-          return firstRuntime.runtime;
-        }
+        runtimeFactory: (_env, options) => createLocalResearchRuntime(
+          this.env, markerId, options.subrequestBudgetSnapshot, firstNow
+        ).runtime
       });
       if (firstLoop.status !== 'step-limit' || firstLoop.executedSteps !== 1 ||
           firstLoop.envelope.workUnit?.kind !== 'discussion-candidate') {
@@ -139,14 +155,14 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       if (discoveryUsed !== 7) {
         throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
       }
-      const firstStubbedReadRequests = firstRuntime?.getStubbedReadRequests() ?? 0;
-      const firstPublicWritesEnabled = firstRuntime?.runtime?.publicWritesEnabled ?? null;
-      if (!firstRuntime || firstStubbedReadRequests < 7 || firstPublicWritesEnabled !== false) {
-        throw new Error(
-          'Local discovery step escaped its read-only seven-request test adapter ' +
-          '(stubbedReads=' + firstStubbedReadRequests +
-          ', publicWritesEnabled=' + String(firstPublicWritesEnabled) + ').'
-        );
+      const discoveryProofRow = await this.env.DB.prepare(
+        "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
+      ).bind(markerId + ':discovery-proof').first();
+      const discoveryProof = discoveryProofRow?.payload_json
+        ? JSON.parse(discoveryProofRow.payload_json) : null;
+      if (!discoveryProof || discoveryProof.stubbedReadRequests < 7 ||
+          discoveryProof.publicWritesEnabled !== false) {
+        throw new Error('Local discovery step did not persist its read-only seven-request proof.');
       }
 
       const markerAt = new Date().toISOString();
@@ -158,8 +174,8 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           markerId,
           phase: 'one',
           continuationEnvelope: firstLoop.envelope,
-          stubbedReadRequests: firstRuntime.getStubbedReadRequests(),
-          publicWritesEnabled: firstRuntime.runtime.publicWritesEnabled
+          stubbedReadRequests: discoveryProof.stubbedReadRequests,
+          publicWritesEnabled: discoveryProof.publicWritesEnabled
         })).run();
       phaseOne = {
         markerId,
@@ -207,19 +223,15 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         throw new Error('Workflow restart did not reuse the saved phase-one continuation state.');
       }
       const secondNow = new Date().toISOString();
-      let secondRuntime = null;
       const secondLoop = await runResearchWorkflowLoop({
         step,
         envelope: phaseOne.continuationEnvelope,
         env: this.env,
         now: secondNow,
         maxSteps: 1,
-        runtimeFactory: (_env, options) => {
-          secondRuntime = createLocalResearchRuntime(
-            this.env, markerId, options.subrequestBudgetSnapshot, secondNow
-          );
-          return secondRuntime.runtime;
-        }
+        runtimeFactory: (_env, options) => createLocalResearchRuntime(
+          this.env, markerId, options.subrequestBudgetSnapshot, secondNow
+        ).runtime
       });
       if (secondLoop.status !== 'complete' || secondLoop.executedSteps !== 1 ||
           secondLoop.envelope.phase !== 'complete' || secondLoop.envelope.workUnit !== null) {
@@ -230,9 +242,14 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       const nextSnapshot = continuationEnvelope.subrequestBudgetSnapshot;
       const discoveryUsed = nextSnapshot.lanes['research-discovery'].used;
       const threadReadsUsed = nextSnapshot.lanes['research-thread-reads'].used;
-      const stubbedReadRequests = secondRuntime?.getStubbedReadRequests() ?? 0;
+      const candidateProofRow = await this.env.DB.prepare(
+        "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
+      ).bind(markerId + ':candidate-proof').first();
+      const candidateProof = candidateProofRow?.payload_json
+        ? JSON.parse(candidateProofRow.payload_json) : null;
+      const stubbedReadRequests = candidateProof?.stubbedReadRequests ?? 0;
       if (discoveryUsed !== 7 || threadReadsUsed !== 1 || stubbedReadRequests < 1 ||
-          secondRuntime?.runtime.publicWritesEnabled !== false) {
+          candidateProof?.publicWritesEnabled !== false) {
         throw new Error(
           'The restarted Workflow did not preserve the discovery and thread-read budgets ' +
           '(discovery=' + discoveryUsed + ', threadReads=' + threadReadsUsed +
@@ -249,8 +266,8 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           markerId,
           phase: 'two',
           continuationEnvelope,
-          stubbedReadRequests: secondRuntime.getStubbedReadRequests(),
-          publicWritesEnabled: secondRuntime.runtime.publicWritesEnabled
+          stubbedReadRequests,
+          publicWritesEnabled: candidateProof.publicWritesEnabled
         })).run();
       return {
         markerId,
