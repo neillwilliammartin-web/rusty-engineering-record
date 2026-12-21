@@ -328,8 +328,14 @@ test('extracts a safe exact-heartbeat work summary without actor IDs or private 
       finished: true,
       stepCount: 2,
       publicWrites: 2,
+      runtimeInitDurationMs: 7,
+      stepBatchDurationMs: 30,
+      stepDurationMsTotal: 25,
+      stepDurationMsMax: 15,
+      durationMs: 37,
       stepSummaries: [{
         step: 1,
+        durationMs: 15,
         status: 'completed-with-holds',
         action: 'discussion-first',
         researchProfile: 'b',
@@ -388,6 +394,12 @@ test('extracts a safe exact-heartbeat work summary without actor IDs or private 
   assert.equal(summary.scheduledTime, '2026-12-20T05:45:00.000Z');
   assert.equal(summary.observedAt, '2026-12-20T05:45:02.000Z');
   assert.equal(summary.publicWrites, 2);
+  assert.equal(summary.runtimeInitDurationMs, 7);
+  assert.equal(summary.stepBatchDurationMs, 30);
+  assert.equal(summary.stepDurationMsTotal, 25);
+  assert.equal(summary.stepDurationMsMax, 15);
+  assert.equal(summary.durationMs, 37);
+  assert.equal(summary.stepSummaries[0].durationMs, 15);
   assert.equal(summary.stepSummaries[0].researchProfile, 'b');
   assert.equal(summary.stepSummaries[0].researchProfileStatus, 'completed-with-warnings');
   assert.equal(summary.stepSummaries[0].research.discussionsFound, 5);
