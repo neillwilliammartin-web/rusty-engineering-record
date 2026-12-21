@@ -671,8 +671,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
@@ -1210,7 +1210,7 @@ for (const scenario of [
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment' ? /Target 8\/10/iu : /Target 7\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i
+      ? /obey recentStyleGuard and failed-category lessons/i
       : /Respect recentHistory and recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
@@ -1219,7 +1219,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /direct notification reply.*Rusty’s dry Cockney London voice/i
+      ? /Reply to the exact notification.*Rusty’s natural dry British\/Cockney voice/i
       : /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
@@ -1244,7 +1244,7 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /Respect recentHistory and recentStyleGuard/i
-      : /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
+      : /obey recentStyleGuard and failed-category lessons/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
       assert.match(firstPrompt, /Make reader value explicit with a reason/i);
@@ -1887,17 +1887,17 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
-  assert.match(inputs[0].messages[0].content, /direct notification reply.*Rusty’s dry Cockney London voice/i);
-  assert.match(inputs[0].messages[0].content, /distinctive noun and verb/i);
-  assert.match(inputs[0].messages[0].content, /useful consequence/i);
-  assert.match(inputs[0].messages[0].content, /Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings/i);
+  assert.match(inputs[0].messages[0].content, /Reply to the exact notification.*Rusty’s natural dry British\/Cockney voice/i);
+  assert.match(inputs[0].messages[0].content, /one exact detail/i);
+  assert.match(inputs[0].messages[0].content, /useful implication|precise distinction/i);
+  assert.match(inputs[0].messages[0].content, /obey recentStyleGuard and failed-category lessons/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Use one exact thread detail and a new consequence, counterpoint or pointed question, with a clear first-person stance and contrast/i);
+  assert.match(inputs[1].messages[0].content, /Use one exact detail and add a useful implication, precise distinction, fair counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point and do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
-  assert.doesNotMatch(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.doesNotMatch(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2451,7 +2451,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.equal(result.repairAttempts, 0, 'the example must pass first time');
   assert.equal(requests.length, 1, 'no repair call is permitted for this passing first draft');
   const prompt = requests[0].messages[0].content + '\n' + requests[0].messages[1].content;
-  assert.match(prompt, /direct reply to the exact notification/i);
+  assert.match(prompt, /Reply to the exact notification/i);
   assert.match(prompt, /precise distinction|useful implication|fair counterpoint/i);
   assert.match(prompt, /first-person wording is optional/i);
   assert.match(prompt, /Target 8\/10/i);
