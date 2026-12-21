@@ -31,6 +31,7 @@ const WORKFLOW_PHASES = new Set([
   'preflight',
   'profile',
   'research-discovery',
+  'discussion-discovery',
   'conversation',
   'discussion-candidate',
   'feed',
