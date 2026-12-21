@@ -1732,29 +1732,41 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       if (workUnit === null || discussionDiscoveryWorkUnit) {
-        await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
+        const nextScanAt = new Date(Date.parse(observedAt) +
+          (settings.discussionScanIntervalMs ?? 900000)).toISOString();
         if (discussionDiscoveryWorkUnit) {
           const heartbeatId = workUnit.recordId.slice('discussion-discovery:'.length);
-          const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
-          const finalization = await repository.saveResearchRecord({
-            id: finalizationId,
-            kind: 'discussion-discovery-finalized',
-            lane: 'owner_other',
-            subjectId: heartbeatId,
-            createdAt: observedAt,
+          const finalizationInput = {
             heartbeatId,
             workProfile,
+            createdAt: observedAt,
+            nextScanAt,
             discussionCandidatesSaved: summary.discussionCandidatesSaved,
             sourceDiagnostics: summary.discussionSourceDiagnostics?.sources ?? [],
             subrequestBudgetSnapshot: typeof getSubrequestBudgetSnapshot === 'function'
               ? getSubrequestBudgetSnapshot() : null
-          });
+          };
+          const finalization = typeof repository.completeDiscussionDiscovery === 'function'
+            ? await repository.completeDiscussionDiscovery(finalizationInput)
+            : await (async () => {
+                await repository.setSchedule('discussions', nextScanAt);
+                return repository.saveResearchRecord({
+                  id: 'discussion-discovery-finalized:' + heartbeatId,
+                  kind: 'discussion-discovery-finalized',
+                  lane: 'owner_other',
+                  subjectId: heartbeatId,
+                  createdAt: observedAt,
+                  ...finalizationInput
+                });
+              })();
           summary.discussionDiscoveryCompleted = true;
           if (typeof repository.deleteDiscussionDiscoveryCheckpoints === 'function') {
             try { await repository.deleteDiscussionDiscoveryCheckpoints(heartbeatId); }
             catch (error) { summary.warnings.push('discussion-checkpoint-cleanup:' + (error?.code ?? error?.name ?? 'Error')); }
           }
           summary.discussionFinalizationId = finalization.id;
+        } else {
+          await repository.setSchedule('discussions', nextScanAt);
         }
       }
     } catch (error) {
