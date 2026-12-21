@@ -16,7 +16,7 @@
     "name": "rusty-local-workflow-persistence-proof",
     "binding": "WORKFLOW_TEST",
     "class_name": "RustyWorkflowPersistenceProof",
-    "limits": { "steps": 12 },
+    "limits": { "steps": 4 },
     "concurrency": { "limit": 1 }
   }],
   "vars": {
