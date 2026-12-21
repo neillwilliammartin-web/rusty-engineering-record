@@ -88,15 +88,9 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         if (!selected || typeof selected.subjectId !== 'string') {
           throw new Error('Local Workflow candidate record could not be resumed.');
         }
-        const thread = await sources.getDiscussionThread(selected.subjectId, {
-          post: {
-            id: selected.subjectId,
-            title: selected.title,
-            content: selected.summary
-          }
-        });
+        const comments = await sources.getFreshDiscussionComments(selected.subjectId);
         return {
-          workUnit: { ...workUnit, completed: thread?.available === true },
+          workUnit: { ...workUnit, completed: comments?.available === true },
           warnings: []
         };
       }
