@@ -38,7 +38,7 @@ function deduplicateInboxItems(items) {
   return unique;
 }
 
-function notificationCommentWorkUnitId(postId, cursor, ordinal) {
+export function notificationCommentWorkUnitId(postId, cursor, ordinal) {
   const identity = postId + '|' + (cursor ?? 'first-page') + '|' + ordinal;
   let hash = 2166136261;
   for (let index = 0; index < identity.length; index += 1) {
@@ -95,14 +95,14 @@ export async function runNotificationCommentWorkUnitStep({
     throw new TypeError('notification Workflow comment envelope does not identify the supplied post unit');
   }
   if (!Number.isInteger(state.ordinal) || state.ordinal < 0 || state.ordinal >= 45 ||
-      (state.pageCursor !== null && (typeof state.pageCursor !== 'string' ||
+      ((state.pageCursor ?? null) !== null && (typeof state.pageCursor !== 'string' ||
         state.pageCursor.length > 512 || /[\u0000-\u001f]/u.test(state.pageCursor))) ||
-      !Array.isArray(state.postNotifiedCommentIds) ||
-      state.postNotifiedCommentIds.some(id => typeof id !== 'string' || !id.trim() ||
+      !Array.isArray(state.postNotifiedCommentIds ?? []) ||
+      (state.postNotifiedCommentIds ?? []).some(id => typeof id !== 'string' || !id.trim() ||
         id.length > 160 || /[\u0000-\u001f]/u.test(id)) ||
-      !Number.isInteger(state.homeReportedCount) || state.homeReportedCount < 0 ||
-      state.homeReportedCount > 200 ||
-      (state.homeLatestAt !== null && !Number.isFinite(Date.parse(state.homeLatestAt)))) {
+      !Number.isInteger(state.homeReportedCount ?? 0) || (state.homeReportedCount ?? 0) < 0 ||
+      (state.homeReportedCount ?? 0) > 200 ||
+      ((state.homeLatestAt ?? null) !== null && !Number.isFinite(Date.parse(state.homeLatestAt)))) {
     throw new TypeError('notification Workflow comment continuation state is invalid');
   }
   if (current.stepCount >= 45) {
@@ -122,12 +122,12 @@ export async function runNotificationCommentWorkUnitStep({
     }
     const result = await runtime.ports.notifications.processCommentWorkUnit({
       postId: safePostId,
-      cursor: state.pageCursor,
+      cursor: state.pageCursor ?? null,
       limit: 50,
-      postNotifiedCommentIds: state.postNotifiedCommentIds,
-      homeReportedCount: state.homeReportedCount,
+      postNotifiedCommentIds: state.postNotifiedCommentIds ?? [],
+      homeReportedCount: state.homeReportedCount ?? 0,
       pendingNotifications: [],
-      homeLatestAt: state.homeLatestAt,
+      homeLatestAt: state.homeLatestAt ?? null,
       eventType: state.eventType ?? null
     });
     if (!result || typeof result.status !== 'string') {
@@ -164,7 +164,8 @@ export async function runNotificationCommentWorkUnitStep({
   }
 
   if (persisted.status === 'deferred' || persisted.status === 'failed' ||
-      (persisted.status === 'no-eligible-comment' && checkpoint.hasMoreSelected)) {
+      (persisted.status === 'no-eligible-comment' && checkpoint.hasMoreSelected) ||
+      (persisted.status === 'processed' && checkpoint.hasMoreSelected && state.ordinal >= 44)) {
     const held = advanceHeartbeatWorkflowEnvelope(current, {
       phase: 'notification-comment',
       workUnit: current.workUnit,
@@ -175,7 +176,9 @@ export async function runNotificationCommentWorkUnitStep({
     return Object.freeze({
       status: persisted.status === 'no-eligible-comment' ? 'held' : persisted.status,
       reason: persisted.reason ?? (checkpoint?.hasMoreSelected
-        ? 'reported-comments-remain-but-none-are-visible-yet' : null),
+        ? (persisted.status === 'processed'
+          ? 'notification-comment-step-ceiling-reached'
+          : 'reported-comments-remain-but-none-are-visible-yet') : null),
       envelope: held,
       commentResult: Object.freeze({
         commentId: persisted.commentId,
@@ -305,7 +308,7 @@ export async function runNotificationCommentCursorCommitStep({
     });
   }
   const nextEnvelope = advanceHeartbeatWorkflowEnvelope(current, {
-    phase: 'complete',
+    phase: 'notification-comment',
     workUnit: null,
     cursor: {
       ...current.cursor,
