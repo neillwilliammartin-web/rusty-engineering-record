@@ -830,7 +830,7 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
     workProfile: 'b', limit: 10, now: '2026-12-14T22:00:00.000Z'
   });
   const diagnostics = candidates.diagnostics;
-  assert.equal(discoveryUsed, 7);
+  assert.equal(discoveryUsed, 7, JSON.stringify({ discoveryUsed, primaryFeedCalls, communityCalls, searchCalls, fallbackCalls, optionalUsed }));
   assert.equal(optionalUsed, 1);
   assert.deepEqual(primaryFeedCalls, ['new', 'hot', 'rising']);
   assert.equal(communityCalls.length, 2);
