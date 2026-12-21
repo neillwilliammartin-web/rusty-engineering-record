@@ -204,18 +204,21 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const status = error
     ? 'failed'
     : safeStatus(result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? result?.status);
-  const profileA = stepResults.some(step =>
-    step?.researchProfileAttempted === 'a' || step?.researchProfileCompleted === 'a');
-  const profileB = stepResults.some(step =>
-    step?.researchProfileAttempted === 'b' || step?.researchProfileCompleted === 'b');
-  const ordinaryCommentsSent = sumOptional(stepResults.map(step => optionalCount(step?.ordinaryCommentsSent))) ?? 0;
-  const researchCommentsQueued = sumOptional(stepResults.map(step =>
-    optionalCount(step?.research?.initialCommentsQueued ?? step?.research?.commentsQueued))) ?? 0;
-  const researchFirstPassAccepted = sumOptional(stepResults.map(step =>
-    optionalCount(step?.research?.initialCommentsFirstPassAccepted ?? step?.research?.firstPassAccepted))) ?? 0;
-  const notificationRepliesCreated = sumOptional(stepResults.map(step =>
-    optionalCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated))) ?? 0;
-  const publicWrites = safeCount(result?.stepBatch?.publicWrites ?? result?.publicWrites);
+  const hasProfileEvidence = stepResults.some(step =>
+    ['a', 'b'].includes(step?.researchProfileAttempted) || ['a', 'b'].includes(step?.researchProfileCompleted));
+  const profileA = hasProfileEvidence ? stepResults.some(step =>
+    step?.researchProfileAttempted === 'a' || step?.researchProfileCompleted === 'a') : null;
+  const profileB = hasProfileEvidence ? stepResults.some(step =>
+    step?.researchProfileAttempted === 'b' || step?.researchProfileCompleted === 'b') : null;
+  const ordinaryCommentsSent = stepResults.length
+    ? sumOptional(stepResults.map(step => optionalCount(step?.ordinaryCommentsSent))) : null;
+  const researchCommentsQueued = stepResults.length ? sumOptional(stepResults.map(step =>
+    optionalCount(step?.research?.initialCommentsQueued ?? step?.research?.commentsQueued))) : null;
+  const researchFirstPassAccepted = stepResults.length ? sumOptional(stepResults.map(step =>
+    optionalCount(step?.research?.initialCommentsFirstPassAccepted ?? step?.research?.firstPassAccepted))) : null;
+  const notificationRepliesCreated = stepResults.length ? sumOptional(stepResults.map(step =>
+    optionalCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated))) : null;
+  const publicWrites = optionalCount(result?.stepBatch?.publicWrites ?? result?.publicWrites);
   const timestampMs = Number(scheduledTime);
   const timestamp = Number.isFinite(timestampMs) && timestampMs > 0
     ? new Date(timestampMs).toISOString()
@@ -260,7 +263,7 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       scheduled_time_ms: optionalCount(timestampMs),
       observability_event_timestamp_ms: observabilityEventTimestampMs,
       heartbeat_duration_ms: durationMs,
-      step_count: safeCount(result?.stepBatch?.stepCount ?? rawSteps.length),
+      step_count: optionalCount(result?.stepBatch?.stepCount ?? (rawSteps.length ? rawSteps.length : null)),
       public_writes: publicWrites,
       ordinary_comments_sent: ordinaryCommentsSent,
       research_comments_queued: researchCommentsQueued,
@@ -271,7 +274,7 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       research_discovery_requests_used: optionalCount(discoveryBudget?.used),
       research_discovery_requests_limit: optionalCount(discoveryBudget?.limit),
       research_discovery_requests_remaining: optionalCount(discoveryBudget?.remaining),
-      research_discovery_sources: safeDiscoverySources(latestResearch),
+      research_discovery_sources: latestResearch ? safeDiscoverySources(latestResearch) : null,
       notification_draft_attempts: optionalCount(notification.draftAttempts),
       notification_draft_accepted: optionalCount(notification.draftAccepted),
       notification_draft_failures: optionalCount(notification.draftFailures),
