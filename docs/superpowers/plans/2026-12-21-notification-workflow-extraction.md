@@ -1,0 +1,104 @@
+# Notification Workflow Extraction Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Turn notification synchronisation into small, resumable inbox-page, post and comment work units while preserving the existing request budgets and public-action safeguards.
+
+**Architecture:** Keep `createMoltbookNotificationSynchronizer().sync()` as the compatibility facade, but extract pure inbox-page classification and expose deterministic bounded work units for later Workflow orchestration. Persist progress using existing notification and per-post comment-page records; carry every external subrequest lane's used counter in a JSON-serialisable state object supplied to each runtime step.
+
+**Tech Stack:** Node.js 24, JavaScript ES modules, existing D1 repositories, Cloudflare Workers Workflows design, node:test.
+
+**Spec:** `RUSTY-WORKFLOW-CPU-SLICING-DESIGN.md` (Source-level decomposition map; Required extraction order; Retry, replay and idempotency rules).
+
+## Global Constraints
+
+- Production Worker v331 remains untouched; no production Workflow resource/binding, deployment, D1 operation, Cron change, secret change, or remote isolated test.
+- Keep the natural `:15`/`:45` schedule, Gemma 4 26B, £0 and Cloudflare Free.
+- Preserve the 50-subrequest per-instance ceiling and the existing lane limits: core 5, notifications 10, Profile A optional/discovery/thread 4/4/3, Profile B 1/7/3, public actions 8, immediate readback 7, recovery readback 8.
+- Preserve the 55/day shared public comment/reply cap, 15/day notification-reply subcap, three public comment actions per heartbeat, five scheduled post slots/day and 21-second public-action gap.
+- Never advance the inbox page cursor until all work on that page is durably complete. Preserve post/comment cursors and pending work on any failure or budget stop.
+- Never retry a public write or challenge as a Workflow side effect; exact action/content correlation and readback-only recovery remain mandatory.
+- No private messaging, synthetic public activity, live AI inference, challenge replay or production heartbeat replay in tests.
+- Do not weaken the five editorial categories, the existing 7/10 minimum, first-pass regression gates, or the Moltbook Verified-badge requirement. Do not add fixed comment word limits.
+
+## Review Focus
+
+1. Restart after inbox classification but before the first notification is saved: the same page must be recoverable without cursor advancement or duplicate records.
+2. Restart between two posts: the completed post must not starve or be reprocessed as new work; the next post must resume deterministically.
+3. Restart between comments in one post: already-persisted comments/jobs must not be redrafted or duplicated; remaining comments must stay eligible.
+4. A malformed, stale, profile-mismatched or over-limit request-budget snapshot must fail closed and must never recreate a fresh allowance.
+5. A page with private-message or unclassified typed events must not create public reply work or advance the cursor past unresolved items.
+
+---
+
+### Task 1: Extract inbox-page classification
+
+**Files:**
+- Modify: `src/platform/moltbook-notification-sync.js`
+- Test: `tests/platform/moltbook-notification-sync.test.js`
+
+**Interfaces:**
+- Produces: exported pure function `classifyNotificationInboxPage(response, { cursorAtStart = null } = {})`.
+- Returns: `{ valid, items, publicItems, noReplyItems, unclassifiedItems, itemCount, hasMore, nextCursor, cursorUnavailable }`.
+- Preserve existing event-type normalization, stable-ID deduplication, private-message exclusion from public work and cursor-unavailable semantics.
+
+- [ ] Write tests for valid pages, duplicate IDs, private-message exclusion, no-reply and unclassified typed events, invalid response shape, and missing/repeated next cursor.
+- [ ] Run the focused notification test and confirm the new tests fail because the classifier is not implemented.
+- [ ] Implement the pure classifier and replace the inline classification loop in `sync()` without changing summary or cursor behavior.
+- [ ] Run the focused notification test and the full `npm test` suite.
+- [ ] Commit the classifier and tests.
+
+### Task 2: Carry request-budget counters across runtime steps
+
+**Files:**
+- Modify: `src/worker/runtime-factory.js`
+- Test: `tests/worker/runtime-factory.test.js`
+
+**Interfaces:**
+- Extend `createSubrequestBudgetFetch(fetchImpl, { limit, name, budgetState = null })`.
+- Extend `createResearchSubrequestBudgetPools(fetchImpl, { workProfile = 'all', budgetState = null })`.
+- Extend `createReadbackSubrequestBudgetPools(fetchImpl, { budgetState = null })`.
+- Add optional `requestBudgetState` to `createRustyWorkerRuntime` options and expose a safe snapshot of all lane counters.
+- Store plain JSON snapshots keyed by the exact lane name; a recreated fetch wrapper must resume the same `used` count. Reject incompatible or invalid snapshots instead of silently resetting a lane.
+
+- [ ] Write tests proving a serialised Profile B budget resumes at its previous discovery/optional/thread counts and cannot exceed 1/7/3 across two wrapper creations.
+- [ ] Write tests proving all other named lanes retain their counters and invalid/mismatched snapshots fail closed.
+- [ ] Run the focused runtime-factory tests and confirm the new tests fail.
+- [ ] Implement state restoration and update-after-each-attempt semantics; count failed network attempts exactly as the existing wrapper does.
+- [ ] Run focused tests and full `npm test`.
+- [ ] Commit the budget-state implementation and tests.
+
+### Task 3: Extract one-post and one-comment resumable work
+
+**Files:**
+- Modify: `src/platform/moltbook-notification-sync.js`
+- Test: `tests/platform/moltbook-notification-sync.test.js`
+
+**Interfaces:**
+- Extract the existing post read/normalisation and comment selection/persistence paths into bounded operations that can be called independently by a future Workflow step.
+- A post work item must identify its post ID, comment-page cursor and retry state.
+- A comment work item must use the existing deterministic notification ID and durable notification/job records.
+- Keep `sync()` as a compatibility orchestrator that invokes the same work-item operations in the existing order and with the existing per-wake limits.
+
+- [ ] Add restart tests for interruption between posts and between comments, including deterministic IDs and no duplicate reply jobs.
+- [ ] Add a test proving the post/comment cursors remain unchanged when an item save fails.
+- [ ] Run the focused notification tests and confirm the new cases fail for the missing resumable operation.
+- [ ] Extract the smallest bounded post and comment operations; persist each item's completion before moving its cursor.
+- [ ] Run focused tests and full `npm test`.
+- [ ] Commit the resumable notification work units and tests.
+
+### Task 4: Verify the notification phase boundary
+
+**Files:**
+- Modify: `RUSTY-WORKFLOW-CPU-SLICING-DESIGN.md`
+- Modify: `WORK-RESUME-STATE.md`
+- Modify: `CHANGELOG.md`
+
+- [ ] Record exact changed paths, commit SHA and UTC timestamps; do not update production status without fresh Cloudflare readback.
+- [ ] Confirm the existing local two-process Workflow persistence test remains in the recursive full-suite collector.
+- [ ] Run exact-head Source CI, first-pass writing, offline verification, fast PR feedback and offline CPU profile gates.
+- [ ] Record notification work-unit and request-budget proof as offline evidence only; leave the production Workflow coordinator and research extraction explicitly outstanding.
+
+---
+
+**Execution boundary:** Continue on the existing draft PR #963 branch only. Do not create a second PR. Do not merge or deploy. The subsequent research extraction is a separate phase after notification work is independently tested.
