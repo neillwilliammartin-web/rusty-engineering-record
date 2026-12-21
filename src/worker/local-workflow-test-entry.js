@@ -5,6 +5,7 @@ import isolatedWorker from './isolated-test-entry.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
 import { createHeartbeatWorkflowEnvelope } from './workflow-envelope.js';
+import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 
 function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now) {
   let stubbedReadRequests = 0;
@@ -52,10 +53,91 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
     workProfile: 'b',
     budgetScopeId: markerId,
     subrequestBudgetSnapshot,
-    researchCycle: async ({ sources, repository, workUnit, now: observedAt, workProfile }) => {
+    researchCycle: async ({
+      sources, repository, workUnit, now: observedAt, workProfile,
+      getSubrequestBudgetSnapshot
+    }) => {
+      const sourcePlan = planDiscussionDiscoverySources({
+        now: observedAt, workProfile, hasSearch: true
+      });
+      if (workUnit.kind === 'discussion-source') {
+        const sourceId = workUnit.recordId.slice(markerId.length + 1);
+        const source = sourcePlan.find(item => item.sourceId === sourceId);
+        if (!source) throw new Error('Local Workflow source descriptor could not be resumed: ' + sourceId);
+        let allowSearches = true;
+        if (source.type === 'search') {
+          const planId = 'discussion-source-plan:' + markerId;
+          let searchPlan = await repository.getResearchRecord(planId);
+          if (!searchPlan) {
+            const budget = sources.getDiscussionDiscoveryBudgetSnapshot();
+            allowSearches = budget.remaining >= 4;
+            searchPlan = await repository.saveResearchRecord({
+              id: planId,
+              kind: 'discussion-discovery-plan',
+              lane: 'owner_other',
+              subjectId: markerId,
+              createdAt: observedAt,
+              heartbeatId: markerId,
+              workProfile,
+              allowSearches,
+              requiredSupplementaryRequests: 4,
+              remainingAtDecision: budget.remaining
+            });
+          } else {
+            allowSearches = searchPlan.allowSearches === true;
+          }
+        }
+        const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
+          source, limit: 50, workProfile, allowSearches
+        });
+        const budgetSnapshot = getSubrequestBudgetSnapshot();
+        await repository.saveResearchRecord({
+          id: 'discussion-source:' + markerId + ':' + source.sourceId,
+          kind: 'discussion-discovery-source',
+          lane: 'owner_other',
+          subjectId: source.sourceId,
+          createdAt: observedAt,
+          heartbeatId: markerId,
+          workProfile,
+          sourceId: source.sourceId,
+          type: source.type,
+          broadDiscovery: source.broadDiscovery === true,
+          status: sourceResult.status,
+          diagnostic: sourceResult.diagnostic,
+          posts: sourceResult.posts,
+          subrequestBudgetSnapshot: budgetSnapshot
+        });
+        if (source.sourceId === 'posts:new') {
+          const proofAt = new Date().toISOString();
+          await env.DB.prepare(`INSERT INTO rusty_runtime_records
+            (record_type,record_id,created_at,updated_at,payload_json)
+            VALUES ('isolated_workflow_test',?,?,?,?)
+            ON CONFLICT(record_type,record_id) DO NOTHING`)
+            .bind(markerId + ':discovery-proof', proofAt, proofAt, JSON.stringify({
+              markerId,
+              sourceId: source.sourceId,
+              stubbedReadRequests,
+              discoveryUsed: budgetSnapshot.lanes['research-discovery'].used,
+              publicWritesEnabled: runtime.publicWritesEnabled
+            })).run();
+        }
+        return {
+          workUnit: { ...workUnit, completed: true },
+          subrequestBudgetSnapshot: budgetSnapshot,
+          warnings: []
+        };
+      }
       if (workUnit.kind === 'discussion-discovery') {
-        const discussions = await sources.listDiscussions({
-          limit: 50, now: observedAt, workProfile
+        const sourceResults = [];
+        for (const source of sourcePlan) {
+          const checkpoint = await repository.getResearchRecord(
+            'discussion-source:' + markerId + ':' + source.sourceId
+          );
+          if (!checkpoint) throw new Error('Local Workflow source checkpoint is missing: ' + source.sourceId);
+          sourceResults.push(checkpoint);
+        }
+        const discussions = sources.combineDiscussionDiscoverySourceResults({
+          sourceResults, limit: 50, now: observedAt
         });
         const candidateId = markerId.replace(/[^A-Za-z0-9-]/gu, '') + '-candidate';
         await repository.saveResearchRecord({
@@ -74,44 +156,38 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           kind: 'discussion-candidate',
           limit: 20
         });
-        const nextCandidate = typeof repository.getNextDiscussionCandidateWorkUnit === 'function'
-          ? await repository.getNextDiscussionCandidateWorkUnit({
-              now: observedAt,
-              completedWorkUnitKeys: ['discussion-discovery:' + workUnit.recordId]
-            })
-          : null;
+        const nextCandidate = await repository.getNextDiscussionCandidateWorkUnit({
+          now: observedAt,
+          completedWorkUnitKeys: ['discussion-discovery:' + workUnit.recordId]
+        });
+        const finalizationAt = new Date(Date.parse(observedAt) + 900000).toISOString();
+        await repository.completeDiscussionDiscovery({
+          heartbeatId: markerId,
+          workProfile,
+          createdAt: observedAt,
+          nextScanAt: finalizationAt,
+          discussionCandidatesSaved: savedCandidates.length,
+          sourceDiagnostics: sourceResults.map(item => item.diagnostic),
+          subrequestBudgetSnapshot: getSubrequestBudgetSnapshot()
+        });
         const proofAt = new Date().toISOString();
         await env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,created_at,updated_at,payload_json)
           VALUES ('isolated_workflow_test',?,?,?,?)
           ON CONFLICT(record_type,record_id) DO NOTHING`)
-          .bind(markerId + ':discovery-proof', proofAt, proofAt, JSON.stringify({
+          .bind(markerId + ':finalize-proof', proofAt, proofAt, JSON.stringify({
             markerId,
             candidateId,
+            discussionCount: discussions.length,
             savedCandidateIds: savedCandidates.map(item => item.id),
             selectedCandidateId: nextCandidate?.id ?? null,
             selectedCandidateKind: nextCandidate?.kind ?? null,
             stubbedReadRequests,
             publicWritesEnabled: runtime.publicWritesEnabled
           })).run();
-        const selectedCandidate = await repository.getNextDiscussionCandidateWorkUnit({
-          now: observedAt,
-          completedWorkUnitKeys: []
-        });
-        if (!selectedCandidate) {
-          const savedCandidates = await repository.listResearchRecords({
-            kind: 'discussion-candidate',
-            limit: 20
-          });
-          throw new Error('Local D1 candidate selector could not find the newly saved record: ' +
-            JSON.stringify(savedCandidates.map(item => ({
-              id: item.id, kind: item.kind, status: item.status,
-              terminalSkip: item.terminalSkip, nextAttemptAt: item.nextAttemptAt,
-              skipUntil: item.skipUntil
-            }))));
-        }
         return {
-          workUnit: { ...workUnit, completed: Array.isArray(discussions) },
+          workUnit: { ...workUnit, completed: true },
+          subrequestBudgetSnapshot: getSubrequestBudgetSnapshot(),
           warnings: []
         };
       }
@@ -137,10 +213,12 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           })).run();
         return {
           workUnit: { ...workUnit, completed: comments?.available === true },
+          subrequestBudgetSnapshot: getSubrequestBudgetSnapshot(),
           warnings: []
         };
       }
       throw new TypeError('Unsupported local Workflow research unit.');
+
     }
   });
   return { runtime, getStubbedReadRequests: () => stubbedReadRequests };
