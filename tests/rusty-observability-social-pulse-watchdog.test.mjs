@@ -316,7 +316,7 @@ test('stops after the single exact lookup on a scan-budget breach and does not a
     env: ENV, now: NOW, previousState, historyStatus: 'restored',
     fetchImpl: async () => {
       calls += 1;
-      return response([row('budget', HEARTBEAT_ID, '2026-12-20T05:50:00.000Z', [interaction('budget')])], 5000, {
+      return response([row('budget', HEARTBEAT_ID, '2026-12-20T05:50:00.000Z', [interaction('budget')])], 1, {
         rows_read: MAX_QUERY_ROWS_READ + 1,
         bytes_read: 1000
       });
@@ -325,7 +325,6 @@ test('stops after the single exact lookup on a scan-budget breach and does not a
   assert.equal(calls, 1);
   assert.equal(result.query.queryBudgetExceeded, true);
   assert.equal(result.aggregate.queryTruncated, false);
-  assert.equal(result.query.queryBudgetExceeded, true);
   assert.equal(result.status, 'partial');
   assert.equal(result.nextState.lastQueriedTo, previousState.lastQueriedTo);
   assert.equal(result.nextState.queryBudgetLockout, true);
