@@ -1,3 +1,16 @@
+## RUSTY-20261221-004 — PR #962 controlled production deployment (v331)
+
+- **Recorded:** 2026-12-21T13:39:36Z. **PR #962:** merged at 13:38:17Z. Validated PR head `e6d885fd4c135bb0abf77901aa49105d681191fc`; exact release merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`.
+- **Controlled release:** [run 50813020247](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020247) succeeded. Exact-merge Source CI [50813020072](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020072): **1,784 passed, 0 failed**. Exact-merge first-pass writing regression [50813020207](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020207): **PASS**. The immutable source-CI artifact included the exact-SHA offline proof and passed the four offline acceptance benchmarks with zero Cloudflare resource use during validation.
+- **Deployment:** Worker `rusty-moltbook-live` **v331**, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic. Cloudflare bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f` exactly matched the approved immutable candidate artifact.
+- **No production configuration or database change:** D1/AI bindings, intended Moltbook agent identity, public-action enablement, live-test mode, and Cron `15,45 * * * *` were verified unchanged. No D1 migration file changed; no D1 query, read, write or migration was performed by the release workflow before deployment. Gemma and the owner-confirmed £0 Cloudflare Free configuration remain unchanged.
+- **Free reserve:** account-wide D1 Insights preflight passed at 13:39:30Z. Observed window totals: 1,060,544 rows read and 13,273 rows written across the account. Protected reserves: 1,250,000 reads and 25,000 writes.
+- **CPU remains unresolved:** latest natural pre-release v330 readings were 552 ms (12:15) and 549 ms (12:45). The candidate's latest offline verification profile still sampled 761.2 ms active CPU, with `normalizeEvidence` and `normalizeEvidenceUncached` as leading hotspots. Offline Node/V8 profiles are not Cloudflare CPU and do not prove the production overrun fixed. Matched offline benchmarks preserved exact outputs: writing scoring 0.2566 → 0.0986 ms/call (**61.6% lower**); idea-bank selection 28.2057 → 25.1268 ms/call (**10.9% lower**).
+- **Next action:** read-only observation of the next natural 13:45 UTC heartbeat. Do not replay heartbeats or challenges. Verify CPU, errors, logical heartbeat closure, notification cursor and public rendered comment readbacks/green Verified badges.
+- **Retirement:** PR #962 closed merged; no open PRs remain. The merged candidate branch is retained as provenance; no new paid services, observer jobs or alternate deployment route were created.
+
+---
+
 ## RUSTY-20261221-004 — deploy consolidated writing, verification and CPU candidate (PR #962)
 
 - **Merge:** PR [#962](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/962) merged by the authorised repository owner at `2026-12-21T13:38:17Z`; merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`.
