@@ -412,7 +412,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
   });
   allowPostCycleInspection = true;
 
-  assert.deepEqual(freshReads, ['resumable-thread']);
+  assert.deepEqual(freshReads, ['resumable-thread'], JSON.stringify({ warnings: result.warnings, initialThreadsChecked: result.initialThreadsChecked, workUnit: result.workUnit }));
   assert.equal(selectedCandidateLookups, 1, 'the saved candidate is fetched by ID without reloading the full inventory');
   assert.equal(discoveryReads, 0);
   assert.equal(feedReads, 0);
