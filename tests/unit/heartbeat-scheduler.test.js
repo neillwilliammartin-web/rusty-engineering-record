@@ -595,6 +595,8 @@ test('a normal heartbeat reaching its 30-minute slot boundary closes with holds 
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.ran, true);
   assert.equal(result.logicalHeartbeatClosed, true);
+  assert.equal(result.logicalHeartbeatCloseReason, 'logical-heartbeat-slot-window-ended');
+  assert.equal(result.closedLogicalHeartbeatId, oldHeartbeat.id);
   assert.equal(received.isContinuation, false);
   assert.notEqual(received.logicalHeartbeatId, oldHeartbeat.id);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
