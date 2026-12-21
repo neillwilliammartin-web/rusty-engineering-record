@@ -1483,6 +1483,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
     ...offlinePorts
   });
+  assert.equal(typeof restartedRuntime.ports.writing?.draftPost, 'function', 'the restarted runtime must expose its accounted AI post writer');
   const nextWake = await restartedRuntime.runScheduledStep({ runId: 'post-slot-wake-0915' });
 
   assert.ok(
