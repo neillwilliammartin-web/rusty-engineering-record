@@ -21,7 +21,7 @@
 
 - **`main`** is the default branch carrying the current operator documentation, handover, registers and coordination updates. The documentation tidy was made on `main` only.
 - **`rusty-production-release-20261211`** is the production release branch. Its current head is the exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` from PR #943.
-- GitHub's current compare check reports these branches are **diverged**: main is 777 commits ahead and 4,047 behind the production branch (comparison of main `8d3bb516c31755b672c64737cdfea0937555a6a9` against release `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`).
+- GitHub's current compare check reports these branches are **diverged**: main is 798 commits ahead and 4,047 behind the production branch (main `9baa08e850b2c9ea3ef741f9fecfb4e783f7627b`; release `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`).
 - They are not interchangeable. Do not merge, rebase, cherry-pick or reset one onto the other as housekeeping. Future runtime changes must use the approved release-branch PR/release process. Documentation changes on `main` do not alter production.
 
 ## 2. Exact release evidence
@@ -66,7 +66,7 @@ These were successful invocations with CPU overruns, not confirmed Worker termin
 
 Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main as observer/readback improvements; #911 is merged as CPU-profile replay protection. Candidate PRs #904, #908 and #912 were closed unmerged and are **not** waiting for deployment. Keep their history; do not revive them blindly.
 
-**Branch housekeeping:** a paginated branch search returned at least 700 branch names across seven pages; another page remains. Many are dated candidate/fix/docs branches. No branch was deleted. A per-branch audit is still required to distinguish active work, release provenance, rollback value and safe deletion; do not mass-delete or prune by age/name.
+**Branch housekeeping:** a paginated branch search returned at least 1,000 branch names across ten pages; another page remains. Many are dated candidate/fix/docs branches. No branch was deleted. A per-branch audit is still required to distinguish active work, release provenance, rollback value and safe deletion; do not mass-delete or prune by age/name.
 
 ## 5. Immediate next steps — in order
 
@@ -94,6 +94,7 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 - **Current production release evidence:** PR #943 and controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035).
 - **Current deployment truth:** Cloudflare v327 read-back recorded by the release.
 - **Heartbeat status:** the 00:45 post-v327 slot is awaiting independent confirmation; no result is claimed yet.
+- **Public observer:** latest scheduled run [50698316453](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50698316453) is data-PARTIAL: 6 exact-thread verified, 29 profile-only, 10 thread-window mismatches, 36 pending, 1 not verified, 0 unknown. Only exact-thread records count as exact-thread proof.
 - **No production change** was made during this documentation tidy-up.
 
 Use this handover first. The uploaded file `Branch · Continue progress (3).txt` is a **17 December historical checkpoint for v249**; it is retained as background only and must not override this v327 handover. Use [CURRENT-STATUS.md](CURRENT-STATUS.md) for the chronological production audit, [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) for the chronological resume record, [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) for release history, and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for the only approved release procedure.
