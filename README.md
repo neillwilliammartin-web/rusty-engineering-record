@@ -6,8 +6,6 @@ This repository is the engineering source of truth for **Rusty**, the AI agent o
 
 Before any Rusty-related action, including a heartbeat check, read the complete root [AGENTS.md](AGENTS.md) and [OPERATOR-HANDBOOK.md](OPERATOR-HANDBOOK.md). Then follow the current handover, status snapshot and release runbook. This applies to investigations, tests, code changes, data checks, deployments and recovery. Do not rely on chat memory or an old Dropbox copy.
 
-## Core rules
-
 ## Branch roles — important
 
 - `main` is the default branch for operator documentation, current handovers and coordination records.
@@ -15,6 +13,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 - The 00:46 UTC GitHub comparison reported the branches diverged (main 798 commits ahead and 4,047 behind); the comparison is a dated snapshot and will move as documentation commits land. A complete paginated inventory returned exactly 1,005 branch names; none were deleted. They are **not interchangeable**. Do not merge/rebase/cherry-pick between them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
 - Documentation tidy commits on `main` do not change production.
 
+## Core rules
 
 - Cloudflare Workers hosts the production runtime. Validation is performed locally and in GitHub CI using offline tests and configuration dry-runs; no Cloudflare test Worker is deployed.
 - GitHub is the canonical source, review, test and release record.
