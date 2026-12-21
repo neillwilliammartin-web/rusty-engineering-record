@@ -302,17 +302,18 @@ function pageRuntimeFactory({ events, calls, commitResult } = {}) {
   return (_env, options) => {
     calls.runtimeOptions.push(options);
     const incoming = options.subrequestBudgetSnapshot;
-    const afterRead = snapshot({
-      scopeId: options.budgetScopeId,
-      workProfile: options.workProfile,
-      notificationUsed: incoming.lanes.notifications.used + 1
-    });
+    let currentSnapshot = incoming;
     return {
-      getSubrequestBudgetSnapshot: () => afterRead,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
       ports: {
         notifications: {
           async readInboxPageWorkUnit(input) {
             calls.reads.push(input);
+            currentSnapshot = snapshot({
+              scopeId: options.budgetScopeId,
+              workProfile: options.workProfile,
+              notificationUsed: incoming.lanes.notifications.used + 1
+            });
             return {
               status: 'available',
               page: {
