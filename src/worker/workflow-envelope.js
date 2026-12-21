@@ -42,7 +42,7 @@ const WORKFLOW_PHASES = new Set([
   'complete'
 ]);
 
-function plainObject(value) {
+function deepFreeze(value) {\n  if (value && typeof value === 'object' && !Object.isFrozen(value)) {\n    for (const child of Object.values(value)) deepFreeze(child);\n    Object.freeze(value);\n  }\n  return value;\n}\n\nfunction plainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
@@ -130,7 +130,7 @@ function validateCursor(cursor) {
   if (cursor === null) return null;
   const cloned = cloneJsonValue(cursor, 'continuation cursor');
   const encoded = JSON.stringify(cloned);
-  if (encoded.length > MAX_CURSOR_BYTES) {
+  if (new TextEncoder().encode(encoded).byteLength > MAX_CURSOR_BYTES) {
     throw new TypeError('continuation cursor exceeds the durable envelope size limit');
   }
   return cloned;
@@ -190,7 +190,7 @@ export function createHeartbeatWorkflowEnvelope({
   stepCount = 0,
   subrequestBudgetSnapshot
 } = {}) {
-  return Object.freeze(validateEnvelopeShape({
+  return deepFreeze(validateEnvelopeShape({
     version: ENVELOPE_VERSION,
     heartbeatId,
     scopeId,
