@@ -10,6 +10,7 @@ import {
   RUSTY_OBSERVABILITY_SERVICE,
   RUSTY_WORKER_SCRIPT_NAME,
   WATCHDOG_ERRORS,
+  buildExactHeartbeatQueryBody,
   runObservabilitySocialPulseWatchdog
 } from '../scripts/rusty-observability-social-pulse-watchdog.mjs';
 
@@ -39,6 +40,14 @@ const row = (id, heartbeatId, at, interactions = []) => ({
     }]
   }
 });
+const HEARTBEAT_ID = 'heartbeat-1';
+const SCHEDULED_TIME = '2026-12-20T05:45:00.000Z';
+const runLookup = options => runLookup({
+  heartbeatId: HEARTBEAT_ID,
+  scheduledTime: SCHEDULED_TIME,
+  ...options
+});
+
 function response(events, count = events.length, statistics = {}) {
   return {
     ok: true,
@@ -60,10 +69,42 @@ test('Social Pulse watchdog identity matches the checked-in production Worker co
   assert.equal(RUSTY_OBSERVABILITY_SERVICE, config.name);
 });
 
+test('missing exact heartbeat ID or schedule fails closed without a request', async () => {
+  let calls = 0;
+  const previousState = { version: 1, lastQueriedTo: '2026-12-20T05:30:00.000Z', heartbeats: [] };
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now: NOW, previousState, historyStatus: 'restored',
+    fetchImpl: async () => { calls += 1; return response([]); }
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.errors[0].code, WATCHDOG_ERRORS.EXACT_HEARTBEAT_REQUIRED.code);
+  assert.deepEqual(result.nextState, previousState);
+});
+
+test('exact query builder refuses invalid IDs and pins both heartbeat ID and scheduled time', () => {
+  assert.throws(() => buildExactHeartbeatQueryBody({
+    from: Date.parse('2026-12-20T05:40:00.000Z'),
+    to: Date.parse('2026-12-20T06:00:00.000Z'),
+    heartbeatId: 'bad id',
+    scheduledTime: SCHEDULED_TIME
+  }), /exact heartbeat ID/u);
+  const body = buildExactHeartbeatQueryBody({
+    from: Date.parse('2026-12-20T05:40:00.000Z'),
+    to: Date.parse('2026-12-20T06:00:00.000Z'),
+    heartbeatId: HEARTBEAT_ID,
+    scheduledTime: SCHEDULED_TIME
+  });
+  assert.equal(body.parameters.filterCombination, 'and');
+  assert.deepEqual(body.parameters.filters.map(filter => filter.key), [
+    '$metadata.service', 'event', 'heartbeatId', 'scheduledTime'
+  ]);
+});
+
 test('missing credentials fail closed without making a request or advancing the checkpoint', async () => {
   let called = false;
   const previousState = { version: 1, lastQueriedTo: '2026-12-20T05:30:00.000Z', heartbeats: [] };
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: {}, previousState, historyStatus: 'restored', now: NOW,
     fetchImpl: async () => { called = true; throw new Error('must not call'); }
   });
@@ -79,7 +120,7 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
     row('1', 'heartbeat-1', '2026-12-20T05:40:00.000Z', [interaction('1')]),
     row('2', 'heartbeat-1', '2026-12-20T05:41:00.000Z', [interaction('2')])
   ];
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, historyStatus: 'first-run',
     fetchImpl: async (url, options) => {
       request = { url, options, body: JSON.parse(options.body) };
@@ -91,6 +132,13 @@ test('queries only the live Worker heartbeat event and preserves multiple batche
   assert.equal(request.body.parameters.datasets[0], OBSERVABILITY_DATASET);
   assert.equal(request.body.parameters.filters[0].value, RUSTY_OBSERVABILITY_SERVICE);
   assert.equal(request.body.parameters.filters[1].value, RUSTY_HEARTBEAT_EVENT);
+  assert.equal(request.body.parameters.filters[2].key, 'heartbeatId');
+  assert.equal(request.body.parameters.filters[2].value, HEARTBEAT_ID);
+  assert.equal(request.body.parameters.filters[3].key, 'scheduledTime');
+  assert.equal(request.body.parameters.filters[3].value, SCHEDULED_TIME);
+  assert.equal(request.body.queryId, 'rusty-exact-heartbeat-event');
+  assert.equal(request.body.timeframe.from, Date.parse('2026-12-20T05:40:00.000Z'));
+  assert.equal(request.body.timeframe.to, Date.parse('2026-12-20T06:00:00.000Z'));
   assert.equal(RUSTY_WORKER_SCRIPT_NAME, 'rusty-moltbook-live');
   assert.equal(request.body.limit, MAX_QUERY_EVENTS);
   assert.equal(request.body.dry, true);
@@ -118,45 +166,45 @@ test('restored checkpoint uses a small overlap and reports a complete bounded wi
     }]
   };
   let body;
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, previousState, historyStatus: 'restored',
     fetchImpl: async (_url, options) => {
       body = JSON.parse(options.body);
-      return response([row('new', 'heartbeat-new', '2026-12-20T05:50:00.000Z', [interaction('new')])]);
+      return response([row('new', HEARTBEAT_ID, '2026-12-20T05:50:00.000Z', [interaction('new')])]);
     }
   });
-  assert.equal(body.timeframe.from, Date.parse('2026-12-20T05:28:00.000Z'));
+  assert.equal(body.timeframe.from, Date.parse('2026-12-20T05:40:00.000Z'));
   assert.equal(result.status, 'checked');
   assert.equal(result.aggregate.historyGap, false);
   assert.equal(result.aggregate.uniqueInteractionCount, 2);
   assert.equal(result.aggregate.repeatActors[0].interactions, 2);
-  assert.equal(result.nextState.lastQueriedTo, '2026-12-20T05:58:30.000Z');
+  assert.equal(result.nextState.lastQueriedTo, '2026-12-20T06:00:00.000Z');
 });
 
-test('paginates a bounded result set using the last Observability row ID', async () => {
+test('exact heartbeat lookup makes one bounded request and never paginates', async () => {
   const firstPage = Array.from({ length: MAX_QUERY_EVENTS }, (_, i) =>
-    row('page-' + i, 'heartbeat-page-' + i, '2026-12-20T05:40:00.000Z', []));
-  const secondPage = [row('last', 'heartbeat-last', '2026-12-20T05:41:00.000Z', [])];
+    row('page-' + i, HEARTBEAT_ID, '2026-12-20T05:50:00.000Z', []));
   const requests = [];
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, historyStatus: 'first-run',
     fetchImpl: async (_url, options) => {
       const body = JSON.parse(options.body);
       requests.push(body);
-      return requests.length === 1 ? response(firstPage, 2001) : response(secondPage, 2001);
+      return response(firstPage, MAX_QUERY_EVENTS + 1);
     }
   });
-  assert.equal(requests.length, 2);
-  assert.equal(requests[1].offset, 'row-page-1999');
-  assert.equal(requests[1].offsetDirection, 'next');
-  assert.equal(result.query.pages, 2);
-  assert.equal(result.query.rowsReturned, 2001);
-  assert.equal(result.aggregate.queryTruncated, false);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].limit, MAX_QUERY_EVENTS);
+  assert.equal('offset' in requests[0], false);
+  assert.equal(result.query.pages, 1);
+  assert.equal(result.query.rowsReturned, MAX_QUERY_EVENTS);
+  assert.equal(result.query.queryTruncated, true);
+  assert.equal(result.status, 'partial');
 });
 
 test('does not advance the cursor when Cloudflare returns an HTTP error', async () => {
   const previousState = { version: 1, lastQueriedTo: '2026-12-20T05:30:00.000Z', heartbeats: [] };
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, previousState, historyStatus: 'restored',
     fetchImpl: async () => ({ ok: false, status: 503 })
   });
@@ -167,7 +215,7 @@ test('does not advance the cursor when Cloudflare returns an HTTP error', async 
 
 test('does not retry a rate-limited Observability request', async () => {
   let calls = 0;
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, historyStatus: 'first-run',
     fetchImpl: async () => { calls += 1; return { ok: false, status: 429 }; }
   });
@@ -176,24 +224,18 @@ test('does not retry a rate-limited Observability request', async () => {
   assert.equal(result.errors[0].retryable, true);
 });
 
-test('marks a result beyond the three-page safety cap as truncated and partial', async () => {
-  const fullPage = Array.from({ length: MAX_QUERY_EVENTS }, (_, i) =>
-    row('cap-' + i, 'heartbeat-cap-' + i, '2026-12-20T05:40:00.000Z', []));
+test('a missing exact heartbeat event is reported without widening the search or advancing state', async () => {
+  const previousState = { version: 1, lastQueriedTo: '2026-12-20T05:30:00.000Z', heartbeats: [] };
   let calls = 0;
-  const result = await runObservabilitySocialPulseWatchdog({
-    env: ENV, now: NOW, historyStatus: 'first-run',
-    fetchImpl: async (_url, options) => {
-      calls += 1;
-      const body = JSON.parse(options.body);
-      return response(fullPage.map((item, i) => ({
-        ...item,
-        $metadata: { id: 'page-' + calls + '-' + i }
-      })), 7000);
-    }
+  const result = await runLookup({
+    env: ENV, now: NOW, previousState, historyStatus: 'restored',
+    fetchImpl: async () => { calls += 1; return response([], 0); }
   });
-  assert.equal(calls, 3);
-  assert.equal(result.aggregate.queryTruncated, true);
-  assert.equal(result.status, 'partial');
+  assert.equal(calls, 1);
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.errors[0].retryable, false);
+  assert.deepEqual(result.nextState, previousState);
 });
 
 
@@ -211,10 +253,10 @@ test('retains a known history gap for 30 days, then clears it after a complete r
       recentInteractionsOmitted: 0
     }]
   };
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now, previousState, historyStatus: 'restored',
     fetchImpl: async () => response([
-      row('history-new', 'history-new-heartbeat', new Date(now.getTime() - 2 * 60 * 1000).toISOString(), [interaction('history-new')])
+      row('history-new', HEARTBEAT_ID, '2026-12-20T05:58:00.000Z', [interaction('history-new')])
     ])
   });
   assert.equal(result.aggregate.historyGap, false);
@@ -223,7 +265,7 @@ test('retains a known history gap for 30 days, then clears it after a complete r
 });
 
 test('successful but partial evidence advances the query checkpoint while preserving the coverage warning', async () => {
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, historyStatus: 'first-run',
     fetchImpl: async () => response([{
       timestamp: Date.parse('2026-12-20T05:50:00.000Z'),
@@ -238,7 +280,7 @@ test('successful but partial evidence advances the query checkpoint while preser
 });
 
 
-test('never backfills a stale checkpoint with a wide seven-day query', async () => {
+test('uses the same narrow exact window even when the saved checkpoint is stale', async () => {
   const previousState = {
     version: 1,
     lastQueriedTo: '2026-12-01T05:30:00.000Z',
@@ -246,19 +288,19 @@ test('never backfills a stale checkpoint with a wide seven-day query', async () 
     heartbeats: []
   };
   let body;
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, previousState, historyStatus: 'restored',
     fetchImpl: async (_url, options) => {
       body = JSON.parse(options.body);
-      return response([row('fresh', 'heartbeat-fresh', '2026-12-20T05:50:00.000Z', [interaction('fresh')])]);
+      return response([row('fresh', HEARTBEAT_ID, '2026-12-20T05:50:00.000Z', [interaction('fresh')])]);
     }
   });
   const windowMs = body.timeframe.to - body.timeframe.from;
   assert.ok(windowMs <= MAX_QUERY_WINDOW_MS);
   assert.equal(body.timeframe.from, body.timeframe.to - MAX_QUERY_WINDOW_MS);
-  assert.equal(result.aggregate.historyLimitReached, true);
+  assert.equal(result.aggregate.historyLimitReached, false);
   assert.equal(result.aggregate.historyGap, true);
-  assert.equal(result.nextState.lastQueriedTo, '2026-12-20T05:58:30.000Z');
+  assert.equal(result.nextState.lastQueriedTo, '2026-12-20T06:00:00.000Z');
 });
 
 test('stops pagination on a scan-budget breach and does not advance the checkpoint', async () => {
@@ -269,11 +311,11 @@ test('stops pagination on a scan-budget breach and does not advance the checkpoi
     heartbeats: []
   };
   let calls = 0;
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, previousState, historyStatus: 'restored',
     fetchImpl: async () => {
       calls += 1;
-      return response([row('budget', 'heartbeat-budget', '2026-12-20T05:50:00.000Z', [interaction('budget')])], 5000, {
+      return response([row('budget', HEARTBEAT_ID, '2026-12-20T05:50:00.000Z', [interaction('budget')])], 5000, {
         rows_read: MAX_QUERY_ROWS_READ + 1,
         bytes_read: 1000
       });
@@ -296,7 +338,7 @@ test('scan-budget lockout prevents repeat Observability requests without explici
     queryBudgetLockout: true,
     heartbeats: []
   };
-  const result = await runObservabilitySocialPulseWatchdog({
+  const result = await runLookup({
     env: ENV, now: NOW, previousState, historyStatus: 'restored',
     fetchImpl: async () => { calls += 1; return response([]); }
   });
