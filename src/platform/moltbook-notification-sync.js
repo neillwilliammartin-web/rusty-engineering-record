@@ -239,7 +239,7 @@ function commentPage(response) {
 
 function notificationReadErrorSummary(error) {
   const safeText = (value, max = 120) => typeof value === 'string'
-    ? value.replace(/https?:\\/\\/[^\\s]+/giu, '[url]').replace(/\\s+/gu, ' ').trim().slice(0, max)
+    ? value.replaceAll('https://', '[url]').replaceAll('http://', '[url]').split(/\s+/u).join(' ').trim().slice(0, max)
     : null;
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
   return Object.freeze({
