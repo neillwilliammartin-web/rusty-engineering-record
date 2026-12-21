@@ -487,6 +487,77 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       });
     },
 
+    combineDiscussionDiscoverySourceResults({ sourceResults = [], limit = 50, now = Date.now() } = {}) {
+      if (!Array.isArray(sourceResults)) throw new TypeError('discussion source results must be an array');
+      const diagnostics = sourceResults.map(result => result?.diagnostic ?? {
+        source: result?.sourceId ?? 'unknown',
+        status: result?.status ?? 'unavailable',
+        itemCount: Array.isArray(result?.posts) ? result.posts.length : 0
+      });
+      const communityResults = sourceResults.filter(result => result?.type === 'submolt');
+      const globalResults = sourceResults.filter(result => result?.type !== 'submolt');
+      const seenIds = new Set();
+      const uniquePosts = results => results.flatMap(result => Array.isArray(result?.posts) ? result.posts : [])
+        .filter(post => {
+          const id = post?.id ?? post?.post_id;
+          if (typeof id !== 'string' || !id.trim() || seenIds.has(id)) return false;
+          seenIds.add(id);
+          return true;
+        });
+      const communityPosts = uniquePosts(communityResults);
+      const globalPosts = uniquePosts(globalResults);
+      const newestFirst = (a, b) =>
+        Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0);
+      const candidateLimit = Math.min(150, Math.max(1, Math.floor(limit) * 3));
+      const posts = [
+        ...communityPosts.sort(newestFirst),
+        ...globalPosts.sort(newestFirst)
+      ].slice(0, candidateLimit);
+      const broadDiscoveryIds = new Set(sourceResults
+        .filter(result => result?.broadDiscovery === true)
+        .flatMap(result => Array.isArray(result.posts) ? result.posts : [])
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
+      const discovered = posts.flatMap(post => {
+        const id = post?.id ?? post?.post_id;
+        if (typeof id !== 'string' || !id.trim()) return [];
+        const author = authorFrom(post);
+        const matched = matchedInterests(post, interests);
+        const broadDiscovery = broadDiscoveryIds.has(id);
+        const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
+        if (!matched.length && !communityPrompt && !broadDiscovery) return [];
+        return [{
+          id,
+          title: typeof post.title === 'string' ? post.title : '',
+          content: typeof post.content === 'string' ? post.content : '',
+          summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
+          tags: matched,
+          communityPrompt,
+          broadDiscovery,
+          submolt: submoltNameFrom(post),
+          authorId: author?.id ?? null,
+          authorName: author?.name ?? null,
+          interests: matchedInterests(post, interests),
+          activityScore: activity(post),
+          qualityScore: Number.isFinite(Number(post.quality_score ?? post.qualityScore)) ? Math.max(0, Math.min(10, Number(post.quality_score ?? post.qualityScore))) : 0,
+          qualityScoreAvailable: Number.isFinite(Number(post.quality_score ?? post.qualityScore)),
+          upvotes: Number(post.upvotes ?? post.upvote_count ?? post.score ?? 0) || 0,
+          commentCount: Number(post.comment_count ?? post.comments_count ?? 0) || 0,
+          url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
+          createdAt: post.created_at ?? post.createdAt ?? null
+        }];
+      }).slice(0, candidateLimit);
+      Object.defineProperty(discovered, 'diagnostics', {
+        enumerable: false,
+        value: {
+          sources: diagnostics,
+          sourcePostCount: communityPosts.length + globalPosts.length,
+          eligibleDiscussionCount: discovered.length
+        }
+      });
+      return discovered;
+    },
+
     async listDiscussions({ limit = 50, now = Date.now(), workProfile = 'all' } = {}) {
       // Profile B gets seven protected discovery sources on every wake: three
       // global post feeds, two searches and two verified community feeds.
