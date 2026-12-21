@@ -635,6 +635,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         discussionDiscoveryCompleted: true,
         discussionCandidatesSaved: Number(finalization.discussionCandidatesSaved ?? 0),
         discussionSourceDiagnostics: finalization.sourceDiagnostics ?? [],
+        warnings: summary.warnings,
         workUnit: { completed: true },
         ...(finalization.subrequestBudgetSnapshot
           ? { subrequestBudgetSnapshot: finalization.subrequestBudgetSnapshot } : {})
