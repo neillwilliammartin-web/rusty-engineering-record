@@ -102,3 +102,13 @@
 ---
 
 **Execution boundary:** Continue on the existing draft PR #963 branch only. Do not create a second PR. Do not merge or deploy. The subsequent research extraction is a separate phase after notification work is independently tested.
+
+
+## Implementation status — 2026-12-21T22:03Z
+
+- **Latest tested candidate:** `418baf247273baeea8d865c7d09edae921f90506`, PR #963 (open/draft).
+- **Delivered offline work units:** read-only inbox-page acquisition/classification; bounded one-post comment-page read; pure one-comment selection; deterministic notification persistence; independently resumable one-comment processing with durable per-post processed-ID checkpoint. The synchronizer exposes `processCommentWorkUnit()` while retaining the legacy `sync()` compatibility entrypoint.
+- **Restart evidence:** a fresh invocation resumes at the next comment from the saved cursor and processed IDs. A failed notification save leaves the saved per-post cursor/checkpoint untouched. A failed completion-marker write after the notification record was saved can be replayed without creating a duplicate notification. The standalone comment unit does not draft or create reply jobs.
+- **Exact-head validation:** Source CI passed 1,875/1,875; first-pass writing, offline verification, fast PR feedback and offline CPU profile all passed (runs 50909747505, 50909747479, 50909747581, 50909747586, 50909747547). Production and isolated Wrangler builds were dry-run only.
+- **Still outstanding:** full reply draft/queue/acknowledgement and final inbox-page cursor commit remain in the compatibility synchroniser; the new page/post/comment operations are not yet wired as separate Workflow coordinator steps. The production scheduled runner is not wired to a Workflow. Research decomposition beyond the existing individual units remains outstanding.
+- **Safety:** no production Workflow resource/binding or deployment; Worker v331, natural :15/:45 Cron, production D1/KV, Moltbook activity and AI calls untouched. Offline CPU profiling is not evidence that live CPU has been fixed.
