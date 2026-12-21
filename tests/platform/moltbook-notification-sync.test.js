@@ -3712,8 +3712,8 @@ test('one-post notification reader normalises one bounded comment page with its 
       getBudgetSnapshot() { return { remaining: 2 }; },
       async getPostComments(id, options) { calls.push({ id, options }); return response; }
     },
-    postId: 'post-one',
-    cursor: 'saved-page',
+    postId: 'post_123-abc',
+    cursor: 'saved_456-page',
     limit: 25
   });
   assert.equal(result.status, 'available');
@@ -3722,9 +3722,44 @@ test('one-post notification reader normalises one bounded comment page with its 
     items: response.comments, nextCursor: 'next-page', hasMore: true
   });
   assert.deepEqual(calls, [{
-    id: 'post-one',
-    options: { sort: 'new', limit: 25, cursor: 'saved-page' }
+    id: 'post_123-abc',
+    options: { sort: 'new', limit: 25, cursor: 'saved_456-page' }
   }]);
+});
+
+test('one-post notification reader rejects control characters and returns serialisable error metadata', async () => {
+  const controlCharacter = String.fromCharCode(1);
+  await assert.rejects(readNotificationPostWorkUnit({
+    readClient: { async getPostComments() { return { comments: [] }; } },
+    postId: 'post-' + controlCharacter + 'bad'
+  }), /valid post ID/u);
+  await assert.rejects(readNotificationPostWorkUnit({
+    readClient: { async getPostComments() { return { comments: [] }; } },
+    postId: 'post-one',
+    cursor: 'cursor-' + controlCharacter + 'bad'
+  }), /cursor is invalid/u);
+
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      async getPostComments() {
+        const error = new Error('request failed at https://private.example/path');
+        error.code = 'BAD_REQUEST';
+        error.status = 400;
+        error.endpoint = 'https://private.example/path';
+        error.retryAttempts = 2;
+        throw error;
+      }
+    },
+    postId: 'post_123-abc'
+  });
+  assert.equal(result.status, 'failed');
+  assert.equal(result.error instanceof Error, false);
+  assert.deepEqual(result.error, {
+    name: 'Error', code: 'BAD_REQUEST', endpoint: '[url]', status: 400,
+    platformError: null, platformHint: null, transportErrorName: null,
+    transportErrorCode: null, transportErrorFingerprint: null,
+    fallbackHostTried: false, retryAttempts: 2
+  });
 });
 
 test('one-post notification reader defers without sending when its protected request lane is empty', async () => {
