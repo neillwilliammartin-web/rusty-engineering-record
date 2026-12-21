@@ -246,6 +246,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
     });
     let phaseOne;
     try {
+      // The isolated Wrangler config caps each Workflow at four durable steps. Prove one source before and one after restart without raising that limit.
       const firstLoop = await runResearchWorkflowLoop({
         step,
         envelope: initialEnvelope,
