@@ -1869,7 +1869,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ...compactBrief,
         inspiration: Array.isArray(compactBrief.inspiration) && compactBrief.inspiration.length
           ? compactBrief.inspiration : inspirationItems
-      }, 700, {
+      }, 650, {
         instructionLimit: 180,
         repairInstructionLimit: 120,
         feedbackLimit: 80,
