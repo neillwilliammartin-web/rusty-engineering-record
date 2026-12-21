@@ -87,24 +87,29 @@ jobs:
         run: |
           set -euo pipefail
           candidate_file="$RUNNER_TEMP/moltbook-verification-candidate.js"
+          candidate_test_file="$RUNNER_TEMP/moltbook-verification-candidate.test.js"
           cp src/platform/moltbook-verification.js "$candidate_file"
-          restore_candidate() { cp "$candidate_file" src/platform/moltbook-verification.js; }
+          cp tests/platform/moltbook-verification.test.js "$candidate_test_file"
+          restore_candidate() {
+            cp "$candidate_file" src/platform/moltbook-verification.js
+            cp "$candidate_test_file" tests/platform/moltbook-verification.test.js
+          }
           trap restore_candidate EXIT
           mkdir -p profile/verification-baseline profile/verification-candidate
+          # Run the exact release test suite against both implementations so
+          # newly-added candidate-only receipt assertions do not invalidate
+          # the historical baseline comparison. The full candidate suite runs
+          # independently in the offline verification regression workflow.
           git show "FETCH_HEAD:src/platform/moltbook-verification.js" > src/platform/moltbook-verification.js
-          # Keep the benchmark workload identical on both sides. These two
-          # receipt-telemetry regressions intentionally exercise candidate-only
-          # fields that do not exist in the release baseline; the full offline
-          # verification gate runs them against the candidate source separately.
-          challenge_profile_skip_pattern='a rejected answer and feedback are saved for the next independent solve|correlated success receipt'
+          git show "FETCH_HEAD:tests/platform/moltbook-verification.test.js" > tests/platform/moltbook-verification.test.js
           for run in 1 2 3; do
             mkdir -p "profile/verification-baseline/run-$run"
-            node --cpu-prof --cpu-prof-dir="profile/verification-baseline/run-$run" --test --test-concurrency=1 --test-skip-pattern="$challenge_profile_skip_pattern" tests/platform/moltbook-verification.test.js
+            node --cpu-prof --cpu-prof-dir="profile/verification-baseline/run-$run" --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
           done
           cp "$candidate_file" src/platform/moltbook-verification.js
           for run in 1 2 3; do
             mkdir -p "profile/verification-candidate/run-$run"
-            node --cpu-prof --cpu-prof-dir="profile/verification-candidate/run-$run" --test --test-concurrency=1 --test-skip-pattern="$challenge_profile_skip_pattern" tests/platform/moltbook-verification.test.js
+            node --cpu-prof --cpu-prof-dir="profile/verification-candidate/run-$run" --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
           done
       - name: Profile candidate Challenge Check on manual dispatch (offline only)
         if: github.event_name == 'workflow_dispatch'
