@@ -263,6 +263,9 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /clear, varied stance/u);
   assert.match(prompt, /Make reader value explicit/u);
   assert.match(prompt, /visible edge/u);
+  assert.match(prompt, /Put the answer in the first sentence/i);
+  assert.match(prompt, /state yes or no.*name the chosen option.*answer who\/what\/when\/where\/why\/how directly/i);
+  assert.match(prompt, /A clear paraphrase is fine; topic overlap is not an answer/i);
   assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/u);
 });
 
@@ -2606,6 +2609,8 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.match(calls[1].input.messages[0].content, /independent editorial critic/i);
   const criticBrief = JSON.parse(calls[1].input.messages[1].content);
   assert.match(criticBrief.instruction, /7\/10/u);
+  assert.match(criticBrief.instruction, /first sentence answers its final direct question/i);
+  assert.match(criticBrief.instruction, /Accept a clear paraphrase or reasoned answer/i);
   assert.doesNotMatch(criticBrief.instruction, /8\/10/u);
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
