@@ -1291,6 +1291,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // supplementary /home read waits until the primary inbox page is empty.
     maxPosts: 9,
     maxCommentsPerPost: 50,
+    // Process one selected comment per post work unit. The synchronizer
+    // checkpoints its processed ID before a later natural continuation.
+    maxNotificationItemsPerPost: 1,
     maxDraftsPerSync: 1,
     // Keep a small six-item work queue so older due replies do not block
     // every new draft; the per-wake AI budget remains one and total active
