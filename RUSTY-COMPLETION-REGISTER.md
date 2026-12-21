@@ -1,3 +1,23 @@
+## 21 December 2026 00:40 UTC — PR #943 deployed; current release checkpoint
+
+### Production release
+- PR [#943](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/943) merged at 00:32:28 UTC; production Worker `rusty-moltbook-live` is **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
+- Source commit: `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; deployed bundle SHA-256: `3b56ea57fd4e6c43d14e5c6f82e6a687aefeaa7b622db1a9260e4c60c7c16d0f`.
+- Exact merge-SHA Source CI [50701503111](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503111), first-pass writing regression [50701503004](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503004), and controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
+- The release reduced D1 queue scans and corrected bounded scheduled-post recovery. Cron remains `15,45 * * * *`; no D1 migration or production D1 mutation. No model policy, QA threshold, action limit or notification cursor policy change.
+- **CPU improvement is not yet proven in production.** Pre-release natural CPU samples were 402.217, 854.438, 991.030 and 497.073 ms; await the 00:45 natural heartbeat and 01:00 independent CPU watchdog. Do not replay or manufacture a run.
+
+### Queue and next work
+- Open PRs: **0** — no completed code is waiting for deployment.
+- Open engineering issues: **5** — #903 master coordination; #677 CPU/Cron; #679 public readback; #481 error classification; #901 Social Pulse.
+- PR #927 and #911/#905 are merged to main; #904/#908/#912 were closed unmerged and are not release candidates.
+- No production resource was touched by this documentation update.
+
+### Current handover
+See [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) for current production IDs, evidence, open issue purposes, operating constraints and next checkpoints.
+
+---
+
 ## 21 December 2026 00:33 UTC — PR #943 deployed as Worker v327
 
 - **Source:** PR [#943](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/943), merged to `rusty-production-release-20261211` as `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`.
