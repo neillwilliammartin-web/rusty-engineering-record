@@ -427,7 +427,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
   });
   assert.equal(queued.length, 1);
   assert.equal(queued[0].payload.threadUrl, 'https://www.moltbook.com/post/resumable-thread');
-  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  const saved = await repository.getResearchRecord('discussion-candidate:resumable-thread');
   assert.equal(saved.status, 'join-queued');
   assert.equal(saved.joinJobId, queued[0].id);
 });
