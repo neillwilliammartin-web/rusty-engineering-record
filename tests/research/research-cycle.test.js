@@ -310,6 +310,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
   let fullPostReads = 0;
   let voteWrites = 0;
   let selectedCandidateLookups = 0;
+  let allowPostCycleInspection = false;
   const repository = {
     ...store,
     async getResearchRecord(id) {
@@ -317,7 +318,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
       return store.getResearchRecord(id);
     },
     async listResearchRecords(options = {}) {
-      if (options.kind === 'discussion-candidate') {
+      if (options.kind === 'discussion-candidate' && !allowPostCycleInspection) {
         throw new Error('candidate work units must use a primary-key lookup, not reload the candidate inventory');
       }
       return store.listResearchRecords(options);
@@ -409,6 +410,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
     repository,
     workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:resumable-thread' }
   });
+  allowPostCycleInspection = true;
 
   assert.deepEqual(freshReads, ['resumable-thread']);
   assert.equal(selectedCandidateLookups, 1, 'the saved candidate is fetched by ID without reloading the full inventory');
