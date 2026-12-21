@@ -82,6 +82,27 @@ GitHub PR search by branch name found the following associations. States below a
 
 This is only the first PR-link pass for the largest two duplicate-head groups. It does **not** authorize deletion: still check whether each branch has unique commits relative to both retained lines, tag/release/workflow references, artifacts and rollback value. In particular, closed-unmerged PRs must remain represented in the audit even when another branch with a similar name or head was merged.
 
+### PR-association spot-check — next six duplicate-head groups (21 December 2026, 00:58 UTC)
+
+The next six two-branch groups were also checked by GitHub PR head-branch search and their PR records fetched:
+
+| Branch | PR | Recorded state |
+|---|---:|---|
+| `adaptive-length-candidate-20261219` | #828 | closed unmerged |
+| `adaptive-length-ci-final-20261219` | #827 | closed unmerged |
+| `feat/rusty-post-variety-ci-final-20261214` | #348 | closed unmerged |
+| `feat/rusty-post-variety-final-reconciled-20261214` | #347, #345 | both closed unmerged |
+| `feat/rusty-post-variety-humour-routing-20261214` | #343 | merged |
+| `feat/rusty-post-variety-humour-routing-final-20261214` | #344 | closed unmerged |
+| `feat/rusty-specialist-ai-mix-20261216` | #521 | closed unmerged |
+| `feat/rusty-specialist-ai-mix-final-20261216` | #530 | closed unmerged |
+| `fix/held-post-recovery-d1-cpu-20261220` | #934 | closed unmerged |
+| `fix/held-post-recovery-d1-cpu-final-20261220` | #939 | closed unmerged |
+| `fix/public-activity-schedule-20261218-ci` | #703 | closed unmerged |
+| `fix/public-activity-schedule-20261218` | #703, #702 | both closed unmerged |
+
+This raises the PR-association pass to **30 of 54 refs** across eight duplicate-head groups. No branch deletion is proposed. PR head SHAs are historical snapshots and may differ from current branch pointers; the remaining ten groups still need the same review.
+
 ---
 
 ## Current branch and pull-request state — 21 December 2026, 00:40 UTC
