@@ -1841,6 +1841,7 @@ export function createMoltbookNotificationSynchronizer({
         const postNotifiedCommentIds = notifiedCommentIdsByPost.get(currentPostId) ?? new Set();
         const homeActivity = homeActivityRows.find(row => row.postId === currentPostId) ?? null;
         const homeReportedCount = homeActivity?.newNotificationCount ?? 0;
+        const targetCommentCount = Math.max(postNotifiedCommentIds.size, homeReportedCount);
         const processedCommentIds = new Set(
           Array.isArray(commentPageState?.processedCommentIds)
             ? commentPageState.processedCommentIds.filter(id => typeof id === 'string' && id.trim())
