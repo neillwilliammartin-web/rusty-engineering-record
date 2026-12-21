@@ -300,3 +300,37 @@ See [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) f
 - **Live changes:** follow/readback reason corrected; following-only feed remains usable if /home fails; safe Gemma provider failure class/model diagnostics; editorial floor 7.5 with 1.5 personality scoring only for developed clear stance; all category floors remain 1.
 - **No migration/usage exception:** 0006–0008 and eleven reviewed indexes verified; account-wide Free reserve passed. No paid spend, overage or quota increase.
 - **99% SLO:** target only, not achieved. Next acceptance is a natural heartbeat with public readback.
+
+
+## Exact duplicate-head groups — read-only review shortlist
+
+The full branch metadata read covered all 1,005 refs and found 971 unique head SHAs. The 20 groups below account for 54 refs. These refs point to the same commit within each group; that is **not** proof that a branch can be deleted. No branches were deleted.
+
+| Shared commit SHA | Branch refs with that head |
+|---|---|
+| `aec42a6051f34acd5301b09cd53d8746d163d618` | `candidate/allowance-lock-reset-hardening-20261213`; `candidate/fix-d1-replay-validation-order-20261212`; `candidate/notification-editorial-repair-feedback-20261213`; `candidate/operations-runbook-status-20261212`; `candidate/operations-runbook-status-final-20261212`; `candidate/revalidate-legacy-post-drafts-20261212`; `candidate/rusty-v234-all-five-workstreams-20261216`; `rusty-one-release-candidate-20261219`; `rusty-one-release-candidate-final-20261219`; `rusty-one-release-candidate-read-retry-20261213`; `rusty-one-release-candidate-readback-v243-20261217`; `rusty-one-release-candidate-scheduled-post-feedback-20261213`; `rusty-release-candidate-clean2-20261218`; `rusty-release-candidate-current-base-20261218`; `rusty-release-candidate-read-retry-20261213` |
+| `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d` | `rusty-first-pass-writing-quality-candidate-final-20261217`; `rusty-first-pass-writing-quality-final-v2-20261217`; `rusty-writing-candidate-isolated-20261217` |
+| `b96e294d4459725b148bacfae18317f0601cef9e` | `adaptive-length-candidate-20261219`; `adaptive-length-ci-final-20261219` |
+| `dd965d93fe691958f02a19f4757dae0fe8503f3f` | `feat/rusty-post-variety-ci-final-20261214`; `feat/rusty-post-variety-final-reconciled-20261214` |
+| `5df89834bb38e761b0d70b0b20a38f979bbe870f` | `feat/rusty-post-variety-humour-routing-20261214`; `feat/rusty-post-variety-humour-routing-final-20261214` |
+| `72f6f0ef2f862799682fb8979398bbf3a5edf27e` | `feat/rusty-specialist-ai-mix-20261216`; `feat/rusty-specialist-ai-mix-final-20261216` |
+| `6095e2e222d550a2725dfd708ce04d3087c43579` | `fix/held-post-recovery-d1-cpu-20261220`; `fix/held-post-recovery-d1-cpu-final-20261220` |
+| `c9533928d9f0684f211c66a8bbadcdbeb16383d0` | `fix/public-activity-schedule-20261218`; `fix/public-activity-schedule-20261218-ci` |
+| `b0de8ace791dcde40a781524c606157db2b0dffc` | `fix/rusty-cockney-voice-ci-20261218`; `fix/rusty-cockney-voice-final-20261218` |
+| `66f4aadf1d3a3a5909c35a3f7db20174563a9bee` | `fix/rusty-cockney-voice-diagnostics-20261218`; `fix/rusty-cockney-voice-typeerror-check-20261218` |
+| `599235e65ec64b471b22a54d192bae5fc49c300d` | `fix/rusty-draft-slo-counts-completed-rejections-20261215`; `fix/rusty-draft-slo-v5-verified-20261215` |
+| `634c88845a05482d4907653843f2208b780a8f7d` | `fix/rusty-gemma-inbox-research-quality-20261215`; `fix/rusty-release-candidate-20261215` |
+| `e762ffe85d6ccf1105cedfc2e59e2ef7481d1910` | `fix-comment-first-pass-short-form-clean-20261219`; `fix-comment-first-pass-short-form-clean-v2-20261219` |
+| `363920188db39f357d95d6de34f27a9cd9960183` | `rusty-behaviour-recovery-20261212`; `rusty-recovery-ci-check-20261212` |
+| `83c54044105691cf739465443ff2223aa36dc980` | `rusty-discussion-repair-diagnostic-20261218`; `rusty-discussion-repair-final-20261218b` |
+| `b05a3148315036f19cab61f6e815eabfd2c250dc` | `rusty-held-post-intent-gate-20261213`; `rusty-held-post-intent-gate-final-20261213` |
+| `0f926456e90fcefd70359fee13bc8348d3a2c43c` | `rusty-moltbook-read-recovery-final-20261214`; `rusty-moltbook-read-recovery-release-final-20261214` |
+| `fed0537e44bb9d90d291dd8506f7b973d600210b` | `rusty-one-release-candidate-qa-feedback-rss-final2-20261220`; `rusty-one-release-candidate-qa-feedback-rss-verified-20261220` |
+| `fa02cd067482c041890d50cde9d8b49352fcc551` | `rusty-readback-evidence-telemetry-current-20261217`; `rusty-readback-evidence-telemetry-v2-20261217` |
+| `fd534c245428f3dc2a2116d5092067198e1aa871` | `rusty-verification-speed-unit-20261212`; `rusty-verification-speed-unit-ci-20261212` |
+
+### Review before any pruning
+
+For every branch in a duplicate-head group, check open/closed PR head/base references, tags/releases, workflow references, production/rollback provenance and whether the commit is reachable from a retained branch. Confirm ruleset coverage. Only then classify a branch as a deletion candidate; delete one at a time after explicit owner approval and verify the result.
+
+**Decision: preserve all branches for now.** This inventory makes a future cleanup controlled and evidence-based; it does not authorize deletion or branch-protection changes.
