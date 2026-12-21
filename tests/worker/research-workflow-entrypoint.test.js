@@ -41,6 +41,10 @@ test('offline Workflow bundle config declares no remote resources or automatic t
   const config = await readFile(new URL('../../wrangler.research-workflow-offline.jsonc', import.meta.url), 'utf8');
   assert.match(config, /rusty-research-workflow-offline/u);
   assert.match(config, /src\/worker\/research-workflow-worker\.js/u);
+  assert.match(config, /"exports"\s*:/u);
+  assert.match(config, /"type"\s*:\s*"workflow"/u);
+  assert.match(config, /"steps"\s*:\s*46/u,
+    'the offline export reserves one platform initialization step plus 45 envelope work units');
   assert.doesNotMatch(config, /"(?:workflows|triggers|d1_databases|kv_namespaces|ai|routes|services)"\s*:/u);
   assert.doesNotMatch(config, /MOLTBOOK_API_KEY|CLOUDFLARE_API_TOKEN|database_id|workers\.dev/u);
 });
