@@ -1840,34 +1840,31 @@ export function createMoltbookNotificationSynchronizer({
 
         const commentsById = new Map(flattenedComments.map(comment => [commentId(comment), comment]).filter(([id]) => id));
         for (const { comment, id, author, content, receivedAt } of commentsToProcess) {
-          const notificationId = deterministicId('moltbook-notification', id);
           const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
           const parentComment = typeof parentCommentId === 'string' ? commentsById.get(parentCommentId) : null;
           const parentAuthor = parentComment ? authorName(parentComment) : null;
           const eventType = notificationTypesByCommentId.get(id) ?? null;
-          const category = eventType === 'mention' ? 'mention'
-            : !parentCommentId ? 'reply-to-rusty-post'
-              : parentAuthor === agentName ? 'reply-to-rusty-comment'
-                : 'reply-in-rusty-post-thread';
-          let notification = existingNotificationsById
-            ? existingNotificationsById.get(notificationId) ?? null
-            : typeof repository.getNotification === 'function'
-              ? await repository.getNotification(notificationId) : null;
-          if (!notification) {
-            notification = await repository.saveNotification({
-              id: notificationId,
-              receivedAt,
-              source: 'moltbook-post-comment',
-              postId: currentPostId,
-              commentId: id,
-              parentCommentId,
-              authorName: author,
-              authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
-              content: content.trim(),
-              category,
-              eventType
-            });
-          }
+          const persistedComment = await persistNotificationCommentWorkUnit({
+            repository,
+            postId: currentPostId,
+            comment,
+            commentId: id,
+            author,
+            content,
+            receivedAt,
+            parentAuthor,
+            agentName,
+            eventType,
+            ...(existingNotificationsById ? {
+              existingNotification: existingNotificationsById.get(
+                deterministicId('moltbook-notification', id)
+              ) ?? null
+            } : {})
+          });
+          const {
+            notificationId, notification, category
+          } = persistedComment;
+          const persistedParentCommentId = persistedComment.parentCommentId;
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
           summary.notificationDetails.push({
