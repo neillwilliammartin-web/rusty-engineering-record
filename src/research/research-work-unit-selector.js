@@ -35,6 +35,7 @@ function compareCandidates(a, b) {
 export function selectNextResearchWorkUnit({
   now,
   heartbeatId,
+  workProfile = 'b',
   conversations = [],
   candidates = [],
   discoveryDue = false,
@@ -46,12 +47,15 @@ export function selectNextResearchWorkUnit({
       heartbeatId.length > 160 || /[^A-Za-z0-9:_-]/u.test(heartbeatId)) {
     throw new TypeError('heartbeatId must be a stable safe identifier');
   }
+  if (!['a', 'b', 'all'].includes(workProfile)) {
+    throw new TypeError('workProfile must be a, b or all');
+  }
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
       !Array.isArray(completedWorkUnitKeys)) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
-  const conversation = conversations
+  const conversation = workProfile === 'a' ? null : conversations
     .filter(item => recordId(item, 'conversation') &&
       !['closed', 'muted'].includes(item.status) &&
       !conversationFollowUpLimitReached(item) &&
