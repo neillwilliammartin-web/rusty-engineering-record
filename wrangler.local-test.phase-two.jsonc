@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rusty-local-worker-restart-test",
-  "main": "src/worker/isolated-test-entry.js",
+  "main": "src/worker/local-workflow-test-entry.js",
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,

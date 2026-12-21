@@ -2,7 +2,6 @@
 // The AI-backed challenge replay endpoint is not part of the test or release gate.
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createOperationModeState } from '../application/operation-mode.js';
-import { WorkflowEntrypoint } from 'cloudflare:workers';
 
 async function resetIsolatedRuntimeState(env) {
   if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
@@ -239,7 +238,7 @@ export default {
       }
     }
     if (request.method !== 'GET' &&
-        !['/d1-replay', '/lease-concurrency-check', '/workflow-start', '/workflow-continue', '/workflow-status'].includes(url.pathname)) {
+        !['/d1-replay', '/lease-concurrency-check', '/workflow-start'].includes(url.pathname)) {
       return new Response('Method not allowed', { status: 405 });
     }
     if (url.pathname === '/health') {
@@ -273,27 +272,6 @@ export default {
       try {
         const instance = await env.WORKFLOW_TEST.create({ id: instanceId, params: { markerId } });
         return Response.json({ ok: true, instanceId: instance.id });
-      } catch (error) {
-        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
-      }
-    }
-    if (url.pathname === '/workflow-continue') {
-      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-      if (!env.WORKFLOW_TEST || typeof env.WORKFLOW_TEST.get !== 'function') {
-        return Response.json({ ok: false, error: 'Local Workflow binding missing' }, { status: 500 });
-      }
-      let body;
-      try { body = await request.json(); } catch {
-        return Response.json({ ok: false, error: 'Invalid Workflow continuation payload' }, { status: 400 });
-      }
-      const instanceId = body?.instanceId;
-      if (typeof instanceId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId)) {
-        return Response.json({ ok: false, error: 'Invalid local Workflow instance ID' }, { status: 400 });
-      }
-      try {
-        const instance = await env.WORKFLOW_TEST.get(instanceId);
-        await instance.sendEvent({ type: 'continue-after-restart', payload: { continue: true } });
-        return Response.json({ ok: true, instanceId, status: await instance.status() });
       } catch (error) {
         return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
       }
@@ -510,50 +488,3 @@ export default {
   }
 };
 
-
-/**
- * Test-only Workflow proving that a completed step and an event wait survive
- * a Wrangler local Worker process restart. The only side effects are local
- * D1 marker rows; this class cannot access Moltbook, Workers AI or production.
- */
-export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
-  async run(event, step) {
-    const markerId = event?.payload?.markerId;
-    if (typeof markerId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId)) {
-      throw new TypeError('Invalid local Workflow persistence marker.');
-    }
-    const phaseOne = await step.do(
-      'persist-phase-one-marker',
-      { retries: { limit: 0, delay: 0, backoff: 'constant' } },
-      async () => {
-        const now = new Date().toISOString();
-        const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
-          (record_type,record_id,created_at,updated_at,payload_json)
-          VALUES ('isolated_workflow_test',?,?,?,?)
-          ON CONFLICT(record_type,record_id) DO NOTHING`)
-          .bind(markerId + ':phase-one', now, now, JSON.stringify({ markerId, phase: 'one' })).run();
-        return { markerId, phase: 'one', changes: result.meta?.changes ?? result.changes ?? 0 };
-      }
-    );
-    const continuation = await step.waitForEvent(
-      'wait-for-second-local-process',
-      { type: 'continue-after-restart', timeout: '5 minutes' }
-    );
-    return await step.do(
-      'persist-phase-two-marker',
-      { retries: { limit: 0, delay: 0, backoff: 'constant' } },
-      async () => {
-        if (phaseOne?.markerId !== markerId || continuation?.payload?.continue !== true) {
-          throw new Error('Workflow restart continuation did not match the saved phase-one result.');
-        }
-        const now = new Date().toISOString();
-        const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
-          (record_type,record_id,created_at,updated_at,payload_json)
-          VALUES ('isolated_workflow_test',?,?,?,?)
-          ON CONFLICT(record_type,record_id) DO NOTHING`)
-          .bind(markerId + ':phase-two', now, now, JSON.stringify({ markerId, phase: 'two' })).run();
-        return { markerId, phase: 'two', changes: result.meta?.changes ?? result.changes ?? 0 };
-      }
-    );
-  }
-}

@@ -165,7 +165,7 @@ test('local Wrangler Worker persists isolated D1 proof across a full process res
 });
 
 
-// Separate from the D1 marker proof above: this exercises Workflow instance state and event-wait recovery.
+// Separate from the D1 marker proof above: this exercises Workflow instance state and durable sleep recovery.
 test('local Wrangler Workflow state survives a two-process restart and resumes from its saved step', { timeout: 150_000 }, async () => {
   const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-workflow-restart-'));
   const persistDir = resolve(temp, 'wrangler-state');
@@ -190,8 +190,8 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     return body;
   }
 
-  async function waitForStatus(child, predicate, label) {
-    const deadline = Date.now() + 30_000;
+  async function waitForStatus(child, predicate, label, timeoutMs = 30_000) {
+    const deadline = Date.now() + timeoutMs;
     let last = null;
     while (Date.now() < deadline) {
       last = await readWorkflowStatus(child);
@@ -238,24 +238,12 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     const secondHealth = await (await fetch('http://127.0.0.1:' + port + '/health')).json();
     assert.notEqual(secondHealth.isolateInstanceId, firstHealth.isolateInstanceId);
 
-    const continueResponse = await fetch('http://127.0.0.1:' + port + '/workflow-continue', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-rusty-isolated-test-token': token
-      },
-      body: JSON.stringify({ instanceId }),
-      signal: AbortSignal.timeout(10_000)
-    });
-    const continueProof = await continueResponse.json();
-    assert.equal(continueResponse.status, 200, JSON.stringify(continueProof));
-    assert.equal(continueProof.ok, true, JSON.stringify(continueProof));
-
     const completed = await waitForStatus(
       phaseTwo,
       status => status.workflowStatus === 'complete' &&
         status.phaseOneMarkerCount === 1 && status.phaseTwoMarkerCount === 1,
-      'completion after the second process starts'
+      'completion after the second process starts',
+      60_000
     );
     assert.equal(completed.ok, true, JSON.stringify(completed));
     assert.equal(completed.phaseOneMarkerCount, 1);
