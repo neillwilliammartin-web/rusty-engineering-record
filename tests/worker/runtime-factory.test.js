@@ -2234,3 +2234,84 @@ test('optional conversation reads cannot consume the protected three fresh-threa
     '/api/v1/posts/fresh-thread/comments'
   ]);
 });
+
+
+test('subrequest budget counters restore across Workflow step runtime recreation without resetting lane allowance', async () => {
+  const firstStepCalls = [];
+  const first = createResearchSubrequestBudgetPools(async url => {
+    firstStepCalls.push(url);
+    return { ok: true };
+  }, { workProfile: 'b' });
+  await first.discoveryFetch('https://example.com/discovery-1');
+  await first.discoveryFetch('https://example.com/discovery-2');
+  await first.optionalFetch('https://example.com/optional-1');
+
+  const snapshot = {
+    version: 1,
+    workProfile: 'b',
+    lanes: {
+      'research-optional': first.optionalFetch.getBudgetSnapshot(),
+      'research-discovery': first.discoveryFetch.getBudgetSnapshot(),
+      'research-thread-reads': {
+        name: 'research-thread-reads', limit: 3, used: 0, remaining: 3
+      },
+      'core-reads': { name: 'core-reads', limit: 5, used: 0, remaining: 5 },
+      notifications: { name: 'notifications', limit: 10, used: 0, remaining: 10 },
+      'public-actions': { name: 'public-actions', limit: 8, used: 0, remaining: 8 },
+      'authoritative-readback': { name: 'authoritative-readback', limit: 7, used: 0, remaining: 7 },
+      'readback-recovery': { name: 'readback-recovery', limit: 8, used: 0, remaining: 8 }
+    }
+  };
+  const secondStepCalls = [];
+  const second = createResearchSubrequestBudgetPools(async url => {
+    secondStepCalls.push(url);
+    return { ok: true };
+  }, { workProfile: 'b', budgetSnapshot: snapshot });
+
+  assert.equal(second.discoveryFetch.getBudgetSnapshot().used, 2);
+  assert.equal(second.discoveryFetch.getBudgetSnapshot().remaining, 5);
+  assert.equal(second.optionalFetch.getBudgetSnapshot().used, 1);
+  for (let index = 0; index < 5; index += 1) {
+    await second.discoveryFetch('https://example.com/discovery-resume-' + index);
+  }
+  await assert.rejects(second.discoveryFetch('https://example.com/discovery-over-budget'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetUsed, 7);
+    return true;
+  });
+  await assert.rejects(second.optionalFetch('https://example.com/optional-over-budget'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.budgetUsed, 1);
+    return true;
+  });
+  assert.equal(firstStepCalls.length, 3);
+  assert.equal(secondStepCalls.length, 5);
+});
+
+test('subrequest budget restoration rejects mismatched profiles, limits and malformed counters instead of granting fresh allowance', async () => {
+  const fetchImpl = async () => ({ ok: true });
+  const valid = {
+    version: 1,
+    workProfile: 'b',
+    lanes: {
+      'research-optional': { name: 'research-optional', limit: 1, used: 0 },
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 2 },
+      'research-thread-reads': { name: 'research-thread-reads', limit: 3, used: 0 }
+    }
+  };
+  assert.throws(() => createResearchSubrequestBudgetPools(fetchImpl, {
+    workProfile: 'a', budgetSnapshot: valid
+  }), /different work profile/u);
+  assert.throws(() => createResearchSubrequestBudgetPools(fetchImpl, {
+    workProfile: 'b',
+    budgetSnapshot: { ...valid, lanes: { ...valid.lanes, 'research-discovery': { name: 'research-discovery', limit: 4, used: 2 } } }
+  }), /missing or incompatible/u);
+  assert.throws(() => createResearchSubrequestBudgetPools(fetchImpl, {
+    workProfile: 'b',
+    budgetSnapshot: { ...valid, lanes: { ...valid.lanes, 'research-discovery': { name: 'research-discovery', limit: 7, used: 8 } } }
+  }), /missing or incompatible/u);
+  assert.throws(() => createSubrequestBudgetFetch(fetchImpl, {
+    limit: 3, name: 'invalid-seed', initialUsed: 4
+  }), /within the lane limit/u);
+});
