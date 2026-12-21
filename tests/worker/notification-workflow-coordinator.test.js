@@ -893,6 +893,7 @@ test('post queue selection is one zero-retry durable step and keeps post invento
     eventType: 'comment_reply',
     pageCursor: null,
     processedCommentIds: [],
+    isPrioritizedRetry: false,
     pendingNotifications: [{
       commentId: 'comment-1',
       authorName: 'Ada',
