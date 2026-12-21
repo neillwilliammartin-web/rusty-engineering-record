@@ -1361,3 +1361,167 @@ function actionableWritingLessonReasons(reasons, contentType) {
     })
   });
 }
+
+ 
+// Pure, versioned continuation state for the local Workflow coordinator.
+// This is deliberately not wired to production orchestration or bindings.
+const WORKFLOW_ENVELOPE_VERSION = 1;
+const WORKFLOW_MAX_STEPS = 45;
+const WORKFLOW_MAX_SUBREQUESTS = 50;
+const WORKFLOW_RESERVED_HEADROOM = 1;
+const WORKFLOW_MAX_BUDGETED_SUBREQUESTS = WORKFLOW_MAX_SUBREQUESTS - WORKFLOW_RESERVED_HEADROOM;
+const WORKFLOW_PHASES = new Set(['research', 'notifications', 'public-actions', 'readback', 'complete']);
+const WORKFLOW_UNIT_KINDS = new Set([
+  'conversation', 'discussion-candidate', 'notification-comment',
+  'notification-reply', 'post', 'public-action-readback'
+]);
+const WORKFLOW_BUDGET_LANES = Object.freeze([
+  'core-reads', 'notifications', 'research-optional', 'research-discovery',
+  'research-thread-reads', 'public-actions', 'authoritative-readback', 'readback-recovery'
+]);
+
+function workflowRequireString(value, name) {
+  if (typeof value !== 'string' || !value.trim()) throw new TypeError(name + ' is required');
+  return value.trim();
+}
+
+function workflowClone(value, name) {
+  if (value === null || value === undefined) return null;
+  let serialized;
+  try { serialized = JSON.stringify(value); } catch {
+    throw new TypeError(name + ' must be JSON-serializable');
+  }
+  if (serialized === undefined) throw new TypeError(name + ' must be JSON-serializable');
+  return JSON.parse(serialized);
+}
+
+function workflowDeepFreeze(value) {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  for (const child of Object.values(value)) workflowDeepFreeze(child);
+  return Object.freeze(value);
+}
+
+function validateWorkflowBudgetSnapshot(snapshot, heartbeatId, workProfile) {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
+      snapshot.version !== SUBREQUEST_BUDGET_SNAPSHOT_VERSION ||
+      snapshot.scopeId !== heartbeatId || snapshot.workProfile !== workProfile ||
+      !snapshot.lanes || typeof snapshot.lanes !== 'object' || Array.isArray(snapshot.lanes)) {
+    throw new TypeError('workflow budget snapshot must match the heartbeat ID and work profile');
+  }
+  const names = Object.keys(snapshot.lanes).sort();
+  const expected = [...WORKFLOW_BUDGET_LANES].sort();
+  if (names.length !== expected.length || names.some((name, index) => name !== expected[index])) {
+    throw new TypeError('workflow budget snapshot must contain all eight protected request lanes');
+  }
+  let totalLimit = 0;
+  let totalUsed = 0;
+  for (const name of WORKFLOW_BUDGET_LANES) {
+    const lane = snapshot.lanes[name];
+    if (!lane || typeof lane !== 'object' || Array.isArray(lane) ||
+        lane.name !== name || !Number.isInteger(lane.limit) || lane.limit < 0 ||
+        !Number.isInteger(lane.used) || lane.used < 0 || lane.used > lane.limit) {
+      throw new TypeError('workflow budget snapshot contains an invalid lane: ' + name);
+    }
+    totalLimit += lane.limit;
+    totalUsed += lane.used;
+  }
+  if (totalLimit > WORKFLOW_MAX_BUDGETED_SUBREQUESTS ||
+      totalUsed > WORKFLOW_MAX_BUDGETED_SUBREQUESTS) {
+    throw new RangeError('workflow request budget exceeds the protected Cloudflare Free ceiling');
+  }
+  return { totalLimit, totalUsed };
+}
+
+function validateWorkflowEnvelopeShape(envelope) {
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
+      envelope.version !== WORKFLOW_ENVELOPE_VERSION) {
+    throw new TypeError('workflow envelope version is invalid');
+  }
+  const heartbeatId = workflowRequireString(envelope.heartbeatId, 'heartbeatId');
+  const workProfile = workflowRequireString(envelope.workProfile, 'workProfile');
+  if (!WORKFLOW_PHASES.has(envelope.phase)) throw new TypeError('workflow phase is invalid');
+  if (!Number.isInteger(envelope.stepCount) || envelope.stepCount < 0 ||
+      envelope.stepCount > WORKFLOW_MAX_STEPS || envelope.maxSteps !== WORKFLOW_MAX_STEPS) {
+    throw new RangeError('workflow step count must remain within the 45-step ceiling');
+  }
+  if (envelope.sideEffectRetries !== 0) {
+    throw new TypeError('workflow public side-effect retries must remain disabled');
+  }
+  if (envelope.phase !== 'complete') {
+    const unit = envelope.workUnit;
+    if (!unit || typeof unit !== 'object' || Array.isArray(unit) ||
+        !WORKFLOW_UNIT_KINDS.has(unit.kind)) {
+      throw new TypeError('unfinished workflow envelope requires a supported work unit');
+    }
+    workflowRequireString(unit.recordId, 'workUnit.recordId');
+  }
+  validateWorkflowBudgetSnapshot(envelope.subrequestBudgetSnapshot, heartbeatId, workProfile);
+  return envelope;
+}
+
+export function createWorkflowEnvelope({
+  heartbeatId, workProfile, phase, workUnit, cursor = null, stepCount = 0,
+  subrequestBudgetSnapshot
+}) {
+  const envelope = {
+    version: WORKFLOW_ENVELOPE_VERSION,
+    heartbeatId: workflowRequireString(heartbeatId, 'heartbeatId'),
+    workProfile: workflowRequireString(workProfile, 'workProfile'),
+    phase,
+    workUnit: workflowClone(workUnit, 'workUnit'),
+    cursor: workflowClone(cursor, 'cursor'),
+    stepCount,
+    maxSteps: WORKFLOW_MAX_STEPS,
+    sideEffectRetries: 0,
+    subrequestBudgetSnapshot: workflowClone(subrequestBudgetSnapshot, 'subrequestBudgetSnapshot')
+  };
+  validateWorkflowEnvelopeShape(envelope);
+  return workflowDeepFreeze(envelope);
+}
+
+export function validateWorkflowEnvelope(envelope) {
+  validateWorkflowEnvelopeShape(envelope);
+  return true;
+}
+
+export function advanceWorkflowEnvelope(current, {
+  phase = current?.phase, workUnit = current?.workUnit, cursor = current?.cursor,
+  subrequestBudgetSnapshot = current?.subrequestBudgetSnapshot
+} = {}) {
+  validateWorkflowEnvelopeShape(current);
+  if (current.stepCount >= WORKFLOW_MAX_STEPS) {
+    throw new RangeError('workflow 45-step ceiling reached; unfinished work must remain pending');
+  }
+  const nextSnapshot = workflowClone(subrequestBudgetSnapshot, 'subrequestBudgetSnapshot');
+  validateWorkflowBudgetSnapshot(nextSnapshot, current.heartbeatId, current.workProfile);
+  for (const name of WORKFLOW_BUDGET_LANES) {
+    const previous = current.subrequestBudgetSnapshot.lanes[name];
+    const next = nextSnapshot.lanes[name];
+    if (next.limit !== previous.limit || next.used < previous.used) {
+      throw new TypeError('workflow request budget cannot be reset or changed between steps: ' + name);
+    }
+  }
+  const next = {
+    version: WORKFLOW_ENVELOPE_VERSION,
+    heartbeatId: current.heartbeatId,
+    workProfile: current.workProfile,
+    phase,
+    workUnit: workflowClone(workUnit, 'workUnit'),
+    cursor: workflowClone(cursor, 'cursor'),
+    stepCount: current.stepCount + 1,
+    maxSteps: WORKFLOW_MAX_STEPS,
+    sideEffectRetries: 0,
+    subrequestBudgetSnapshot: nextSnapshot
+  };
+  validateWorkflowEnvelopeShape(next);
+  return workflowDeepFreeze(next);
+}
+
+export const WORKFLOW_ENVELOPE_LIMITS = Object.freeze({
+  version: WORKFLOW_ENVELOPE_VERSION,
+  maxSteps: WORKFLOW_MAX_STEPS,
+  maxSubrequests: WORKFLOW_MAX_SUBREQUESTS,
+  reservedHeadroom: WORKFLOW_RESERVED_HEADROOM,
+  maxBudgetedSubrequests: WORKFLOW_MAX_BUDGETED_SUBREQUESTS,
+  sideEffectRetries: 0
+});
