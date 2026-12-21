@@ -255,7 +255,8 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         ).runtime
       });
       if (firstLoop.status !== 'step-limit' || firstLoop.executedSteps !== 1 ||
-          firstLoop.envelope.workUnit?.kind !== 'discussion-candidate') {
+          firstLoop.envelope.workUnit?.kind !== 'discussion-source' ||
+          firstLoop.envelope.workUnit?.recordId !== markerId + ':posts:hot') {
         const proofRow = await this.env.DB.prepare(
           "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
         ).bind(markerId + ':discovery-proof').first();
@@ -273,17 +274,18 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       }
       const discoveryUsed = firstLoop.envelope.subrequestBudgetSnapshot
         .lanes['research-discovery'].used;
-      if (discoveryUsed !== 7) {
-        throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
+      if (discoveryUsed !== 1) {
+        throw new Error('The first Workflow source step did not consume exactly one protected discovery request.');
       }
       const discoveryProofRow = await this.env.DB.prepare(
         "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
       ).bind(markerId + ':discovery-proof').first();
       const discoveryProof = discoveryProofRow?.payload_json
         ? JSON.parse(discoveryProofRow.payload_json) : null;
-      if (!discoveryProof || discoveryProof.stubbedReadRequests < 7 ||
+      if (!discoveryProof || discoveryProof.sourceId !== 'posts:new' ||
+          discoveryProof.stubbedReadRequests < 1 || discoveryProof.discoveryUsed !== 1 ||
           discoveryProof.publicWritesEnabled !== false) {
-        throw new Error('Local discovery step did not persist its read-only seven-request proof.');
+        throw new Error('Local source step did not persist its read-only one-request proof.');
       }
 
       const markerAt = new Date().toISOString();
@@ -349,14 +351,14 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         envelope: phaseOne.continuationEnvelope,
         env: this.env,
         now: secondNow,
-        maxSteps: 1,
+        maxSteps: 8,
         runtimeFactory: (_env, options) => createLocalResearchRuntime(
           this.env, markerId, options.subrequestBudgetSnapshot, secondNow
         ).runtime
       });
-      if (secondLoop.status !== 'complete' || secondLoop.executedSteps !== 1 ||
+      if (secondLoop.status !== 'complete' || secondLoop.executedSteps !== 8 ||
           secondLoop.envelope.phase !== 'complete' || secondLoop.envelope.workUnit !== null) {
-        throw new Error('Local research Workflow did not complete its saved candidate after restart.');
+        throw new Error('Local research Workflow did not resume the remaining source units and candidate after restart.');
       }
 
       const continuationEnvelope = secondLoop.envelope;
