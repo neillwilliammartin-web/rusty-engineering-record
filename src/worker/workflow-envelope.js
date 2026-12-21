@@ -324,7 +324,7 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
   }
   const nextUnit = validateWorkUnit(workUnit);
   if (currentKey && !completedWorkUnit && workUnitKey(nextUnit) !== currentKey) {
-    throw new TypeError('cannot replace an unfinished Workflow work unit');
+    throw new TypeError('cannot replace an unfinished work unit');
   }
   if (currentKey && phase !== current.phase && !completedWorkUnit) {
     throw new TypeError('cannot change Workflow phase with unfinished work');
