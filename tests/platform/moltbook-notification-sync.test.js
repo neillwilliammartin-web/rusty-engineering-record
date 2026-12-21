@@ -4192,6 +4192,116 @@ test('synchronizer exposes the durable one-comment Workflow operation', async ()
   assert.equal(result.pageCursorAdvanced, false);
 });
 
+test('failed comment reads persist a retry marker and preserve the existing comment cursor', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('post-read-failed', {
+    cursor: 'comment-page-4',
+    limit: 50,
+    processedCommentIds: ['comment-already-done'],
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: true
+  });
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+      }
+    },
+    repository,
+    postId: 'post-read-failed',
+    limit: 50,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(result.status, 'retry-marked');
+  assert.equal(result.checkpoint.cursor, 'comment-page-4');
+  assert.equal(result.checkpoint.retry, true);
+  assert.equal(result.checkpoint.readFailed, true);
+
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository,
+    postId: 'post-read-failed',
+    expectedCursor: 'comment-page-4'
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.hasMorePages, false);
+  assert.equal(committed.cursor, 'comment-page-4');
+  const saved = await repository.getNotificationCommentPageState('post-read-failed');
+  assert.equal(saved.cursor, 'comment-page-4');
+  assert.equal(saved.retry, true);
+  assert.equal(saved.readFailed, true);
+});
+
+test('failed comment reads process only saved public notifications and retain a full-thread retry marker', async () => {
+  const repository = makeRepository();
+  const pendingNotifications = [{
+    commentId: 'saved-public-comment',
+    authorName: 'Ada',
+    content: 'A previously captured public comment',
+    receivedAt: '2026-12-21T22:40:00.000Z',
+    parentCommentId: null,
+    eventType: 'comment_reply'
+  }];
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+      }
+    },
+    repository,
+    postId: 'post-saved-fallback',
+    limit: 50,
+    pendingNotifications,
+    postNotifiedCommentIds: ['saved-public-comment'],
+    homeReportedCount: 1,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(result.status, 'processed');
+  assert.equal(result.processed.commentId, 'saved-public-comment');
+  assert.equal(result.checkpoint.readFailed, true);
+  assert.equal(result.checkpoint.retry, true);
+  assert.deepEqual(result.checkpoint.processedCommentIds, ['saved-public-comment']);
+
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository,
+    postId: 'post-saved-fallback',
+    expectedCursor: null
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.hasMorePages, false);
+  const saved = await repository.getNotificationCommentPageState('post-saved-fallback');
+  assert.equal(saved.retry, true);
+  assert.equal(saved.readFailed, true);
+});
+
+test('budget-deferred comment reads never use saved-notification fallback', async () => {
+  const repository = makeRepository();
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getPostComments() { throw new Error('must not send'); }
+    },
+    repository,
+    postId: 'post-budget-deferred',
+    limit: 50,
+    pendingNotifications: [{
+      commentId: 'saved-public-comment',
+      authorName: 'Ada',
+      content: 'Saved public comment',
+      receivedAt: '2026-12-21T22:40:00.000Z'
+    }],
+    postNotifiedCommentIds: ['saved-public-comment'],
+    homeReportedCount: 1,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.processed, null);
+  assert.equal(await repository.getNotificationCommentPageState('post-budget-deferred'), null);
+  assert.equal(repository.notifications.size, 0);
+});
+
 test('resumable comment unit fails closed on a malformed saved checkpoint', async () => {
   const repository = makeRepository();
   repository.getNotificationCommentPageState = async () => ({
