@@ -3,7 +3,7 @@ const LEGACY_RULES_START_YEAR = 1996;
 const ARITHMETIC_RULES_END_YEAR = 2035;
 let legacyFormatter = null;
 
-const localPartsPattern = /^(\\d{2})\\/(\\d{2})\\/(\\d{4}), (\\d{2}):(\\d{2}):(\\d{2})$/u;
+const localPartsPattern = /^(\d{2})\/(\d{2})\/(\d{4}), (\d{2}):(\d{2}):(\d{2})$/u;
 
 function getLegacyFormatter() {
   if (!legacyFormatter) {
@@ -75,7 +75,7 @@ function localParts(epoch) {
 }
 
 function parseDate(value) {
-  const match = typeof value === 'string' && /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
   const check = new Date(Date.UTC(year, month - 1, day));
