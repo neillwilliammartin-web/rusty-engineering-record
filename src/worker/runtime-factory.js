@@ -1133,10 +1133,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
     return drafted;
   };
   runtime.ports.research = researchOverride ?? {
-    runCycle: ({ now, workProfile = 'all', publicActionState = null }) => researchCycle({
+    runCycle: async ({ now, workProfile = 'all', publicActionState = null, workUnit = null }) => {
+      const result = await researchCycle({
       workProfile,
       now,
       publicActionState,
+      workUnit,
       settings: researchSettings,
       sources: researchSources,
       repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
@@ -1148,7 +1150,11 @@ function actionableWritingLessonReasons(reasons, contentType) {
         }, 'recommendation', 'research-recommendation')
       } : null,
       ownAgentName: agentName
-    })
+      });
+      // A resumable Workflow step must hand its consumed request allowances
+      // to the next runtime instance instead of receiving fresh lane budgets.
+      return workUnit ? { ...result, subrequestBudgetSnapshot: getSubrequestBudgetSnapshot() } : result;
+    }
   };
 
   const notificationWriter = draftNotificationReply ?? (aiWriting ? async (input) => {
