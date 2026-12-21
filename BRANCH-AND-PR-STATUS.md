@@ -480,3 +480,13 @@ GitHub branch-name searches plus direct PR metadata readbacks were completed for
 | `fix/rusty-draft-slo-v5-verified-20261215` | #407 | closed, unmerged |
 
 **Interpretation:** the PR associations are a useful provenance map, but several refs have more than one closed PR or PR heads that differ from the branch's current shared-head snapshot. A PR may have been superseded or branch contents may have moved after closure. Before any deletion, compare current branch SHA and full commit ancestry with both retained lines, check every associated PR and release/tag/workflow reference, and preserve unique rollback or diagnostic commits. No branches were deleted.
+
+
+### Reachability spot-check for the eight refs with no PR result — 21 December 2026, 00:57 UTC
+
+The eight no-result refs belong to two duplicate-head groups, so only two unique commit comparisons were needed:
+
+- Shared head `aec42a6051f34acd5301b09cd53d8746d163d618` (seven refs): GitHub compare says this commit is an ancestor of the production release branch, **0 commits ahead / 219 behind**. This is useful provenance evidence, but still check tags, workflow references and external rollback use before any deletion.
+- Shared head `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d` (`rusty-writing-candidate-isolated-20261217`): compare against the production release branch reports **29 commits ahead / 1,605 behind** and diverged. Against current `main`, it reports **2,471 ahead / 920 behind** and diverged. This branch contains a distinct line of history and must be retained pending detailed review, despite no PR being returned for its own branch name. A similarly named sibling has PR #600 merged and #599 closed unmerged, but that does not make this branch's unique history disposable.
+
+These comparisons reinforce the rule: duplicate head and PR-search results are not enough to delete a ref. No branch was deleted.
