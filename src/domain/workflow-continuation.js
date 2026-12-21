@@ -5,7 +5,8 @@ const WORKFLOW_PHASES = Object.freeze([
   'research', 'notifications', 'scheduled-post', 'public-action', 'readback', 'complete'
 ]);
 const WORK_UNIT_KINDS = new Set([
-  'conversation', 'discussion-candidate', 'notification', 'post', 'public-action', 'readback'
+  'conversation', 'discussion-discovery', 'discussion-candidate',
+  'notification', 'post', 'public-action', 'readback'
 ]);
 const SUBREQUEST_LANES = Object.freeze([
   'core-reads',
