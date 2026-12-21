@@ -975,7 +975,8 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   const verificationLog = JSON.parse(logs[0].payload);
   assert.equal(verificationLog.status, 'failed');
   assert.equal(verificationLog.statusCode, 400);
-  assert.equal(verificationLog.platformFeedback.hint, 'Check the operation.');
+  assert.equal(verificationLog.platformFeedbackStatusCode, 400);
+  assert.equal(Object.hasOwn(verificationLog, 'platformFeedback'), false);
   assert.equal(Object.hasOwn(verificationLog, 'challengeText'), false);
   assert.equal(Object.hasOwn(verificationLog, 'answerSubmitted'), false);
   assert.equal(saved.solverAttempts.length, 2);
@@ -985,7 +986,8 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(solverContexts[0].previousFailures[0].reason, 'moltbook-rejected-verification');
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'answerSubmitted'), false);
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'challengeText'), false);
-  assert.equal(solverContexts[0].previousFailures[0].platformFeedback.hint, 'The answer should use subtraction.');
+  assert.equal(solverContexts[0].previousFailures[0].platformRejectedOperationCue, true);
+  assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'platformFeedback'), false);
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'verifiedInterpretation'), false);
 });
 
