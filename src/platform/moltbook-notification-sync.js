@@ -1249,6 +1249,55 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
       }
+      // The forward cursor belongs only to the live notifications API page.
+      // Saved notification replies, /home activity and comment-page retries
+      // use the bounded independent retry lane and cannot pin that cursor.
+      const cursorIndex = currentPagePostIds.indexOf(lastPostId);
+      const afterCursor = cursorIndex >= 0 ? currentPagePostIds.slice(cursorIndex + 1) : currentPagePostIds;
+      const pendingBeforeCursor = cursorIndex >= 0
+        ? currentPagePostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
+        : [];
+      // D1 returns retry markers oldest-first. Interleave a bounded retry
+      // after every two normal posts so failed reads cannot sit behind a
+      // continuously replenished inbox, while fresh posts keep progressing.
+      const retryPriorityPostIds = [...new Set(retryPostIds
+        .filter(id => orderedPostIds.includes(id)))]
+        .slice(0, maxPosts > 2 ? Math.floor(maxPosts / 3) : 1);
+      const retryPrioritySet = new Set(retryPriorityPostIds);
+      const durableRetryPostIdSet = new Set([
+        ...persistedRetryStates.map(item => typeof item?.postId === 'string' ? item.postId.trim() : ''),
+        ...pendingNotificationScanRecords.map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+      ].filter(Boolean));
+      const normalScanOrder = [
+        ...afterCursor.filter(id => !retryPrioritySet.has(id)),
+        ...pendingBeforeCursor.filter(id => !retryPrioritySet.has(id))
+      ];
+      const scanOrder = [];
+      let retryIndex = 0;
+      let normalPostsSinceRetry = 0;
+      const firstHomePriorityRetry = retryPriorityPostIds.find(id => homePriority.has(id)) ?? null;
+      if (firstHomePriorityRetry) {
+        scanOrder.push(firstHomePriorityRetry);
+        retryIndex = retryPriorityPostIds.indexOf(firstHomePriorityRetry) + 1;
+      }
+      if (maxPosts <= 1 && retryIndex === 0 && retryPriorityPostIds.length > 0) {
+        scanOrder.push(retryPriorityPostIds[retryIndex++]);
+      }
+      const normalPostsBeforeRetry = maxPosts > 2 ? 2 : 1;
+      for (const id of normalScanOrder) {
+        scanOrder.push(id);
+        normalPostsSinceRetry += 1;
+        if (normalPostsSinceRetry >= normalPostsBeforeRetry &&
+            retryIndex < retryPriorityPostIds.length) {
+          scanOrder.push(retryPriorityPostIds[retryIndex++]);
+          normalPostsSinceRetry = 0;
+        }
+      }
+      while (retryIndex < retryPriorityPostIds.length) {
+        scanOrder.push(retryPriorityPostIds[retryIndex++]);
+      }
+      summary.retryPostsPrioritized = retryIndex;
+      const pageScanOrder = scanOrder.filter(id => currentPagePostIdSet.has(id));
       const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
       const pagePostsSelected = postsToCheck.filter(row => currentPagePostIdSet.has(postId(row))).length;
       let lastCompletedPostId = lastPostId;

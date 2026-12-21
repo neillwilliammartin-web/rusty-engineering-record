@@ -379,7 +379,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       ));
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
       const discoveryCycle = Number.isFinite(searchTimeMs)
-        ? Math.max(0, Math.floor((searchTimeMs - DISCUSSION_DISCOVERY_EPOCH_MS) / (30 * 60_000))) : 0;
+        ? Math.max(0, Math.floor(searchTimeMs / (30 * 60_000))) : 0;
       const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
       const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
         ((Math.floor(supplementarySearchCycle / 2) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) +

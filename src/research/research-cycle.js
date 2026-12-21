@@ -678,11 +678,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
-      const researchBudget = typeof sources.getBudgetSnapshot === 'function'
-        ? sources.getBudgetSnapshot() : null;
-      // Profile B may check one joined thread from the optional research pool.
-      // Fresh discussion discovery has a separate seven-request client, so this
-      // optional work cannot spend or reduce its capacity.
+      const researchBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
+        ? sources.getDiscussionThreadBudgetSnapshot()
+        : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+      // Profile B may check one joined thread from the protected three-request
+      // thread-read pool. Seven-source discovery and optional RSS/follow work
+      // each have separate capacity, so neither can starve an existing reply.
       const requestsAvailableForConversations = researchBudget &&
         Number.isFinite(researchBudget.remaining)
         ? researchBudget.remaining
@@ -1850,8 +1851,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   }
 
   // Capture each request lane after the cycle. Profile B's protected
-  // seven protected source-discovery reads and three separate fresh-thread
-  // comment reads; optional conversation/RSS work must remain separate.
+  // Seven protected source-discovery reads and three protected thread reads
+  // shared by joined conversations and fresh candidates; optional RSS/follow
+  // research must remain outside both protected pools.
   const safeSubrequestBudget = snapshot => {
     if (!snapshot || typeof snapshot !== 'object') return null;
     const numeric = value => Number.isFinite(Number(value)) ? Number(value) : null;
