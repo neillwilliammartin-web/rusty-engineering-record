@@ -423,6 +423,12 @@ function summariseScheduledStep(step, index) {
   const warnings = Array.isArray(research?.warnings) ? research.warnings : [];
   const notification = result?.notificationSync && typeof result.notificationSync === 'object'
     ? result.notificationSync : null;
+  const publicActionJob = result?.job && typeof result.job === 'object' ? result.job : null;
+  const publicReadbackStatus = ['visible', 'visible-unverified', 'not-visible', 'unavailable'].includes(result?.publicReadback)
+    ? result.publicReadback : 'unknown';
+  const safePublicId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value) ? value : null;
+  const submittedAt = typeof result?.submittedAt === 'string' && Number.isFinite(Date.parse(result.submittedAt))
+    ? new Date(Date.parse(result.submittedAt)).toISOString() : null;
   const internalActionBudget = safeResourceBudgetDiagnostics(
     result?.resourceBudgetDiagnostics ?? step?.resourceBudgetDiagnostics
   );
@@ -474,7 +480,16 @@ function summariseScheduledStep(step, index) {
     reasonCode: safeStepReasonCode(step?.reason ?? result?.reason ?? step?.heartbeatReport?.reason),
     jobKind: result?.job?.kind ?? step?.job?.kind ?? result?.jobKind ?? step?.jobKind ?? null,
     publicWrites: count(result?.publicWrites ?? step?.publicWrites) ?? 0,
+    publicWritesAttempted: count(result?.publicWrites ?? step?.publicWrites) ?? 0,
     ordinaryCommentsSent: count(result?.ordinaryCommentsSent ?? step?.ordinaryCommentsSent) ?? 0,
+    ordinaryCommentsAttempted: count(result?.ordinaryCommentsAttempted ?? result?.ordinaryCommentsSent ?? step?.ordinaryCommentsSent) ?? 0,
+    publicActionKind: publicActionJob?.kind ?? result?.jobKind ?? null,
+    publicActionAttempted: count(result?.publicWrites) ?? 0,
+    publicActionVisible: ['visible', 'visible-unverified'].includes(result?.publicReadback),
+    publicReadbackStatus,
+    publicCommentId: safePublicId(result?.submittedCommentId ?? result?.publicReadbackEvidence?.remoteId),
+    threadPostId: safePublicId(publicActionJob?.payload?.threadId ?? publicActionJob?.payload?.postId ?? publicActionJob?.sourceId),
+    submittedAt,
     researchProfileStatus: result?.researchProfileStatus ?? step?.researchProfileStatus ?? null,
     research: research ? {
       discussionsFound: count(research.discussionsFound),
