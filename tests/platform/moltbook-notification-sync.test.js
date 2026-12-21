@@ -4430,7 +4430,7 @@ test('post comment cursor commit advances only after page work is complete', asy
   const result = await commitNotificationPostCommentPageWorkUnit({
     repository: {
       async getNotificationCommentPageState() { return state; },
-      async setNotificationCommentPageState(value) { writes.push(value); return true; }
+      async setNotificationCommentPageState(postId, value) { writes.push([postId, value]); return true; }
     },
     postId: 'post-1',
     expectedCursor: 'comment-page-1'
@@ -4439,7 +4439,7 @@ test('post comment cursor commit advances only after page work is complete', asy
   assert.equal(result.committed, true);
   assert.equal(result.cursor, 'comment-page-2');
   assert.equal(result.hasMorePages, true);
-  assert.deepEqual(writes, [{
+  assert.deepEqual(writes, [['post-1', {
     cursor: 'comment-page-2',
     limit: 20,
     processedCommentIds: ['comment-1', 'comment-2'],
@@ -4448,7 +4448,7 @@ test('post comment cursor commit advances only after page work is complete', asy
     hasMoreSelected: false,
     hasMorePages: false,
     retry: true
-  }]);
+  }]]);
 });
 
 test('post comment cursor commit refuses stale checkpoints without writing', async () => {
