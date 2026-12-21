@@ -113,6 +113,174 @@ export async function runNotificationHomeActivityStep({
   });
 }
 
+
+/**
+ * Select a bounded post inventory from the durable home/inbox/retry sources.
+ * The inventory is stored as this step's result, never copied into the compact
+ * Workflow envelope. Each later post/comment step can reload this deterministic
+ * result without repeating the repository selection or its expiry handling.
+ */
+export async function runNotificationPostQueueSelectionStep({
+  step,
+  envelope,
+  env,
+  now,
+  homeActivityRows = [],
+  limit = 9,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification post queue requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const checkedAt = validTimestamp(now);
+  if (current.phase !== 'notification-page' || current.workUnit !== null) {
+    throw new TypeError('notification post queue must follow inbox processing with no active work unit');
+  }
+  if (!Array.isArray(homeActivityRows) || homeActivityRows.length > 200) {
+    throw new TypeError('notification post queue home activity rows are invalid');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 9) {
+    throw new RangeError('notification post queue limit must be from 1 to 9');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      posts: Object.freeze([]),
+      hasMore: false,
+      remainingCount: 0,
+      nextScanCursor: null
+    });
+  }
+
+  const active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-post-queue',
+    workUnit: { kind: 'notification-post-queue', recordId: 'post-queue' }
+  });
+  const persisted = await step.do(
+    getHeartbeatWorkflowStepName(active),
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: current.workProfile,
+        budgetScopeId: current.scopeId,
+        subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+      });
+      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+          typeof runtime.ports?.notifications?.selectPostQueueWorkUnit !== 'function') {
+        throw new TypeError('notification Workflow runtime is missing post queue selection or budget snapshot support');
+      }
+      const result = await runtime.ports.notifications.selectPostQueueWorkUnit({
+        checkedAt,
+        homeActivityRows,
+        limit
+      });
+      if (!result || typeof result.status !== 'string') {
+        throw new TypeError('notification post queue selector returned an invalid result');
+      }
+      const posts = Array.isArray(result.posts) ? result.posts : null;
+      if (result.status === 'available' && (!posts || posts.length > limit)) {
+        throw new TypeError('notification post queue returned an invalid bounded inventory');
+      }
+      const safePosts = (posts ?? []).map(post => {
+        const validId = value => typeof value === 'string' && value.trim() &&
+          value.length <= 160 && !/[\\u0000-\\u001f]/u.test(value);
+        if (!post || !validId(post.postId)) {
+          throw new TypeError('notification post queue contains an invalid post ID');
+        }
+        const notified = post.postNotifiedCommentIds ?? [];
+        const processed = post.processedCommentIds ?? [];
+        if (!Array.isArray(notified) || notified.length > 200 || !notified.every(validId) ||
+            !Array.isArray(processed) || processed.length > 500 || !processed.every(validId)) {
+          throw new TypeError('notification post queue contains invalid comment checkpoint IDs');
+        }
+        const pageCursor = post.pageCursor ?? null;
+        if (pageCursor !== null && (typeof pageCursor !== 'string' ||
+            pageCursor.length > 512 || /[\\u0000-\\u001f]/u.test(pageCursor))) {
+          throw new TypeError('notification post queue contains an invalid comment cursor');
+        }
+        const homeLatestAt = post.homeLatestAt ?? null;
+        if (homeLatestAt !== null && !Number.isFinite(Date.parse(homeLatestAt))) {
+          throw new TypeError('notification post queue contains an invalid home timestamp');
+        }
+        const homeReportedCount = post.homeReportedCount ?? 0;
+        if (!Number.isInteger(homeReportedCount) || homeReportedCount < 0 || homeReportedCount > 200) {
+          throw new TypeError('notification post queue contains an invalid home count');
+        }
+        const eventType = post.eventType ?? null;
+        if (eventType !== null && (typeof eventType !== 'string' || eventType.length > 80)) {
+          throw new TypeError('notification post queue contains an invalid event type');
+        }
+        return Object.freeze({
+          postId: post.postId.trim(),
+          postNotifiedCommentIds: Object.freeze(notified.map(id => id.trim())),
+          homeReportedCount,
+          homeLatestAt,
+          eventType,
+          pageCursor,
+          processedCommentIds: Object.freeze(processed.map(id => id.trim()).slice(-500))
+        });
+      });
+      const nextScanCursor = result.nextScanCursor ?? null;
+      if (nextScanCursor !== null && !validPostQueueCursor(nextScanCursor)) {
+        throw new TypeError('notification post queue scan cursor is invalid');
+      }
+      const hasMore = result.hasMore === true;
+      const remainingCount = result.remainingCount ?? 0;
+      if (!Number.isInteger(remainingCount) || remainingCount < 0) {
+        throw new TypeError('notification post queue remaining count is invalid');
+      }
+      return {
+        status: result.status,
+        reason: result.reason ?? null,
+        posts: safePosts,
+        hasMore,
+        remainingCount,
+        nextScanCursor,
+        pendingNotificationRecordsLoaded: result.pendingNotificationRecordsLoaded ?? null,
+        pendingNotificationsSelected: result.pendingNotificationsSelected ?? null,
+        retryStatesLoaded: result.retryStatesLoaded ?? null,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+  );
+
+  if (!persisted || typeof persisted !== 'object' ||
+      !['available', 'deferred', 'unavailable', 'not-supported'].includes(persisted.status) ||
+      !Array.isArray(persisted.posts) || !persisted.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification post queue step returned an invalid checkpoint');
+  }
+  const nextEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: current.cursor,
+    completedWorkUnit: true,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.status,
+    reason: persisted.reason,
+    posts: Object.freeze(persisted.posts),
+    hasMore: persisted.hasMore === true,
+    remainingCount: persisted.remainingCount,
+    nextScanCursor: persisted.nextScanCursor,
+    pendingNotificationRecordsLoaded: persisted.pendingNotificationRecordsLoaded,
+    pendingNotificationsSelected: persisted.pendingNotificationsSelected,
+    retryStatesLoaded: persisted.retryStatesLoaded,
+    envelope: nextEnvelope
+  });
+}
+
+function validPostQueueCursor(value) {
+  return typeof value === 'string' && value.trim().length > 0 &&
+    value.length <= 160 && !/[\\u0000-\\u001f]/u.test(value);
+}
+
 export function notificationCommentWorkUnitId(postId, cursor, ordinal) {
   const identity = postId + '|' + (cursor ?? 'first-page') + '|' + ordinal;
   let hash = 2166136261;
