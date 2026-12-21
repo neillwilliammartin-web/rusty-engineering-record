@@ -16,15 +16,45 @@ test('notification post queue prioritises home activity and interleaves durable 
       { postId: 'post-old', commentId: 'comment-old', eventType: 'comment_reply', receivedAt: '2026-12-21T22:40:00.000Z' },
       { postId: 'post-new', commentId: 'comment-new', eventType: 'comment_reply', receivedAt: '2026-12-21T22:41:00.000Z' }
     ],
-    retryStates: [{ postId: 'post-retry', cursor: 'cursor-2', processedCommentIds: ['comment-done'], retry: true }]
+    retryStates: [{ postId: 'post-retry', cursor: 'cursor-2', processedCommentIds: ['comment-done'], retry: true }],
+    currentPagePostIds: ['post-old', 'post-new']
   });
   assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-new', 'post-retry']);
   assert.equal(result.posts[0].homeReportedCount, 2);
+  assert.equal(result.posts[0].isPrioritizedRetry, true);
+  assert.equal(result.posts[1].isPrioritizedRetry, false);
+  assert.equal(result.posts[2].isPrioritizedRetry, true);
   assert.deepEqual(result.posts[1].postNotifiedCommentIds, ['comment-new']);
   assert.equal(result.posts[2].pageCursor, 'cursor-2');
   assert.deepEqual(result.posts[2].processedCommentIds, ['comment-done']);
   assert.equal(result.hasMore, true);
-  assert.equal(result.nextScanCursor, 'post-retry');
+  assert.equal(result.nextScanCursor, 'post-new',
+    'the forward scan cursor must advance only to the last non-prioritised post');
+});
+
+test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
+  const repository = makeRepository();
+  repository.getNotificationScanCursor = async () => {
+    throw new Error('temporary scan cursor read failure');
+  };
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.selectPostQueueWorkUnit({
+    checkedAt: '2026-12-21T22:45:00.000Z',
+    homeActivityRows: [{ postId: 'home-post', newNotificationCount: 1, latestAt: '2026-12-21T22:42:00.000Z' }]
+  });
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.reason, 'notification-scan-cursor-read-failed');
+  assert.deepEqual(result.posts, []);
+  assert.equal(result.nextScanCursor, null);
 });
 
 test('synchronizer post selection derives a bounded queue from saved notifications and retry markers', async () => {
