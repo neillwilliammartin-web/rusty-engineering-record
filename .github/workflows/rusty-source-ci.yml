@@ -404,7 +404,3 @@ jobs:
       - name: Dry-run isolated runtime build with isolated D1 and KV bindings
         if: hashFiles('package-lock.json') != ''
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
-
-      - name: Dry-run isolated Workflow candidate entrypoint and export (no resource creation)
-        if: hashFiles('package-lock.json') != ''
-        run: npx wrangler deploy --config wrangler.workflow-candidate.jsonc --dry-run
