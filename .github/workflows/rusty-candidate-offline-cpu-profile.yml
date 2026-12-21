@@ -19,10 +19,18 @@ on:
       - 'tests/platform/moltbook-verification.test.js'
       - 'src/platform/moltbook-research-sources.js'
       - 'tests/platform/moltbook-research-sources.test.js'
-      - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/runtime-factory.test.js'
+      - 'tests/unit/heartbeat-engine.test.js'
       - 'src/application/heartbeat-reporting.js'
+      - 'src/worker/scheduled-handler.js'
+      - 'src/worker/posthog-telemetry.js'
+      - 'scripts/rusty-observability-social-pulse-watchdog.mjs'
       - 'tests/unit/heartbeat-reporting.test.js'
+      - 'tests/worker/posthog-telemetry.test.js'
+      - 'scripts/summarize-cpu-profiles.mjs'
+      - 'tests/summarize-cpu-profiles.test.mjs'
+      - 'tests/rusty-observability-social-pulse-watchdog.test.mjs'
+      - 'tests/rusty-cron-watchdog.test.mjs'
       - 'migrations/**'
       - '.github/workflows/rusty-candidate-offline-cpu-profile.yml'
 
@@ -60,8 +68,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
-          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js
-          node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
+          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
+          node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs tests/summarize-cpu-profiles.test.mjs
       - name: Profile writing, notification and Challenge Check units (offline only)
         if: github.event_name == 'pull_request'
         run: |
@@ -70,10 +78,13 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/writing --test --test-concurrency=1 tests/content/ai-writing-service.test.js tests/content/writing-quality-spec.test.js
           node --cpu-prof --cpu-prof-dir=profile/notifications --test --test-concurrency=1 tests/platform/moltbook-notification-sync.test.js
           node --cpu-prof --cpu-prof-dir=profile/verification --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
-      - name: Profile candidate-only discovery and fake-D1 regressions
+      - name: Profile full offline heartbeat path and fake-D1 regressions
         run: |
+          set -euo pipefail
           mkdir -p profile/discovery
-          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js
+          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js tests/unit/heartbeat-engine.test.js tests/worker/runtime-factory.test.js
+      - name: Write plain-English CPU profile summary
+        run: node scripts/summarize-cpu-profiles.mjs profile profile/CPU-PROFILE-SUMMARY.md
       - name: Upload local CPU profiles
         uses: actions/upload-artifact@v4
         with:

@@ -886,12 +886,19 @@ export function createScheduledHandler({
       finished: ['completed', 'completed-with-holds'].includes(last?.heartbeatReport?.status) ||
         ['completed', 'completed-with-holds'].includes(last?.heartbeatStatus ?? last?.status)
     };
+    const heartbeatId = typeof last?.logicalHeartbeatId === 'string'
+      ? last.logicalHeartbeatId
+      : null;
+    // Capture the exact log-emission time so a later manual diagnostic can
+    // target this one event without scanning a broad account-wide interval.
+    const observabilityEventTimestampMs = Date.now();
 
     if (typeof logger?.info === 'function') {
       logger.info({
         event: 'rusty-worker-step-batch-finished',
         cron: controller.cron,
         scheduledTime,
+        observabilityEventTimestampMs,
         stepCount: batch.stepCount,
         publicWrites: batch.publicWrites,
         maxStepsPerCron,
@@ -905,10 +912,10 @@ export function createScheduledHandler({
         errorName: last?.errorName ?? null,
         errorCode: last?.errorCode ?? null,
         errorDescription: last?.errorDescription ?? null,
-        heartbeatId: last?.logicalHeartbeatId ?? null
+        heartbeatId
       });
     }
 
-    return { ...last, stepBatch: batch, steps };
+    return { ...last, heartbeatId, observabilityEventTimestampMs, stepBatch: batch, steps };
   };
 }

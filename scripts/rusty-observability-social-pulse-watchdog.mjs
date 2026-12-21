@@ -12,16 +12,17 @@ export const OBSERVABILITY_DATASET = 'cloudflare-workers';
 export const RUSTY_OBSERVABILITY_SERVICE = 'rusty-moltbook-live';
 export const RUSTY_WORKER_SCRIPT_NAME = 'rusty-moltbook-live';
 export const RUSTY_HEARTBEAT_EVENT = 'rusty-worker-step-batch-finished';
-export const MAX_QUERY_EVENTS = 2_000;
-export const MAX_QUERY_PAGES = 3;
+export const MAX_QUERY_EVENTS = 1;
+export const MAX_QUERY_PAGES = 1;
 export const MAX_QUERY_ROWS_READ = 50_000;
 export const MAX_QUERY_BYTES_READ = 5_000_000;
 export const MAX_HISTORY_HEARTBEATS = 2_000;
 export const HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
-export const INGESTION_LAG_MS = 90 * 1_000;
-export const QUERY_OVERLAP_MS = 2 * 60 * 1_000;
-export const DEFAULT_INTERVAL_MS = 30 * 60 * 1_000;
-export const MAX_QUERY_WINDOW_MS = DEFAULT_INTERVAL_MS + QUERY_OVERLAP_MS;
+export const AGGREGATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1_000;
+// A gap beyond 45 minutes means at least one :15/:45 scheduled checkpoint was missed.
+export const MAX_CHECKPOINT_GAP_MS = 45 * 60 * 1_000;
+export const MAX_QUERY_WINDOW_MS = 1_000;
+export const QUERY_TIME_TOLERANCE_MS = 500;
 
 export const WATCHDOG_ERRORS = Object.freeze({
   CONFIGURATION: {
@@ -70,26 +71,31 @@ function safeError(error) {
   };
 }
 
-function queryBody(accountId, from, to, offset = null) {
+function queryBody({ from, to, heartbeatId, eventTimestampMs, scheduledTimeMs }) {
   return {
-    queryId: 'rusty-social-pulse-cross-heartbeat',
+    queryId: 'rusty-heartbeat-exact-field-filter',
     timeframe: { from, to },
     view: 'events',
     limit: MAX_QUERY_EVENTS,
     dry: true,
-    ...(offset ? { offset, offsetDirection: 'next' } : {}),
     parameters: {
       datasets: [OBSERVABILITY_DATASET],
       filterCombination: 'and',
       filters: [
         { key: '$metadata.service', operation: 'eq', type: 'string', value: RUSTY_OBSERVABILITY_SERVICE },
-        { key: 'event', operation: 'eq', type: 'string', value: RUSTY_HEARTBEAT_EVENT }
+        { key: '$workers.scriptName', operation: 'eq', type: 'string', value: RUSTY_WORKER_SCRIPT_NAME },
+        { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' },
+        { key: '$workers.event.cron', operation: 'eq', type: 'string', value: '15,45 * * * *' },
+        { key: '$workers.event.scheduledTime', operation: 'eq', type: 'number', value: Math.floor(scheduledTimeMs / 1_000) },
+        { key: 'event', operation: 'eq', type: 'string', value: RUSTY_HEARTBEAT_EVENT },
+        { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId },
+        { key: 'observabilityEventTimestampMs', operation: 'eq', type: 'number', value: eventTimestampMs }
       ]
     }
   };
 }
 
-async function queryPage({ fetchImpl, accountId, token, from, to, offset }) {
+async function queryPage({ fetchImpl, accountId, token, from, to, heartbeatId, eventTimestampMs, scheduledTimeMs }) {
   const url = OBSERVABILITY_ENDPOINT.replace('{account_id}', accountId);
   const response = await fetchImpl(url, {
     method: 'POST',
@@ -98,7 +104,7 @@ async function queryPage({ fetchImpl, accountId, token, from, to, offset }) {
       'content-type': 'application/json',
       accept: 'application/json'
     },
-    body: JSON.stringify(queryBody(accountId, from, to, offset))
+    body: JSON.stringify(queryBody({ from, to, heartbeatId, eventTimestampMs, scheduledTimeMs }))
   });
   if (!response?.ok) {
     const error = new Error('Cloudflare Observability query failed');
@@ -187,8 +193,11 @@ export function formatSocialPulseSummary(result) {
   lines.push('- Query truncated: ' + (aggregate.queryTruncated ? 'YES' : 'NO'));
   lines.push('- Event payloads truncated: ' + aggregate.truncatedHeartbeats);
   lines.push('- Normalization incomplete: ' + (aggregate.normalizationIncomplete ? 'YES' : 'NO'));
+  const formatInteger = value => String(Math.max(0, Math.trunc(Number(value) || 0)))
+    .replace(/\B(?=(\d{3})+(?!\d))/gu, ',');
+  lines.push('- Exact heartbeat: ' + (result.query.exactHeartbeatId ?? 'NOT AVAILABLE'));
   lines.push('- Query pages: ' + result.query.pages + '; rows returned: ' + result.query.rowsReturned);
-  lines.push('- Rows scanned: ' + result.query.rowsRead + '; bytes scanned: ' + result.query.bytesRead);
+  lines.push('- Rows scanned: ' + formatInteger(result.query.rowsRead) + '; bytes scanned: ' + formatInteger(result.query.bytesRead));
   lines.push('- Query budget exceeded: ' + (result.query.queryBudgetExceeded ? 'YES' : 'NO'));
   lines.push('- Cloudflare query elapsed: ' + result.query.elapsedSeconds + ' seconds');
   lines.push('- ' + aggregate.identityRule);
@@ -208,21 +217,33 @@ export async function runObservabilitySocialPulseWatchdog({
   const current = validDate(now);
   if (!current) throw new TypeError('now must be a valid date');
   const nowMs = current.getTime();
-  const toMs = nowMs - INGESTION_LAG_MS;
   const token = env.CLOUDFLARE_ANALYTICS_API_TOKEN;
   const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+  const heartbeatId = typeof env.RUSTY_OBSERVABILITY_HEARTBEAT_ID === 'string'
+    ? env.RUSTY_OBSERVABILITY_HEARTBEAT_ID.trim()
+    : '';
+  const eventTimestampMs = Number(env.RUSTY_OBSERVABILITY_EVENT_TIMESTAMP_MS);
+  const scheduledTimeMs = Number(env.RUSTY_OBSERVABILITY_SCHEDULED_TIME_MS);
+  const validIdentity = /^[A-Za-z0-9_-]{1,160}$/u.test(heartbeatId);
+  const validTimestamp = Number.isSafeInteger(eventTimestampMs) && eventTimestampMs > 0;
+  const validScheduledTime = Number.isSafeInteger(scheduledTimeMs) && scheduledTimeMs > 0;
 
-  if (!token || typeof token !== 'string' || !/^[a-f0-9]{32}$/iu.test(accountId ?? '')) {
-    const error = { ...WATCHDOG_ERRORS.CONFIGURATION, retryable: false };
+  if (!token || typeof token !== 'string' || !/^[a-f0-9]{32}$/iu.test(accountId ?? '') ||
+      !validIdentity || !validTimestamp || !validScheduledTime) {
+    const error = {
+      ...WATCHDOG_ERRORS.CONFIGURATION,
+      description: 'Cloudflare credentials and the exact heartbeat ID, log timestamp and scheduled time are required. No broad search was attempted.',
+      retryable: false
+    };
     return {
       ok: false, status: 'unavailable', errors: [error],
-      queryWindow: { from: null, to: iso(toMs) },
-      query: { pages: 0, rowsReturned: 0, rowsRead: 0, bytesRead: 0, elapsedSeconds: 0 },
+      queryWindow: { from: null, to: null },
+      query: { pages: 0, rowsReturned: 0, rowsRead: 0, bytesRead: 0, elapsedSeconds: 0, queryBudgetExceeded: false },
       aggregate: aggregateObservabilitySocialPulse([], {
-        from: iso(Math.max(0, toMs - DEFAULT_INTERVAL_MS)), to: iso(toMs),
+        from: iso(Math.max(0, nowMs - AGGREGATION_WINDOW_MS)), to: current.toISOString(),
         historyGap: true, normalizationIncomplete: true
       }),
-      nextState: previousState ?? { version: 1, lastQueriedTo: null, heartbeats: [] }
+      nextState: previousState ?? { version: 2, lastQueriedTo: null, heartbeats: [] }
     };
   }
   if (typeof fetchImpl !== 'function') {
@@ -233,93 +254,94 @@ export async function runObservabilitySocialPulseWatchdog({
     const error = { ...WATCHDOG_ERRORS.SCAN_BUDGET_LOCKOUT, retryable: false };
     return {
       ok: false, status: 'unavailable', errors: [error],
-      queryWindow: { from: null, to: iso(toMs) },
+      queryWindow: { from: null, to: null },
       query: { pages: 0, rowsReturned: 0, rowsRead: 0, bytesRead: 0, elapsedSeconds: 0, queryBudgetExceeded: true },
       nextState: previousState
     };
   }
 
-  const previousLastQueried = parseIso(previousState?.lastQueriedTo);
-  let historyGapSince = parseIso(previousState?.historyGapSince);
-  const missingCheckpoint = historyStatus !== 'restored' || previousLastQueried === null;
-  if (missingCheckpoint && historyGapSince === null) historyGapSince = nowMs;
-  const requestedFrom = historyStatus === 'restored' && previousLastQueried !== null
-    ? previousLastQueried - QUERY_OVERLAP_MS
-    : toMs - DEFAULT_INTERVAL_MS;
-  // Keep every API request within one heartbeat interval plus its small overlap.
-  // A missed checkpoint is reported as a gap; it never triggers a seven-day scan.
-  const maximumWindowFrom = toMs - MAX_QUERY_WINDOW_MS;
-  const fromMs = Math.max(requestedFrom, maximumWindowFrom);
-  let historyLimitReached = requestedFrom < maximumWindowFrom;
+  const fromMs = eventTimestampMs - QUERY_TIME_TOLERANCE_MS;
+  const toMs = eventTimestampMs + QUERY_TIME_TOLERANCE_MS;
+  if (toMs - fromMs !== MAX_QUERY_WINDOW_MS) {
+    throw new Error('Exact heartbeat query window must remain one second.');
+  }
   const from = iso(fromMs), to = iso(toMs);
-
   let rows = [];
   let pages = 0, rowsRead = 0, bytesRead = 0, elapsedSeconds = 0;
-  let matchedCount = 0, offset = null, queryTruncated = false, queryBudgetExceeded = false;
+  let matchedCount = 0, queryTruncated = false, queryBudgetExceeded = false;
   try {
-    while (pages < MAX_QUERY_PAGES) {
-      const payload = await queryPage({ fetchImpl, accountId, token, from: fromMs, to: toMs, offset });
-      const result = payload.result;
-      const pageRows = result.events.events;
-      rows.push(...pageRows);
-      matchedCount = Math.max(matchedCount, Number(result.events.count) || 0);
-      rowsRead += Number(result.statistics?.rows_read) || 0;
-      bytesRead += Number(result.statistics?.bytes_read) || 0;
-      elapsedSeconds += Number(result.statistics?.elapsed) || 0;
-      pages += 1;
-
-      if (rowsRead > MAX_QUERY_ROWS_READ || bytesRead > MAX_QUERY_BYTES_READ) {
-        queryBudgetExceeded = true;
-        queryTruncated = true;
-        break;
-      }
-      if (rows.length >= matchedCount || pageRows.length < MAX_QUERY_EVENTS) break;
-      const lastId = pageRows.at(-1)?.$metadata?.id;
-      if (!lastId || pages >= MAX_QUERY_PAGES) {
-        queryTruncated = true;
-        break;
-      }
-      offset = lastId;
-    }
-    if (rows.length < matchedCount) queryTruncated = true;
+    const payload = await queryPage({
+      fetchImpl, accountId, token, from: fromMs, to: toMs,
+      heartbeatId, eventTimestampMs, scheduledTimeMs
+    });
+    const result = payload.result;
+    rows = result.events.events.slice(0, MAX_QUERY_EVENTS);
+    matchedCount = Math.max(0, Number(result.events.count) || 0);
+    rowsRead = Number(result.statistics?.rows_read) || 0;
+    bytesRead = Number(result.statistics?.bytes_read) || 0;
+    elapsedSeconds = Number(result.statistics?.elapsed) || 0;
+    pages = 1;
+    queryBudgetExceeded = rowsRead > MAX_QUERY_ROWS_READ || bytesRead > MAX_QUERY_BYTES_READ;
+    queryTruncated = matchedCount > rows.length || result.events.events.length > MAX_QUERY_EVENTS;
   } catch (error) {
     const classified = safeError(error);
     return {
       ok: false, status: 'unavailable', errors: [classified],
       queryWindow: { from, to },
       query: { pages, rowsReturned: rows.length, rowsRead, bytesRead, elapsedSeconds, queryBudgetExceeded },
-      nextState: previousState ?? { version: 1, lastQueriedTo: null, heartbeats: [] }
+      nextState: previousState ?? { version: 2, lastQueriedTo: null, heartbeats: [] }
     };
   }
 
-  const normalized = normalizeObservabilitySocialPulseRows(rows);
+  const exactRow = rows.length === 1 ? rows[0] : null;
+  const exactSource = exactRow?.source && typeof exactRow.source === 'object' ? exactRow.source : null;
+  const rowTimestamp = Number(exactRow?.timestamp);
+  const exactMatch = Boolean(exactSource &&
+    exactSource.event === RUSTY_HEARTBEAT_EVENT &&
+    exactSource.heartbeatId === heartbeatId &&
+    Number(exactSource.observabilityEventTimestampMs) === eventTimestampMs &&
+    Number(exactSource.scheduledTime) === scheduledTimeMs &&
+    Math.abs(rowTimestamp - eventTimestampMs) <= QUERY_TIME_TOLERANCE_MS);
+  if (!exactMatch) queryTruncated = true;
+
+  const normalized = normalizeObservabilitySocialPulseRows(exactMatch ? rows : []);
   const priorHeartbeats = Array.isArray(previousState?.heartbeats) ? previousState.heartbeats : [];
   const merged = mergeHeartbeats(priorHeartbeats, normalized.heartbeats, nowMs);
-  const normalizationIncomplete = normalized.stats.normalizationIncomplete ||
-    normalized.stats.normalisedHeartbeats === 0;
-  if (historyLimitReached || merged.trimmed || queryTruncated || normalizationIncomplete) {
+  const previousLastQueried = parseIso(previousState?.lastQueriedTo);
+  let historyGapSince = parseIso(previousState?.historyGapSince);
+  const missingCheckpoint = historyStatus !== 'restored' || previousLastQueried === null;
+  const checkpointGap = previousLastQueried !== null &&
+    eventTimestampMs - previousLastQueried > MAX_CHECKPOINT_GAP_MS;
+  if ((missingCheckpoint || checkpointGap) && historyGapSince === null) historyGapSince = nowMs;
+  if (merged.trimmed || queryTruncated || normalized.stats.normalizationIncomplete ||
+      normalized.stats.normalisedHeartbeats === 0 || queryBudgetExceeded) {
     historyGapSince = nowMs;
   }
-  if (historyGapSince !== null && nowMs - historyGapSince >= HISTORY_RETENTION_MS) {
-    historyGapSince = null;
-  }
+  if (historyGapSince !== null && nowMs - historyGapSince >= HISTORY_RETENTION_MS) historyGapSince = null;
   const historyGap = historyGapSince !== null;
-  const aggregate = aggregateObservabilitySocialPulse(merged.heartbeats, {
-    from: iso(Math.max(nowMs - HISTORY_RETENTION_MS, fromMs)),
+  const aggregationFromMs = Math.max(nowMs - AGGREGATION_WINDOW_MS, 0);
+  const aggregationHeartbeats = merged.heartbeats.filter(item => {
+    const observedMs = parseIso(item.observedAt);
+    return observedMs !== null && observedMs >= aggregationFromMs;
+  });
+  const aggregate = aggregateObservabilitySocialPulse(aggregationHeartbeats, {
+    from: iso(aggregationFromMs),
     to,
     queryTruncated,
-    historyLimitReached: historyLimitReached || merged.trimmed,
+    historyLimitReached: merged.trimmed,
     historyGap,
-    normalizationIncomplete
+    normalizationIncomplete: normalized.stats.normalizationIncomplete || !exactMatch
   });
-  const canAdvanceCheckpoint = !queryTruncated && !queryBudgetExceeded;
+  const canAdvanceCheckpoint = exactMatch && !queryTruncated && !queryBudgetExceeded;
   const query = {
     pages, matchedCount, rowsReturned: rows.length,
-    rowsRead, bytesRead, elapsedSeconds: Number(elapsedSeconds.toFixed(3)), queryBudgetExceeded
+    rowsRead, bytesRead, elapsedSeconds: Number(elapsedSeconds.toFixed(3)),
+    queryBudgetExceeded, exactHeartbeatId: heartbeatId,
+    queryWindowMs: toMs - fromMs
   };
   const result = {
     ok: true,
-    status: aggregate.coverageStatus === 'bounded-query-complete' ? 'checked' : 'partial',
+    status: canAdvanceCheckpoint && aggregate.coverageStatus === 'bounded-query-complete' ? 'checked' : 'partial',
     errors: [],
     queryWindow: { from, to },
     query,
@@ -327,8 +349,9 @@ export async function runObservabilitySocialPulseWatchdog({
     aggregate
   };
   const nextState = {
-    version: 1,
+    version: 2,
     lastQueriedTo: canAdvanceCheckpoint ? to : (previousState?.lastQueriedTo ?? null),
+    lastHeartbeatId: canAdvanceCheckpoint ? heartbeatId : (previousState?.lastHeartbeatId ?? null),
     updatedAt: current.toISOString(),
     historyGapSince: historyGapSince === null ? null : iso(historyGapSince),
     queryBudgetLockout: queryBudgetExceeded,

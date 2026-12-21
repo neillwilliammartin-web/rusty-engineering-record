@@ -160,3 +160,69 @@ This addendum supersedes the earlier D1 retrieval instructions **for operator-fa
 - The normal Worker may continue writing its required heartbeat records as part of the live application. This reporting design adds no D1 reads, writes, migrations or Worker-side reporting work.
 
 **Truth boundary:** The public watchdog's 30-day checkpoint bounds aggregate comparison history. Candidate telemetry is not live evidence until independently observed, and no safe incremental actor-history retrieval path has been established. Never describe actor history as available, complete or permanent until both delivery and retrieval have been proven without an unacceptable scan or production allowance cost.
+
+
+## Owner readability and evidence availability — candidate update 21 December 2026
+
+The ten-section layout stays exactly as approved. The report must become easier to read without removing evidence.
+
+### How the report should read
+
+- Start each section with one short, ordinary-English sentence saying what happened.
+- Put the useful numbers directly underneath in a compact table or short bullets. Keep exact timestamps and percentages where they are supported.
+- Explain technical terms the first time they appear. For example: “CPU time — the amount of processor work used, not the time Rusty spent waiting for a website.”
+- Keep raw error codes, database names, API fields, query IDs and commit hashes in the Evidence Locker, not in the main story.
+- Do not repeat long lists of missing fields. Group related gaps into a maximum of three short entries. Each entry must say: what is missing, why it matters, where the evidence should come from, and what will make it available.
+- Never replace missing information with a guessed zero. Use these labels consistently:
+  - **NOT CHECKED** — the source was not queried for this report.
+  - **NOT AVAILABLE** — the source does not provide the information or no valid record exists.
+  - **NOT VERIFIED** — an action or result may exist, but the required confirmation is missing.
+  - **NOT DUE** — the task was not scheduled for this heartbeat.
+  - **NOT APPLICABLE** — the field does not apply to this heartbeat.
+- A missing metric should not create a paragraph of technical caveats. State the missing item and the next evidence point in one line.
+
+### Operational data expected in each heartbeat report
+
+The existing one-event-per-natural-heartbeat PostHog capture is being extended as a content-free operational summary. It remains best-effort, makes no additional request, has no retry, and must never delay or change Rusty's work. The candidate summary includes:
+
+- exact heartbeat ID, scheduled time, log-emission time and measured heartbeat duration;
+- Profile A/Profile B status and step outcomes;
+- discussion discovery: requests used/limit/remaining, source outcomes, items found, eligible discussions and thread reads;
+- writing quality: drafts attempted, first-pass accepted/failed, repairs accepted and safe failure categories;
+- notifications: inbox availability, reply jobs, draft attempts/acceptances/failures, pending work, page continuation and whether the cursor advanced;
+- public action totals, visible/confirmed/unverified totals, profile-check outcome and verification challenge failures;
+- scheduled-post quality checks, Rusty's internal daily allowance snapshot and available resource-usage snapshot;
+- bounded error codes and categories.
+
+This event must not contain public post/comment text, notification text, prompts, URLs, actor names or IDs, credentials, raw errors or private messages. It is operational evidence, not proof that a public action appeared or passed verification.
+
+**Deployment/readback gate:** these fields are a candidate until the controlled release is complete and a natural heartbeat's PostHog event is independently read back. Before that first successful event, report the new fields as NOT VERIFIED; do not claim that the reporting gap is fixed.
+
+### Cloudflare Observability — exact manual lookup only
+
+Cloudflare Observability is not a routine report source. Its filters can identify the correct event, but the query engine can still scan substantial account data before applying them.
+
+The offline-tested exact lookup now requires all of the following:
+- one explicit heartbeat ID;
+- the scheduled time and the exact log-emission timestamp;
+- the exact rusty-worker-step-batch-finished event;
+- exact Worker service, script name, Cron expression and scheduled invocation type;
+- a one-second time window, one returned event maximum, one request and no pagination.
+
+It must never invent an ID, widen the time range, backfill a missed checkpoint or retry a missing event. If the scan exceeds 50,000 rows or 5 MB, record the over-budget result, preserve the checkpoint and lock out further queries until an owner-approved review. The scan statistics are only known after Cloudflare returns, so this guard prevents repeat scans; it cannot undo the first scan. Keep this lookup manual and exceptional. The richer PostHog summary is the normal source for operational heartbeat details.
+
+### CPU evidence
+
+The Free-plan Cron CPU ceiling is 10 ms (10,000 microseconds). The watchdog reads Cloudflare's cpuTimeUs measurement and converts it to milliseconds. Report both the measured value and the 10 ms limit in plain language. A successful scheduled wake that used more than 10 ms is still a recorded successful wake, but it is a CPU warning; repeated overruns are urgent and must be investigated offline. Do not move the production 15,45 * * * * schedule based on a CPU warning alone.
+
+### Evidence sources and their jobs
+
+| What the report needs | Normal evidence source | What it proves |
+|---|---|---|
+| What Rusty did inside the heartbeat | One rusty_heartbeat_summary PostHog event, after its first live readback | Bounded operational counts and step outcomes; not public visibility |
+| Whether the scheduled wake ran and its CPU use | Cloudflare scheduled-invocation analytics | Wake time, invocation status and CPU time; not completion of every internal task |
+| Whether a post/comment is actually public and verified | Latest successful rendered Moltbook observer plus exact item readback where required | Public visibility and item-level green Verified status |
+| What changed in public profile counters | Consecutive complete public observer snapshots | Aggregate counter changes only; not named voters or actor identity |
+| What was deployed | Cloudflare deployment/version readback and GitHub release evidence | Exact live version and release provenance |
+
+The production heartbeat remains at :15/:45. Watchdog timing is a separate decision and may be reviewed against actual GitHub Actions run times. The hourly Firecrawl observer remains hourly until its credit balance is checked; no extra scrape is authorised by this reporting update.
