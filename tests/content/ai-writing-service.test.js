@@ -829,7 +829,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /recentHistory is a strict no-copy list/i);
 });
 
-test('scheduled-post first pass gets a concrete five-category 7/10 writing method', async () => {
+test('scheduled-post first pass targets 8/10 while preserving the 7/10 acceptance floor', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -867,8 +867,8 @@ test('scheduled-post first pass gets a concrete five-category 7/10 writing metho
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
   assert.match(repairPrompt, /comic payoff specific to the premise/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
-  assert.match(repairPrompt, /Target 7\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
+  assert.match(repairPrompt, /Target 8\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
