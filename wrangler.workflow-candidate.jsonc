@@ -30,7 +30,7 @@
       "type": "workflow",
       "name": "rusty-research-workflow-candidate",
       "limits": {
-        "steps": 45
+        "steps": 46
       }
     }
   },
