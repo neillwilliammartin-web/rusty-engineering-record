@@ -133,6 +133,34 @@ function publicHomeActivity(response) {
   })).filter((row) => row.postId && row.newNotificationCount > 0);
 }
 
+/**
+ * Classify one already-fetched inbox page without performing reads, writes or
+ * advancing cursors. Keeping this pure makes page classification independently
+ * resumable from later per-notification and per-post processing steps.
+ */
+export function classifyNotificationInboxPage(items) {
+  if (!Array.isArray(items)) throw new TypeError('notification inbox page items must be an array');
+  const notifications = [];
+  const noReplyNotifications = [];
+  const unclassifiedTypedNotifications = [];
+  const seenNotificationKeys = new Set();
+  for (const item of items) {
+    const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
+    const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
+    const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
+    const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
+    if (seenNotificationKeys.has(key)) continue;
+    seenNotificationKeys.add(key);
+    notifications.push(item);
+    if (!isPrivateMessageNotification(item)) {
+      const noReplyCategory = noReplyNotificationCategory(item);
+      if (noReplyCategory) noReplyNotifications.push({ item, category: noReplyCategory });
+      else if (isUnclassifiedTypedNotification(item)) unclassifiedTypedNotifications.push(item);
+    }
+  }
+  return { notifications, noReplyNotifications, unclassifiedTypedNotifications };
+}
+
 function notificationPage(response) {
   const responseRoot = object(response);
   const data = responseRoot?.data;
@@ -586,7 +614,6 @@ export function createMoltbookNotificationSynchronizer({
       const notifications = [];
       const noReplyNotifications = [];
       const unclassifiedTypedNotifications = [];
-      const seenNotificationKeys = new Set();
       let pageCursor = null;
       if (typeof repository.getNotificationPageCursor === 'function') {
         try { pageCursor = await repository.getNotificationPageCursor(); }
@@ -658,20 +685,10 @@ export function createMoltbookNotificationSynchronizer({
             notificationInboxReadError = { code: 'INVALID_RESPONSE', message: 'Moltbook notifications response had no valid list.' };
           } else {
             notificationInboxItemCount = page.items.length;
-            for (const item of page.items) {
-              const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
-              const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
-              const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
-              const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
-              if (seenNotificationKeys.has(key)) continue;
-              seenNotificationKeys.add(key);
-              notifications.push(item);
-              if (!isPrivateMessageNotification(item)) {
-                const noReplyCategory = noReplyNotificationCategory(item);
-                if (noReplyCategory) noReplyNotifications.push({ item, category: noReplyCategory });
-                else if (isUnclassifiedTypedNotification(item)) unclassifiedTypedNotifications.push(item);
-              }
-            }
+            const classifiedPage = classifyNotificationInboxPage(page.items);
+            notifications.push(...classifiedPage.notifications);
+            noReplyNotifications.push(...classifiedPage.noReplyNotifications);
+            unclassifiedTypedNotifications.push(...classifiedPage.unclassifiedTypedNotifications);
             notificationPagesRead = 1;
             notificationPagesRemaining = page.hasMore;
             nextPageCursor = page.nextCursor;
