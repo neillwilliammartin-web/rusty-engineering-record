@@ -10,7 +10,8 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 - `main` is the default branch for operator documentation, current handovers and coordination records.
 - `rusty-production-release-20261211` is the production release branch; its current head is the exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` from PR #943.
-- GitHub confirms these branches are **diverged** and not interchangeable. Do not merge, rebase, cherry-pick or reset them as housekeeping. **Branch inventory:** GitHub pagination returned exactly **1,005 branch names** (ten full pages plus five final entries; the next page was empty). No branches were deleted. Metadata audit found 971 unique head commits and 20 duplicate-head groups covering 54 refs. `protected:false` is reported on all 1,005 refs; repository ruleset coverage is not verified. Per-branch PR, provenance and rollback-value review remains outstanding. They are **not interchangeable**. Do not merge/rebase/cherry-pick between them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
+- GitHub confirms these branches are **diverged** and not interchangeable. Do not merge, rebase, cherry-pick or reset them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
+- **Branch inventory:** exactly 1,005 names; 971 unique head commits; 20 duplicate-head groups covering 54 refs. No branches were deleted. Per-branch PR, provenance and rollback-value review remains outstanding.
 - GitHub branch metadata reports `protected: false` for both branches. Classic branch-protection detail access returned HTTP 403, so repository ruleset coverage is **not verified**. Do not change protection settings until an authorized ruleset audit confirms the safe policy and workflow compatibility.
 - Documentation tidy commits on `main` do not change production.
 
