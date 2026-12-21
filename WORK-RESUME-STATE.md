@@ -1,3 +1,17 @@
+## 2026-12-21T22:03Z — resumable notification comment work unit
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested source SHA: `418baf247273baeea8d865c7d09edae921f90506`. PR remains open and draft.
+- **Exact-head gates:** all five passed. Source CI [50909747505] passed **1,875/1,875, 0 failed**, including the local offline Workflow persistence tests and dry-run build checks. First-pass writing [50909747479], offline verification [50909747581], fast PR feedback [50909747586], and candidate offline CPU profile [50909747547] all passed.
+- **Notification units:** the candidate now has a read-only `readNotificationInboxPageWorkUnit()`, one-page public post reader `readNotificationPostWorkUnit()`, pure one-comment selector `selectNotificationPostCommentWorkUnit()`, deterministic notification persistence `persistNotificationCommentWorkUnit()`, and the independently callable `processNotificationCommentWorkUnit()`. The synchronizer exposes this as `processCommentWorkUnit()`.
+- **Restart guarantees:** the comment unit loads the saved per-post checkpoint, reads the same saved comment-page cursor, processes one selected public comment, persists its deterministic notification record, then writes that comment ID to the durable processed-ID checkpoint. It never advances the comment-page cursor. If the notification save fails, the prior cursor and processed IDs remain unchanged. If the notification save succeeds but the checkpoint write fails, replay reuses the deterministic notification ID and can safely retry the marker. It does not draft or create a reply job.
+- **Tests:** fresh-runtime continuation selects the next comment using only durable repository state; failed-save cursor retention, failed-marker replay, malformed checkpoint fail-closed behaviour, and the no-reply-job boundary are covered. The existing one-post selection and round-robin post tests remain in place.
+- **Scope boundary:** this is offline source/test evidence. The legacy `sync()` remains the compatibility path and still contains the full reply draft/queue/acknowledgement and final inbox-page cursor commit logic. The standalone inbox/post/comment units are not yet wired as separate production Workflow coordinator steps. Research feed, agent discovery, follow planning and recommendations remain to be decomposed.
+- **CPU:** the offline CPU profile gate passed; it does not prove the live Cloudflare CPU overrun is fixed. No live CPU attribution or production per-step CPU measurement was made.
+- **Live boundary:** Worker v331 and natural :15/:45 Cron remain untouched. No production Workflow resource/binding, deployment, production D1/KV operation, migration, AI inference, Moltbook request/write, manual heartbeat/restart, or Cron change. £0 / Cloudflare Free, Gemma 4 26B and the existing public-action limits remain unchanged.
+- **Next:** extract the remaining inbox-page acknowledgement/final-cursor commit and reply draft/queue as separately durable coordinator phases, then add local two-process Workflow restart coverage for those phase boundaries. Keep all work in PR #963 and do not activate a production Workflow yet.
+
+---
+
 ## 2026-12-21T21:53Z — pure post-comment selector and isolated Workflow bundle proof
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested code head before this documentation update: `a77f6ab98ef6da275df73f769019ddf0af40f32c`. PR remains open, draft, mergeable and undeployed.
