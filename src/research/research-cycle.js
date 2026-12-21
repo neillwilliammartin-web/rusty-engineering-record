@@ -665,9 +665,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // planner without ever posting from a summary or stale snapshot.
   if ((workUnit === null || workUnit.kind === 'conversation') && workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
-      const hasDueConversationQuery = typeof repository.listDueJoinedConversations === 'function';
       let conversations;
-      if (hasDueConversationQuery) {
+      if (workUnit?.kind === 'conversation' && typeof repository.getResearchRecord === 'function') {
+        // The Workflow already selected one durable record ID. Fetch only that
+        // record by primary key; do not reload and decode the 100-row due view.
+        const selected = await repository.getResearchRecord(workUnit.recordId);
+        conversations = selected?.kind === 'joined-conversation' ? [selected] : [];
+      } else if (typeof repository.listDueJoinedConversations === 'function') {
         // The D1 repository returns a bounded, already ordered due set. Do not
         // re-sort it in the Worker; the legacy JSON adapter keeps the original
         // bounded fallback for offline/persistent-file environments.
