@@ -291,7 +291,7 @@ export async function runNotificationCommentCursorCommitStep({
       !persisted.subrequestBudgetSnapshot) {
     throw new TypeError('durable notification comment cursor commit returned an invalid checkpoint');
   }
-  if (persisted.committed.status !== 'committed') {
+  if (persisted.committed.status !== 'committed' || persisted.committed.committed !== true) {
     const held = advanceHeartbeatWorkflowEnvelope(current, {
       phase: 'notification-cursor-commit',
       workUnit: current.workUnit,
