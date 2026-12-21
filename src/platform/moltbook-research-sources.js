@@ -126,14 +126,11 @@ function isTransientPublicReadFailure(error) {
     [500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsWithFallback(client, options, { fallbackClient = client } = {}) {
+async function readPublicPostsWithFallback(client, options, { fallbackClient = client, primaryMethod = 'getPosts' } = {}) {
   try {
-    // Discovery prefers Moltbook's unauthenticated public-feed route when it
-    // is available. Authenticated reads remain the primary route only for
-    // clients that do not expose that public endpoint.
-    const primaryRead = typeof client.getPublicPosts === 'function'
-      ? client.getPublicPosts.bind(client) : client.getPosts.bind(client);
-    return await primaryRead(options);
+    const primaryRead = primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
+    if (typeof primaryRead !== 'function') throw new TypeError('The primary Moltbook feed reader is unavailable.');
+    return await primaryRead.call(client, options);
   } catch (primaryError) {
     if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
     // A fallback uses only its separate lower-priority request lane. It never
