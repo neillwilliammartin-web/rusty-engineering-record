@@ -1,3 +1,16 @@
+## RUSTY-20261221-018 — deterministic per-source discussion discovery groundwork
+
+- Recorded: 2026-12-21T22:47:43Z. Exact tested source SHA: `11ebe070ecdaf4966b029dd7bf934de017a08a2c`. PR #963 remains open/draft.
+- Added `planDiscussionDiscoverySources()` to produce stable source identities and deterministic order for one discovery cycle. Profile B retains three global feeds, two distinct searches and two rotated community feeds; Profile A retains three global feeds plus its time-rotated search or community source.
+- Added `readDiscussionDiscoverySourceWorkUnit()`, which accepts one validated planned source and performs that source's public read independently. It returns a bounded source outcome/diagnostic, marks community provenance, and converts ordinary source failures into unavailable/deferred outcomes so another source can proceed. Profile B uses the existing public-feed reader for global/community feeds; the explicit `allowSearches` guard lets the future coordinator preserve the four-request supplementary-search preflight.
+- Added tests for source-plan ordering/rotation, deterministic identities, one-source transport, Profile B public-feed selection, community provenance, budget-held searches, invalid source identities and isolated source failure.
+- Exact-head validation: Source CI [50917949883] passed **1,922/1,922, 0 failures**; first-pass writing [50917949772], offline verification [50917949840], fast PR feedback [50917949819], and candidate offline CPU profile [50917949786] all passed.
+- **Integration boundary:** these are source-planning and one-source reader primitives only. The existing `listDiscussions()` compatibility method remains unchanged; source results are not yet durably persisted or selected by the Workflow coordinator. Do not describe discovery as fully sliced or per-step CPU compliant.
+- Next: add heartbeat-scoped durable source-result checkpoints and a coordinator that selects one source at a time, preserves the initial search-reserve decision and the exact request-budget snapshot across recreated runtimes, then performs a separate merge/rank/finalise unit. Test replay, source failure, partial discovery and Profile A/B limits.
+- No live Moltbook calls, AI inference, public actions, production D1/KV operations, migrations, Workflow resources/bindings, Cron changes or deployment. Worker v331 and natural :15/:45 schedule remain untouched; Gemma 4 26B and £0 / Cloudflare Free remain unchanged.
+
+---
+
 ## RUSTY-20261221-017 — resource-free Workflow entrypoint bundle proof
 
 - Recorded: 2026-12-21T22:40Z. Exact tested source SHA: `d69973d3a748d41deb91241597c77df741034a38`. PR #963 remains open/draft.
