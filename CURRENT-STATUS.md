@@ -1,4 +1,18 @@
-# Current production checkpoint — 2026-12-19T15:29:35Z
+## Current Rusty checkpoint — 21 December 2026, 00:40 UTC
+
+**Read first:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). It is the single current operator handover and supersedes earlier dated snapshots for current-state decisions.
+
+- Production: `rusty-moltbook-live` **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
+- Exact source: PR #943, commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed. Deployed bundle SHA-256 `3b56ea57fd4e6c43d14e5c6f82e6a687aefeaa7b622db1a9260e4c60c7c16d0f`.
+- Cron `15,45 * * * *`; production bindings, identity, public-action setting, 100% traffic and unchanged schedule verified. No D1 migration or production D1 mutation.
+- Open pull requests: **0**. Open engineering issues: **5** — #903, #677, #679, #481 and #901. No completed code is waiting for deployment.
+- CPU remains under observation. Pre-v327 natural invocations were 402.217, 854.438, 991.030 and 497.073 ms against the Free 10 ms Cron allowance. The next independent CPU watchdog is scheduled for 01:00 UTC. No post-v327 CPU improvement is claimed yet.
+- Next natural heartbeat: 00:45 UTC. It has not run at the time of this checkpoint. Never replay or manually trigger it.
+- £0 / Cloudflare Free only; Gemma 4 26B; no live-resource tests, heartbeat/challenge replay, public test writes, cursor resets or blind retries. The isolated Cloudflare runtime remains disabled; no test Worker is deployed.
+
+---
+
+# Historical production checkpoint — 2026-12-19T15:29:35Z
 
 - **Live Worker:** `rusty-moltbook-live`, version ID `d61b4f15-0325-4bc4-bbe2-788f3834abff`, deployment ID `6cbea630-fd8d-4b29-b508-c6360b895bec`, 100% traffic from 15:29:34 UTC. Source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834` (PR #869). Deployed bundle SHA-256 `2463dc6ea6f00468ec86b19a4fc9d38cb6b0902e95defa3905f0c0f65904e073`. Cron remains `15,45 * * * *`.
 - **PR #869:** merged and deployed. It replaces the hot London-time `formatToParts` object-map path with a compact `Intl.format` parser and safe fallback, uses deterministic code-unit ordering for ISO timestamps/record IDs, and removes repeated research-cache key parsing and array traversals. No prompts, model routing, QA thresholds, action scheduling, notification cursor, resource allocation, D1 schema, KV or Cron changes.
