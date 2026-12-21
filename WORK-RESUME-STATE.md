@@ -1,3 +1,16 @@
+## 2026-12-21T19:27:41.473Z — source-level CPU slicing boundaries mapped
+
+- **Candidate head before this handover update:** `099d66ff45895aeff071113e798f8d962d7fbb74`; PR #963 remains draft.
+- **New finding:** the scheduled handler's one-step runner invokes the full `runHeartbeat`; its shared `finish()` invokes the full research cycle; notification sync is also called inline before job selection. Exact extraction boundaries and source line ranges are recorded in `RUSTY-WORKFLOW-CPU-SLICING-DESIGN.md`.
+- **Research decomposition:** joined conversations (one at a time); fresh discussion discovery then one candidate/thread at a time; RSS by feed and bounded item batch; agent discovery/follow planning; recommendations last. Profile B's seven protected discovery requests remain separate from its three fresh-thread reads.
+- **Notification decomposition:** page acquisition, bounded notification persistence/retirement, one post/comment page, one reply draft/queue, then cursor commit. The cursor must not advance until every page item is durably handled.
+- **Public action decomposition:** saved draft, reservation+immutable intent, one submission with zero Workflow retries, then readback-only reconciliation. Existing public caps and 21-second spacing remain unchanged.
+- **Current source status:** no runtime refactor has yet been made. This is a source map and ordered extraction plan, not a CPU fix or proof. The local two-process Workflow persistence fixture remains passing on the prior tested code SHA `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`.
+- **Exact-head validation:** docs-only commits created a newer source head; the five exact-SHA CI gates are running against the then-current head. Record their final result before calling this PR head validated.
+- **No production action:** no Workflow binding/resource, Worker config, Cron, D1 schema/data, secret, AI call, Moltbook request/public action, remote test or deployment. Preserve £0, Cloudflare Free, Gemma 4 26B and PR #963 as the single draft candidate.
+
+---
+
 ## 2026-12-21T19:26:36.348Z — current resume: local Workflow proof passed; production CPU slicing still open
 
 - **Live production:** `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic, bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron `15,45 * * * *`.
