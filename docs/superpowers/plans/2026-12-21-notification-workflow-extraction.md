@@ -155,3 +155,15 @@
 - Exact-head gates: Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile all passed (runs 50914863553, 50914863450, 50914863544, 50914863555, 50914863466). Build/archive/upload checks were dry-runs only.
 - **Still outstanding:** post-selection orchestration, reply workflow, real `WorkflowEntrypoint` export/configuration, isolated runtime proof and live CPU diagnosis. No production activation.
 - **Safety:** Worker v331 and natural :15/:45 Cron untouched; no production Workflow resource/binding, deployment, D1/KV operation, migration, live Moltbook request/write, AI inference, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+
+## Notification-first page Workflow and saved cursor recovery — 2026-12-21T22:31Z
+
+- **Exact tested source SHA:** `ee6ded454d308ef709dd22895e5f909c7b9b4926`, PR #963 remains open/draft.
+- `runResearchWorkflowInstance()` now executes one bounded inbox page workflow before research. It carries the same heartbeat-scoped request-budget snapshot through the page read, one-event durable persistence steps, cursor decision and research selection.
+- The Workflow page reader persists only deduplicated public events; private-message content is not placed in Workflow history. Each event has a deterministic notification record ID and its own zero-retry durable step.
+- Fresh Workflow instances read the saved D1 inbox page cursor through `getInboxPageCursorWorkUnit()` before making the next inbox request. The page cursor is committed only after event persistence is complete.
+- Unknown typed events remain durably unclassified and hold the page cursor, but the held cursor decision clears the active work unit so unrelated research can proceed. Failed event saves prevent cursor commit.
+- Tests cover page read and event replay, cursor-last ordering, failed event save, budget preservation, D1 cursor recovery and no-starvation behaviour. Per-post comment cursor commits require explicit confirmation.
+- **Exact-head gates:** Source CI 1,916/1,916; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50914863553, 50914863450, 50914863544, 50914863555, 50914863466). Production/isolated build checks were dry-runs only.
+- **Not production-ready:** no Cloudflare WorkflowEntrypoint/resource binding or production Cron wiring. Reply draft/queue/acknowledgement and full research workflow integration remain. Offline CPU profiling does not prove live Cloudflare CPU compliance.
