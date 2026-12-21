@@ -205,3 +205,15 @@ The current call graph confirms why a wrapper Workflow step is insufficient:
 - Exact-head Source CI passed 1,900/1,900; first-pass writing, offline verification, fast feedback and offline CPU profile passed (runs 50912046965, 50912046883, 50912046953, 50912046929, 50912046890). Wrangler build checks were dry-runs only.
 - **Remaining:** page read and sequential item orchestration, reply draft/queue/acknowledgement, and page-level cursor commit are not yet wired into a single Workflow loop. The compatibility synchroniser remains the production path. Do not create a production Workflow resource or binding until the complete budget-preserving loop and all restart gates are proven.
 - Offline CPU profiling does not prove live CPU compliance. Production Worker v331 and natural :15/:45 Cron remain untouched; no production D1/KV, Moltbook, AI or public action was used. £0 / Cloudflare Free only.
+
+
+## 2026-12-21 — notification-first Workflow page integration
+
+- **Exact code-tested SHA:** `0fb9ef786936ad15b01cd2be0c7621acb130c566`; PR #963 remains open/draft. Current branch head after documentation-only updates: `b3f9bd9d1183e7db8adc45b4105848644e35afee`.
+- `runResearchWorkflowInstance()` now invokes `runNotificationInboxPageWorkflow()` before the research loop. The bounded page read is durable, public items are deduplicated, and private-message content is removed before Workflow history.
+- Every public inbox event is persisted in its own zero-retry durable step using a deterministic ID. The same heartbeat-scoped request-budget snapshot is restored into each fresh runtime and carried forward; no step resets the notification allowance.
+- The inbox cursor is committed only after every public event is durably processed. Unknown event types are persisted as unclassified, keep the cursor open, and prevent research from starting in that Workflow instance. Failed/deferred page reads preserve the consumed request-budget snapshot and leave the cursor unchanged.
+- Exact-SHA validation: Source CI 1,908/1,908; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50913762072, 50913761962, 50913762141, 50913762004, 50913762033). Production/isolated build and upload checks were dry-runs only.
+- **Still outstanding:** per-post comment orchestration, notification reply draft/queue/acknowledgement, public-write/readback, true Cloudflare WorkflowEntrypoint export/configuration and isolated-runtime proof. No production Workflow activation.
+- **CPU boundary:** offline component benchmarks do not prove live Cron CPU overrun resolution.
+- **Safety:** production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding, deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
