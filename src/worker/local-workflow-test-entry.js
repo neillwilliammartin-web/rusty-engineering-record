@@ -185,7 +185,8 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           const failure = {
             name: typeof error?.name === 'string' ? error.name.slice(0, 80) : 'Error',
             code: typeof error?.code === 'string' ? error.code.slice(0, 80) : null,
-            message: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'Local Workflow phase one failed'
+            message: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'Local Workflow phase one failed',
+            stack: typeof error?.stack === 'string' ? error.stack.slice(0, 1_200) : null
           };
           await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
             (record_type,record_id,created_at,updated_at,payload_json)
