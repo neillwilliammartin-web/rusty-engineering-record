@@ -193,7 +193,8 @@ export function formatSocialPulseSummary(result) {
   lines.push('- Query truncated: ' + (aggregate.queryTruncated ? 'YES' : 'NO'));
   lines.push('- Event payloads truncated: ' + aggregate.truncatedHeartbeats);
   lines.push('- Normalization incomplete: ' + (aggregate.normalizationIncomplete ? 'YES' : 'NO'));
-  const formatInteger = value => new Intl.NumberFormat('en-GB').format(Number(value) || 0);
+  const formatInteger = value => String(Math.max(0, Math.trunc(Number(value) || 0)))
+    .replace(/\\B(?=(\\d{3})+(?!\\d))/gu, ',');
   lines.push('- Exact heartbeat: ' + (result.query.exactHeartbeatId ?? 'NOT AVAILABLE'));
   lines.push('- Query pages: ' + result.query.pages + '; rows returned: ' + result.query.rowsReturned);
   lines.push('- Rows scanned: ' + formatInteger(result.query.rowsRead) + '; bytes scanned: ' + formatInteger(result.query.bytesRead));
