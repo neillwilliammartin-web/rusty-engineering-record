@@ -1,5 +1,7 @@
 # Rusty current handover — 21 December 2026, 00:40 UTC
 
+*Documentation last reconciled: 21 December 2026, 00:47 UTC. Production snapshot remains the independently verified 00:33:39 UTC v327 release.*
+
 > **This is the single current operator handover.** Older dated snapshots below and in the linked registers are historical evidence. They must not override this page or a newer direct Cloudflare/GitHub read-back.
 
 ## 1. Current production truth
@@ -80,7 +82,7 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 
 ## 7. Evidence and freshness
 
-- **Last repository audit:** 2026-12-21 00:39:50 UTC.
+- **Last repository audit:** 2026-12-21 00:47 UTC. Documentation navigation and current release references were reconciled across README, mandatory instructions, operator handbook, simple guide, release runbook, status/resume files, branch/PR status and completion register.
 - **Current production release evidence:** PR #943 and controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035).
 - **Current deployment truth:** Cloudflare v327 read-back recorded by the release.
 - **Heartbeat status:** no post-v327 natural heartbeat result is claimed in this handover.
