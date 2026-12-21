@@ -40,7 +40,7 @@ test('Workflow adapter rejects a missing platform base or runner', () => {
 test('offline Workflow bundle config declares no remote resources or automatic triggers', async () => {
   const config = await readFile(new URL('../../wrangler.research-workflow-offline.jsonc', import.meta.url), 'utf8');
   assert.match(config, /rusty-research-workflow-offline/u);
-  assert.match(config, /src\/worker\/research-workflow-worker\.js/u);
+  assert.match(config, /src\/worker\/workflow-candidate-entry\.js/u);
   assert.match(config, /"exports"\s*:/u);
   assert.match(config, /"type"\s*:\s*"workflow"/u);
   assert.match(config, /"steps"\s*:\s*46/u,
