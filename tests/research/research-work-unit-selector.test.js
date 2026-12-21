@@ -66,6 +66,26 @@ test('does not reselect completed candidates and falls back to a due discovery u
   });
 });
 
+test('Profile A skips joined conversations and selects candidates or discovery instead', () => {
+  const conversation = { id: 'conversation:due', status: 'active', nextCheckAt: '2026-12-21T20:00:00.000Z' };
+  const candidate = { id: 'discussion-candidate:ready', kind: 'discussion-candidate', status: 'discovered', score: 8 };
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'a',
+    conversations: [conversation],
+    candidates: [candidate],
+    discoveryDue: true
+  }), { kind: 'discussion-candidate', recordId: candidate.id });
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'a',
+    conversations: [conversation],
+    discoveryDue: true
+  }), { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId });
+});
+
 test('returns null when there is no eligible work and discovery is not due', () => {
   assert.equal(selectNextResearchWorkUnit({ now, heartbeatId }), null);
 });
@@ -82,5 +102,6 @@ test('uses a stable discovery identity and honours its completion key', () => {
 test('rejects invalid time, heartbeat identity and inventory shapes', () => {
   assert.throws(() => selectNextResearchWorkUnit({ now: 'not-a-date', heartbeatId }), /valid timestamp/u);
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId: 'bad id' }), /stable safe identifier/u);
+  assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId, workProfile: 'unknown' }), /workProfile must be a, b or all/u);
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId, conversations: {} }), /must be arrays/u);
 });
