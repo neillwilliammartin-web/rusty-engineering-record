@@ -290,8 +290,7 @@ export default {
       }
       try {
         const instance = await env.WORKFLOW_TEST.get(instanceId);
-        const [workflowStatus, phaseOne, phaseOneError] = await Promise.all([
-          instance.status(),
+        const [phaseOne, phaseOneError] = await Promise.all([
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
             .bind(markerId + ':phase-one').first(),
           env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
@@ -300,12 +299,18 @@ export default {
         const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
         const phaseOneErrorPayload = phaseOneError?.payload_json ? JSON.parse(phaseOneError.payload_json) : null;
         const phaseOneMarkerCount = phaseOnePayload?.continuationEnvelope ? 1 : 0;
+        let workflowStatus = await instance.status();
+        // Wait for the durable wait state, not merely the preceding D1 marker.
+        // Otherwise a second process could send its event just before the
+        // Workflow reaches waitForEvent.
+        for (let attempt = 0; attempt < 100 &&
+            ['queued', 'running'].includes(workflowStatus?.status); attempt += 1) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+          workflowStatus = await instance.status();
+        }
         const terminal = ['errored', 'complete', 'terminated'].includes(workflowStatus?.status);
-        // The Workflow code writes this durable checkpoint immediately before
-        // waitForEvent. The second process sends the event only after observing
-        // the checkpoint; successful phase two then proves the event was held
-        // across the process restart and consumed by the Workflow runtime.
-        if (phaseOneMarkerCount !== 1 || terminal) {
+        const enteredDurableWait = ['waiting', 'paused'].includes(workflowStatus?.status);
+        if (phaseOneMarkerCount !== 1 || terminal || !enteredDurableWait) {
           return Response.json({
             ok: false,
             error: 'Workflow did not persist its phase-one checkpoint before waiting',
