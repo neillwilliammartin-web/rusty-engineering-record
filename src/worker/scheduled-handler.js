@@ -681,9 +681,6 @@ export function createScheduledHandler({
         const batch = {
           stepCount: 0,
           publicWrites: 0,
-          runtimeInitDurationMs,
-          stepBatchDurationMs: 0,
-          durationMs: runtimeInitDurationMs,
           maxStepsPerCron,
           publicWriteGapMs,
           finished: false,
