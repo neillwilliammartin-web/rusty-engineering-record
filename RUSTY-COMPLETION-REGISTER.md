@@ -2141,9 +2141,9 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - The previous live Worker version was replaced by this verified release. The free-tier guard and corrected one-approval release path are now active on the production branch.
 
 
-## 21 December 2026 — PR #959 consolidated candidate validated; live CPU release hold remains
+## 21 December 2026 — consolidated candidate refreshed on latest release base; live CPU release hold remains
 
-- PR #959 is the single open consolidated draft candidate, based on `rusty-production-release-20261211`. Exact candidate source commit at validation: `883b68760f16bd85b32764b5aa35e8b930b17ad6`.
+- PR #959's consolidated commit `883b68760f16bd85b32764b5aa35e8b930b17ad6` passed all five exact-commit workflows. It was refreshed onto the latest release base after the base gained a community-action, PostHog telemetry and scheduled-handler commit. The refreshed single open draft candidate is PR #961, branch `candidate/rusty-combined-20261221-r2`, based on `f2813ddd3dadc479a0f97f63507dac2eaefa10e0`; its current exact candidate commit is `966899523c1c6db3b074bb38b245cbfb1f10e879`. All checks must rerun on that refreshed commit before readiness.
 - Consolidated draft-scoring token reuse, verification cache lookup reduction, bounded idea-bank normalisation cache, first-pass question-answering prompt/critic alignment, and the supported frozen-runtime test-port injection correction.
 - Exact-commit GitHub checks all passed: Rusty Source CI, first-pass writing regression, offline verification regression, fast PR feedback and offline CPU profiling. Source CI passed the full offline suite, proof generation, reproducible production build and dry-run artifact/isolated-build checks. No deployment occurred.
 - Matched offline draft-scoring benchmark preserved identical score output: baseline 0.2456 ms/call, candidate 0.1007 ms/call, 59.0% median reduction.
@@ -2151,5 +2151,5 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Verification cache source-PR profile showed 36.8% lower sampled self time in the challenge-heavy parser workload. This remains an isolated profile result, not a matched production Worker CPU measurement.
 - Natural 03:45 UTC Profile B wake on Worker v329 remains the live incident: recorded CPU 668 ms against the 10 ms Free-plan reference; invocation outcome OK, but the logical heartbeat remained in-progress at the latest correlated checkpoint. Two public writes were recorded without confirmed exact-thread visibility and green verification readback.
 - Therefore the candidate is **not** a demonstrated fix for the live CPU overrun. Keep production deployment blocked until read-only diagnosis establishes the cause, a safe code fix is validated, and a natural heartbeat confirms normal CPU and public readback. Do not replay heartbeats or run live challenge/public-action tests.
-- PRs #952, #953, #955 and #956 were closed as superseded by #959. PR #954 was already merged (test-only runtime-port injection fix). Duplicate draft PR #958 was closed unmerged. PR #959 remains draft and is the only open PR.
+- PRs #952, #953, #955 and #956 were closed as superseded. PR #954 was merged (test-only runtime-port injection fix). Duplicate draft PR #958 and superseded consolidated PR #959 were closed unmerged. PR #961 is the only open consolidated draft candidate; its exact-commit validation is pending.
 - Gemma, the £0 Cloudflare Free configuration, schedules, limits, production bindings and migrations were not changed. The remote isolated-runtime workflow remains disabled.
