@@ -3804,7 +3804,7 @@ test('one-comment Workflow unit resumes from a durable checkpoint in a fresh run
 
   // A new isolate receives no in-memory selection state, only the repository.
   const second = await processNotificationCommentWorkUnit({
-    readClient, repository, postId: 'post-resume',
+    readClient, repository, postId: 'post-resume', limit: 20,
     agentName: 'rustybollocks', homeReportedCount: 2
   });
   assert.equal(second.status, 'processed');
@@ -3813,6 +3813,36 @@ test('one-comment Workflow unit resumes from a durable checkpoint in a fresh run
   assert.equal(second.checkpoint.cursor, 'page-cursor-1');
   assert.equal(second.pageCursorAdvanced, false);
   assert.equal(repository.notifications.size, 2);
+  assert.equal(repository.jobs.size, 0, 'the isolated comment unit does not create or duplicate reply jobs');
+});
+
+test('failed notification persistence leaves the saved per-post cursor and processed IDs unchanged', async () => {
+  const repository = makeRepository();
+  const originalState = {
+    cursor: 'comment-page-still-open',
+    processedCommentIds: ['already-done'],
+    retry: true
+  };
+  await repository.setNotificationCommentPageState('post-save-failure', originalState);
+  repository.saveNotification = async () => { throw new Error('durable notification save failed'); };
+  const input = {
+    readClient: {
+      async getPostComments() {
+        return { comments: [
+          { id: 'comment-save-failure', content: 'Do not advance past me', author: { name: 'Eli' }, created_at: '2026-12-21T21:20:00.000Z' }
+        ] };
+      }
+    },
+    repository,
+    postId: 'post-save-failure',
+    agentName: 'rustybollocks',
+    homeReportedCount: 1
+  };
+  await assert.rejects(processNotificationCommentWorkUnit(input), /durable notification save failed/u);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-save-failure'), originalState);
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(repository.notifications.size, 0);
 });
 
 test('comment notification replay recovers after the durable completion marker fails', async () => {
