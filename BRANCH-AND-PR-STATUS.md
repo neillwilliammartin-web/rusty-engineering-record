@@ -1,3 +1,12 @@
+## Branch protection follow-up — 21 December 2026, 00:49 UTC
+
+- GitHub branch metadata currently reports `protected: false` for both `main` and `rusty-production-release-20261211`.
+- The integration was denied access (HTTP 403) to the classic branch-protection detail endpoint, so I cannot verify whether repository-level rulesets provide equivalent protection.
+- This is **not** permission to change branch settings now. Rules may interact with the controlled release workflow, bot commits and hands-off operation.
+- Follow-up: inspect repository rulesets/branch rules with an authorized view; design a safe protection policy for the production release branch and documentation branch; test workflow compatibility before enabling anything. No branch settings were changed.
+
+---
+
 ## Branch retention audit — 21 December 2026, 00:44 UTC
 
 - A complete paginated GitHub branch search returned **exactly 1,005 branch names** (ten full pages plus five final entries; the next cursor returned no branches).
