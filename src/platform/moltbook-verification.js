@@ -2681,7 +2681,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
       ...(record.platformRejectedOperationCue === true || (Number(record.platformFeedback?.statusCode) === 400 &&
           [record.platformFeedback.error, record.platformFeedback.hint, record.platformFeedback.message]
             .some(value => typeof value === 'string' &&
-              /\b(?:operation|operator|arithmetic|multiply|times|divide|division|subtract|minus|addition|add)\b/iu.test(value)))
+              /\b(?:operation|operator|arithmetic|multiply|multiplication|times|divide|division|subtract|subtraction|minus|addition|add)\b/iu.test(value)))
         ? ['platform-rejected-operation-cue'] : [])
     ])
     .filter(check => knownChecks.has(check)));
@@ -2705,7 +2705,7 @@ function buildCompactVerificationLearningGuidance(records = [], maximumCharacter
     return Number(feedback?.statusCode) === 400 &&
       [feedback.error, feedback.hint, feedback.message].some(value =>
         typeof value === 'string' &&
-        /\b(?:operation|operator|arithmetic|multiply|times|divide|division|subtract|minus|addition|add)\b/iu.test(value));
+        /\b(?:operation|operator|arithmetic|multiply|multiplication|times|divide|division|subtract|subtraction|minus|addition|add)\b/iu.test(value));
   });
   // Only this fixed classification reaches the solver. Never copy provider
   // text into a later prompt, even when it looks like a useful instruction.
@@ -2759,7 +2759,7 @@ function sanitisePreviousVerificationLearning(records = []) {
     const platformRejectedOperationCue = Number(rawFeedback?.statusCode) === 400 &&
       [rawFeedback.error, rawFeedback.hint, rawFeedback.message].some(value =>
         typeof value === 'string' &&
-        /\b(?:operation|operator|arithmetic|multiply|times|divide|division|subtract|minus|addition|add)\b/iu.test(value));
+        /\b(?:operation|operator|arithmetic|multiply|multiplication|times|divide|division|subtract|subtraction|minus|addition|add)\b/iu.test(value));
     return {
       status: record.status === 'verified' ? 'verified' : 'failed',
       reason: safeText(record.reason, 100) ?? 'unknown',
