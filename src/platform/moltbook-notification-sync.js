@@ -365,18 +365,19 @@ export async function readNotificationInboxPageWorkUnit({
         error: Object.freeze({ code: 'INVALID_RESPONSE' })
       });
     }
+    const classified = classifyNotificationInboxPage(page.items);
     return Object.freeze({
       status: 'available',
       reason: null,
       notSent: false,
       page: Object.freeze({
         items: page.items,
-        // Workflow page snapshots must not retain private-message content.
-        publicItems: Object.freeze(page.items.filter(item => !isPrivateMessageNotification(item))),
+        // Workflow snapshots retain only deduplicated public events, never private-message content.
+        publicItems: Object.freeze(classified.notifications.filter(item => !isPrivateMessageNotification(item))),
         nextCursor: page.nextCursor,
         hasMore: page.hasMore
       }),
-      classified: Object.freeze(classifyNotificationInboxPage(page.items)),
+      classified: Object.freeze(classified),
       error: null
     });
   } catch (error) {
