@@ -20,6 +20,12 @@ on:
       - 'src/platform/moltbook-research-sources.js'
       - 'tests/platform/moltbook-research-sources.test.js'
       - 'tests/worker/runtime-factory.test.js'
+      - 'src/worker/research-workflow-entrypoint.js'
+      - 'src/worker/research-workflow-instance.js'
+      - 'src/worker/research-workflow-worker.js'
+      - 'tests/worker/research-workflow-entrypoint.test.js'
+      - 'tests/worker/research-workflow-instance.test.js'
+      - 'wrangler.research-workflow-offline.jsonc'
       - 'tests/unit/heartbeat-engine.test.js'
       - 'src/application/heartbeat-reporting.js'
       - 'src/worker/scheduled-handler.js'
@@ -60,6 +66,8 @@ jobs:
           node-version: 24
       - name: Install locked dependencies
         run: npm ci
+      - name: Dry-run research Workflow entrypoint bundle (no resource creation)
+        run: npx wrangler deploy --config wrangler.research-workflow-offline.jsonc --dry-run
       - name: Confirm no live credentials are available
         run: |
           test -z "$CLOUDFLARE_API_TOKEN"
