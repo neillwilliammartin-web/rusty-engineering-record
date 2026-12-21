@@ -1935,10 +1935,10 @@ test('protected Worker subrequest lanes fit the Cloudflare Free ceiling with one
     'three fresh public actions retain one authoritative read per endpoint plus headroom');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.notifications, 10,
     'one inbox page plus nine post-comment pages can clear a multi-page backlog');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
-    'optional conversations and RSS have a bounded four-request lane');
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 4,
-    'three global feeds and one rotating source have a dedicated discovery lane');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 1,
+    'optional research yields to protected discovery and has one request for fallback or RSS');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 7,
+    'three global feeds, two searches and two community feeds have a dedicated discovery lane');
   assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
     'three fresh thread comment reads have their own reserve, independent of RSS');
 });
@@ -1967,12 +1967,11 @@ test('external subrequest budget refuses work before Cloudflare hard failure', a
 
 
 test('optional research cannot consume Profile B discovery request reserve', async () => {
-  assert.equal(
-    WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery + WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads,
-    7,
-    'Profile B retains seven dedicated discussion-research requests across feed discovery and fresh-thread reads'
-  );
-  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 4,
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery, 7,
+    'Profile B has seven protected source-discovery requests');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, 3,
+    'fresh-thread comment reads have a separate reserve');
+  assert.equal(WORKER_SUBREQUEST_BUDGET_PLAN.researchOptional, 1,
     'optional research has its own smaller pool and cannot borrow the dedicated seven');
   const sent = [];
   const pools = createResearchSubrequestBudgetPools(async url => {
@@ -1980,7 +1979,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return { ok: true };
   });
 
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 1; index += 1) {
     await pools.optionalFetch('https://example.com/optional-' + index);
   }
   await assert.rejects(pools.optionalFetch('https://example.com/optional-overflow'), error => {
@@ -1990,7 +1989,7 @@ test('optional research cannot consume Profile B discovery request reserve', asy
     return true;
   });
 
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 7; index += 1) {
     await pools.discoveryFetch('https://example.com/discovery-' + index);
   }
   await assert.rejects(pools.discoveryFetch('https://example.com/discovery-overflow'), error => {
@@ -2012,10 +2011,10 @@ test('optional research cannot consume Profile B discovery request reserve', asy
 
   assert.equal(sent.length, 11);
   assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), {
-    name: 'research-optional', limit: 4, used: 4, remaining: 0
+    name: 'research-optional', limit: 1, used: 1, remaining: 0
   });
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), {
-    name: 'research-discovery', limit: 4, used: 4, remaining: 0
+    name: 'research-discovery', limit: 7, used: 7, remaining: 0
   });
   assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), {
     name: 'research-thread-reads', limit: 3, used: 3, remaining: 0

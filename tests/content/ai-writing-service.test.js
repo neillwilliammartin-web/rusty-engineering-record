@@ -2075,6 +2075,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.doesNotMatch(prompt, /mandatory first-person stance/i);
   assert.match(prompt, /Avoid forced jokes, stock first-person catchphrases/i);
   assert.equal(brief.recentStyleGuard.window, 10);
+  assert.equal(brief.rules.length, 2);
+  assert.match(brief.rules.join(' '), /one useful reader-value point/iu);
+  assert.match(brief.rules.join(' '), /visible edge cue/iu);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));

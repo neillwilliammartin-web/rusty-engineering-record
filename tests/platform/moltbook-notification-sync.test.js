@@ -3034,6 +3034,11 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   const result = await sync.sync();
   const job = repository.jobs.get('notification-reply:comment-pipeline-diagnostics');
   assert.equal(result.replyJobsCreated, 0);
+  assert.equal(result.draftFailureDetails.length, 1);
+  assert.equal(result.draftFailureDetails[0].reason, 'worker_pipeline_failure');
+  assert.equal(result.draftFailureDetails[0].diagnostics.provider.failureStage, 'creative-context');
+  assert.equal(result.draftFailureDetails[0].diagnostics.provider.providerInvoked, false);
+  assert.equal(JSON.stringify(result.draftFailureDetails).includes('do not persist this raw pipeline message'), false);
   assert.equal(job.state, 'held');
   assert.equal(job.payload.draftFailureReason, 'WORKER_PIPELINE_FAILURE');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureClass, 'pipeline-error');
@@ -3042,6 +3047,40 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   assert.equal(job.payload.draftFailureDiagnostics.provider.pipelineErrorCode, 'WORKER_PIPELINE_FAILURE');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerInvoked, false);
   assert.equal(Object.hasOwn(job.payload.draftFailureDiagnostics.provider, 'rawMessage'), false);
+});
+
+test('notification scan prefers one bulk cursor-state read when the repository supports it', async () => {
+  const repository = makeRepository();
+  let batchCalls = 0;
+  let singleCalls = 0;
+  repository.getNotificationCommentPageStates = async postIds => {
+    batchCalls += 1;
+    assert.deepEqual(postIds, ['post-bulk-cursor']);
+    return [];
+  };
+  repository.getNotificationCommentPageState = async () => {
+    singleCalls += 1;
+    throw new Error('individual cursor read should not be used when batch read succeeds');
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-20T22:15:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'notification-bulk-cursor', post_id: 'post-bulk-cursor', comment_id: 'comment-bulk-cursor'
+        }], has_more: false };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { return null; }
+  });
+  await sync.sync();
+  assert.equal(batchCalls, 1);
+  assert.equal(singleCalls, 0);
 });
 
 test('failed inbox-page cursor persistence retains the post-scan cursor for safe continuation', async () => {
@@ -3109,6 +3148,7 @@ test('exhausted notification request lane defers comment GET without failure mar
   assert.equal(result.postsChecked, 0);
   assert.equal(result.postScanBlocked, false);
   assert.equal(result.postScanDeferredForBudget, true);
+  assert.deepEqual(result.notificationRequestBudget, { name: 'notifications', limit: 1, used: 1, remaining: 0 });
   assert.equal(result.notificationInboxReadFailed, false);
   assert.equal(result.notificationInboxReadDeferredForBudget, false);
   assert.equal(result.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
