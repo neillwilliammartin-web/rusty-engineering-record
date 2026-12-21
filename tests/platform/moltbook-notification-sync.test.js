@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -4183,6 +4183,73 @@ test('notification comment work units process one unprocessed comment and preser
   assert.throws(() => selectNotificationCommentWorkUnit(selected, processed, 0), /limit must be/u);
 });
 
+
+test('notification inbox cursor commit stays held until the whole page is complete', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: false,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: 'next-page',
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.pageCursorPersisted, null);
+  assert.equal(writes, 0);
+});
+
+test('notification inbox cursor commit uses the atomic paired-cursor repository operation', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint(value) { calls.push(value); return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: 'next-page',
+    hasMore: true
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.atomic, true);
+  assert.equal(result.pageCursorAdvanced, true);
+  assert.deepEqual(calls, [{ pageCursor: 'next-page', scanCursor: null }]);
+});
+
+test('notification inbox cursor commit fails closed on a repeated next cursor', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'same-page',
+    nextPageCursor: 'same-page',
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'next-inbox-page-cursor-unavailable');
+  assert.equal(writes, 0);
+});
+
+test('notification inbox cursor commit reports a partial legacy fallback without hiding scan-cursor failure', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationPageCursor(value) { calls.push(['page', value]); return true; },
+      async setNotificationScanCursor(value) { calls.push(['scan', value]); throw new Error('scan reset failed'); }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: null,
+    hasMore: false
+  });
+  assert.equal(result.status, 'partial');
+  assert.equal(result.pageCursorPersisted, true);
+  assert.equal(result.scanCursorReset, false);
+  assert.deepEqual(calls, [['page', null], ['scan', null]]);
+});
 
 test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
   const requested = [];
