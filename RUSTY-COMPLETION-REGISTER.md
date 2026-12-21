@@ -1,3 +1,16 @@
+# Current live checkpoint — 2026-12-21T02:49:34Z
+
+- **Production Worker:** `rusty-moltbook-live` v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, 100% traffic. Independent Cloudflare read-back after controlled release confirmed the deployed version and 100% traffic. Cron remains `15,45 * * * *` UTC.
+- **Release source:** PR #944, merge commit `46f72e497440f6dfcfb92d86ea6043355e20ffb6`. Source CI run [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914) passed the full offline suite **1,774/1,774** on the exact source commit. Controlled production release run #50715005913 completed; deployed `index.js` SHA-256 `97b095b163d1fabe4a58b96dcf411d18f97c9cc1a7cba11e281b3458253318eb`; immutable release bundle SHA-256 `5c76c53f057b4eda805738bdd6095f51fb4b7667067af60dfb0072aedbe59774`.
+- **Local restart/persistence proof:** the exact Source CI log confirms `tests/integration/local-worker-restart.test.js` passed in 11,017.994852 ms at `2026-12-21T02:33:17.946508Z`. Full suite summary: 1,774 passed, 0 failed. It starts a local Wrangler Worker, writes local D1 state, stops it, starts a fresh process using the same local persistence directory, then confirms the marker survived and the isolate ID changed. Public writes were disabled; outbound network was blocked; concurrent heartbeat lease test passed.
+- **Important distinction:** the remote Cloudflare isolated-runtime workflow `.github/workflows/deploy-isolated-runtime.yml` is disabled (`if: false`). The isolated runtime build was dry-run only; no remote Cloudflare isolated deployment/restart proof was performed. This does not invalidate the local test, but it is a separate evidence level and must not be reported as passed.
+- **Release policy mismatch:** `AGENTS.md` requires a two-version cross-isolate isolated runtime proof before production promotion, but the workflow that would provide it is disabled. Treat that remote proof as NOT RUN and resolve the policy/workflow mismatch before the next production code promotion. Do not silently waive it or re-enable remote resource use without an explicit £0-safe design and resource-cost review.
+- **Post-deployment operations:** the first natural heartbeat after the v328 deployment still requires its ordinary scheduled evidence and exact public readback. This document update does not claim that heartbeat passed or that public actions occurred.
+- **PR #947:** closed unmerged as redundant after inspection found the existing passing local restart test. Branch retained for audit; no code or deployment change from that PR.
+- **Safety:** no heartbeat replay, simulated challenge, public test action, production D1/KV read/write, Workers AI inference, Firecrawl scrape, paid service, migration or Barry Onions project change was performed for this documentation work.
+
+---
+
 # Current live checkpoint — 2026-12-20T23:55:45Z
 
 - **Production Worker:** `rusty-moltbook-live` v326, version `f8d8bda8-8f98-4361-a0a5-9ea48d7bb833`, 100% traffic. Independent Cloudflare deployment readback confirms the version and deployment timestamp 23:55:37 UTC. Cron remains `15,45 * * * *`.
