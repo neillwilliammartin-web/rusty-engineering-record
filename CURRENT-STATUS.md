@@ -1,3 +1,25 @@
+# Current production and candidate status — 2026-12-21T21:35Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains the live production version at 100% traffic; natural Cron remains `15,45 * * * *` UTC.
+- Latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; CPU was 822 ms. No public action or write occurred. Root cause is unknown and this is not confirmed Cloudflare quota exhaustion.
+- The CPU incident is OPEN. Offline CPU profiles do not prove live CPU compliance. Do not claim it is fixed.
+- No production Worker, Cron, binding, D1 row, secret, public-action switch, traffic setting or Workflow resource was changed during this candidate work.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains open and draft on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`.
+- Exact code/test head before this status-document update: `ce62fe68b8a0fec92f479a61bebb257c85651e6c`. All five exact-head gates passed: Source CI [50904381865] (**1,853/1,853, 0 failed**), first-pass writing [50904381920], offline verification [50904381849], candidate offline CPU profile [50904381837], and fast PR feedback [50904381845].
+- Research coordinator now selects one due joined conversation or one eligible discussion candidate from compact D1 projections. Completed work-unit IDs are excluded on refresh; due-time, follow-up, retry, deferral and editorial eligibility are preserved. Missing legacy `terminalSkip` metadata now safely means false.
+- Full offline Source CI includes a passing local two-process Wrangler Workflow restart proof and isolated-runtime dry-run. The request-budget envelope carries all eight lane counters across recreated runtimes; Profile B's protected discovery pool remains 7/7 after local restart.
+- **Not production-integrated:** the normal scheduled :15/:45 runner still uses the existing inline heartbeat/research path. Feed, agent discovery, follow planning, recommendations, notification post processing, public-write/challenge/readback and reporting are not all separate production Workflow steps. No per-step production CPU proof exists.
+
+## Release boundary and next work
+- Keep PR #963 draft/unmerged and Worker v331 live. The release checkpoint still prohibits further production deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default. No remote Workflow resource, production D1/KV operation, migration, AI request, Moltbook request/write, heartbeat replay, manual trigger/restart, paid service, upgrade or overage.
+- Next engineering priority: extract one independently callable notification post-processing operation from the sync facade, with durable completion and page-cursor tests; then add notification page/item/comment units to the local coordinator. Preserve all eight request-budget lanes, zero automatic side-effect retries, and all existing action caps.
+
+---
+
 # Current production status — 2026-12-21T19:26:12.411Z
 
 ## Live production
