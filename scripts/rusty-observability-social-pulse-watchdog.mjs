@@ -153,8 +153,10 @@ export function formatSocialPulseSummary(result) {
   const aggregate = result.aggregate;
   const lines = [
     'RUSTY SOCIAL PULSE — EXACT HEARTBEAT REPORT',
-    'Status: ' + (result.status === 'checked' ? 'CHECKED' : result.status.toUpperCase()),
+    'Current heartbeat record: ' + (result.status === 'checked' ? 'CHECKED' : 'PARTIAL'),
     'Heartbeat ID: ' + (result.heartbeatId ?? 'not supplied'),
+    'Scheduled: ' + (result.heartbeatSummary?.scheduledTime ?? 'not recorded') +
+      '; observed: ' + (result.heartbeatSummary?.observedAt ?? 'not recorded'),
     'Query window (UTC): ' + result.queryWindow.from + ' to ' + result.queryWindow.to,
     'Heartbeats with Social Pulse: ' + aggregate.heartbeatsWithSocialPulse,
     'Unique interactions: ' + aggregate.uniqueInteractionCount,
@@ -163,6 +165,90 @@ export function formatSocialPulseSummary(result) {
     'Non-deduplicable interactions: ' + aggregate.nonDeduplicableRecords,
     ''
   ];
+
+  const heartbeat = result.heartbeatSummary;
+  lines.push('', 'HEARTBEAT WORK');
+  if (!heartbeat) {
+    lines.push('- The exact Worker event was returned, but its safe step summary could not be read.');
+  } else {
+    lines.push('- ' + (heartbeat.status ?? 'Status not recorded') +
+      '; ' + (heartbeat.finished === true ? 'finished' : heartbeat.finished === false ? 'not finished' : 'finish state not recorded') +
+      '; ' + (heartbeat.publicWrites ?? 'public writes not recorded') + ' public writes across ' +
+      (heartbeat.stepCount ?? 'an unrecorded number of') + ' steps.');
+    for (const step of heartbeat.stepSummaries ?? []) {
+      if (step.researchProfile) {
+        const research = step.research ?? {};
+        const parts = [];
+        if (research.feedScans?.attempted !== undefined) parts.push(research.feedScans.attempted + ' feed scans');
+        if (Array.isArray(research.discussionSources)) parts.push(research.discussionSources.length + ' discussion sources');
+        if (research.discussionsFound !== undefined) parts.push(research.discussionsFound + ' discussions found');
+        if (research.threadsChecked !== undefined) parts.push(research.threadsChecked + ' threads checked');
+        if (research.commentsQueued !== undefined) parts.push(research.commentsQueued + ' comments queued');
+        if (research.commentsSkipped !== undefined) parts.push(research.commentsSkipped + ' comments skipped');
+        if (research.firstPassAccepted !== undefined || research.firstPassFailures !== undefined) {
+          parts.push((research.firstPassAccepted ?? 'not recorded') + ' first-pass accepted / ' +
+            (research.firstPassFailures ?? 'not recorded') + ' failed');
+        }
+        if (research.repairedAccepted !== undefined) parts.push(research.repairedAccepted + ' accepted after repair');
+        lines.push('- Profile ' + step.researchProfile.toUpperCase() + ': ' +
+          (step.researchProfileStatus ?? step.status ?? 'status not recorded') +
+          (parts.length ? ' — ' + parts.join('; ') : '') + '.');
+      }
+      const notification = step.notifications;
+      if (notification) {
+        const parts = [];
+        for (const [key, label] of [
+          ['pagesRead', 'pages read'], ['postsChecked', 'posts checked'], ['commentsChecked', 'comments checked'],
+          ['replyJobsCreated', 'reply jobs created'], ['draftAttempts', 'reply drafts attempted'],
+          ['draftAccepted', 'reply drafts accepted'], ['draftFailures', 'reply drafts failed'], ['pendingWork', 'pending items']
+        ]) if (notification[key] !== undefined) parts.push(notification[key] + ' ' + label);
+        if (notification.pageCursorPersisted !== undefined) parts.push('cursor ' + (notification.pageCursorPersisted ? 'saved' : 'not saved'));
+        if (notification.pageCursorAdvanced !== undefined) parts.push('cursor ' + (notification.pageCursorAdvanced ? 'advanced' : 'not advanced'));
+        if (notification.pageCursorHasMore === true) parts.push('more pages remain');
+        if (notification.inboxReadFailed === true) parts.push('inbox read failed');
+        if (parts.length) lines.push('- Notifications: ' + parts.join('; ') + '.');
+      }
+      const pulse = step.socialPulse;
+      if (pulse) {
+        const parts = [];
+        for (const [key, label] of [
+          ['interactions', 'interactions'], ['repeatActors', 'repeat contacts'],
+          ['newFollowers', 'new followers'], ['pendingCount', 'pending']
+        ]) if (pulse[key] !== undefined) parts.push(pulse[key] + ' ' + label);
+        if (parts.length) lines.push('- Social activity: ' + parts.join('; ') + '.');
+        for (const item of (pulse.recentInteractions ?? []).slice(-3)) {
+          lines.push('  - ' + (item.actorName ?? 'Unknown account') + ' [' + (item.type ?? 'interaction') +
+            ']: ' + (item.contentPreview ?? 'No public text supplied') +
+            (item.replyStatus ? ' — ' + item.replyStatus : '') + '.');
+        }
+      }
+      const scheduledPost = step.scheduledPost;
+      if (scheduledPost) {
+        const qaCount = scheduledPost.qaFailures
+          ? Object.values(scheduledPost.qaFailures).reduce((total, value) => total + value, 0) : null;
+        const details = [];
+        if (scheduledPost.editorialTotal !== undefined) details.push('quality score ' + scheduledPost.editorialTotal);
+        if (scheduledPost.editorialPassed !== undefined) details.push(scheduledPost.editorialPassed ? 'editorial checks passed' : 'editorial checks failed');
+        if (qaCount !== null) details.push(qaCount + ' writing checks flagged');
+        if (details.length) lines.push('- Scheduled post: ' + details.join('; ') + '.');
+      }
+      const budgetLine = (label, budget) => {
+        const snapshot = budget?.sharedBudget ?? budget?.actionBudget ?? budget;
+        if (!snapshot || typeof snapshot !== 'object') return null;
+        const used = snapshot.used ?? snapshot.committed;
+        const limit = snapshot.dailyLimit;
+        const remaining = snapshot.remaining;
+        if (used === undefined && limit === undefined && remaining === undefined) return null;
+        return '- ' + label + ': ' + (used ?? 'not recorded') + ' used / ' +
+          (limit ?? 'limit not recorded') + ' allowed / ' +
+          (remaining ?? 'remaining not recorded') + ' left.';
+      };
+      for (const line of [
+        budgetLine('Shared comment/reply allowance', step.sharedCommentReplyBudget),
+        budgetLine('Notification-reply allowance', step.notificationReplyBudget)
+      ]) if (line) lines.push(line);
+    }
+  }
 
   lines.push('REPEAT CONTACTS');
   if (aggregate.repeatActors.length) {
@@ -315,8 +401,10 @@ export async function runObservabilitySocialPulseWatchdog({
   const normalized = normalizeObservabilitySocialPulseRows(rows);
   const priorHeartbeats = Array.isArray(priorState?.heartbeats) ? priorState.heartbeats : [];
   const merged = mergeHeartbeats(priorHeartbeats, normalized.heartbeats, nowMs);
+  const heartbeatSummary = normalized.heartbeatSummaries.find(item =>
+    item.heartbeatId === safeId && item.scheduledTime === scheduled.toISOString()) ?? null;
   const normalizationIncomplete = normalized.stats.normalizationIncomplete ||
-    normalized.stats.normalisedHeartbeats === 0;
+    normalized.stats.normalisedSummaryRows === 0 || heartbeatSummary === null;
   let historyGapSince = parseIso(priorState?.historyGapSince);
   const previousLastQueriedMs = parseIso(priorState?.lastQueriedTo);
   const staleCheckpointGap = previousLastQueriedMs !== null &&
@@ -342,9 +430,10 @@ export async function runObservabilitySocialPulseWatchdog({
   const canAdvanceCheckpoint = !queryTruncated && !queryBudgetExceeded;
   const result = {
     ok: true,
-    status: aggregate.coverageStatus === 'bounded-query-complete' && !queryBudgetExceeded ? 'checked' : 'partial',
+    status: !queryTruncated && !queryBudgetExceeded && !normalizationIncomplete ? 'checked' : 'partial',
     errors: [],
     heartbeatId: safeId,
+    heartbeatSummary,
     queryWindow: { from, to },
     query,
     normalization: normalized.stats,
