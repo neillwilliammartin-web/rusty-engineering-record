@@ -138,7 +138,7 @@ function safeStepSummary(step) {
   const output = {};
   const stepNumber = safeCount(step.step);
   if (stepNumber !== null) output.step = stepNumber;
-  const durationMs = safeCount(step.stepDurationMs);
+  const durationMs = safeCount(step.durationMs ?? step.stepDurationMs);
   if (durationMs !== null) output.durationMs = durationMs;
   for (const key of ['status', 'action', 'reasonCode', 'jobKind', 'researchProfile', 'researchProfileStatus']) {
     const item = safeText(step[key]);
