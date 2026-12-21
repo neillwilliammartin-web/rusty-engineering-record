@@ -469,6 +469,7 @@ function summariseScheduledStep(step, index) {
     resultValidationErrors.length > 0;
   return {
     step: index + 1,
+    durationMs: count(step?.stepDurationMs),
     status: step?.heartbeatReport?.status ?? result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? step?.heartbeatStatus ?? step?.status ?? 'unknown',
     action: step?.action ?? result?.action ?? null,
     reasonCode: safeStepReasonCode(step?.reason ?? result?.reason ?? step?.heartbeatReport?.reason),
@@ -685,6 +686,9 @@ export function createScheduledHandler({
           finished: false,
           heartbeatId: null,
           scheduledTime,
+          runtimeInitDurationMs: null,
+          stepBatchDurationMs: 0,
+          durationMs: 0,
           stepSummaries: []
         };
         if (typeof logger?.info === 'function') {
@@ -711,11 +715,15 @@ export function createScheduledHandler({
     }
 
     let runtime;
+    let runtimeInitDurationMs = null;
+    const runtimeInitStartedAt = performance.now();
     try {
       const scheduledMinute = new Date(scheduledTime).getUTCMinutes();
       const workProfile = scheduledMinute === 15 ? 'a' : scheduledMinute === 45 ? 'b' : 'all';
       runtime = await createRuntime(env, { workProfile });
+      runtimeInitDurationMs = Math.max(0, Math.round(performance.now() - runtimeInitStartedAt));
     } catch (error) {
+      runtimeInitDurationMs = Math.max(0, Math.round(performance.now() - runtimeInitStartedAt));
       if (getD1DailyResource(error)) {
         recordScheduledError(logger, error, 'runtime-start', {
           cron: controller.cron, scheduledTime, heartbeatId: null
@@ -733,6 +741,9 @@ export function createScheduledHandler({
           finished: false,
           heartbeatId: null,
           scheduledTime,
+          runtimeInitDurationMs,
+          stepBatchDurationMs: 0,
+          durationMs: runtimeInitDurationMs,
           stepSummaries: []
         };
         if (typeof logger?.info === 'function') {
@@ -765,6 +776,9 @@ export function createScheduledHandler({
         finished: false,
         heartbeatId: null,
         scheduledTime,
+        runtimeInitDurationMs,
+        stepBatchDurationMs: 0,
+        durationMs: runtimeInitDurationMs,
         stepSummaries: []
       };
       if (typeof logger?.info === 'function') {
@@ -802,6 +816,9 @@ export function createScheduledHandler({
         finished: false,
         heartbeatId: null,
         scheduledTime,
+        runtimeInitDurationMs,
+        stepBatchDurationMs: 0,
+        durationMs: runtimeInitDurationMs,
         stepSummaries: []
       };
       if (typeof logger?.info === 'function') {
@@ -819,10 +836,12 @@ export function createScheduledHandler({
 
     const steps = [];
     const executionId = crypto.randomUUID();
+    const stepBatchStartedAt = performance.now();
     let waitBeforeNextStep = false;
     for (let stepIndex = 0; stepIndex < maxStepsPerCron; stepIndex += 1) {
       if (waitBeforeNextStep) await sleep(publicWriteGapMs);
       let result;
+      const stepStartedAt = performance.now();
       try {
         result = await runtime.runScheduledStep({
           runId: `rusty-worker-${scheduledTime}-${executionId}-step-${stepIndex + 1}`,
@@ -848,6 +867,10 @@ export function createScheduledHandler({
           result = failedWakeResult(details, 'worker-step-failed');
         }
       }
+      const stepDurationMs = Math.max(0, Math.round(performance.now() - stepStartedAt));
+      result = result && typeof result === 'object' && !Array.isArray(result)
+        ? { ...result, stepDurationMs }
+        : { result, stepDurationMs };
       steps.push(result);
       const heartbeatResult = result?.result && typeof result.result === 'object' ? result.result : result;
       const researchProfile = heartbeatResult?.researchProfileAttempted ??
@@ -894,6 +917,9 @@ export function createScheduledHandler({
       waitBeforeNextStep = mayHaveWrittenPublicly(result);
     }
 
+    const stepBatchDurationMs = Math.max(0, Math.round(performance.now() - stepBatchStartedAt));
+    const stepDurationMsTotal = steps.reduce((total, step) => total + Math.max(0, Number(step?.stepDurationMs ?? 0)), 0);
+    const stepDurationMsMax = steps.reduce((maximum, step) => Math.max(maximum, Number(step?.stepDurationMs ?? 0)), 0);
     const last = steps[steps.length - 1] ?? {};
     const stepSummaries = steps.map(summariseScheduledStep);
     const heartbeatId = last?.logicalHeartbeatId ??
@@ -907,6 +933,11 @@ export function createScheduledHandler({
         ['completed', 'completed-with-holds'].includes(last?.heartbeatStatus ?? last?.status ?? last?.result?.heartbeatStatus ?? last?.result?.status),
       heartbeatId,
       scheduledTime,
+      runtimeInitDurationMs,
+      stepBatchDurationMs,
+      stepDurationMsTotal,
+      stepDurationMsMax,
+      durationMs: runtimeInitDurationMs === null ? stepBatchDurationMs : runtimeInitDurationMs + stepBatchDurationMs,
       stepSummaries
     };
 
@@ -917,6 +948,11 @@ export function createScheduledHandler({
         scheduledTime,
         stepCount: batch.stepCount,
         publicWrites: batch.publicWrites,
+        runtimeInitDurationMs: batch.runtimeInitDurationMs,
+        stepBatchDurationMs: batch.stepBatchDurationMs,
+        stepDurationMsTotal: batch.stepDurationMsTotal,
+        stepDurationMsMax: batch.stepDurationMsMax,
+        durationMs: batch.durationMs,
         maxStepsPerCron,
         action: last?.action ?? last?.result?.action ?? 'unknown',
         ran: steps.some((step) => step?.ran === true || step?.result?.ran === true),
