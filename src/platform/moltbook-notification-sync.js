@@ -316,6 +316,89 @@ function notificationPage(response) {
   return { items, nextCursor: typeof nextCursor === 'string' && nextCursor.trim() ? nextCursor : null, hasMore };
 }
 
+/**
+ * Read and classify exactly one bounded Moltbook notification inbox page.
+ * This unit is read-only: it never persists notifications or advances the
+ * inbox cursor. A Workflow caller owns durable completion and cursor commits.
+ */
+export async function readNotificationInboxPageWorkUnit({
+  readClient,
+  cursor = null,
+  limit = 50
+} = {}) {
+  if (!readClient || typeof readClient.getNotifications !== 'function') {
+    throw new TypeError('notification inbox work unit requires an inbox reader');
+  }
+  if (cursor !== null && (typeof cursor !== 'string' || cursor.length > 512 ||
+      /[\u0000-\u001f]/u.test(cursor))) {
+    throw new TypeError('notification inbox work unit cursor is invalid');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new TypeError('notification inbox work unit limit must be from 1 to 100');
+  }
+  const budget = typeof readClient.getBudgetSnapshot === 'function'
+    ? readClient.getBudgetSnapshot() : null;
+  if (Number.isFinite(budget?.remaining) && budget.remaining < 1) {
+    return Object.freeze({
+      status: 'deferred',
+      reason: 'protected-request-budget-exhausted',
+      notSent: true,
+      page: null,
+      classified: null,
+      error: null
+    });
+  }
+  try {
+    const response = await readClient.getNotifications({
+      limit,
+      ...(cursor ? { cursor } : {})
+    });
+    const page = notificationPage(response);
+    if (!Array.isArray(page.items)) {
+      return Object.freeze({
+        status: 'failed',
+        reason: 'invalid-notification-page',
+        notSent: false,
+        page: null,
+        classified: null,
+        error: Object.freeze({ code: 'INVALID_RESPONSE' })
+      });
+    }
+    return Object.freeze({
+      status: 'available',
+      reason: null,
+      notSent: false,
+      page: Object.freeze({
+        items: page.items,
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore
+      }),
+      classified: Object.freeze(classifyNotificationInboxPage(page.items)),
+      error: null
+    });
+  } catch (error) {
+    if (isD1DailyRowReadLimitError(error)) throw error;
+    if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+      return Object.freeze({
+        status: 'deferred',
+        reason: 'protected-request-budget-exhausted',
+        notSent: true,
+        page: null,
+        classified: null,
+        error: null
+      });
+    }
+    return Object.freeze({
+      status: 'failed',
+      reason: 'notification-inbox-read-failed',
+      notSent: false,
+      page: null,
+      classified: null,
+      error: notificationReadErrorSummary(error)
+    });
+  }
+}
+
 function commentPage(response) {
   const responseRoot = object(response);
   const data = responseRoot?.data;
