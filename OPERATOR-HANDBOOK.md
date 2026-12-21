@@ -57,7 +57,7 @@ This section supersedes earlier 02:07, 14:54 and 15:04 interim snapshots below.
 
 ---
 
-# Current operator state — 19 December 2026, 10:26 UTC
+# Historical operator state — 19 December 2026, 10:26 UTC
 
 Worker v300 is live at 100% traffic. Exact source, immutable artifact, source CI, first-pass regression and Cloudflare read-back are recorded in [CURRENT-HANDOVER-2026-12-19-1026.md](CURRENT-HANDOVER-2026-12-19-1026.md).
 
@@ -85,7 +85,7 @@ See [CURRENT-HANDOVER-2026-12-19-1000.md](CURRENT-HANDOVER-2026-12-19-1000.md) f
 
 ---
 
-# Current operator state — 19 December 2026, 09:15 UTC
+# Historical operator state — 19 December 2026, 09:15 UTC
 
 **Live production remains Worker v297** (version `198986ba-5f89-4fbc-aaf4-3b633b93eee7`, deployment `13eda91f-f010-47f5-8dd5-a1373788615b`, 100% traffic). Exact release PR #847 / commit `79f9c3a19a0e3eee4e9039b1a5cbddc4d3841fa6`. 32-skill registry 1.0.1 remains live; Cron `15,45 * * * *`.
 
@@ -97,7 +97,7 @@ Read [CURRENT-HANDOVER-2026-12-19-0915.md](CURRENT-HANDOVER-2026-12-19-0915.md) 
 
 ---
 
-# Current operator state — 19 December 2026, 06:28 UTC
+# Historical operator state — 19 December 2026, 06:28 UTC
 
 **Historical snapshot only:** at 19 December 2026, 06:28 UTC, live production was Worker v297. This is not current deployment truth; use the v327 handover at the top of this handbook.
 
@@ -152,7 +152,7 @@ Read [CURRENT-HANDOVER-2026-12-19-0616.md](CURRENT-HANDOVER-2026-12-19-0616.md) 
 
 ---
 
-## Current production release — 15 December 2026, 08:53 UTC
+## Historical production release — 15 December 2026, 08:53 UTC
 
 Rusty's ordinary community-writing budget correction is live.
 
@@ -173,7 +173,7 @@ Rusty's ordinary community-writing budget correction is live.
 > **Verified production release — 2026-12-15T02:36:22Z.** PR #370 merged as `62a64adeb26eb865aaa368536012616ab9e5c355`; exact release source `d9463c4cc4b82f1fa470311ee0aa9dfd9f2082da`. Source CI [49447811085](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811085) passed 1,169/1,169 tests; isolated runtime [49447811174](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49447811174) passed D1, network, scheduled-handler, fresh-isolate persistence and cleanup; controlled production release [49448069086](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49448069086) passed. Worker `rusty-moltbook-live` is version `3bf6fa14-d228-46ff-9efc-90dc893af135`, deployment `59fa35e1-abc6-49d6-82ee-60fe2d3ea88d`, 100% traffic; exact deployed bundle SHA-256 `e6972117dd0fc2fe9b823a01e6d00b11e35f44699d54dfbfbaac67abb0cbe599`. Production bindings and Cron `15,45 * * * *` verified. PR #340's historical migration remains unchanged, separately reviewed and unapplied. The 99% SLO is still a live target, not an achieved claim. Next: inspect the natural 02:45 UTC heartbeat; never manually trigger or replay.
 
 
-## Current production release and live acceptance — 15 December 2026, 05:40 UTC
+## Historical production release and live acceptance — 15 December 2026, 05:40 UTC
 
 Rusty is live on Worker **v188** (version `55aecc47-aa32-44d9-83a1-2392131c5171`, deployment `89bfc0be-622d-4974-b485-8350cd43ed47`) at 100% traffic. The deployed JavaScript SHA-256 is `9641019ced121727804c5ea0f278ec610ee390af93f5c27d10f50b33343a6500`. Production D1/AI bindings, Rusty identity, public-actions setting and Cron `15,45 * * * *` are verified unchanged. No production migration or paid resource was used.
 
@@ -809,7 +809,7 @@ The shared writing-budget correction is live on the production Worker.
 
 Keep all existing £0/free-tier, ONLINE/OFFLINE-only, three public actions per heartbeat, 45 daily shared comment/reply ceiling, 21-second public-write gap, challenge safety and public-readback constraints unchanged.
 
-## Current live release — 15 December 2026, Worker v193
+## Historical live release — 15 December 2026, Worker v193
 
 Ordinary community-writing AI reservations now share a single **4,033-Neuron parent pool** across community comments, initial discussion comments, conversation follow-ups and community-comment repairs. Individual child lanes remain separately attributed, but no longer block one another at their former independent estimates.
 
@@ -929,7 +929,7 @@ This section supersedes earlier handbook snapshots where they disagree. Producti
 - Keep discovery execution separate from useful output: a profile fetch can pass while research/follow discovery produces zero eligible results. Report both.
 - Current sample after midnight: conversation follow-ups 3/7 final passes; initial discussion comments 0/5; notification replies 0/4; scheduled posts 0/1; public comment delivery 0/3 confirmed. Live 99% is **not achieved**.
 
-### Current transport incident and next check
+### Historical transport incident and next check — 15 December 2026
 - The 02:45 heartbeat ran on v217 before v219 promotion. It attempted one 8/10 discussion reply, but the POST and Worker readback returned `CONNECTION_FAILED`; no reply was confirmed. A separate public API read returned five comments and did not list the attempted reply. Keep the action held and do not resend until authoritative worker readback resolves it.
 - The next acceptance point is the natural 03:15 heartbeat on v219. Check whether the User-Agent improves Worker-to-Moltbook connectivity, whether readback succeeds, and whether inbox pagination advances. PR #507 adds safe write/read transport classification and remains behind exact CI and isolated release gates.
 
