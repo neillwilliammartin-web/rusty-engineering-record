@@ -78,6 +78,18 @@ function fakeD1() {
   };
 }
 
+test('D1 discovery context can omit candidate inventory for a selected candidate work unit', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db);
+  const context = await repo.listDiscussionDiscoveryContext({ limit: 2000, includeCandidates: false });
+  assert.deepEqual(context.candidates, []);
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /discussion_candidate_window AS/u);
+  assert.match(query.sql, /WHERE kind = 'discussion-candidate' AND 0/u);
+  assert.doesNotMatch(query.sql, /discussion_candidate_window[\s\S]*?LIMIT \?/u);
+  assert.deepEqual(query.values, [2000, 2000, 2000]);
+});
+
 test('D1 adapter loads one selected research record by its primary key', async () => {
   const db = fakeD1();
   const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });
