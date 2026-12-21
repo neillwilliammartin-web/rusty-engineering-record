@@ -298,6 +298,8 @@ test('a confirmed D1 daily row-read limit thrown by preflight returns OFFLINE be
   assert.equal(result.offUntil, '2026-12-16T00:00:00.000Z');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
+  assert.ok(Number.isSafeInteger(result.stepBatch.preflightDurationMs));
+  assert.ok(Number.isSafeInteger(result.stepBatch.preflightDurationMs));
   assert.equal(result.stepBatch.runtimeInitDurationMs, null);
   assert.equal(result.stepBatch.stepBatchDurationMs, 0);
   assert.equal(result.stepBatch.durationMs, 0);
