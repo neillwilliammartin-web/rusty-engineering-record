@@ -177,6 +177,105 @@ export function selectNotificationCommentWorkUnit(selectedComments, processedCom
   });
 }
 
+/**
+ * Select one resumable comment from a single fetched post page. The selector
+ * is pure: it does not read, write, draft, acknowledge or advance any cursor.
+ */
+export function selectNotificationPostCommentWorkUnit({
+  comments,
+  postNotifiedCommentIds = [],
+  processedCommentIds = [],
+  homeReportedCount = 0,
+  pendingNotifications = [],
+  agentName,
+  homeLatestAt = null,
+  limit = 1
+} = {}) {
+  const asSet = (value, label) => {
+    if (value instanceof Set) return new Set(value);
+    if (Array.isArray(value)) return new Set(value);
+    throw new TypeError(label + ' must be an array or Set');
+  };
+  if (!Array.isArray(comments)) throw new TypeError('notification post comments must be an array');
+  if (!Array.isArray(pendingNotifications)) throw new TypeError('pending notification records must be an array');
+  if (typeof agentName !== 'string' || !agentName.trim()) throw new TypeError('notification post selector requires the Rusty agent name');
+  if (!Number.isSafeInteger(homeReportedCount) || homeReportedCount < 0 || homeReportedCount > 200) {
+    throw new TypeError('home notification count must be an integer from 0 to 200');
+  }
+  if (homeLatestAt !== null && !iso(homeLatestAt)) throw new TypeError('home activity timestamp is invalid');
+  const notifiedIds = asSet(postNotifiedCommentIds, 'notified comment IDs');
+  const processedIds = asSet(processedCommentIds, 'processed comment IDs');
+  const flattenedComments = [...flattenComments(comments)];
+  const deletedCommentIds = new Set(flattenedComments
+    .filter(isDeletedComment)
+    .map(commentId)
+    .filter(Boolean));
+  const eligibleComments = flattenedComments.filter(comment => !isDeletedComment(comment)).map(comment => ({
+    comment,
+    id: commentId(comment),
+    author: authorName(comment),
+    content: commentText(comment),
+    receivedAt: iso(comment?.created_at ?? comment?.createdAt)
+  })).filter(item => item.id && item.author && item.author !== agentName &&
+    typeof item.content === 'string' && item.content.trim() && item.receivedAt &&
+    (!homeLatestAt || Date.parse(item.receivedAt) <= Date.parse(homeLatestAt)));
+  const eligibleById = new Map(eligibleComments.map(item => [item.id, item]));
+  for (const saved of pendingNotifications) {
+    const id = typeof saved?.commentId === 'string' ? saved.commentId.trim() : '';
+    const author = typeof saved?.authorName === 'string' ? saved.authorName.trim() : '';
+    const content = typeof saved?.content === 'string' ? saved.content.trim() : '';
+    const receivedAt = iso(saved?.receivedAt);
+    if (!id || deletedCommentIds.has(id) || !author || author === agentName ||
+        !content || !receivedAt) continue;
+    const existing = eligibleById.get(id);
+    eligibleById.set(id, {
+      ...(existing ?? {
+        comment: {
+          id,
+          content,
+          author: { name: author },
+          created_at: receivedAt,
+          parent_id: saved.parentCommentId ?? null
+        },
+        id,
+        author,
+        content,
+        receivedAt
+      }),
+      resumePending: true
+    });
+  }
+  const allEligibleComments = [...eligibleById.values()];
+  const selectedComments = new Map();
+  for (const item of allEligibleComments) {
+    if (notifiedIds.has(item.id) && !processedIds.has(item.id)) {
+      selectedComments.set(item.id, item);
+    }
+  }
+  for (const item of allEligibleComments) {
+    if (pendingNotifications.some(saved => saved?.commentId === item.id)) {
+      selectedComments.set(item.id, { ...item, resumePending: true });
+    }
+  }
+  if (homeReportedCount > processedIds.size + selectedComments.size) {
+    for (const item of allEligibleComments) {
+      if (processedIds.size + selectedComments.size >= homeReportedCount) break;
+      if (!processedIds.has(item.id) && !selectedComments.has(item.id)) {
+        selectedComments.set(item.id, item);
+      }
+    }
+  }
+  const workUnit = selectNotificationCommentWorkUnit(selectedComments, processedIds, limit);
+  return Object.freeze({
+    items: workUnit.items,
+    hasMore: workUnit.hasMore,
+    remainingCount: workUnit.remainingCount,
+    flattenedComments,
+    deletedCommentIds: [...deletedCommentIds],
+    selectedCount: selectedComments.size
+  });
+}
+
 export function classifyNotificationInboxPage(items) {
   if (!Array.isArray(items)) throw new TypeError('notification inbox page items must be an array');
   const notifications = [];
