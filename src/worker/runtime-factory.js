@@ -96,8 +96,8 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   headroom: 1,
   coreReads: 5,
   notifications: 10,
-  researchOptional: 4,
-  researchDiscovery: 4,
+  researchOptional: 1,
+  researchDiscovery: 7,
   researchThreadReads: 3,
   publicActions: 8,
   authoritativeReadback: 7,
@@ -392,7 +392,7 @@ export function createRustyWorkerRuntime(env, {
     'hobbies', 'relationships', 'education', 'weather', 'everyday life'
   ]);
   const researchDiscoverySources = createMoltbookResearchSources({
-    client: researchDiscoveryReadClient, interests: researchInterests
+    client: researchDiscoveryReadClient, fallbackClient: researchReadClient, interests: researchInterests
   });
   const researchThreadReadSources = createMoltbookResearchSources({
     client: researchThreadReadClient, interests: researchInterests

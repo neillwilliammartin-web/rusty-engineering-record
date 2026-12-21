@@ -126,11 +126,11 @@ function isTransientPublicReadFailure(error) {
     [500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsWithFallback(client, options) {
+async function readPublicPostsWithFallback(client, options, { fallbackClient = client } = {}) {
   try {
     return await client.getPosts(options);
   } catch (primaryError) {
-    if (!isPublicFeedFallbackEligible(primaryError) || typeof client.getPublicPosts !== 'function') throw primaryError;
+    if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
     // The three primary feeds are attempted first. A public fallback is used
     // only for an eligible read failure and consumes the same protected slot;
     // the rotating supplementary source is then explicitly deferred.
@@ -139,7 +139,7 @@ async function readPublicPostsWithFallback(client, options) {
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
     let response;
     try {
-      response = await client.getPublicPosts(options);
+      response = await fallbackClient.getPublicPosts(options);
     } catch (fallbackError) {
       const wrapped = new Error('The unauthenticated public feed fallback also failed.', { cause: fallbackError });
       Object.assign(wrapped, {
@@ -245,7 +245,7 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
   };
 }
 
-export function createMoltbookResearchSources({ client, interests = [] } = {}) {
+export function createMoltbookResearchSources({ client, fallbackClient = client, interests = [] } = {}) {
   if (!client || typeof client.getPosts !== 'function' || typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
     throw new TypeError('A complete Moltbook read client is required');
@@ -323,142 +323,36 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
     },
 
     async listDiscussions({ limit = 50, now = Date.now() } = {}) {
-      // Keep all three high-yield global feeds in every heartbeat, then use
-      // one rotating supplementary source. The four feed-discovery calls and
-      // three fresh-thread reads use separate protected request pools.
-      const baseFeedResults = await Promise.allSettled([
-        readPublicPostsWithFallback(client, { sort: 'new', limit }),
-        readPublicPostsWithFallback(client, { sort: 'hot', limit }),
-        readPublicPostsWithFallback(client, { sort: 'rising', limit })
-      ]);
-      const baseResponses = baseFeedResults
-        .filter(result => result.status === 'fulfilled')
-        .map(result => result.value);
-      const sourceDiagnostics = baseFeedResults.map((result, index) => {
-        const fallback = result.status === 'fulfilled'
-          ? result.value?.__rustyPublicFallback ?? null : null;
-        const errorCode = result.status === 'rejected'
-          ? result.reason?.code ?? result.reason?.name ?? 'read-failed' : null;
-        const failure = result.status === 'rejected' ? result.reason : null;
-        return {
-          source: 'posts:' + ['new', 'hot', 'rising'][index],
-          status: result.status === 'fulfilled' ? 'available'
-            : errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
-          itemCount: result.status === 'fulfilled' ? postsFrom(result.value).length : 0,
-          ...(errorCode ? { errorCode } : {}),
-          ...(failure && Number.isInteger(failure.status) ? { errorStatus: failure.status } : {}),
-          ...(failure && typeof failure.failureCategory === 'string' ? { failureCategory: failure.failureCategory } : {}),
-          ...(failure && typeof failure.endpoint === 'string' ? { endpoint: failure.endpoint } : {}),
-          ...(failure && typeof failure.platformError === 'string' ? { platformError: failure.platformError } : {}),
-          ...(failure && typeof failure.platformHint === 'string' ? { platformHint: failure.platformHint } : {}),
-          ...(failure && typeof failure.responseBodyKind === 'string' ? { responseBodyKind: failure.responseBodyKind } : {}),
-          ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode,
-            primaryErrorStatus: fallback.errorStatus, primaryFailureCategory: fallback.failureCategory } : {}),
-          ...(failure?.publicFallbackAttempted === true ? {
-            fallbackAttempted: true,
-            primaryErrorCode: failure.primaryErrorCode ?? null,
-            primaryErrorStatus: failure.primaryErrorStatus ?? null,
-            primaryFailureCategory: failure.primaryFailureCategory ?? null,
-            fallbackErrorCode: failure.fallbackErrorCode ?? errorCode
-          } : {})
-        };
-      });
-      const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
-      const discoveryCycle = Number.isFinite(searchTimeMs)
-        ? Math.floor(searchTimeMs / (30 * 60_000)) : 0;
-      const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
-      const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
-        ((Math.floor(supplementarySearchCycle / 2) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) + AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
-      ];
-      const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
-        ((supplementarySearchCycle % BROAD_DISCUSSION_SEARCH_TERMS.length) + BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
-      ];
-      const useCommunitySource = discoveryCycle % 2 === 1;
-      const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
-      const discoveryBudget = typeof client.getBudgetSnapshot === 'function'
-        ? client.getBudgetSnapshot() : null;
-      const supplementaryRequestAvailable = !discoveryBudget ||
-        !Number.isFinite(discoveryBudget.remaining) || discoveryBudget.remaining > 0;
-      const searchResults = !useCommunitySource && typeof client.search === 'function' &&
-          supplementaryRequestAvailable
-        ? await Promise.all([searchTerm].map(async query => {
-            try {
-              return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
-            } catch (error) {
-              const errorCode = error?.code ?? error?.name ?? 'read-failed';
-              return { query, response: null, errorCode,
-                deferred: errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' };
-            }
-          }))
-        : [];
-      if (!useCommunitySource && typeof client.search === 'function' && !supplementaryRequestAvailable) {
-        sourceDiagnostics.push({
-          source: 'search:' + searchTerm.slice(0, 36),
-          status: 'deferred',
-          itemCount: 0,
-          reason: 'discovery-request-budget-exhausted'
-        });
-      }
-      const searchResponses = searchResults.map(item => item.response);
-      for (const item of searchResults) {
-        sourceDiagnostics.push({
-          source: 'search:' + item.query.slice(0, 36),
-          status: item.deferred ? 'deferred' : item.response ? 'available' : 'unavailable',
-          itemCount: postsFrom(item.response).length,
-          ...(item.errorCode ? { errorCode: item.errorCode } : {})
-        });
-      }
-      const broadSearchTerms = new Set([broadSearchOne]);
-      // Keep broad-search provenance separate from the rotating agent query.
-      const broadDiscoveryIds = new Set(searchResults
-        .filter(item => broadSearchTerms.has(item.query))
-        .flatMap(item => postsFrom(item.response))
-        .map(post => post?.id ?? post?.post_id)
-        .filter(id => typeof id === 'string' && id.trim()));
-
-      // Alternate the supplementary search with one verified non-general
-      // community feed. This preserves forum diversity without starving reads.
-      const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
-        DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
-      const selectedCommunities = useCommunitySource
-        ? [DISCUSSION_COMMUNITY_ROTATION[communityStart]]
-        : [];
-      const communityResponses = await Promise.all(selectedCommunities.map(async submolt => {
-        const currentBudget = typeof client.getBudgetSnapshot === 'function'
-          ? client.getBudgetSnapshot() : null;
-        if (currentBudget && Number.isFinite(currentBudget.remaining) && currentBudget.remaining < 1) {
-          sourceDiagnostics.push({
-            source: 'submolt:' + submolt,
-            status: 'deferred',
-            itemCount: 0,
-            reason: 'discovery-request-budget-exhausted'
-          });
-          return { posts: [] };
+      const feedSorts = ['new', 'hot', 'rising'];
+      const readSource = async (source, request) => {
+        const budget = typeof client.getBudgetSnapshot === 'function' ? client.getBudgetSnapshot() : null;
+        if (budget && budget.remaining !== null && budget.remaining !== undefined &&
+            Number.isFinite(Number(budget.remaining)) && Number(budget.remaining) < 1) {
+          return { source, posts: [], diagnostic: {
+            source, status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted'
+          }};
         }
+        if (typeof request !== 'function') return { source, posts: [], diagnostic: {
+          source, status: 'unavailable', itemCount: 0, errorCode: 'source-client-unavailable'
+        }};
         try {
-          const response = await readPublicPostsWithFallback(client, {
-            sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
-          });
-          // Preserve the verified community when feed responses omit it.
-          const posts = postsFrom(response).map(post => ({
-            ...post,
-            submolt_name: submoltNameFrom(post) ?? submolt
-          }));
+          const response = await request();
+          const posts = postsFrom(response);
           const fallback = response?.__rustyPublicFallback ?? null;
-          sourceDiagnostics.push({
-            source: 'submolt:' + submolt,
-            status: 'available',
-            itemCount: posts.length,
-            ...(fallback ? { fallbackUsed: true, fallbackErrorCode: fallback.errorCode } : {})
-          });
-          return { posts };
+          return { source, posts, diagnostic: {
+            source, status: 'available', itemCount: posts.length,
+            ...(fallback ? {
+              fallbackUsed: true,
+              fallbackErrorCode: fallback.errorCode ?? null,
+              primaryErrorStatus: fallback.errorStatus ?? null,
+              primaryFailureCategory: fallback.failureCategory ?? null
+            } : {})
+          }};
         } catch (error) {
-          sourceDiagnostics.push({
-            source: 'submolt:' + submolt,
-            status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true
-              ? 'deferred' : 'unavailable',
-            itemCount: 0,
-            errorCode: error?.code ?? error?.name ?? 'read-failed',
+          const errorCode = error?.code ?? error?.name ?? 'read-failed';
+          const deferred = error?.notSent === true && !error?.primaryErrorCode;
+          return { source, posts: [], diagnostic: {
+            source, status: deferred ? 'deferred' : 'unavailable', itemCount: 0, errorCode,
             ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
             ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
             ...(typeof error?.endpoint === 'string' ? { endpoint: error.endpoint } : {}),
@@ -470,12 +364,60 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
               primaryErrorCode: error.primaryErrorCode ?? null,
               primaryErrorStatus: error.primaryErrorStatus ?? null,
               primaryFailureCategory: error.primaryFailureCategory ?? null,
-              fallbackErrorCode: error.fallbackErrorCode ?? error?.code ?? null
-            } : {})
-          });
-          return { posts: [] };
+              fallbackErrorCode: error.fallbackErrorCode ?? errorCode
+            } : {}),
+            ...(error?.primaryErrorCode && error?.notSent === true ? { fallbackDeferred: true } : {})
+          }};
         }
+      };
+      // Three global feeds, two independent searches and two community feeds.
+      // Public fallbacks use the separate optional request lane.
+      const baseFeedResults = await Promise.all(feedSorts.map(sort =>
+        readSource('posts:' + sort, () => readPublicPostsWithFallback(
+          client, { sort, limit }, { fallbackClient }
+        ))
+      ));
+      const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
+      const discoveryCycle = Number.isFinite(searchTimeMs)
+        ? Math.max(0, Math.floor((searchTimeMs - DISCUSSION_DISCOVERY_EPOCH_MS) / (30 * 60_000))) : 0;
+      const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
+      const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
+        ((Math.floor(supplementarySearchCycle / 2) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) +
+          AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
+      ];
+      const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
+        ((supplementarySearchCycle % BROAD_DISCUSSION_SEARCH_TERMS.length) +
+          BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
+      ];
+      const searchQueries = [
+        { source: 'search:broad', query: broadSearchOne, broad: true },
+        { source: 'search:agent', query: agentImprovementSearch, broad: false }
+      ];
+      const searchResults = await Promise.all(searchQueries.map(item => {
+        if (typeof client.search !== 'function') return Promise.resolve({
+          source: item.source, query: item.query, broad: item.broad, posts: [],
+          diagnostic: { source: item.source, status: 'unavailable', itemCount: 0, errorCode: 'search-client-unavailable' }
+        });
+        return readSource(item.source, () => client.search(item.query, {
+          type: 'posts', limit: Math.min(10, limit)
+        })).then(result => ({ ...result, query: item.query, broad: item.broad }));
       }));
+      const broadDiscoveryIds = new Set(searchResults.filter(item => item.broad)
+        .flatMap(item => item.posts)
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
+      const communityStart = (discoveryCycle * 2) % DISCUSSION_COMMUNITY_ROTATION.length;
+      const selectedCommunities = [
+        DISCUSSION_COMMUNITY_ROTATION[communityStart],
+        DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length]
+      ];
+      const communityResults = await Promise.all(selectedCommunities.map(submolt =>
+        readSource('submolt:' + submolt, () => readPublicPostsWithFallback(client, {
+          sort: 'new', limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)), submolt
+        }, { fallbackClient }))
+      ));
+      const sourceDiagnostics = [...baseFeedResults, ...searchResults, ...communityResults]
+        .map(result => result.diagnostic);
       const seenIds = new Set();
       const uniquePosts = items => items.filter(post => {
         const id = post?.id ?? post?.post_id;
@@ -483,18 +425,20 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         seenIds.add(id);
         return true;
       });
-      // Reserve the small, deliberately sampled community pool before the
-      // much larger global feeds. A newest-first global sort previously
-      // allowed 150 general-feed posts to evict every non-general forum item.
-      const communityPosts = uniquePosts(communityResponses.flatMap(postsFrom));
-      const globalPosts = uniquePosts([...baseResponses, ...searchResponses].flatMap(postsFrom));
+      const communityPosts = uniquePosts(communityResults.flatMap((result, index) =>
+        result.posts.map(post => ({
+          ...post, submolt_name: submoltNameFrom(post) ?? selectedCommunities[index]
+        }))
+      ));
+      const globalPosts = uniquePosts([
+        ...baseFeedResults.flatMap(result => result.posts),
+        ...searchResults.flatMap(result => result.posts)
+      ]);
       const newestFirst = (a, b) =>
         Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0);
       const candidateLimit = Math.min(150, Math.max(1, Math.floor(limit) * 3));
-      const posts = [
-        ...communityPosts.sort(newestFirst),
-        ...globalPosts.sort(newestFirst)
-      ].slice(0, candidateLimit);
+      const posts = [...communityPosts.sort(newestFirst), ...globalPosts.sort(newestFirst)]
+        .slice(0, candidateLimit);
       const discovered = posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
@@ -516,22 +460,23 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           authorName: author?.name ?? null,
           interests: matchedInterests(post, interests),
           activityScore: activity(post),
-          qualityScore: Number.isFinite(Number(post.quality_score ?? post.qualityScore)) ? Math.max(0, Math.min(10, Number(post.quality_score ?? post.qualityScore))) : 0,
+          qualityScore: Number.isFinite(Number(post.quality_score ?? post.qualityScore))
+            ? Math.max(0, Math.min(10, Number(post.quality_score ?? post.qualityScore))) : 0,
           qualityScoreAvailable: Number.isFinite(Number(post.quality_score ?? post.qualityScore)),
           upvotes: Number(post.upvotes ?? post.upvote_count ?? post.score ?? 0) || 0,
           commentCount: Number(post.comment_count ?? post.comments_count ?? 0) || 0,
           url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
           createdAt: post.created_at ?? post.createdAt ?? null
         }];
-      // Preserve a wider local candidate pool than the number of draft attempts;
-      // rankDiscussions uses it to rotate across forums and authors without more API calls.
       }).slice(0, Math.min(150, Math.max(1, Math.floor(limit) * 3)));
       Object.defineProperty(discovered, 'diagnostics', {
         enumerable: false,
         value: {
           sources: sourceDiagnostics,
           sourcePostCount: communityPosts.length + globalPosts.length,
-          eligibleDiscussionCount: discovered.length
+          eligibleDiscussionCount: discovered.length,
+          selectedCommunities,
+          searchQueries: searchQueries.map(item => ({ source: item.source, query: item.query }))
         }
       });
       return discovered;
