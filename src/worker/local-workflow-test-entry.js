@@ -133,7 +133,6 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           now,
           heartbeatId: markerId,
           candidates: savedCandidates,
-          completedWorkUnitKeys: [discoveryUnit.kind + ':' + discoveryUnit.recordId]
         });
         if (candidateUnit?.kind !== 'discussion-candidate' ||
             candidateUnit.recordId !== markerId + ':candidate') {
@@ -154,8 +153,9 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           phase: 'discussion-candidate',
           workUnit: candidateUnit,
           cursor: { item: 1 },
+          completedWorkUnit: true,
           subrequestBudgetSnapshot: firstResult.subrequestBudgetSnapshot
-        }, { completedWorkUnit: true });
+        });
         const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,created_at,updated_at,payload_json)
           VALUES ('isolated_workflow_test',?,?,?,?)
@@ -217,8 +217,9 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           phase: 'complete',
           workUnit: null,
           cursor: { item: 2 },
+          completedWorkUnit: true,
           subrequestBudgetSnapshot: nextSnapshot
-        }, { completedWorkUnit: true });
+        });
         const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,created_at,updated_at,payload_json)
           VALUES ('isolated_workflow_test',?,?,?,?)
