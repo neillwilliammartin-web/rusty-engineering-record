@@ -121,3 +121,13 @@
 - **Post-comment cursor commit:** `commitNotificationPostCommentPageWorkUnit()` validates the expected saved cursor and refuses to advance while any selected comment remains pending. It persists the next cursor only after the comment checkpoint is complete.
 - **Exact-head gates:** Source CI 1,889/1,889; first-pass writing, offline verification, fast PR feedback and offline CPU profile all passed (runs 50910814561, 50910814488, 50910815592, 50910814707, 50910815031). Build checks were dry-run only.
 - **Still outstanding:** these independently callable operations are not yet orchestrated as separate Workflow steps; inbox event persistence and reply draft/queue/acknowledgement remain in the compatibility synchroniser. The coordinator must carry the same request-budget snapshot through every recreated runtime before production activation.
+
+
+## Durable inbox event step — 2026-12-21T22:15:47Z
+
+- **Exact tested source SHA:** `5f18a9a6543c17f12ffffd126a9df36f1ee330df`, PR #963 remains open/draft.
+- Exposed `persistNotificationInboxItemWorkUnit()` through the synchroniser as `persistInboxItemWorkUnit()`. Deterministic event IDs make record persistence replay-safe; private messages are excluded; unknown typed events are recorded as unclassified; unconfirmed saves fail closed.
+- Added `runNotificationInboxItemStep()`: one event per zero-retry durable Workflow step, validates active event identity, restores the heartbeat-scoped request-budget snapshot in a fresh runtime, persists the item, and returns the updated snapshot in the envelope. No inbox GET, AI draft or public write occurs in this step.
+- Stable event IDs support `id`, `event_id`, `eventId`, `notification_id` and `notificationId`.
+- Exact-SHA gates: Source CI 1,900/1,900; first-pass writing, offline verification, fast PR feedback and offline CPU profile passed (runs 50912046965, 50912046883, 50912046953, 50912046929, 50912046890). Production and isolated Wrangler builds were dry-runs only.
+- **Not yet integrated:** no sequential inbox-page Workflow loop, reply drafting/queue/acknowledgement orchestration or production Cron/Workflow binding. Keep the inbox cursor held until all page items and reply work are durably complete. The legacy `sync()` path remains the compatibility implementation.
