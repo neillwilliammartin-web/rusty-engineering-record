@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, selectNotificationCommentWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, selectNotificationCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -3670,6 +3670,30 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
     'all three pending jobs retain their exact state and identity');
 });
 
+
+test('notification post work units select a stable bounded page and resume after completed IDs', () => {
+  const first = selectNotificationPostWorkUnit(
+    ['post-a', 'post-b', 'post-a', '', 'post-c'],
+    new Set(),
+    1
+  );
+  assert.deepEqual(first, { items: ['post-a'], hasMore: true, remainingCount: 2 });
+  const second = selectNotificationPostWorkUnit(
+    ['post-a', 'post-b', 'post-a', 'post-c'],
+    new Set(first.items),
+    1
+  );
+  assert.deepEqual(second, { items: ['post-b'], hasMore: true, remainingCount: 1 });
+  const final = selectNotificationPostWorkUnit(
+    ['post-a', 'post-b', 'post-c'],
+    new Set([...first.items, ...second.items]),
+    1
+  );
+  assert.deepEqual(final, { items: ['post-c'], hasMore: false, remainingCount: 0 });
+  assert.throws(() => selectNotificationPostWorkUnit(null, new Set(), 1), /must be an array/u);
+  assert.throws(() => selectNotificationPostWorkUnit([], [], 1), /must be a Set/u);
+  assert.throws(() => selectNotificationPostWorkUnit([], new Set(), 0), /limit must be/u);
+});
 
 test('notification comment work units process one unprocessed comment and preserve remaining IDs', () => {
   const selected = new Map([
