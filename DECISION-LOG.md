@@ -1,3 +1,17 @@
+## Decision 051 — Preserve branch history until individual retention review; do not sync divergent lines
+
+**Recorded:** 2026-12-21T00:50:00Z  
+**Scope:** GitHub repository housekeeping and source/release integrity.
+
+- Full read-only inventory found 1,005 branch refs, 971 unique head commits and 20 duplicate-head groups covering 54 refs.
+- No branch is deleted or rewritten as part of this tidy-up. A duplicate head is only a review shortlist; PR associations, tags, workflow references, rollback/recovery value and reachability must be checked per ref before any deletion.
+- GitHub metadata reports `protected:false` for all 1,005 refs; the repository rulesets endpoint returned an empty list. Classic branch-protection detail returned HTTP 403, so treat `main` and `rusty-production-release-20261211` as unprotected pending owner-level confirmation. Do not enable rules blindly; test compatibility with controlled releases and documentation automation first.
+- `main` is the current operator-documentation/coordination branch. `rusty-production-release-20261211` is the production source branch at deployed v327 commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`. They are diverged and must not be merged, rebased, cherry-picked or reset as routine housekeeping.
+- Runtime changes must follow the controlled production release branch/PR process. Documentation commits on `main` do not alter production.
+- No branch protection setting, Worker, D1/KV data, secret, Cron or production configuration was changed by this audit.
+
+---
+
 ## Decision 050 — No deployed Cloudflare test Worker; offline-only validation is current policy
 
 **Recorded:** 2026-12-21T00:48:00Z  
