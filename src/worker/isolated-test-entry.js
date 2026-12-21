@@ -295,7 +295,7 @@ export default {
         try {
           event = await subscription.next();
         } finally {
-          if (typeof subscription.return === 'function') await subscription.return();
+          if (typeof subscription[Symbol.dispose] === 'function') subscription[Symbol.dispose]();
         }
         if (event.done || event.value?.type !== 'wait_started') {
           return Response.json({ ok: false, error: 'Workflow did not enter its durable event wait' }, { status: 409 });
