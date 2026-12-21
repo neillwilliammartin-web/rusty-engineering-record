@@ -169,7 +169,11 @@ test('heartbeat summary exposes exact, plain operational evidence without public
           initialCommentsFirstPassAccepted: 1,
           initialCommentsFirstPassFailures: 1,
           initialCommentsRepairedAccepted: 0,
-          requestBudgets: { discussionDiscovery: { used: 7, limit: 7, remaining: 0 } },
+          requestBudgets: {
+            discussionDiscovery: { used: 7, limit: 7, remaining: 0 },
+            optionalResearch: { used: 1, limit: 3, remaining: 2 },
+            freshThreadReads: { used: 2, limit: 10, remaining: 8 }
+          },
           discussionSourceDiagnostics: {
             sourcePostCount: 184,
             eligibleDiscussionCount: 95,
@@ -181,6 +185,19 @@ test('heartbeat summary exposes exact, plain operational evidence without public
               { source: 'submolt:todayilearned', status: 'available', itemCount: 12 }
             ]
           }
+        },
+        resourceBudgetDiagnostics: {
+          bucket: 'shared-comment-reply', used: 15, pending: 2,
+          uncertain: 0, committed: 12, remaining: 28,
+          resetAt: '2026-12-22T00:00:00.000Z'
+        },
+        notificationReplyBudgetDiagnostics: {
+          bucket: 'notification-reply', used: 4, limit: 15, remaining: 11,
+          resetAt: '2026-12-22T00:00:00.000Z'
+        },
+        sharedCommentReplyBudget: {
+          used: 12, limit: 55, remaining: 43,
+          resetAt: '2026-12-22T00:00:00.000Z'
         },
         notificationSync: {
           available: true,
@@ -211,6 +228,11 @@ test('heartbeat summary exposes exact, plain operational evidence without public
   assert.equal(properties.research_discovery_requests_used, 7);
   assert.equal(properties.research_discovery_requests_limit, 7);
   assert.equal(properties.research_discovery_requests_remaining, 0);
+  assert.equal(properties.research_optional_requests_used, 1);
+  assert.equal(properties.research_fresh_thread_reads_remaining, 8);
+  assert.equal(properties.internal_action_budget.used, 15);
+  assert.equal(properties.notification_reply_budget.used, 4);
+  assert.equal(properties.shared_comment_reply_budget.limit, 55);
   assert.deepEqual(properties.research_discovery_sources.map(source => source.source), [
     'posts:new', 'posts:hot', 'posts:rising', 'search-4', 'community-feed-5'
   ]);
@@ -227,6 +249,8 @@ test('heartbeat summary exposes exact, plain operational evidence without public
   assert.equal(properties.resource_usage.d1.rowsRead, 1200);
   assert.equal(properties.profile_check.status, 'verified');
   assert.equal(properties.step_summaries[0].research.discovery_requests_used, 7);
+  assert.equal(properties.step_summaries[0].internal_action_budget.used, 15);
+  assert.equal(properties.step_summaries[0].notification_reply_budget.used, 4);
 
   const serialized = JSON.stringify(event);
   assert.doesNotMatch(serialized, /PRIVATE|actor-42|https:\/\//u);
