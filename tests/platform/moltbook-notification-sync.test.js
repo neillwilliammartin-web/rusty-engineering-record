@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -4090,6 +4090,50 @@ test('notification comment work units process one unprocessed comment and preser
   assert.throws(() => selectNotificationCommentWorkUnit([], processed, 1), /must be a Map/u);
   assert.throws(() => selectNotificationCommentWorkUnit(selected, [], 1), /must be a Set/u);
   assert.throws(() => selectNotificationCommentWorkUnit(selected, processed, 0), /limit must be/u);
+});
+
+
+test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
+  const requested = [];
+  const readClient = {
+    getBudgetSnapshot() { return { remaining: 3 }; },
+    async getNotifications(options) {
+      requested.push(options);
+      return {
+        notifications: [
+          { id: 'inbox-work-1', type: 'follow', actor: 'Ada' },
+          { id: 'inbox-work-2', type: 'private_message', actor: 'Bea' },
+          { id: 'inbox-work-1', type: 'follow', actor: 'Ada' }
+        ],
+        pagination: { has_more: true, next_cursor: 'inbox-next' }
+      };
+    }
+  };
+  const result = await readNotificationInboxPageWorkUnit({
+    readClient, cursor: 'inbox-current', limit: 25
+  });
+  assert.equal(result.status, 'available');
+  assert.deepEqual(requested, [{ limit: 25, cursor: 'inbox-current' }]);
+  assert.equal(result.page.items.length, 3);
+  assert.equal(result.page.nextCursor, 'inbox-next');
+  assert.equal(result.page.hasMore, true);
+  assert.equal(result.classified.notifications.length, 2);
+  assert.equal(result.classified.noReplyNotifications.length, 1);
+  assert.equal(result.classified.unclassifiedTypedNotifications.length, 0);
+  assert.equal(result.notSent, false);
+});
+
+test('notification inbox page work unit defers before network access when its protected budget is empty', async () => {
+  let reads = 0;
+  const result = await readNotificationInboxPageWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getNotifications() { reads += 1; return { notifications: [] }; }
+    }
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.notSent, true);
+  assert.equal(reads, 0);
 });
 
 test('notification inbox page classification is pure, deduplicated and separates private and unknown typed events', () => {
