@@ -338,7 +338,6 @@ const OCR_EVIDENCE_WORD_REPLACEMENTS = Object.freeze({
   threety: 'thirty',
   meeters: 'meters',
   seecond: 'second',
-  twoo: 'two',
   totaal: 'total',
   whaat: 'what',
   foorce: 'force',
@@ -354,7 +353,7 @@ const OCR_EVIDENCE_WORD_REPLACEMENTS = Object.freeze({
   aceleratesby: 'acceleratesby',
   increeases: 'increases'
 });
-const OCR_EVIDENCE_WORD_PATTERN = /(?:reduceespeedby|aceleratesby|increeases|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|twoo|totaal|whaat|foorcee|foorce|loobsteer|loobster|lobors|lobor|lobsteer|foour|tootall)/gu;
+const OCR_EVIDENCE_WORD_PATTERN = /(?:reduceespeedby|aceleratesby|increeases|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|totaal|whaat|foorcee|foorce|loobsteer|loobster|lobors|lobor|lobsteer|foour|tootall)/gu;
 
 function normalizeEvidenceUncached(value) {
   return typeof value === 'string'
@@ -376,6 +375,9 @@ function normalizeEvidenceUncached(value) {
       // Combine independent exact OCR corrections to avoid rescanning the full evidence string.
       .replace(OCR_EVIDENCE_WORD_PATTERN, match => OCR_EVIDENCE_WORD_REPLACEMENTS[match] ?? match)
       .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|neuwtoons?)/gu, 'newtons')
+      // Keep twoo correction after unit matching: the trailing o can belong to
+      // the OCR-spelled unit prefix "oneeutons" and must not be swallowed.
+      .replace(/twoo/gu, 'two')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
     : '';
 }
