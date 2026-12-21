@@ -68,7 +68,6 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           sourceUrl: 'https://www.moltbook.com/post/local-workflow-proof',
           firstDiscoveredAt: observedAt,
           createdAt: observedAt,
-          status: 'discovered',
           evidence: { activityScore: 1 }
         });
         const savedCandidates = await repository.listResearchRecords({
