@@ -354,8 +354,8 @@ export function createRustyWorkerRuntime(env, {
     ? verificationHandler(response, context)
     : { status: 'quarantined', verified: false, verificationRequired: true, reason: 'verification-handler-not-ready' };
   const loadPendingChallenge = async actionId => {
-    if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return null;
-    const records = await runtime.researchRepository.listResearchRecords({
+    if (typeof researchRepository?.listResearchRecords !== 'function') return null;
+    const records = await researchRepository.listResearchRecords({
       kind: 'verification-challenge-capture', lane: 'owner_other', limit: 32
     });
     return records.find(record =>
@@ -456,15 +456,15 @@ export function createRustyWorkerRuntime(env, {
     solveChallenge: challengeSolver,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
-      if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return [];
-      return runtime.researchRepository.listResearchRecords({
+      if (typeof researchRepository?.listResearchRecords !== 'function') return [];
+      return researchRepository.listResearchRecords({
         kind: 'verification-challenge-learning', lane: 'owner_other', limit: 32
       });
     },
     saveChallenge: async record => {
-      if (typeof runtime.researchRepository?.saveResearchRecord !== 'function' ||
+      if (typeof researchRepository?.saveResearchRecord !== 'function' ||
           typeof record?.actionId !== 'string' || !record.actionId) return false;
-      return saveResearchRecordWithTransientRetry(runtime.researchRepository, {
+      return saveResearchRecordWithTransientRetry(researchRepository, {
         ...record,
         id: 'verification-challenge-capture:' + record.actionId,
         kind: 'verification-challenge-capture',
@@ -474,10 +474,10 @@ export function createRustyWorkerRuntime(env, {
       });
     },
     saveAttempt: async record => {
-      if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return false;
+      if (typeof researchRepository?.saveResearchRecord !== 'function') return false;
       const recordKey = record.actionId ?? record.contentId;
       if (typeof recordKey !== 'string' || !recordKey) return false;
-      const saved = await saveResearchRecordWithTransientRetry(runtime.researchRepository, {
+      const saved = await saveResearchRecordWithTransientRetry(researchRepository, {
         ...record,
         id: 'verification-learning:' + recordKey + ':' +
           String(record.learningEventId ?? 'final').replace(/[^0-9A-Za-z]/gu, '-') + ':' +
@@ -529,22 +529,23 @@ export function createRustyWorkerRuntime(env, {
   // notification drafting with an empty/stale RSS context. This invalidates
   // the existing one-per-wake read; it does not add a read to every draft.
   const originalResearchRepository = runtime.researchRepository;
-  if (originalResearchRepository && typeof originalResearchRepository.saveResearchRecord === 'function') {
-    runtime.researchRepository = new Proxy(originalResearchRepository, {
-      get(target, property) {
-        if (property === 'saveResearchRecord') {
-          return async (...args) => {
-            const saved = await Reflect.apply(target.saveResearchRecord, target, args);
-            sharedResearchRecordsPromise = null;
-            sharedCreativeHistory = null;
-            return saved;
-          };
+  const researchRepository = originalResearchRepository &&
+      typeof originalResearchRepository.saveResearchRecord === 'function'
+    ? new Proxy(originalResearchRepository, {
+        get(target, property) {
+          if (property === 'saveResearchRecord') {
+            return async (...args) => {
+              const saved = await Reflect.apply(target.saveResearchRecord, target, args);
+              sharedResearchRecordsPromise = null;
+              sharedCreativeHistory = null;
+              return saved;
+            };
+          }
+          const value = Reflect.get(target, property, target);
+          return typeof value === 'function' ? value.bind(target) : value;
         }
-        const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? value.bind(target) : value;
-      }
-    });
-  }
+      })
+    : originalResearchRepository;
   const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}, contentType = null) => {
     const now = Number.isFinite(Date.parse(input.checkedAt ?? '')) ? input.checkedAt : clock.now();
     sharedDraftHistoryPromise ??= (async () => {
@@ -562,10 +563,10 @@ export function createRustyWorkerRuntime(env, {
     })();
     sharedResearchRecordsPromise ??= (async () => {
       try {
-        if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return [];
+        if (typeof researchRepository?.listResearchRecords !== 'function') return [];
         const [mixedRecords, rssRecords] = await Promise.all([
-          runtime.researchRepository.listResearchRecords({ limit: 28 }),
-          runtime.researchRepository.listResearchRecords({ kind: 'rss-item', limit: 12 })
+          researchRepository.listResearchRecords({ limit: 28 }),
+          researchRepository.listResearchRecords({ kind: 'rss-item', limit: 12 })
         ]);
         const seen = new Set();
         return [...(Array.isArray(rssRecords) ? rssRecords : []), ...(Array.isArray(mixedRecords) ? mixedRecords : [])]
@@ -585,8 +586,8 @@ export function createRustyWorkerRuntime(env, {
     // newer RSS/community records before the next isolate starts.
     sharedWritingLessonsPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 12 }) : [];
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         return [];
@@ -595,8 +596,8 @@ export function createRustyWorkerRuntime(env, {
 
     sharedCommentHistoryPromise ??= (async () => {
       try {
-        return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
+        return typeof researchRepository?.listResearchRecords === 'function'
+          ? await researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         return [];
@@ -622,8 +623,8 @@ export function createRustyWorkerRuntime(env, {
     if (contentType === 'post') {
       sharedWritingPostExamplesPromise ??= (async () => {
         try {
-          return typeof runtime.researchRepository?.listResearchRecords === 'function'
-            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
+          return typeof researchRepository?.listResearchRecords === 'function'
+            ? await researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-post', limit: 24 }) : [];
         } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
           return [];
@@ -635,8 +636,8 @@ export function createRustyWorkerRuntime(env, {
     if (contentType === 'comment') {
       sharedWritingReplyExamplesPromise ??= (async () => {
         try {
-          return typeof runtime.researchRepository?.listResearchRecords === 'function'
-            ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
+          return typeof researchRepository?.listResearchRecords === 'function'
+            ? await researchRepository.listResearchRecords({ kind: 'writing-quality-example', lane: 'writing-quality-reply', limit: 24 }) : [];
         } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
           return [];
@@ -730,7 +731,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : [])
     ];
     const diagnosticReasons = actionableWritingLessonReasons(reasons, kind);
-    if (!diagnosticReasons.length || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    if (!diagnosticReasons.length || typeof researchRepository?.saveResearchRecord !== 'function') return;
     const createdAt = clock.now();
     const record = {
       id: 'writing-draft-learning:' + crypto.randomUUID(), kind: 'writing-draft-learning',
@@ -741,7 +742,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
     try {
-      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+      await saveResearchRecordWithTransientRetry(researchRepository, record);
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
       /* Learning storage must not turn a safe draft rejection into a public action. */
@@ -749,7 +750,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   };
 
   const recordWritingDraftOutcome = async (input, result, kind, lane) => {
-    if (!['comment', 'post'].includes(kind) || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    if (!['comment', 'post'].includes(kind) || typeof researchRepository?.saveResearchRecord !== 'function') return;
     const reasons = [
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : []),
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
@@ -910,7 +911,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
     try {
-      await saveResearchRecordWithTransientRetry(runtime.researchRepository, record);
+      await saveResearchRecordWithTransientRetry(researchRepository, record);
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
       /* Metrics must never block a safe draft or public-action checks. */
@@ -1067,7 +1068,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       publicActionState,
       settings: researchSettings,
       sources: researchSources,
-      repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
+      repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
       writing: aiWriting ? {
         draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'research-cycle-comment'),
         draftRecommendation: (input) => draftWithSharedWritingMaterials({ ...input,
