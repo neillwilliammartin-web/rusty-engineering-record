@@ -8,7 +8,7 @@ function safeCountMap(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const output = {};
   for (const [key, raw] of Object.entries(value)) {
-    if (!/^[a-z0-9][a-z0-9-]{0,79}$/iu.test(key)) continue;
+    if (!/^[a-z0-9][a-z0-9_-]{0,79}$/iu.test(key)) continue;
     const count = safeCount(raw);
     if (count !== null) output[key] = count;
   }
