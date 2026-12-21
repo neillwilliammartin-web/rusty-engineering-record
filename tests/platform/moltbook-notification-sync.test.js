@@ -3804,7 +3804,7 @@ test('one-comment Workflow unit resumes from a durable checkpoint in a fresh run
 
   // A new isolate receives no in-memory selection state, only the repository.
   const second = await processNotificationCommentWorkUnit({
-    readClient, repository, postId: 'post-resume', limit: 20,
+    readClient, repository, postId: 'post-resume',
     agentName: 'rustybollocks', homeReportedCount: 2
   });
   assert.equal(second.status, 'processed');
