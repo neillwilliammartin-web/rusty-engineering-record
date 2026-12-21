@@ -1,14 +1,40 @@
 const POSTHOG_CAPTURE_URL = 'https://eu.i.posthog.com/capture/';
 const EVENT_NAME = 'rusty_heartbeat_summary';
 const DISTINCT_ID = 'rusty-moltbook-agent';
+const PRIVATE_PROPERTY = /(content|body|prompt|text|message|url|actor|author|token|secret|password|email|user|description|reason|hint|detail|notificationId|postId|commentId|parentCommentId|eventId)/iu;
+const SAFE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
+const SAFE_CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/u;
+const REPORT_COUNT_KEYS = new Set([
+  'workerRuns', 'publicActionsAttempted', 'publicActionsVisible', 'publicActionsConfirmed',
+  'commentActionsAttempted', 'commentActionsVisible', 'commentActionsUnconfirmed',
+  'commentActionsNotVisible', 'commentActionsNotVerified', 'verificationChallengeFailures',
+  'postsVisible', 'postsVerified', 'postsVisibleButUnverified', 'postsConfirmed',
+  'commentsConfirmed', 'commentsVerified', 'notificationRepliesConfirmed', 'followsConfirmed',
+  'profileChecks', 'profileChecksVerified', 'profileChecksUnavailable', 'notificationsSeen',
+  'notificationsReplied', 'notificationsAcknowledged', 'notificationsRetired',
+  'notificationRetirementFailures', 'unclassifiedNotificationsHeld', 'unreadNotificationsReported',
+  'notificationPagesRead', 'notificationPageContinuations', 'notificationPostsAvailable',
+  'notificationPostsSelected', 'notificationPostsChecked', 'notificationPostContinuations',
+  'notificationCommentsChecked', 'notificationCommentsMatched', 'notificationDraftAttempts',
+  'notificationDraftFailures', 'initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted',
+  'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted', 'notificationReplyJobsCreated',
+  'notificationPendingWork', 'notificationWarnings', 'notificationDraftCooldownPauses',
+  'researchItemsSaved', 'researchWarnings', 'researchProfilesAttempted', 'researchProfilesCompleted',
+  'researchProfilesFailed', 'heldItems', 'errors', 'resourceWarnings',
+  'initialCommentsFirstPassAcceptancePercent'
+]);
 
 function safeCount(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
+function optionalCount(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
 function safeStatus(value) {
   const status = String(value ?? 'unknown');
-  return /^(completed|completed-with-holds|failed|allowance-exhausted|paused|paused-after-error|waiting|preflight-unavailable|in-progress|unknown)$/u.test(status)
+  return /^(completed|completed-with-holds|failed|allowance-exhausted|paused|paused-after-error|waiting|preflight-unavailable|in-progress|unknown|available|unavailable|deferred|checked|not-supported)$/u.test(status)
     ? status
     : 'unknown';
 }
@@ -22,17 +48,159 @@ function safeErrorCode(value) {
   return /^RST-[A-Z0-9-]{1,28}$/u.test(code) ? code : null;
 }
 
+function safeCode(value) {
+  return typeof value === 'string' && SAFE_CODE.test(value) ? value : null;
+}
+
 function getStepResult(step) {
   return step?.result && typeof step.result === 'object' ? step.result : step;
 }
 
+function sumOptional(values) {
+  const present = values.filter(Number.isSafeInteger).filter(value => value >= 0);
+  return present.length ? present.reduce((total, value) => total + value, 0) : null;
+}
+
+function safeNumericMap(value, allowedKeys = null) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value)
+    .filter(([key, item]) => SAFE_KEY.test(key) && (!allowedKeys || allowedKeys.has(key)) &&
+      Number.isFinite(item) && item >= 0)
+    .slice(0, 80);
+  return entries.length ? Object.fromEntries(entries.map(([key, item]) => [key, Number(item)])) : null;
+}
+
 /**
- * Build a deliberately small, content-free operational event.
- * Never include Moltbook text, URLs, prompts, credentials, user IDs or raw errors.
+ * Keep only small operational scalars. This deliberately drops prose, public
+ * content, URLs, actor identities, notification IDs and credentials.
+ */
+function safeOperationalSnapshot(value, depth = 0) {
+  if (depth > 3 || value === null || value === undefined) return null;
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    return value.length <= 120 && /^[A-Za-z0-9@._:/-]+$/u.test(value) ? value : null;
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 12).map(item => safeOperationalSnapshot(item, depth + 1))
+      .filter(item => item !== null);
+  }
+  if (typeof value !== 'object') return null;
+  const entries = Object.entries(value)
+    .filter(([key]) => SAFE_KEY.test(key) && !PRIVATE_PROPERTY.test(key))
+    .slice(0, 40)
+    .map(([key, item]) => [key, safeOperationalSnapshot(item, depth + 1)])
+    .filter(([, item]) => item !== null);
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
+function safeDiscoverySource(source, index) {
+  const value = typeof source === 'string' ? source : source?.source;
+  if (typeof value !== 'string') return 'source-' + (index + 1);
+  if (/^posts:(new|hot|rising)$/u.test(value)) return value;
+  if (value.startsWith('search:')) return 'search-' + (index + 1);
+  if (value.startsWith('submolt:')) return 'community-feed-' + (index + 1);
+  return safeCode(value) ?? 'source-' + (index + 1);
+}
+
+function safeDiscoverySources(research) {
+  const diagnostics = research?.discussionSourceDiagnostics;
+  const sources = Array.isArray(diagnostics?.sources)
+    ? diagnostics.sources
+    : Array.isArray(research?.discussionSources) ? research.discussionSources : [];
+  return sources.slice(0, 7).map((source, index) => ({
+    source: safeDiscoverySource(source, index),
+    status: safeStatus(source?.status),
+    item_count: optionalCount(source?.itemCount)
+  }));
+}
+
+function safeStepSummary(step, index) {
+  const result = getStepResult(step);
+  const research = result?.research && typeof result.research === 'object' ? result.research : null;
+  const notification = result?.notificationSync ?? result?.notifications;
+  const budget = research?.requestBudgets?.discussionDiscovery;
+  return {
+    step: optionalCount(result?.step ?? step?.step) ?? index + 1,
+    status: safeStatus(step?.heartbeatReport?.status ?? result?.heartbeatReport?.status ??
+      result?.heartbeatStatus ?? result?.status),
+    action: safeCode(result?.action ?? step?.action),
+    job_kind: safeCode(result?.job?.kind ?? result?.jobKind ?? step?.jobKind),
+    profile: ['a', 'b'].includes(result?.researchProfileAttempted) ? result.researchProfileAttempted
+      : ['a', 'b'].includes(result?.researchProfileCompleted) ? result.researchProfileCompleted : null,
+    public_writes: optionalCount(result?.publicWrites),
+    ordinary_comments_sent: optionalCount(result?.ordinaryCommentsSent),
+    research: research ? {
+      discussions_found: optionalCount(research.discussionsFound),
+      source_posts: optionalCount(research.discussionSourceDiagnostics?.sourcePostCount),
+      eligible_discussions: optionalCount(research.discussionSourceDiagnostics?.eligibleDiscussionCount),
+      unavailable_sources: Array.isArray(research.discussionSourceDiagnostics?.sources)
+        ? research.discussionSourceDiagnostics.sources.filter(item => item?.status === 'unavailable').length : null,
+      threads_checked: optionalCount(research.initialThreadsChecked),
+      comments_queued: optionalCount(research.initialCommentsQueued),
+      comments_skipped: optionalCount(research.initialCommentsSkipped),
+      draft_failures: optionalCount(research.initialCommentsDraftFailures),
+      first_pass_accepted: optionalCount(research.initialCommentsFirstPassAccepted),
+      first_pass_failures: optionalCount(research.initialCommentsFirstPassFailures),
+      repaired_accepted: optionalCount(research.initialCommentsRepairedAccepted),
+      discovery_requests_used: optionalCount(budget?.used),
+      discovery_requests_limit: optionalCount(budget?.limit),
+      discovery_requests_remaining: optionalCount(budget?.remaining),
+      sources: safeDiscoverySources(research)
+    } : null,
+    notifications: notification && typeof notification === 'object' ? {
+      available: typeof notification.available === 'boolean' ? notification.available : null,
+      reply_jobs_created: optionalCount(notification.replyJobsCreated),
+      reply_jobs_resumed: optionalCount(notification.replyJobsResumed),
+      draft_attempts: optionalCount(notification.draftAttempts),
+      draft_accepted: optionalCount(notification.draftAccepted),
+      draft_failures: optionalCount(notification.draftFailures),
+      pending_work: optionalCount(notification.pendingWorkCount ?? notification.pendingWork),
+      posts_remaining_in_page: typeof notification.postsRemainingInPage === 'boolean'
+        ? notification.postsRemainingInPage : null,
+      cursor_advanced: typeof notification.notificationPageCursorAdvanced === 'boolean'
+        ? notification.notificationPageCursorAdvanced
+        : typeof notification.pageCursorAdvanced === 'boolean' ? notification.pageCursorAdvanced : null,
+      cursor_has_more: typeof notification.notificationPageCursorHasMore === 'boolean'
+        ? notification.notificationPageCursorHasMore
+        : typeof notification.pageCursorHasMore === 'boolean' ? notification.pageCursorHasMore : null,
+      inbox_read_failed: typeof notification.notificationInboxReadFailed === 'boolean'
+        ? notification.notificationInboxReadFailed
+        : typeof notification.inboxReadFailed === 'boolean' ? notification.inboxReadFailed : null,
+      inbox_deferred_for_budget: typeof notification.notificationInboxReadDeferredForBudget === 'boolean'
+        ? notification.notificationInboxReadDeferredForBudget
+        : typeof notification.inboxReadDeferredForBudget === 'boolean' ? notification.inboxReadDeferredForBudget : null
+    } : null,
+    error_code: safeErrorCode(result?.errorCode ?? step?.errorCode)
+  };
+}
+
+function getLatestReport(result, rawSteps, stepResults) {
+  const direct = result?.heartbeatReport;
+  if (direct && typeof direct === 'object') return direct;
+  for (let index = rawSteps.length - 1; index >= 0; index -= 1) {
+    const report = rawSteps[index]?.heartbeatReport ?? stepResults[index]?.heartbeatReport;
+    if (report && typeof report === 'object') return report;
+  }
+  return null;
+}
+
+function safeHeartbeatId(result, rawSteps, stepResults) {
+  const values = [
+    result?.heartbeatId, result?.logicalHeartbeatId,
+    ...rawSteps.flatMap(step => [step?.logicalHeartbeatId, step?.heartbeatId]),
+    ...stepResults.flatMap(step => [step?.logicalHeartbeatId, step?.heartbeatId])
+  ];
+  return values.find(value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/u.test(value)) ?? null;
+}
+
+/**
+ * Build one bounded, content-free operational event per natural Cron delivery.
+ * Never include Moltbook text, URLs, prompts, actor identities, credentials or raw errors.
  */
 export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}) {
-  const steps = Array.isArray(result?.steps) ? result.steps : [];
-  const stepResults = steps.map(getStepResult);
+  const rawSteps = Array.isArray(result?.steps) ? result.steps : [];
+  const stepResults = rawSteps.map(getStepResult);
   const status = error
     ? 'failed'
     : safeStatus(result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? result?.status);
@@ -40,19 +208,42 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     step?.researchProfileAttempted === 'a' || step?.researchProfileCompleted === 'a');
   const profileB = stepResults.some(step =>
     step?.researchProfileAttempted === 'b' || step?.researchProfileCompleted === 'b');
-  const ordinaryCommentsSent = stepResults.reduce((total, step) =>
-    total + safeCount(step?.ordinaryCommentsSent), 0);
-  const researchCommentsQueued = stepResults.reduce((total, step) =>
-    total + safeCount(step?.research?.initialCommentsQueued ?? step?.research?.commentsQueued), 0);
-  const researchFirstPassAccepted = stepResults.reduce((total, step) =>
-    total + safeCount(step?.research?.initialCommentsFirstPassAccepted ?? step?.research?.firstPassAccepted), 0);
-  const notificationRepliesCreated = stepResults.reduce((total, step) =>
-    total + safeCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated), 0);
+  const ordinaryCommentsSent = sumOptional(stepResults.map(step => optionalCount(step?.ordinaryCommentsSent))) ?? 0;
+  const researchCommentsQueued = sumOptional(stepResults.map(step =>
+    optionalCount(step?.research?.initialCommentsQueued ?? step?.research?.commentsQueued))) ?? 0;
+  const researchFirstPassAccepted = sumOptional(stepResults.map(step =>
+    optionalCount(step?.research?.initialCommentsFirstPassAccepted ?? step?.research?.firstPassAccepted))) ?? 0;
+  const notificationRepliesCreated = sumOptional(stepResults.map(step =>
+    optionalCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated))) ?? 0;
   const publicWrites = safeCount(result?.stepBatch?.publicWrites ?? result?.publicWrites);
   const timestampMs = Number(scheduledTime);
   const timestamp = Number.isFinite(timestampMs) && timestampMs > 0
     ? new Date(timestampMs).toISOString()
     : new Date().toISOString();
+  const report = getLatestReport(result, rawSteps, stepResults);
+  const reportCounts = safeNumericMap(report?.counts, REPORT_COUNT_KEYS);
+  const latestResearch = [...stepResults].reverse().find(step => step?.research)?.research ?? null;
+  const latestNotification = [...stepResults].reverse().find(step =>
+    step?.notificationSync || step?.notifications)?.notificationSync ??
+    [...stepResults].reverse().find(step => step?.notifications)?.notifications ?? null;
+  const discoveryBudget = latestResearch?.requestBudgets?.discussionDiscovery;
+  const notification = latestNotification && typeof latestNotification === 'object' ? latestNotification : {};
+  const scheduledPost = report?.counts ? safeOperationalSnapshot({
+    models: report.counts.scheduledPostModels,
+    qa_failures: report.counts.scheduledPostQaFailures,
+    failed_categories: report.counts.scheduledPostFailedCategories,
+    editorial_scores: report.counts.scheduledPostEditorialScores
+  }) : null;
+  const startedAt = Date.parse(report?.startedAt ?? '');
+  const finishedAt = Date.parse(report?.finishedAt ?? report?.updatedAt ?? '');
+  const durationMs = Number.isFinite(startedAt) && Number.isFinite(finishedAt) && finishedAt >= startedAt
+    ? finishedAt - startedAt : null;
+  const heartbeatId = safeHeartbeatId(result, rawSteps, stepResults);
+  const observabilityEventTimestampMs = optionalCount(result?.observabilityEventTimestampMs);
+  const allErrorCodes = [...new Set([
+    safeErrorCode(error?.code), safeErrorCode(result?.errorCode),
+    ...rawSteps.map(step => safeErrorCode(step?.errorCode ?? step?.result?.errorCode))
+  ].filter(Boolean))].slice(0, 8);
 
   return {
     api_key: '',
@@ -61,10 +252,15 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     timestamp,
     properties: {
       $process_person_profile: false,
+      report_version: 2,
       cron: '15,45 * * * *',
       status,
       operation_mode: safeOperationMode(result?.operationMode),
-      step_count: safeCount(result?.stepBatch?.stepCount ?? steps.length),
+      heartbeat_id: heartbeatId,
+      scheduled_time_ms: optionalCount(timestampMs),
+      observability_event_timestamp_ms: observabilityEventTimestampMs,
+      heartbeat_duration_ms: durationMs,
+      step_count: safeCount(result?.stepBatch?.stepCount ?? rawSteps.length),
       public_writes: publicWrites,
       ordinary_comments_sent: ordinaryCommentsSent,
       research_comments_queued: researchCommentsQueued,
@@ -72,10 +268,43 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       notification_reply_jobs_created: notificationRepliesCreated,
       profile_a_attempted: profileA,
       profile_b_attempted: profileB,
-      error_code: safeErrorCode(error?.code ?? result?.errorCode),
-      error_category: ['network', 'resource', 'storage', 'runtime', 'unknown'].includes(result?.errorCategory)
-        ? result.errorCategory
-        : null
+      research_discovery_requests_used: optionalCount(discoveryBudget?.used),
+      research_discovery_requests_limit: optionalCount(discoveryBudget?.limit),
+      research_discovery_requests_remaining: optionalCount(discoveryBudget?.remaining),
+      research_discovery_sources: safeDiscoverySources(latestResearch),
+      notification_draft_attempts: optionalCount(notification.draftAttempts),
+      notification_draft_accepted: optionalCount(notification.draftAccepted),
+      notification_draft_failures: optionalCount(notification.draftFailures),
+      notification_pending_work: optionalCount(notification.pendingWorkCount ?? notification.pendingWork),
+      notification_cursor_advanced: typeof notification.notificationPageCursorAdvanced === 'boolean'
+        ? notification.notificationPageCursorAdvanced
+        : typeof notification.pageCursorAdvanced === 'boolean' ? notification.pageCursorAdvanced : null,
+      notification_cursor_has_more: typeof notification.notificationPageCursorHasMore === 'boolean'
+        ? notification.notificationPageCursorHasMore
+        : typeof notification.pageCursorHasMore === 'boolean' ? notification.pageCursorHasMore : null,
+      notification_inbox_read_failed: typeof notification.notificationInboxReadFailed === 'boolean'
+        ? notification.notificationInboxReadFailed
+        : typeof notification.inboxReadFailed === 'boolean' ? notification.inboxReadFailed : null,
+      notification_inbox_deferred_for_budget: typeof notification.notificationInboxReadDeferredForBudget === 'boolean'
+        ? notification.notificationInboxReadDeferredForBudget
+        : typeof notification.inboxReadDeferredForBudget === 'boolean' ? notification.inboxReadDeferredForBudget : null,
+      public_actions_attempted: optionalCount(reportCounts?.publicActionsAttempted),
+      public_actions_visible: optionalCount(reportCounts?.publicActionsVisible),
+      public_actions_confirmed: optionalCount(reportCounts?.publicActionsConfirmed),
+      public_actions_unverified: optionalCount(reportCounts?.commentActionsNotVerified),
+      verification_challenge_failures: optionalCount(reportCounts?.verificationChallengeFailures),
+      profile_checks_verified: optionalCount(reportCounts?.profileChecksVerified),
+      report_counts: reportCounts,
+      step_summaries: rawSteps.slice(0, 8).map(safeStepSummary),
+      scheduled_post: scheduledPost,
+      daily_activity: safeOperationalSnapshot(report?.dailyActivity),
+      resource_usage: safeOperationalSnapshot(report?.resourceUsage),
+      profile_check: safeOperationalSnapshot(report?.profileCheck),
+      error_codes: allErrorCodes,
+      error_code: safeErrorCode(error?.code ?? result?.errorCode ?? rawSteps.at(-1)?.errorCode),
+      error_category: ['network', 'resource', 'storage', 'runtime', 'unknown'].includes(
+        result?.errorCategory ?? rawSteps.at(-1)?.errorCategory
+      ) ? (result?.errorCategory ?? rawSteps.at(-1)?.errorCategory) : null
     }
   };
 }
