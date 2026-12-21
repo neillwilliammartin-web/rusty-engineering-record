@@ -3607,6 +3607,30 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
 });
 
 
+test('notification comment work units process one unprocessed comment and preserve remaining IDs', () => {
+  const selected = new Map([
+    ['c1', { id: 'c1', content: 'first' }],
+    ['c2', { id: 'c2', content: 'second' }],
+    ['c3', { id: 'c3', content: 'third' }]
+  ]);
+  const processed = new Set(['c0', 'c1']);
+  const unit = selectNotificationCommentWorkUnit(selected, processed, 1);
+  assert.deepEqual(unit, {
+    items: [{ id: 'c2', content: 'second' }],
+    hasMore: true,
+    remainingCount: 1
+  });
+  const next = selectNotificationCommentWorkUnit(selected, new Set([...processed, 'c2']), 1);
+  assert.deepEqual(next, {
+    items: [{ id: 'c3', content: 'third' }],
+    hasMore: false,
+    remainingCount: 0
+  });
+  assert.throws(() => selectNotificationCommentWorkUnit([], processed, 1), /must be a Map/u);
+  assert.throws(() => selectNotificationCommentWorkUnit(selected, [], 1), /must be a Set/u);
+  assert.throws(() => selectNotificationCommentWorkUnit(selected, processed, 0), /limit must be/u);
+});
+
 test('notification inbox page classification is pure, deduplicated and separates private and unknown typed events', () => {
   const mention = { id: 'mention-1', type: 'mention', post_id: 'post-1', comment_id: 'comment-1' };
   const unknown = { id: 'unknown-1', type: 'new_reaction_type', post_id: 'post-2', comment_id: 'comment-2' };
