@@ -282,6 +282,9 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(completed.phaseTwoEnvelope.stepCount, 1);
     assert.equal(completed.phaseTwoEnvelope.workUnit.kind, 'discussion-candidate');
     assert.equal(completed.phaseTwoEnvelope.cursor.item, 1);
+    assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, ['conversation:' + markerId + ':conversation-one']);
+    assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
+    assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
     assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 4);
     assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 3);
     assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
