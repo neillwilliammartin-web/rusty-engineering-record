@@ -25,6 +25,19 @@ function validTimestamp(value) {
   return new Date(timestamp).toISOString();
 }
 
+function deduplicateInboxItems(items) {
+  if (!Array.isArray(items)) throw new TypeError('notification Workflow inbox items must be an array');
+  const seen = new Set();
+  const unique = [];
+  for (const item of items) {
+    const id = eventId(item);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    unique.push(item);
+  }
+  return unique;
+}
+
 /**
  * Read and freeze one public inbox page as a durable Workflow step.
  *
@@ -85,7 +98,7 @@ export async function runNotificationInboxPageReadStep({
       throw new TypeError('notification inbox page read returned an invalid result');
     }
     const publicItems = result.status === 'available'
-      ? result.page?.publicItems : null;
+      ? deduplicateInboxItems(result.page?.publicItems) : null;
     if (result.status === 'available' && !Array.isArray(publicItems)) {
       throw new TypeError('notification inbox page read returned no private-message-free public item list');
     }
@@ -337,8 +350,9 @@ export async function runNotificationInboxPageWorkflow({
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         };
       }
-      const publicItems = read.page?.publicItems;
-      if (!Array.isArray(publicItems)) {
+      const publicItems = Array.isArray(read.page?.publicItems)
+        ? deduplicateInboxItems(read.page.publicItems) : null;
+      if (!publicItems) {
         throw new TypeError('notification inbox page snapshot did not provide private-message-free public items');
       }
       return {
