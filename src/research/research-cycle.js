@@ -1451,30 +1451,34 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       summary.discussionsFound = ranked.length;
-      // A vote is optional research too. Keep four requests in reserve so the
-      // due RSS scan still has a fair chance after discussion-thread reads.
-      const voteBudget = typeof sources.getBudgetSnapshot === 'function'
-        ? sources.getBudgetSnapshot() : null;
-      if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
-        try {
-          await recordOneCarefulVote({
-            now: observedAt,
-            discussions: ranked,
-            settings,
-            sources,
-            repository,
-            summary,
-            ownAgentName,
-            publicActionState
-          });
-        } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-          summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+      // Votes are independent public actions, not part of a single-candidate
+      // processing unit. Keep them on the ordinary full research-cycle path.
+      if (workUnit === null) {
+        // A vote is optional research too. Keep four requests in reserve so the
+        // due RSS scan still has a fair chance after discussion-thread reads.
+        const voteBudget = typeof sources.getBudgetSnapshot === 'function'
+          ? sources.getBudgetSnapshot() : null;
+        if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
+          try {
+            await recordOneCarefulVote({
+              now: observedAt,
+              discussions: ranked,
+              settings,
+              sources,
+              repository,
+              summary,
+              ownAgentName,
+              publicActionState
+            });
+          } catch (error) {
+            if (isD1DailyResourceLimitError(error)) throw error;
+            summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+          }
+        } else {
+          summary.voteDeferredByPriorityResearch = true;
         }
-      } else {
-        summary.voteDeferredByPriorityResearch = true;
+        await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
       }
-      await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`discussion-discovery:${error.message}`);
@@ -1958,7 +1962,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       recordId: workUnit.recordId,
       completed: workUnit.kind === 'conversation'
         ? summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
-        : summary.initialThreadsChecked > 0
+        : summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0
     };
   }
   return summary;
