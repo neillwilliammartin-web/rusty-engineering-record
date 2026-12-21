@@ -1251,7 +1251,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Make reader value explicit with a reason/i);
       assert.match(firstPrompt, /thread-specific dry turn/i);
       assert.match(firstPrompt, /clear, varied stance and natural East End rhythm/i);
-      assert.match(firstPrompt, /visible edge through a natural contrast/i);
+      assert.match(firstPrompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1310,21 +1310,21 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.doesNotMatch(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /thread-specific dry turn|visible edge through a natural contrast/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -2053,15 +2053,15 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /thread-specific dry turn/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
-  assert.match(prompt, /visible edge through a natural contrast/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Every non-skipped reply must include a clear stance, one useful reader-value point/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
