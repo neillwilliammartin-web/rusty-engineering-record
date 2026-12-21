@@ -233,6 +233,11 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(waiting.ok, true, JSON.stringify(waiting));
     assert.equal(waiting.eventType, 'wait_started');
     assert.equal(waiting.phaseOneMarkerCount, 1);
+    assert.equal(waiting.phaseOneEnvelope.heartbeatId, markerId);
+    assert.equal(waiting.phaseOneEnvelope.stepCount, 0);
+    assert.equal(waiting.phaseOneEnvelope.workUnit.kind, 'conversation');
+    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 3);
+    assert.equal(waiting.phaseOneEnvelope.sideEffectRetries, 0);
     assert.equal(waiting.publicWritesEnabled, false);
     assert.equal(waiting.externalFetchAttempts, 0);
 
@@ -267,6 +272,13 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(completed.ok, true, JSON.stringify(completed));
     assert.equal(completed.phaseOneMarkerCount, 1);
     assert.equal(completed.phaseTwoMarkerCount, 1);
+    assert.equal(completed.phaseTwoEnvelope.heartbeatId, markerId);
+    assert.equal(completed.phaseTwoEnvelope.stepCount, 1);
+    assert.equal(completed.phaseTwoEnvelope.workUnit.kind, 'discussion-candidate');
+    assert.equal(completed.phaseTwoEnvelope.cursor.item, 1);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 4);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+    assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
     assert.equal(completed.publicWritesEnabled, false);
     assert.equal(completed.externalFetchAttempts, 0);
   } finally {
