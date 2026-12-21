@@ -1,8 +1,81 @@
 // Local-only proof entrypoint. Production Worker configuration never references this file.
-// This fixture performs D1 marker writes and a durable event wait only: no public action, AI call or outbound fetch.
+// It exercises real runtime budget pools with an in-memory HTTP stub, isolated D1 and no public writes or AI calls.
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import isolatedWorker from './isolated-test-entry.js';
-import { createHeartbeatWorkflowEnvelope, advanceHeartbeatWorkflowEnvelope, getHeartbeatWorkflowStepOptions } from './workflow-envelope.js';
+import { createRustyWorkerRuntime } from './runtime-factory.js';
+import {
+  createHeartbeatWorkflowEnvelope,
+  advanceHeartbeatWorkflowEnvelope,
+  getHeartbeatWorkflowStepOptions
+} from './workflow-envelope.js';
+
+function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now) {
+  let stubbedReadRequests = 0;
+  const fetchImpl = async input => {
+    stubbedReadRequests += 1;
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    const segments = url.pathname.split('/').filter(Boolean);
+    const postId = decodeURIComponent(segments.at(-1) ?? 'local-workflow-post');
+    const post = { id: postId, title: 'Local workflow proof discussion', content: 'A local-only discussion used to verify request-budget continuation.' };
+    const payload = {
+      success: true,
+      posts: [],
+      post,
+      comments: [],
+      data: { posts: [], post, comments: [] }
+    };
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const runtime = createRustyWorkerRuntime({
+    DB: env.DB,
+    MOLTBOOK_API_KEY: 'LOCAL_WORKFLOW_PROOF_NOT_A_REAL_KEY',
+    MOLTBOOK_AGENT_NAME: 'offline-test-agent',
+    MOLTBOOK_AGENT_ID: '00000000-0000-4000-8000-000000000000',
+    MOLTBOOK_DEFAULT_SUBMOLT: 'offline-test',
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
+    RUSTY_ISOLATED_NO_NETWORK: 'false',
+    AI: {
+      async run() {
+        throw new Error('Workers AI must not run in the local Workflow budget proof.');
+      }
+    }
+  }, {
+    fetchImpl,
+    clock: { now: () => now },
+    workProfile: 'b',
+    budgetScopeId: markerId,
+    subrequestBudgetSnapshot,
+    researchCycle: async ({ sources, workUnit, now: observedAt, workProfile }) => {
+      if (workUnit.kind === 'discussion-discovery') {
+        const discussions = await sources.listDiscussions({
+          limit: 50, now: observedAt, workProfile
+        });
+        return {
+          workUnit: { ...workUnit, completed: Array.isArray(discussions) },
+          warnings: []
+        };
+      }
+      if (workUnit.kind === 'discussion-candidate') {
+        const thread = await sources.getDiscussionThread(workUnit.recordId, {
+          post: {
+            id: workUnit.recordId,
+            title: 'Local workflow proof discussion',
+            content: 'A local-only discussion used to verify request-budget continuation.'
+          }
+        });
+        return {
+          workUnit: { ...workUnit, completed: thread?.available === true },
+          warnings: []
+        };
+      }
+      throw new TypeError('Unsupported local Workflow research unit.');
+    }
+  });
+  return { runtime, getStubbedReadRequests: () => stubbedReadRequests };
+}
 
 export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
   async run(event, step) {
@@ -15,39 +88,55 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       getHeartbeatWorkflowStepOptions(),
       async () => {
         const now = new Date().toISOString();
-        const budgetSnapshot = {
-          version: 1,
-          scopeId: markerId,
+        const discoveryUnit = { kind: 'discussion-discovery', recordId: markerId + ':discovery' };
+        const candidateUnit = { kind: 'discussion-candidate', recordId: markerId + ':candidate' };
+        const firstRuntime = createLocalResearchRuntime(this.env, markerId, null, now);
+        const firstResult = await firstRuntime.runtime.ports.research.runCycle({
+          now,
           workProfile: 'b',
-          lanes: {
-            'core-reads': { name: 'core-reads', limit: 5, used: 1, remaining: 4 },
-            notifications: { name: 'notifications', limit: 10, used: 2, remaining: 8 },
-            'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 },
-            'research-discovery': { name: 'research-discovery', limit: 7, used: 3, remaining: 4 },
-            'research-thread-reads': { name: 'research-thread-reads', limit: 3, used: 1, remaining: 2 },
-            'public-actions': { name: 'public-actions', limit: 8, used: 0, remaining: 8 },
-            'authoritative-readback': { name: 'authoritative-readback', limit: 7, used: 0, remaining: 7 },
-            'readback-recovery': { name: 'readback-recovery', limit: 8, used: 0, remaining: 8 }
-          }
-        };
-        const continuationEnvelope = createHeartbeatWorkflowEnvelope({
+          workUnit: discoveryUnit
+        });
+        if (firstResult?.workUnit?.completed !== true) {
+          throw new Error('Local discovery work unit did not complete.');
+        }
+        const discoveryUsed = firstResult.subrequestBudgetSnapshot?.lanes?.['research-discovery']?.used;
+        if (discoveryUsed !== 7) {
+          throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
+        }
+        const initialEnvelope = createHeartbeatWorkflowEnvelope({
           heartbeatId: markerId,
           scopeId: markerId,
           scheduledAt: now,
           workProfile: 'b',
-          phase: 'conversation',
-          workUnit: { kind: 'conversation', recordId: markerId + ':conversation-one' },
+          phase: 'discussion-discovery',
+          workUnit: discoveryUnit,
           cursor: { item: 0 },
           stepCount: 0,
-          subrequestBudgetSnapshot: budgetSnapshot
+          subrequestBudgetSnapshot: firstResult.subrequestBudgetSnapshot
         });
+        const continuationEnvelope = advanceHeartbeatWorkflowEnvelope(initialEnvelope, {
+          phase: 'discussion-candidate',
+          workUnit: candidateUnit,
+          cursor: { item: 1 },
+          subrequestBudgetSnapshot: firstResult.subrequestBudgetSnapshot
+        }, { completedWorkUnit: true });
         const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,created_at,updated_at,payload_json)
           VALUES ('isolated_workflow_test',?,?,?,?)
           ON CONFLICT(record_type,record_id) DO NOTHING`)
-          .bind(markerId + ':phase-one', now, now,
-            JSON.stringify({ markerId, phase: 'one', continuationEnvelope })).run();
-        return { markerId, phase: 'one', continuationEnvelope, changes: result.meta?.changes ?? result.changes ?? 0 };
+          .bind(markerId + ':phase-one', now, now, JSON.stringify({
+            markerId,
+            phase: 'one',
+            continuationEnvelope,
+            stubbedReadRequests: firstRuntime.getStubbedReadRequests(),
+            publicWritesEnabled: firstRuntime.runtime.publicWritesEnabled
+          })).run();
+        return {
+          markerId,
+          phase: 'one',
+          continuationEnvelope,
+          changes: result.meta?.changes ?? result.changes ?? 0
+        };
       }
     );
 
@@ -67,24 +156,50 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         if (phaseOne?.markerId !== markerId || !phaseOne.continuationEnvelope) {
           throw new Error('Workflow restart did not reuse the saved phase-one continuation state.');
         }
-        const nextBudgetSnapshot = JSON.parse(JSON.stringify(phaseOne.continuationEnvelope.subrequestBudgetSnapshot));
-        nextBudgetSnapshot.lanes['research-discovery'].used += 1;
-        nextBudgetSnapshot.lanes['research-discovery'].remaining -= 1;
-        const continuationEnvelope = advanceHeartbeatWorkflowEnvelope(phaseOne.continuationEnvelope, {
-          phase: 'discussion-candidate',
-          workUnit: { kind: 'discussion-candidate', recordId: markerId + ':candidate-two' },
-          cursor: { item: 1 },
-          completedWorkUnit: true,
-          subrequestBudgetSnapshot: nextBudgetSnapshot
-        });
         const now = new Date().toISOString();
+        const candidateUnit = phaseOne.continuationEnvelope.workUnit;
+        const secondRuntime = createLocalResearchRuntime(
+          this.env,
+          markerId,
+          phaseOne.continuationEnvelope.subrequestBudgetSnapshot,
+          now
+        );
+        const secondResult = await secondRuntime.runtime.ports.research.runCycle({
+          now,
+          workProfile: 'b',
+          workUnit: candidateUnit
+        });
+        if (secondResult?.workUnit?.completed !== true) {
+          throw new Error('Local discussion-candidate work unit did not complete.');
+        }
+        const nextSnapshot = secondResult.subrequestBudgetSnapshot;
+        if (nextSnapshot.lanes['research-discovery'].used !== 7 ||
+            nextSnapshot.lanes['research-thread-reads'].used !== 1) {
+          throw new Error('The restarted runtime reset discovery usage or failed to use its separate thread-read pool.');
+        }
+        const continuationEnvelope = advanceHeartbeatWorkflowEnvelope(phaseOne.continuationEnvelope, {
+          phase: 'complete',
+          workUnit: null,
+          cursor: { item: 2 },
+          subrequestBudgetSnapshot: nextSnapshot
+        }, { completedWorkUnit: true });
         const result = await this.env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,created_at,updated_at,payload_json)
           VALUES ('isolated_workflow_test',?,?,?,?)
           ON CONFLICT(record_type,record_id) DO NOTHING`)
-          .bind(markerId + ':phase-two', now, now,
-            JSON.stringify({ markerId, phase: 'two', continuationEnvelope })).run();
-        return { markerId, phase: 'two', continuationEnvelope, changes: result.meta?.changes ?? result.changes ?? 0 };
+          .bind(markerId + ':phase-two', now, now, JSON.stringify({
+            markerId,
+            phase: 'two',
+            continuationEnvelope,
+            stubbedReadRequests: secondRuntime.getStubbedReadRequests(),
+            publicWritesEnabled: secondRuntime.runtime.publicWritesEnabled
+          })).run();
+        return {
+          markerId,
+          phase: 'two',
+          continuationEnvelope,
+          changes: result.meta?.changes ?? result.changes ?? 0
+        };
       }
     );
   }
