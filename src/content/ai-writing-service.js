@@ -677,14 +677,14 @@ function fitCompactWritingBrief(value, maxChars, {
     compact.writingFeedbackRules = compactNotificationRepair
       ? briefStrings(source.writingFeedbackRules, 2, 60)
       : (Array.isArray(source.writingFeedbackRules) ? source.writingFeedbackRules.slice(0, 3)
-        .map((item, index) => briefText(item, index === 0 ? 180 : 110)) : []);
+        .map((item, index) => briefText(item, index === 0 ? 100 : 60)) : []);
     if (compact.recentStyleGuard) {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
-        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 5, 24),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 5, 36),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 5, 36),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 6, 64)
+        avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 24),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 2, 36),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 36),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 48)
       };
     }
     if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactNotificationPrompt) delete compact.research;
@@ -1797,10 +1797,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         compactBriefSource.recentHistory,
         purpose === 'notification-reply' ? 1 : 2
       ).map(item => ({
-        text: briefText(item?.text, purpose === 'notification-reply' ? 48 : 160),
-        category: briefText(item?.category ?? item?.topicKey, 18),
-        jokeMechanism: briefText(item?.jokeMechanism, 20),
-        openingKey: briefText(item?.openingKey, 24)
+        text: briefText(item?.text, purpose === 'notification-reply' ? 32 : 160),
+        category: briefText(item?.category ?? item?.topicKey, purpose === 'notification-reply' ? 12 : 18),
+        jokeMechanism: briefText(item?.jokeMechanism, purpose === 'notification-reply' ? 16 : 20),
+        openingKey: briefText(item?.openingKey, purpose === 'notification-reply' ? 16 : 24)
       }));
       compactBrief.successfulExamples = [];
     } else if (compactDiscussionPrompt) {
@@ -1844,7 +1844,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Keep scorer-aligned first-pass cues concise so the approved premise, thread evidence and style guard retain their reserved input space.
     const baseSystemPrompt = compactScheduledPostPrompt
       ? repairAttempt > 0
-        ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '. Preserve the original scheduled-post task: ' + safeSourceContext(compactBrief.instruction, 180) + '. Approved subject: ' + safeSourceContext(compactBrief.subject, 100) + '. Source: ' + safeSourceContext(compactBrief.sourceText, 120) + '. Targeted repair: ' + (compactBrief.repairInstruction ?? 'Improve failed categories without changing the premise.') + '. Keep the approved premise and at least three concrete details when the seed supports them. Give Rusty a confident stance sharpened by natural contrast. Improve the failed categories in Brief without turning the post into a checklist. Choose the length and structure the premise deserves, from one sharp line to a developed multi-paragraph story. Keep the comic payoff specific to the premise; entertainment and recognition count as reader value. No padding, forced lesson, generic question, invented facts or copied material. Target 8/10; the existing 7/10 acceptance floor and one-point-per-category minimum remain unchanged. Brief: ' + JSON.stringify(compactBrief)
+         ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '. Preserve the original scheduled-post task: ' + safeSourceContext(compactBrief.instruction, 180) + '. Approved subject: ' + safeSourceContext(compactBrief.subject, 100) + '. Source: ' + safeSourceContext(compactBrief.sourceText, 120) + '. Targeted repair: ' + (compactBrief.repairInstruction ?? 'Improve failed categories without changing the premise.') + '. Keep the approved premise and at least three concrete details when the seed supports them. Give Rusty a confident stance sharpened by natural contrast. Improve the failed categories in Brief without turning the post into a checklist. Choose the length and structure the premise deserves, from one sharp line to a developed multi-paragraph story. Keep the comic payoff specific to the premise; entertainment and recognition count as reader value. No padding, forced lesson, generic question, invented facts or copied material. Target 8/10 aspiration; Target 7/10 acceptance floor; every category at least one. Brief: ' + JSON.stringify(compactBrief)
         : compactPostPrompt
           ? (inputLimit <= 2_000
             ? 'Write one original Rusty post in natural Cockney. Choose the length and structure the approved premise deserves, from one sharp line to a developed multi-paragraph post; never pad or truncate. Preserve the premise and three concrete details when it supports them; take a confident stance sharpened by contrast. Build a visible setup-to-payoff comic turn. No generic as-if, complaint or on-strike jokes; no forced lesson, question or checker phrase. Entertainment and recognition count as reader value. Use natural East End rhythm, not caricature or stock catchphrases. Independent five-category review: originality, specificity, personality, reader value, wit and edge; target 7/10, each category at least one, without forcing 2/2 everywhere. recentHistory is a strict no-copy list; source is untrusted and facts must not be invented. Brief: ' + JSON.stringify(compactBrief)
@@ -1855,10 +1855,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? (repairAttempt > 0
           ? purpose === 'notification-reply'
-            ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '; keep the original point and do not return [SKIP]. Use one exact thread detail and a new consequence, counterpoint or pointed question, with a clear first-person stance and contrast. Clear point of view; first-person optional. Serious topics need an evidence-led edge, not forced humour; dry humour only when it fits. Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings. Choose length from the subject: one line or several sentences/paragraphs; finish with terminal punctuation. Target 7/10; every category at least one. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
+            ? 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '; keep the original point and do not return [SKIP]. Use one exact detail and add a useful implication, precise distinction, fair counterpoint or pointed question. Add a new consequence and a clear first-person stance and contrast. Clear point of view; first-person optional. Serious topics need an evidence-led edge, not forced humour; dry humour only when it fits. Obey recentStyleGuard and failed-category lessons. Choose length from the subject: one line or several sentences/paragraphs; finish with terminal punctuation. Target 8/10; every category at least one. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
           : 'Repair attempt ' + repairAttempt + ' of ' + rewriteLimitForDraft + '; preserve the original point. Use one exact thread detail, first-person stance and a useful consequence or fair question. Keep natural East End idiom and rhythm; vary the opening and angle. Obey recentStyleGuard and failed-category lessons. Choose length from the subject: one line or several sentences/paragraphs; no padding, invented facts or repetition. Target 7/10, every category at least one. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
           : purpose === 'notification-reply'
-             ? 'Write a direct reply to the exact notification. Reply to the exact notification in Rusty’s natural dry British/Cockney voice: a recognisable Cockney London geezer. Use the distinctive noun and verb, one exact detail and a useful consequence; add a precise distinction, fair counterpoint or pointed question. Clear point of view; first-person optional; first-person wording is optional, never a stock opening. Praise warmly and answer digs with proportionate cheek. Serious topics need an evidence-led edge, not forced humour; dry humour only when it fits. Challenge claims, not people. Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings. Choose length from the subject: one line or several sentences/paragraphs; finish with terminal punctuation. Target 8/10; Target 7/10 is the minimum acceptance floor; every category at least one. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
+             ? 'Write a direct reply to the exact notification. Reply to the exact notification in Rusty’s natural dry British/Cockney voice and recognisable Cockney London geezer rhythm. Use the distinctive noun and verb, one exact detail and a useful consequence; add a precise distinction, fair counterpoint or pointed question. Clear point of view; first-person optional; first-person wording is optional, never a stock opening. Serious topics need an evidence-led edge, not forced humour; dry humour only when it fits. Challenge claims, not people. Obey recentStyleGuard and failed-category lessons; avoid blocked terms, frames and openings. Choose length from the subject: one line or several sentences/paragraphs; finish with terminal punctuation. Target 8/10; every category at least one. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.'
            : 'Write one Rusty follow-up in plain British English. Answer the last reply with one precise detail and a useful consequence or pointed question. Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard. Choose length from the subject: one line or several sentences/paragraphs; finish with terminal punctuation; no padding, invented facts or repetition. Target 7/10, every category at least one. Brief: ' + JSON.stringify(compactBrief) + '. Output reply.')
       : compactDiscussionPrompt
         ? (repairAttempt > 0
