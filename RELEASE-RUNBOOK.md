@@ -37,7 +37,7 @@ Persisted Worker logs may corroborate scheduled wake, deployed version, heartbea
 - The offline CPU profile [50502705946](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50502705946) is a Node test profile, not direct Cloudflare CPU attribution. It suggests London local-time conversion and repository serialization for further investigation, but test D1 helper overhead is substantial.
 
 
-**Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current live completion and operating state is recorded in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md). [CURRENT-STATUS.md](CURRENT-STATUS.md) contains older dated snapshots and must not override the newer completion register. Historical notes are retained for audit, not as live instructions.
+**Authority:** This is the canonical operating procedure for Rusty's source, offline tests, configuration dry-runs and production release. The current live operator state is in [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md); [CURRENT-STATUS.md](CURRENT-STATUS.md) and [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) preserve chronological evidence. If they differ, use the newest dated handover plus fresh Cloudflare/GitHub read-back. Historical notes are retained for audit, not as live instructions.
 
 ## Current assistant-operated production deployment process (verified 18 December 2026)
 
@@ -58,7 +58,7 @@ Routine manual GitHub dispatch is not required. The exact-SHA `workflow_dispatch
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, 100% traffic (verify live read-back before each operation) |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Read the version ID, deployment ID, bundle hash and traffic allocation from the current handover and fresh Cloudflare read-back before each operation; never rely on a version number hardcoded in this runbook. |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
 | Isolated validation | `.github/workflows/deploy-isolated.yml` and `.github/workflows/deploy-isolated-runtime.yml` | Offline-only; runtime workflow is permanently disabled, no Cloudflare test Worker is deployed and no isolated runtime proof is part of the current release gate |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
