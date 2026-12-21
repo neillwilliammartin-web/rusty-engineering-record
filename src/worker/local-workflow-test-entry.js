@@ -125,7 +125,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
         if (discoveryUsed !== 7) {
           throw new Error('Profile B discovery did not consume its exact seven-request protected pool.');
         }
-        const savedCandidates = await firstRuntime.runtime.repository.listResearchRecords({
+        const savedCandidates = await firstRuntime.runtime.researchRepository.listResearchRecords({
           kind: 'discussion-candidate',
           limit: 20
         });
