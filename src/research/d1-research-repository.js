@@ -244,6 +244,93 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       );
       return rows.map(decode).filter(Boolean);
     },
+    async getNextJoinedConversationWorkUnit({ now, completedWorkUnitKeys = [], maxFollowUps = 3 } = {}) {
+      const nowMs = Date.parse(now ?? '');
+      if (!Number.isFinite(nowMs)) throw new TypeError('conversation selection requires a valid timestamp');
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45) {
+        throw new TypeError('completed conversation work-unit keys must be an array of at most 45 entries');
+      }
+      const followUpLimit = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
+      const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
+      const nowIso = new Date(nowMs).toISOString();
+      const row = await first(
+        `WITH recent_joined AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT 2000
+         ),
+         due_joined AS (
+           SELECT
+             id,
+             payload_json,
+             CASE
+               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
+                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
+                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+               ELSE 0
+             END AS follow_up_count,
+             CASE
+               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS due_sort,
+             CASE
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS last_activity_sort,
+             COALESCE(
+               json_extract(payload_json, '$.threadId'),
+               json_extract(payload_json, '$.subjectId'),
+               ''
+             ) AS thread_key
+           FROM recent_joined
+           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
+         )
+         SELECT id,
+           json_extract(payload_json, '$.status') AS status,
+           follow_up_count,
+           json_extract(payload_json, '$.nextCheckAt') AS next_check_at,
+           json_extract(payload_json, '$.lastCheckedAt') AS last_checked_at,
+           json_extract(payload_json, '$.joinedAt') AS joined_at,
+           json_extract(payload_json, '$.createdAt') AS created_at
+         FROM due_joined
+         WHERE follow_up_count < ?
+           AND (
+             json_extract(payload_json, '$.nextCheckAt') IS NULL
+             OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+             OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+           )
+           AND id NOT IN (
+             SELECT substr(value, length('conversation:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('conversation:')) = 'conversation:'
+           )
+         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
+         LIMIT 1`,
+        followUpLimit, nowIso, completedKeysJson
+      );
+      if (!row) return null;
+      return {
+        id: row.id,
+        kind: 'joined-conversation',
+        status: row.status ?? 'active',
+        followUpCount: row.follow_up_count,
+        nextCheckAt: row.next_check_at,
+        lastCheckedAt: row.last_checked_at,
+        joinedAt: row.joined_at,
+        createdAt: row.created_at
+      };
+    },
     async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [] } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
