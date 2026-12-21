@@ -732,8 +732,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     if (source.type === 'search') {
       let planCheckpoint = await loadRecord(planCheckpointId);
       if (!planCheckpoint) {
-        const budget = typeof sources.getBudgetSnapshot === 'function'
-          ? sources.getBudgetSnapshot() : null;
+        const budget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+          ? sources.getDiscussionDiscoveryBudgetSnapshot()
+          : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
         const required = workProfile === 'b' ? 4 : 1;
         allowSearches = !budget || !Number.isFinite(budget.remaining) || budget.remaining >= required;
         planCheckpoint = await repository.saveResearchRecord({
@@ -756,8 +757,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         allowSearches = planCheckpoint.allowSearches;
       }
     }
-    const beforeBudget = typeof sources.getBudgetSnapshot === 'function'
-      ? sources.getBudgetSnapshot() : null;
+    const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+      ? sources.getDiscussionDiscoveryBudgetSnapshot()
+      : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
     const canSendRequest = source.type !== 'search' || allowSearches;
     const requestCanBeReserved = canSendRequest &&
       (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
