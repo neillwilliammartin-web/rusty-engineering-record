@@ -2984,7 +2984,7 @@ test('Profile B records seven discovery requests and three fresh-thread reads in
 
 test('discussion source work units checkpoint one bounded read and reuse it after runtime recreation', async t => {
   const { repository } = await temporaryRepository(t, 'discussion-source.json');
-  const heartbeatId = 'rusty-online-20261221201500000';
+  const heartbeatId = 'rusty:online:20261221T20:15:00.000Z';
   const workUnit = { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' };
   const budgetSnapshot = {
     version: 1, scopeId: heartbeatId, workProfile: 'a',
