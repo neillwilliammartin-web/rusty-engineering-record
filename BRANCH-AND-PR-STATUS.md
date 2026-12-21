@@ -10,7 +10,7 @@
 ## Branch retention audit — 21 December 2026, 00:44 UTC
 
 - A complete paginated GitHub branch search returned **exactly 1,005 branch names** (ten full pages plus five final entries; the next cursor returned no branches).
-- - Full read-only branch metadata audit: **1,005 branches, 971 unique head commits, 20 duplicate-head groups covering 54 branch refs; all 1,005 are unprotected**. Identical commit heads are only a cleanup shortlist, not proof a branch is disposable. Check closed/open PR association, tags, release provenance and rollback value before any deletion.
+- Full read-only branch metadata audit: **1,005 branches, 971 unique head commits, 20 duplicate-head groups covering 54 branch refs; GitHub metadata reports `protected:false` on all 1,005 refs (repository ruleset status not verified)**. Identical commit heads are only a cleanup shortlist, not proof a branch is disposable. Check closed/open PR association, tags, release provenance and rollback value before any deletion.
 
 - The list contains many dated `candidate/`, `fix/`, `feat/`, `docs/` and backup branches from earlier work. Their names alone do not prove they are disposable: some may contain unique recovery evidence, release provenance or unmerged work even though the current open-PR count is zero.
 - **No branches were deleted or rewritten.** This was a read-only inventory.
