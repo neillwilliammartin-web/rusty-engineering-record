@@ -44,12 +44,32 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
   }
 
-  const candidates = typeof repository.listDiscussionCandidateWorkUnits === 'function'
-    ? await repository.listDiscussionCandidateWorkUnits({ limit: 2000 })
-    : await repository.listResearchRecords({
+  const conversation = selectNextResearchWorkUnit({
+    now,
+    heartbeatId: envelope.heartbeatId,
+    workProfile: envelope.workProfile,
+    conversations,
+    candidates: [],
+    completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  });
+  let candidates = [];
+  if (!conversation) {
+    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
+      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
+        now,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys
+      });
+      if (candidate) candidates = [candidate];
+    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
+      candidates = await repository.listDiscussionCandidateWorkUnits({ limit: 2000 });
+    } else {
+      candidates = await repository.listResearchRecords({
         kind: 'discussion-candidate',
         limit: 2000
       });
+    }
+  }
+
   const nextDiscussionScan = await repository.getSchedule('discussions');
   const nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
   return {
@@ -170,7 +190,7 @@ export async function runResearchWorkflowUnitStep({
     // Reuse the selection projection for conversation/candidate completion.
     // Discovery can create new candidates, so only that unit requires a fresh
     // projection before selecting its continuation.
-    if (!selectionContext || workUnit.kind === 'discussion-discovery') {
+    if (!selectionContext || workUnit.kind === 'discussion-discovery' || workUnit.kind === 'discussion-candidate') {
       selectionContext = await loadResearchSelectionContext({
         repository: runtime.researchRepository,
         envelope: selectionEnvelope,
