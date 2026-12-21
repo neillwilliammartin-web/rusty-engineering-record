@@ -307,7 +307,35 @@ function normalizeWorkersAiInterpretation(value) {
   };
 }
 
+const NORMALIZED_EVIDENCE_CACHE = new Map();
+const EDIT_DISTANCE_CACHE = new Map();
+const NUMBER_WORD_MATCH_CACHE = new Map();
+
+function boundedMemo(cache, key, compute, maximumEntries) {
+  if (cache.has(key)) {
+    const value = cache.get(key);
+    cache.delete(key);
+    cache.set(key, value);
+    return value;
+  }
+  const value = compute();
+  if (cache.size >= maximumEntries) cache.delete(cache.keys().next().value);
+  cache.set(key, value);
+  return value;
+}
+
 function normalizeEvidence(value) {
+  if (typeof value !== 'string') return '';
+  if (value.length > 512) return normalizeEvidenceUncached(value);
+  return boundedMemo(
+    NORMALIZED_EVIDENCE_CACHE,
+    value,
+    () => normalizeEvidenceUncached(value),
+    512
+  );
+}
+
+function normalizeEvidenceUncached(value) {
   return typeof value === 'string'
     ? value.toLocaleLowerCase('en-US')
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
@@ -520,6 +548,23 @@ for (const [word, value] of NUMBER_WORD_VALUES) {
 function editDistanceWithin(a, b, maximumDistance) {
   if (a === b) return 0;
   if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
+  if (a.length > 64 || b.length > 64) {
+    return editDistanceWithinUncached(a, b, maximumDistance);
+  }
+  const left = a < b ? a : b;
+  const right = a < b ? b : a;
+  const key = maximumDistance + '\u0000' + left + '\u0000' + right;
+  return boundedMemo(
+    EDIT_DISTANCE_CACHE,
+    key,
+    () => editDistanceWithinUncached(a, b, maximumDistance),
+    2048
+  );
+}
+
+function editDistanceWithinUncached(a, b, maximumDistance) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
 
   // OCR matching only accepts a distance of one or two. Keep the dynamic
   // programming band around the diagonal instead of evaluating every pair.
@@ -678,6 +723,16 @@ function containsNoisyTerm(value, terms) {
 }
 
 function numberWordMatch(tokens, start) {
+  const key = tokens.slice(start, start + 4).join('\u0001');
+  return boundedMemo(
+    NUMBER_WORD_MATCH_CACHE,
+    key,
+    () => numberWordMatchUncached(tokens, start),
+    1024
+  );
+}
+
+function numberWordMatchUncached(tokens, start) {
   const matches = [];
   let joined = '';
   for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
