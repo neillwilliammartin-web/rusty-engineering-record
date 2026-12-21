@@ -239,7 +239,7 @@ export default {
       }
     }
     if (request.method !== 'GET' &&
-        !['/d1-replay', '/lease-concurrency-check', '/workflow-start', '/workflow-continue'].includes(url.pathname)) {
+        !['/d1-replay', '/lease-concurrency-check', '/workflow-start', '/workflow-continue', '/workflow-status'].includes(url.pathname)) {
       return new Response('Method not allowed', { status: 405 });
     }
     if (url.pathname === '/health') {
