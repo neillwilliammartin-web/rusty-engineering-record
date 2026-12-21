@@ -139,6 +139,29 @@ function publicHomeActivity(response) {
  * resumable from later per-notification and per-post processing steps.
  */
 /** Select a bounded, resumable comment-processing unit from one post. */
+export function selectNotificationPostWorkUnit(postIds, processedPostIds, limit = 1) {
+  if (!Array.isArray(postIds)) throw new TypeError('notification post IDs must be an array');
+  if (!(processedPostIds instanceof Set)) throw new TypeError('processed notification post IDs must be a Set');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new TypeError('notification post work-unit limit must be from 1 to 100');
+  }
+  const seen = new Set();
+  const remaining = [];
+  for (const value of postIds) {
+    const id = typeof value === 'string' ? value.trim() : '';
+    if (!id || id.length > 160 || /[\\u0000-\\u001f]/u.test(id) ||
+        seen.has(id) || processedPostIds.has(id)) continue;
+    seen.add(id);
+    remaining.push(id);
+  }
+  const items = remaining.slice(0, limit);
+  return {
+    items,
+    hasMore: remaining.length > items.length,
+    remainingCount: Math.max(0, remaining.length - items.length)
+  };
+}
+
 export function selectNotificationCommentWorkUnit(selectedComments, processedCommentIds, limit = 1) {
   if (!(selectedComments instanceof Map)) throw new TypeError('selected notification comments must be a Map');
   if (!(processedCommentIds instanceof Set)) throw new TypeError('processed notification comment IDs must be a Set');
@@ -1335,7 +1358,8 @@ export function createMoltbookNotificationSynchronizer({
       }
       summary.retryPostsPrioritized = retryIndex;
       const pageScanOrder = scanOrder.filter(id => currentPagePostIdSet.has(id));
-      const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
+      const postWorkUnit = selectNotificationPostWorkUnit(scanOrder, new Set(), maxPosts);
+      const postsToCheck = postWorkUnit.items.map(id => ({ post_id: id }));
       const pagePostsSelected = postsToCheck.filter(row => currentPagePostIdSet.has(postId(row))).length;
       let lastCompletedPostId = lastPostId;
       summary.postsAvailableInPage = currentPagePostIds.length;
