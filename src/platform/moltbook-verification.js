@@ -2756,7 +2756,9 @@ function sanitisePreviousVerificationLearning(records = []) {
     const rawFeedback = obj(record.platformFeedback);
     // Reduce provider feedback to a fixed boolean classification. Raw error,
     // hint and message text stays in the audit record only, never the solver.
-    const platformRejectedOperationCue = Number(rawFeedback?.statusCode) === 400 &&
+    const definitePlatformRejection = Number(rawFeedback?.statusCode) === 400 ||
+      record.reason === 'moltbook-rejected-verification';
+    const platformRejectedOperationCue = definitePlatformRejection &&
       [rawFeedback.error, rawFeedback.hint, rawFeedback.message].some(value =>
         typeof value === 'string' &&
         /\b(?:operation|operator|arithmetic|multiply|multiplication|times|divide|division|subtract|subtraction|minus|addition|add)\b/iu.test(value));
