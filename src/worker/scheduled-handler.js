@@ -654,8 +654,10 @@ export function createScheduledHandler({
       throw error;
     }
 
+    let preflightDurationMs = null;
     if (preflight) {
       let early = null;
+      const preflightStartedAt = performance.now();
       try {
         early = await preflight({ env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs });
       } catch (error) {
@@ -673,6 +675,8 @@ export function createScheduledHandler({
           });
           early = null;
         }
+      } finally {
+        preflightDurationMs = Math.max(0, Math.round(performance.now() - preflightStartedAt));
       }
       if (early?.skip === true) {
         const last = early.result && typeof early.result === 'object'
@@ -686,6 +690,7 @@ export function createScheduledHandler({
           finished: false,
           heartbeatId: null,
           scheduledTime,
+          preflightDurationMs,
           runtimeInitDurationMs: null,
           stepBatchDurationMs: 0,
           durationMs: 0,
@@ -698,6 +703,7 @@ export function createScheduledHandler({
             scheduledTime,
             stepCount: 0,
             publicWrites: 0,
+            preflightDurationMs,
             runtimeInitDurationMs: null,
             stepBatchDurationMs: 0,
             durationMs: 0,
@@ -744,6 +750,7 @@ export function createScheduledHandler({
           finished: false,
           heartbeatId: null,
           scheduledTime,
+          preflightDurationMs,
           runtimeInitDurationMs,
           stepBatchDurationMs: 0,
           durationMs: runtimeInitDurationMs,
@@ -756,6 +763,7 @@ export function createScheduledHandler({
             scheduledTime,
             stepCount: 0,
             publicWrites: 0,
+            preflightDurationMs,
             runtimeInitDurationMs,
             stepBatchDurationMs: 0,
             durationMs: runtimeInitDurationMs,
@@ -782,6 +790,7 @@ export function createScheduledHandler({
         finished: false,
         heartbeatId: null,
         scheduledTime,
+        preflightDurationMs,
         runtimeInitDurationMs,
         stepBatchDurationMs: 0,
         durationMs: runtimeInitDurationMs,
@@ -834,6 +843,7 @@ export function createScheduledHandler({
         logger.info({
           event: 'rusty-worker-step-batch-finished',
           cron: controller.cron, scheduledTime, stepCount: 0, publicWrites: 0,
+          preflightDurationMs,
           runtimeInitDurationMs,
           stepBatchDurationMs: 0,
           durationMs: runtimeInitDurationMs,
@@ -945,6 +955,7 @@ export function createScheduledHandler({
         ['completed', 'completed-with-holds'].includes(last?.heartbeatStatus ?? last?.status ?? last?.result?.heartbeatStatus ?? last?.result?.status),
       heartbeatId,
       scheduledTime,
+      preflightDurationMs,
       runtimeInitDurationMs,
       stepBatchDurationMs,
       stepDurationMsTotal,
@@ -960,6 +971,7 @@ export function createScheduledHandler({
         scheduledTime,
         stepCount: batch.stepCount,
         publicWrites: batch.publicWrites,
+        preflightDurationMs: batch.preflightDurationMs,
         runtimeInitDurationMs: batch.runtimeInitDurationMs,
         stepBatchDurationMs: batch.stepBatchDurationMs,
         stepDurationMsTotal: batch.stepDurationMsTotal,
