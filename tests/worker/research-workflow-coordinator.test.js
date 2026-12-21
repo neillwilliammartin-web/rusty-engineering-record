@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runResearchWorkflowUnitStep } from '../../src/worker/research-workflow-coordinator.js';
+import {
+  runResearchWorkflowLoop,
+  runResearchWorkflowUnitStep
+} from '../../src/worker/research-workflow-coordinator.js';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 
 const now = '2026-12-21T20:45:00.000Z';
@@ -383,6 +386,209 @@ test('an envelope with no remaining research work completes without invoking the
   assert.equal(outcome.envelope.phase, 'complete');
   assert.equal(outcome.envelope.stepCount, 1);
   assert.equal(outcome.envelope.workUnit, null);
+});
+
+
+test('durable Workflow loop replays a checkpoint without rerunning discovery and restores budgets after restart', async () => {
+  const candidate = {
+    id: 'discussion-candidate:loop-resume',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 9
+  };
+  let candidates = [];
+  let runtimeCreations = 0;
+  let discoveryRuns = 0;
+  let candidateRuns = 0;
+  let publicWriteCalls = 0;
+  const repository = {
+    async listDueJoinedConversations() { return []; },
+    async listResearchRecords() { return candidates; },
+    async getSchedule() { return null; }
+  };
+  const stepResults = new Map();
+  const stepNames = [];
+  const stepOptions = [];
+  const step = {
+    async do(name, options, callback) {
+      stepNames.push(name);
+      stepOptions.push(options);
+      if (stepResults.has(name)) return structuredClone(stepResults.get(name));
+      const result = await callback();
+      stepResults.set(name, structuredClone(result));
+      return result;
+    }
+  };
+  const runtimeFactory = (_env, options) => {
+    runtimeCreations += 1;
+    let currentSnapshot = options.subrequestBudgetSnapshot;
+    if (runtimeCreations === 2) {
+      assert.equal(currentSnapshot.lanes['research-discovery'].used, 7);
+      assert.equal(currentSnapshot.lanes['research-thread-reads'].used, 0);
+    }
+    return {
+      researchRepository: repository,
+      getSubrequestBudgetSnapshot() { return currentSnapshot; },
+      ports: {
+        research: {
+          async runCycle({ workUnit }) {
+            if (workUnit.kind === 'discussion-discovery') {
+              discoveryRuns += 1;
+              candidates = [candidate];
+              currentSnapshot = snapshot({
+                scopeId: 'heartbeat-scope',
+                used: { 'research-discovery': 7 }
+              });
+            } else if (workUnit.kind === 'discussion-candidate') {
+              candidateRuns += 1;
+              currentSnapshot = snapshot({
+                scopeId: 'heartbeat-scope',
+                used: { 'research-discovery': 7, 'research-thread-reads': 1 }
+              });
+            } else {
+              throw new Error('unexpected research unit kind: ' + workUnit.kind);
+            }
+            return {
+              workUnit: { ...workUnit, completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
+          }
+        }
+      },
+      async performPublicWrite() {
+        publicWriteCalls += 1;
+        throw new Error('research Workflow loop must not perform public writes');
+      }
+    };
+  };
+
+  const initial = envelope();
+  const first = await runResearchWorkflowLoop({
+    step,
+    envelope: initial,
+    env: {},
+    now,
+    runtimeFactory,
+    maxSteps: 1
+  });
+  assert.equal(first.status, 'step-limit');
+  assert.equal(first.executedSteps, 1);
+  assert.equal(first.envelope.stepCount, 1);
+  assert.equal(first.envelope.workUnit.kind, 'discussion-candidate');
+  assert.equal(first.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+
+  const replay = await runResearchWorkflowLoop({
+    step,
+    envelope: initial,
+    env: {},
+    now,
+    runtimeFactory() {
+      throw new Error('a persisted Workflow step must replay without recreating the runtime');
+    },
+    maxSteps: 1
+  });
+  assert.equal(replay.status, 'step-limit');
+  assert.deepEqual(replay.envelope, first.envelope);
+  assert.equal(runtimeCreations, 1);
+  assert.equal(discoveryRuns, 1);
+
+  const resumed = await runResearchWorkflowLoop({
+    step,
+    envelope: first.envelope,
+    env: {},
+    now,
+    runtimeFactory,
+    maxSteps: 1
+  });
+  assert.equal(resumed.status, 'complete');
+  assert.equal(resumed.executedSteps, 1);
+  assert.equal(resumed.envelope.phase, 'complete');
+  assert.equal(resumed.envelope.stepCount, 2);
+  assert.equal(resumed.envelope.workUnit, null);
+  assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+  assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
+    'discussion-discovery:discussion-discovery:rusty-online-20261221204500000',
+    'discussion-candidate:' + candidate.id
+  ]);
+  assert.equal(discoveryRuns, 1);
+  assert.equal(candidateRuns, 1);
+  assert.equal(runtimeCreations, 2);
+  assert.equal(publicWriteCalls, 0);
+  assert.equal(stepNames.length, 3, 'the replay calls the same persisted step name without executing its callback');
+  assert.equal(new Set(stepNames).size, 2);
+  assert.ok(stepOptions.every(options => options.retries?.limit === 0));
+});
+
+test('durable Workflow loop stops after one incomplete unit instead of retrying it in the same heartbeat', async () => {
+  const activeUnit = { kind: 'discussion-candidate', recordId: 'discussion-candidate:defer' };
+  const initial = envelope({ phase: 'discussion-candidate', workUnit: activeUnit });
+  const afterRead = snapshot({
+    scopeId: 'heartbeat-scope',
+    used: { 'research-discovery': 7, 'research-thread-reads': 1 }
+  });
+  let runtimeCreations = 0;
+  let researchCalls = 0;
+  const stepNames = [];
+  const step = {
+    async do(name, options, callback) {
+      stepNames.push(name);
+      assert.equal(options.retries?.limit, 0);
+      return callback();
+    }
+  };
+
+  const outcome = await runResearchWorkflowLoop({
+    step,
+    envelope: initial,
+    env: {},
+    now,
+    maxSteps: 5,
+    runtimeFactory(_env, options) {
+      runtimeCreations += 1;
+      assert.equal(options.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 0);
+      return {
+        getSubrequestBudgetSnapshot() { return afterRead; },
+        ports: {
+          research: {
+            async runCycle() {
+              researchCalls += 1;
+              return {
+                workUnit: { ...activeUnit, completed: false },
+                subrequestBudgetSnapshot: afterRead
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.executedSteps, 1);
+  assert.deepEqual(outcome.envelope.workUnit, activeUnit);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+  assert.equal(runtimeCreations, 1);
+  assert.equal(researchCalls, 1);
+  assert.equal(stepNames.length, 1);
+});
+
+test('durable Workflow loop respects the 45-step ceiling before creating a step or runtime', async () => {
+  const current = envelope({ phase: 'conversation', workUnit: { kind: 'conversation', recordId: 'conversation:ceiling' }, stepCount: 45 });
+  let stepCalls = 0;
+  let runtimeCalls = 0;
+  const outcome = await runResearchWorkflowLoop({
+    step: { async do() { stepCalls += 1; throw new Error('step must not run'); } },
+    envelope: current,
+    env: {},
+    now,
+    runtimeFactory() { runtimeCalls += 1; throw new Error('runtime must not be created'); }
+  });
+  assert.equal(outcome.status, 'step-ceiling');
+  assert.deepEqual(outcome.envelope, current);
+  assert.equal(outcome.executedSteps, 0);
+  assert.equal(stepCalls, 0);
+  assert.equal(runtimeCalls, 0);
 });
 
 test('the 45-step ceiling preserves an active unit without creating a fresh runtime', async () => {
