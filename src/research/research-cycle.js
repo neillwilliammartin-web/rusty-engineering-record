@@ -595,10 +595,14 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
   }
 }
 
-export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null }) {
+export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null, workUnit = null }) {
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
+  if (workUnit !== null && (!workUnit || typeof workUnit !== 'object' || workUnit.kind !== 'conversation' ||
+      typeof workUnit.recordId !== 'string' || !workUnit.recordId.trim())) {
+    throw new TypeError('workUnit must be null or a conversation unit with a recordId');
+  }
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
@@ -659,7 +663,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
   // planner without ever posting from a summary or stale snapshot.
-  if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
+  if ((workUnit === null || workUnit.kind === 'conversation') && workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
       const hasDueConversationQuery = typeof repository.listDueJoinedConversations === 'function';
       let conversations;
@@ -681,6 +685,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             String(a?.threadId ?? a?.subjectId ?? '').localeCompare(String(b?.threadId ?? b?.subjectId ?? ''));
         });
       }
+      if (workUnit?.kind === 'conversation') {
+        conversations = conversations.filter(conversation => conversation.id === workUnit.recordId);
+        if (conversations.length === 0) summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
+      }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
       const researchBudget = typeof sources.getBudgetSnapshot === 'function'
@@ -693,7 +701,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ? researchBudget.remaining
         : configuredConversationChecks;
       const profileConversationCap = workProfile === 'b' ? 1 : 100;
-      const maxConversationChecksPerCycle = Math.max(0, Math.min(
+      const maxConversationChecksPerCycle = workUnit?.kind === 'conversation' ? 1 : Math.max(0, Math.min(
         100, configuredConversationChecks, profileConversationCap,
         requestsAvailableForConversations
       ));
@@ -994,7 +1002,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Once the AI allowance is exhausted, keep checking already-joined
   // conversations so unseen human replies are preserved, but stop lower-
   // priority discovery until the next daily reset.
-  const discussionsDue = !aiBudgetUnavailable && Boolean(sources.listDiscussions) && await due('discussions');
+  const discussionsDue = workUnit === null && !aiBudgetUnavailable && Boolean(sources.listDiscussions) && await due('discussions');
   const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
     : typeof sources.getBudgetSnapshot === 'function'
@@ -1440,7 +1448,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
         : settings.feeds;
   const feedScheduleKey = workProfile === 'all' ? 'feeds' : `feeds:${workProfile}`;
-  if (sources.readFeed && profileFeeds.length && await due(feedScheduleKey)) {
+  if (workUnit === null && sources.readFeed && profileFeeds.length && await due(feedScheduleKey)) {
     try {
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
@@ -1585,7 +1593,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       summary.warnings.push(`feed-discovery:${error.message}`);
     }
   }
-  const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
+  const agentDiscoveryDue = workUnit === null && workProfile !== 'b' && sources.listAgents && await due('agents');
   const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
   // Discussion-thread and due RSS reads have already had first call on this
@@ -1661,7 +1669,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
 
   // New agent evidence is acted on in the same cycle; Profile B also revisits
   // saved candidates on its regular wake so follow planning cannot go quiet for hours.
-  const followPlanningDue = await due('follow-planning');
+  const followPlanningDue = workUnit === null ? await due('follow-planning') : false;
   const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
   // Follow planning runs after fresh discovery and is allowed only when its
@@ -1670,7 +1678,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
     followPlanningBudget.remaining >= followPlanningMinimumRequests;
-  if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
+  if (workUnit === null && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
       const followRetryDelay = summary.followPlanningRetryAt
@@ -1687,7 +1695,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       };
       summary.warnings.push('follow-planning:' + error.message);
     }
-  } else if (workProfile === 'b' && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b')) {
+  } else if (workUnit === null && workProfile === 'b' && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b')) {
     summary.followPlanning = {
       status: 'deferred',
       reason: 'reserved-discussion-discovery-budget',
@@ -1699,7 +1707,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Recommendations are deliberately low-priority research. They run only after
   // public work. One Rusty-self recommendation uses a bounded three-model debate;
   // one owner-project recommendation uses the existing single-model path.
-  if (workProfile !== 'a' && writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
+  if (workUnit === null && workProfile !== 'a' && writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
     try {
       const [rssItems, discussionItems, observations, rustyPrior, ownerPrior] = await Promise.all([
         repository.listResearchRecords({ kind: 'rss-item', limit: 500 }),
@@ -1906,6 +1914,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  if (workUnit) {
+    summary.workUnit = {
+      kind: workUnit.kind,
+      recordId: workUnit.recordId,
+      completed: summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
+    };
+  }
   return summary;
 }
 
@@ -1920,5 +1935,5 @@ export async function recordVerifiedLearning({ repository, postId, metrics, obse
 
 export function createResearchHeartbeatPort({ settings, sources, repository }) {
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
-  return Object.freeze({ runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({ now, workProfile, settings, sources, repository }) });
+  return Object.freeze({ runCycle: ({ now, workProfile = 'all', workUnit = null }) => runAutonomousResearchCycle({ now, workProfile, workUnit, settings, sources, repository }) });
 }
