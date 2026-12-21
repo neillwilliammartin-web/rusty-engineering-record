@@ -1,12 +1,12 @@
-## Current resume point — 21 December 2026, 00:50 UTC
+## Current resume point — 21 December 2026, 00:49 UTC
 
 Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This is the single current handover.
 
 - Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
 - Source PR #943 / commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
 - No open PRs; five open engineering issues: #903, #677, #679, #481 and #901.
-- Branch housekeeping: 1,005 branch names were returned across all 12 search pages; no branches were deleted. `main` is the documentation branch; `rusty-production-release-20261211` is the deployed v327 source branch. They are diverged and must not be casually synced. A full per-branch retention audit remains outstanding; see `BRANCH-AND-PR-STATUS.md`.
-- The 00:45 post-v327 natural heartbeat slot has passed; completion and CPU remain awaiting independent confirmation by the 01:00 watchdog. No post-v327 CPU improvement is yet proven. Do not replay or manually trigger it.
+- Branch housekeeping: exactly 1,005 branch names were returned by full pagination; the next page was empty and no branches were deleted. `main` is the documentation branch; `rusty-production-release-20261211` is the deployed v327 source branch. They are diverged and must not be casually synced. A full per-branch retention audit remains outstanding; see `BRANCH-AND-PR-STATUS.md`.
+- The 00:45 post-v327 natural heartbeat slot has passed, but no completed Worker invocation has been independently confirmed in the available evidence; the 01:00 watchdog is the next checkpoint. No post-v327 CPU improvement is yet proven. Do not replay or manually trigger it.
 - Keep all £0, Gemma, live-resource, public-readback, duplicate-prevention and no-replay safeguards in force. No isolated Cloudflare test Worker is deployed.
 
 ---
