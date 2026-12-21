@@ -1,6 +1,6 @@
 # Rusty heartbeat CPU slicing — design only
 
-**Status:** proposed architecture; no Workflow binding or resource has been created, and no production change is authorised by this document.
+**Status:** production heartbeat orchestration remains proposed and undeployed. A test-only local Workflow persistence/event-wait fixture is implemented and passed on code-bearing candidate SHA `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`; no production Workflow binding/resource or production change is authorised by this document.
 
 ## Why this is needed
 
@@ -29,7 +29,7 @@ Use Cloudflare Workflows as the **main heartbeat execution engine**, started by 
 - Keep the existing read-only rendered public-view observer. Do not add another observer, another Cron schedule, or a second Worker.
 - Keep D1 as the durable source of truth. No D1 schema migration is required for the proposed design.
 
-This is a new Workflow resource/binding on the same Worker, not a separate observer. It is not included in the current code candidate and must not be created until local proof and the release boundary permit it.
+This is a proposed production Workflow resource/binding on the same Worker, not a separate observer. The current candidate contains only a test-only local Workflow class and local bindings in the two restart-test Wrangler configs; production Worker configuration does not reference them. The fixture proves durable local step/event-wait persistence across two Wrangler processes using local D1 marker rows only. It does not execute production heartbeat phases or establish per-step CPU compliance. No production Workflow resource may be created until the remaining design proof, account-wide Free-reserve check and release authority permit it.
 
 ## Free-plan budget
 
@@ -85,7 +85,7 @@ The 45-step budget is a ceiling, not a target to fill. If the step budget is rea
 ## Required proof before release consideration
 
 1. Pure unit tests for deterministic step names, step ordering, step-budget enforcement, retry limits, D1 idempotency, cursor safety, stale-slot exit and no duplicate public writes.
-2. Local Wrangler Workflow execution and two-process restart-persistence proof. No remote isolated-runtime experiment.
+2. **Passed locally on code-bearing candidate SHA `380cda1dde7cc5d6b3b303ed375690f2c3e71c26:** the test-only Wrangler Workflow persists phase one, reaches the durable `wait_started` event, survives a two-process restart against the same local state, accepts the continuation event in process two, and writes phase two exactly once. Source CI passed 1,793 tests with zero failures. This proves local persistence only; it does not validate the production heartbeat coordinator. No remote isolated-runtime experiment.
 3. Per-step CPU profiles on representative worst-case fixtures. Target p95 below 5 ms and no measured step at or above 10 ms; Node profiles are diagnostic, not Cloudflare proof.
 4. Verify the complete workflow remains within 50 subrequests per instance and 45 steps per heartbeat.
 5. Confirm 48 × 45 = 2,160 daily steps and recheck account-wide Workflows Free headroom immediately before any authorised creation/deployment.
