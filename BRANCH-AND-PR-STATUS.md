@@ -1,3 +1,14 @@
+## 2026-12-21T13:39:40Z — PR #962 merged and v331 deployed
+
+- **Production branch:** `rusty-production-release-20261211`, merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Subsequent documentation-only checkpoint commits do not alter Worker source.
+- **Merged candidate:** [PR #962](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/962), validated head `e6d885fd4c135bb0abf77901aa49105d681191fc`; controlled release [50813020247](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020247) succeeded.
+- **Production Worker:** `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic, exact bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron unchanged at `15,45 * * * *`.
+- **Release gates:** exact-merge Source CI 1,784/1,784; first-pass writing passed; immutable artifact and offline proof passed; production/isolated dry-runs passed; no migration/no D1 write guard passed; account-wide Free D1 reserve passed; bundle hash, bindings, traffic and Cron readback passed.
+- **PR hygiene:** PR #961 closed unmerged as superseded; PR #962 merged; zero open PRs. `candidate/rusty-final-20261221` is no longer an active release branch. Preserve the branch as audit history; the connected GitHub actions do not expose branch deletion.
+- **CPU follow-up remains open:** v330 natural invocations measured 552 ms and 549 ms CPU. Matched offline writing and idea-bank benchmarks improved, but production CPU reduction is not proven. Check the next natural v331 heartbeat; no replay or schedule change.
+
+---
+
 ## 2026-12-21T03:33:26Z — PR #950 merged and v329 deployed
 
 - **Production branch:** `rusty-production-release-20261211`, release merge `362423652207579a8bcf038359cb84c96eadace6`; documentation-only completion-register commit `52abce26819cfe4804c91ebc8f018cafe1857e3e`.
