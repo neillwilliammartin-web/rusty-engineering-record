@@ -293,7 +293,7 @@ export async function runNotificationInboxPageWorkflow({
   }
 
   const remainingSteps = 45 - current.stepCount;
-  if (remainingSteps < 2) {
+  if (remainingSteps < 3) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, processedItems: 0 });
   }
   const readLimit = Math.min(pageLimit, remainingSteps - 2);
