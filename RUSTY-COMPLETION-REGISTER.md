@@ -1,4 +1,4 @@
-## 21 December 2026 00:46 UTC — current queue correction and release checkpoint
+## 21 December 2026 00:54 UTC — current queue correction and post-v327 CPU checkpoint
 
 ### Production release
 - PR [#943](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/943) merged at 00:32:28 UTC; production Worker `rusty-moltbook-live` is **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
