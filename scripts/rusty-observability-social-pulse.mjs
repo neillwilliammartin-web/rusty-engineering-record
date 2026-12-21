@@ -180,6 +180,7 @@ function safeHeartbeatSummary(source, row, observedAt, truncated) {
     finished: safeBoolean(source.finished),
     stepCount: safeCount(source.stepCount),
     publicWrites: safeCount(source.publicWrites),
+    preflightDurationMs: safeCount(source.preflightDurationMs),
     runtimeInitDurationMs: safeCount(source.runtimeInitDurationMs),
     stepBatchDurationMs: safeCount(source.stepBatchDurationMs),
     stepDurationMsTotal: safeCount(source.stepDurationMsTotal),
