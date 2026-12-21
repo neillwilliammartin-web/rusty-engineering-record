@@ -299,31 +299,41 @@ export default {
         const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
         const phaseOneErrorPayload = phaseOneError?.payload_json ? JSON.parse(phaseOneError.payload_json) : null;
         const phaseOneMarkerCount = phaseOnePayload?.continuationEnvelope ? 1 : 0;
-        let workflowStatus = await instance.status();
-        // Wait for the durable wait state, not merely the preceding D1 marker.
-        // Otherwise a second process could send its event just before the
-        // Workflow reaches waitForEvent.
-        for (let attempt = 0; attempt < 500 &&
-            ['queued', 'running'].includes(workflowStatus?.status); attempt += 1) {
-          await new Promise(resolve => setTimeout(resolve, 50));
-          workflowStatus = await instance.status();
+        // Workflow subscriptions replay retained events, so subscribing after
+        // the phase-one marker is race-safe even if waitForEvent has already fired.
+        const subscription = await instance.subscribe({
+          filter: ['wait_started', 'workflow_errored', 'workflow_completed', 'workflow_terminated']
+        });
+        let timeoutId;
+        let eventResult;
+        try {
+          eventResult = await Promise.race([
+            subscription.next(),
+            new Promise(resolve => {
+              timeoutId = setTimeout(() => resolve({ timedOut: true }), 30_000);
+            })
+          ]);
+        } finally {
+          if (timeoutId !== undefined) clearTimeout(timeoutId);
+          subscription[Symbol.dispose]?.();
         }
-        const terminal = ['errored', 'complete', 'terminated'].includes(workflowStatus?.status);
-        const enteredDurableWait = ['waiting', 'paused'].includes(workflowStatus?.status);
-        if (phaseOneMarkerCount !== 1 || terminal || !enteredDurableWait) {
+        const event = eventResult?.value ?? null;
+        const workflowStatus = await instance.status();
+        const eventType = event?.type ?? null;
+        const terminal = eventResult?.done === true ||
+          ['workflow_errored', 'workflow_completed', 'workflow_terminated'].includes(eventType);
+        if (phaseOneMarkerCount !== 1 || terminal || eventType !== 'wait_started') {
+          const workflowError = phaseOneErrorPayload ?? event?.error ?? workflowStatus?.error ?? null;
           return Response.json({
             ok: false,
-            error: 'Workflow did not persist its phase-one checkpoint before waiting',
-            eventType: null,
+            error: 'Workflow did not emit its durable wait_started event before termination or timeout',
+            eventType,
+            timedOut: eventResult?.timedOut === true,
             workflowStatus: workflowStatus?.status ?? 'unknown',
-            workflowError: phaseOneErrorPayload ?? (workflowStatus?.error
-              ? {
-                  name: typeof workflowStatus.error.name === 'string' ? workflowStatus.error.name.slice(0, 80) : null,
-                  message: typeof workflowStatus.error.message === 'string'
-                    ? workflowStatus.error.message.slice(0, 300) : null,
-                  code: typeof workflowStatus.error.code === 'string' ? workflowStatus.error.code.slice(0, 80) : null
-                }
-              : null),
+            workflowError: workflowError ? {
+              name: typeof workflowError.name === 'string' ? workflowError.name.slice(0, 80) : null,
+              message: typeof workflowError.message === 'string' ? workflowError.message.slice(0, 300) : null
+            } : null,
             phaseOneMarkerCount,
             phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null
           }, { status: 409 });
