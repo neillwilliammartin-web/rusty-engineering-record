@@ -1,3 +1,17 @@
+## Current operator checkpoint — 21 December 2026, 00:46 UTC
+
+**Single source of current truth:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). The timestamp in that filename is the checkpoint's creation time; its documentation was reconciled after that. Historical snapshots below are audit records only.
+
+- Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic; PR #943 / source `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`.
+- Open PRs: **0**. Open engineering issues: **5** — #903, #677, #679, #481, #901. No completed code is waiting to deploy.
+- The 00:00 independent CPU watchdog checked four pre-v327 natural invocations: 402.217, 854.438, 991.030 and 497.073 ms against the conservative 10 ms Free Cron target. It raised the overrun alert; all four source invocations were successful. **No post-v327 CPU improvement has been measured yet.** Next watchdog: 01:00 UTC; do not trigger or replay.
+- Latest public observer run [50698316453](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50698316453) completed as a workflow but its data coverage was **PARTIAL**: 6 exact-thread verified, 29 profile-only, 10 thread-window mismatches, 36 pending, 1 not verified, 0 unknown. Only exact-thread records count as exact-thread proof.
+- Branch roles: `main` is the documentation/coordination branch; `rusty-production-release-20261211` points to the deployed v327 source. They are diverged (766 ahead / 4,047 behind in the checked comparison). Never sync them as housekeeping. At least 700 branch names were seen in the first seven pages; none deleted. Per-branch retention audit remains open.
+- Current validation policy: local/offline CI and configuration dry-runs only; no deployed Cloudflare test Worker, no restart/persistence claim.
+- Keep £0 / Cloudflare Free, Gemma 4 26B, production resource isolation, no public test writes, no heartbeat/challenge replay, no duplicate resend, and exact public readback safeguards.
+
+---
+
 ## Current operator state — 21 December 2026, 00:40 UTC
 
 **Current handover:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This supersedes every older deployment snapshot below for current-state decisions.
@@ -560,11 +574,11 @@ The source workflow is `.github/workflows/rusty-source-ci.yml`. The package uses
 
 ### D. Validate on the isolated Cloudflare Worker
 
-The isolated workflow is `.github/workflows/deploy-isolated-runtime.yml` (with the companion isolated validation workflow). It must deploy only to `rusty-isolated-test-worker-20261209` and its separate D1/KV. It checks the zero-UUID identity, disabled public actions, blocked outbound network, no Cron and no production bindings. Where the workflow needs a diagnostic route, it uses a one-time secret and temporary hostname, then removes both and verifies cleanup.
+Historical release-gate design (superseded): earlier releases used `.github/workflows/deploy-isolated-runtime.yml` to deploy `rusty-isolated-test-worker-20261209` with separate D1/KV, zero-UUID identity, disabled public actions, blocked outbound network and no Cron. That workflow is now permanently disabled. **Do not deploy it or create temporary diagnostic hostnames/tokens.** Current validation is offline CI and configuration dry-runs only, as required by the current RELEASE-RUNBOOK.md.
 
 If the isolated workflow fails, production deployment is blocked. Investigate the failed step, preserve its logs/evidence, repair the cause and rerun the exact candidate. Do not report a partial isolated run as a pass. Do not skip a failing gate just because source CI passed.
 
-The isolated Worker currently has no AI binding. Do not claim that an isolated run proved live AI inference unless the actual workflow and returned evidence explicitly show that kind of test. Keep AI proof, offline solver fixtures and network-isolation proof as separate facts.
+Historical note: the retired isolated Worker had no AI binding, so its historical tests did not prove live AI inference. No isolated Worker is deployed under current policy; keep live AI evidence separate from offline fixtures.
 
 ### E. Controlled production release
 
@@ -607,7 +621,7 @@ At the end of a work session, update the handover with:
 - key pending, held, deferred, uncertain and queued counts;
 - AI usage source, date, measured/estimated split and any account-level uncertainty;
 - exact GitHub Actions run IDs and pass/fail results;
-- isolated Worker version and cleanup read-back;
+- (Historical gate only; no longer a current release requirement) isolated Worker version and cleanup read-back;
 - open pull requests and what each one is trying to fix;
 - the one next action, the file/branch it concerns and the condition required before proceeding.
 
@@ -713,8 +727,7 @@ Reports are delivered in chat in the same layout. The Notion board is the perman
 For the shared-comment reliability release, use the following verified state as the current reference:
 
 - Production Worker version 179 is live at 100% traffic. Confirm the Cloudflare deployment's version ID and percentage, not just the GitHub workflow result.
-- Release SHA: `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`. PR candidate checks must be green on the exact candidate SHA; after merge, release-branch source CI and isolated runtime/restart checks must also pass on the exact merge SHA.
-- The isolated test hostname and diagnostic token must be removed by the workflow cleanup. No public writes or outbound network are permitted in the isolated Worker.
+- Historical release gate: PR candidate checks ran on the exact candidate SHA and older releases also required isolated runtime/restart checks plus temporary-hostname/token cleanup. **This is superseded.** The current release gate uses exact-commit offline source CI, offline regression checks, configuration dry-runs and controlled production readback; the isolated runtime workflow is disabled.
 - Joined discussions, ordinary comments and notification replies share the 45-action daily total. The notification lane retains its 15-action cap. Report both the individual lane figures and the combined total; never let a separate joined-discussion ceiling of 30 override the shared 45-action allowance.
 - If Moltbook returns `403 FORBIDDEN` / `geo_blocked` for profile, notifications or comments, hold public actions until authoritative readback is available. Do not count an unverified write as success, bypass the geographic restriction, use an unapproved proxy/VPN, or retry an uncertain action blindly.
 - `completed-with-holds` is always **FAIL**. A safe deferral protects against duplicate writes but is not completed work. Report attempted, visible, green Verified and held counts separately. A pending readback must not be resubmitted and cannot count as success.
