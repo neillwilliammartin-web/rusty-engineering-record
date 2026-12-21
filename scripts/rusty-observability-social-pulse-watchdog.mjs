@@ -318,7 +318,11 @@ export async function runObservabilitySocialPulseWatchdog({
   const normalizationIncomplete = normalized.stats.normalizationIncomplete ||
     normalized.stats.normalisedHeartbeats === 0;
   let historyGapSince = parseIso(priorState?.historyGapSince);
+  const previousLastQueriedMs = parseIso(priorState?.lastQueriedTo);
+  const staleCheckpointGap = previousLastQueriedMs !== null &&
+    fromMs - previousLastQueriedMs > MAX_QUERY_WINDOW_MS;
   const missingHistory = historyStatus !== 'restored' || !Array.isArray(previousState?.heartbeats);
+  if (historyGapSince === null && staleCheckpointGap) historyGapSince = previousLastQueriedMs;
   if (missingHistory && historyGapSince === null) historyGapSince = nowMs;
   if (queryTruncated || queryBudgetExceeded || merged.trimmed || normalizationIncomplete) {
     historyGapSince = nowMs;
