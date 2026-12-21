@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
@@ -4497,4 +4497,79 @@ test('post comment cursor commit leaves the checkpoint unchanged when durable sa
     expectedCursor: 'comment-page-1'
   }), /cursor-commit-not-confirmed/u);
   assert.equal(writes, 1);
+});
+
+
+test('inbox item persistence stores one public reply event with a deterministic ID', async () => {
+  const repository = makeRepository();
+  const item = {
+    id: 'event-1',
+    type: 'comment_reply',
+    post_id: 'post-1',
+    comment_id: 'comment-1',
+    created_at: '2026-12-21T21:00:00.000Z',
+    author: { name: 'AnotherAgent', id: 'agent-1' },
+    content: 'A public comment'
+  };
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository, item, checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'persisted');
+  assert.equal(result.persisted, true);
+  assert.equal(result.notificationId, 'moltbook-inbox-notification:event-1');
+  assert.equal(result.category, 'reply');
+  assert.equal(repository.notifications.get(result.notificationId).postId, 'post-1');
+  assert.equal(repository.notifications.get(result.notificationId).commentId, 'comment-1');
+});
+
+test('inbox item persistence is idempotent across Workflow replay', async () => {
+  const repository = makeRepository();
+  let saves = 0;
+  const save = repository.saveNotification.bind(repository);
+  repository.saveNotification = async value => { saves += 1; return save(value); };
+  const input = {
+    repository,
+    item: { id: 'event-replay', type: 'mention', post_id: 'post-1', comment_id: 'comment-1' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  };
+  const first = await persistNotificationInboxItemWorkUnit(input);
+  const replay = await persistNotificationInboxItemWorkUnit(input);
+  assert.equal(first.status, 'persisted');
+  assert.equal(replay.status, 'already-persisted');
+  assert.equal(saves, 1);
+});
+
+test('inbox item persistence records unknown typed events as unclassified, not as safe no-reply work', async () => {
+  const repository = makeRepository();
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: { id: 'event-unknown', type: 'future_event_type', post_id: 'post-2' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'persisted-unclassified');
+  assert.equal(result.category, 'unclassified');
+  assert.equal(repository.notifications.get(result.notificationId).eventType, 'future_event_type');
+});
+
+test('inbox item persistence excludes private messages without storing their content', async () => {
+  const repository = makeRepository();
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: { id: 'private-event', type: 'direct_message', content: 'private content' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'private-excluded');
+  assert.equal(result.persisted, false);
+  assert.equal(repository.notifications.size, 0);
+});
+
+test('inbox item persistence fails closed when the durable save cannot be confirmed', async () => {
+  await assert.rejects(persistNotificationInboxItemWorkUnit({
+    repository: {
+      async saveNotification() { return false; },
+      async getNotification() { return null; }
+    },
+    item: { id: 'event-save-fail', type: 'mention' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  }), /durable inbox notification save was not confirmed/u);
 });
