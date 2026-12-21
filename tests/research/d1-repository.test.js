@@ -65,10 +65,10 @@ test('D1 adapter loads one selected research record by its primary key', async (
   const found = await repo.getResearchRecord('discussion-candidate:selected');
   assert.equal(found.subjectId, 'selected');
   assert.equal(db.calls.length, beforeReads + 1);
-  assert.match(db.calls.at(-1).sql, /WHERE id = \\? LIMIT 1/u);
+  assert.match(db.calls.at(-1).sql, /WHERE id = \? LIMIT 1/u);
   assert.deepEqual(db.calls.at(-1).values, ['discussion-candidate:selected']);
   assert.equal(await repo.getResearchRecord('missing-record'), null);
-  await assert.rejects(repo.getResearchRecord('bad\\u0000id'), /valid research record ID/u);
+  await assert.rejects(repo.getResearchRecord('bad\u0000id'), /valid research record ID/u);
 });
 
 test('D1 adapter saves and filters research with bound values', async () => {
