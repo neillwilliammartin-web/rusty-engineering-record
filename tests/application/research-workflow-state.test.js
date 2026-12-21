@@ -8,8 +8,18 @@ import {
 } from '../../src/application/research-workflow-state.js';
 
 function budgetSnapshot({ scopeId = 'heartbeat-1', workProfile = 'b', used = {}, limits = {} } = {}) {
+  const configured = {
+    'core-reads': 5,
+    notifications: 10,
+    'research-optional': workProfile === 'b' ? 1 : 4,
+    'research-discovery': workProfile === 'b' ? 7 : 4,
+    'research-thread-reads': 3,
+    'public-actions': 8,
+    'authoritative-readback': 7,
+    'readback-recovery': 8
+  };
   const lanes = Object.fromEntries(RESEARCH_WORKFLOW_BUDGET_LANES.map(name => {
-    const limit = limits[name] ?? 10;
+    const limit = limits[name] ?? configured[name];
     const count = used[name] ?? 0;
     return [name, { name, limit, used: count, remaining: limit - count }];
   }));
@@ -184,6 +194,32 @@ test('research Workflow rejects a reset allowance, changed lane limit, wrong sco
   }), /budget lane is malformed: notifications/u);
 
   assert.equal(checkpointed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+});
+
+test('research Workflow rejects profile-incompatible lane limits and plans over the 49-request reserve', () => {
+  const unit = { kind: 'conversation', recordId: 'conversation:limits' };
+  const state = createResearchWorkflowState({
+    heartbeatId: 'heartbeat-limits',
+    workProfile: 'b',
+    workUnits: [unit]
+  });
+  const result = { workUnit: { ...unit, completed: true } };
+  const wrongProfile = budgetSnapshot({
+    scopeId: 'heartbeat-limits',
+    workProfile: 'b',
+    limits: { 'research-discovery': 4 }
+  });
+  assert.throws(() => advanceResearchWorkflowState(state, {
+    workUnit: unit, result, budgetSnapshot: wrongProfile
+  }), /malformed or incompatible: research-discovery/u);
+  const overLimit = budgetSnapshot({
+    scopeId: 'heartbeat-limits',
+    workProfile: 'b',
+    limits: { notifications: 11 }
+  });
+  assert.throws(() => advanceResearchWorkflowState(state, {
+    workUnit: unit, result, budgetSnapshot: overLimit
+  }), /malformed or incompatible: notifications/u);
 });
 
 test('research Workflow refuses work beyond the 45-step allowance and duplicate queue entries', () => {
