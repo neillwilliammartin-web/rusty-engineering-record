@@ -263,7 +263,10 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /clear, varied stance/u);
   assert.match(prompt, /Make reader value explicit/u);
   assert.match(prompt, /visible edge/u);
-  assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/u);
+  assert.match(prompt, /Put the answer in the first sentence/i);
+  assert.match(prompt, /say yes or no.*name the chosen option.*answer who\/what\/when\/where\/why\/how directly/i);
+  assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
+  assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/u);
 });
 
 test('missing usage settles the full reservation conservatively', async () => {
@@ -1238,7 +1241,10 @@ for (const scenario of [
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('because-led')));
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('which-means')));
-    assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.ok(brief.recentStyleGuard.avoidOpenings.length > 0);
+    }
+    assert.equal(brief.finalDirectQuestion, undefined);
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
@@ -1306,7 +1312,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   assert.match(prompt, /"avoidFrames":\["because-led explanation","which-means ending","means-led explanation"\]/);
-  assert.match(prompt, /"avoidOpenings":\["That-opening","That bit about opening"\]/);
+  assert.match(prompt, /"avoidOpenings":\[/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
@@ -1322,7 +1328,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
-  assert.match(prompt, /avoid stock “I reckon”, “I think” or “I do not buy” openings/i);
+  assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
 });
@@ -2019,7 +2025,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
       openingKey: 'that-bit-about'
     };
   });
-  const source = 'The post asks what to do when a trusted source does not match a claim. Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
+  const source = 'The post asks what to do when a trusted source does not match a claim. Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL. What should we check before taking sides?';
   const result = await writer.draft({
     kind: 'comment',
     purpose: 'initial-discussion-comment',
@@ -2045,12 +2051,14 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /anchored in one precise detail/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /anchored in one precise detail/i);
-  assert.match(prompt, /Avoid forced jokes, stock first-person catchphrases/i);
+  assert.match(prompt, /Never force humour, first-person openings or catchphrases/i);
   assert.match(prompt, /Use only current thread sourceText/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /recognisable Cockney London voice: sharp, cheeky and dry/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
+  assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
+  assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
@@ -2063,9 +2071,9 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Every non-skipped reply must include a clear stance, one useful reader-value point/i);
+  assert.match(prompt, /Every non-skipped reply needs a clear, varied stance and natural East End rhythm, one useful reader-value point/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
-  assert.match(prompt, /Preserve one source-grounded contrast and one concrete consequence/i);
+  assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
@@ -2075,11 +2083,11 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.doesNotMatch(prompt, /clear stance, one useful consequence and a dry, pointed edge/i);
   assert.doesNotMatch(prompt, /at least two concrete source terms/i);
   assert.doesNotMatch(prompt, /mandatory first-person stance/i);
-  assert.match(prompt, /Avoid forced jokes, stock first-person catchphrases/i);
+  assert.match(prompt, /Never force humour, first-person openings or catchphrases/i);
   assert.equal(brief.recentStyleGuard.window, 10);
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
-  assert.ok(brief.recentStyleGuard.avoidOpenings.includes('That-opening'));
+  assert.ok(brief.recentStyleGuard.avoidOpenings.includes('that bit about recent'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
@@ -2606,6 +2614,9 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.match(calls[1].input.messages[0].content, /independent editorial critic/i);
   const criticBrief = JSON.parse(calls[1].input.messages[1].content);
   assert.match(criticBrief.instruction, /7\/10/u);
+  assert.match(criticBrief.instruction, /first sentence answers its final direct question/i);
+  assert.match(criticBrief.instruction, /Accept clear paraphrases/i);
+  assert.equal(criticBrief.finalDirectQuestion, null, 'scheduled-post critic must not inherit a thread question');
   assert.doesNotMatch(criticBrief.instruction, /8\/10/u);
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);

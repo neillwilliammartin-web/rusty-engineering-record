@@ -308,14 +308,12 @@ function normalizeWorkersAiInterpretation(value) {
 }
 
 const NORMALIZED_EVIDENCE_CACHE = new Map();
+const NORMALIZED_TEXT_OFFSETS_CACHE = new Map();
+const CANONICAL_UNIT_WORD_CACHE = new Map();
 const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
 
-function boundedMemo(cache, key, compute, maximumEntries) {
-  // FIFO eviction avoids two extra Map writes on every cache hit. The fixed
-  // entry caps keep isolate memory bounded without changing solver results.
-  if (cache.has(key)) return cache.get(key);
-  const value = compute();
+function rememberBounded(cache, key, value, maximumEntries) {
   if (cache.size >= maximumEntries) cache.delete(cache.keys().next().value);
   cache.set(key, value);
   return value;
@@ -324,11 +322,10 @@ function boundedMemo(cache, key, compute, maximumEntries) {
 function normalizeEvidence(value) {
   if (typeof value !== 'string') return value;
   if (value.length > 512) return normalizeEvidenceUncached(value);
-  return boundedMemo(
-    NORMALIZED_EVIDENCE_CACHE,
-    value,
-    () => normalizeEvidenceUncached(value),
-    512
+  const cached = NORMALIZED_EVIDENCE_CACHE.get(value);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NORMALIZED_EVIDENCE_CACHE, value, normalizeEvidenceUncached(value), 512
   );
 }
 
@@ -402,6 +399,19 @@ const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, thirty: 30, forty: 40, fif
   sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
 
 function normalizedTextWithOffsets(value) {
+  const source = String(value ?? '');
+  // Repeated evidence checks often ask for offsets from the same source text.
+  // Keep this derived view in a small bounded cache; very long inputs bypass it
+  // so a single oversized challenge cannot occupy the cache.
+  if (source.length > 4096) return normalizedTextWithOffsetsUncached(source);
+  const cached = NORMALIZED_TEXT_OFFSETS_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NORMALIZED_TEXT_OFFSETS_CACHE, source, normalizedTextWithOffsetsUncached(source), 64
+  );
+}
+
+function normalizedTextWithOffsetsUncached(value) {
   const text = String(value ?? '').toLocaleLowerCase('en-US');
   let normalized = '';
   const offsets = [];
@@ -533,6 +543,24 @@ for (const [tensWord, tensValue] of Object.entries(TENS_NUMBER_WORDS)) {
     if (unitValue > 0 && unitValue < 10) NUMBER_WORD_VALUES.set(tensWord + unitWord, tensValue + unitValue);
   }
 }
+// This grammar is immutable. Build its normalized word alternatives and
+// compiled matchers once, rather than re-normalizing every number word and
+// recompiling both expressions for every challenge verification pass.
+const REPEATED_FORCE_NUMBER_WORDS = [...new Set(
+  [...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence)
+)]
+  .sort((left, right) => right.length - left.length)
+  .map(word => word.replace(/[.*+?^\${}()|[\]\\]/gu, '\\$&'));
+const REPEATED_FORCE_NUMBER_PATTERN = '(?:' +
+  REPEATED_FORCE_NUMBER_WORDS.join('|') + '|\\d+(?:\\.\\d+)?)';
+const REPEATED_FORCE_STRUCTURE_PATTERN = new RegExp(
+  'eachlobster(?:um)?has(' + REPEATED_FORCE_NUMBER_PATTERN +
+  ')newtons?clawforceand(' + REPEATED_FORCE_NUMBER_PATTERN + ')lobsters?pushtogether',
+  'u'
+);
+const REPEATED_FORCE_NUMBER_MATCH_PATTERN = new RegExp(
+  REPEATED_FORCE_NUMBER_PATTERN, 'gu'
+);
 const NORMALIZED_NUMBER_WORD_VALUES = new Map([...NUMBER_WORD_VALUES]
   .map(([word, number]) => [normalizeEvidence(word), number]).filter(([word]) => word));
 const NUMBER_WORDS_BY_PREFIX = new Map();
@@ -551,11 +579,10 @@ function editDistanceWithin(a, b, maximumDistance) {
   const left = a < b ? a : b;
   const right = a < b ? b : a;
   const key = maximumDistance + '\u0000' + left + '\u0000' + right;
-  return boundedMemo(
-    EDIT_DISTANCE_CACHE,
-    key,
-    () => editDistanceWithinUncached(a, b, maximumDistance),
-    2048
+  const cached = EDIT_DISTANCE_CACHE.get(key);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    EDIT_DISTANCE_CACHE, key, editDistanceWithinUncached(a, b, maximumDistance), 2048
   );
 }
 
@@ -721,11 +748,10 @@ function containsNoisyTerm(value, terms) {
 
 function numberWordMatch(tokens, start) {
   const key = tokens.slice(start, start + 4).join('\u0001');
-  return boundedMemo(
-    NUMBER_WORD_MATCH_CACHE,
-    key,
-    () => numberWordMatchUncached(tokens, start),
-    1024
+  const cached = NUMBER_WORD_MATCH_CACHE.get(key);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NUMBER_WORD_MATCH_CACHE, key, numberWordMatchUncached(tokens, start), 1024
   );
 }
 
@@ -852,6 +878,17 @@ const UNIT_WORDS = Object.freeze({
 });
 
 function canonicalUnitWord(token) {
+  // Canonicalisation is deterministic and callers only read the returned
+  // string/null value, so bounded reuse cannot alter verification decisions.
+  if (typeof token !== 'string' || token.length > 32) return canonicalUnitWordUncached(token);
+  const cached = CANONICAL_UNIT_WORD_CACHE.get(token);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    CANONICAL_UNIT_WORD_CACHE, token, canonicalUnitWordUncached(token), 256
+  );
+}
+
+function canonicalUnitWordUncached(token) {
   if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
   if (/^mee+ters?$/u.test(token)) return 'metre';
   if (/^see+conds?$/u.test(token)) return 'second';
@@ -880,8 +917,22 @@ function canonicalUnitWord(token) {
   return null;
 }
 
+const UNIT_SIGNATURE_CACHE = new Map();
+
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
+  // The same challenge and operand evidence are checked by several independent
+  // local validators. Reuse the deterministic signature within the bounded
+  // cache; long inputs retain the original uncached path.
+  if (value.length > 4096) return unitSignatureUncached(value);
+  const cached = UNIT_SIGNATURE_CACHE.get(value);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    UNIT_SIGNATURE_CACHE, value, unitSignatureUncached(value), 128
+  );
+}
+
+function unitSignatureUncached(value) {
   const normalizedValue = value.toLocaleLowerCase('en-US')
     .replace(/(^|[^a-z])shirty(?=\s+(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)(?:$|[^a-z]))/gu, '$1thirty')
     // Keep the captured fragmented thirty-two phrase and "nee-utons" unit
@@ -1169,7 +1220,19 @@ const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
 });
 
+const NORMALIZED_CUE_TOKENS_CACHE = new Map();
+
 function normalizeCueTokens(value) {
+  const source = String(value ?? '');
+  if (source.length > 4096) return normalizeCueTokensUncached(source);
+  const cached = NORMALIZED_CUE_TOKENS_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    NORMALIZED_CUE_TOKENS_CACHE, source, Object.freeze(normalizeCueTokensUncached(source)), 128
+  );
+}
+
+function normalizeCueTokensUncached(value) {
   const normalizeToken = token => normalizeEvidence(token)
     .replace(/mee+ters?/gu, 'meters')
     .replace(/see+conds?/gu, 'seconds')
@@ -1228,9 +1291,20 @@ function deriveExplicitProductOperands(challengeText) {
   };
 }
 
+const ANCHORED_CUE_PATTERN_CACHE = new WeakMap();
+
+function anchoredCuePattern(pattern) {
+  let anchored = ANCHORED_CUE_PATTERN_CACHE.get(pattern);
+  if (!anchored) {
+    anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
+    ANCHORED_CUE_PATTERN_CACHE.set(pattern, anchored);
+  }
+  return anchored;
+}
+
 function findOperationCue(pattern, value) {
   const tokens = normalizeCueTokens(value);
-  const anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
+  const anchored = anchoredCuePattern(pattern);
   for (let start = 0; start < tokens.length; start += 1) {
     let joined = '';
     for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
@@ -1247,7 +1321,7 @@ function operationCueMatches(pattern, value) {
   // In the exact repeated-claw challenge, 'push together' means the number of
   // identical lobster sources scales one claw's force; it is not addition.
   if (pattern === OPERATION_CUES['+'] && tokens.join('').includes('pushtogether')) return false;
-  const anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
+  const anchored = anchoredCuePattern(pattern);
   for (let start = 0; start < tokens.length; start += 1) {
     let joined = '';
     for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
@@ -1733,14 +1807,8 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const rawQuestion = String(challengeText ?? '').match(/what[^?]*\?/iu)?.[0] ?? null;
   const question = rawQuestion || derivedQuestion || questionEvidence;
-  const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
-    .sort((left, right) => right.length - left.length)
-    .map(word => word.replace(/[.*+?^\${}()|[\]\\]/gu, '\\$&'));
-  const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
-  const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
-    ')newtons?clawforceand(' + numberPattern + ')lobsters?pushtogether', 'u');
-  const match = structure.exec(normalizedSource);
-  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
+  const match = REPEATED_FORCE_STRUCTURE_PATTERN.exec(normalizedSource);
+  const numberMatches = normalizedSource.match(REPEATED_FORCE_NUMBER_MATCH_PATTERN) ?? [];
   if (!match || numberMatches.length !== 2 || !question ||
       !normalizedSource.includes('whatstotalforce')) return null;
   const operandA = parseLeadingNumberEvidence(match[1]);

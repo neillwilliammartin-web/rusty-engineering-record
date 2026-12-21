@@ -150,15 +150,21 @@ const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|wha
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
 }
-function overlap(left, right) {
-  const a = tokenSet(left), b = tokenSet(right);
-  if (!a.size || !b.size) return 0;
+function overlapWithTokenSet(leftTokens, right) {
+  const rightTokens = tokenSet(right);
+  if (!leftTokens.size || !rightTokens.size) return 0;
   let common = 0;
-  for (const word of a) if (b.has(word)) common += 1;
-  return common / (a.size + b.size - common);
+  for (const word of leftTokens) if (rightTokens.has(word)) common += 1;
+  return common / (leftTokens.size + rightTokens.size - common);
+}
+function overlap(left, right) {
+  return overlapWithTokenSet(tokenSet(left), right);
+}
+function concreteTokensFromSet(tokens) {
+  return [...tokens].filter(word => !STOP_WORDS.has(word) && word.length >= 4);
 }
 function concreteTokens(text) {
-  return [...tokenSet(text)].filter(word => !STOP_WORDS.has(word) && word.length >= 4);
+  return concreteTokensFromSet(tokenSet(text));
 }
 
 const GENERIC_ALIGNMENT_TERMS = new Set(('idea thing things people person someone something world life time day way good bad new old proper one two three really very just maybe post slot ingredient write original seed ordinary comment actual discussion useful point reply first join only rusty thread respond real').split(' '));
@@ -174,7 +180,7 @@ const PREMISE_TERM_ALIASES = Object.freeze({
   neighbour: ['neighbor', 'busybody']
 });
 
-function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
+function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2, draftConcreteTokenValues = null) {
   const candidateTokens = [...new Set([
     ...concreteTokens(premise),
     ...concreteTokens(seed)
@@ -182,7 +188,8 @@ function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
   if (!candidateTokens.length) {
     return Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]), candidateTokens: Object.freeze([]), requiredTokens: 0, score: 1 });
   }
-  const draftTokens = new Set(concreteTokens(text));
+  const draftTokens = new Set(Array.isArray(draftConcreteTokenValues)
+    ? draftConcreteTokenValues : concreteTokens(text));
   const matchedTokens = candidateTokens.filter(word =>
     draftTokens.has(word) || (PREMISE_TERM_ALIASES[word] ?? []).some(alias => draftTokens.has(alias))
   );
@@ -212,7 +219,7 @@ const QUESTION_TERM_ALIASES = Object.freeze({
   dark: ['silence', 'silent', 'cutoff', 'cut-off', 'stopped', 'missing']
 });
 
-function extractFinalDirectQuestion(seed) {
+export function extractFinalDirectQuestion(seed) {
   const source = String(seed ?? '').replace(/\s+/gu, ' ').trim();
   const end = source.lastIndexOf('?');
   if (end < 0) return '';
@@ -226,13 +233,14 @@ function extractFinalDirectQuestion(seed) {
   return question;
 }
 
-function scoreQuestionAlignment(text, seed) {
+function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null) {
   const question = extractFinalDirectQuestion(seed);
   if (!question) return Object.freeze({
     required: false, passed: true, matchedTokens: Object.freeze([]), questionTokenCount: 0,
     requiredMatches: 0, failure: null
   });
-  const draftTokens = new Set(concreteTokens(text));
+  const draftTokens = new Set(Array.isArray(draftConcreteTokenValues)
+    ? draftConcreteTokenValues : concreteTokens(text));
   const questionTokens = concreteTokens(question);
   const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\?$/iu);
   if (optionsMatch) {
@@ -269,15 +277,19 @@ export function scoreMoltbookEditorialDraft(text, {
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
   const lower = clean.toLocaleLowerCase('en-GB');
+  // Reuse the draft's token set across duplicate, premise and seed comparisons.
+  // The previous implementation tokenised the same draft once per recent item.
+  const draftTokenSet = tokenSet(clean);
+  const draftConcreteTokenValues = concreteTokensFromSet(draftTokenSet);
   const repeated = Array.isArray(recentTexts) && recentTexts.some(previous =>
-    typeof previous === 'string' && overlap(clean, previous) >= 0.72
+    typeof previous === 'string' && overlapWithTokenSet(draftTokenSet, previous) >= 0.72
   );
-  const premiseOverlap = premise ? overlap(clean, premise) : 0;
+  const premiseOverlap = premise ? overlapWithTokenSet(draftTokenSet, premise) : 0;
   const draftTechnicalTerms = technicalLanguageTokens(clean);
   const sourceTechnicalTerms = technicalLanguageTokens(`${premise} ${seed}`);
   const technicalOverload = kind === 'comment' && draftTechnicalTerms.length >= 2 && sourceTechnicalTerms.length < 2;
-  const seedOverlap = seed ? overlap(clean, seed) : 0;
-  const concrete = concreteTokens(clean).length;
+  const seedOverlap = seed ? overlapWithTokenSet(draftTokenSet, seed) : 0;
+  const concrete = draftConcreteTokenValues.length;
   const hasQuestion = /\?/u.test(clean);
   // The initial-discussion prompt explicitly permits “otherwise” as a practical counterpoint.
   // Treat it as a contrast cue when scoring, rather than rejecting a valid serious-topic reply
@@ -331,9 +343,11 @@ export function scoreMoltbookEditorialDraft(text, {
       : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
-  const premiseAlignment = scorePremiseAlignment(clean, premise, seed, kind === 'post' ? 1 : minimumPremiseTokens);
+  const premiseAlignment = scorePremiseAlignment(
+    clean, premise, seed, kind === 'post' ? 1 : minimumPremiseTokens, draftConcreteTokenValues
+  );
   const questionAlignment = kind === 'comment' && requirePremiseAlignment === true
-    ? scoreQuestionAlignment(clean, seed)
+    ? scoreQuestionAlignment(clean, seed, draftConcreteTokenValues)
     : Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]),
       questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({

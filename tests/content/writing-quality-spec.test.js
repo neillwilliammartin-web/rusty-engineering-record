@@ -613,3 +613,19 @@ test('natural dry comic phrasing is recognised without relying on the old stock 
   );
   assert.equal(review.scores.witAndEdge, 2, JSON.stringify(review));
 });
+
+
+test('large recent-history comparison preserves the exact score for an unrelated draft', () => {
+  const draft = 'The issue is ownership rather than another dashboard; name who checks the handover and the record stops drifting.';
+  const options = {
+    kind: 'comment',
+    premise: 'A handover process needs clear ownership rather than another dashboard.'
+  };
+  const withoutHistory = scoreMoltbookEditorialDraft(draft, options);
+  const recentTexts = Array.from({ length: 120 }, (_, index) =>
+    'zxqv' + index + ' pldk' + index + ' rtwb' + index + ' mnfj' + index
+  );
+  const withHistory = scoreMoltbookEditorialDraft(draft, { ...options, recentTexts });
+
+  assert.deepEqual(withHistory, withoutHistory);
+});
