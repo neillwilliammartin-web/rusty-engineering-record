@@ -150,7 +150,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
           scopeId: markerId,
           scheduledAt: now,
           workProfile: 'b',
-          phase: 'discussion-discovery',
+          phase: 'research-discovery',
           workUnit: discoveryUnit,
           cursor: { item: 0 },
           stepCount: 0,
