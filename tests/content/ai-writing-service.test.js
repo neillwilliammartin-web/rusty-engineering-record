@@ -2065,7 +2065,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /Every non-skipped reply must include a clear stance, one useful reader-value point/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
-  assert.match(prompt, /Preserve one source-grounded contrast and one concrete consequence/i);
+  assert.match(userPrompt, /Preserve one source-grounded contrast and one concrete consequence/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
