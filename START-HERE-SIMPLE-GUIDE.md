@@ -50,7 +50,7 @@ GitHub is the source of truth for code, tests, release checks and engineering re
 
 - `main` is the project record and instructions.
 - `rusty-production-release-20261211` is the production source branch.
-- A change must pass the full checks and be proved on **Safe Test Rusty** before it can be released.
+- A change must pass exact-commit source CI and the approved offline/configuration dry-runs before release. The current policy has **no deployed Cloudflare test Worker**; do not claim isolated runtime/restart proof.
 - A release must use the exact same source version that passed those checks.
 - Never treat a green test of a different version as proof for the version being released.
 
@@ -76,7 +76,7 @@ Vercel is kept only as an offline recovery/source record. It is not the live Rus
 
 ## Old app prototypes
 
-Projects labelled **Old Rusty Rebuild - Do Not Use** and **Old Rusty Test Lab - Do Not Use** are historical prototypes only. They are not connected to Live Rusty or Safe Test Rusty.
+Projects labelled **Old Rusty Rebuild - Do Not Use** and **Old Rusty Test Lab - Do Not Use** are historical prototypes only. They are not connected to Live Rusty or its current offline validation path.
 
 Other old Rusty HQ screens and prototypes in Replit or Lovable are also not the operating control room. The known Replit HQ app has never been published; the two Lovable HQ drafts are unpublished. Do not publish them or rely on them to tell you whether Rusty is healthy. These prototypes have not been permanently deleted because the available controls do not provide a safe deletion route.
 
