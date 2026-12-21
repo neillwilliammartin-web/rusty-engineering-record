@@ -340,7 +340,7 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
               pageCursorPersisted: null,
               pageCursorHasMore: true
             };
-          }
+          },
           async selectPostQueueWorkUnit() {
             return {
               status: 'available',
