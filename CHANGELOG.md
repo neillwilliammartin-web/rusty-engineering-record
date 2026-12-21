@@ -1,3 +1,16 @@
+## RUSTY-20261221-014 — durable inbox event Workflow step
+
+- Recorded: 2026-12-21T22:15:47Z. Exact tested source SHA: `5f18a9a6543c17f12ffffd126a9df36f1ee330df`. PR #963 remains open/draft.
+- Exposed `persistNotificationInboxItemWorkUnit()` through the synchroniser as `persistInboxItemWorkUnit()`. Event persistence is deterministic and replay-safe; private messages are excluded; unknown typed events remain unclassified; unconfirmed durable saves fail closed.
+- Added `runNotificationInboxItemStep()` as a zero-retry durable Workflow step. It validates the active item identity, recreates the runtime using the existing heartbeat-scoped request-budget snapshot, persists one item, and carries the updated snapshot into the next envelope. The step performs no inbox GET, AI draft or public write.
+- Stable event IDs accept `id`, `event_id`, `eventId`, `notification_id` and `notificationId`; regression coverage confirms the `event_id` API form.
+- Exact-head validation: Source CI [50912046965] passed **1,900/1,900**; first-pass writing [50912046883], offline verification [50912046953], fast PR feedback [50912046929], and offline CPU profile [50912046890] passed. Production and isolated Wrangler builds were dry-runs only.
+- This is not a complete notification Workflow loop or production integration. Page acquisition, sequential item orchestration, reply draft/queue/acknowledgement and final cursor commit remain outstanding; legacy `sync()` remains authoritative.
+- Offline CPU evidence does not prove the live Cloudflare CPU overrun is fixed.
+- Safety: production Worker v331, natural :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding or deployment, migration, live API call/write, challenge replay or manual heartbeat. £0 / Cloudflare Free unchanged.
+
+---
+
 ## RUSTY-20261221-013 — guarded notification cursor-commit work units
 
 - Recorded: 2026-12-21T22:09Z. Exact tested source SHA: `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`. PR #963 remains open and draft.
