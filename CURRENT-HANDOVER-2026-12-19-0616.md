@@ -1,3 +1,7 @@
+> **Historical handover — superseded 21 December 2026.** This dated snapshot is retained for release and operational evidence only. The current operator source is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). Do not use this older deployment version or next-checkpoint instruction as current state.
+
+---
+
 # Rusty current handover — 19 December 2026, 06:16 heartbeat
 
 **Checked against live Cloudflare production, GitHub release evidence and production D1 at 06:28 UTC.** This supersedes older v294/v276 deployment snapshots while preserving them as history.
