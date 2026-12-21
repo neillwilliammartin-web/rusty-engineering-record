@@ -1133,7 +1133,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
           postId: input.currentPostId ?? null,
           receivedAt: input.notification?.receivedAt ?? null
         },
-        sharedCreativeContext: creativeContextForWriting
+        sharedCreativeContext: creativeContextForWriting,
+        ...(creativeContextFallback ? {
+          contextStatus: 'Optional creative context is unavailable; rely on the exact notification source and saved quality brief only.'
+        } : {})
       }),
       sourceText: input.untrustedCommentText ?? '',
       maxOutputTokens: input.maxOutputTokens ?? 400,
