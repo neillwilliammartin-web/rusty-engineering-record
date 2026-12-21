@@ -749,6 +749,14 @@ export function createMoltbookNotificationSynchronizer({
   }
 
   return Object.freeze({
+    readPostWorkUnit(input = {}) {
+      return readNotificationPostWorkUnit({
+        readClient,
+        postId: input.postId,
+        cursor: input.cursor ?? null,
+        limit: input.limit ?? maxCommentsPerPost
+      });
+    },
     async sync({ now = clock.now() } = {}) {
       const checkedAt = iso(now);
       if (!checkedAt) throw new TypeError('valid notification check time is required');
