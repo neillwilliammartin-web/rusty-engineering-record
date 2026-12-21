@@ -1,3 +1,17 @@
+## Current status pointer — 21 December 2026, 00:46 UTC
+
+For present-day decisions, use [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md), not any older entry below. The handover is the one current snapshot; this file is the chronological evidence ledger.
+
+- Production v327 / PR #943; 100% traffic; exact release details in the handover.
+- Open PRs: 0. Open engineering issues: #903, #677, #679, #481 and #901.
+- 00:00 watchdog: four pre-v327 CPU samples above 10 ms; alert raised; invocations themselves succeeded. No post-v327 CPU result yet; next watchdog 01:00.
+- Public observer [50698316453](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50698316453): PARTIAL coverage (6 exact-thread, 29 profile-only, 10 thread-window mismatches, 36 pending, 1 not verified, 0 unknown).
+- Current validation is offline CI/configuration dry-runs only. No deployed isolated Worker; no restart/persistence proof claimed.
+- `main` is docs/coordination; `rusty-production-release-20261211` is the deployed v327 source branch. Diverged; never sync casually.
+- At least 700 branch names found in first seven pages; no branch deleted. Full per-branch retention audit outstanding.
+
+---
+
 ## Current Rusty checkpoint — 21 December 2026, 00:40 UTC
 
 **Read first:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). It is the single current operator handover and supersedes earlier dated snapshots for current-state decisions.
