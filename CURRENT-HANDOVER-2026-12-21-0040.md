@@ -54,6 +54,10 @@ These were successful invocations with CPU overruns, not confirmed Worker termin
 
 **Independent CPU watchdog — 00:00 UTC:** run [50697908799](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50697908799) completed with `attention-required` / exit 1 as designed. It confirmed four consecutive successful over-limit wakes (402.217, 854.438, 991.030 and 497.073 ms) and raised `RST-WDG-006`. This is a watchdog alert, not four Worker failures. The 00:30 watchdog run was not visible by 00:50; the 01:00 run is the next expected check. A missing watchdog run is a monitor-scheduling gap, not evidence that Cloudflare missed Rusty's Cron wake.
 
+
+
+**01:00 CPU watchdog check — 21 December 2026:** the GitHub Actions run list was read at the 01:00 UTC checkpoint. The only visible `Rusty independent Cron wake watchdog` run remained the 00:00 run [50697908799], completed with `attention-required` / failure as designed. **No 00:30 or 01:00 watchdog run was visible at the checkpoint.** This is a watchdog scheduling/visibility gap, not evidence that Rusty's Cloudflare Cron wake was missed. The 00:45 production invocation remains confirmed at 1,386.090 ms CPU. Do not trigger the watchdog manually or generate production traffic; recheck the next scheduled window and investigate GitHub Actions schedule reliability separately.
+
 ## 4. Deployment queue and engineering queue
 
 **Open pull requests: 0.**
