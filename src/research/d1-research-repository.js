@@ -478,6 +478,52 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         lastDraftAttemptAt: row.last_draft_attempt_at
       }));
     },
+    async completeDiscussionDiscovery({
+      heartbeatId, workProfile, createdAt, nextScanAt,
+      discussionCandidatesSaved = 0, sourceDiagnostics = [],
+      subrequestBudgetSnapshot = null
+    } = {}) {
+      if (typeof heartbeatId !== 'string' || !heartbeatId.trim() || heartbeatId.length > 128 ||
+          /[\\u0000-\\u001f]/u.test(heartbeatId) ||
+          !['a', 'b', 'all'].includes(workProfile) ||
+          !Number.isFinite(Date.parse(createdAt)) || !Number.isFinite(Date.parse(nextScanAt)) ||
+          !Number.isInteger(discussionCandidatesSaved) || discussionCandidatesSaved < 0 ||
+          !Array.isArray(sourceDiagnostics)) {
+        throw new TypeError('valid completed discussion discovery details are required');
+      }
+      if (typeof db.batch !== 'function') {
+        throw new TypeError('D1 atomic batch support is required to complete discussion discovery');
+      }
+      const id = 'discussion-discovery-finalized:' + heartbeatId.trim();
+      if (id.length > 160) throw new RangeError('discussion discovery finalization ID exceeds the D1 record ID limit');
+      const value = new Date(nextScanAt).toISOString();
+      const updatedAt = clock();
+      const record = {
+        id,
+        kind: 'discussion-discovery-finalized',
+        lane: 'owner_other',
+        subjectId: heartbeatId.trim(),
+        createdAt: new Date(createdAt).toISOString(),
+        updatedAt,
+        heartbeatId: heartbeatId.trim(),
+        workProfile,
+        discussionCandidatesSaved,
+        sourceDiagnostics,
+        subrequestBudgetSnapshot
+      };
+      const recordStatement = db.prepare(
+        'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json'
+      ).bind(
+        id, record.kind, record.lane, record.subjectId, record.createdAt,
+        updatedAt, JSON.stringify(record)
+      );
+      const scheduleStatement = db.prepare(
+        'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at'
+      ).bind('discussions', value);
+      await db.batch([recordStatement, scheduleStatement]);
+      updateRecordCache(record);
+      return record;
+    },
     async deleteDiscussionDiscoveryCheckpoints(heartbeatId) {
       if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
           heartbeatId.length > 128 || /[\\u0000-\\u001f]/u.test(heartbeatId)) {
