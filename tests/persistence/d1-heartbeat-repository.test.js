@@ -15,7 +15,10 @@ function sqliteD1() {
     'migrations/0002_community_action_budgets.sql',
     'migrations/0003_persistent_heartbeat_runtime.sql',
     'migrations/0004_ai_usage_source.sql',
-    'migrations/0005_post_slot_day_index.sql'
+    'migrations/0005_post_slot_day_index.sql',
+    'migrations/0006_error_event_classifications.sql',
+    'migrations/0007_daily_read_efficiency.sql',
+    'migrations/0008_remaining_heartbeat_read_paths.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     database,
@@ -96,7 +99,8 @@ test('due job query uses the existing composite due index', async () => {
   assert.ok(query, 'the repository should issue its due-job query');
   const plan = f.database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
     .map(row => row.detail).join('\n');
-  assert.match(plan, /idx_rusty_runtime_jobs_due/u);
+  assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+  assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
 });
 
 test('jobs survive repository recreation and due jobs retain priority order', async () => {

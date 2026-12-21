@@ -26,6 +26,10 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
+const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
+  'public-readback-not-confirmed',
+  'public-readback-unavailable'
+]);
 
 function isNotificationOnlyBudgetDiagnostics(diagnostics) {
   if (diagnostics?.actionKind !== 'notification-reply' || diagnostics.sharedBudget) return false;
@@ -541,7 +545,7 @@ function previousLondonDate(value) {
   return date.toISOString().slice(0, 10);
 }
 
-async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs) {
+async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent = undefined) {
   const scheduledLondonDate = getLondonDate(candidate.scheduledAt);
   if (scheduledLondonDate !== previousLondonDate(todayLondon)) return false;
   if (!['ai-post-exhausted', 'ai-post-daily-neuron-quota-exhausted'].includes(candidate.reason) ||
@@ -552,9 +556,11 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
   const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
   const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
   const hasDraftArtifact = Boolean(payload.postDraftId || payload.text || payload.content);
-  const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+  const publicIntent = savedIntent === undefined
+    ? await ports.storage.getPublicActionIntent(candidate.id)
+    : savedIntent;
   if (draftAttempts !== 0 || technicalRetries !== 0 || recoveryAttempts !== 0 ||
-      hasDraftArtifact || savedIntent) return false;
+      hasDraftArtifact || publicIntent) return false;
   const queued = transitionJob(candidate, 'queued', {
     reason: 'scheduled-post-next-day-recovery-ready',
     nextAttemptAt: null
@@ -577,8 +583,11 @@ async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
   const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
+    const queuedOrDeferred = ['queued', 'deferred'].includes(candidate.state);
+    const heldForReadback = candidate.state === 'held' &&
+      READBACK_HELD_POST_EXPIRY_REASONS.has(candidate.reason);
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
-        !['queued', 'deferred'].includes(candidate.state)) continue;
+        (!queuedOrDeferred && !heldForReadback)) continue;
     let scheduledLondonDate = null;
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
@@ -592,11 +601,26 @@ async function expireStaleScheduledPosts(input, ports, now) {
       if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
-    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs)) continue;
-    const expired = transitionJob(candidate, 'held', {
-      reason: 'scheduled-post-slot-expired',
-      nextAttemptAt: null
-    });
+
+    // An existing public intent must always be reconciled by readback, never
+    // expired or converted into a fresh scheduled-post attempt.
+    let savedIntent;
+    try {
+      if (typeof ports.storage.getPublicActionIntent !== 'function') continue;
+      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      continue;
+    }
+    if (savedIntent) continue;
+    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent)) continue;
+
+    const expired = candidate.state === 'held'
+      ? createJob({ ...candidate, reason: 'scheduled-post-slot-expired', nextAttemptAt: null })
+      : transitionJob(candidate, 'held', {
+        reason: 'scheduled-post-slot-expired',
+        nextAttemptAt: null
+      });
     await replaceAndSave(input, ports, candidate, expired);
   }
 }

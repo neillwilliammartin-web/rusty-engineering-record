@@ -545,8 +545,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
       const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
-      const recoverableReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
-      const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
+      const result=await all(`SELECT job.payload_json,
+        EXISTS (
+          SELECT 1 FROM rusty_runtime_records AS action_intent
+          WHERE action_intent.record_type='action_intent'
+            AND action_intent.parent_id=job.record_id
+        ) AS has_action_intent
+        FROM rusty_runtime_records AS job
         WHERE job.record_type='job'
         AND (job.state IN ('queued','deferred') OR
           (job.state='held' AND (
@@ -588,10 +593,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             )
           ))
         AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
-        -- A post is tied to its scheduled UTC slot day. Neither a deferred job nor
-        -- a held readback-recovery job may revive yesterday's missed post slot.
-        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'post' OR
-          date(COALESCE(job.scheduled_at,job.created_at))=date(?))
+        -- Scheduled-post expiry and one-day carry-over use Europe/London dates in
+        -- the heartbeat engine; a UTC date filter here would hide valid carry-over.
         -- Notification replies expire 72 hours after the original notification;
         -- a held readback-recovery job must not bypass that expiry.
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply' OR
@@ -603,23 +606,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?))
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
           datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
-        -- Preserve numeric priority, then put fresh work ahead of every readback reconciliation path.
+        -- Keep SQL ordering aligned with the composite due index. The bounded result
+        -- is re-ordered in memory so fresh work precedes recovery within each priority band.
         ORDER BY job.priority ASC,
-          CASE
-            WHEN EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS intent
-              WHERE intent.record_type='action_intent'
-                AND intent.parent_id=job.record_id
-            ) THEN 1
-            WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (${recoverableReasonPlaceholders}) THEN 1
-            ELSE 0
-          END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
       ...READBACK_RECOVERY_HELD_JOB_REASONS,
-      timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,
-      ...RECOVERABLE_HELD_JOB_REASONS,bounded);
-      return result.map(parse);
+      timestamp,timestamp,timestamp,timestamp,timestamp,
+      bounded);
+      const jobs = result.map(row => {
+        const job = parse(row);
+        const hasActionIntent = row.has_action_intent === true || Number(row.has_action_intent) === 1;
+        return {
+          job,
+          recovery: hasActionIntent ||
+            job.reason === 'retrying-readback-only-recovery' ||
+            RECOVERABLE_HELD_JOB_REASONS.includes(job.reason)
+        };
+      });
+      const scheduledTime = job => {
+        const value = Date.parse(job.scheduledAt ?? job.createdAt ?? '');
+        return Number.isFinite(value) ? value : Number.MAX_SAFE_INTEGER;
+      };
+      jobs.sort((left, right) => {
+        const priority = left.job.priority - right.job.priority;
+        if (priority) return priority;
+        if (left.recovery !== right.recovery) return left.recovery ? 1 : -1;
+        const time = scheduledTime(left.job) - scheduledTime(right.job);
+        if (time) return time;
+        if (left.job.id < right.job.id) return -1;
+        if (left.job.id > right.job.id) return 1;
+        return 0;
+      });
+      return jobs.map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
     async getPublicActionIntent(id) {
