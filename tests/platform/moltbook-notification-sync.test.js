@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, selectNotificationPostQueueWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, planNotificationPostQueueWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 test('notification post queue prioritises home activity and interleaves durable retries', () => {
@@ -60,7 +60,7 @@ test('synchronizer post selection derives a bounded queue from saved notificatio
     limit: 3
   });
   assert.equal(result.status, 'available');
-  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-retry', 'post-saved']);
+  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-saved', 'post-retry']);
   assert.deepEqual(result.posts.find(item => item.postId === 'post-saved').postNotifiedCommentIds, ['comment-saved']);
   assert.equal(result.posts.find(item => item.postId === 'post-retry').pageCursor, 'cursor-next');
 });
