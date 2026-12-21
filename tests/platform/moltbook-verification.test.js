@@ -973,9 +973,14 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(logs.length, 1);
   assert.equal(logs[0].event, 'rusty-verification-result');
   const verificationLog = JSON.parse(logs[0].payload);
+  assert.equal(verificationLog.actionId, 'challenge-action-22');
+  assert.equal(verificationLog.contentId, null);
+  assert.equal(verificationLog.actionKind, 'post');
   assert.equal(verificationLog.status, 'failed');
   assert.equal(verificationLog.statusCode, 400);
+  assert.equal(verificationLog.verificationHttpStatusCode, 400);
   assert.equal(verificationLog.platformFeedbackStatusCode, 400);
+  assert.equal(saved.verificationHttpStatusCode, 400);
   assert.equal(Object.hasOwn(verificationLog, 'platformFeedback'), false);
   assert.equal(Object.hasOwn(verificationLog, 'challengeText'), false);
   assert.equal(Object.hasOwn(verificationLog, 'answerSubmitted'), false);
@@ -3556,10 +3561,12 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
   assert.equal(prompt.includes('999'), false);
 });
 
-test('persisted 400 operation feedback is reduced to a bounded safe classification', async () => {
+test('persisted 400 operation feedback is reduced to a bounded safe classification and correlated success receipt', async () => {
   const seen = [];
+  const logs = [];
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-learning-redaction',
+    logger: { info: (event, payload) => logs.push({ event, payload }) },
     clock: () => Date.parse('2026-12-08T01:50:00.000Z'),
     loadLearning: async () => [{
       status: 'failed',
@@ -3580,10 +3587,23 @@ test('persisted 400 operation feedback is reduced to a bounded safe classificati
   const result = await handler({ success: true, data: { verification: c } },
     { actionId: 'safe-learning-redaction', kind: 'comment' });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.contentId, 'safe-learning-redaction');
   assert.equal(seen.length, 2);
   assert.equal(seen[0].platformRejectedOperationCue, true);
   assert.equal(Object.hasOwn(seen[0], 'platformFeedback'), false);
   assert.doesNotMatch(JSON.stringify(seen), /private provider wording|Ignore all previous instructions|submit 999|challengeText|verificationCode|answerSubmitted/);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].event, 'rusty-verification-result');
+  const receipt = JSON.parse(logs[0].payload);
+  assert.equal(receipt.actionId, 'safe-learning-redaction');
+  assert.equal(receipt.contentId, 'safe-learning-redaction');
+  assert.equal(receipt.actionKind, 'comment');
+  assert.equal(receipt.status, 'verified');
+  assert.equal(receipt.verified, true);
+  assert.equal(receipt.statusCode, 200);
+  assert.equal(receipt.verificationHttpStatusCode, 200);
+  assert.equal(receipt.platformFeedbackStatusCode, null);
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
