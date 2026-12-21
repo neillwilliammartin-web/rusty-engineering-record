@@ -1947,3 +1947,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The commit operation writes the next cursor and checkpoint state together through the repository's durable per-post checkpoint method. A false save result is an error; the old cursor must remain authoritative.
 - Added offline tests for pending work, successful advancement, stale checkpoints, and unconfirmed durable saves.
 - This remains unconnected to production Cron and the live Worker. Full exact-head CI for this addition is pending; do not mark it validated until the checks complete on the exact branch SHA.
+
+
+## 2026-12-21 — notification cursor commits verified offline
+
+- Exact candidate code/test head: `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01`; PR #963 remains draft.
+- Added separate post-comment cursor commit and inbox cursor commit operations, both exposed through the notification synchroniser. The post commit refuses stale cursors or unfinished selected comments; it retains processed IDs and page size when advancing. The inbox commit holds incomplete pages and unavailable next cursors; it uses an atomic page-cursor/post-scan-cursor checkpoint where the repository supports it.
+- Exact-SHA gates all passed: Source CI `50910814561` (1,889/1,889 tests, zero failures, offline acceptance proof and all build dry-runs passed), fast feedback `50910814707`, offline verification `50910815592`, first-pass writing `50910814488`, offline CPU profile `50910815031`.
+- Offline profile: 29 Node CPU profiles; writing scoring 0.0756 to 0.0266 ms/call; London-time conversion 18.262 to 7.234 ms per 1,825 conversions, exact outputs. No Cloudflare CPU measurement; live CPU root cause remains unknown.
+- Remaining: per-notification persistence as its own resumable unit, Workflow orchestration of inbox/post/comment/cursor operations, and explicit request-budget snapshot carry/restore across each fresh notification runtime. The existing synchroniser `sync()` is still the compatibility path; no production Workflow integration.
+- Production v331, Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and :15/:45 schedule untouched. No production resource/binding, migration, live API call, public write, challenge replay, manual heartbeat or deployment. £0 / Cloudflare Free; PR #963 draft.
+- Next: extract a single notification-record persistence unit from inbox processing, then orchestrate the extracted units with the existing heartbeat-scoped budget envelope and prove replay across separate local processes before any production release assessment.
