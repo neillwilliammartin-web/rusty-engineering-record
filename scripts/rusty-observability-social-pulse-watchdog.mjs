@@ -176,6 +176,12 @@ export function formatSocialPulseSummary(result) {
       '; ' + (heartbeat.finished === true ? 'finished' : heartbeat.finished === false ? 'not finished' : 'finish state not recorded') +
       '; ' + (heartbeat.publicWrites ?? 'public writes not recorded') + ' public writes across ' +
       (heartbeat.stepCount ?? 'an unrecorded number of') + ' steps.');
+    const wallParts = [];
+    if (heartbeat.runtimeInitDurationMs !== null) wallParts.push('runtime setup ' + heartbeat.runtimeInitDurationMs + ' ms');
+    if (heartbeat.stepDurationMsTotal !== null) wallParts.push('step work ' + heartbeat.stepDurationMsTotal + ' ms');
+    if (heartbeat.stepDurationMsMax !== null) wallParts.push('longest step ' + heartbeat.stepDurationMsMax + ' ms');
+    if (heartbeat.stepBatchDurationMs !== null) wallParts.push('whole step batch ' + heartbeat.stepBatchDurationMs + ' ms');
+    if (wallParts.length) lines.push('- Wall time (not CPU): ' + wallParts.join('; ') + '.');
     for (const step of heartbeat.stepSummaries ?? []) {
       if (step.researchProfile) {
         const research = step.research ?? {};
@@ -193,7 +199,8 @@ export function formatSocialPulseSummary(result) {
         if (research.repairedAccepted !== undefined) parts.push(research.repairedAccepted + ' accepted after repair');
         lines.push('- Profile ' + step.researchProfile.toUpperCase() + ': ' +
           (step.researchProfileStatus ?? step.status ?? 'status not recorded') +
-          (parts.length ? ' — ' + parts.join('; ') : '') + '.');
+          (parts.length ? ' — ' + parts.join('; ') : '') +
+          (step.durationMs !== undefined ? ' (' + step.durationMs + ' ms wall)' : '') + '.');
       }
       const notification = step.notifications;
       if (notification) {
@@ -207,7 +214,8 @@ export function formatSocialPulseSummary(result) {
         if (notification.pageCursorAdvanced !== undefined) parts.push('cursor ' + (notification.pageCursorAdvanced ? 'advanced' : 'not advanced'));
         if (notification.pageCursorHasMore === true) parts.push('more pages remain');
         if (notification.inboxReadFailed === true) parts.push('inbox read failed');
-        if (parts.length) lines.push('- Notifications: ' + parts.join('; ') + '.');
+        if (parts.length) lines.push('- Notifications: ' + parts.join('; ') +
+          (step.durationMs !== undefined ? ' (' + step.durationMs + ' ms wall)' : '') + '.');
       }
       const pulse = step.socialPulse;
       if (pulse) {
@@ -216,7 +224,8 @@ export function formatSocialPulseSummary(result) {
           ['interactions', 'interactions'], ['repeatActors', 'repeat contacts'],
           ['newFollowers', 'new followers'], ['pendingCount', 'pending']
         ]) if (pulse[key] !== undefined) parts.push(pulse[key] + ' ' + label);
-        if (parts.length) lines.push('- Social activity: ' + parts.join('; ') + '.');
+        if (parts.length) lines.push('- Social activity: ' + parts.join('; ') +
+          (step.durationMs !== undefined ? ' (' + step.durationMs + ' ms wall)' : '') + '.');
         for (const item of (pulse.recentInteractions ?? []).slice(-3)) {
           lines.push('  - ' + (item.actorName ?? 'Unknown account') + ' [' + (item.type ?? 'interaction') +
             ']: ' + (item.contentPreview ?? 'No public text supplied') +
@@ -231,7 +240,8 @@ export function formatSocialPulseSummary(result) {
         if (scheduledPost.editorialTotal !== undefined) details.push('quality score ' + scheduledPost.editorialTotal);
         if (scheduledPost.editorialPassed !== undefined) details.push(scheduledPost.editorialPassed ? 'editorial checks passed' : 'editorial checks failed');
         if (qaCount !== null) details.push(qaCount + ' writing checks flagged');
-        if (details.length) lines.push('- Scheduled post: ' + details.join('; ') + '.');
+        if (details.length) lines.push('- Scheduled post: ' + details.join('; ') +
+          (step.durationMs !== undefined ? ' (' + step.durationMs + ' ms wall)' : '') + '.');
       }
       const budgetLine = (label, budget) => {
         const snapshot = budget?.sharedBudget ?? budget?.actionBudget ?? budget;
