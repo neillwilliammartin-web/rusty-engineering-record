@@ -1,3 +1,15 @@
+## 2026-12-21T03:33:26Z — PR #950 merged and v329 deployed
+
+- **Production branch:** `rusty-production-release-20261211`, release merge `362423652207579a8bcf038359cb84c96eadace6`; documentation-only completion-register commit `52abce26819cfe4804c91ebc8f018cafe1857e3e`.
+- **Merged and deployed:** [PR #950](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/950). Controlled release [#50721841452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50721841452) succeeded; v329 is live at 100% traffic with exact bundle SHA-256 `33505cc01822d332d57f9e9298d2a19df02a225017d7def8932d34ab1d7135f1`. Cron remains `15,45 * * * *`.
+- **Candidate checks:** exact-SHA Source CI 1,777/1,777, local Wrangler two-process restart/persistence, offline CPU profiles, fast feedback, independent Cron-watchdog offline tests and first-pass writing regression all passed.
+- **D1 reserve:** controlled gate passed with account-wide 00:00–03:33 UTC totals of 157,839 rows read and 3,403 rows written; protected reserve 1,250,000 reads / 25,000 writes.
+- **No remote isolated-runtime test:** it remains disabled. The local two-process restart proof is the current approved gate.
+- **Open follow-up:** first natural post-v329 heartbeat is due at 03:45 UTC. Independently read back its PostHog summary before calling the new reporting fields verified. Live Cron CPU overrun compliance remains a separate unresolved issue; offline Node profiles do not establish the Cloudflare root cause.
+- **Open PR count:** PR #950 is merged; verify live PR state before any further candidate work.
+
+---
+
 ## 2026-12-21T02:48:20Z — current release branch and PR audit
 
 - **Production branch:** `rusty-production-release-20261211`, head `46f72e497440f6dfcfb92d86ea6043355e20ffb6`.
