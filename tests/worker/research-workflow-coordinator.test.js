@@ -170,7 +170,7 @@ test('selects one saved discussion candidate without repeating discovery', async
   });
 
   assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
-  assert.equal(compactCandidateReads, 1);
+  assert.equal(compactCandidateReads, 2, 'select once before execution and again after completion to choose the next unit');
   assert.equal(outcome.status, 'completed');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
