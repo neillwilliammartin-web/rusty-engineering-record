@@ -253,7 +253,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const completedIds = [...new Set(completedWorkUnitKeys
         .filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:'))
         .map(key => key.slice('discussion-candidate:'.length))
-        .filter(id => id.length > 0 && id.length <= 160 && !/[\\u0000-\\u001f]/u.test(id)))];
+        .filter(id => id.length > 0 && id.length <= 160 && !/[\u0000-\u001f]/u.test(id)))];
       const exclusions = completedIds.length ? ' AND id NOT IN (' + completedIds.map(() => '?').join(', ') + ')' : '';
       const nowIso = new Date(nowMs).toISOString();
       const row = await first(
