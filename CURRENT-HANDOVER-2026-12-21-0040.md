@@ -1,6 +1,6 @@
 # Rusty current handover — 21 December 2026, 00:40 UTC
 
-*Documentation last reconciled: 21 December 2026, 00:57 UTC. Production snapshot remains the independently verified 00:33:39 UTC v327 release.*
+*Documentation last reconciled: 21 December 2026, 01:00 UTC. Production snapshot remains the independently verified 00:33:39 UTC v327 release.*
 
 > **This is the single current operator handover.** Older dated snapshots below and in the linked registers are historical evidence. They must not override this page or a newer direct Cloudflare/GitHub read-back.
 
@@ -47,7 +47,7 @@ The release does **not** prove that production CPU is now within the Cloudflare 
 | 23:45 | 497.073 ms |
 | 00:15 (v326, pre-v327) | 1,138.658 ms |
 
-These were successful invocations with CPU overruns, not confirmed Worker terminations. The 00:15 sample is the last natural pre-v327 invocation before the 00:33:39 deployment. The independent CPU watchdog is scheduled at :00 and :30. The next independent watchdog check is **01:00 UTC**, covering the four most recent natural slots; four consecutive CPU overruns are now evidenced. The 00:45 post-v327 natural invocation is confirmed by Cloudflare Analytics: scheduled 00:45:46, actual 00:45:47 UTC, status `success`, CPU 1,386,090 µs = **1,386.090 ms**, environment `production`, Cron unchanged. This is the first natural CPU sample after v327 and is higher than the final pre-release 00:15 v326 sample (1,138.658 ms). v327 has not demonstrated a CPU improvement.
+These were successful invocations with CPU overruns, not confirmed Worker terminations. The 00:15 sample is the last natural pre-v327 invocation before the 00:33:39 deployment. The independent CPU watchdog is scheduled at :00 and :30. The next independent watchdog check is **01:00 UTC**, covering the four most recent natural slots; four consecutive CPU overruns are now evidenced. The 00:45 post-v327 natural invocation is confirmed by Cloudflare Analytics: scheduled 00:45:46, actual 00:45:47 UTC, status `success`, CPU 1,386,090 µs = **1,386.090 ms**, environment `production`, Cron unchanged. This is the first natural CPU sample after v327 and is 247.432 ms (**21.7%**) higher than the final pre-release 00:15 v326 sample (1,138.658 ms). v327 has not demonstrated a CPU improvement.
 
 **On-demand profile attempt (00:56 UTC):** a single 1,000 ms CPU-profile request against deployed v327 returned HTTP 404 / Cloudflare code 10393, `No recent executions were found for this Worker.` The scheduled-invocation analytics row exists, but no recently active loaded isolate was available to the profiler. No profile was captured; no traffic or invocation was generated. Do not retry repeatedly or manufacture activity. Retry only after a later natural heartbeat if the isolate is naturally available. This confirms the scheduled Worker invocation, not completion of every internal heartbeat task or public Moltbook action.
 
@@ -56,7 +56,7 @@ These were successful invocations with CPU overruns, not confirmed Worker termin
 
 
 
-**01:00 CPU watchdog check — 21 December 2026:** the GitHub Actions run list was read at the 01:00 UTC checkpoint. The only visible `Rusty independent Cron wake watchdog` run remained the 00:00 run [50697908799], completed with `attention-required` / failure as designed. **No 00:30 or 01:00 watchdog run was visible at the checkpoint.** This is a watchdog scheduling/visibility gap, not evidence that Rusty's Cloudflare Cron wake was missed. The 00:45 production invocation remains confirmed at 1,386.090 ms CPU. Do not trigger the watchdog manually or generate production traffic; recheck the next scheduled window and investigate GitHub Actions schedule reliability separately.
+**01:00 CPU watchdog check — 21 December 2026:** the GitHub Actions run list was read at the 01:00 UTC checkpoint. The only visible `Rusty independent Cron wake watchdog` run remained the 00:00 run [50697908799], completed with `attention-required` / failure as designed. **No 00:30 or 01:00 watchdog run was visible at the checkpoint.** The workflow file is present on `main` with `schedule: '0,30 * * * *'`, and its scheduled job reads Cloudflare Analytics; however, no corresponding scheduled run appeared. This is a GitHub Actions scheduling/delivery/visibility gap, not evidence that Rusty's Cloudflare Cron wake was missed. The 00:45 production invocation remains confirmed at 1,386.090 ms CPU. Do not trigger the watchdog manually or generate production traffic; investigate schedule delivery separately and check the next expected 01:30 run.
 
 ## 4. Deployment queue and engineering queue
 
@@ -104,7 +104,7 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 
 ## 7. Evidence and freshness
 
-- **Last repository audit:** 2026-12-21 00:57 UTC. Navigation, release policy, stale historical wording and branch protection notes were reconciled. PR-association search now covers all 54 refs across all 20 duplicate-head groups; returned PR records were checked for merged vs closed-unmerged, and no-result searches remain unverified. Unique-commit reachability, tags/releases, workflow/artifact references and rollback value still need review before any pruning. No branches were deleted.
+- **Last repository audit:** 2026-12-21 01:00 UTC. Confirmed 1,005 branch refs via full REST pagination (ten pages plus five final entries); no open PRs; five open engineering issues; latest production v327 deployment and unchanged Cron. No branch deletion, rewrite or production change. Navigation, release policy, stale historical wording and branch protection notes were reconciled. PR-association search now covers all 54 refs across all 20 duplicate-head groups; returned PR records were checked for merged vs closed-unmerged, and no-result searches remain unverified. Unique-commit reachability, tags/releases, workflow/artifact references and rollback value still need review before any pruning. No branches were deleted.
 - **Current production release evidence:** PR #943 and controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035).
 - **Current deployment truth:** Cloudflare v327 read-back recorded by the release.
 - **Heartbeat status:** Cloudflare confirms the 00:45 scheduled Worker invocation succeeded; this is not proof that every internal heartbeat task or public action completed.
