@@ -9,8 +9,8 @@ on:
       - "src/worker/runtime-factory.js"
       - "src/repositories/**"
       - "migrations/**"
-      - "scripts/run-isolated-runtime-restart-proof.mjs"
-      - "wrangler.local-runtime-phase-*.jsonc"
+      - "tests/worker/run-isolated-runtime-restart-proof.mjs"
+      - ".github/configs/wrangler.local-runtime-phase-*.jsonc"
       - "package-lock.json"
   workflow_dispatch:
 
@@ -50,11 +50,11 @@ jobs:
           npx wrangler d1 migrations apply rusty-local-restart-proof
           --local
           --persist-to "${{ runner.temp }}/rusty-local-runtime-state"
-          --config wrangler.local-runtime-phase-one.jsonc
+          --config .github/configs/wrangler.local-runtime-phase-one.jsonc
           --force
 
       - name: Restart isolated Worker and verify persisted state
-        run: node scripts/run-isolated-runtime-restart-proof.mjs
+        run: node tests/worker/run-isolated-runtime-restart-proof.mjs
 
       - name: Confirm no local state or credentials entered the repository
         if: always()
