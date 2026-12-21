@@ -21,6 +21,11 @@ on:
       - 'tests/platform/moltbook-research-sources.test.js'
       - 'tests/worker/scheduled-handler.test.js'
       - 'tests/worker/runtime-factory.test.js'
+      - 'src/application/heartbeat-engine.js'
+      - 'src/application/heartbeat-scheduler.js'
+      - 'src/worker/runtime-factory.js'
+      - 'tests/unit/heartbeat-engine.test.js'
+      - 'tests/unit/heartbeat-scheduler.test.js'
       - 'src/application/heartbeat-reporting.js'
       - 'tests/unit/heartbeat-reporting.test.js'
       - 'migrations/**'
@@ -62,6 +67,12 @@ jobs:
           mkdir -p profile/scheduled profile/reporting
           node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
+      - name: Profile the full offline heartbeat engine and runtime wiring
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          mkdir -p profile/heartbeat-runtime
+          node --cpu-prof --cpu-prof-dir=profile/heartbeat-runtime --test --test-concurrency=1 tests/worker/runtime-factory.test.js tests/unit/heartbeat-engine.test.js tests/unit/heartbeat-scheduler.test.js
       - name: Profile writing, notification and Challenge Check units (offline only)
         if: github.event_name == 'pull_request'
         run: |
