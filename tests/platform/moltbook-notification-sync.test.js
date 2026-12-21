@@ -1659,12 +1659,10 @@ test('/home unread counts recover recent comments missing from the notifications
   assert.equal(repository.jobs.size, 1);
 
   now = '2026-12-07T12:35:00.000Z';
-  sync = createSync();
   const second = await sync.sync();
   assert.equal(second.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 2);
   now = '2026-12-07T13:05:00.000Z';
-  sync = createSync();
   const third = await sync.sync();
   assert.equal(third.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 3);
@@ -1873,6 +1871,7 @@ test('one-comment notification work units checkpoint each comment without advanc
   });
 
   now = '2026-12-07T12:35:00.000Z';
+  sync = createSync();
   const second = await sync.sync();
   assert.equal(second.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
@@ -1881,6 +1880,7 @@ test('one-comment notification work units checkpoint each comment without advanc
   });
 
   now = '2026-12-07T13:05:00.000Z';
+  sync = createSync();
   const third = await sync.sync();
   assert.equal(third.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
