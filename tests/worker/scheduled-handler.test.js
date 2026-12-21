@@ -832,6 +832,7 @@ test('a completed-with-holds heartbeat is marked finished without being called a
           status: 'completed-with-holds',
           heartbeatStatus: 'completed-with-holds',
           heartbeatReport: { status: 'completed-with-holds' },
+          logicalHeartbeatId: 'rusty-online-20261220174500000',
           publicWrites: 0
         };
       }
@@ -846,6 +847,10 @@ test('a completed-with-holds heartbeat is marked finished without being called a
   const batch = logs.find(entry => entry.event === 'rusty-worker-step-batch-finished');
   assert.equal(batch.finished, true);
   assert.equal(batch.status, 'completed-with-holds');
+  assert.equal(batch.heartbeatId, 'rusty-online-20261220174500000');
+  assert.equal(result.heartbeatId, batch.heartbeatId);
+  assert.ok(Number.isSafeInteger(batch.observabilityEventTimestampMs));
+  assert.equal(result.observabilityEventTimestampMs, batch.observabilityEventTimestampMs);
 });
 
 
