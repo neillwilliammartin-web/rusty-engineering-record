@@ -3836,6 +3836,7 @@ test('failed notification persistence leaves the saved per-post cursor and proce
     repository,
     postId: 'post-save-failure',
     agentName: 'rustybollocks',
+    postNotifiedCommentIds: ['comment-save-failure'],
     homeReportedCount: 1
   };
   await assert.rejects(processNotificationCommentWorkUnit(input), /durable notification save failed/u);
@@ -4148,8 +4149,9 @@ test('notification inbox page work unit reads and classifies one page without wr
   assert.equal(result.page.nextCursor, 'inbox-next');
   assert.equal(result.page.hasMore, true);
   assert.equal(result.classified.notifications.length, 2);
-  assert.equal(result.classified.noReplyNotifications.length, 1);
-  assert.equal(result.classified.unclassifiedTypedNotifications.length, 0);
+  assert.equal(result.classified.noReplyNotifications.length, 0);
+  assert.equal(result.classified.unclassifiedTypedNotifications.length, 1,
+    'follow is retained as an unfamiliar type rather than guessed to be a no-reply event');
   assert.equal(result.notSent, false);
 });
 
