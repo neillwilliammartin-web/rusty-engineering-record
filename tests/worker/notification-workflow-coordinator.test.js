@@ -172,6 +172,20 @@ function pageEnvelope({ scopeId = 'heartbeat-scope', workProfile = 'b',
   });
 }
 
+function pageWorkflowEnvelope({ scopeId = 'heartbeat-scope', workProfile = 'b',
+  subrequestBudgetSnapshot = snapshot({ scopeId, workProfile }), cursor = 'page-1' } = {}) {
+  return createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId,
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile,
+    phase: 'preflight',
+    workUnit: null,
+    cursor: { notificationPageCursor: cursor },
+    subrequestBudgetSnapshot
+  });
+}
+
 test('notification inbox page read is one durable step and persists only deduplicated public events', async () => {
   const step = durableStep();
   const initial = pageEnvelope({ subrequestBudgetSnapshot: snapshot({ notificationUsed: 2 }) });
@@ -359,7 +373,7 @@ test('inbox page Workflow persists each public event in its own step and commits
   ];
   const outcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope: pageEnvelope(),
+    envelope: pageWorkflowEnvelope(),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory: pageRuntimeFactory({ events, calls })
@@ -455,7 +469,7 @@ test('held inbox page keeps the consumed request budget while leaving the durabl
   let committed = 0;
   const outcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope: pageEnvelope({ notificationUsed: 1 }),
+    envelope: pageWorkflowEnvelope({ notificationUsed: 1 }),
     env: {},
     now: '2026-12-21T22:45:01.000Z',
     runtimeFactory(_env, options) {
