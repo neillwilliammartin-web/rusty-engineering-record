@@ -56,6 +56,8 @@ These were successful invocations with CPU overruns, not confirmed Worker termin
 
 Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main as observer/readback improvements; #911 is merged as CPU-profile replay protection. Candidate PRs #904, #908 and #912 were closed unmerged and are **not** waiting for deployment. Keep their history; do not revive them blindly.
 
+**Branch housekeeping:** a paginated branch search returned at least 500 branch names and another page remains. Many are dated candidate/fix/docs branches. No branch was deleted. A per-branch audit is still required to distinguish active work, release provenance, rollback value and safe deletion; do not mass-delete or prune by age/name.
+
 ## 5. Immediate next steps — in order
 
 1. Let the natural **00:45** heartbeat run. Do not trigger, replay or simulate it.
