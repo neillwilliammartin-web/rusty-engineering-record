@@ -1,3 +1,24 @@
+# Current production status — 2026-12-21T19:26:12.411Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains the live production version at 100% traffic. Version ID `9afebf6d-2c5c-41b1-b0df-b7020212c747`; deployment `490e670a-1ba8-403d-9865-57a42c7a826b`; deployed bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron remains `15,45 * * * *` UTC.
+- **Latest inspected natural wake:** `rusty-online-20261221184500000`, Profile B, scheduled 18:45 UTC. Worker invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`. CPU was **822 ms**, wall time 83,204 ms. No public action was attempted and no public write occurred. Available events contain no underlying exception or source frame, so root cause is unknown. This is not confirmed Cloudflare quota exhaustion.
+- Earlier v331 CPU samples in this investigation: 1,113.498 ms (13:45), 1,128.511 ms (14:15), 1,194.984 ms (14:45), 458.167 ms (15:15), 217 ms (15:45). The 10 ms Free Cron CPU reference remains exceeded; do not claim the CPU incident is fixed.
+- No production Cron, Worker, binding, D1 row, secret, public-action switch or traffic setting was changed during this candidate work.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) is open and draft on `candidate/rusty-cpu-20261221`; exact candidate head when this snapshot was prepared: `833a5020d4fd5710a773a01b695f18d41b992180`.
+- All five candidate gates passed on that exact head: Source CI [50879740679] (1,793/1,793), first-pass writing [50879740658], offline verification [50879740695], offline CPU profile [50879740569] and fast PR feedback [50879740570].
+- Test-only local Workflow persistence proof passed on code-bearing SHA `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`: phase one persists, the Workflow reaches a durable event wait, the first Wrangler process stops, a second process starts against the same local state, and the continuation event completes phase two with both markers exactly once.
+- **Not implemented yet:** production Workflow coordinator and actual resumable decomposition of `runHeartbeat` / `runAutonomousResearchCycle`. No per-step Cloudflare CPU compliance proof exists. The local Workflow fixture is not a production runtime proof.
+
+## Release boundary and next work
+- The completion register says no further production deployment is authorised by that checkpoint. Keep PR #963 draft/unmerged and Worker v331 live.
+- £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default. No remote Workflow resource creation, production migration/query, AI call, public Moltbook action, heartbeat replay, manual Worker trigger/restart, paid service, upgrade or overage.
+- Next engineering priority: decompose research and heartbeat work into small, durable, independently resumable phases; test each phase locally and profile it. Establish account-wide Workflow Free headroom before any remote resource proposal. Preserve Profile A four and Profile B seven protected discovery requests, 3 actions/heartbeat, 55 shared daily cap and 21-second public-action spacing.
+
+---
+
 # Current production status — 2026-12-21T16:17Z
 
 ## Live status
