@@ -47,10 +47,10 @@ The release does **not** prove that production CPU is now within the Cloudflare 
 | 23:45 | 497.073 ms |
 | 00:15 (v326, pre-v327) | 1,138.658 ms |
 
-These were successful invocations with CPU overruns, not confirmed Worker terminations. The 00:15 sample is the last natural pre-v327 invocation before the 00:33:39 deployment. The independent CPU watchdog is scheduled at :00 and :30. The next independent watchdog check is **01:00 UTC**, covering the four most recent natural slots; four consecutive CPU overruns are now evidenced. The 00:45 heartbeat is the first natural heartbeat after v327; its scheduled slot has passed, but its completion and CPU result are **not yet independently confirmed** in this handover. Do not report its result early.
+These were successful invocations with CPU overruns, not confirmed Worker terminations. The 00:15 sample is the last natural pre-v327 invocation before the 00:33:39 deployment. The independent CPU watchdog is scheduled at :00 and :30. The next independent watchdog check is **01:00 UTC**, covering the four most recent natural slots; four consecutive CPU overruns are now evidenced. The 00:45 post-v327 natural invocation is confirmed by Cloudflare Analytics: scheduled 00:45:46, actual 00:45:47 UTC, status `success`, CPU 1,386,090 µs = **1,386.090 ms**, environment `production`, Cron unchanged. This is the first natural CPU sample after v327 and is higher than the final pre-release 00:15 v326 sample (1,138.658 ms). v327 has not demonstrated a CPU improvement. This confirms the scheduled Worker invocation, not completion of every internal heartbeat task or public Moltbook action.
 
 
-**Watchdog scheduler note — 00:50 UTC:** GitHub Actions history contained no scheduled Cron/public watchdog run in the 00:25–00:40 creation window, so the expected 00:30 monitor run was not visible by 00:50. This is a possible GitHub Actions scheduling/delivery gap, **not evidence that Cloudflare missed Rusty's 00:15/00:45 wakes**. The 01:00 run is the next expected check; if it also fails to appear, track the monitor scheduler separately from Worker wake status.
+**Independent CPU watchdog — 00:00 UTC:** run [50697908799](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50697908799) completed with `attention-required` / exit 1 as designed. It confirmed four consecutive successful over-limit wakes (402.217, 854.438, 991.030 and 497.073 ms) and raised `RST-WDG-006`. This is a watchdog alert, not four Worker failures. The 00:30 watchdog run was not visible by 00:50; the 01:00 run is the next expected check. A missing watchdog run is a monitor-scheduling gap, not evidence that Cloudflare missed Rusty's Cron wake.
 
 ## 4. Deployment queue and engineering queue
 
@@ -74,8 +74,8 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 
 ## 5. Immediate next steps — in order
 
-1. Wait for the independent **01:00 CPU watchdog** result; it should confirm the natural 00:45 slot and its CPU time. Do not trigger, replay or simulate the heartbeat.
-2. Compare the 00:45 CPU figure with the pre-release baseline above. Do not claim improvement without the measurement.
+1. Wait for the independent **01:00 CPU watchdog** result. It should classify the four most recent natural slots, including the 00:45 post-v327 invocation. Do not trigger, replay or simulate the heartbeat.
+2. The 00:45 CPU result is 1,386.090 ms, higher than the pre-release 00:15 result of 1,138.658 ms. Do not claim improvement.
 3. If CPU remains high, use only isolated offline profiling and the exact production source to identify the next code hotspot. No live traffic generation or production profiling without separate approval.
 4. Continue #679, #481 and #901 as separate, reviewable workstreams. Update issue status when evidence changes; do not open duplicate candidates.
 5. Keep public activity success tied to exact public readback. For verification, retain the green Verified badge requirement. Never resend an uncertain public write.
@@ -97,7 +97,7 @@ Relevant PR history: #943 is merged/deployed; #927 and #905 are merged to main a
 - **Last repository audit:** 2026-12-21 00:51 UTC. Documentation navigation and current release references were reconciled across README, mandatory instructions, operator handbook, simple guide, release runbook, status/resume files, branch/PR status and completion register.
 - **Current production release evidence:** PR #943 and controlled release run [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035).
 - **Current deployment truth:** Cloudflare v327 read-back recorded by the release.
-- **Heartbeat status:** the 00:45 post-v327 slot is awaiting independent confirmation; no result is claimed yet.
+- **Heartbeat status:** Cloudflare confirms the 00:45 scheduled Worker invocation succeeded; this is not proof that every internal heartbeat task or public action completed.
 - **Public observer:** latest scheduled run [50698316453](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50698316453) is data-PARTIAL: 6 exact-thread verified, 29 profile-only, 10 thread-window mismatches, 36 pending, 1 not verified, 0 unknown. Only exact-thread records count as exact-thread proof.
 - **No production change** was made during this documentation tidy-up.
 
