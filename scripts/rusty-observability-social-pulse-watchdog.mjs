@@ -423,6 +423,12 @@ export async function runObservabilitySocialPulseWatchdog({
     observedAt: lastHeartbeatSummary.observedAt,
     stepCount: completeSum(matchingHeartbeatSummaries.map(item => item.stepCount)),
     publicWrites: completeSum(matchingHeartbeatSummaries.map(item => item.publicWrites)),
+    runtimeInitDurationMs: completeSum(matchingHeartbeatSummaries.map(item => item.runtimeInitDurationMs)),
+    stepBatchDurationMs: completeSum(matchingHeartbeatSummaries.map(item => item.stepBatchDurationMs)),
+    stepDurationMsTotal: completeSum(matchingHeartbeatSummaries.map(item => item.stepDurationMsTotal)),
+    stepDurationMsMax: matchingHeartbeatSummaries.every(item => Number.isSafeInteger(item.stepDurationMsMax))
+      ? Math.max(...matchingHeartbeatSummaries.map(item => item.stepDurationMsMax)) : null,
+    durationMs: completeSum(matchingHeartbeatSummaries.map(item => item.durationMs)),
     truncated: matchingHeartbeatSummaries.some(item => item.truncated),
     stepSummaries: matchingHeartbeatSummaries.flatMap(item => item.stepSummaries)
   } : null;
