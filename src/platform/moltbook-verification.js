@@ -590,28 +590,65 @@ function editDistanceWithin(a, b, maximumDistance) {
 function editDistanceWithinUncached(a, b, maximumDistance) {
   if (a === b) return 0;
   if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
+
+  // Strip identical edges before the bounded dynamic-programming pass. OCR
+  // variants usually differ in a small middle span, so this avoids scanning
+  // long, already-matching prefixes and suffixes on every comparison.
+  let sharedPrefix = 0;
+  const shortestLength = Math.min(a.length, b.length);
+  while (sharedPrefix < shortestLength &&
+         a.charCodeAt(sharedPrefix) === b.charCodeAt(sharedPrefix)) {
+    sharedPrefix += 1;
+  }
+  let aEnd = a.length;
+  let bEnd = b.length;
+  while (aEnd > sharedPrefix && bEnd > sharedPrefix &&
+         a.charCodeAt(aEnd - 1) === b.charCodeAt(bEnd - 1)) {
+    aEnd -= 1;
+    bEnd -= 1;
+  }
+  const aLength = aEnd - sharedPrefix;
+  const bLength = bEnd - sharedPrefix;
+  if (aLength === 0) return bLength <= maximumDistance ? bLength : maximumDistance + 1;
+  if (bLength === 0) return aLength <= maximumDistance ? aLength : maximumDistance + 1;
+  if (Math.abs(aLength - bLength) > maximumDistance) return maximumDistance + 1;
+
   const outsideWindow = maximumDistance + 1;
-  let previous = Array.from({ length: b.length + 1 }, (_, index) =>
-    index <= maximumDistance ? index : outsideWindow);
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = new Array(b.length + 1).fill(outsideWindow);
+  // All current call sites use a small edit bound. Keep a safe array fallback
+  // for unusually large bounds so the typed rows cannot overflow.
+  const Row = maximumDistance < 65_534 ? Uint16Array : Array;
+  let previous = new Row(bLength + 1);
+  let current = new Row(bLength + 1);
+  if (Row === Uint16Array) {
+    previous.fill(outsideWindow);
+    current.fill(outsideWindow);
+  } else {
+    previous = Array(bLength + 1).fill(outsideWindow);
+    current = Array(bLength + 1).fill(outsideWindow);
+  }
+  for (let j = 0; j <= Math.min(bLength, maximumDistance); j += 1) previous[j] = j;
+
+  for (let i = 1; i <= aLength; i += 1) {
+    current.fill(outsideWindow);
     if (i <= maximumDistance) current[0] = i;
     const start = Math.max(1, i - maximumDistance);
-    const end = Math.min(b.length, i + maximumDistance);
+    const end = Math.min(bLength, i + maximumDistance);
     let rowMinimum = current[0];
     for (let j = start; j <= end; j += 1) {
       const distance = Math.min(
         previous[j] + 1,
         current[j - 1] + 1,
-        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+        previous[j - 1] + (a.charCodeAt(sharedPrefix + i - 1) === b.charCodeAt(sharedPrefix + j - 1) ? 0 : 1)
       );
       current[j] = distance;
       if (distance < rowMinimum) rowMinimum = distance;
     }
     if (rowMinimum > maximumDistance) return outsideWindow;
+    const swap = previous;
     previous = current;
+    current = swap;
   }
-  return previous[b.length] <= maximumDistance ? previous[b.length] : outsideWindow;
+  return previous[bLength] <= maximumDistance ? previous[bLength] : outsideWindow;
 }
 const COLLAPSED_REPEATED_LETTERS_CACHE = new Map();
 
