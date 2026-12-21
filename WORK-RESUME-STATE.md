@@ -1,4 +1,4 @@
-## Current resume point — 21 December 2026, 00:54 UTC
+## Current resume point — 21 December 2026, 00:58 UTC
 
 Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This is the single current handover.
 
@@ -7,6 +7,7 @@ Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-004
 - No open PRs; five open engineering issues: #903, #677, #679, #481 and #901.
 - Branch housekeeping: exactly 1,005 branch names were returned by full pagination; the next page was empty and no branches were deleted. `main` is the documentation branch; `rusty-production-release-20261211` is the deployed v327 source branch. GitHub confirms the branches are diverged and must not be casually synced. Metadata audit found 971 unique head commits, 20 duplicate-head groups covering 54 refs, and `protected:false` on all 1,005 refs; the repository rulesets endpoint returned an empty list and classic protection details returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. PR association search covers all 54 refs: 46 have at least one associated PR, eight have no search result and remain unverified; 50 PR records were checked (12 merged, 38 closed unmerged). Unique-commit reachability, tags/artifacts and rollback value still need per-branch review; see `BRANCH-AND-PR-STATUS.md`.
 - The 00:45 post-v327 natural Worker invocation is confirmed: scheduled 00:45:46, actual 00:45:47 UTC, status success, CPU 1,386.090 ms, Cron unchanged. This is higher than the final pre-v327 sample (1,138.658 ms); v327 has not demonstrated CPU improvement. This confirms the scheduled invocation only, not every internal heartbeat task or public action.
+- One on-demand 1,000 ms CPU-profile request against v327 returned Cloudflare code 10393 (`No recent executions were found for this Worker`); no profile was captured and no traffic was generated. Do not retry repeatedly or manufacture activity. The separate one-time ChatGPT automation is paused, but the GitHub Actions CPU watchdog workflow remains scheduled at :00/:30 UTC.
 - The 00:00 independent GitHub Cron watchdog run [50697908799](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50697908799) returned `attention-required` / `RST-WDG-006` after four consecutive successful over-limit wakes. Next watchdog: 01:00 UTC. The separate one-time ChatGPT CPU-check automation is paused; no automation settings were changed.
 - Keep all £0, Gemma, live-resource, public-readback, duplicate-prevention and no-replay safeguards in force. No isolated Cloudflare test Worker is deployed.
 
