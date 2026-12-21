@@ -356,49 +356,57 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
          FROM rusty_research_records
          WHERE kind = 'discussion-candidate'
            AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
-           AND NOT (
+           AND NOT COALESCE(
              (
-               COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)
-               OR (
-                 json_extract(payload_json, '$.status') = 'ai-skipped'
-                 AND (
-                   COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
-                   OR json_extract(payload_json, '$.lastDraftReason') IN (
-                     'no-worthy-contribution', 'comment-self-check-failed',
-                     'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
-                     'comment-too-long'
-                   )
+               (
+                 COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)
+                 OR COALESCE(
+                   json_extract(payload_json, '$.status') = 'ai-skipped'
+                   AND (
+                     COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                     OR json_extract(payload_json, '$.lastDraftReason') IN (
+                       'no-worthy-contribution', 'comment-self-check-failed',
+                       'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
+                       'comment-too-long'
+                     )
+                   ),
+                   0
                  )
                )
-             )
-             AND NOT (
-               json_extract(payload_json, '$.status') = 'ai-skipped'
-               AND json_extract(payload_json, '$.lastDraftReason') = 'writing-quality-rejected'
-               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
-               AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
-               AND COALESCE(json_extract(payload_json, '$.draftPromptVersion'), '') != ?
-             )
+               AND NOT COALESCE(
+                 json_extract(payload_json, '$.status') = 'ai-skipped'
+                 AND json_extract(payload_json, '$.lastDraftReason') = 'writing-quality-rejected'
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+                 AND COALESCE(json_extract(payload_json, '$.draftPromptVersion'), '') != ?,
+                 0
+               )
+             ),
+             0
            )
-           AND NOT (
+           AND NOT COALESCE(
              json_extract(payload_json, '$.status') = 'ai-skipped'
              AND julianday(json_extract(payload_json, '$.skipUntil')) > julianday(?)
-             AND NOT (
+             AND NOT COALESCE(
                json_extract(payload_json, '$.lastDraftReason') = 'ai-request-failed'
                AND json_type(payload_json, '$.terminalSkip') IS NOT 'true'
                AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
-               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) = 0
-             )
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) = 0,
+               0
+             ),
+             0
            )
            AND (
              json_extract(payload_json, '$.nextAttemptAt') IS NULL
              OR julianday(json_extract(payload_json, '$.nextAttemptAt')) IS NULL
              OR julianday(json_extract(payload_json, '$.nextAttemptAt')) <= julianday(?)
            )
-           AND NOT (
+           AND NOT COALESCE(
              json_extract(payload_json, '$.status') = 'ai-deferred'
              AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
              AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
-             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?)
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?),
+             0
            )
            AND id NOT IN (
              SELECT substr(value, length('discussion-candidate:') + 1)
