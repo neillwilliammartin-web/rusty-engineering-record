@@ -136,6 +136,29 @@ test('queries exactly one heartbeat event with a one-second window and verified 
   assert.equal(result.nextState.lastQueriedTo, new Date(EVENT_MS + 500).toISOString());
 });
 
+test('retains 30-day checkpoint history but aggregates only the latest seven days', async () => {
+  const oldObservedAt = new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1_000).toISOString();
+  const oldHeartbeat = {
+    eventId: 'old-event',
+    heartbeatId: 'rusty-online-old',
+    observedAt: oldObservedAt,
+    hasSocialPulse: true,
+    truncated: false,
+    recentInteractions: [interaction('old')],
+    recentInteractionsOmitted: 0
+  };
+  const previousState = { ...restoredState, heartbeats: [oldHeartbeat] };
+  const result = await runObservabilitySocialPulseWatchdog({
+    env: ENV, now: NOW, previousState, historyStatus: 'restored',
+    fetchImpl: async () => response([row('recent', HEARTBEAT_ID, EVENT_MS, [interaction('recent')])])
+  });
+  assert.equal(result.aggregate.uniqueInteractionCount, 1);
+  assert.equal(result.aggregate.interactions[0].key, 'notification:notification-recent');
+  assert.equal(result.aggregate.queryWindow.from, new Date(NOW.getTime() - 7 * 24 * 60 * 60 * 1_000).toISOString());
+  assert.equal(result.nextState.heartbeats.length, 2);
+  assert.equal(result.nextState.heartbeats[0].eventId, 'old-event');
+});
+
 test('a mismatched heartbeat row is partial and never widens or advances the checkpoint', async () => {
   let calls = 0;
   const result = await runObservabilitySocialPulseWatchdog({
