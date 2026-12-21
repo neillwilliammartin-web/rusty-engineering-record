@@ -118,6 +118,16 @@ test('rejects invalid time, heartbeat identity and inventory shapes', () => {
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId: 'bad id' }), /stable safe identifier/u);
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId, workProfile: 'unknown' }), /workProfile must be a, b or all/u);
   assert.throws(() => selectNextResearchWorkUnit({ now, heartbeatId, conversations: {} }), /must be arrays/u);
+  assert.equal(selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    conversations: [{ id: 'conversation:unsafe\\nrecord', status: 'active' }]
+  }), null);
+  assert.equal(selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    candidates: [{ id: 'discussion-candidate:' + 'x'.repeat(161), kind: 'discussion-candidate', status: 'discovered' }]
+  }), null);
 });
 
 
