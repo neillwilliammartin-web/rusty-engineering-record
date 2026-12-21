@@ -33,6 +33,25 @@ test('uses exact UK daylight-saving transition instants', () => {
   assert.equal(time.getLondonDate('2026-10-25T01:00:00.000Z'), '2026-10-25');
 });
 
+test('arithmetic daylight-saving rules cover the first and last supported years', () => {
+  assert.deepEqual(time.getUtcInstantForLondonSlot('1996-03-31', 1, 30), {
+    ok: false, reason: 'nonexistent-local-time'
+  });
+  assert.deepEqual(time.getUtcInstantForLondonSlot('1996-10-27', 1, 30), {
+    ok: false,
+    reason: 'ambiguous-local-time',
+    candidates: ['1996-10-27T00:30:00.000Z', '1996-10-27T01:30:00.000Z']
+  });
+  assert.deepEqual(time.getUtcInstantForLondonSlot('2035-03-25', 1, 30), {
+    ok: false, reason: 'nonexistent-local-time'
+  });
+  assert.deepEqual(time.getUtcInstantForLondonSlot('2035-10-28', 1, 30), {
+    ok: false,
+    reason: 'ambiguous-local-time',
+    candidates: ['2035-10-28T00:30:00.000Z', '2035-10-28T01:30:00.000Z']
+  });
+});
+
 test('retains timezone-database fallback outside the arithmetic rule window', () => {
   assert.deepEqual(time.getUtcInstantForLondonSlot('1995-07-01', 9, 0), {
     ok: true, utcIso: '1995-07-01T08:00:00.000Z'
