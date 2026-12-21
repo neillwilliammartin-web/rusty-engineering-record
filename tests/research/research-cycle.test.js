@@ -3127,5 +3127,15 @@ test('completed discovery finalization marker makes Workflow replay idempotent a
   assert.equal(result.discussionCandidatesSaved, 4);
   assert.equal(result.warnings[0], 'discussion-checkpoint-cleanup:Error');
   assert.equal(cleanupCalls, 1);
+  const replay = await runAutonomousResearchCycle({
+    now: '2026-12-21T21:45:00.000Z',
+    settings: {},
+    sources: { async listDiscussions() { sourceReads += 1; return []; } },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  });
+  assert.equal(replay.workUnit.completed, true);
+  assert.equal(cleanupCalls, 2);
   assert.equal(sourceReads, 0);
 });
