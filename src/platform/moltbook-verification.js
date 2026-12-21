@@ -593,10 +593,16 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
   // OCR matching only accepts a distance of one or two. Keep the dynamic
   // programming band around the diagonal instead of evaluating every pair.
   const outsideWindow = maximumDistance + 1;
-  let previous = Array.from({ length: b.length + 1 }, (_, index) =>
-    index <= maximumDistance ? index : outsideWindow);
+  // OCR correction only calls this with a distance of one or two. Reuse two
+  // compact rows instead of allocating a new JavaScript array for every character.
+  let previous = new Uint8Array(b.length + 1);
+  let current = new Uint8Array(b.length + 1);
+  previous.fill(outsideWindow);
+  for (let index = 0; index <= Math.min(maximumDistance, b.length); index += 1) {
+    previous[index] = index;
+  }
   for (let i = 1; i <= a.length; i += 1) {
-    const current = new Array(b.length + 1).fill(outsideWindow);
+    current.fill(outsideWindow);
     if (i <= maximumDistance) current[0] = i;
     const start = Math.max(1, i - maximumDistance);
     const end = Math.min(b.length, i + maximumDistance);
@@ -611,7 +617,7 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
       if (distance < rowMinimum) rowMinimum = distance;
     }
     if (rowMinimum > maximumDistance) return outsideWindow;
-    previous = current;
+    [previous, current] = [current, previous];
   }
   return previous[b.length] <= maximumDistance ? previous[b.length] : outsideWindow;
 }
