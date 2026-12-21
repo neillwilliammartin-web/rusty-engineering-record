@@ -112,3 +112,12 @@
 - **Exact-head validation:** Source CI passed 1,875/1,875; first-pass writing, offline verification, fast PR feedback and offline CPU profile all passed (runs 50909747505, 50909747479, 50909747581, 50909747586, 50909747547). Production and isolated Wrangler builds were dry-run only.
 - **Still outstanding:** full reply draft/queue/acknowledgement and final inbox-page cursor commit remain in the compatibility synchroniser; the new page/post/comment operations are not yet wired as separate Workflow coordinator steps. The production scheduled runner is not wired to a Workflow. Research decomposition beyond the existing individual units remains outstanding.
 - **Safety:** no production Workflow resource/binding or deployment; Worker v331, natural :15/:45 Cron, production D1/KV, Moltbook activity and AI calls untouched. Offline CPU profiling is not evidence that live CPU has been fixed.
+
+
+## Cursor-commit phase status — 2026-12-21T22:09Z
+
+- **Latest tested source SHA:** `3999ee49b1d9fbd75ff95111e4350f0c1ea09f01` on PR #963 (open/draft).
+- **Inbox cursor commit:** exported `commitNotificationInboxPageWorkUnit()`, exposed as `commitInboxPageWorkUnit()`. It will not write unless the page is marked fully processed; it rejects a missing/repeated continuation cursor; production D1's atomic paired page/post cursor operation is preferred. Legacy fallback reports partial success rather than hiding a failed post-scan reset.
+- **Post-comment cursor commit:** `commitNotificationPostCommentPageWorkUnit()` validates the expected saved cursor and refuses to advance while any selected comment remains pending. It persists the next cursor only after the comment checkpoint is complete.
+- **Exact-head gates:** Source CI 1,889/1,889; first-pass writing, offline verification, fast PR feedback and offline CPU profile all passed (runs 50910814561, 50910814488, 50910815592, 50910814707, 50910815031). Build checks were dry-run only.
+- **Still outstanding:** these independently callable operations are not yet orchestrated as separate Workflow steps; inbox event persistence and reply draft/queue/acknowledgement remain in the compatibility synchroniser. The coordinator must carry the same request-budget snapshot through every recreated runtime before production activation.
