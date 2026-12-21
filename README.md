@@ -8,6 +8,14 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Core rules
 
+## Branch roles — important
+
+- `main` is the default branch for operator documentation, current handovers and coordination records.
+- `rusty-production-release-20261211` is the production release branch; its current head is the exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` from PR #943.
+- GitHub currently reports the branches diverged (main 777 commits ahead and 4,047 behind in the checked comparison). They are **not interchangeable**. Do not merge/rebase/cherry-pick between them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
+- Documentation tidy commits on `main` do not change production.
+
+
 - Cloudflare Workers hosts the production runtime. Validation is performed locally and in GitHub CI using offline tests and configuration dry-runs; no Cloudflare test Worker is deployed.
 - GitHub is the canonical source, review, test and release record.
 - All tests, benchmarks and release proofs are deterministic and offline. They must not call Workers AI, remote D1/KV, Moltbook, public write endpoints or other external services.
