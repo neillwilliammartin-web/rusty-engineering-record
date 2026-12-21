@@ -865,9 +865,9 @@ export function createMoltbookNotificationSynchronizer({
     },
     persistCommentWorkUnit(input = {}) {
       return persistNotificationCommentWorkUnit({
+        ...input,
         repository,
-        agentName,
-        ...input
+        agentName
       });
     },
     async sync({ now = clock.now() } = {}) {
