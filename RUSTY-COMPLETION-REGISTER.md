@@ -1,4 +1,20 @@
-## 20 December 2026 04:10 UTC — Social Pulse, public engagement and release safety
+## 21 December 2026 00:33 UTC — PR #943 deployed as Worker v327
+
+- **Source:** PR [#943](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/943), merged to `rusty-production-release-20261211` as `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`.
+- **Proof:** all five PR-head workflows passed; exact merge-SHA Source CI [50701503111](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503111), first-pass writing [50701503004](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503004), controlled production release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
+- **Artifact:** candidate archive SHA-256 `e411e577b4cbd8163cead486c1e15de2db1daa433df237b121e6fd9460e400b4`; deployed `index.js` SHA-256 `3b56ea57fd4e6c43d14e5c6f82e6a687aefeaa7b622db1a9260e4c60c7c16d0f`. Release workflow independently matched the deployed bundle to the immutable candidate.
+- **Production:** `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic from 00:33:39 UTC. Cron `15,45 * * * *`; production bindings and safety switches verified.
+- **Change:** reduces D1 queue scans and fixes bounded scheduled-post recovery. No prompt/model routing, editorial or verification threshold, action cap, notification cursor, D1 schema or Cron change.
+- **Free reserve:** account-wide D1 usage 20,492 rows read / 639 written through 00:33:35 UTC; protected 1,250,000-read / 25,000-write reserve passed. No release-time D1 query, read, write or migration by the Worker deployment.
+- **Monitoring:** Worker observability, persisted logs/traces and real-time Issues remain enabled; Logpush and Tail Consumer remain off. Independent Cron CPU watchdog is scheduled at :00/:30.
+- **CPU follow-up:** pre-release natural CPU samples 402.217, 854.438, 991.030 and 497.073 ms remain above the documented Free 10 ms Cron allowance. This release does not prove CPU compliance. Await the 01:00 watchdog after the natural 00:45 heartbeat; do not replay, generate traffic or use production resources for profiling.
+- **Release boundary:** no D1 migration or production data mutation; no paid service, quota increase, heartbeat/challenge replay or public test action. Isolated Cloudflare runtime remains disabled under the current runbook.
+
+See [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) for the current engineering queue and next steps.
+
+---
+
+## Historical — 20 December 2026 04:10 UTC — Social Pulse, public engagement and release safety
 
 ### Current candidate work — not merged or deployed
 - **PR #905** is merged to `main`: exact-thread mismatch accounting is separated from profile-only verification. The latest observed public run before that merge was partial; a post-merge scheduled run is still needed to validate the corrected categories.
