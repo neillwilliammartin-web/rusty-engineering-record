@@ -124,46 +124,7 @@ jobs:
           else
             echo "writing=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$changed_files" | grep -Eq '^(src/domain/time\.js|tests/unit/time\.test\.js|scripts/benchmark-london-time\.mjs)
-            echo "london_time=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "london_time=false" >> "$GITHUB_OUTPUT"
-          fi
-          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/idea-bank\.js|tests/content/idea-bank\.test\.js|scripts/benchmark-idea-bank-normalisation\.mjs)$'; then
-            echo "idea_bank=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "idea_bank=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Compare writing quality with the exact release baseline
-        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.writing == 'true'
-        run: |
-          set -euo pipefail
-          git show "FETCH_HEAD:src/content/writing-quality-spec.js" > src/content/writing-quality-baseline.mjs
-          trap 'rm -f src/content/writing-quality-baseline.mjs' EXIT
-          node scripts/benchmark-writing-quality.mjs src/content/writing-quality-baseline.mjs profile/WRITING-QUALITY-BENCHMARK.md
-      - name: Compare modern London-time CPU with the exact release baseline
-        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.london_time == 'true'
-        run: |
-          set -euo pipefail
-          git show "FETCH_HEAD:src/domain/time.js" > src/domain/time-baseline.mjs
-          trap 'rm -f src/domain/time-baseline.mjs' EXIT
-          node scripts/benchmark-london-time.mjs src/domain/time-baseline.mjs profile/LONDON-TIME-BENCHMARK.md
-      - name: Compare idea-bank selection with the exact release baseline
-        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.idea_bank == 'true'
-        run: |
-          set -euo pipefail
-          git show "FETCH_HEAD:src/content/idea-bank.js" > src/content/idea-bank-baseline.mjs
-          trap 'rm -f src/content/idea-bank-baseline.mjs' EXIT
-          node scripts/benchmark-idea-bank-normalisation.mjs src/content/idea-bank-baseline.mjs profile/IDEA-BANK-NORMALISATION-BENCHMARK.md
-      - name: Upload local CPU profiles even when a benchmark fails
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: rusty-comparative-cpu-profiles-${{ github.sha }}
-          path: profile/
-          if-no-files-found: warn
-          retention-days: 3
-; then
+          if printf '%s\n' "$changed_files" | grep -Eq '^(src/domain/time\.js|tests/unit/time\.test\.js|scripts/benchmark-london-time\.mjs)$'; then
             echo "london_time=true" >> "$GITHUB_OUTPUT"
           else
             echo "london_time=false" >> "$GITHUB_OUTPUT"
