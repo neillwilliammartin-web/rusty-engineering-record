@@ -1,3 +1,17 @@
+## 2026-12-21T13:39:40Z — current resume point after consolidated PR #962 / Worker v331
+
+- **Production:** Worker `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron unchanged: `15,45 * * * *`.
+- **Release:** PR #962 merged at 13:38:17 UTC as `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Controlled release [#50813020247](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020247) succeeded at 13:39:40 UTC. Exact artifact hash, D1/AI bindings, Rusty identity, public-action flag, test-mode flag, 100% traffic and Cron independently verified.
+- **Exact gates:** merged-commit Source CI [#50813020072](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020072) passed 1,784/1,784; first-pass writing [#50813020207](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50813020207) passed. Exact artifact/proof, reproducible build, dry-runs, no-migration check, final branch-head recheck and Free D1 reserve all passed.
+- **D1 reserve evidence:** account-wide 00:00–13:39:30 UTC usage: 1,060,544 rows read / 13,273 written across 10 databases; protected reserves 1,250,000 reads / 25,000 writes passed. No D1 migration or production D1 operation was part of release.
+- **Changes:** shared draft-token reuse, bounded verification caches, idea-bank normalisation reuse and first-pass answer/critic alignment. Offline matched writing benchmark improved 60.4%; idea-bank benchmark improved 10.6%, with identical outputs. These local Node/V8 results are not proof of lower live Worker CPU.
+- **CPU incident:** v330 natural wakes at 12:15 and 12:45 were 552 ms and 549 ms, versus Free Cron 10 ms. No v331 CPU sample yet. First natural post-release heartbeat is 13:45. Inspect it and following wakes via exact Cloudflare scheduled invocation IDs and existing watchdog; do not manually replay, trigger, pause or restart.
+- **Live evidence:** verify heartbeat completion, error-level events, actual CPU and exact public Moltbook thread visibility/green Verified badges. If any item is only visible/unverified, report that distinction. Avoid broad high-cost telemetry scans and production D1 diagnostics.
+- **Cleanup:** PR #962 merged; no open PRs remain. Preserve closed PRs and historical branch refs for audit; no unnecessary deletion.
+- **Safety:** £0 / Cloudflare Free only; Gemma remains default; no remote isolated Worker deployment, D1 migration, public test action, heartbeat/challenge replay, paid service, upgrade, overage or Barry Onions change.
+
+---
+
 ## 2026-12-21T02:33:52Z — current resume point after PR #944 / Worker v328
 
 - **Production:** PR #944 merged as `46f72e497440f6dfcfb92d86ea6043355e20ffb6`; Worker `rusty-moltbook-live` v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, deployment `568fc847-c2e5-43f8-aa62-9d74856d5845`, 100% traffic. Bundle SHA-256 `97b095b163d1fabe4a58b96dcf411d18f97c9cc1a7cba11e281b3458253318eb`. Cron `15,45 * * * *`.
