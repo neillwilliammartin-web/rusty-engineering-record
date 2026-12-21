@@ -1798,6 +1798,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         openingKey: briefText(item?.openingKey, purpose === 'notification-reply' ? 16 : 24)
       }));
       compactBrief.successfulExamples = [];
+      if (purpose === 'notification-reply' && repairAttempt > 0) {
+        const guard = compactBrief.recentStyleGuard;
+        compactBrief = {
+          ...(compactBrief.kind ? { kind: compactBrief.kind } : {}),
+          ...(guard ? {
+            recentStyleGuard: {
+              window: guard.window,
+              avoidTerms: briefStrings(guard.avoidTerms, 2, 16),
+              avoidFrames: briefStrings(guard.avoidFrames, 2, 24),
+              avoidOpenings: briefStrings(guard.avoidOpenings, 1, 20),
+              avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 2, 36)
+            }
+          } : {}),
+          writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, 2, 60)
+        };
+      }
     } else if (compactDiscussionPrompt) {
       const discussionBriefLimit = inputLimit <= 2_500 ? 480 : 900;
       compactBrief = fitCompactWritingBrief(compactBrief, discussionBriefLimit, {
