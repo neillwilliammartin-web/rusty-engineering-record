@@ -3837,7 +3837,7 @@ test('failed notification persistence leaves the saved per-post cursor and proce
     postId: 'post-save-failure',
     agentName: 'rustybollocks',
     postNotifiedCommentIds: ['comment-save-failure'],
-    homeReportedCount: 1
+    homeReportedCount: 2
   };
   await assert.rejects(processNotificationCommentWorkUnit(input), /durable notification save failed/u);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-save-failure'), originalState);
