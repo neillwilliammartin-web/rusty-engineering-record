@@ -1,3 +1,17 @@
+## 2026-12-21T23:21:36Z — durable per-source discovery Workflow units validated
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested code-bearing SHA: `daf2982894721802f1d18704ae0c6750a9854271`. PR remains open/draft/unmerged.
+- **Exact-head gates:** all five passed: Source CI [50924176153], fast PR feedback [50924176155], offline verification [50924176330], first-pass writing [50924176288], candidate offline CPU profile [50924176171].
+- **Implemented:** coordinator-selected, heartbeat-scoped `discussion-source` units; stable Profile A/B source plans; one public source read per unit; durable D1 source result and search-preflight checkpoints; protected discovery-lane routing; budget snapshot carry-through; conservative uncertain-read recovery; pre-transport deferral when a lane is exhausted; aggregation/ranking only after all sources complete.
+- **Finalisation:** existing D1 table only, no migration. A D1 atomic batch commits the discovery completion marker and next schedule together. Source/plan checkpoints are cleaned after the marker; replay sees the marker and retries cleanup without rereading feeds or repeating finalisation.
+- **Restart evidence:** local Wrangler proof processes one source before and one after a two-process restart. The isolated Workflow config has a four-step ceiling, so this proof deliberately stays within that limit. It verifies the next source identity and discovery budget advancing from one to two. The full seven-source Profile B sequence, search reserve, finalisation and candidate progression are covered by the offline coordinator/research tests.
+- **Important runtime wiring:** `readDiscussionDiscoverySourceWorkUnit` and its budget snapshot are taken from the protected discovery client, not the optional research client. The runtime passes `getSubrequestBudgetSnapshot` into the research cycle; the wrapper preserves a checkpoint's saved snapshot when a unit is replayed.
+- **Not proven:** no live Cloudflare Workflow execution, per-step Cloudflare CPU measurement, or live CPU fix. The offline Node/V8 CPU profile is comparative evidence only. Production v331 CPU overrun and the earlier generic logical-step failure remain unresolved.
+- **Next engineering action:** profile a single source-read unit and the aggregate/finalisation unit separately; optimize or split any remaining CPU-heavy research unit. Keep conversation and candidate processing independently resumable and retain the existing quality, action and request caps.
+- **Safety:** no production Worker, Cron, D1/KV, Workflow resource/binding, secrets, Gemma 4 26B, Moltbook activity or deployment changed. No live API requests/writes, synthetic heartbeats, challenge replays or paid services. £0 / Cloudflare Free only.
+
+---
+
 ## 2026-12-21T22:47:43Z — per-source discussion discovery groundwork validated
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested head: `11ebe070ecdaf4966b029dd7bf934de017a08a2c`. PR remains open/draft/unmerged.
