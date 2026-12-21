@@ -1263,6 +1263,8 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   const completed = await engine.completeHeartbeatAfterResearch(input, h.ports, pending);
   assert.equal(completed.status, 'idle');
   assert.equal(completed.researchProfileCompleted, 'b');
+  assert.deepEqual(completed.pendingHeartbeatCompletion, pending.pendingHeartbeatCompletion,
+    'the returned completion checkpoint remains available after a fresh-isolate handoff');
   assert.equal(researchCalls, 1);
   assert.equal(h.heartbeatState.activeRun, null, 'only finalization releases the lease');
   assert.equal(input.pendingHeartbeatCompletion, null);
