@@ -1,4 +1,5 @@
 import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
+import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -12,6 +13,7 @@ import {
 const PHASE_BY_WORK_UNIT = Object.freeze({
   conversation: 'conversation',
   'discussion-discovery': 'discussion-discovery',
+  'discussion-source': 'discussion-discovery',
   'discussion-candidate': 'discussion-candidate'
 });
 
@@ -79,11 +81,15 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
 
   const nextDiscussionScan = await repository.getSchedule('discussions');
   const nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
+  const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
+    nextDiscussionScanAt <= Date.parse(now);
   return {
     conversations,
     candidates,
-    discoveryDue: !Number.isFinite(nextDiscussionScanAt) ||
-      nextDiscussionScanAt <= Date.parse(now)
+    discoveryDue,
+    discoverySources: discoveryDue
+      ? planDiscussionDiscoverySources({ now, workProfile: envelope.workProfile, hasSearch: true })
+      : []
   };
 }
 
@@ -95,6 +101,7 @@ function selectResearchUnit({ envelope, now, context }) {
     conversations: context.conversations,
     candidates: context.candidates,
     discoveryDue: context.discoveryDue,
+    discoverySources: context.discoverySources,
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }
