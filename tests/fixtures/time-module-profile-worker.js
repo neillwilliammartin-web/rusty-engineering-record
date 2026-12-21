@@ -4,6 +4,16 @@ export default {
     if (url.pathname === '/health') {
       return Response.json({ ok: true, runtime: 'local-workerd' });
     }
+    if (url.pathname === '/entrypoint-profile') {
+      const importStarted = performance.now();
+      const entrypoint = await import('../../src/worker/index.js');
+      const importMs = performance.now() - importStarted;
+      return Response.json({
+        runtime: 'local-workerd',
+        importMs,
+        scheduledHandlerReady: typeof entrypoint.default?.scheduled === 'function'
+      });
+    }
     if (url.pathname === '/runtime-profile') {
       const importStarted = performance.now();
       const runtimeModule = await import('../../src/worker/runtime-factory.js');
