@@ -237,6 +237,27 @@ function commentPage(response) {
   };
 }
 
+function notificationReadErrorSummary(error) {
+  const safeText = (value, max = 120) => typeof value === 'string'
+    ? value.replace(/https?:\\/\\/[^\\s]+/giu, '[url]').replace(/\\s+/gu, ' ').trim().slice(0, max)
+    : null;
+  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+  return Object.freeze({
+    name: safeText(error?.name, 64) ?? 'Error',
+    code: safeText(error?.code, 64),
+    endpoint: safeText(error?.endpoint, 120),
+    status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+    platformError: safeText(error?.platformError, 120),
+    platformHint: safeText(error?.platformHint, 120),
+    transportErrorName: safeText(error?.transportErrorName, 64),
+    transportErrorCode: safeText(error?.transportErrorCode, 64),
+    transportErrorFingerprint: safeText(error?.transportErrorFingerprint, 64),
+    fallbackHostTried: error?.fallbackHostTried === true,
+    retryAttempts: Number.isInteger(error?.retryAttempts)
+      ? Math.max(0, error.retryAttempts) : null
+  });
+}
+
 /**
  * Read and normalise exactly one public notification post's comment page.
  * This operation has no D1 writes or cursor advancement, so a Workflow may
@@ -252,11 +273,11 @@ export async function readNotificationPostWorkUnit({
     throw new TypeError('notification post work unit requires a comment reader');
   }
   if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
-      /[\\u0000-\\u001f]/u.test(postId)) {
+      /[\u0000-\u001f]/u.test(postId)) {
     throw new TypeError('notification post work unit requires a valid post ID');
   }
   if (cursor !== null && (typeof cursor !== 'string' || cursor.length > 512 ||
-      /[\\u0000-\\u001f]/u.test(cursor))) {
+      /[\u0000-\u001f]/u.test(cursor))) {
     throw new TypeError('notification post work unit cursor is invalid');
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
@@ -334,7 +355,7 @@ export async function readNotificationPostWorkUnit({
       page: null,
       publicFallbackAttempted,
       publicFallbackUsed: false,
-      error: readError
+      error: notificationReadErrorSummary(readError)
     });
   }
 }
