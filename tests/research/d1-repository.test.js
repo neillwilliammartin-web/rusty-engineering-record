@@ -66,6 +66,23 @@ function fakeD1() {
             return { results: [] };
           },
           async first() {
+            if (sql.includes("kind = 'joined-conversation'") && sql.includes('LIMIT 1') && sql.includes('follow_up_count < ?')) {
+              const completedKeys = JSON.parse(values[2] ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('conversation:')).map(key => key.slice('conversation:'.length)));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'joined-conversation' && !excluded.has(item.id))
+                .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return null;
+              const payload = JSON.parse(record.payload_json);
+              return {
+                id: record.id, status: payload.status ?? 'active',
+                follow_up_count: payload.followUpCount ?? 0,
+                next_check_at: payload.nextCheckAt ?? null,
+                last_checked_at: payload.lastCheckedAt ?? null,
+                joined_at: payload.joinedAt ?? null,
+                created_at: payload.createdAt ?? record.created_at
+              };
+            }
             if (sql.includes("kind = 'discussion-candidate'") && sql.includes('LIMIT 1') && sql.includes('lastDraftReason')) {
               const completedKeys = JSON.parse(values[4] ?? '[]');
               const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:')).map(key => key.slice('discussion-candidate:'.length)));
@@ -127,6 +144,35 @@ test('D1 adapter loads one selected research record by its primary key', async (
   assert.deepEqual(db.calls.at(-1).values, ['discussion-candidate:selected']);
   assert.equal(await repo.getResearchRecord('missing-record'), null);
   await assert.rejects(repo.getResearchRecord('bad\u0000id'), /valid research record ID/u);
+});
+
+test('D1 selects one due joined conversation and excludes completed unit IDs', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db);
+  await repo.saveResearchRecord({
+    id: 'thread:one', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'post-one', createdAt: '2026-12-21T19:00:00.000Z',
+    joinedAt: '2026-12-21T18:00:00.000Z', followUpCount: 1,
+    nextCheckAt: '2026-12-21T20:00:00.000Z', status: 'active'
+  });
+  const conversation = await repo.getNextJoinedConversationWorkUnit({
+    now: '2026-12-21T22:00:00.000Z',
+    maxFollowUps: 3,
+    completedWorkUnitKeys: ['discussion-candidate:candidate:one', 'conversation:thread:old']
+  });
+  assert.equal(conversation.id, 'thread:one');
+  assert.equal(conversation.kind, 'joined-conversation');
+  assert.equal(conversation.followUpCount, 1);
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /follow_up_count < \?/u);
+  assert.match(query.sql, /nextCheckAt/u);
+  assert.match(query.sql, /json_each\(\?\)/u);
+  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
+  assert.deepEqual(query.values, [
+    3, '2026-12-21T22:00:00.000Z',
+    JSON.stringify(['discussion-candidate:candidate:one', 'conversation:thread:old'])
+  ]);
+  await assert.rejects(repo.getNextJoinedConversationWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
 });
 
 test('D1 selects one eligible discussion candidate and excludes completed unit IDs', async () => {
