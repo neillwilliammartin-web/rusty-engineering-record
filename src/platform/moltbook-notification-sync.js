@@ -92,7 +92,8 @@ function noReplyNotificationCategory(item) {
 }
 
 function stableNotificationEventId(item) {
-  const value = item?.id ?? item?.notification_id ?? item?.notificationId ?? null;
+  const value = item?.id ?? item?.event_id ?? item?.eventId ??
+    item?.notification_id ?? item?.notificationId ?? null;
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
@@ -285,7 +286,7 @@ export function classifyNotificationInboxPage(items) {
   for (const item of items) {
     const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
     const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
-    const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
+    const id = item?.id ?? item?.event_id ?? item?.eventId ?? item?.notification_id ?? item?.notificationId ?? '';
     const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
     if (seenNotificationKeys.has(key)) continue;
     seenNotificationKeys.add(key);
