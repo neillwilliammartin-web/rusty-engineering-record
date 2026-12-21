@@ -927,7 +927,11 @@ export function createScheduledHandler({
         errorName: last?.errorName ?? null,
         errorCode: last?.errorCode ?? null,
         errorDescription: last?.errorDescription ?? null,
-        heartbeatId
+        heartbeatId,
+        logicalHeartbeatClosed: last?.logicalHeartbeatClosed === true,
+        logicalHeartbeatCloseReason: safeStepReasonCode(last?.logicalHeartbeatCloseReason),
+        closedLogicalHeartbeatId: typeof last?.closedLogicalHeartbeatId === 'string'
+          ? last.closedLogicalHeartbeatId.slice(0, 120) : null
       });
     }
 
