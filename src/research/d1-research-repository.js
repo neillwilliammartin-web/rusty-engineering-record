@@ -244,6 +244,103 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       );
       return rows.map(decode).filter(Boolean);
     },
+    async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [] } = {}) {
+      const nowMs = Date.parse(now ?? '');
+      if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45) {
+        throw new TypeError('completed candidate work-unit keys must be an array of at most 45 entries');
+      }
+      const completedIds = [...new Set(completedWorkUnitKeys
+        .filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:'))
+        .map(key => key.slice('discussion-candidate:'.length))
+        .filter(id => id.length > 0 && id.length <= 160 && !/[\\u0000-\\u001f]/u.test(id)))];
+      const exclusions = completedIds.length ? ' AND id NOT IN (' + completedIds.map(() => '?').join(', ') + ')' : '';
+      const nowIso = new Date(nowMs).toISOString();
+      const row = await first(
+        `SELECT id,
+           json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.status') AS status,
+           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
+           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
+           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
+           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
+           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
+           json_extract(payload_json, '$.skipUntil') AS skip_until,
+           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
+           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
+           created_at
+         FROM rusty_research_records
+         WHERE kind = 'discussion-candidate'
+           AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
+           AND NOT (
+             (
+               json_type(payload_json, '$.terminalSkip') = 'true'
+               OR (
+                 json_extract(payload_json, '$.status') = 'ai-skipped'
+                 AND (
+                   COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                   OR json_extract(payload_json, '$.lastDraftReason') IN (
+                     'no-worthy-contribution', 'comment-self-check-failed',
+                     'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
+                     'comment-too-long'
+                   )
+                 )
+               )
+             )
+             AND NOT (
+               json_extract(payload_json, '$.status') = 'ai-skipped'
+               AND json_extract(payload_json, '$.lastDraftReason') = 'writing-quality-rejected'
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+               AND COALESCE(json_extract(payload_json, '$.draftPromptVersion'), '') != ?
+             )
+           )
+           AND NOT (
+             json_extract(payload_json, '$.status') = 'ai-skipped'
+             AND julianday(json_extract(payload_json, '$.skipUntil')) > julianday(?)
+             AND NOT (
+               json_extract(payload_json, '$.lastDraftReason') = 'ai-request-failed'
+               AND json_type(payload_json, '$.terminalSkip') IS NOT 'true'
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) = 0
+             )
+           )
+           AND (
+             json_extract(payload_json, '$.nextAttemptAt') IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) <= julianday(?)
+           )
+           AND NOT (
+             json_extract(payload_json, '$.status') = 'ai-deferred'
+             AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?)
+           )${exclusions}
+         ORDER BY
+           CASE WHEN json_type(payload_json, '$.score') IN ('integer', 'real')
+             THEN CAST(json_extract(payload_json, '$.score') AS REAL) ELSE 0 END DESC,
+           CASE WHEN json_extract(payload_json, '$.firstDiscoveredAt') IS NOT NULL
+             THEN COALESCE(julianday(json_extract(payload_json, '$.firstDiscoveredAt')), 0)
+             ELSE COALESCE(julianday(created_at), 0) END ASC,
+           id COLLATE BINARY ASC
+         LIMIT 1`,
+        'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+        nowIso, nowIso, nowIso, ...completedIds
+      );
+      if (!row) return null;
+      return {
+        id: row.id, kind: 'discussion-candidate', score: row.score,
+        firstDiscoveredAt: row.first_discovered_at, createdAt: row.created_at,
+        status: row.status, lastDraftReason: row.last_draft_reason,
+        draftQaAttemptCount: row.draft_qa_attempt_count,
+        draftAttemptCount: row.draft_attempt_count,
+        draftPromptVersion: row.draft_prompt_version,
+        terminalSkip: row.terminal_skip === 1,
+        skipUntil: row.skip_until, nextAttemptAt: row.next_attempt_at,
+        lastDraftAttemptAt: row.last_draft_attempt_at
+      };
+    },
     async listDiscussionCandidateWorkUnits({ limit = 2000 } = {}) {
       const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
       if (bounded === 0) return [];
