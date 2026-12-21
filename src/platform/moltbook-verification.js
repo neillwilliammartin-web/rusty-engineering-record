@@ -329,9 +329,16 @@ function normalizeEvidence(value) {
   );
 }
 
+const NEEDS_EVIDENCE_OCR_CORRECTION = /(?:[a-z]0[a-z]|[a-z]1[a-z]|\blosses\b|\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)|ga+i+n+s+|multipl+i+es|multipl+i+e+d|multipl+i+e{2,}d|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|twoo|totaal|whaat|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y|reduceespeedby|aceleratesby|increeases)/u;
+
 function normalizeEvidenceUncached(value) {
-  return typeof value === 'string'
-    ? value.toLocaleLowerCase('en-US')
+  if (typeof value !== 'string') return '';
+  const lower = value.toLocaleLowerCase('en-US');
+  let corrected = lower;
+  // Most evidence tokens are already ordinary English. Avoid running the
+  // long OCR correction chain unless this text contains a known OCR pattern.
+  if (NEEDS_EVIDENCE_OCR_CORRECTION.test(lower)) {
+    corrected = lower
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
       // Preserve the plural noun "losses": collapsing its double s would turn
@@ -339,10 +346,6 @@ function normalizeEvidenceUncached(value) {
       .replace(/\blosses\b/gu, 'lozses')
       // Correct this OCR error before removing spaces so token boundaries remain meaningful.
       .replace(/\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
-      .replace(/[^a-z0-9]/gu, '')
-      .replace(/([a-df-km-np-z])\1+/gu, '$1')
-      .replace(/lozses/gu, 'losses')
-      .replace(/([elo])\1{2,}/gu, '$1$1')
       .replace(/ga+i+n+s+/gu, 'gains')
       .replace(/multipl+i+es/gu, 'multiplies')
       .replace(/multipl+i+e+d/gu, 'multiplied')
@@ -355,8 +358,6 @@ function normalizeEvidenceUncached(value) {
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
-      // These corrections normalise evidence matching only; numeric values,
-      // units and operation direction are still checked independently.
       .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
@@ -375,8 +376,13 @@ function normalizeEvidenceUncached(value) {
       .replace(/aceleratesby/gu, 'acceleratesby')
       // The live OCR challenge duplicated the second e in “increases”. Keep
       // this correction narrow so ordinary double-e words remain untouched.
-      .replace(/increeases/gu, 'increases')
-    : '';
+      .replace(/increeases/gu, 'increases');
+  }
+  return corrected
+    .replace(/[^a-z0-9]/gu, '')
+    .replace(/([a-df-km-np-z])\1+/gu, '$1')
+    .replace(/lozses/gu, 'losses')
+    .replace(/([elo])\1{2,}/gu, '$1$1');
 }
 
 function countOccurrences(source, phrase) {
