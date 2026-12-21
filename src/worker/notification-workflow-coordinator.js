@@ -310,17 +310,24 @@ export async function runNotificationInboxPageWorkflow({
     return Object.freeze({ status: 'step-ceiling', envelope: current, processedItems: 0 });
   }
   const readLimit = Math.min(pageLimit, remainingSteps - 2);
-  const pageCursorAtStart = typeof current.cursor?.notificationPageCursor === 'string'
+  const cursorWasSupplied = current.cursor !== null &&
+    Object.hasOwn(current.cursor, 'notificationPageCursor');
+  const suppliedCursor = cursorWasSupplied
     ? current.cursor.notificationPageCursor : null;
+  if (suppliedCursor !== null &&
+      (typeof suppliedCursor !== 'string' || suppliedCursor.length > 512 ||
+       /[\\u0000-\\u001f]/u.test(suppliedCursor))) {
+    throw new TypeError('notification Workflow page cursor is invalid');
+  }
   const pageUnit = Object.freeze({
     kind: 'notification-page',
-    recordId: inboxPageWorkUnitId(pageCursorAtStart)
+    recordId: inboxPageWorkUnitId(suppliedCursor)
   });
   let active = createHeartbeatWorkflowEnvelope({
     ...current,
     phase: 'notification-page',
     workUnit: pageUnit,
-    cursor: { notificationPageCursor: pageCursorAtStart }
+    cursor: { notificationPageCursor: suppliedCursor }
   });
 
   const pageOutcome = await step.do(
@@ -336,6 +343,18 @@ export async function runNotificationInboxPageWorkflow({
           typeof runtime.ports?.notifications?.readInboxPageWorkUnit !== 'function') {
         throw new TypeError('notification Workflow runtime is missing its inbox reader or budget snapshot');
       }
+      let pageCursorAtStart = suppliedCursor;
+      if (!cursorWasSupplied) {
+        if (typeof runtime.ports.notifications.getInboxPageCursorWorkUnit !== 'function') {
+          throw new TypeError('notification Workflow runtime cannot restore the durable inbox page cursor');
+        }
+        pageCursorAtStart = await runtime.ports.notifications.getInboxPageCursorWorkUnit();
+      }
+      if (pageCursorAtStart !== null &&
+          (typeof pageCursorAtStart !== 'string' || pageCursorAtStart.length > 512 ||
+           /[\\u0000-\\u001f]/u.test(pageCursorAtStart))) {
+        throw new TypeError('durable notification inbox page cursor is invalid');
+      }
       const read = await runtime.ports.notifications.readInboxPageWorkUnit({
         cursor: pageCursorAtStart,
         limit: readLimit
@@ -347,6 +366,7 @@ export async function runNotificationInboxPageWorkflow({
         return {
           status: read.status,
           reason: read.reason ?? null,
+          pageCursorAtStart,
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         };
       }
@@ -358,6 +378,7 @@ export async function runNotificationInboxPageWorkflow({
       return {
         status: 'available',
         publicItems,
+        pageCursorAtStart,
         nextCursor: read.page.nextCursor ?? null,
         hasMore: read.page.hasMore === true,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
@@ -366,9 +387,11 @@ export async function runNotificationInboxPageWorkflow({
   );
 
   if (!pageOutcome || typeof pageOutcome !== 'object' ||
-      typeof pageOutcome.status !== 'string' || !pageOutcome.subrequestBudgetSnapshot) {
+      typeof pageOutcome.status !== 'string' || !pageOutcome.subrequestBudgetSnapshot ||
+      !Object.hasOwn(pageOutcome, 'pageCursorAtStart')) {
     throw new TypeError('durable notification inbox page step returned an invalid checkpoint');
   }
+  const pageCursorAtStart = pageOutcome.pageCursorAtStart;
   const holdPageCursor = (status, reason) => {
     const heldEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
       phase: 'notification-page',
@@ -491,10 +514,22 @@ export async function runNotificationInboxPageWorkflow({
     throw new TypeError('durable notification inbox cursor commit returned an invalid checkpoint');
   }
   if (commitOutcome.committed.status !== 'committed') {
+    const cursorPersisted = commitOutcome.committed.pageCursorPersisted === true;
+    const heldEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'notification-page',
+      workUnit: null,
+      completedWorkUnit: true,
+      cursor: {
+        notificationPageCursor: cursorPersisted
+          ? (commitOutcome.committed.pageCursorHasMore ? pageOutcome.nextCursor : null)
+          : pageCursorAtStart
+      },
+      subrequestBudgetSnapshot: commitOutcome.subrequestBudgetSnapshot
+    });
     return Object.freeze({
       status: commitOutcome.committed.status,
       reason: commitOutcome.committed.reason ?? null,
-      envelope: active,
+      envelope: heldEnvelope,
       processedItems,
       cursorCommit: commitOutcome.committed
     });
