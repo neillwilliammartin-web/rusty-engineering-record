@@ -1958,3 +1958,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Remaining: per-notification persistence as its own resumable unit, Workflow orchestration of inbox/post/comment/cursor operations, and explicit request-budget snapshot carry/restore across each fresh notification runtime. The existing synchroniser `sync()` is still the compatibility path; no production Workflow integration.
 - Production v331, Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and :15/:45 schedule untouched. No production resource/binding, migration, live API call, public write, challenge replay, manual heartbeat or deployment. £0 / Cloudflare Free; PR #963 draft.
 - Next: extract a single notification-record persistence unit from inbox processing, then orchestrate the extracted units with the existing heartbeat-scoped budget envelope and prove replay across separate local processes before any production release assessment.
+
+
+### Inbox notification persistence unit — exact candidate proof
+
+- Exact code/test SHA: `4067dab27bd3daa3fb0afdec1537d7ab059ba917`.
+- Added `persistNotificationInboxItemWorkUnit`: one public inbox event per call, deterministic event ID, existing-record replay detection, strict durable-save confirmation, and explicit classification as reply, known no-reply, or unclassified. Private-message events are excluded without storing their content. The unit does not retire notifications, draft replies, create public actions, or advance a cursor.
+- Five tests cover persistence, replay idempotency, unknown event holding, private-message exclusion, and failed-save behavior.
+- All five exact-SHA gates passed: Source CI `50911342463` (1,894 tests, zero failures; acceptance proof and production/isolated dry-runs passed), CPU profile `50911342560`, offline verification `50911342657`, first-pass writing `50911342568`, and fast PR feedback `50911342791`.
+- Offline CPU evidence: 29 Node profiles. Writing score median 0.0773 to 0.0279 ms/call; London-time conversion 17.577 to 7.203 ms per 1,825 conversions; exact outputs in both comparisons. This does not measure Cloudflare production CPU.
+- Remaining: durable orchestration of page read → per-item persistence → comment work → guarded cursor commit, with the exact same request-budget snapshot restored across each fresh runtime. Existing `sync()` remains the production compatibility path.
+- Production v331, Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity, and natural :15/:45 schedule remain untouched. PR #963 remains draft and undeployed; no live API requests, public writes, migrations, or production Workflow resources.
