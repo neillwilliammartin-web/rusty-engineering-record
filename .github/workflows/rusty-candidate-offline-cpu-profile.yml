@@ -20,7 +20,10 @@ on:
       - 'src/platform/moltbook-research-sources.js'
       - 'tests/platform/moltbook-research-sources.test.js'
       - 'tests/worker/scheduled-handler.test.js'
+      - 'tests/worker/posthog-telemetry.test.js'
       - 'tests/worker/runtime-factory.test.js'
+      - 'src/worker/scheduled-handler.js'
+      - 'src/worker/posthog-telemetry.js'
       - 'src/application/heartbeat-engine.js'
       - 'src/application/heartbeat-scheduler.js'
       - 'src/domain/time.js'
@@ -70,6 +73,7 @@ jobs:
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
           node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js
+          node --cpu-prof --cpu-prof-dir=profile/telemetry --test --test-concurrency=1 tests/worker/posthog-telemetry.test.js
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js
       - name: Profile the full offline heartbeat engine and runtime wiring
         if: github.event_name == 'pull_request'
