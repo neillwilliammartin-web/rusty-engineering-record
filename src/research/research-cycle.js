@@ -614,6 +614,33 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
     }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  if (workUnit?.kind === 'discussion-discovery') {
+    const heartbeatId = workUnit.recordId.startsWith('discussion-discovery:')
+      ? workUnit.recordId.slice('discussion-discovery:'.length) : '';
+    const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
+    if (!heartbeatId || heartbeatId.length > 128 || finalizationId.length > 160) {
+      throw new TypeError('discussion discovery finalization identity is invalid');
+    }
+    const finalization = typeof repository.getResearchRecord === 'function'
+      ? await repository.getResearchRecord(finalizationId)
+      : (await repository.listResearchRecords({ kind: 'discussion-discovery-finalized', limit: 2000 }))
+        .find(item => item.id === finalizationId);
+    if (finalization?.heartbeatId === heartbeatId && finalization.workProfile === workProfile) {
+      if (typeof repository.deleteDiscussionDiscoveryCheckpoints === 'function') {
+        try { await repository.deleteDiscussionDiscoveryCheckpoints(heartbeatId); }
+        catch (error) { summary.warnings.push('discussion-checkpoint-cleanup:' + (error?.code ?? error?.name ?? 'Error')); }
+      }
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: true,
+        discussionCandidatesSaved: Number(finalization.discussionCandidatesSaved ?? 0),
+        discussionSourceDiagnostics: finalization.sourceDiagnostics ?? [],
+        workUnit: { completed: true },
+        ...(finalization.subrequestBudgetSnapshot
+          ? { subrequestBudgetSnapshot: finalization.subrequestBudgetSnapshot } : {})
+      };
+    }
+  }
   if (workUnit?.kind === 'discussion-source') {
     const separator = workUnit.recordId.indexOf(':');
     const prefix = separator > 0 ? workUnit.recordId.slice(0, separator) : '';
@@ -1702,7 +1729,29 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       if (workUnit === null || discussionDiscoveryWorkUnit) {
         await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
-        if (discussionDiscoveryWorkUnit) summary.discussionDiscoveryCompleted = true;
+        if (discussionDiscoveryWorkUnit) {
+          const heartbeatId = workUnit.recordId.slice('discussion-discovery:'.length);
+          const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
+          const finalization = await repository.saveResearchRecord({
+            id: finalizationId,
+            kind: 'discussion-discovery-finalized',
+            lane: 'owner_other',
+            subjectId: heartbeatId,
+            createdAt: observedAt,
+            heartbeatId,
+            workProfile,
+            discussionCandidatesSaved: summary.discussionCandidatesSaved,
+            sourceDiagnostics: summary.discussionSourceDiagnostics?.sources ?? [],
+            subrequestBudgetSnapshot: typeof getSubrequestBudgetSnapshot === 'function'
+              ? getSubrequestBudgetSnapshot() : null
+          });
+          summary.discussionDiscoveryCompleted = true;
+          if (typeof repository.deleteDiscussionDiscoveryCheckpoints === 'function') {
+            try { await repository.deleteDiscussionDiscoveryCheckpoints(heartbeatId); }
+            catch (error) { summary.warnings.push('discussion-checkpoint-cleanup:' + (error?.code ?? error?.name ?? 'Error')); }
+          }
+          summary.discussionFinalizationId = finalization.id;
+        }
       }
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
