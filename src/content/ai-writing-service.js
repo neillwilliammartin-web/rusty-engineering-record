@@ -1399,7 +1399,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ? { writingFeedbackRules: repairLessonsForRetry } : {})
           },
           maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
-          maxInputChars: communityRepair ? 1_800 : inputLimit,
+          // A notification retry after an output-limited response gets one
+          // smaller bounded request; keep the repair within 1,280 input chars.
+          maxInputChars: communityRepair ? 1_800 :
+            purpose === 'notification-reply' && outputLimitedDiscussion ? Math.min(inputLimit, 1_280) : inputLimit,
           compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
           repairAttempt: repairAttempt + 1 });
       } catch (error) {
