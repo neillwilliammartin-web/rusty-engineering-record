@@ -1530,6 +1530,13 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? 50
       });
     },
+    persistInboxItemWorkUnit(input = {}) {
+      return persistNotificationInboxItemWorkUnit({
+        ...input,
+        repository,
+        checkedAt: input.checkedAt ?? clock.now()
+      });
+    },
     commitInboxPageWorkUnit(input = {}) {
       return commitNotificationInboxPageWorkUnit({
         ...input,
