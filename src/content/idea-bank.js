@@ -1,7 +1,28 @@
 const REQUIRED_FIELDS = ['id', 'kind', 'premise', 'angle', 'jokeMechanism', 'openingPattern', 'structure', 'category', 'topics', 'vocabularyTags', 'postThemes', 'seed'];
 
+const NORMALISED_CREATIVE_TEXT_CACHE = new Map();
+const MAX_NORMALISED_CREATIVE_TEXT_CACHE_ENTRIES = 1024;
+const MAX_CACHEABLE_CREATIVE_TEXT_LENGTH = 512;
+
 export function normaliseCreativeText(value = '') {
-  return String(value)
+  const source = String(value);
+  // Keep the shared cache bounded in both entry count and input size. Long or
+  // unusual text follows the exact uncached path and is never retained.
+  if (source.length > MAX_CACHEABLE_CREATIVE_TEXT_LENGTH) {
+    return normaliseCreativeTextUncached(source);
+  }
+  const cached = NORMALISED_CREATIVE_TEXT_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  const normalised = normaliseCreativeTextUncached(source);
+  if (NORMALISED_CREATIVE_TEXT_CACHE.size >= MAX_NORMALISED_CREATIVE_TEXT_CACHE_ENTRIES) {
+    NORMALISED_CREATIVE_TEXT_CACHE.delete(NORMALISED_CREATIVE_TEXT_CACHE.keys().next().value);
+  }
+  NORMALISED_CREATIVE_TEXT_CACHE.set(source, normalised);
+  return normalised;
+}
+
+function normaliseCreativeTextUncached(source) {
+  return source
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/\b(town hall|local officials|council meeting|council)\b/g, 'council')
