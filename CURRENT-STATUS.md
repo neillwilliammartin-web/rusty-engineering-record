@@ -1,3 +1,26 @@
+# Current production status — 2026-12-21T16:17Z
+
+## Live status
+- Production Worker v331 remains live. Cron remains `:15` / `:45` UTC. No production changes were made during the 14:45–15:45 investigation.
+- 14:45: CPU 1,194.984 ms; two public comments submitted; one green Verified badge and one visible-but-unverified in the 15:01 rendered capture; scheduled post safely held at 6/10; challenge passed after two attempts; notification cursor remained unchanged.
+- 15:15: CPU 458.167 ms; internal shared comment/reply cap 55/55; no public writes; two notifications pending and cursor safely unchanged.
+- 15:45: CPU 217 ms; Worker invocation ended `ok`, but the logical step failed with `RST-RUN-001` / `unclassified-runtime-error`; no public writes. No error-level log or safe source frame was available, so the root cause is not yet known.
+- Earlier 13:45 and 14:15 CPU readings were 1,113.498 ms and 1,128.511 ms. The 10 ms Cloudflare Free reference was exceeded on all five readings.
+
+## Engineering candidate
+- PR #963 remains draft: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963
+- Candidate branch `candidate/rusty-cpu-20261221`; code-bearing head at last review: `4d3fcf261f29e3a5d962f1c63790ace31562992a`. The new docs-only handover/status commits create a new exact head; rerun all required checks on that final SHA.
+- Offline matched profiles show 9.6% lower Challenge Check active CPU, 65.8% lower writing scorer time, and 56.8% lower London-time conversion time with identical outputs. These are local Node/V8 profiles, not production CPU proof.
+- Candidate now covers bounded challenge normalisation, writing scorer reuse, London-time fast path with Intl fallback and exhaustive 1996–2035 regression checks, lazy no-draft RSS/creative context reads, exact verification receipt correlation, logical-heartbeat close-out telemetry, and safe source-frame diagnostics for future step failures.
+- Offline CPU profiling includes representative heartbeat, Profile A/B research, notification sync, runtime-post, reporting and scheduled-work test paths. Aggregate CPU is a working hypothesis; production root cause remains open.
+
+## Release boundary
+- The current completion checkpoint explicitly states that no further production deployment is authorised. Keep PR #963 draft/unmerged and Worker v331 live.
+- £0 only; Cloudflare Free only; Gemma 4 26B remains the default. No migration, paid service, production D1 diagnostic query, manual heartbeat/watchdog/restart, replay, live profiler, or synthetic public activity.
+- Do not claim the CPU issue or 15:45 runtime failure is fixed. Complete exact-SHA checks and offline diagnosis; obtain fresh explicit owner authorisation before any production deployment.
+
+---
+
 # Current live checkpoint — 2026-12-21T13:39:40Z
 
 - **Production Worker:** `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Exact deployed bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron remains `15,45 * * * *`.
