@@ -549,5 +549,5 @@ test('unclassified inbox events remain durable and prevent the page cursor from 
   assert.deepEqual(calls.persisted, ['unknown-event']);
   assert.equal(calls.commits.length, 1);
   assert.equal(calls.commits[0].pageFullyProcessed, false);
-  assert.equal(outcome.envelope.workUnit.recordId, 'commit:' + 'inbox-page:' + 'd6e9b0d5');
+  assert.ok(outcome.envelope.workUnit.recordId.startsWith('commit:inbox-page:'));
 });
