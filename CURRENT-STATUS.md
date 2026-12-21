@@ -1,14 +1,14 @@
-## Current Rusty checkpoint — 21 December 2026, 00:50 UTC
+## Current Rusty checkpoint — 21 December 2026, 00:49 UTC
 
 **Read first:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). It is the single current operator handover and supersedes earlier dated snapshots for current-state decisions.
 
 - Production: `rusty-moltbook-live` **v327**, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic.
 - Exact source: PR #943, commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed. Deployed bundle SHA-256 `3b56ea57fd4e6c43d14e5c6f82e6a687aefeaa7b622db1a9260e4c60c7c16d0f`.
 - Cron `15,45 * * * *`; production bindings, identity, public-action setting, 100% traffic and unchanged schedule verified. No D1 migration or production D1 mutation.
-- Repository housekeeping: complete paginated branch search found 1,005 branch names across 12 result pages; no branches were deleted. `main` carries current operator docs; `rusty-production-release-20261211` is the deployed v327 source branch. GitHub reports them diverged (777 ahead / 4,047 behind); do not sync them casually. See `BRANCH-AND-PR-STATUS.md`.
+- Repository housekeeping: complete paginated branch search found exactly 1,005 branch names; the next page was empty and no branches were deleted. `main` carries current operator docs; `rusty-production-release-20261211` is the deployed v327 source branch. GitHub confirms the branches are diverged; do not sync them casually. See `BRANCH-AND-PR-STATUS.md`.
 - Open pull requests: **0**. Open engineering issues: **5** — #903, #677, #679, #481 and #901. No completed code is waiting for deployment.
-- CPU remains under observation. Pre-v327 natural invocations were 402.217, 854.438, 991.030, 497.073 and 1,138.658 ms (00:15 v326, pre-v327) against the Free 10 ms Cron allowance. The next independent CPU watchdog is scheduled for 01:00 UTC. No post-v327 CPU improvement is claimed yet.
-- The 00:45 post-v327 natural heartbeat slot has passed; its completion and CPU result await the 01:00 independent watchdog. No result is claimed yet. Never replay or manually trigger it.
+- CPU remains under observation. Pre-v327 natural invocations were 402.217, 854.438, 991.030, 497.073 and 1,138.658 ms (00:15 v326, pre-v327) against the Free 10 ms Cron allowance. The 00:00 independent CPU watchdog checked four pre-v327 natural invocations (402.217, 854.438, 991.030 and 497.073 ms) against the 10 ms Free Cron allowance. It raised four consecutive-overrun alert RST-WDG-006; all four invocations themselves succeeded. The next independent CPU watchdog is scheduled for 01:00 UTC. No post-v327 CPU improvement is claimed yet.
+- The 00:45 post-v327 natural heartbeat slot has passed, but no completed 00:45 Worker invocation or CPU result has been independently confirmed in the available evidence. The 01:00 independent watchdog is the next checkpoint; do not replay or manually trigger. Never replay or manually trigger it.
 - £0 / Cloudflare Free only; Gemma 4 26B; no live-resource tests, heartbeat/challenge replay, public test writes, cursor resets or blind retries. The isolated Cloudflare runtime remains disabled; no test Worker is deployed.
 
 ---
