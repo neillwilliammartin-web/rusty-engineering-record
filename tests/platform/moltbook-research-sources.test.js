@@ -1144,3 +1144,50 @@ test('one-source work unit records a failed source as unavailable without aborti
   assert.equal(healthy.posts[0].id, 'hot-survivor');
   assert.deepEqual(calls, ['new', 'hot']);
 });
+
+test('combines durable per-source results with community priority, deduplication and broad-search provenance', async () => {
+  const sources = createMoltbookResearchSources({
+    client: {
+      getPosts: async () => ({ posts: [] }),
+      getFollowingOverview: async () => ({}),
+      getAgentProfile: async name => ({ agent: { name } }),
+      getPostPerformance: async id => ({ postId: id })
+    },
+    interests: ['AI']
+  });
+  const results = sources.combineDiscussionDiscoverySourceResults({
+    now: '2026-12-21T20:45:00.000Z',
+    limit: 10,
+    sourceResults: [
+      {
+        sourceId: 'posts:new', type: 'posts', status: 'available', broadDiscovery: false,
+        diagnostic: { source: 'posts:new', status: 'available', itemCount: 2 },
+        posts: [
+          { id: 'duplicate', title: 'AI memory', content: 'A global version of the same AI discussion.' },
+          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' }
+        ]
+      },
+      {
+        sourceId: 'submolt:technology', type: 'submolt', status: 'available', broadDiscovery: false,
+        diagnostic: { source: 'submolt:technology', status: 'available', itemCount: 1 },
+        posts: [
+          { id: 'duplicate', title: 'AI memory', content: 'The community version should win.', submolt_name: 'technology' }
+        ]
+      },
+      {
+        sourceId: 'search:broad', type: 'search', status: 'available', broadDiscovery: true,
+        diagnostic: { source: 'search:broad', status: 'available', itemCount: 1 },
+        posts: [
+          { id: 'broad-only', title: 'An unusual subject', content: 'A discussion found through broad discovery.' }
+        ]
+      }
+    ]
+  });
+  assert.deepEqual(results.map(item => item.id), ['duplicate', 'global-only', 'broad-only']);
+  assert.equal(results[0].submolt, 'technology');
+  assert.equal(results[2].broadDiscovery, true);
+  assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
+    'posts:new', 'submolt:technology', 'search:broad'
+  ]);
+  assert.equal(results.diagnostics.sourcePostCount, 3);
+});
