@@ -111,7 +111,7 @@ export function planDiscussionDiscoverySources({
   if (profileB) {
     if (hasSearch) {
       descriptors.push(
-        { sourceId: 'search:broad', type: 'search', query: broadSearchOne },
+        { sourceId: 'search:broad', type: 'search', query: broadSearchOne, broadDiscovery: true },
         { sourceId: 'search:agent-improvement', type: 'search', query: agentImprovementSearch }
       );
     }
@@ -125,7 +125,7 @@ export function planDiscussionDiscoverySources({
     const submolt = DISCUSSION_COMMUNITY_ROTATION[communityStart];
     descriptors.push({ sourceId: 'submolt:' + submolt, type: 'submolt', submolt });
   } else if (hasSearch) {
-    descriptors.push({ sourceId: 'search:rotating', type: 'search', query: searchTerm });
+    descriptors.push({ sourceId: 'search:rotating', type: 'search', query: searchTerm, broadDiscovery: searchTerm === broadSearchOne });
   }
   return Object.freeze(descriptors.map(item => Object.freeze(item)));
 }
@@ -398,43 +398,72 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         fallbackClient,
         primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
       });
-      let response;
-      let requestKind = source.type;
-      if (source.type === 'posts') {
-        if (!['new', 'hot', 'rising'].includes(source.sort) ||
-            source.sourceId !== 'posts:' + source.sort) {
-          throw new TypeError('global discussion source identity is invalid');
-        }
-        response = await readPosts({ sort: source.sort, limit });
-      } else if (source.type === 'search') {
-        if (!['search:broad', 'search:agent-improvement', 'search:rotating'].includes(source.sourceId) ||
-            typeof source.query !== 'string' || !source.query.trim()) {
-          throw new TypeError('discussion search source identity is invalid');
-        }
-        if (!allowSearches || typeof client.search !== 'function') {
-          return Object.freeze({
-            sourceId: source.sourceId, status: 'deferred', posts: [],
-            broadDiscovery: source.broadDiscovery === true,
-            diagnostic: { source: source.sourceId, status: 'deferred', reason: !allowSearches
-              ? 'supplementary-search-budget-reserved' : 'search-capability-unavailable' }
+      const diagnosticForError = error => ({
+        source: source.sourceId,
+        status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
+        itemCount: 0,
+        errorCode: error?.code ?? error?.name ?? 'read-failed',
+        ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
+        ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
+        ...(typeof error?.endpoint === 'string' ? { endpoint: error.endpoint } : {}),
+        ...(typeof error?.platformError === 'string' ? { platformError: error.platformError } : {}),
+        ...(typeof error?.platformHint === 'string' ? { platformHint: error.platformHint } : {}),
+        ...(typeof error?.responseBodyKind === 'string' ? { responseBodyKind: error.responseBodyKind } : {}),
+        ...(error?.publicFallbackAttempted === true ? {
+          fallbackAttempted: true,
+          primaryErrorCode: error.primaryErrorCode ?? null,
+          primaryErrorStatus: error.primaryErrorStatus ?? null,
+          primaryFailureCategory: error.primaryFailureCategory ?? null,
+          fallbackErrorCode: error.fallbackErrorCode ?? error?.code ?? null
+        } : {})
+      });
+      try {
+        if (source.type === 'posts') {
+          if (!['new', 'hot', 'rising'].includes(source.sort) ||
+              source.sourceId !== 'posts:' + source.sort) {
+            throw new TypeError('global discussion source identity is invalid');
+          }
+          response = await readPosts({ sort: source.sort, limit });
+        } else if (source.type === 'search') {
+          if (!['search:broad', 'search:agent-improvement', 'search:rotating'].includes(source.sourceId) ||
+              typeof source.query !== 'string' || !source.query.trim()) {
+            throw new TypeError('discussion search source identity is invalid');
+          }
+          if (!allowSearches || typeof client.search !== 'function') {
+            return Object.freeze({
+              sourceId: source.sourceId, status: 'deferred', posts: [],
+              broadDiscovery: source.broadDiscovery === true,
+              diagnostic: { source: source.sourceId, status: 'deferred', reason: !allowSearches
+                ? 'supplementary-search-budget-reserved' : 'search-capability-unavailable' }
+            });
+          }
+          response = await client.search(source.query, {
+            type: 'posts', limit: Math.min(10, limit)
           });
+        } else if (source.type === 'submolt') {
+          if (typeof source.submolt !== 'string' ||
+              !DISCUSSION_COMMUNITY_ROTATION.includes(source.submolt) ||
+              source.sourceId !== 'submolt:' + source.submolt) {
+            throw new TypeError('discussion community source identity is invalid');
+          }
+          response = await readPosts({
+            sort: 'new',
+            limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)),
+            submolt: source.submolt
+          });
+        } else {
+          throw new TypeError('unsupported discussion discovery source type');
         }
-        response = await client.search(source.query, {
-          type: 'posts', limit: Math.min(10, limit)
+      } catch (error) {
+        if (error instanceof TypeError &&
+            /identity is invalid|unsupported discussion discovery source type/u.test(error.message)) throw error;
+        return Object.freeze({
+          sourceId: source.sourceId,
+          status: diagnosticForError(error).status,
+          posts: [],
+          broadDiscovery: source.broadDiscovery === true,
+          diagnostic: diagnosticForError(error)
         });
-      } else if (source.type === 'submolt') {
-        if (typeof source.submolt !== 'string' ||
-            !DISCUSSION_COMMUNITY_ROTATION.includes(source.submolt) ||
-            source.sourceId !== 'submolt:' + source.submolt) {
-          throw new TypeError('discussion community source identity is invalid');
-        }
-        response = await readPosts({
-          sort: 'new',
-          limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)),
-          submolt: source.submolt
-        });
-      } else {
-        throw new TypeError('unsupported discussion discovery source type');
       }
       const posts = postsFrom(response).map(post => source.type === 'submolt'
         ? { ...post, submolt_name: submoltNameFrom(post) ?? source.submolt }
