@@ -6,6 +6,11 @@ function fakeD1() {
   const records = new Map(); const learning = new Map(); const schedules = new Map(); const calls = [];
   return {
     calls,
+    async batch(statements) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    },
     prepare(sql) {
       return { bind(...values) {
         calls.push({ sql, values });
@@ -490,4 +495,29 @@ test('discussion discovery cleanup deletes only source and plan checkpoints for 
   assert.equal(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
   assert.equal(await repo.getResearchRecord('discussion-source-plan:' + heartbeatId), null);
   assert.ok(await repo.getResearchRecord('discussion-source:another-heartbeat:posts:hot'));
+});
+
+test('discussion discovery finalization atomically stores its marker and next scan schedule', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T23:05:00.000Z' });
+  const heartbeatId = 'rusty-online-20261221214500000';
+  const saved = await repo.completeDiscussionDiscovery({
+    heartbeatId,
+    workProfile: 'b',
+    createdAt: '2026-12-21T21:45:00.000Z',
+    nextScanAt: '2026-12-21T22:00:00.000Z',
+    discussionCandidatesSaved: 4,
+    sourceDiagnostics: [{ source: 'posts:new', status: 'available', itemCount: 3 }],
+    subrequestBudgetSnapshot: {
+      version: 1, scopeId: heartbeatId, workProfile: 'b', lanes: {}
+    }
+  });
+  assert.equal(saved.kind, 'discussion-discovery-finalized');
+  assert.equal(saved.heartbeatId, heartbeatId);
+  assert.equal(await repo.getSchedule('discussions'), '2026-12-21T22:00:00.000Z');
+  assert.equal((await repo.getResearchRecord(saved.id)).discussionCandidatesSaved, 4);
+  assert.equal(db.calls.filter(call =>
+    call.sql.includes('INSERT INTO rusty_research_records') ||
+    call.sql.includes('INSERT INTO rusty_research_schedules')
+  ).length >= 2, true);
 });
