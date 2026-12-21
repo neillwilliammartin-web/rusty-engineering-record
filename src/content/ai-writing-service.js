@@ -1867,12 +1867,18 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // large caller-supplied brief from consuming the entire prompt.
       compactBrief = fitCompactWritingBrief({
         ...compactBrief,
+        instruction: briefText(compactBrief.instruction, 120),
+        voice: Array.isArray(compactBrief.voice) ? compactBrief.voice.slice(0, 1) : [],
+        rules: Array.isArray(compactBrief.rules) ? compactBrief.rules.slice(0, 1) : [],
+        writingFeedbackRules: Array.isArray(compactBrief.writingFeedbackRules)
+          ? compactBrief.writingFeedbackRules.slice(0, 3) : [],
+        recentHistory: selectRecentWritingHistory(compactBrief.recentHistory, 2),
         inspiration: Array.isArray(compactBrief.inspiration) && compactBrief.inspiration.length
           ? compactBrief.inspiration : inspirationItems
-      }, 650, {
-        instructionLimit: 180,
-        repairInstructionLimit: 120,
-        feedbackLimit: 80,
+      }, 600, {
+        instructionLimit: 120,
+        repairInstructionLimit: 100,
+        feedbackLimit: 60,
         feedbackItems: 3,
         preserveFeedback: true,
         preserveHistory: true,
