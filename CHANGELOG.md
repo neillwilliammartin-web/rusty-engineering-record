@@ -1,3 +1,17 @@
+## RUSTY-20261221-019 — durable per-source discussion discovery Workflow units
+
+- Recorded: 2026-12-21T23:21:36Z. Exact tested code-bearing SHA: `daf2982894721802f1d18704ae0c6750a9854271`. PR #963 remains open, draft and unmerged.
+- Connected deterministic discovery source descriptors to the Workflow coordinator. Each global feed, search or community feed is now selected as its own heartbeat-scoped `discussion-source` work unit. Aggregation and ranking happen only after the planned source checkpoints are complete.
+- Reused the existing `rusty_research_records` D1 table; no schema migration. Source results and the Profile B supplementary-search preflight decision are persisted under stable heartbeat/source keys. The Workflow envelope carries the small work-unit identity and request-budget snapshot, not the post collections.
+- Source reads use the protected `research-discovery` request pool. The runtime passes the live eight-lane budget snapshot into each research unit and preserves a saved checkpoint snapshot on replay. A source request is reserved before transport; an uncertain reserved result is not blindly fetched again and conservatively accounts for both the discovery and optional fallback lanes. Exhausted lanes defer before any transport call.
+- Finalisation uses a D1 atomic batch to write the completion marker and next discovery schedule together. Temporary source/plan checkpoints are then cleaned up; a durable marker makes cleanup retry-safe. Profile A/B source order and request caps remain unchanged.
+- Extended tests for one-source Workflow advancement, completed-source replay, uncertain request reservation, protected-lane routing, persisted budget restoration, atomic finalisation, cleanup scoping and the local two-process Workflow restart proof. The local proof deliberately exercises one source before and one after restart because its isolated Workflow config has a four-step ceiling; the full seven-source sequence is covered by the offline unit/coordinator tests.
+- Exact-head gates all passed on `daf2982894721802f1d18704ae0c6750a9854271`: Source CI [50924176153], fast PR feedback [50924176155], offline verification [50924176330], first-pass writing [50924176288] and candidate offline CPU profile [50924176171].
+- **Production boundary:** candidate code only. No production Workflow binding/resource, Cron change, Worker deployment, production D1/KV operation, migration, secret change, live Moltbook/AI request or public action. Worker v331 and the natural :15/:45 schedule remain untouched. The offline CPU profile is not Cloudflare CPU evidence; the live CPU issue remains unresolved.
+- Next: measure the source-read and aggregate/finalisation units separately in the offline profile, then continue narrowing any remaining research work that can exceed the per-step CPU target. Do not claim Cloudflare CPU compliance or activate production orchestration from these offline results.
+
+---
+
 ## RUSTY-20261221-018 — deterministic per-source discussion discovery groundwork
 
 - Recorded: 2026-12-21T22:47:43Z. Exact tested source SHA: `11ebe070ecdaf4966b029dd7bf934de017a08a2c`. PR #963 remains open/draft.
