@@ -2405,6 +2405,10 @@ test('discussion source Workflow units spend the protected discovery lane, not o
   assert.equal(calls.length, 1);
   assert.equal(budget.lanes['research-discovery'].used, 1);
   assert.equal(budget.lanes['research-optional'].used, 0);
+  const checkpoint = await runtime.researchRepository.getResearchRecord(
+    'discussion-source:' + heartbeatId + ':posts:new'
+  );
+  assert.deepEqual(checkpoint.subrequestBudgetSnapshot, budget);
 });
 
 test('runtime wrapper preserves a persisted request snapshot returned by a replayed work unit', async () => {
@@ -2417,19 +2421,24 @@ test('runtime wrapper preserves a persisted request snapshot returned by a repla
   persisted.lanes['research-discovery'].used = 2;
   persisted.lanes['research-discovery'].remaining =
     persisted.lanes['research-discovery'].limit - 2;
+  let suppliedSnapshotCallback = null;
   const runtime = createTestRuntime(env(), {
     workProfile: 'a',
     budgetScopeId: heartbeatId,
-    researchCycle: async () => ({
-      workUnit: { completed: true },
-      subrequestBudgetSnapshot: persisted
-    })
+    researchCycle: async input => {
+      suppliedSnapshotCallback = input.getSubrequestBudgetSnapshot;
+      return {
+        workUnit: { completed: true },
+        subrequestBudgetSnapshot: persisted
+      };
+    }
   });
   const result = await runtime.ports.research.runCycle({
     now: '2026-12-21T20:15:00.000Z',
     workProfile: 'a',
     workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' }
   });
+  assert.equal(typeof suppliedSnapshotCallback, 'function');
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 2);
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 2);
 });
