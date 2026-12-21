@@ -3543,7 +3543,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
   assert.ok(prompt.includes('quote the exact source cue'));
 });
 
-test('persisted 400 operation feedback reaches the solver as a safe classification only', async () => {
+test('persisted 400 operation feedback reaches the solver as bounded untrusted diagnostics', async () => {
   const seen = [];
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-learning-redaction',
@@ -3569,8 +3569,10 @@ test('persisted 400 operation feedback reaches the solver as a safe classificati
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
   assert.equal(seen.length, 2);
   assert.equal(seen[0].platformRejectedOperationCue, true);
-  assert.equal(Object.hasOwn(seen[0], 'platformFeedback'), false);
-  assert.doesNotMatch(JSON.stringify(seen), /private provider wording|Re-read the operation/);
+  assert.equal(seen[0].platformFeedback.statusCode, 400);
+  assert.equal(seen[0].platformFeedback.error, 'private provider wording mentioning operation');
+  assert.equal(seen[0].platformFeedback.hint, 'Re-read the operation before solving.');
+  assert.doesNotMatch(JSON.stringify(seen), /challengeText|verificationCode|answerSubmitted/);
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
