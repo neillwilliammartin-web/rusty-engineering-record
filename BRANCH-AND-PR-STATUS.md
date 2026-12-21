@@ -12,7 +12,7 @@
 
 - Default branch `main`: current operator documentation and coordination records. The documentation tidy commits are on this branch only.
 - Production branch `rusty-production-release-20261211`: exact deployed v327 source commit `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c` (PR #943).
-- GitHub compare check at 00:46 UTC: main `9baa08e850b2c9ea3ef741f9fecfb4e783f7627b` vs production branch `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; **diverged**, 798 commits ahead and 4,047 behind.
+- GitHub compare check at 00:49 UTC: main `98a3ace715d97d6ec660bafbcd036778c344de52` vs production branch `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; **diverged**, 822 commits ahead and 4,047 behind.
 - No merge, rebase, cherry-pick, reset or production-branch update was performed during this documentation tidy. Do not combine the histories without a separate source-provenance review and an explicit release plan.
 
 ## Current branch and pull-request state — 21 December 2026, 00:40 UTC
