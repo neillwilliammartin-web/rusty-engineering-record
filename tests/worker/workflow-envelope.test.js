@@ -181,7 +181,7 @@ test('tracks completed work units and refuses to skip an unfinished unit', () =>
   assert.throws(() => advanceHeartbeatWorkflowEnvelope(first, {
     phase: 'discussion-candidate',
     subrequestBudgetSnapshot: budgetSnapshot({ scopeId: first.scopeId })
-  }), /unfinished Workflow work unit/u);
+  }), /unfinished work/u);
 
   const next = advanceHeartbeatWorkflowEnvelope(first, {
     phase: 'discussion-candidate',
