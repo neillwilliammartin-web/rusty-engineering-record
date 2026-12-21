@@ -258,6 +258,12 @@ test('discussion-candidate work units resume one saved candidate without repeati
     workProfile: 'b',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
     sources: {
+      getDiscussionDiscoveryBudgetSnapshot() {
+        return { name: 'research-discovery', limit: 7, used: 7, remaining: 0 };
+      },
+      getDiscussionThreadBudgetSnapshot() {
+        return { name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 };
+      },
       async listDiscussions() {
         discoveryReads += 1;
         throw new Error('candidate continuation must not repeat broad discovery');
