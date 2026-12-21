@@ -2,6 +2,8 @@ const ENVELOPE_VERSION = 1;
 const MAX_WORKFLOW_STEPS = 45;
 const MAX_SUBREQUESTS = 50;
 const MAX_CURSOR_BYTES = 8_192;
+const MAX_PUBLIC_WRITES = 3;
+const MAX_COMPLETED_UNITS = 45;
 
 const LANE_LIMITS = Object.freeze({
   'core-reads': 5,
@@ -13,6 +15,12 @@ const LANE_LIMITS = Object.freeze({
   'authoritative-readback': 7,
   'readback-recovery': 8
 });
+
+const WORK_UNIT_KINDS = new Set([
+  'conversation', 'discussion-discovery', 'discussion-candidate',
+  'notification', 'notification-comment', 'notification-reply',
+  'scheduled-post', 'public-action', 'public-readback'
+]);
 
 const NO_RETRY_OPTIONS = Object.freeze({
   retries: Object.freeze({ limit: 0, delay: 0, backoff: 'constant' })
@@ -130,8 +138,42 @@ function validateWorkUnit(workUnit) {
   if (workUnit === null) return null;
   if (!plainObject(workUnit)) throw new TypeError('workUnit must be null or a plain object');
   const kind = requireText(workUnit.kind, 'workUnit.kind', 64);
+  if (!WORK_UNIT_KINDS.has(kind)) throw new TypeError('workUnit kind is not supported');
   const recordId = requireText(workUnit.recordId, 'workUnit.recordId', 160);
   return Object.freeze({ kind, recordId });
+}
+
+function workUnitKey(workUnit) {
+  return workUnit ? workUnit.kind + ':' + workUnit.recordId : null;
+}
+
+function validateCompletedWorkUnitKeys(value, activeWorkUnit) {
+  if (!Array.isArray(value) || value.length > MAX_COMPLETED_UNITS) {
+    throw new TypeError('completedWorkUnitKeys must be an array of at most 45 entries');
+  }
+  const keys = value.map((key, index) => requireText(key, 'completedWorkUnitKeys[' + index + ']', 256));
+  if (new Set(keys).size !== keys.length) {
+    throw new TypeError('completedWorkUnitKeys must be unique');
+  }
+  if (activeWorkUnit && keys.includes(workUnitKey(activeWorkUnit))) {
+    throw new TypeError('active Workflow work unit is already marked complete');
+  }
+  return Object.freeze(keys);
+}
+
+function validatePublicWriteState(publicWrites, lastPublicWriteAt) {
+  if (!Number.isInteger(publicWrites) || publicWrites < 0 || publicWrites > MAX_PUBLIC_WRITES) {
+    throw new TypeError('Workflow publicWrites must be between zero and three');
+  }
+  if (lastPublicWriteAt !== null && lastPublicWriteAt !== undefined) {
+    if (typeof lastPublicWriteAt !== 'string' || !Number.isFinite(Date.parse(lastPublicWriteAt)) ||
+        new Date(Date.parse(lastPublicWriteAt)).toISOString() !== lastPublicWriteAt) {
+      throw new TypeError('lastPublicWriteAt must be a canonical UTC timestamp');
+    }
+  } else if (publicWrites > 0) {
+    throw new TypeError('lastPublicWriteAt is required after a public write');
+  }
+  return lastPublicWriteAt ?? null;
 }
 
 function validateCursor(cursor) {
@@ -172,6 +214,17 @@ function validateEnvelopeShape(envelope) {
   const workUnit = validateWorkUnit(envelope.workUnit ?? null);
   const cursor = validateCursor(envelope.cursor ?? null);
   const stepCount = validateStepCount(envelope.stepCount);
+  const publicWrites = envelope.publicWrites ?? 0;
+  const lastPublicWriteAt = validatePublicWriteState(publicWrites, envelope.lastPublicWriteAt ?? null);
+  const completedWorkUnitKeys = validateCompletedWorkUnitKeys(
+    envelope.completedWorkUnitKeys ?? [], workUnit
+  );
+  if (envelope.sideEffectRetries !== undefined && envelope.sideEffectRetries !== 0) {
+    throw new TypeError('Workflow public side-effect retries must remain disabled');
+  }
+  if (phase === 'complete' && workUnit !== null) {
+    throw new TypeError('completed Workflow envelope cannot retain an active work unit');
+  }
   const subrequestBudgetSnapshot = validateBudgetSnapshot(envelope.subrequestBudgetSnapshot, { scopeId, workProfile });
   return {
     version: ENVELOPE_VERSION,
@@ -183,6 +236,10 @@ function validateEnvelopeShape(envelope) {
     workUnit,
     cursor,
     stepCount,
+    publicWrites,
+    lastPublicWriteAt,
+    completedWorkUnitKeys,
+    sideEffectRetries: 0,
     subrequestBudgetSnapshot
   };
 }
@@ -196,6 +253,10 @@ export function createHeartbeatWorkflowEnvelope({
   workUnit = null,
   cursor = null,
   stepCount = 0,
+  publicWrites = 0,
+  lastPublicWriteAt = null,
+  completedWorkUnitKeys = [],
+  sideEffectRetries = 0,
   subrequestBudgetSnapshot
 } = {}) {
   return deepFreeze(validateEnvelopeShape({
@@ -208,6 +269,10 @@ export function createHeartbeatWorkflowEnvelope({
     workUnit,
     cursor,
     stepCount,
+    publicWrites,
+    lastPublicWriteAt,
+    completedWorkUnitKeys,
+    sideEffectRetries,
     subrequestBudgetSnapshot
   }));
 }
@@ -230,7 +295,10 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
   phase = envelope?.phase,
   workUnit = envelope?.workUnit ?? null,
   cursor = envelope?.cursor ?? null,
-  subrequestBudgetSnapshot
+  publicWrites = envelope?.publicWrites ?? 0,
+  lastPublicWriteAt = envelope?.lastPublicWriteAt ?? null,
+  subrequestBudgetSnapshot,
+  completedWorkUnit = false
 } = {}) {
   const current = validateEnvelopeShape(envelope);
   if (current.phase === 'complete') throw new TypeError('a completed Workflow envelope cannot advance');
@@ -246,12 +314,47 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
       throw new TypeError('request-budget usage cannot decrease between Workflow steps: ' + name);
     }
   }
+  const currentKey = workUnitKey(current.workUnit);
+  const nextCompletedKeys = [...current.completedWorkUnitKeys];
+  if (completedWorkUnit) {
+    if (!currentKey) throw new TypeError('cannot complete a missing Workflow work unit');
+    if (nextCompletedKeys.includes(currentKey)) throw new TypeError('Workflow work unit was already completed');
+    nextCompletedKeys.push(currentKey);
+  }
+  const nextUnit = validateWorkUnit(workUnit);
+  if (currentKey && !completedWorkUnit && workUnitKey(nextUnit) !== currentKey) {
+    throw new TypeError('cannot replace an unfinished Workflow work unit');
+  }
+  if (completedWorkUnit && workUnitKey(nextUnit) === currentKey) {
+    throw new TypeError('completed Workflow work unit cannot remain active');
+  }
+  if (nextUnit && nextCompletedKeys.includes(workUnitKey(nextUnit))) {
+    throw new TypeError('Workflow cannot resume an already completed work unit');
+  }
+  if (publicWrites < current.publicWrites || publicWrites > current.publicWrites + 1) {
+    throw new TypeError('Workflow step may add at most one public write and cannot decrease the count');
+  }
+  if (publicWrites > MAX_PUBLIC_WRITES) {
+    throw new RangeError('Workflow public-write ceiling of three reached');
+  }
+  if (publicWrites > current.publicWrites && current.lastPublicWriteAt &&
+      (!lastPublicWriteAt || Date.parse(lastPublicWriteAt) < Date.parse(current.lastPublicWriteAt))) {
+    throw new TypeError('Workflow public-write timestamp must advance with the write count');
+  }
+  if (current.lastPublicWriteAt && lastPublicWriteAt &&
+      Date.parse(lastPublicWriteAt) < Date.parse(current.lastPublicWriteAt)) {
+    throw new TypeError('Workflow last-public-write timestamp cannot move backwards');
+  }
   return createHeartbeatWorkflowEnvelope({
     ...current,
     phase,
-    workUnit,
+    workUnit: nextUnit,
     cursor,
     stepCount: current.stepCount + 1,
+    publicWrites,
+    lastPublicWriteAt,
+    completedWorkUnitKeys: nextCompletedKeys,
+    sideEffectRetries: 0,
     subrequestBudgetSnapshot: nextSnapshot
   });
 }
