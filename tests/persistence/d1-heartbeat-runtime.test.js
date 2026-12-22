@@ -1878,10 +1878,22 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('scheduled-comment');
-  platform.readPublic = async (_actionId, _intent, submission) => ({
+  platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, visible: true, verified: true,
     remoteId: submission.remoteId, verificationStatus: 'verified',
-    evidence: 'public-comment-visible-with-green-verified-badge'
+    ...(intent.kind === 'post' ? {
+      profileListed: true, renderedListed: true,
+      profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
+    } : {
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
+    }),
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: {
+      source: intent.kind === 'post' ? 'public-profile-posts-tab-html' : 'public-post-page-html',
+      found: true, verified: true
+    },
+    evidence: 'public-action-visible-with-rendered-green-verified-badge'
   });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   await runtime.repository.saveJob(createJob({
@@ -1993,10 +2005,22 @@ test('runtime automatically records each step in one logical heartbeat report ac
   const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('comment-one', 'comment-two');
-  platform.readPublic = async (_actionId, _intent, submission) => ({
+  platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, visible: true, verified: true,
     remoteId: submission.remoteId, verificationStatus: 'verified',
-    evidence: 'public-comment-visible-with-green-verified-badge'
+    ...(intent.kind === 'post' ? {
+      profileListed: true, renderedListed: true,
+      profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
+    } : {
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
+    }),
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: {
+      source: intent.kind === 'post' ? 'public-profile-posts-tab-html' : 'public-post-page-html',
+      found: true, verified: true
+    },
+    evidence: 'public-action-visible-with-rendered-green-verified-badge'
   });
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   for (const [id, priority] of [['comment-one', 1], ['comment-two', 2]]) {
