@@ -2321,9 +2321,9 @@ export function createMoltbookNotificationSynchronizer({
         if (!notification || notification.source !== 'moltbook-post-comment' ||
             notification.acknowledgedAt || notification.expiredAt || notification.retiredAt ||
             typeof notification.id !== 'string' || !notification.id.trim() ||
-            notification.id.length > 200 || /[\\u0000-\\u001f]/u.test(notification.id)) continue;
+            notification.id.length > 200 || /[\u0000-\u001f]/u.test(notification.id)) continue;
         const jobId = typeof notification.replyJobId === 'string' ? notification.replyJobId.trim() : '';
-        if (!jobId || jobId.length > 200 || /[\\u0000-\\u001f]/u.test(jobId)) continue;
+        if (!jobId || jobId.length > 200 || /[\u0000-\u001f]/u.test(jobId)) continue;
         const job = notification.linkedReplyJob ?? await repository.getJob(jobId);
         if (!job || job.id !== jobId || job.kind !== 'notification-reply' ||
             job.payload?.notificationId !== notification.id || job.state !== 'completed') continue;
