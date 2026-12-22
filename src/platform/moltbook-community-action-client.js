@@ -84,7 +84,7 @@ function publicPageText(html) {
     .replace(/\s+/gu, ' ').trim();
 }
 
-function findPublicPostComment(html, content, ownName) {
+export function findPublicPostComment(html, content, ownName) {
   if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim()) return null;
   const flattened = publicPageText(html);
   const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
@@ -620,9 +620,9 @@ export function createMoltbookCommunityActionClient({
           const publicPage = await activeReadClient.getPublicPostPage(postId);
           const pageMatch = findPublicPostComment(publicPage?.html, content, ownName);
           if (pageMatch) {
-            const verified = pageMatch.verified === true || (noChallengeRequired && submissionVerified);
+            const verified = pageMatch.verified === true;
             const verificationStatus = verified ? 'verified'
-              : (typeof submission?.verificationStatus === 'string' ? submission.verificationStatus : 'unknown');
+              : (submission?.verificationStatus === 'pending' ? 'pending' : 'unknown');
             return { available: true, authoritative: true, found: true, visible: true, verified,
               remoteId: expectedCommentId, commentId: expectedCommentId, verificationStatus,
               readbackSource: 'public-post-page-html',
@@ -677,12 +677,35 @@ export function createMoltbookCommunityActionClient({
       if (match) {
         const apiVerificationStatus = typeof match.verification_status === 'string'
           ? match.verification_status : 'unknown';
-        const noChallengeConfirmed = noChallengeRequired &&
-          ['unknown', 'not-required'].includes(apiVerificationStatus);
-        const verified = apiVerificationStatus === 'verified' || noChallengeConfirmed || challengeVerified;
-        const verificationStatus = apiVerificationStatus === 'verified' ? 'verified'
-          : noChallengeConfirmed ? 'not-required'
-            : challengeVerified ? 'verified' : apiVerificationStatus;
+        let renderedPageMatch = null;
+        if (typeof activeReadClient.getPublicPostPage === 'function') {
+          const renderedBudget = typeof activeReadClient.getBudgetSnapshot === 'function'
+            ? activeReadClient.getBudgetSnapshot() : null;
+          const renderedReadAvailable = !Number.isFinite(renderedBudget?.remaining) || renderedBudget.remaining > 0;
+          if (renderedReadAvailable) {
+            try {
+              const publicPage = await activeReadClient.getPublicPostPage(postId);
+              renderedPageMatch = findPublicPostComment(publicPage?.html, content, ownName);
+            } catch (error) {
+              if (isHardReadbackBudgetExhaustion(error)) throw error;
+              publicPostPageReadbackError = error;
+            }
+          }
+        }
+        const renderedBadgeConfirmed = renderedPageMatch?.verified === true;
+        const apiVerificationConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified']
+          .includes(apiVerificationStatus);
+        // API visibility or challenge status alone is never a verified public
+        // success. The exact rendered comment must carry Moltbook's green badge.
+        const verified = renderedBadgeConfirmed && !apiVerificationConflict;
+        const verificationStatus = verified ? 'verified'
+          : apiVerificationConflict ? apiVerificationStatus : 'unknown';
+        const renderedReadbackEvidence = {
+          source: 'public-post-page-html',
+          found: Boolean(renderedPageMatch),
+          verified: renderedBadgeConfirmed,
+          evidence: renderedPageMatch?.evidence ?? 'rendered-green-verified-badge-not-confirmed'
+        };
         return {
           available: true,
           authoritative: true,
@@ -692,19 +715,18 @@ export function createMoltbookCommunityActionClient({
           remoteId: match.id === undefined || match.id === null ? null : String(match.id),
           commentId: match.id ?? null,
           verificationStatus,
-          readbackSource,
+          renderedVerificationStatus: renderedBadgeConfirmed ? 'verified'
+            : renderedPageMatch ? 'unverified' : 'unknown',
+          renderedReadbackEvidence,
+          readbackSource: renderedPageMatch ? readbackSource + '+rendered-public-post-page' : readbackSource,
           threadListed: Boolean(threadReadbackSource),
           ...(threadReadbackSource ? { threadReadbackSource } : {}),
-          evidence: verified ? (noChallengeRequired
-            ? (profileFeedReadback
-              ? 'matching-public-profile-comment-and-no-challenge-required-confirmed'
-              : 'matching-public-comment-and-no-challenge-required-confirmed')
-            : (profileFeedReadback
-              ? 'matching-public-profile-comment-and-verification-confirmed'
-              : 'matching-public-comment-and-verification-confirmed'))
-            : 'matching-public-comment-visible-but-verification-not-confirmed',
+          evidence: verified
+            ? 'matching-public-comment-and-rendered-green-badge-confirmed'
+            : 'matching-public-comment-visible-but-rendered-green-badge-not-confirmed',
           ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
-          ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {})
+          ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
+          ...(publicPostPageReadbackError ? { renderedReadbackError: readbackErrorDetails(publicPostPageReadbackError) } : {})
         };
       }
 
