@@ -245,7 +245,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
     // Persist the schedule anchor as its own durable step so discovery scan IDs
     // remain stable when the second process resumes the saved continuation.
     const firstNow = await step.do('local-proof-scheduled-at', {
-      retries: { limit: 0 }
+      retries: { limit: 0, delay: 0, backoff: 'constant' }
     }, async () => new Date().toISOString());
     const initialRuntime = createLocalResearchRuntime(this.env, markerId, null, firstNow);
     const initialEnvelope = createHeartbeatWorkflowEnvelope({
