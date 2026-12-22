@@ -128,19 +128,25 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
   const stableDraftId = isPost ? job?.payload?.postDraftId : job?.id;
   const remoteId = evidence?.remoteId;
   const listingConfirmed = isPost
-    ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
-      ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
+    ? evidence?.profileListed === true && evidence?.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence?.profileReadbackSource)
     : evidence?.threadListed === true &&
-      ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.readbackSource);
+      typeof evidence?.readbackSource === 'string' &&
+      evidence.readbackSource.includes('+rendered-public-post-page');
+  const renderedBadgeConfirmed = evidence?.renderedVerificationStatus === 'verified' &&
+    evidence?.renderedBadgeEvidence?.found === true &&
+    evidence?.renderedBadgeEvidence?.verified === true;
   const verificationConfirmed = isComment
     ? evidence?.verificationStatus === 'verified'
-    : ['verified', 'not-required'].includes(evidence?.verificationStatus);
+    : evidence?.verificationStatus === 'verified';
   const exactPublicProof = Boolean(contentType) &&
     resolution?.state === 'visible' &&
     publicReadback === 'visible' &&
     evidence?.available === true &&
     evidence?.visible === true &&
     listingConfirmed &&
+    renderedBadgeConfirmed &&
     verificationConfirmed &&
     typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId);
   if (!exactPublicProof || review?.passed !== true ||
@@ -166,6 +172,15 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
       actionId: intent.id,
       remoteId,
       verificationStatus: evidence.verificationStatus,
+      renderedVerificationStatus: evidence.renderedVerificationStatus,
+      renderedBadgeEvidence: {
+        source: typeof evidence.renderedBadgeEvidence.source === 'string'
+          ? evidence.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+        found: true,
+        verified: true,
+        ...(typeof evidence.renderedBadgeEvidence.evidence === 'string'
+          ? { evidence: evidence.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+      },
       profileListed: evidence.profileListed === true,
       renderedListed: typeof evidence.renderedListed === 'boolean' ? evidence.renderedListed : null,
       profileReadbackSource: typeof evidence.profileReadbackSource === 'string' ? evidence.profileReadbackSource : null,
