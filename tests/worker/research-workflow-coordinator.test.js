@@ -940,7 +940,7 @@ test('selects one due RSS feed after protected discussion discovery is complete'
   const repository = {
     async listResearchRecords({ kind }) { return kind === 'feed-scan-cursor' ? [] : []; },
     async getSchedule(key) {
-      if (key === 'discussions') return '2026-12-21T19:00:00.000Z';
+      if (key === 'discussions') return '2026-12-21T21:00:00.000Z';
       if (key === 'feeds:b') return null;
       return null;
     },
@@ -973,7 +973,7 @@ test('active RSS cursor resumes despite the ordinary schedule retry window', asy
       }] : [];
     },
     async getSchedule(key) {
-      if (key === 'discussions') return '2026-12-21T19:00:00.000Z';
+      if (key === 'discussions') return '2026-12-21T21:00:00.000Z';
       if (key === 'feeds:a') return '2026-12-21T21:00:00.000Z';
       return null;
     },
