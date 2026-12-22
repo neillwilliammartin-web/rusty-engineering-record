@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  runPublicActionPreparationStep,
   runPublicActionReadbackStep,
   runPublicActionSubmissionStep
 } from '../../src/worker/public-action-workflow-coordinator.js';
@@ -97,7 +98,7 @@ function heartbeatState() {
   };
 }
 
-test('submission step routes an unfinished marker to readback without selecting or submitting another action', async () => {
+test('preparation step routes an unfinished marker to readback without selecting or submitting another action', async () => {
   const step = durableStep();
   const calls = [];
   const runtime = {
@@ -124,7 +125,7 @@ test('submission step routes an unfinished marker to readback without selecting 
     },
     getSubrequestBudgetSnapshot: () => snapshot()
   };
-  const result = await runPublicActionSubmissionStep({
+  const result = await runPublicActionPreparationStep({
     step,
     envelope: envelope(),
     env: {},
@@ -143,6 +144,143 @@ test('submission step routes an unfinished marker to readback without selecting 
   assert.equal(step.calls.length, 1);
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
+
+
+test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
+  const step = durableStep();
+  const calls = [];
+  const preparedEnvelope = envelope({
+    phase: 'public-submit',
+    workUnit: {
+      kind: 'public-submit',
+      recordId: actionId,
+      reservationId: 'usage-reservation:one'
+    },
+    stepCount: 3
+  });
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob(id) {
+        calls.push(['get-job', id]);
+        return job;
+      },
+      async getPublicActionIntent(id) {
+        calls.push(['get-intent', id]);
+        return intent;
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission(id, startedAt, reservationId) {
+          calls.push(['begin-marker', id, reservationId]);
+          return { status: 'started' };
+        },
+        async savePublicActionSubmissionReceipt(id, receipt, savedAt) {
+          calls.push(['save-receipt', id, receipt.transportOutcome, savedAt]);
+          return true;
+        }
+      },
+      platform: {
+        async submit(action) {
+          calls.push(['POST', action.id, action.payload.text]);
+          return {
+            accepted: true,
+            verified: true,
+            verificationStatus: 'verified',
+            remoteId: 'remote-comment-one'
+          };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: preparedEnvelope,
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'submitted');
+  assert.equal(result.actionId, actionId);
+  assert.equal(result.transportOutcome, 'accepted');
+  assert.equal(result.submissionMarkerStatus, 'started');
+  assert.equal(result.receiptSaved, true);
+  assert.equal(result.publicWrites, 1);
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(result.envelope.workUnit.recordId, actionId);
+  assert.equal(result.envelope.publicWrites, 1);
+  assert.equal(result.envelope.lastPublicWriteAt, now);
+  assert.equal(JSON.stringify(result.envelope).includes('A public reply.'), false);
+  assert.ok(calls.some(call => call[0] === 'begin-marker' &&
+    call[1] === actionId && call[2] === 'usage-reservation:one'));
+  assert.ok(calls.some(call => call[0] === 'save-receipt' &&
+    call[1] === actionId && call[2] === 'accepted'));
+  assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+
+  const replay = await runPublicActionSubmissionStep({
+    step,
+    envelope: preparedEnvelope,
+    env: {},
+    runtimeFactory: () => runtime
+  });
+  assert.deepEqual(replay, result);
+  assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
+});
+
+test('public-submit step treats an existing started marker as GET-only recovery', async () => {
+  const step = durableStep();
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob() { return job; },
+      async getPublicActionIntent() { return intent; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission(id, startedAt, reservationId) {
+          calls.push(['begin-marker', id, reservationId]);
+          return { status: 'already-started', submission: { startedAt: scheduledAt } };
+        },
+        async savePublicActionSubmissionReceipt() {
+          calls.push(['save-receipt']);
+          return true;
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('an existing started marker must never POST again');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: 'usage-reservation:one' },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.submissionMarkerStatus, 'already-started');
+  assert.equal(result.transportOutcome, 'unknown-before-recovery');
+  assert.equal(result.publicWrites, 1, 'an uncertain prior attempt must consume the write allowance conservatively');
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+  assert.equal(calls.some(call => call[0] === 'save-receipt'), false);
+});
+
 
 test('readback step recovers a started marker with GET only and checkpoints heartbeat completion', async () => {
   const step = durableStep();
@@ -255,7 +393,7 @@ test('readback step recovers a started marker with GET only and checkpoints hear
 });
 
 
-test('marker-backed public-action Workflow leaves community actions to their separate recovery lane', async () => {
+test('public-action preparation leaves community actions to their separate recovery lane', async () => {
   const step = durableStep();
   const calls = [];
   const runtime = {
@@ -278,7 +416,7 @@ test('marker-backed public-action Workflow leaves community actions to their sep
     },
     getSubrequestBudgetSnapshot: () => snapshot()
   };
-  const result = await runPublicActionSubmissionStep({
+  const result = await runPublicActionPreparationStep({
     step,
     envelope: envelope(),
     env: {},
