@@ -2253,3 +2253,60 @@ test('pending submission selector includes terminal jobs whose saved outcome sti
     'held, completed and failed jobs with definitive outcomes remain selectable until their submission markers are closed'
   );
 });
+
+
+test('prepared submission claim refuses stale job, terminal outcome and mismatched reservation', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:01.000Z';
+  const owner = job('prepared-claim-stale-job', 'ordinary-comment', 2);
+  await f.repository.saveJob(owner);
+  await f.repository.updateJob({ ...owner, state: 'running' });
+  const intent = {
+    id: 'prepared-claim-stale-job-action',
+    idempotencyKey: 'prepared-claim-stale-job-key',
+    kind: 'ordinary-comment',
+    sourceId: 'post-prepared-claim',
+    payload: { postId: 'post-prepared-claim', parentCommentId: 'parent-prepared-claim', text: 'A prepared comment.' }
+  };
+  await f.repository.savePublicActionIntent(intent, owner.id, 1);
+  const reservation = await f.repository.reserveUsage('ordinaryComments', 1, owner.id, at);
+  assert.equal(reservation.ok, true);
+  assert.equal((await f.repository.savePublicActionPreparation(
+    intent.id, at, reservation.reservation.id
+  )).status, 'prepared');
+
+  assert.equal((await f.repository.beginPublicActionSubmission(
+    intent.id, at, 'different-reservation'
+  )).status, 'conflict');
+  await f.repository.updateJob({ ...owner, state: 'deferred', reason: 'held-before-submit' });
+  assert.equal((await f.repository.beginPublicActionSubmission(
+    intent.id, at, reservation.reservation.id
+  )).status, 'job-not-running');
+  assert.equal((await f.repository.getPublicActionSubmission(intent.id)).state, 'prepared');
+
+  const secondOwner = job('prepared-claim-terminal-outcome', 'ordinary-comment', 2);
+  await f.repository.saveJob(secondOwner);
+  await f.repository.updateJob({ ...secondOwner, state: 'running' });
+  const secondIntent = {
+    ...intent,
+    id: 'prepared-claim-terminal-outcome-action',
+    idempotencyKey: 'prepared-claim-terminal-outcome-key'
+  };
+  await f.repository.savePublicActionIntent(secondIntent, secondOwner.id, 1);
+  const secondReservation = await f.repository.reserveUsage('ordinaryComments', 1, secondOwner.id, at);
+  assert.equal(secondReservation.ok, true);
+  assert.equal((await f.repository.savePublicActionPreparation(
+    secondIntent.id, at, secondReservation.reservation.id
+  )).status, 'prepared');
+  await f.repository.recordOutcome({
+    actionId: secondIntent.id,
+    idempotencyKey: secondIntent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false }
+  });
+  assert.equal((await f.repository.beginPublicActionSubmission(
+    secondIntent.id, at, secondReservation.reservation.id
+  )).status, 'outcome-exists');
+  assert.equal((await f.repository.getPublicActionSubmission(secondIntent.id)).state, 'prepared');
+});
