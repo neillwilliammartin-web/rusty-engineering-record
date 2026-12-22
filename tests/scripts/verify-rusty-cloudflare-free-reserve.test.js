@@ -330,7 +330,9 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.equal(result.workflowStepHeadroomPerDay, 792);
   assert.equal(result.workflowWorkingHeadroomPerDay, 192);
   assert.equal(result.plannedSubrequestsPerInstance, 49);
-  assert.equal(result.subrequestHeadroomPerInstance, 1);
+  assert.equal(result.plannedTelemetrySubrequestsPerInstance, 1);
+  assert.equal(result.totalPlannedSubrequestsPerInstance, 50);
+  assert.equal(result.subrequestHeadroomPerInstance, 0);
   assert.match(result.analyticsSource, /not a billing meter/);
 });
 
