@@ -1157,7 +1157,8 @@ test('post selection processes one post through every comment page before commit
       };
     }
   });
-  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.status, 'reply-work-pending');
+  assert.equal(outcome.replyWorkPendingCount, 1);
   assert.equal(outcome.postsProcessed, 1);
   assert.equal(commentReads, 2);
   assert.equal(commentCommits, 2);
