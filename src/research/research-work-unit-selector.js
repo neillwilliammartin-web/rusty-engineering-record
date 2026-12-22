@@ -64,8 +64,9 @@ export function selectNextResearchWorkUnit({
   const conversation = workProfile === 'a' ? null : conversations
     .filter(item => recordId(item, 'conversation') &&
       !['closed', 'muted'].includes(item.status) &&
-      !conversationFollowUpLimitReached(item) &&
-      (!item.nextCheckAt || !Number.isFinite(Date.parse(item.nextCheckAt)) || Date.parse(item.nextCheckAt) <= nowMs))
+      (conversationFollowUpLimitReached(item) ||
+        !item.nextCheckAt || !Number.isFinite(Date.parse(item.nextCheckAt)) ||
+        Date.parse(item.nextCheckAt) <= nowMs))
     .sort(compareDueConversations)
     .find(item => !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
   if (conversation) {
