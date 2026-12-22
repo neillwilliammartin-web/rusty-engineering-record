@@ -264,6 +264,17 @@ test('the release waits for the natural Workflow instance and checks the post-ac
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
 
+test('post-activation status text reports the measured direct Workflow-step p95 and max', () => {
+  assert.ok(releaseWorkflow.includes(
+    'direct Workflow-step p95/max are checked against the 5 ms/10 ms targets.'
+  ));
+  assert.equal(
+    releaseWorkflow.includes('Workflow-step p95/p99.9'),
+    false,
+    'the status message must not claim an unavailable p99.9 step metric'
+  );
+});
+
 test('Source CI keeps the promotion expression literal inside its Python validator', () => {
   const expected = 'promoted_at_expression = "$" + "{{ steps.promote_candidate.outputs.promoted_at }}"';
   assert.ok(sourceCiWorkflow.includes(expected));
