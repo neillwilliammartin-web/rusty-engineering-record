@@ -1,3 +1,15 @@
+## RUSTY-20261222-033 — owner approves production Workflow resource and binding; pre-activation CPU is baseline only
+
+- **Recorded:** 2026-12-22T05:25Z. The owner explicitly approved creation of the production Rusty Workflow resource and binding at 05:23Z.
+- The production Worker script and exported `RustyResearchWorkflow` class must exist before Cloudflare creates/updates the Workflow resource. Use the controlled deployment's Wrangler config to register `rusty-research-workflow` and `RUSTY_RESEARCH_WORKFLOW`, then independently verify the resource, script name, class name, binding and Free usage model. Do not create a disconnected resource ahead of the script deployment.
+- The old Cron CPU samples remain a serious Free-plan baseline incident, not post-activation Workflow proof. The candidate reserve verifier accepts legacy Cron CPU over-target only while the expected Workflow is absent. Once active, it enforces post-activation Worker invocation p95 below 5 ms and p99.9 below 10 ms, and checks the Cron launcher. Do not wait for the old Cron CPU to fall before deploying the code intended to move work into bounded Workflow steps; do not claim success until natural post-activation samples pass.
+- Fresh 05:25Z telemetry: 96 natural Cron samples; median 655.019 ms, p95 1,307.176 ms, max 2,041.380 ms; latest 05:15:47Z 1,313.696 ms. No Workflow/RPC sample exists yet.
+- Fresh Free reserve: AI 667.198 neurons (<6,821 working limit); Worker requests 22 (<75,000); D1 10/10 database slots, 106,377,216 bytes total storage, 266,350 rows read and 5,384 written today (<3,750,000 / 75,000 working limits). No D1 database or migration is added. Workflow plan 2,160 steps/day, 49 subrequests/instance.
+- PR #963 remains draft/open/unmerged. Latest validated executable SHA `aea7f3cf3b2b8acd83f8e2a0c5ce101d0c012337`; all five candidate workflows passed. This approval clears only the Workflow resource approval gate; it does not resolve `RST-RUN-001` or per-action rendered green Verified acknowledgement.
+- No production resource or Worker was changed by this decision. £0 / Cloudflare Free only; Gemma 4 26B remains default; no synthetic activity, replay, manual heartbeat/restart, new secret, extra observer, migration or paid resource.
+
+---
+
 ## RUSTY-20261222-032 — normalise delayed Workflow schedules to the logical Cron slot
 
 - **Recorded:** 2026-12-22T04:25Z. Candidate PR #963, validated SHA `810fbab564f38cb1396f28ab314eb69332616f11`, executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`.
