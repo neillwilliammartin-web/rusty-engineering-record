@@ -37,7 +37,7 @@ test('the live release runtime always enables independent editorial review', asy
 
 test('production Worker config uses the V1 entry point and production D1 database', () => {
   assert.equal(liveConfig.name, 'rusty-moltbook-live');
-  assert.equal(liveConfig.main, 'src/worker/research-workflow-worker.js');
+  assert.equal(liveConfig.main, 'src/worker/workflow/index.js');
   assert.equal(liveConfig.compatibility_date, '2026-12-08');
   assert.deepEqual(liveConfig.d1_databases, [{
     binding: 'DB',
@@ -84,7 +84,7 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
 
 test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.equal(liveConfig.name, 'rusty-moltbook-live');
-  assert.equal(liveConfig.main, 'src/worker/research-workflow-worker.js');
+  assert.equal(liveConfig.main, 'src/worker/workflow/index.js');
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.deepEqual(liveConfig.workflows, [{
     name: 'rusty-research-workflow',
