@@ -69,6 +69,24 @@ test('failed post-upload release stages restore the previous version if the cand
   assert.match(releaseWorkflow, /Previous Worker version restored to 100 percent/);
 });
 
+test('rollback deletes only a newly-created empty Workflow resource after restoring the old Worker', () => {
+  const baseline = stepIndex('Record whether the approved Workflow resource pre-existed this release');
+  const registration = stepIndex('Create the approved production Workflow resource against the staged class');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const block = releaseWorkflow.slice(rollback);
+  assert.ok(baseline < registration);
+  assert.match(releaseWorkflow.slice(baseline, registration), /existed=true/);
+  assert.match(releaseWorkflow.slice(baseline, registration), /existed=false/);
+  assert.match(releaseWorkflow.slice(registration, rollback), /id: workflow_registration/);
+  assert.match(block, /steps\\.workflow_baseline\\.outputs\\.existed/);
+  assert.match(block, /steps\\.workflow_registration\\.outcome/);
+  assert.match(block, /instances/);
+  assert.match(block, /RUSTY_RESEARCH_WORKFLOW/);
+  assert.match(block, /--request DELETE/);
+  assert.match(block, /verify_status/);
+  assert.ok(block.indexOf('Previous Worker version restored to 100 percent') < block.indexOf('--request DELETE'));
+});
+
 test('the staged Workflow API registration matches the production binding and fail-closed config', () => {
   const workflow = productionConfig.workflows.find(item => item.name === 'rusty-research-workflow');
   assert.ok(workflow);
