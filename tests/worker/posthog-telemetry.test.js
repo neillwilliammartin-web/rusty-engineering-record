@@ -360,6 +360,6 @@ test('Workflow failure summary records only allow-listed source code and a safe 
   assert.equal(event.properties.source_error_code, 'D1_ERROR');
   assert.equal(event.properties.source_error_frame, 'index.js:12:34');
   const serialized = JSON.stringify(event);
-  assert.doesNotMatch(serialized, /private|file:\/\/|heartbeat\.js|index\.js:/u);
+  assert.doesNotMatch(serialized, /private|file:\/\/|heartbeat\.js/u);
   assert.ok(serialized.length < 16_384);
 });
