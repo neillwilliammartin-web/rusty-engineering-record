@@ -119,6 +119,37 @@ test('running public jobs with an intent but no submission marker re-enter due s
   assert.deepEqual(due.map(item => item.id), [orphaned.id]);
 });
 
+test('in-memory repository checkpoints preparation then claims exactly one public submitter', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const owner = { ...job('prepared-marker-owner', 2), state: 'running' };
+  await repository.saveJob(owner);
+  const intent = {
+    id: owner.id,
+    idempotencyKey: owner.idempotencyKey,
+    kind: 'notification-reply',
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: owner.createdAt,
+    state: 'intent-saved'
+  };
+  await repository.savePublicActionIntent(intent, owner.id, 1);
+  const reservation = await repository.reserveUsage('notificationReplies', 1, owner.id, at);
+  assert.equal(reservation.ok, true);
+  const prepared = await repository.savePublicActionPreparation(owner.id, at, reservation.reservation.id);
+  assert.equal(prepared.status, 'prepared');
+  assert.equal((await repository.listPendingPublicActionSubmissions(5, at))[0].submission.state, 'prepared');
+
+  const [first, replay] = await Promise.all([
+    repository.beginPublicActionSubmission(owner.id, at, reservation.reservation.id),
+    repository.beginPublicActionSubmission(owner.id, at, reservation.reservation.id)
+  ]);
+  assert.deepEqual([first.status, replay.status].sort(), ['already-started', 'started']);
+  const saved = await repository.getPublicActionSubmission(owner.id);
+  assert.equal(saved.state, 'started');
+  assert.equal(saved.usageReservationId, reservation.reservation.id);
+});
+
 test('in-memory repository recovers one pending usage reservation by exact job and bucket', async () => {
   const { repository } = fixture();
   const at = '2026-12-07T12:00:00.000Z';
