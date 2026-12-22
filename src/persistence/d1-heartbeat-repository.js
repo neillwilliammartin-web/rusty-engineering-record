@@ -740,10 +740,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (existing.jobId !== intentRecord.jobId ||
             existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
             existing.actionId !== id ||
-            (existing.usageReservationId ?? null) !== reservationId) {
+            (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
           return { status: 'conflict', submission: null };
         }
         if (existing.state === 'prepared') {
+          if ((existing.usageReservationId ?? null) !== reservationId) {
+            return { status: 'conflict', submission: clone(existing) };
+          }
           const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
             : job.kind === 'notification-reply' ? 'notificationReplies' : null;
           if ((expectedBucket !== null) !== (reservationId !== null)) {
