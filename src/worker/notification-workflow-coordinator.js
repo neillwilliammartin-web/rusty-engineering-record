@@ -1041,6 +1041,31 @@ export async function runNotificationReplySelectionStep({
  * reply. This step does not fetch pages or submit public actions; it only
  * records bounded badge/visibility metadata after the capture has been made.
  */
+function normalizedRenderedReplyEvidence(value, checkedAt) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const id = candidate => typeof candidate === 'string' && candidate.trim() &&
+    candidate.length <= 160 && !/[\u0000-\u001f]/u.test(candidate);
+  const capturedAt = Date.parse(value.capturedAt ?? '');
+  const checkedAtMs = Date.parse(checkedAt);
+  if (value.source !== 'firecrawl-rendered-comments' ||
+      value.available !== true || value.visible !== true || value.threadListed !== true ||
+      !id(value.postId) || !id(value.parentCommentId) || !id(value.replyCommentId) ||
+      value.verificationBadge !== 'Verified' || value.verificationBadgeColor !== 'green' ||
+      !Number.isFinite(capturedAt) || capturedAt > checkedAtMs) return null;
+  return Object.freeze({
+    source: value.source,
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: value.postId.trim(),
+    parentCommentId: value.parentCommentId.trim(),
+    replyCommentId: value.replyCommentId.trim(),
+    verificationBadge: value.verificationBadge,
+    verificationBadgeColor: value.verificationBadgeColor,
+    capturedAt: new Date(capturedAt).toISOString()
+  });
+}
+
 export async function runNotificationReplyRenderedReadbackStep({
   step,
   envelope,
