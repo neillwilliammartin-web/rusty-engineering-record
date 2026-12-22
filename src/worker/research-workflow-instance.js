@@ -456,6 +456,9 @@ async function runResearchWorkflowWork({
   }
 
   const publicActionStatuses = derivePublicActionWorkflowStatuses(publicActionOutcome, publicReadbackOutcome);
+  const publicActionEvidence = createWorkflowPublicActionEvidence(
+    publicActionOutcome, publicReadbackOutcome, publicActionStatuses
+  );
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
@@ -468,6 +471,7 @@ async function runResearchWorkflowWork({
       notificationPageCursorStatus: pageCursorOutcome.status,
       publicActionStatus: publicActionStatuses.publicActionStatus,
       publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
+      publicActionEvidence,
       pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
       heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
       researchPhaseCheckpointed: false,
@@ -507,6 +511,7 @@ async function runResearchWorkflowWork({
     publicActionJobId: publicActionOutcome?.job?.id ?? null,
     publicActionWrites: publicActionOutcome?.publicWrites ?? 0,
     publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
+    publicActionEvidence,
     heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
@@ -556,6 +561,110 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   const publicActionReadbackStatus = readbackStatus === 'processed'
     ? 'readback-unresolved' : readbackStatus;
   return Object.freeze({ publicActionStatus, publicActionReadbackStatus });
+}
+
+
+export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOutcome, statuses = {}) {
+  const job = readbackOutcome?.job ?? submissionOutcome?.job ?? null;
+  const actionId = readbackOutcome?.actionId ?? submissionOutcome?.actionId ?? job?.id ?? null;
+  const attempted = Number(submissionOutcome?.publicWrites ?? 0) > 0 ||
+    Boolean(readbackOutcome) ||
+    ['submitted', 'readback-recovery-pending', 'sent'].includes(submissionOutcome?.status);
+  if (!attempted || typeof actionId !== 'string' || !actionId.trim() ||
+      typeof job?.kind !== 'string') return null;
+
+  const saved = readbackOutcome?.publicReadbackEvidence ??
+    submissionOutcome?.publicReadbackEvidence ?? null;
+  const publicReadback = readbackOutcome?.publicReadback ??
+    submissionOutcome?.publicReadback ?? null;
+  const publicReadbackStatus = typeof publicReadback === 'string'
+    ? publicReadback
+    : statuses.publicActionReadbackStatus ?? 'pending';
+  const renderedBadge = saved?.renderedBadgeEvidence &&
+    typeof saved.renderedBadgeEvidence === 'object'
+    ? {
+        source: typeof saved.renderedBadgeEvidence.source === 'string'
+          ? saved.renderedBadgeEvidence.source.slice(0, 80) : 'unknown',
+        found: saved.renderedBadgeEvidence.found === true,
+        verified: saved.renderedBadgeEvidence.verified === true,
+        ...(typeof saved.renderedBadgeEvidence.evidence === 'string'
+          ? { evidence: saved.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+      }
+    : null;
+  return Object.freeze({
+    actionId,
+    jobId: typeof job.id === 'string' ? job.id : actionId,
+    actionKind: job.kind,
+    jobState: typeof job.state === 'string' ? job.state : 'unknown',
+    publicActionStatus: statuses.publicActionStatus ?? submissionOutcome?.status ?? 'unknown',
+    publicActionReadbackStatus: statuses.publicActionReadbackStatus ?? 'unknown',
+    publicReadbackStatus,
+    publicReadbackVisible: saved?.visible === true ||
+      ['visible', 'visible-unverified'].includes(publicReadbackStatus),
+    publicVerificationStatus: readbackOutcome?.publicVerificationStatus ??
+      saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown',
+    renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
+      ? saved.renderedVerificationStatus : 'unknown',
+    renderedBadgeEvidence: renderedBadge,
+    readbackSource: typeof saved?.readbackSource === 'string'
+      ? saved.readbackSource
+      : typeof saved?.profileReadbackSource === 'string' ? saved.profileReadbackSource : null,
+    remoteId: typeof saved?.remoteId === 'string' ? saved.remoteId : null,
+    readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
+    resolution: readbackOutcome?.resolution?.state ??
+      submissionOutcome?.resolution?.state ?? null,
+    verificationRequired: readbackOutcome?.verificationRequired === true ||
+      submissionOutcome?.verificationRequired === true
+  });
+}
+
+export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = {}) {
+  if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
+      typeof at !== 'string' || !Number.isFinite(Date.parse(at)) ||
+      !evidence || typeof evidence.actionId !== 'string' ||
+      typeof evidence.actionKind !== 'string') return null;
+  const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(evidence.actionKind);
+  const visible = evidence.publicReadbackVisible === true ||
+    ['visible', 'visible-unverified'].includes(evidence.publicReadbackStatus);
+  const verified = evidence.publicVerificationStatus === 'verified';
+  const confirmed = visible && (!badgeRequired || verified);
+  const type = confirmed ? 'public-action-confirmed'
+    : visible ? 'public-action-held'
+      : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
+          'evidence-unavailable', 'readback-recovery-lease-unavailable']
+        .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
+  const description = confirmed
+    ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' was confirmed by readback.'
+    : visible
+      ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+        ' is visible, but its rendered green Verified badge is not confirmed.'
+      : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+        ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
+  return {
+    id: heartbeatId + ':public-action:' + evidence.actionId,
+    heartbeatId,
+    at,
+    type,
+    description,
+    details: {
+      actionId: evidence.actionId,
+      jobId: evidence.jobId,
+      actionKind: evidence.actionKind,
+      jobState: evidence.jobState,
+      attempted: true,
+      publicReadbackStatus: evidence.publicReadbackStatus,
+      publicReadbackVisible: visible,
+      publicVerificationStatus: evidence.publicVerificationStatus,
+      renderedVerificationStatus: evidence.renderedVerificationStatus,
+      ...(evidence.renderedBadgeEvidence ? { renderedBadgeEvidence: evidence.renderedBadgeEvidence } : {}),
+      ...(evidence.readbackSource ? { readbackSource: evidence.readbackSource } : {}),
+      ...(evidence.remoteId ? { remoteId: evidence.remoteId } : {}),
+      ...(evidence.readbackAt ? { readbackAt: evidence.readbackAt } : {}),
+      ...(evidence.resolution ? { resolution: evidence.resolution } : {}),
+      verificationRequired: badgeRequired || evidence.verificationRequired === true
+    }
+  };
 }
 
 function workflowStatusNeedsHold(value) {
