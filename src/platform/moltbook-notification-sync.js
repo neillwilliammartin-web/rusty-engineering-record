@@ -2466,7 +2466,7 @@ export function createMoltbookNotificationSynchronizer({
         const state = statesByJobId.get(notification.replyJobId);
         const intent = state?.intent;
         const outcome = state?.outcome;
-        if (!intent || intent.id !== notification.replyJobId ||
+        if (!state || state.jobId !== notification.replyJobId || !intent ||
             intent.kind !== 'notification-reply' ||
             intent.payload?.notificationId !== notification.id ||
             !isVerifiedRenderedNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
