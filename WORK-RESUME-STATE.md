@@ -1,3 +1,14 @@
+## 2026-12-22T00:37:14.252Z — public submission/readback contracts extracted
+
+- **Exact tested code-bearing SHA:** `14b03dc18aff8ac3ceb6b5be607e33c2877c9418`. All five exact-SHA gates passed. Source CI `50936573531`: **1,978/1,978 tests, zero failures**; fast feedback `50936573605`, offline verification `50936573567`, first-pass writing `50936573586` and offline CPU profile `50936573558` also passed.
+- Extracted `submitPublicActionWorkUnit()` and `readPublicActionWorkUnit()` in `src/application/heartbeat-engine.js`. The existing heartbeat runner now uses these contracts in sequence. Submission performs only the submit call; readback performs only the API observation and cannot resubmit. Existing intent persistence, usage reservation, verification classification, public outcome save, settlement and recovery remain in the legacy caller.
+- Tests cover accepted+verified submission followed by exact API readback, no submit during readback, and disabled-public-actions no-network behaviour. The full test suite passed at the exact SHA.
+- **Not yet integrated as durable Workflow steps.** Do not wire these helpers directly to `step.do` yet: the raw submission result is currently returned for the legacy caller and may contain more data than a compact Workflow checkpoint should retain. First define a bounded durable receipt that contains exactly what API readback needs, and persist an explicit submission-started/uncertain marker before the external POST. A crash after network acceptance but before receipt persistence must lead to GET-only reconciliation, never a second POST.
+- Next: inspect the existing D1 intent/outcome schema and idempotency transitions; design and test the durable submission receipt plus crash-window recovery; then add separate zero-retry Workflow submission and GET-only readback steps, with request-budget carry-forward and no content/secrets in the envelope. Integrate only after restart/replay tests prove the uncertain-send case.
+- **Production boundary:** PR #963 remains open, draft and unmerged. Worker v331 and natural :15/:45 Cron remain untouched. No production Workflow resource/binding, D1/KV operation, migration, secret change, live Moltbook/AI request, public action, challenge replay, manual heartbeat or deployment. £0 / Cloudflare Free; Gemma 4 26B remains default. Live CPU compliance remains unresolved.
+
+---
+
 ## 2026-12-22T00:31Z — rendered Verified acknowledgement gate validated
 
 - **Exact tested code-bearing SHA:** `4b4cc6140607252f93e1b27c75bed537456808c3`. All five exact-SHA gates passed; Source CI [50935593160] passed **1,974/1,974, zero failures**. Fast PR [50935593107], offline verification [50935593114], first-pass writing [50935593211] and candidate offline CPU profile [50935593134] also passed.
