@@ -2348,6 +2348,52 @@ test('uncertain stale public action charges its full pending AI reservation cons
   assert.ok(reservation.reservation.id);
 });
 
+test('stale recovery settles an uncertain community reservation when its saved outcome is visible', async () => {
+  const clock = createFakeClock('2026-12-07T22:00:00.000Z');
+  let readbackCalls = 0;
+  const communityActions = {
+    async readback() { readbackCalls += 1; throw new Error('saved visible outcome must not need another readback'); },
+    async submit() { throw new Error('stale recovery must never resubmit'); }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
+  });
+  const job = createJob({
+    id: 'visible-outcome-uncertain-community-reservation',
+    idempotencyKey: 'visible-outcome-uncertain-community-reservation-key',
+    priority: 1, reason: 'visible outcome saved before reservation settlement',
+    kind: 'thread-participation', sourceId: 'thread-visible-uncertain',
+    payload: { threadId: 'thread-visible-uncertain', commentText: 'A confirmed public reply.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: job.sourceId, payload: job.payload, createdAt: clock.now(), state: 'intent-saved'
+  }, job.id, 1);
+  const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
+  const reserved = await runtime.repository.reserveCommunityAction({
+    idempotencyKey: key, actionType: 'thread-participation', now: clock.now()
+  });
+  assert.equal(reserved.ok, true);
+  await runtime.repository.markCommunityActionUncertain(key, clock.now());
+  await runtime.repository.recordPublicOutcome(job.id, {
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+  assert.equal(await runtime.repository.updateJob({ ...job, state: 'completed' }), true);
+  await runtime.repository.acquireHeartbeatLease('visible-outcome-uncertain-reservation-run', clock.now(), 60000);
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  assert.equal(readbackCalls, 0);
+  assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
+});
+
 test('stale recovery releases the heartbeat lease when the job completed just before a crash', async () => {
   const clock = createFakeClock('2026-12-08T11:00:00.000Z');
   const runtime = createD1HeartbeatRuntime({

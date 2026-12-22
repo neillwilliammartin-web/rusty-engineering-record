@@ -258,11 +258,15 @@ export function createD1HeartbeatRuntime({
           .filter(jobId => typeof jobId === 'string' && jobId)
       );
       const pendingCommunityActionKeys = new Set();
+      const uncertainCommunityActionKeys = new Set();
       for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
-        if (reservation?.status !== 'pending') continue;
+        if (!['pending','uncertain'].includes(reservation?.status)) continue;
         const key = typeof reservation.idempotency_key === 'string' ? reservation.idempotency_key : '';
         const marker = key.lastIndexOf(':community:');
-        if (marker > 0) pendingCommunityActionKeys.add(key.slice(0, marker));
+        if (marker <= 0) continue;
+        const actionKey = key.slice(0, marker);
+        if (reservation.status === 'pending') pendingCommunityActionKeys.add(actionKey);
+        else uncertainCommunityActionKeys.add(actionKey);
       }
       // Only process a small number of unresolved actions per natural wake.
       // Terminal uncertain jobs with already-uncertain reservations need no
@@ -275,7 +279,9 @@ export function createD1HeartbeatRuntime({
           (!terminalJobStates.has(action.jobState) ||
             !action.outcomeRecorded ||
             pendingUsageJobIds.has(action.jobId) ||
-            pendingCommunityActionKeys.has(action.intent.idempotencyKey)))
+            pendingCommunityActionKeys.has(action.intent.idempotencyKey) ||
+            (action.resolution?.state === 'visible' &&
+              uncertainCommunityActionKeys.has(action.intent.idempotencyKey))))
         .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
       const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
       const jobsById = new Map();
