@@ -1151,7 +1151,6 @@ export function createMoltbookHeartbeatPlatform({
                 item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
               return String(itemId ?? '') === String(expectedCommentId) &&
                 (!itemPostId || String(itemPostId) === String(expectedPostId)) &&
-                (expectedParent ? String(itemParent ?? '') === String(expectedParent) : !itemParent) &&
                 contentOf(item) === expectedText &&
                 (!hasAuthorEvidence || authorMatches(item)) &&
                 matchesTimestamp(item, timestampReference);
