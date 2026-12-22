@@ -1,4 +1,12 @@
-# Candidate continuity update — 2026-12-22T03:22:14.005Z
+# Candidate continuity update — 2026-12-22T03:43Z
+
+- Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
+- PR #963 remains open, draft and unmerged. Latest validated executable-source SHA: `c03faa3d837f9c8c9445fb3edde60562be95be33`; all five exact-SHA gates passed. Source CI `50964653667`: **2,079/2,079 tests**, exact-SHA offline proof, reproducible build, production/isolated dry-runs and immutable artifact `17507093774` (ZIP SHA-256 `12ec70510694f702893d8272b845e149a504d52aa653ad9f3d2d7a1db2a9ca9f`).
+- The candidate CPU reserve verifier is now based on supported Cloudflare `workersInvocationsAdaptive` CPU quantiles, natural-Cron identity, successful status, one request/no errors per bucket, and fail-closed 48-hour coverage. Owner-confirmed `usage_model=standard` is treated as Free.
+- Live 48-hour CPU: 96 natural invocations; median **649.495 ms**, p95 **1,194.984 ms**, max **2,041.38 ms**. This fails the Free 10 ms maximum and 5 ms working p95 gate. No deployment.
+- Offline CPU profile artifact `17508430644` reports 37 isolated Node/V8 profiles; one-unit samples show the candidate's sliced heartbeat/research/public-action work, but this is not Cloudflare live CPU proof.
+- `RST-RUN-001` remains unresolved. A bounded 19:15 trace query found trace `2f50221c5bdc56558e03a77f6acf79a4`, 361 spans, 84,739 ms duration and no trace-level errors; this still provides no exception frame or proven root cause.
+- Automatic Firecrawl capture/reservation and production Workflow resource/binding remain unapproved/unimplemented. No production deployment, resource/binding, migration, secret change, public write or Firecrawl credit use occurred. Worker v331 remains last recorded production version.
 
 - Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
 - PR #963 remains open, draft, unmerged and mergeable. Latest validated code-bearing SHA: `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`; all five exact-SHA candidate workflows passed, including Source CI **2,076/2,076**.
