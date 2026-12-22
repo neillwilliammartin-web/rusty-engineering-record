@@ -589,7 +589,7 @@ jobs:
           echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
 
       - name: Restore the previous Worker version if any post-upload stage left the candidate active
-        if: ${{ failure() && steps.candidate_version.outcome == 'success' }}
+        if: ${{ always() && (failure() || cancelled()) && steps.candidate_version.outcome == 'success' }}
         shell: bash
         env:
           PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
