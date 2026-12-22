@@ -181,7 +181,10 @@ export async function runPublicActionSubmissionStep({
         transportOutcome: pending?.outcome?.transportOutcome ?? receipt?.transportOutcome ??
           'unknown-before-recovery',
         publicReadback: pending?.outcome?.publicReadback ?? 'unavailable',
-        publicWrites: definitelyNotSent ? 0 : 1,
+        // This is a recovery read, not a new public write in the current
+        // heartbeat. The original reservation and last-write timestamp still
+        // enforce the daily cap and the 21-second spacing.
+        publicWrites: 0,
         readbackOnlyRecovery: true,
         lastPublicWriteAt: heartbeatState.lastPublicWriteAt ??
           receipt?.submissionResult?.submittedAt ?? marker.startedAt ?? null,
