@@ -304,12 +304,17 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            json_extract(payload_json, '$.joinedAt') AS joined_at,
            json_extract(payload_json, '$.createdAt') AS created_at
          FROM due_joined
-         WHERE follow_up_count < ?
-           AND (
-             json_extract(payload_json, '$.nextCheckAt') IS NULL
-             OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
-             OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+         WHERE (
+           follow_up_count >= ?
+           OR (
+             follow_up_count < ?
+             AND (
+               json_extract(payload_json, '$.nextCheckAt') IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+             )
            )
+         )
            AND id NOT IN (
              SELECT substr(value, length('conversation:') + 1)
              FROM json_each(?)
@@ -317,7 +322,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            )
          ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
          LIMIT 1`,
-        followUpLimit, nowIso, completedKeysJson
+        followUpLimit, followUpLimit, nowIso, completedKeysJson
       );
       if (!row) return null;
       return {
