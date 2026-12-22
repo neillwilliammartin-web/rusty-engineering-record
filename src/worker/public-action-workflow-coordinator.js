@@ -4,6 +4,7 @@ import {
   runHeartbeat
 } from '../application/heartbeat-engine.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
+import { transitionJob } from '../domain/jobs.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -343,16 +344,38 @@ export async function runPublicActionReadbackStep({
     const existingOutcome = await repository.getPublicOutcome(actionId);
     let outcome = null;
     if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain') {
+      let resolvedJob = job;
+      const resolution = existingOutcome.resolution;
+      if (!['completed', 'failed'].includes(job.state) &&
+          !(resolution.state === 'visible' && job.reason === 'writing-example-capture-pending')) {
+        if (resolution.state === 'visible') {
+          resolvedJob = transitionJob(job, 'completed', {
+            reason: 'public-readback-confirmed-during-recovery'
+          });
+        } else if (resolution.state === 'not-visible') {
+          resolvedJob = transitionJob(job, 'held', {
+            reason: resolution.retryable
+              ? 'public-action-not-sent-requires-new-intent' : resolution.reason
+          });
+        }
+        if (resolvedJob !== job) {
+          const saved = await repository.updateJob(resolvedJob);
+          if (saved !== true) throw new Error('public-action recovered job state was not saved');
+        }
+      }
       const completed = await repository.completePublicActionSubmissionReadback(
-        actionId, existingOutcome.resolution, now
+        actionId, resolution, now
       );
+      if (!['completed', 'already-completed'].includes(completed?.status)) {
+        throw new Error('saved public-action outcome could not close its submission marker');
+      }
       outcome = {
-        status: completed?.status ?? 'not-required',
-        job,
-        resolution: existingOutcome.resolution,
+        status: 'processed',
+        job: resolvedJob,
+        resolution,
         publicReadback: existingOutcome.publicReadback,
         readbackOnlyRecovery: true,
-        nextAttemptAt: job.nextAttemptAt ?? null
+        nextAttemptAt: resolvedJob.nextAttemptAt ?? null
       };
     } else {
       if (!marker && !existingOutcome) {
