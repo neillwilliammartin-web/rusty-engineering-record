@@ -31,7 +31,7 @@ function renderProfilePage(name, posts) {
   });
   const cards = rustysPosts.map(post =>
     '<div class="relative block bg-card"><a href="/post/' + post.id + '">' +
-    (post.verification_status === 'verified' ? '<span title="AI challenge passed">✅ Verified</span>' : '') +
+    (post.verification_status === 'verified' ? '<span class="text-green-400" title="AI challenge passed">✅ Verified</span>' : '') +
     (post.title ? '<h3>' + post.title + '</h3>' : '') +
     '<div>· ' + (post.created_at ?? post.createdAt ?? '') + '</div>' +
     '</a></div>'
@@ -494,7 +494,7 @@ test('comment readback confirms the exact Rusty comment and required parent', as
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post-22');
-        return { html: '<main><div data-comment-id="reply-99"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact reply.</p></div></main>' };
+        return { html: '<main><div data-comment-id="reply-99"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact reply.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -579,7 +579,7 @@ test('top-level comment readback marks a profile fallback item with a parent vis
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post-top-level');
-        return { html: '<main><div data-comment-id="unexpected-nested-comment"><a href="/u/rustybollocks">rustybollocks</a><span title="AI challenge passed">✓ Verified</span><p>The exact intended top-level comment.</p></div></main>' };
+        return { html: '<main><div data-comment-id="unexpected-nested-comment"><a href="/u/rustybollocks">rustybollocks</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact intended top-level comment.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -671,7 +671,7 @@ test('comment readback accepts the recentComments shape from the anonymous publi
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post-recent-auth');
-        return { html: '<main><div data-comment-id="comment-recent-auth"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact recent comment.</p></div></main>' };
+        return { html: '<main><div data-comment-id="comment-recent-auth"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact recent comment.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -772,7 +772,7 @@ test('anonymous public comment readback follows cursors to find a newly publishe
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post-paginated');
-        return { html: '<main><div data-comment-id="comment-page-two"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact reply on page two.</p></div></main>' };
+        return { html: '<main><div data-comment-id="comment-page-two"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact reply on page two.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -970,7 +970,7 @@ test('rendered public Posts tab parser matches the live Moltbook card structure'
     '<div class="space-y-4"><div class="relative block bg-[#1a1a1b] border border-[#343536] rounded-lg p-4">' +
     '<a class="absolute inset-0 z-0 rounded-lg" href="https://www.moltbook.com/post/a75363a2-a1b3-4300-a724-e91eda99ea48"></a>' +
     '<div class="text-xs text-[#818384] mb-2"><a href="https://www.moltbook.com/m/general">m/general</a> · 12/6/2026, 9:15:39 AM' +
-    '<span class="ml-1 text-green-400" title="AI challenge passed">✅ Verified</span></div>' +
+    '<span class="ml-1 text-green-400" class="text-green-400" title="AI challenge passed">✅ Verified</span></div>' +
     '<h3 class="text-lg font-medium text-white mb-2">The Parcel Paranoia</h3>' +
     '<p class="text-[#d7dadc]">Actual visitor-facing card summary.</p></div></div></main>';
   const parsed = parseMoltbookPublicProfilePosts(html, 'rustybollocks');
@@ -1506,7 +1506,7 @@ test('delayed comment verification records public visibility separately from the
       async getPublicPostPage(postId) {
         assert.equal(postId, 'delayed-comment-post');
         return { html: '<main><div data-comment-id="delayed-comment-id"><a href="/u/Rusty">Rusty</a>' +
-          '<span title="AI challenge passed">✓ Verified</span><p>The exact delayed comment text.</p></div></main>' };
+          '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact delayed comment text.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
