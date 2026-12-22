@@ -988,8 +988,9 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
         return original(...args);
       };
     }
+    const reportRepository = createHeartbeatReportRepository();
     instance.repository = {
-      ...createHeartbeatReportRepository(),
+      ...reportRepository,
       async getHeartbeatState() { return { lastPublicWriteAt: null }; },
       async listPendingPublicActionSubmissions() { return []; },
       async listDueJobs() { return []; },
@@ -998,6 +999,7 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
       async getPublicActionSubmission() { return null; },
       async updateJob() { return true; }
     };
+    runtime.reportRepository = instance.repository;
     instance.ports.storage = {
       ...(instance.ports.storage ?? {}),
       async beginPublicActionSubmission() { return { status: 'started' }; },
@@ -1093,11 +1095,11 @@ test('a public-action readback lease outage does not starve independent research
   assert.equal(outcome.publicActionReadbackStatus, 'readback-recovery-lease-unavailable');
   assert.ok(researchCalls.count > 0, 'research selection must still run after a readback lease outage');
   assert.equal(outcome.envelope.phase, 'complete');
-  const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(reportEvent.details.publicActionEvent.type, 'public-action-readback-updated');
   assert.equal(reportEvent.details.publicActionEvent.details.attempted, false);
-  assert.equal(runtime.repository.events.some(event => event.type === 'public-action-readback-updated'), false,
+  assert.equal(runtime.reportRepository.events.some(event => event.type === 'public-action-readback-updated'), false,
     'readback evidence must be folded into the existing report write, not a second D1 event write');
-  assert.equal(runtime.repository.reports[0].publicActionReadbacks.length, 1);
-  assert.equal(runtime.repository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
+  assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks.length, 1);
+  assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
 });
