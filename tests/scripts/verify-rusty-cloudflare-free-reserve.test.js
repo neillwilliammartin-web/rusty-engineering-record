@@ -26,17 +26,16 @@ function graphqlResponse({
         accounts: [{
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
           workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
-          rustyCronCpuGroups: cpuSamples.map((cpuTimeUs, index) => {
+          workersInvocationsScheduled: cpuSamples.map((cpuTimeUs, index) => {
             const datetime = new Date(Date.parse(cpuStart) + index * 30 * 60 * 1000);
             datetime.setUTCMinutes(index % 2 === 0 ? 45 : 15, 46, 0);
             return {
-              quantiles: { cpuTimeP50: cpuTimeUs, cpuTimeP99: cpuTimeUs },
-              dimensions: {
-                datetime: datetime.toISOString(),
-                scriptName: 'rusty-moltbook-live',
-                status: cpuStatus
-              },
-              sum: { requests: cpuRequests, errors: cpuErrors }
+              cpuTimeUs,
+              datetime: datetime.toISOString(),
+              scheduledDatetime: datetime.toISOString(),
+              scriptName: 'rusty-moltbook-live',
+              status: cpuStatus,
+              cron: '15,45 * * * *'
             };
           })
         }]
@@ -246,21 +245,31 @@ test('fails closed when existing Workflow instances leave insufficient account-w
 
 test('fails closed when the 48-hour CPU history duplicates a natural Cron slot', () => {
   const response = graphqlResponse();
-  const groups = response.data.viewer.accounts[0].rustyCronCpuGroups;
-  groups[1].dimensions.datetime = groups[0].dimensions.datetime;
+  const groups = response.data.viewer.accounts[0].workersInvocationsScheduled;
+  groups[1].scheduledDatetime = groups[0].scheduledDatetime;
   assert.throws(() => evaluate({ graphqlResponse: response }), /duplicate natural Cron slot/);
 });
 
-test('fails closed when a CPU sample aggregates duplicate scheduled requests', () => {
-  assert.throws(() => evaluate({
-    graphqlResponse: graphqlResponse({ cpuRequests: 2 })
-  }), /exactly one error-free scheduled invocation/);
+test('fails closed when scheduled CPU history contains an unexpected Cron expression', () => {
+  const response = graphqlResponse();
+  response.data.viewer.accounts[0].workersInvocationsScheduled[0].cron = '0 * * * *';
+  assert.throws(() => evaluate({ graphqlResponse: response }), /approved Cron/);
 });
 
-test('fails closed when a scheduled CPU sample contains an invocation error', () => {
-  assert.throws(() => evaluate({
-    graphqlResponse: graphqlResponse({ cpuErrors: 1 })
-  }), /exactly one error-free scheduled invocation/);
+test('fails closed when scheduled CPU history contains an unexpected Worker or invocation status', () => {
+  for (const field of ['scriptName', 'status']) {
+    const response = graphqlResponse();
+    response.data.viewer.accounts[0].workersInvocationsScheduled[0][field] =
+      field === 'scriptName' ? 'another-worker' : 'exceededCpu';
+    assert.throws(() => evaluate({ graphqlResponse: response }), /did not complete successfully/);
+  }
+});
+
+test('fails closed when scheduled CPU invocation timestamps are outside the requested window', () => {
+  const response = graphqlResponse();
+  response.data.viewer.accounts[0].workersInvocationsScheduled[0].scheduledDatetime =
+    '2026-12-19T23:45:00.000Z';
+  assert.throws(() => evaluate({ graphqlResponse: response }), /outside the requested lookback window/);
 });
 
 test('projects only the remaining natural Cron steps for the current UTC day', () => {
@@ -448,8 +457,9 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
   const graphBody = JSON.parse(calls[0].options.body);
   assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
-  assert.match(graphBody.query, /rustyCronCpuGroups: workersInvocationsAdaptive/);
-  assert.match(graphBody.query, /cpuTimeP99/);
+  assert.match(graphBody.query, /workersInvocationsScheduled/);
+  assert.match(graphBody.query, /scheduledDatetime/);
+  assert.match(graphBody.query, /cpuTimeUs/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
   assert.equal(graphBody.variables.start, since);
   assert.equal(graphBody.variables.end, until);
