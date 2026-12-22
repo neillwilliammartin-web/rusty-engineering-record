@@ -742,8 +742,8 @@ test('estimates Workflow steps conservatively from every current-day instance', 
     ])
   });
   assert.equal(result.accountWideWorkflowInstancesToday, 2);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 90);
-  assert.equal(result.projectedWorkflowStepsToday, 2_025);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 92);
+  assert.equal(result.projectedWorkflowStepsToday, 2_070);
 });
 
 test('fails closed when existing Workflow instances leave insufficient account-wide headroom', () => {
@@ -801,8 +801,8 @@ test('projects only the remaining natural Cron steps for the current UTC day', (
     workflowInstancesResponse: workflowInstancesResponse(instances)
   });
   assert.equal(result.remainingHeartbeatsToday, 23);
-  assert.equal(result.plannedRemainingStepsToday, 1_035);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 990);
+  assert.equal(result.plannedRemainingStepsToday, 1_058);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 1_012);
   assert.equal(result.projectedWorkflowStepsToday, 2_025);
 });
 
