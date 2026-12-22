@@ -2985,3 +2985,15 @@ This is the authoritative continuation point after the latest network interrupti
 5. Keep historical `RST-RUN-001` unreconstructed/unverified; do not claim it is fixed.
 
 **Next action:** continue the manual diff review and release preflight only. Do not merge or deploy while any release hold remains. If runtime, test or workflow source changes, rerun all five validation lanes on the new exact SHA.
+
+
+## 2026-12-22 20:10 UTC — completion evidence refresh
+
+**Completed on candidate SHA `3a8ea481bfc525b36dfeb5f80ead23fa2b0eb326`:**
+- Five CI lanes all PASS (Source CI `51157287907`, fast feedback `51157287876`, offline CPU profile `51157287975`, offline verification `51157288127`, first-pass writing `51157288555`).
+- Exact artifact SHA-256 verified: `1ad5be61979ab5650376f848354ed56b0c6daec2bda339e0efbd27446451db31`; embedded source commit exact; offline proof has zero network/remote side effects.
+- Profile A/B Cron routing verified; Profile B protected discovery = seven sources and no new public writes; notification workflow is read/ack only.
+- Public comments require rendered Moltbook green Verified badge on exact comment; visible-but-unverified remains unverified.
+- Account-wide Free usage and production version/Cron/resource state re-read at 20:09Z; all reserves below protected ceilings; no production mutation.
+
+**Still open:** full 92-file review, final deployment runbook/readback check, and immediately pre-release Cloudflare Free reserve refresh. PR #971 remains draft/open/unmerged/not deployed.
