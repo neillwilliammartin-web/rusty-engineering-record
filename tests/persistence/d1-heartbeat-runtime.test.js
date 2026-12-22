@@ -751,7 +751,8 @@ test('uncertain community write is durably held and never blindly sent again', a
   assert.equal((await runtime.repository.getJob(job.id))?.state, 'queued');
   assert.deepEqual((await runtime.repository.listOpenJobs(500)).map(item => item.id), [job.id]);
 
-  const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000, scheduledTime: Date.parse('2026-12-15T19:45:00.000Z') });
+  // Use a Profile A slot: this regression exercises an uncertain follow write, not Profile B's read-only guard.
+  const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000, scheduledTime: Date.parse('2026-12-15T19:15:00.000Z') });
   assert.equal(first.status, 'held', JSON.stringify(first)); // The action stays safely held, but the heartbeat reports FAIL because public visibility is unconfirmed.
   assert.equal(first.heartbeatReport.outcome, 'FAIL');
   const firstReport = await runtime.getHeartbeatReport(first.logicalHeartbeatId);
