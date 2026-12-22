@@ -1,6 +1,6 @@
 # Notification Workflow Extraction Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Turn notification synchronisation into small, resumable inbox-page, post and comment work units while preserving the existing request budgets and public-action safeguards.
 
@@ -9,6 +9,30 @@
 **Tech Stack:** Node.js 24, JavaScript ES modules, existing D1 repositories, Cloudflare Workers Workflows design, node:test.
 
 **Spec:** `RUSTY-WORKFLOW-CPU-SLICING-DESIGN.md` (Source-level decomposition map; Required extraction order; Retry, replay and idempotency rules).
+
+## Implementation checkpoint — 2026-12-22T00:10Z
+
+- Exact tested candidate SHA: `30bcef536f94d8fd1abfd483e7fda2db877cb353`; all five exact-SHA gates passed, including Source CI **1,964/1,964**.
+- Tasks 1–4 below are complete as candidate-only source and offline Workflow work. The main Workflow now sequences inbox read/classification, per-item persistence, bounded post/comment work, one due public-comment reply draft/queue, deferred inbox cursor commit, then research.
+- The new reply draft unit does not publish. Public-write, authoritative rendered-readback and final acknowledgement remain the next extraction.
+- No production Workflow activation, binding, migration, deployment or live CPU proof. Worker v331 and the production schedule remain untouched.
+
+### Task 5: Extract one saved notification reply draft/queue unit
+
+- [x] Select one due public-comment notification with retry/cooldown awareness and exclude private/inbox events.
+- [x] Reuse the legacy AI attempt marker, deterministic job ID, editorial gate, failure classification, retry cooldown and notification/job linkage.
+- [x] Add separate zero-automatic-retry Workflow selection and draft/queue steps; keep comment and draft text out of the Workflow envelope.
+- [x] Defer the inbox-page cursor commit while selected posts or eligible reply work remain; retain research progress when a page is held but no active notification unit remains.
+- [x] Add replay, held-draft, private-event exclusion and cursor-order tests; validate all five exact-SHA gates.
+
+### Task 6: Extract public write, rendered readback and final acknowledgement
+
+- [ ] Select one due public reply job as a durable work unit without changing action caps or ordering.
+- [ ] Persist an idempotent pre-write reservation and never automatically retry a public write or challenge.
+- [ ] Separate the authoritative rendered Posts/Comments readback from the write step; retain exact job/content correlation.
+- [ ] Acknowledge the notification only after the rendered item has the Moltbook green Verified badge. Visible-but-unverified and API-only success remain distinct.
+- [ ] Add replay, uncertain-write, no-duplicate, budget, 21-second gap and daily-cap tests; run all five exact-SHA gates.
+- [ ] Keep production activation and Cloudflare CPU claims out of scope until separately authorised and evidenced.
 
 ## Global Constraints
 
@@ -42,11 +66,11 @@
 - Returns: `{ valid, items, publicItems, noReplyItems, unclassifiedItems, itemCount, hasMore, nextCursor, cursorUnavailable }`.
 - Preserve existing event-type normalization, stable-ID deduplication, private-message exclusion from public work and cursor-unavailable semantics.
 
-- [ ] Write tests for valid pages, duplicate IDs, private-message exclusion, no-reply and unclassified typed events, invalid response shape, and missing/repeated next cursor.
-- [ ] Run the focused notification test and confirm the new tests fail because the classifier is not implemented.
-- [ ] Implement the pure classifier and replace the inline classification loop in `sync()` without changing summary or cursor behavior.
-- [ ] Run the focused notification test and the full `npm test` suite.
-- [ ] Commit the classifier and tests.
+- [x] Write tests for valid pages, duplicate IDs, private-message exclusion, no-reply and unclassified typed events, invalid response shape, and missing/repeated next cursor.
+- [x] Run the focused notification test and confirm the new tests fail because the classifier is not implemented.
+- [x] Implement the pure classifier and replace the inline classification loop in `sync()` without changing summary or cursor behavior.
+- [x] Run the focused notification test and the full `npm test` suite.
+- [x] Commit the classifier and tests.
 
 ### Task 2: Carry request-budget counters across runtime steps
 
@@ -61,12 +85,12 @@
 - Add optional `requestBudgetState` to `createRustyWorkerRuntime` options and expose a safe snapshot of all lane counters.
 - Store plain JSON snapshots keyed by the exact lane name; a recreated fetch wrapper must resume the same `used` count. Reject incompatible or invalid snapshots instead of silently resetting a lane.
 
-- [ ] Write tests proving a serialised Profile B budget resumes at its previous discovery/optional/thread counts and cannot exceed 1/7/3 across two wrapper creations.
-- [ ] Write tests proving all other named lanes retain their counters and invalid/mismatched snapshots fail closed.
-- [ ] Run the focused runtime-factory tests and confirm the new tests fail.
-- [ ] Implement state restoration and update-after-each-attempt semantics; count failed network attempts exactly as the existing wrapper does.
-- [ ] Run focused tests and full `npm test`.
-- [ ] Commit the budget-state implementation and tests.
+- [x] Write tests proving a serialised Profile B budget resumes at its previous discovery/optional/thread counts and cannot exceed 1/7/3 across two wrapper creations.
+- [x] Write tests proving all other named lanes retain their counters and invalid/mismatched snapshots fail closed.
+- [x] Run the focused runtime-factory tests and confirm the new tests fail.
+- [x] Implement state restoration and update-after-each-attempt semantics; count failed network attempts exactly as the existing wrapper does.
+- [x] Run focused tests and full `npm test`.
+- [x] Commit the budget-state implementation and tests.
 
 ### Task 3: Extract one-post and one-comment resumable work
 
@@ -80,12 +104,12 @@
 - A comment work item must use the existing deterministic notification ID and durable notification/job records.
 - Keep `sync()` as a compatibility orchestrator that invokes the same work-item operations in the existing order and with the existing per-wake limits.
 
-- [ ] Add restart tests for interruption between posts and between comments, including deterministic IDs and no duplicate reply jobs.
-- [ ] Add a test proving the post/comment cursors remain unchanged when an item save fails.
-- [ ] Run the focused notification tests and confirm the new cases fail for the missing resumable operation.
-- [ ] Extract the smallest bounded post and comment operations; persist each item's completion before moving its cursor.
-- [ ] Run focused tests and full `npm test`.
-- [ ] Commit the resumable notification work units and tests.
+- [x] Add restart tests for interruption between posts and between comments, including deterministic IDs and no duplicate reply jobs.
+- [x] Add a test proving the post/comment cursors remain unchanged when an item save fails.
+- [x] Run the focused notification tests and confirm the new cases fail for the missing resumable operation.
+- [x] Extract the smallest bounded post and comment operations; persist each item's completion before moving its cursor.
+- [x] Run focused tests and full `npm test`.
+- [x] Commit the resumable notification work units and tests.
 
 ### Task 4: Verify the notification phase boundary
 
@@ -94,10 +118,10 @@
 - Modify: `WORK-RESUME-STATE.md`
 - Modify: `CHANGELOG.md`
 
-- [ ] Record exact changed paths, commit SHA and UTC timestamps; do not update production status without fresh Cloudflare readback.
-- [ ] Confirm the existing local two-process Workflow persistence test remains in the recursive full-suite collector.
-- [ ] Run exact-head Source CI, first-pass writing, offline verification, fast PR feedback and offline CPU profile gates.
-- [ ] Record notification work-unit and request-budget proof as offline evidence only; leave the production Workflow coordinator and research extraction explicitly outstanding.
+- [x] Record exact changed paths, commit SHA and UTC timestamps; do not update production status without fresh Cloudflare readback.
+- [x] Confirm the existing local two-process Workflow persistence test remains in the recursive full-suite collector.
+- [x] Run exact-head Source CI, first-pass writing, offline verification, fast PR feedback and offline CPU profile gates.
+- [x] Record notification work-unit, research-coordinator and request-budget proof as candidate/offline evidence only; keep production Workflow activation and live per-step CPU proof outstanding.
 
 ---
 
