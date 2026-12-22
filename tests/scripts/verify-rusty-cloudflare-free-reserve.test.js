@@ -222,10 +222,10 @@ test('accepts the exact natural Cron slot count for a non-aligned 48-hour lookba
     graphqlResponse: graphqlResponse({
       cpuStart,
       cpuUntil: until,
-      cpuSamples: Array.from({ length: 95 }, () => 1_000)
+      cpuSamples: Array.from({ length: 96 }, () => 1_000)
     })
   });
-  assert.equal(result.scheduledCpuSampleCount, 95);
+  assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuWindow.from, cpuStart);
   assert.equal(result.scheduledCpuWindow.to, until);
 });
@@ -297,8 +297,17 @@ test('fails closed when scheduled CPU invocation timestamps are outside the requ
 
 test('projects only the remaining natural Cron steps for the current UTC day', () => {
   const instances = Array.from({ length: 22 }, (_, index) => completeInstance(index));
+  const until = '2026-12-22T12:20:00.000Z';
+  const cpuStart = '2026-12-20T12:20:00.000Z';
   const result = evaluate({
-    until: '2026-12-22T12:20:00.000Z',
+    until,
+    cpuStart,
+    cpuUntil: until,
+    graphqlResponse: graphqlResponse({
+      cpuStart,
+      cpuUntil: until,
+      cpuSamples: Array.from({ length: 96 }, () => 1_000)
+    }),
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse(instances)
   });
