@@ -5,6 +5,8 @@ import { createRustyResearchWorkflowClass } from '../../src/worker/research-work
 
 test('Cloudflare Workflow adapter forwards the durable event, step and bound environment', async () => {
   const calls = [];
+  const stepCalls = [];
+  const reports = [];
   class WorkflowEntrypointStub {
     constructor(ctx, env) {
       this.ctx = ctx;
@@ -15,13 +17,14 @@ test('Cloudflare Workflow adapter forwards the durable event, step and bound env
     calls.push(input);
     return { status: 'complete', heartbeatId: input.event.payload.heartbeatId };
   };
-  const WorkflowClass = createRustyResearchWorkflowClass(WorkflowEntrypointStub, runner);
+  const reporter = async input => { reports.push(input); };
+  const WorkflowClass = createRustyResearchWorkflowClass(WorkflowEntrypointStub, runner, reporter);
   assert.equal(WorkflowClass.name, 'RustyResearchWorkflow');
 
   const ctx = { invocation: 'cloudflare-context' };
   const env = { DB: { binding: 'isolated-test' } };
   const event = { payload: { heartbeatId: 'workflow-test-1' } };
-  const step = { do() {} };
+  const step = { async do(name, options, callback) { stepCalls.push({ name, options }); return callback(); } };
   const instance = new WorkflowClass(ctx, env);
   const result = await instance.run(event, step);
 
