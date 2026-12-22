@@ -902,7 +902,7 @@ export function createMoltbookHeartbeatPlatform({
       apiPosts: listRoot.posts
     };
   }
-  async function verifyProfilePost(postId, intent, submission = null) {
+  async function verifyProfilePost(postId, intent) {
     // The individual post endpoint is the authoritative readback when a
     // submission response supplied its remote ID. Profile tabs are bounded
     // and can lag; absence from that list must not turn a visible post into
@@ -1163,7 +1163,7 @@ export function createMoltbookHeartbeatPlatform({
                 verified, remoteId: String(idOf(comment)),
                 verificationStatus: verified ? 'verified' : (statusConflict ? status : 'unknown'),
                 renderedVerificationStatus: rendered.verified ? 'verified' : rendered.found ? 'unverified' : 'unknown',
-                renderedReadbackEvidence: { source: 'public-post-page-html', ...rendered },
+                renderedBadgeEvidence: { source: 'public-post-page-html', ...rendered },
                 threadListed: false,
                 profileListed: true,
                 parentRelationConfirmed,
@@ -1204,7 +1204,7 @@ export function createMoltbookHeartbeatPlatform({
       available: true, visible: true, verified, remoteId: String(remoteId),
       verificationStatus: verified ? 'verified' : (statusConflict ? apiVerificationStatus : 'unknown'),
       renderedVerificationStatus: rendered.verified ? 'verified' : rendered.found ? 'unverified' : 'unknown',
-      renderedReadbackEvidence: { source: 'public-post-page-html', ...rendered },
+      renderedBadgeEvidence: { source: 'public-post-page-html', ...rendered },
       threadListed: true,
       readbackSource: rendered.found ? 'anonymous-public-thread-comments+rendered-public-post-page' : 'anonymous-public-thread-comments',
       evidence: verified ? 'anonymous-public-post-comment-and-rendered-green-badge-confirmed'
