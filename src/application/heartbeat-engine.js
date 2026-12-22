@@ -1262,7 +1262,7 @@ export async function persistPublicActionOutcomeWorkUnit({
     throw new TypeError('public action outcome persistence requires a saved intent and completed readback');
   }
   const safeSubmission = safePublicSubmissionResult(submissionResult);
-  await storage.recordOutcome({
+  const outcome = {
     actionId: intent.id,
     idempotencyKey: intent.idempotencyKey,
     transportOutcome,
@@ -1284,9 +1284,27 @@ export async function persistPublicActionOutcomeWorkUnit({
       verificationLearningRecordSaved: safeSubmission?.verificationLearningRecordSaved === true
     },
     resolution
-  });
+  };
+  if (typeof storage.getPublicOutcome !== 'function') {
+    throw new TypeError('public action outcome persistence requires an idempotent outcome reader');
+  }
+  const previous = await storage.getPublicOutcome(intent.id);
+  const sameOutcome = previous &&
+    ['transportOutcome', 'publicReadback', 'publicReadbackEvidence', 'publicMetrics',
+      'submissionEvidence', 'resolution'].every(key =>
+      JSON.stringify(previous[key] ?? null) === JSON.stringify(outcome[key] ?? null));
+  if (sameOutcome) {
+    return Object.freeze({
+      saved: false,
+      reused: true,
+      actionId: intent.id,
+      resolutionState: resolution.state
+    });
+  }
+  await storage.recordOutcome(outcome);
   return Object.freeze({
     saved: true,
+    reused: false,
     actionId: intent.id,
     resolutionState: resolution.state
   });
