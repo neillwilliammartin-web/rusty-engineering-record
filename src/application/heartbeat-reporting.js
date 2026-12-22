@@ -1079,6 +1079,26 @@ export function buildHeartbeatReport({
       description: describeDeferredReason(cleanLine(event.details?.reason)),
       jobId: cleanLine(event.details?.jobId)
     }));
+  const publicActionReadbacks = normalizedEvents
+    .filter(isPublicActionEvent)
+    .filter(event => typeof event.details?.actionId === 'string')
+    .map(event => ({
+      at: event.at,
+      actionId: event.details.actionId,
+      jobId: cleanLine(event.details?.jobId),
+      actionKind: cleanLine(event.details?.actionKind ?? event.details?.jobKind),
+      jobState: cleanLine(event.details?.jobState),
+      publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
+      publicReadbackVisible: publicVisible(event),
+      publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus) ?? 'unknown',
+      renderedVerificationStatus: cleanLine(event.details?.renderedVerificationStatus) ?? 'unknown',
+      renderedBadgeEvidence: event.details?.renderedBadgeEvidence &&
+        typeof event.details.renderedBadgeEvidence === 'object'
+        ? structuredClone(event.details.renderedBadgeEvidence) : null,
+      readbackSource: cleanLine(event.details?.readbackSource),
+      remoteId: cleanLine(event.details?.remoteId),
+      resolution: cleanLine(resolutionState(event))
+    }));
   const heldPublicActions = normalizedEvents
     .filter(event => event.type === 'public-action-held' && !publicVisible(event))
     .map(event => ({
@@ -1106,6 +1126,7 @@ export function buildHeartbeatReport({
     socialPulse,
     notificationWarnings,
     deferredWork,
+    publicActionReadbacks,
     heldPublicActions,
     visibleButUnverifiedActions,
     startedAt: start,
@@ -1237,6 +1258,25 @@ export function formatHeartbeatReport(report) {
   lines.push(...(deferredWork.length
     ? deferredWork.map(item => `- ${item.description ?? 'Work was deferred.'} (reason code: ${item.reason ?? 'unspecified'})${item.jobId ? ` (job ${item.jobId})` : ''}`)
     : ['- No deferred worker steps recorded.']));
+  lines.push('', 'PUBLIC ACTION READBACK EVIDENCE');
+  const publicActionReadbacks = Array.isArray(report.publicActionReadbacks) ? report.publicActionReadbacks : [];
+  lines.push(...(publicActionReadbacks.length
+    ? publicActionReadbacks.map(item => {
+        const badge = item.renderedBadgeEvidence
+          ? (item.renderedBadgeEvidence.verified === true ? 'green Verified badge confirmed'
+            : item.renderedBadgeEvidence.found === true ? 'rendered item found; green badge not confirmed'
+              : 'rendered badge not found')
+          : 'rendered badge evidence not available';
+        return '- ' + item.actionKind + ' ' + item.actionId +
+          '; public readback: ' + (item.publicReadbackStatus ?? 'unknown') +
+          '; visible: ' + (item.publicReadbackVisible ? 'yes' : 'no') +
+          '; verification: ' + (item.publicVerificationStatus ?? 'unknown') +
+          '; rendered: ' + (item.renderedVerificationStatus ?? 'unknown') +
+          '; ' + badge +
+          (item.readbackSource ? '; source: ' + item.readbackSource : '') +
+          (item.remoteId ? '; Moltbook item: ' + item.remoteId : '') + '.';
+      })
+    : ['- NOT AVAILABLE: no per-action public readback evidence was recorded in this heartbeat.']));
   lines.push('', 'PUBLIC ACTIONS HELD FOR VERIFICATION');
   const heldPublicActions = Array.isArray(report.heldPublicActions) ? report.heldPublicActions : [];
   lines.push(...(heldPublicActions.length
