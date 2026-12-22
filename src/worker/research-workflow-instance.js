@@ -5,6 +5,7 @@ import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.j
 import {
   advanceHeartbeatWorkflowEnvelope,
   createHeartbeatWorkflowEnvelope,
+  getHeartbeatWorkflowStepName,
   getHeartbeatWorkflowStepOptions,
   HEARTBEAT_WORKFLOW_LIMITS,
   validateHeartbeatWorkflowEnvelope
