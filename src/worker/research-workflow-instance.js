@@ -147,8 +147,9 @@ export async function runResearchWorkflowInstance({
     now: payload.scheduledAt,
     runtimeFactory
   });
-  if (replySelectionOutcome.envelope.workUnit !== null ||
-      replySelectionOutcome.status === 'step-ceiling') {
+  if (replySelectionOutcome.status === 'step-ceiling' ||
+      (replySelectionOutcome.status !== 'available' &&
+       replySelectionOutcome.envelope.workUnit !== null)) {
     return Object.freeze({
       status: replySelectionOutcome.status,
       notificationStatus: notificationOutcome.status,
