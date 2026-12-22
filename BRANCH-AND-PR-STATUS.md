@@ -1,3 +1,15 @@
+## 2026-12-22T03:20Z — PR #963 exact-head validation and live CPU reserve
+
+- PR #963 remains open, draft, unmerged and mergeable.
+- Exact validated code-bearing SHA `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`; all five gates passed: Source CI `50962013134` (**2,076/2,076 tests**), first-pass `50962013109`, offline verification `50962013098`, fast feedback `50962013100`, CPU profile `50962013085`.
+- Immutable artifact `17505933556`; ZIP SHA-256 `f355089f8b52c8a6d349f625119f64c929c650720aa6ac9a6464640d0a3ada8b`.
+- Full account-wide Free reserve verification is integrated, including 48-hour scheduled CPU samples. Owner-confirmed Cloudflare `standard=Free` is recorded in AGENTS, Operator Handbook and Decision Log.
+- Live CPU p95 1,194.984 ms and max 2,041.38 ms fail the required <5 ms p95 / <10 ms max thresholds. The guard blocks release.
+- Offline writing scorer improved 67.0%; London-time conversion improved 58.8%, with exact output equality. Offline only.
+- `RST-RUN-001`, production Workflow activation and automatic Firecrawl capture remain blockers. Production Worker v331 unchanged; no live resource mutation or deployment.
+
+---
+
 ## 2026-12-22T01:47:13.251Z — PR #963 exact-head validation
 
 - PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains open, draft, unmerged and mergeable.

@@ -1,3 +1,12 @@
+## RUSTY-20261222-029 — live Cron CPU must pass account-wide Free reserve guard
+
+- **Recorded:** 2026-12-22T03:22:14.005Z.
+- The controlled release reserve verifier must query 48 hours of scheduled Worker CPU history and fail closed unless p95 is below 5 ms and every sample is below the 10 ms Free Cron ceiling.
+- The live snapshot at 2026-12-22T03:18:25.588Z returned 96 samples: median 649.495 ms, p95 1,194.984 ms and maximum 2,041.38 ms. This is a release blocker, not an offline benchmark issue.
+- The account-wide verifier covers AI, Worker requests, D1 usage/storage, Workflow inventory/step headroom and scheduled CPU. The owner-confirmed `standard=Free` interpretation remains binding and does not relax any quota or CPU threshold.
+
+---
+
 ## RUSTY-20261222-028 — Cloudflare standard label is Free for this account
 
 - **Recorded:** 2026-12-22T03:18:01.810Z.

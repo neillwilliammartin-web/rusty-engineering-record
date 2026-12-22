@@ -1,3 +1,15 @@
+## RUSTY-20261222-029 — account-wide Free reserve and live Cron CPU guard
+
+- **Recorded:** 2026-12-22T03:22:14.005Z. Candidate validated code-bearing SHA: `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`; PR #963 remains draft/unmerged.
+- Added a 48-hour scheduled Cron CPU check to the controlled release reserve verifier using Cloudflare's `workersInvocationsScheduled` dataset. The guard requires at least 48 valid samples, the expected Cron, successful invocation status, p95 below 5 ms and maximum below the 10 ms Free Cron ceiling.
+- Verified the GraphQL query against the live account. The latest 96-sample snapshot measured median 649.495 ms, p95 1,194.984 ms and maximum 2,041.38 ms, so the guard correctly blocks deployment.
+- The account-wide verifier also checks Workers AI, Worker requests, D1 inventory/storage/rows and Workflow inventory/step headroom. Owner-confirmed `usage_model=standard` is Free for this account; the verifier accepts `standard` and legacy `bundled`.
+- Exact-SHA CI passed 2,076/2,076 tests; all five candidate workflows passed. Artifact `17505933556`, ZIP SHA-256 `f355089f8b52c8a6d349f625119f64c929c650720aa6ac9a6464640d0a3ada8b`.
+- Offline CPU benchmarks: writing scorer 67.0% lower and London-time conversion 58.8% lower with exact output equality. These are not live CPU proof.
+- No production deployment, Workflow resource/binding, migration, secret change, public action, Firecrawl capture or paid service.
+
+---
+
 ## RUSTY-20261222-026 — durable public-action preparation and single-writer submission validated
 
 - **Recorded:** 2026-12-22T02:28:40Z. Candidate code-bearing SHA: `aacf538e2be56c761aedf331c5135e9a7ffb41ea`; PR #963 remains open, draft, unmerged and mergeable.

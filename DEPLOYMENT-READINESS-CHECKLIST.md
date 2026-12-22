@@ -1,9 +1,9 @@
 # Rusty deployment-readiness checklist
 
-**Last updated:** 2026-12-22T02:01:16.601Z  
+**Last updated:** 2026-12-22T03:22:14.005Z
 **Active candidate:** [PR #963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963)  
 **Branch:** `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`  
-**Current exact head:** `977d20c2499f4f21415b0e957a4e4dba9897ca74`
+**Latest validated code-bearing SHA:** `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`
 
 > **Resume phrase:** “continue with the checklist”. After a disconnect, read the mandatory Rusty instructions and current release-branch records, then this checklist and the top of `WORK-RESUME-STATE.md`. Continue inside this single candidate. Do not open parallel repair PRs or start another workspace.
 
@@ -14,15 +14,18 @@ The owner authorises deployment **when safe and ready**. This supersedes the tem
 ## Current verified position
 
 - PR #963 is open, draft, unmerged and mergeable; it remains the only active engineering candidate.
-- **Five required candidate workflows passed on exact executable-source SHA `15ed341a52a06475e5866e3ffc9fd5dc4ec649c9`:** Source CI `50954500921`, first-pass writing `50954500889`, offline verification `50954500892`, fast PR feedback `50954500967`, and offline CPU profile `50954501071`.
-- Source CI passed **2,029/2,029 tests**, exact-SHA offline acceptance proof, production and isolated Wrangler dry-runs, byte-for-byte reproducible build, deployable-asset hashes and immutable candidate artifact.
-- **Immutable candidate artifact:** GitHub artifact `17503578547`; ZIP SHA-256 `67959a2d94282e5beb54aeaa910a3d9a7729b47feec79a26030521d98ac681bd`; bundle TAR SHA-256 `b407cf0369736931c7155e864015936e2f13bdcb239fc6024874cda5fbb3cf88`; deployable `index.js` SHA-256 `d43d48cc4855adb78e2e68e393961bc2da34a1fcd8ffc24cb7f409c567d57185`; source map SHA-256 `0ffcef6fc420b93d1e31909bc5db77e1f4f895c718c133ffc83fede44413c94d`. Embedded proof confirms zero Workers AI calls, Cloudflare API calls, remote Worker deployments, remote D1/KV operations, public writes or external fetches.
-- The public-action path now persists a prepared marker after the exact intent, running job and usage reservation are saved; D1 uses a compare-and-swap `prepared → started` claim with owner-job, outcome and reservation checks. Only the successful claimant can POST. Existing started/receipt-saved markers remain GET-only; orphaned running intents without a marker are deferred to a separate durable GET-only Workflow step and their exact pending usage reservation is conservatively retained/settled, including across UTC midnight. D1 and in-memory adapters have matching contracts and crash/replay/concurrency tests.
-- The coordinator resumes a prepared marker after a lost Workflow checkpoint, reloads the exact saved intent/reservation and carries only bounded IDs/status in Workflow state. Deadline/no-send outcomes close a prepared marker without a POST.
-- **Matched offline benchmarks:** writing scorer baseline 0.0825 ms/call versus candidate 0.0292 ms/call (**64.7% lower**, exact output equality); modern London-time conversion baseline 19.197 ms versus candidate 7.462 ms per 1,825 conversions (**61.1% lower**, exact result equality). The offline profile contains 37 Node/V8 test areas; none of these measurements proves Cloudflare CPU compliance.
-- **Live CPU is still a release blocker.** A 48-hour Observability calculation over 100 sampled scheduled invocations returned p95/max CPU `1,113 ms`, average `669.8 ms`, and p95 wall time `145,971 ms`. Eight `RST-RUN-001` failures were returned for 21 December. One exact trace (`rusty-online-20261221191500000`) measured 829 ms CPU, 84,739 ms wall time and 404 spans; the trace did not expose the underlying caught exception, so the logical root cause remains unclassified. Offline Node/V8 profiles do not prove Cloudflare CPU compliance.
-- Read-only production Worker settings confirm there is no Workflow binding and no `FIRECRAWL_API_KEY` secret binding. The production entrypoint remains `src/worker/index.js`; the Workflow worker remains an isolated alternate entrypoint. Automatic Firecrawl capture/reservation is not integrated; existing persistence validates supplied rendered captures only. No Firecrawl credit was used.
-- The current controlled release workflow's resource reserve check is D1-specific, not a complete account-wide Cloudflare Free usage check. Production Workflow resource/binding, Firecrawl key/capture integration and full Free reserve proof remain outstanding.
+- **Five required candidate workflows passed on exact executable-source SHA `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`:** Source CI `50962013134`, first-pass writing `50962013109`, offline verification `50962013098`, fast PR feedback `50962013100`, and offline CPU profile `50962013085`.
+- Source CI passed **2,076/2,076 tests**, exact-SHA offline acceptance proof, production and isolated Wrangler dry-runs, byte-for-byte reproducible build, deployable-asset hashes and immutable candidate artifact.
+- **Immutable candidate artifact:** GitHub artifact `17505933556`; ZIP SHA-256 `f355089f8b52c8a6d349f625119f64c929c650720aa6ac9a6464640d0a3ada8b`. The embedded offline proof recorded zero Workers AI calls, Cloudflare API calls, remote Worker deployments, remote D1/KV operations, public writes or external fetches.
+- The durable public-action path now persists the exact intent, existing usage reservation and running-job state before the prepared marker; D1 uses a compare-and-swap `prepared → started` claim with owner-job, outcome and reservation checks. Only the unique successful claimant may POST. Started/receipt-saved markers remain GET-only; orphaned running intents without a marker are deferred to a separate durable GET-only Workflow step. Crash/replay/concurrency coverage passed.
+- **Latest isolated CPU benchmarks:** writing scorer baseline 0.0705 ms/call versus candidate 0.0233 ms/call (**67.0% lower**, exact output equality); modern London-time conversion baseline 15.474 ms versus candidate 6.372 ms per 1,825 conversions (**58.8% lower**, exact result equality). The 37-unit Node/V8 profile is offline evidence only.
+- **A live Cron CPU release gate is now integrated** into the controlled release reserve verifier. It reads 48 hours of `workersInvocationsScheduled` samples and fails closed unless p95 is below 5 ms and every sample is below the 10 ms Free Cron ceiling. The live Cloudflare GraphQL query was validated and returned 96 samples, all with the expected Cron and successful invocation status.
+- **Current live CPU snapshot (2026-12-22T03:18:25.588Z):** median **649.495 ms**, p95 **1,194.984 ms**, maximum **2,041.38 ms**. This fails both CPU release thresholds by a wide margin. Offline optimisation does not override this live blocker.
+- **Account-wide Free reserve snapshot:** Workers AI **378.6848 neurons** and Worker requests **14** at 03:18Z. The 03:07Z D1 snapshot showed 10 databases (the account limit), 104,939,520 bytes total storage, largest database 91,299,840 bytes, 120,256 rows read and 2,823 rows written. Workflow inventory showed one deleted Workflow with zero instances; planned capacity remains 2,160 of 3,000 steps/day and 49 of 50 subrequests/instance. Do not create another D1 database.
+- Cloudflare's `usage_model=standard` label is **Free for this account**, as explicitly confirmed by the owner. The verifier accepts `standard` and legacy `bundled`, while rejecting `unbound`, `paid` and unknown values. This clarification does not waive any Free quota or CPU limit; never ask the owner to clarify it again.
+- **Logical `RST-RUN-001` remains unresolved.** The 21 December 19:15 heartbeat `rusty-online-20261221191500000` returned `unclassified-runtime-error`; its trace had 404 spans, 84,739 ms wall time and 829.328 ms CPU, but no exception span or usable source frame. Do not conflate this with CPU overrun or claim a root cause.
+- Read-only production settings still show no production Workflow binding and no `FIRECRAWL_API_KEY` secret binding. Automatic Firecrawl capture/reservation is not integrated; supplied rendered-evidence validation is not a capture. Last recorded Firecrawl balance was 707/1,000 credits; no credits were spent.
+- The controlled release workflow now has an **account-wide** reserve verifier covering Workers AI, Worker requests, D1 inventory/storage/rows, Workflow inventory/step headroom and 48-hour scheduled CPU history; it is no longer D1-only. The reserve check is implemented, but the current live CPU measurements fail it.
 - **No production deployment, Workflow resource/binding, secret change, migration, public write or Firecrawl credit use occurred.** £0 / Cloudflare Free and Gemma 4 26B constraints remain intact.
 
 ## 1. Finish public-action safety extraction
@@ -48,9 +51,10 @@ The owner authorises deployment **when safe and ready**. This supersedes the tem
 - [ ] Decompose remaining monolithic heartbeat/research/public-action work into bounded, deterministic, resumable Workflow steps.
 - [x] Preserve active lease, request-budget snapshots, daily counters, deadlines, cursor semantics and all existing public-action safeguards.
 - [ ] Profile representative worst-case work per step. Engineering target: p95 below 5 ms and no step at/above the 10 ms Cloudflare Cron CPU reference.
-- [ ] Prove 45 steps/heartbeat and 50 subrequests/instance; prove daily headroom (45 × 48 = 2,160 of 3,000 steps).
+- [x] Add fail-closed budget enforcement and tests for 45 steps/heartbeat, 50 subrequests/instance and 2,160/3,000 planned Workflow steps/day (840 planned headroom); production Workflow activation/runtime proof remains separate.
 - [ ] Investigate logical `RST-RUN-001`; do not conflate it with CPU overruns or claim an unproven root cause.
-- [ ] Obtain a fresh safe account-wide Cloudflare Free reserve check within the controlled release gate. No paid upgrade, overage or quota bypass.
+- [x] Integrate the account-wide Free reserve verifier into the controlled release workflow (AI, Worker requests, D1, Workflow inventory/steps and 48-hour Cron CPU). The owner-confirmed `standard=Free` label is accepted.
+- [ ] Pass the live CPU gate: latest 48-hour p95 is 1,194.984 ms and max 2,041.38 ms; required p95 is below 5 ms and max below 10 ms. No paid upgrade, overage or quota bypass.
 
 ## 4. Preserve mandatory operating safeguards
 
@@ -67,12 +71,12 @@ The owner authorises deployment **when safe and ready**. This supersedes the tem
 
 ## 5. Final exact-candidate validation
 
-- [x] Five candidate workflows passed on exact head `977d20c2499f4f21415b0e957a4e4dba9897ca74`.
+- [x] Five candidate workflows passed on exact code-bearing SHA `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde` (Source CI `50962013134`; first-pass `50962013109`; offline verification `50962013098`; fast feedback `50962013100`; CPU profile `50962013085`).
 - [ ] Finish engineering and inspect the complete final diff.
 - [ ] Run all required gates again on the final exact candidate SHA; no stale-SHA evidence.
-- [x] Confirm full offline suite (2,027/2,027), local two-process Wrangler restart test, exact-SHA acceptance proof, reproducible production build, immutable artifact/checksum and writing/verification/CPU regressions.
+- [x] Confirm full offline suite (2,076/2,076), local two-process Wrangler restart test, exact-SHA acceptance proof, reproducible production build, immutable artifact `17505933556` / SHA-256 `f355089f8b52c8a6d349f625119f64c929c650720aa6ac9a6464640d0a3ada8b`, and writing/verification/CPU regressions.
 - [ ] Confirm release workflow files and documentation match executable reality. Remote isolated-runtime workflow is disabled and must not be represented as passed.
-- [x] Refresh the deployment checklist and handover with exact evidence/timestamps; completion register/status still need final reconciliation before release.
+- [x] Refresh the deployment checklist, handover, completion register, current status, branch status and changelog with exact evidence/timestamps; repeat reconciliation after any further code change.
 - [ ] Mark PR #963 ready only when the candidate is complete and reviewable.
 
 ## 6. Controlled production release

@@ -1,14 +1,16 @@
-# Candidate continuity update — 2026-12-22T02:01:16.601Z
+# Candidate continuity update — 2026-12-22T03:22:14.005Z
 
 - Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
-- Owner authorises deployment **when safe and ready**, conditional on every exact-SHA and controlled release gate; none is waived.
-- One active candidate: PR #963 on `candidate/rusty-cpu-20261221`. Exact head `977d20c2499f4f21415b0e957a4e4dba9897ca74` passed all five candidate workflows. Last recorded production Worker is v331; live CPU compliance unresolved.
-- Next engineering item: integrate prepared public-action hand-off into durable coordinator, implement atomic submission claim and prove crash/replay/concurrency safety.
-- This update is documentation-only; production resources and live activity untouched.
+- PR #963 remains open, draft, unmerged and mergeable. Latest validated code-bearing SHA: `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`; all five exact-SHA candidate workflows passed, including Source CI **2,076/2,076**.
+- The account-wide Cloudflare Free reserve verifier now includes 48-hour scheduled Cron CPU history. Owner-confirmed `usage_model=standard` is treated as Free.
+- Latest live 48-hour CPU snapshot: 96 invocations; median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms. The 5 ms p95 / 10 ms max guard fails; deployment remains blocked.
+- `RST-RUN-001` remains unclassified; exact 19:15 trace had 404 spans and no exception frame. Firecrawl automatic capture and production Workflow activation remain outstanding.
+- Last recorded production Worker v331; no production deployment, Workflow resource/binding, migration, secret change, public write or Firecrawl capture occurred.
+
 
 ---
 
-# Current production and candidate status — 2026-12-22
+# Superseded snapshot — 2026-12-22T02:01:16.601Z (retained for history)
 
 ## Live production
 - Worker `rusty-moltbook-live` v331 remains the last recorded production version at 100% traffic; the natural schedule remains :15 and :45 UTC.

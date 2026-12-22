@@ -1,3 +1,19 @@
+## 2026-12-22T03:20Z — account-wide Free reserve and live Cron CPU gate validated
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, remains open/draft/unmerged/mergeable.
+- **Exact validated code-bearing SHA:** `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`.
+- **All five exact-SHA gates passed:** Source CI `50962013134` (**2,076/2,076 tests, zero failures**); first-pass writing `50962013109`; offline verification `50962013098`; fast PR feedback `50962013100`; offline CPU profile `50962013085`.
+- **Immutable artifact:** `17505933556`, ZIP SHA-256 `f355089f8b52c8a6d349f625119f64c929c650720aa6ac9a6464640d0a3ada8b`.
+- The controlled release verifier now checks account-wide Workers AI, Worker requests, D1 inventory/storage/rows, Workflow inventory/step headroom and 48-hour `workersInvocationsScheduled` CPU samples. It fails closed unless Cron CPU p95 is below 5 ms and every sample is below the 10 ms Free Cron ceiling.
+- Owner clarification is binding: Cloudflare `usage_model=standard` is Free for this account. The verifier accepts `standard` and legacy `bundled`; it rejects `unbound`, `paid` and unknown models. Never ask the owner to clarify again.
+- **Live 48-hour CPU snapshot (2026-12-22T03:18:25.588Z):** 96 scheduled invocations, median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms. This fails the 5 ms p95 and 10 ms max thresholds; the release guard correctly blocks deployment.
+- **Offline CPU evidence:** writing scorer 0.0705→0.0233 ms/call (**67.0% lower**, exact output equality); London-time conversion 15.474→6.372 ms per 1,825 conversions (**58.8% lower**, exact equality). 37 Node/V8 profiles; no claim of live CPU compliance.
+- **Other live resource snapshot:** at 03:18Z, Workers AI 378.6848 neurons and Worker requests 14. At 03:07Z, D1 had 10 databases, 104,939,520 bytes total, largest 91,299,840 bytes, 120,256 rows read and 2,823 written. Workflow inventory contained one deleted resource with zero instances; planned Workflow capacity is 2,160/3,000 steps/day and 49/50 subrequests per instance.
+- `RST-RUN-001` remains unresolved: `rusty-online-20261221191500000` returned `unclassified-runtime-error`; its trace had 404 spans, 84,739 ms wall time and 829.328 ms CPU, but no exception span or usable source frame.
+- Automatic Firecrawl capture/reservation remains unintegrated; last recorded balance 707/1,000, with no credits spent. Production Workflow resource/binding and Firecrawl secret remain absent. No production deployment or mutation occurred.
+
+---
+
 ## 2026-12-22 — verification decision memoization validated
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, remains open/draft/unmerged/mergeable.

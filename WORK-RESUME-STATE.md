@@ -1,21 +1,24 @@
 # RESUME FIRST — Rusty deployment checklist
 
-**Last updated:** 2026-12-22T02:01:16.601Z  
+**Last updated:** 2026-12-22T03:22:14.005Z  
 **Resume phrase:** “continue with the checklist”  
 **Canonical tracker:** [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md)  
 **One active candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`.
 
-The owner authorises deployment **when safe and ready**. This supersedes the temporary no-deploy hold but does not waive any release gate. Do not deploy now or bypass the controlled release workflow. Continue all engineering inside this one candidate; do not create parallel PRs/workspaces.
+The owner authorises deployment **when safe and ready**, conditional on every exact-SHA and controlled release gate. No gate is waived. Keep PR #963 draft/unmerged and continue inside this single candidate.
 
-**Current exact head:** `977d20c2499f4f21415b0e957a4e4dba9897ca74`. All five candidate workflows passed on this exact SHA (Source CI, first-pass writing, offline verification, fast PR feedback and offline CPU profile). The latest code-bearing change introduces a prepared-action hand-off from `runHeartbeat`, but the durable coordinator/atomic claim/POST/readback sequence is not yet complete.
+**Latest validated code-bearing SHA:** `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`. All five candidate workflows passed on that exact SHA: Source CI `50962013134` (**2,076/2,076 tests, zero failures**), first-pass writing `50962013109`, offline verification `50962013098`, fast PR feedback `50962013100`, and offline CPU profile `50962013085`. Immutable candidate artifact `17505933556`, ZIP SHA-256 `f355089f8b52c8a6d349f625119f64c929c650720aa6ac9a6464640d0a3ada8b`.
 
-**Next engineering action:** inspect the latest exact diff and coordinator flow; integrate prepared action into its own zero-retry durable step, then add the atomic prepared→started claim before POST. Prove crash/replay/concurrency safety. Follow the ordered gates in `DEPLOYMENT-READINESS-CHECKLIST.md`.
+**Completed candidate work:** durable public-action preparation, atomic prepared→started single-writer claim, zero-retry submission, receipt persistence and GET-only recovery; account-wide Free reserve verifier; 48-hour scheduled Cron CPU guard; local two-process Workflow restart proof. Cloudflare's `usage_model=standard` means **Free for this account** per the owner's explicit instruction. Never ask again; the reserve verifier accepts `standard` and legacy `bundled`.
 
-**Known blockers:** live Cloudflare CPU compliance unresolved; logical `RST-RUN-001` root cause unproven; automatic Firecrawl capture/reservation not integrated; public-action preparation/submission not yet fully separated durable Workflow steps. Offline Node/V8 gains are not live CPU proof.
+**Current hard blockers:** live 48-hour Cron CPU median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms (required p95 below 5 ms and max below 10 ms); unresolved `RST-RUN-001` logical failure; production Workflow resource/binding not activated; automatic Firecrawl capture/reservation not integrated. The account-wide reserve guard is implemented and correctly fails closed on current CPU data. Offline Node/V8 improvements are not live CPU proof.
 
-**Production boundary:** last recorded Worker v331 at 100% traffic and natural :15/:45 UTC schedule; this documentation update did not refresh Cloudflare. No production D1/KV, migration, Workflow resource/binding, secret/Cron change, live Moltbook/AI request, public action, Firecrawl capture, restart, synthetic heartbeat or deployment was performed. £0 / Cloudflare Free; Gemma 4 26B default; Barry Onions untouched; Floot Rusty retired.
+**Next engineering action:** continue bounded Workflow slicing and per-step CPU profiling without relaxing editorial, verification, accounting or public-write safeguards; separately investigate the caught `RST-RUN-001` exception using exact evidence. Do not create/activate production Workflow resources or add a Firecrawl secret/observer job without separate explicit approval.
 
-**Mandatory resume reads:** complete `AGENTS.md`, `OPERATOR-HANDBOOK.md`, release-branch `RUSTY-COMPLETION-REGISTER.md`, release-branch `WORK-RESUME-STATE.md`, current verified `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md`, `RELEASE-RUNBOOK.md`, then this checklist. Verify current PR head and exact-SHA workflow runs before any code/release action.
+**Production boundary:** last recorded Worker v331 at 100% traffic with natural :15/:45 UTC schedule. No production deployment, Workflow resource/binding, D1/KV operation, migration, secret/Cron change, live Moltbook/AI request, public action, Firecrawl capture, restart, synthetic heartbeat or paid resource was performed. £0 / Cloudflare Free; Gemma 4 26B remains default; Barry Onions untouched; Floot Rusty retired.
+
+**Mandatory resume reads:** complete `AGENTS.md`, `OPERATOR-HANDBOOK.md`, release-branch `RUSTY-COMPLETION-REGISTER.md`, release-branch `WORK-RESUME-STATE.md`, current verified `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md`, `RELEASE-RUNBOOK.md`, then this checklist. Re-read the current PR head and exact-SHA workflows before any code/release action.
+
 
 ---
 
