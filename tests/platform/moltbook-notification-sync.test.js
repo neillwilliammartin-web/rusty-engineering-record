@@ -400,7 +400,7 @@ test('acknowledgement selection requires both API and rendered green Verified ev
     threadListed: true,
     postId: 'post-' + entries[1].notificationId,
     parentCommentId: 'comment-' + entries[1].notificationId,
-    replyCommentId: 'reply-' + entries[1].notificationId,
+    replyCommentId: 'reply-verified,
     verificationBadge: 'Verified',
     verificationBadgeColor: 'green',
     capturedAt: checkedAt
@@ -414,7 +414,7 @@ test('acknowledgement selection requires both API and rendered green Verified ev
       threadListed: true,
       verificationStatus: 'verified',
       readbackSource: 'authenticated-thread-comments',
-      remoteId: 'reply-' + entries[1].notificationId,
+      remoteId: 'reply-verified,
       readbackAt: checkedAt
     },
     renderedReadbackEvidence
