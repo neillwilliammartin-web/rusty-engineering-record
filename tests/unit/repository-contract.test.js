@@ -99,6 +99,26 @@ test('lists only due queued work in priority order and respects the requested li
   assert.equal(due.length, 2);
 });
 
+test('running public jobs with an intent but no submission marker re-enter due selection for GET-only recovery', async () => {
+  const { repository } = fixture();
+  const orphaned = { ...job('orphaned-public-action', 2), state: 'running' };
+  const noIntent = { ...job('running-without-intent', 2), state: 'running' };
+  await repository.saveJob(orphaned);
+  await repository.saveJob(noIntent);
+  await repository.savePublicActionIntent({
+    id: orphaned.id,
+    idempotencyKey: orphaned.idempotencyKey,
+    kind: orphaned.kind,
+    sourceId: orphaned.sourceId,
+    payload: orphaned.payload,
+    createdAt: orphaned.createdAt,
+    state: 'intent-saved'
+  }, orphaned.id, 1);
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 20);
+  assert.deepEqual(due.map(item => item.id), [orphaned.id]);
+});
+
 test('outstanding job listing includes held and running work but excludes terminal jobs', async () => {
   const { repository } = fixture();
   for (const [id, state] of [
