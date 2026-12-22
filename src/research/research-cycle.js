@@ -1346,17 +1346,26 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }];
         }
       } else if (discussionDiscoveryWorkUnit) {
-        const sourcePlan = planDiscussionDiscoverySources({
-          now: observedAt, workProfile, hasSearch: true
-        });
+        const scanId = workUnit.recordId.slice('discussion-discovery:'.length);
+        const planId = 'discussion-source-plan:' + scanId;
+        const plan = typeof repository.getResearchRecord === 'function'
+          ? await repository.getResearchRecord(planId)
+          : (await repository.listResearchRecords({ kind: 'discussion-discovery-plan', limit: 2000 }))
+            .find(item => item.id === planId);
+        const sourcePlan = Array.isArray(plan?.sources)
+          ? plan.sources
+          : planDiscussionDiscoverySources({ now: observedAt, workProfile, hasSearch: true });
+        if (plan && (plan.scanId !== scanId || !['a', 'b', 'all'].includes(plan.workProfile))) {
+          throw new Error('discussion discovery plan is incompatible with its scan ID');
+        }
         const sourceResults = [];
         for (const source of sourcePlan) {
-          const checkpointId = 'discussion-source:' + workUnit.recordId.slice('discussion-discovery:'.length) + ':' + source.sourceId;
+          const checkpointId = 'discussion-source:' + scanId + ':' + source.sourceId;
           const checkpoint = typeof repository.getResearchRecord === 'function'
             ? await repository.getResearchRecord(checkpointId)
             : (await repository.listResearchRecords({ kind: 'discussion-discovery-source', limit: 2000 }))
               .find(item => item.id === checkpointId);
-          if (!checkpoint || checkpoint.heartbeatId !== workUnit.recordId.slice('discussion-discovery:'.length) ||
+          if (!checkpoint || checkpoint.heartbeatId !== scanId ||
               checkpoint.sourceId !== source.sourceId || !Array.isArray(checkpoint.posts)) {
             throw new Error('discussion discovery cannot finalise before every source checkpoint is durable: ' + source.sourceId);
           }
