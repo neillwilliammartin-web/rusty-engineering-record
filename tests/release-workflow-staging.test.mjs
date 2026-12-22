@@ -264,6 +264,12 @@ test('the release waits for the natural Workflow instance and checks the post-ac
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
 
+test('release does not misrepresent the Worker usage_model field as account Free-plan proof', () => {
+  assert.equal(releaseWorkflow.includes('Verified Free usage model'), false);
+  assert.match(releaseWorkflow, /Preserve the live Worker-level usage_model value; this is not an account-plan check/);
+  assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
+});
+
 test('post-activation status text reports the measured direct Workflow-step p95 and max', () => {
   assert.ok(releaseWorkflow.includes(
     'direct Workflow-step p95/max are checked against the 5 ms/10 ms targets.'
