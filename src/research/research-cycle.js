@@ -674,11 +674,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const chargeReservedDiscoveryRequest = snapshot => {
       if (!snapshot || !snapshot.lanes || !snapshot.lanes['research-discovery']) return snapshot;
       const lanes = { ...snapshot.lanes };
-      for (const laneName of ['research-discovery', 'research-optional']) {
+      const lanesToCharge = source.type === 'search'
+        ? ['research-discovery']
+        : ['research-discovery', 'research-optional'];
+      for (const laneName of lanesToCharge) {
         const lane = lanes[laneName];
-        // The primary feed read is always reserved. The optional lane is
-        // charged conservatively too because a failed durable write cannot
-        // prove whether the public-feed fallback was attempted.
+        // Search is a single request. Public-feed and submolt reads may use
+        // the optional fallback lane, so charge it conservatively on replay.
         if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) ||
             lane.used >= lane.limit) continue;
         lanes[laneName] = {
