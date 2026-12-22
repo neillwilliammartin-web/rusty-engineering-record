@@ -813,7 +813,7 @@ jobs:
             ' "$instances_file" >/dev/null
 
             matches_file="$RUNNER_TEMP/rusty-postactivation-matches.json"
-            printf '[]\\n' > "$matches_file"
+            printf '[]\n' > "$matches_file"
             while IFS= read -r instance; do
               created_on="$(jq -r '.created_on' <<< "$instance")"
               created_epoch_ms="$(date -u -d "$created_on" +%s%3N)"
