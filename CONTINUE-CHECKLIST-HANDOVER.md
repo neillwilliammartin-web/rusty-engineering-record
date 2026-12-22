@@ -27,7 +27,7 @@
 **Natural 04:45 heartbeat and rendered public view:**
 - Heartbeat `rusty-online-20261222044500000` completed with holds, two steps and two public comments; no original post. Both API readbacks were visible but unverified: `717f0643-d375-4936-bcee-8e8a9d517b11` (submitted 04:46:23.029Z) and `375fb6d1-91bf-4e89-8582-a00308bed1cc` (submitted 04:47:59.869Z).
 - The existing scheduled rendered observer completed successfully at 04:58:44.655Z (run `50976701940`, artifact `17511754225`). It captured Posts(20) and Comments(50) in one scrape. The two newest matching comment texts were visible, but neither displayed a green **Verified** badge. Aggregate badge counts (Posts 21, Comments 26) do not prove per-item verification. Firecrawl credit use was **not reported**; do not infer a credit balance or make a duplicate capture.
-- Profile B: 176 source posts, 101 eligible discussions, 3 fresh threads checked, 7 discovery requests used; one optional feed was deferred by its protected lane. Two drafts were held by editorial/critic safeguards. Notification backlog remained (2 pending), cursor was not advanced, and budget-deferred reads were retained.
+- Profile B: 176 source posts, 101 eligible discussions, 3 fresh threads checked, 7 discovery requests used; one optional feed was deferred by its protected lane. One research draft was rejected by the independent critic; one notification draft failed. Notification backlog remained (2 pending), cursor was not advanced, and budget-deferred reads were retained.
 
 **Still blocking release:**
 1. Production Cron CPU remains severely over target; offline profiles do not prove Cloudflare compliance.
