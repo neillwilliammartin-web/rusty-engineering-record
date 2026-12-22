@@ -6,6 +6,10 @@ const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
 );
+const productionConfig = JSON.parse(readFileSync(
+  new URL('../wrangler.production-live.jsonc', import.meta.url),
+  'utf8'
+));
 
 function stepIndex(name) {
   const index = releaseWorkflow.indexOf(`- name: ${name}`);
@@ -62,6 +66,22 @@ test('failed post-upload release stages restore the previous version if the cand
   assert.match(releaseWorkflow, /--message "Automatic rollback after failed Rusty release verification"/);
   assert.match(releaseWorkflow, /active_candidate/);
   assert.match(releaseWorkflow, /Previous Worker version restored to 100 percent/);
+});
+
+test('the staged Workflow API registration matches the production binding and fail-closed config', () => {
+  const workflow = productionConfig.workflows.find(item => item.name === 'rusty-research-workflow');
+  assert.ok(workflow);
+  assert.equal(workflow.binding, 'RUSTY_RESEARCH_WORKFLOW');
+  assert.equal(workflow.class_name, 'RustyResearchWorkflow');
+  assert.equal(productionConfig.name, 'rusty-moltbook-live');
+  assert.equal(productionConfig.vars.RUSTY_WORKFLOW_REQUIRED, 'true');
+  assert.equal(productionConfig.triggers.crons[0], '15,45 * * * *');
+
+  const registerStart = stepIndex('Create the approved production Workflow resource against the staged class');
+  const verifyStart = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+  const registration = releaseWorkflow.slice(registerStart, verifyStart);
+  assert.ok(registration.includes(`"script_name":"${productionConfig.name}"`));
+  assert.ok(registration.includes(`"class_name":"${workflow.class_name}"`));
 });
 
 test('Workflow registration is checked before promotion while Cron and old traffic remain unchanged', () => {
