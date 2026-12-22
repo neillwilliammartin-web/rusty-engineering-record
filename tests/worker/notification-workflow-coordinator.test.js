@@ -1426,14 +1426,38 @@ test('verified reply acknowledgement is one zero-retry durable step and persists
               return {
                 status: 'available',
                 notificationId: 'moltbook-notification:verified',
-                replyJobId: 'notification-reply:verified'
+                replyJobId: 'notification-reply:verified',
+                renderedReadbackEvidence: {
+                  source: 'firecrawl-rendered-comments',
+                  available: true,
+                  visible: true,
+                  threadListed: true,
+                  postId: 'post-verified',
+                  parentCommentId: 'comment-verified',
+                  replyCommentId: 'reply-verified',
+                  verificationBadge: 'Verified',
+                  verificationBadgeColor: 'green',
+                  capturedAt: '2026-12-22T00:30:00.000Z'
+                }
               };
             },
             async acknowledgeReplyWorkUnit(input) {
               assert.deepEqual(input, {
                 notificationId: 'moltbook-notification:verified',
                 replyJobId: 'notification-reply:verified',
-                acknowledgedAt: '2026-12-22T00:30:01.000Z'
+                acknowledgedAt: '2026-12-22T00:30:01.000Z',
+                renderedReadbackEvidence: {
+                  source: 'firecrawl-rendered-comments',
+                  available: true,
+                  visible: true,
+                  threadListed: true,
+                  postId: 'post-verified',
+                  parentCommentId: 'comment-verified',
+                  replyCommentId: 'reply-verified',
+                  verificationBadge: 'Verified',
+                  verificationBadgeColor: 'green',
+                  capturedAt: '2026-12-22T00:30:00.000Z'
+                }
               });
               return {
                 status: 'acknowledged',
