@@ -188,7 +188,9 @@ test('heartbeat summary exposes exact, plain operational evidence without public
           aiUsage: { model: '@cf/google/gemma-4-26b', neuronsUsed: 900 },
           requestId: 'request-123',
           agentIds: ['agent-1'],
-          id: 'post-987'
+          id: 'post-987',
+          valid: true,
+          invalid: false
         },
         profileCheck: {
           status: 'verified', checkedAt: '2026-12-21T02:47:00.000Z', profileName: 'rustybollocks', agentName: 'Rusty',
@@ -293,6 +295,8 @@ test('heartbeat summary exposes exact, plain operational evidence without public
   assert.equal(properties.resource_usage.requestId, undefined);
   assert.equal(properties.resource_usage.agentIds, undefined);
   assert.equal(properties.resource_usage.id, undefined);
+  assert.equal(properties.resource_usage.valid, true);
+  assert.equal(properties.resource_usage.invalid, false);
   assert.equal(properties.profile_check.status, 'verified');
   assert.equal(properties.profile_check.profileName, undefined);
   assert.equal(properties.profile_check.agentName, undefined);
