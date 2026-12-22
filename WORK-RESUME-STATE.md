@@ -1,3 +1,15 @@
+## 2026-12-22T00:31Z — rendered Verified acknowledgement gate validated
+
+- **Exact tested code-bearing SHA:** `4b4cc6140607252f93e1b27c75bed537456808c3`. All five exact-SHA gates passed; Source CI [50935593160] passed **1,974/1,974, zero failures**. Fast PR [50935593107], offline verification [50935593114], first-pass writing [50935593211] and candidate offline CPU profile [50935593134] also passed.
+- PR #963 remains open/draft/unmerged/mergeable. No production deployment or activation.
+- The candidate now has a separate durable acknowledgement scan. It resolves the notification's linked reply job to the actual saved public-action intent ID, then checks the API thread readback and exact rendered evidence. A reply is acknowledgeable only when Firecrawl evidence says it is visible and listed in the correct thread, with the exact reply ID and a green `Verified` badge; the capture timestamp must follow API readback.
+- Added a durable rendered-evidence ingestion step and D1 persistence through the existing action-outcome history; no schema migration. The step validates evidence but **does not perform a Firecrawl scrape**. No Firecrawl credits were spent.
+- The acknowledgement scan is integrated in the main candidate Workflow before new reply selection. The rendered-evidence ingestion step is available for the later public-action sequence; the actual public-write/API-readback/Firecrawl-capture sequence is still not wired into this Workflow.
+- **Next:** extract one public write and its API readback into separate durable steps; add a Firecrawl capture/reservation path within the same Workflow, with monthly credit accounting and no duplicate scrapes; then call the rendered-evidence ingestion step and acknowledgement step. Do not add/change secrets without explicit authorisation.
+- Production Worker v331, :15/:45 Cron, D1/KV, secrets, traffic, Gemma 4 26B and public Moltbook activity remain untouched. Live CPU incident remains unresolved; offline profile success is not live Cloudflare CPU proof. £0 / Cloudflare Free only.
+
+---
+
 ## 2026-12-22T00:32Z — rendered reply evidence, acknowledgement and batched action lookup
 
 - **Candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact code head: `4b4cc6140607252f93e1b27c75bed537456808c3`. PR remains open, draft, unmerged and mergeable. Do not merge or deploy.
