@@ -2816,3 +2816,14 @@ Candidate PR #971 current exact head at checkpoint: `9816e01168b8933ece7941934bb
 - 48-hour Cron baseline: 96 successful natural :15/:45 samples; median 595.092ms, p95 1,307.176ms, max 2,041.380ms. Twelve invocation groups, zero errors, all `cron`; no Workflow RPC groups yet. This remains legacy baseline-only and is not post-activation CPU compliance; after activation require natural Workflow RPC evidence below 5ms p95 / 10ms p99.9 hard limit.
 - No production deploy, Worker traffic/Cron change, Workflow resource/binding, D1/KV mutation, secret change, heartbeat/restart, Moltbook public action, Firecrawl use, paid service or Barry Onions change.
 - Open gates: exact-candidate Source CI run; full 90-file diff review; staged Workflow rollout/rollback; natural post-activation CPU; green public Verified badge per action; separate approval for observer acknowledgement secret/D1 write; historical `RST-RUN-001` root cause. No production release until all gates pass.
+
+
+## 2026-12-22 — exact candidate validation after direct Workflow CPU fixture correction
+
+- Exact candidate SHA: `f60b1bf32c6d4d2d5ee41cbd1d41e3e376bc8864`; PR #971 remains draft/open/unmerged. Comparison with `rusty-production-release-20261211`: 113 commits ahead, 0 behind, 90 files changed; mergeable=true.
+- Four exact-SHA CI lanes passed: Fast PR feedback (2,155/2,155, zero failures); Offline verification; First-pass writing regression (104/104); offline CPU profile (38 profiles).
+- Offline CPU profile equality passed. Text-scoring median: 0.0739ms baseline / 0.0248ms candidate (66.4% reduction). London-time conversion: 17.452ms / 7.299ms per 1,825 conversions (58.2% reduction). Offline only; not production CPU proof.
+- Latest CI correction was test-only: the GraphQL fixture now models 45 direct `STEP_SUCCESS` events per natural :15/:45 heartbeat, deterministic instance IDs, unsampled CPU data and missing-slot rejection. Production runtime code was not changed by this correction.
+- Source CI has no exact-SHA run and remains OUTSTANDING. Full 90-file review remains open. Do not mark fully validated, ready-to-merge, or deployable.
+- Production remains Worker v331 at 100% traffic; Cron `15,45 * * * *`; no active Rusty Workflow resource/binding. No production mutation or deploy.
+- Release blockers: exact-SHA Source CI; complete diff review; fresh account-wide Free reserve; controlled staged Workflow registration/rollback; natural post-activation Workflow CPU p95 <5ms and max <10ms; rendered green Verified badge per public action; observer bridge approval; historic `RST-RUN-001` cause remains unproven.
