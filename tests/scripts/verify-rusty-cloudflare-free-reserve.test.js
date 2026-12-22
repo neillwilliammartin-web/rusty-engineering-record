@@ -448,6 +448,48 @@ test('measures Workflow CPU against only the natural slots since activation', ()
   assert.equal(result.workerInvocationCpuTargetMet, true);
   assert.equal(result.scheduledCpuTargetMet, true);
   assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
+  assert.equal(result.workflowStepCpuSampleCount, 1);
+  assert.equal(result.workflowStepCpuInstanceCount, 1);
+  assert.equal(result.workflowStepCpuP95Ms, 1);
+  assert.equal(result.workflowStepCpuMaxMs, 1);
+  assert.equal(result.workflowStepCpuTargetMet, true);
+});
+
+test('fails closed when Workflow step CPU analytics are adaptively sampled', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowStepCpuSamples: Array.from({ length: 12 }, () => ({
+        cpuTime: 1, stepCount: 45, sampleInterval: 2
+      }))
+    })
+  }), /adaptively sampled/);
+});
+
+test('fails closed when any successful Workflow step reaches the Free CPU limit', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowStepCpuSamples: [
+        ...Array.from({ length: 11 }, () => ({ cpuTime: 1, stepCount: 45, sampleInterval: 1 })),
+        { cpuTime: 10, stepCount: 45, sampleInterval: 1 }
+      ]
+    })
+  }), /Workflow step CPU p95|Workflow step CPU max/);
+});
+
+test('fails closed when Workflow step CPU analytics omit an expected natural heartbeat', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowStepCpuSamples: Array.from({ length: 11 }, () => ({
+        cpuTime: 1, stepCount: 45, sampleInterval: 1
+      }))
+    })
+  }), /missing successful step CPU samples/);
 });
 
 test('uses promotion time rather than earlier Workflow resource creation for CPU acceptance', () => {
