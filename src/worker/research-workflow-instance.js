@@ -691,7 +691,8 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const visible = saved?.visible === true ||
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
     const publicActionStatus = resolution === 'visible' && badgeConfirmed
-      ? badgeRequired ? 'verified' : 'confirmed'
+      ? (badgeRequired ? 'verified' : 'confirmed') +
+        (item.jobState === 'completed' ? '' : '-with-hold')
       : visible ? 'visible-unverified'
         : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
     const normalizedPublicReadbackStatus = visible && publicReadbackStatus === 'visible' &&
@@ -807,9 +808,12 @@ export function workflowHeartbeatReportStatus(result, envelope, completionStatus
     result?.publicActionStatus,
     result?.publicActionReadbackStatus
   ];
+  const recoveryEvidenceHeld = Array.isArray(result?.publicActionRecoveryEvidence) &&
+    result.publicActionRecoveryEvidence.some(item => workflowStatusNeedsHold(item?.publicActionStatus));
   const held = envelope.workUnit !== null ||
     result?.status !== 'complete' ||
     statuses.some(workflowStatusNeedsHold) ||
+    recoveryEvidenceHeld ||
     Number(result?.replyWorkPendingCount ?? 0) > 0 ||
     completionStatus === 'pending-research' ||
     completionStatus === 'failed';
@@ -832,6 +836,14 @@ function workflowPendingWork(result, envelope, reportStatus) {
     ['Public readback', result?.publicActionReadbackStatus]
   ]) {
     if (workflowStatusNeedsHold(value)) pending.push(label + ' remains ' + value + '.');
+  }
+  for (const item of Array.isArray(result?.publicActionRecoveryEvidence)
+    ? result.publicActionRecoveryEvidence : []) {
+    if (workflowStatusNeedsHold(item?.publicActionStatus)) {
+      pending.push('Recovered public ' + (item.actionKind ?? 'action') + ' ' +
+        (item.actionId ?? 'with unknown ID') + ' remains ' + item.publicActionStatus +
+        ' after readback; the original submission will not be repeated.');
+    }
   }
   if (Number(result?.replyWorkPendingCount ?? 0) > 0) {
     pending.push(String(result.replyWorkPendingCount) + ' saved notification reply item(s) remain pending.');
