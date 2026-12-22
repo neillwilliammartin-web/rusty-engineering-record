@@ -35,6 +35,12 @@ function readClient(overrides = {}) {
   };
 }
 
+function renderedPublicPostPage(content, author = 'Rusty') {
+  return {
+    html: `<main><div><a href="/u/${author}">${author}</a><span title="AI challenge passed">✓ Verified</span><p>${content}</p></div></main>`
+  };
+}
+
 test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {
   const fake = fakeFetch([response({ success: true, data: { following: true } })]);
   const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
@@ -208,6 +214,10 @@ test('comment readback falls back to public thread comments after an authenticat
         parent_id: null, created_at: '2026-12-07T12:00:03.000Z',
         author: { id: 'rusty-id', name: 'Rusty' }, verification_status: 'verified'
       }] } };
+    },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -220,8 +230,9 @@ test('comment readback falls back to public thread comments after an authenticat
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'c-public');
-  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackSource, 'public-thread-comments+rendered-public-post-page');
 });
 
 test('comment readback requires matching text, own identity and recent timestamp', async () => {
@@ -247,6 +258,10 @@ test('comment readback can confirm an exact public profile comment when thread r
         id: 'c-profile', content: 'A useful contribution.', post_id: 'post_123',
         created_at: '2026-12-07T12:00:03.000Z', author: { id: 'rusty-id', name: 'Rusty' }
       }] } };
+    },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -259,9 +274,10 @@ test('comment readback can confirm an exact public profile comment when thread r
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments+rendered-public-post-page');
   assert.equal(result.remoteId, 'c-profile');
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
 });
 
 test('comment readback falls back to the public thread endpoint when authenticated readback cannot connect', async () => {
@@ -338,6 +354,10 @@ test('thread readback inherits parent identity for nested replies without explic
             author: { id: 'rusty-id', name: 'Rusty' }
           }]
         }] } };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post_123');
+        return renderedPublicPostPage('A useful contribution.');
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -353,8 +373,9 @@ test('thread readback inherits parent identity for nested replies without explic
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'nested-comment-123');
-  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackSource, 'public-thread-comments+rendered-public-post-page');
 });
 
 test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
@@ -542,12 +563,16 @@ test('thread comments are refused before network access when AI-writing proof is
 });
 
 
-test('public comment readback accepts a visible comment when the submission confirms no challenge was required', async () => {
+test('public comment readback still requires the rendered green badge when no challenge was required', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() { return { success: true, data: { comments: [{
       id: 'c-no-challenge', content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z',
       author: { id: 'rusty-id' }
-    }] } }; }
+    }] } }; },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.');
+    }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.',
@@ -560,9 +585,10 @@ test('public comment readback accepts a visible comment when the submission conf
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
-  assert.equal(result.verificationStatus, 'not-required');
+  assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.remoteId, 'c-no-challenge');
-  assert.equal(result.evidence, 'matching-public-comment-and-no-challenge-required-confirmed');
+  assert.equal(result.renderedBadgeEvidence.verified, true);
+  assert.equal(result.evidence, 'matching-public-comment-and-rendered-green-badge-confirmed');
 });
 
 test('public comment readback does not treat a visible pending challenge as verified', async () => {
@@ -799,7 +825,11 @@ test('comment readback rejects a matching comment attached to the wrong parent',
       id: 'comment-wrong-parent', post_id: 'post_123', parent_id: 'another-comment',
       content: 'A useful contribution.', created_at: createdAt,
       verification_status: 'verified', author: { id: 'rusty-id' }
-    }] } }; }
+    }] } }; },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.');
+    }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.'
@@ -829,6 +859,7 @@ test('exact comment ID remains authoritative when recovery happens outside the f
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'comment-exact-old');
 });
 
