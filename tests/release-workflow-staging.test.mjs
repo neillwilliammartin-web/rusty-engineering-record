@@ -215,8 +215,8 @@ test('account-wide Cloudflare Free reserve is checked before staging and again a
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
 
   assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
-  assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\\.mjs/);
-  assert.match(releaseWorkflow.slice(postActivation, rollback), /verify-rusty-cloudflare-free-reserve\\.mjs/);
+  assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.match(releaseWorkflow.slice(postActivation, rollback), /verify-rusty-cloudflare-free-reserve\.mjs/);
   assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
