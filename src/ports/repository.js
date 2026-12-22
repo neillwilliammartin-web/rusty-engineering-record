@@ -6,7 +6,7 @@ export const REPOSITORY_METHODS = Object.freeze([
   'savePublicActionIntent',
   'recordPublicOutcome',
   'savePublicActionPreparation',
-  'beginPublicActionSubmission'
+  'beginPublicActionSubmission',
   'savePublicActionSubmissionReceipt',
   'completePublicActionSubmissionReadback',
   'getPublicActionSubmission',
