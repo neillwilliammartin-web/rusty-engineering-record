@@ -5526,3 +5526,27 @@ test('inbox item persistence accepts the event_id identity used by its Workflow 
   assert.equal(result.status, 'persisted');
   assert.equal(result.notificationId, 'moltbook-inbox-notification:event-alias-1');
 });
+
+
+test('notification inbox cursor commit propagates D1 daily row-write exhaustion', async () => {
+  const writeLimit = new Error("Your account has exceeded D1's free tier daily row write limit.");
+  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { throw writeLimit; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: 'next-page',
+    hasMore: true
+  }), error => error === writeLimit);
+
+  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationPageCursor() { throw writeLimit; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: null,
+    hasMore: false
+  }), error => error === writeLimit);
+});
