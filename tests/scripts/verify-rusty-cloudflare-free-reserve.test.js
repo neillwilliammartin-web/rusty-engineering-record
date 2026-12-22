@@ -304,41 +304,9 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
-    const body = url.endsWith('/graphql') ? graphqlResponse() : workflowResponse();
-    return new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
-  };
-  const result = await runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl,
-    now: new Date(until)
-  });
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].url, 'https://api.cloudflare.com/client/v4/graphql');
-  assert.equal(calls[0].options.method, 'POST');
-  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
-  const graphBody = JSON.parse(calls[0].options.body);
-  assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
-  assert.equal(graphBody.variables.accountTag, 'test-account');
-  assert.equal(graphBody.variables.start, since);
-  assert.equal(graphBody.variables.end, until);
-  assert.equal(calls[1].options.method, 'GET');
-  assert.match(calls[1].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
-  assert.equal(result.plannedStepsPerDay, 2_160);
-});
-
-test('reads current-day instances only for the expected active Rusty Workflow', async () => {
-  const calls = [];
-  const fetchImpl = async (url, options) => {
-    calls.push({ url, options });
-    const body = url.endsWith('/graphql')
-      ? graphqlResponse()
-      : url.includes('/instances?')
-        ? workflowInstancesResponse([completeInstance(1)])
-        : activeRustyWorkflow();
+    const body = url.endsWith('/graphql') ? graphqlResponse()
+      : url.endsWith('/settings') ? workerSettingsResponse()
+        : workflowResponse();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -351,9 +319,48 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
     now: new Date(until)
   });
   assert.equal(calls.length, 3);
-  assert.match(calls[2].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
-  assert.match(calls[2].url, /date_start=2026-12-22/);
-  assert.match(calls[2].url, /date_end=2026-12-22/);
+  assert.equal(calls[0].url, 'https://api.cloudflare.com/client/v4/graphql');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
+  const graphBody = JSON.parse(calls[0].options.body);
+  assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
+  assert.equal(graphBody.variables.accountTag, 'test-account');
+  assert.equal(graphBody.variables.start, since);
+  assert.equal(graphBody.variables.end, until);
+  assert.equal(calls[1].options.method, 'GET');
+  assert.match(calls[1].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
+  assert.equal(calls[2].options.method, 'GET');
+  assert.match(calls[2].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
+  assert.equal(result.workerUsageModel, 'bundled');
+  assert.equal(result.plannedStepsPerDay, 2_160);
+});
+
+test('reads current-day instances only for the expected active Rusty Workflow', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    const body = url.endsWith('/graphql')
+      ? graphqlResponse()
+      : url.endsWith('/settings')
+        ? workerSettingsResponse()
+        : url.includes('/instances?')
+          ? workflowInstancesResponse([completeInstance(1)])
+          : activeRustyWorkflow();
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until)
+  });
+  assert.equal(calls.length, 4);
+  assert.match(calls[3].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
+  assert.match(calls[3].url, /date_start=2026-12-22/);
+  assert.match(calls[3].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 45);
 });
