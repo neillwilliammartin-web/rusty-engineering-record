@@ -737,7 +737,10 @@ export async function runPublicActionReadbackStep({
         nextAttemptAt: resolvedJob.nextAttemptAt ?? null
       };
     } else {
-      if (!marker && !existingOutcome) {
+      const orphanedRunningIntent = !marker && !existingOutcome &&
+        job.state === 'running' && intent.id === actionId &&
+        intent.idempotencyKey === job.idempotencyKey && intent.kind === job.kind;
+      if (!marker && !existingOutcome && !orphanedRunningIntent) {
         return {
           status: 'evidence-unavailable',
           job: safeJob(job),
@@ -747,6 +750,9 @@ export async function runPublicActionReadbackStep({
         };
       }
       const savedReceipt = marker?.receipt ?? null;
+      const recoveryReason = marker
+        ? 'public-action-submission-marker-recovery'
+        : 'orphaned-public-action-intent-recovery';
       const previousOutcome = existingOutcome ?? {
         actionId,
         idempotencyKey: intent.idempotencyKey,
@@ -756,7 +762,7 @@ export async function runPublicActionReadbackStep({
           available: false,
           visible: false,
           verificationStatus: 'unknown',
-          evidence: 'public-action-submission-marker-recovery'
+          evidence: recoveryReason
         },
         submissionEvidence: {
           ...(savedReceipt?.submissionResult ?? {}),
@@ -765,7 +771,7 @@ export async function runPublicActionReadbackStep({
         resolution: {
           state: 'uncertain',
           retryable: false,
-          reason: 'public-action-submission-marker-recovery'
+          reason: recoveryReason
         }
       };
       outcome = await reconcileUncertainPublicAction({

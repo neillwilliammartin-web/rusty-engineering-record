@@ -883,6 +883,50 @@ test('defers a write until 21 seconds after the last public attempt', async () =
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('an orphaned running intent defers its GET to the durable Workflow readback step', async () => {
+  const now = '2026-12-07T12:30:00.000Z';
+  const originalCreatedAt = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'comment-intent-deferred-readback';
+  const idempotencyKey = 'moltbook:comment-intent-deferred-readback';
+  const payload = { text: 'A previously intended public comment.' };
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'ordinary-comment', sourceId: 'post-44',
+    payload, createdAt: originalCreatedAt
+  }));
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 3, state: 'running',
+    reason: 'interrupted-public-action-preparation', kind: 'ordinary-comment',
+    sourceId: 'post-44', payload, createdAt: originalCreatedAt
+  })];
+  const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, id, now);
+  assert.equal(reservation.ok, true);
+  h.storage.getPendingUsageReservationForJob = async (jobId, bucket) => {
+    assert.equal(jobId, id);
+    assert.equal(bucket, 'ordinaryComments');
+    return { status: 'found', reservation: reservation.reservation };
+  };
+  let readbackCalls = 0;
+  h.platform.readPublic = async () => {
+    readbackCalls += 1;
+    return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'deferred-to-workflow' };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'intent-without-outcome-deferred-readback',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    deferPublicReadback: true,
+    deferPublicSubmissionToCoordinator: true
+  }, h.ports);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.actionId, id);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0, 'the preparation step must leave the single GET to its own durable readback step');
+  assert.equal(h.storage.outcomes.length, 0, 'preparation must not persist a speculative readback outcome');
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('an orphaned running intent without an outcome is read back before any resubmission', async () => {
   const now = '2026-12-07T12:30:00.000Z';
   const originalCreatedAt = '2026-12-07T12:00:00.000Z';

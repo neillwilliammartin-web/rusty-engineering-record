@@ -604,6 +604,9 @@ test('main research Workflow invokes the durable public-action lane when reposit
     instance.ports.storage.getPublicOutcome = async () => null;
     instance.ports.storage.recordOutcome = async () => true;
     instance.ports.storage.settleUsage = async () => true;
+    instance.ports.storage.savePublicActionPreparation = async () => ({ status: 'prepared' });
+    instance.ports.storage.getPendingUsageReservationForJob = async () => ({ status: 'not-found', reservation: null });
+    instance.ports.storage.markUsageUncertain = async () => true;
     instance.ports.clock = { now: () => scheduledAt };
     return instance;
   };

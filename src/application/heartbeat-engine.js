@@ -2965,6 +2965,16 @@ export async function runHeartbeat(input, ports) {
     });
   }
 
+  if (input.deferPublicReadback === true) {
+    return finish(input, ports, now, 'readback-recovery-pending', {
+      job,
+      actionId: intent.id,
+      readbackOnlyRecovery: true,
+      publicWrites: 0,
+      reason: 'public-action-readback-deferred-to-workflow'
+    });
+  }
+
   const recoveredAction = await reconcileUncertainPublicAction(
     input, ports, job, intent, previousOutcome, now, nowMs
   );

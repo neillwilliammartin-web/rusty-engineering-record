@@ -116,7 +116,10 @@ export async function runResearchWorkflowInstance({
           typeof runtime.ports?.storage?.savePublicActionSubmissionReceipt === 'function' &&
           typeof runtime.ports?.storage?.getPublicOutcome === 'function' &&
           typeof runtime.ports?.storage?.recordOutcome === 'function' &&
-          typeof runtime.ports?.storage?.settleUsage === 'function'
+          typeof runtime.ports?.storage?.settleUsage === 'function' &&
+          typeof runtime.ports?.storage?.savePublicActionPreparation === 'function' &&
+          typeof runtime.ports?.storage?.getPendingUsageReservationForJob === 'function' &&
+          typeof runtime.ports?.storage?.markUsageUncertain === 'function'
       };
     }
   );
