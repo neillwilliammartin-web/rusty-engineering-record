@@ -1516,3 +1516,12 @@ Reviewed the critical runtime path in `workflow-envelope.js`, `scheduled-handler
 - Stage config explicitly keeps `RUSTY_WORKFLOW_REQUIRED=false` and has no Workflow binding; production config binds `RUSTY_RESEARCH_WORKFLOW` and sets it true. The controlled release must keep the exact staged-to-promoted sequence and rollback checks intact.
 - No blocker found in these reviewed invariants. This is a targeted high-risk-path review, **not yet a complete line-by-line review of all 92 changed files**. Keep PR #971 draft until the remaining diff review and final release preflight are complete.
 
+
+
+## 2026-12-22T19:02:17.746Z — Cloudflare CPU rollover documentation verified
+
+- Checked the current official Cloudflare Workers Metrics and Analytics documentation (last updated 2026-12-17): https://developers.cloudflare.com/workers/observability/metrics-and-analytics/. It explicitly states that higher CPU-time quantiles may appear to exceed configured CPU limits without invocation errors because the Workers runtime allows rollover CPU time for requests below the limit.
+- This resolves the earlier interpretation gap for successful legacy Cron samples. The historical 514–1,293 ms quantiles remain useful baseline diagnostics, but are not by themselves proof that the Free 10 ms CPU limit was breached. Check invocation outcomes for actual `exceededCpu` / `exceededResources` errors; do not infer Paid, change billing, or relax the Free limit.
+- Cloudflare's current Workflows limits documentation (last updated 2026-12-21) confirms 10 ms compute time per Workflow step on Workers Free and that individual Workflow steps are subject to the configured CPU limit: https://developers.cloudflare.com/workflows/reference/limits/.
+- The candidate evaluator's separation is therefore appropriate: pre-activation legacy Cron CPU is retained as baseline-only; after activation, it requires complete natural Cron-launcher samples and direct per-step CPU samples from genuine natural Workflow instances. The existing p95 below 5 ms / maximum below 10 ms acceptance targets remain unchanged.
+- This removes legacy Cron quantile interpretation as a standalone pre-release blocker. Remaining release holds: complete manual review of the 92-file diff, fresh account-wide Free/D1 reserve immediately before release, and the separately approved rendered green Verified-badge observer/acknowledgement path. No production mutation.
