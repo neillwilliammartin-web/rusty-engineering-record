@@ -494,6 +494,26 @@ export function createD1HeartbeatRuntime({
             await saveConfirmedConversationRecord({
               job, now: at, readback: finalisation.publicReadback, storage: repository
             });
+          } else if (job.kind === 'follow-agent') {
+            const agentId = String(job.payload?.agentId ?? '');
+            const agentName = String(job.payload?.agentName ?? '');
+            if (!agentId || !agentName || typeof repository.saveResearchRecord !== 'function') {
+              throw new Error('stale-followed-agent-record-identity-or-storage-unavailable');
+            }
+            // A stale follow can be confirmed by the authoritative following
+            // list just like the normal executor path. Persist the durable
+            // followed-agent marker before completing the job, or later scans
+            // could rediscover and follow the same account again.
+            await repository.saveResearchRecord({
+              id: 'followed-agent:' + agentId,
+              kind: 'followed-agent',
+              lane: 'moltbook',
+              subjectId: agentId,
+              title: agentName,
+              status: 'confirmed',
+              createdAt: at,
+              evidence: { source: 'authoritative-following-readback', jobId: job.id }
+            });
           }
           const completed = transitionJob(job,'completed',{reason:finalisation.reason});
           if (await repository.updateJob(completed) !== true) {
