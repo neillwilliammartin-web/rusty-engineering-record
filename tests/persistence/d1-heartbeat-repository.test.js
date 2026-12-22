@@ -707,6 +707,59 @@ test('public action history keeps the exact public item ID, link, verification a
   assert.equal(outcomeHistory[0].publicReadbackEvidence.remoteId, 'moltbook-post-123');
 });
 
+test('rendered reply verification is appended to the existing public action outcome without replacing API evidence', async () => {
+  const { repository } = fixture();
+  const owner = job('rendered-reply-owner', 'notification-reply', 1);
+  await repository.saveJob(owner);
+  const intent = {
+    id: 'rendered-reply-action',
+    idempotencyKey: 'rendered-reply-idempotency',
+    kind: 'notification-reply',
+    sourceId: 'post-rendered-reply',
+    payload: { text: 'A public reply.', postId: 'post-rendered-reply', parentCommentId: 'parent-rendered-reply' },
+    createdAt: '2026-12-22T00:20:00.000Z',
+    state: 'intent-saved'
+  };
+  await repository.savePublicActionIntent(intent, owner.id, 1);
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      threadListed: true,
+      remoteId: 'reply-rendered-reply',
+      verificationStatus: 'verified',
+      readbackSource: 'authenticated-thread-comments',
+      readbackAt: '2026-12-22T00:20:05.000Z'
+    },
+    resolution: { state: 'visible', retryable: false }
+  });
+  const rendered = {
+    source: 'firecrawl-rendered-comments',
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: 'post-rendered-reply',
+    parentCommentId: 'parent-rendered-reply',
+    replyCommentId: 'reply-rendered-reply',
+    verificationBadge: 'Verified',
+    verificationBadgeColor: 'green',
+    capturedAt: '2026-12-22T00:20:10.000Z'
+  };
+  assert.equal(await repository.recordRenderedReadbackEvidence(intent.id, rendered), true);
+  const outcome = await repository.getPublicOutcome(intent.id);
+  assert.deepEqual(outcome.renderedReadbackEvidence, rendered);
+  assert.equal(outcome.publicReadbackEvidence.remoteId, 'reply-rendered-reply');
+  assert.equal(outcome.publicReadbackEvidence.verificationStatus, 'verified');
+  const history = await repository.getPublicOutcomeHistory(intent.id);
+  assert.equal(history.length, 2);
+  assert.deepEqual(history[1].renderedReadbackEvidence, rendered);
+  assert.equal(await repository.recordRenderedReadbackEvidence('missing-rendered-action', rendered), false);
+});
+
 test('public action history includes every real comment and follow kind but excludes unsupported and private kinds', async () => {
   const { repository } = fixture();
   const cases = [
