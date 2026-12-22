@@ -2110,3 +2110,45 @@ test('running jobs are due only while a durable public submission marker needs r
     'started and receipt-saved markers must resume as GET-only recovery; completed or unmarked running jobs stay excluded'
   );
 });
+
+
+test('pending public submission selector waits for the saved retry time and skips unsupported action kinds', async () => {
+  const { repository } = fixture();
+  const retry = createJob({ ...job('pending-marker-retry', 'notification-reply'), state: 'running' });
+  const unsupported = createJob({ ...job('pending-marker-follow', 'follow-agent'), state: 'running' });
+  await repository.saveJob(retry);
+  await repository.saveJob(unsupported);
+
+  const saveIntentAndMarker = async item => {
+    const intent = createPublicActionIntent({
+      id: `intent-${item.id}`,
+      idempotencyKey: `key-${item.id}`,
+      kind: item.kind,
+      sourceId: item.sourceId,
+      payload: item.payload,
+      createdAt: item.createdAt
+    });
+    await repository.savePublicActionIntent(intent, item.id, 1);
+    const result = await repository.beginPublicActionSubmission(
+      intent.id, '2026-12-07T11:59:00.000Z'
+    );
+    assert.equal(result.status, 'started');
+  };
+  await saveIntentAndMarker(retry);
+  await saveIntentAndMarker(unsupported);
+  const deferred = createJob({
+    ...retry,
+    state: 'deferred',
+    reason: 'public-readback-unavailable',
+    nextAttemptAt: '2026-12-07T12:05:00.000Z'
+  });
+  assert.equal(await repository.updateJob(deferred), true);
+
+  assert.deepEqual(
+    await repository.listPendingPublicActionSubmissions(10, '2026-12-07T12:00:00.000Z'),
+    [],
+    'a future retry and unsupported follow marker must not trigger repeated recovery reads'
+  );
+  const due = await repository.listPendingPublicActionSubmissions(10, '2026-12-07T12:05:00.000Z');
+  assert.deepEqual(due.map(item => item.job.id), [retry.id]);
+});
