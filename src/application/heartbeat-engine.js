@@ -2965,8 +2965,8 @@ export async function runHeartbeat(input, ports) {
     });
   }
 
-  if (input.deferPublicReadback === true) {
-    return finish(input, ports, now, 'readback-recovery-pending', {
+  if (heldReadbackRecoveryIds.has(job.id) && input.deferPublicReadback === true) {
+    return finish(input, ports, now, 'deferred', {
       job,
       actionId: intent.id,
       readbackOnlyRecovery: true,
