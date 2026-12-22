@@ -1,5 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const FALLBACK_CHALLENGE_SOLVER_MODEL = '@cf/zai-org/glm-4.7-flash';
 const API_BASE = 'https://www.moltbook.com/api/v1';
@@ -3470,7 +3470,7 @@ export function createMoltbookVerificationHandler({
         try {
           learningRecordSaved = await saveAttempt(record) !== false;
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           learningRecordSaved = false;
         }
       }
@@ -3543,7 +3543,7 @@ export function createMoltbookVerificationHandler({
         failureLearningRecordsSaved += 1;
         return true;
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         failureLearningSaveFailures += 1;
         return false;
       }
@@ -3627,7 +3627,7 @@ export function createMoltbookVerificationHandler({
         // one-use codes, content IDs or raw platform feedback to a new solve.
         previousFailures = sanitisePreviousVerificationLearning(records);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         previousFailures = [];
       }
     }
@@ -3653,7 +3653,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
@@ -3698,7 +3698,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
@@ -3803,7 +3803,7 @@ export function createMoltbookVerificationHandler({
           repairAttempt: 1
         });
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         solverFailed = true;
         repairOutput = {
           _error: 'solver-call-failed',
