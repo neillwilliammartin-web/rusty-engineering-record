@@ -72,3 +72,29 @@ test('public submission checkpoint excludes challenge answers and raw response b
   assert.equal(JSON.stringify(observed).includes(secretChallengeAnswer), false);
   assert.equal(JSON.stringify(observed).includes(privateResponseBody), false);
 });
+
+test('public submission checkpoint redacts bearer and API-key rejection details', async () => {
+  const platform = {
+    async submit() {
+      return {
+        accepted: false,
+        status: 403,
+        reason: 'Bearer do-not-leak-token API key=do-not-leak-key'
+      };
+    }
+  };
+  const result = await submitPublicActionWorkUnit({
+    platform,
+    intent: {
+      id: 'workflow-public-action-redaction',
+      idempotencyKey: 'moltbook:workflow-public-action-redaction',
+      kind: 'notification-reply',
+      sourceId: 'post-1',
+      payload: { postId: 'post-1', text: 'A public reply.' }
+    }
+  });
+  assert.equal(result.transportOutcome, 'rejected');
+  assert.equal(result.submissionResult.reason, 'Bearer [redacted] API key [redacted]');
+  assert.equal(JSON.stringify(result).includes('do-not-leak-token'), false);
+  assert.equal(JSON.stringify(result).includes('do-not-leak-key'), false);
+});
