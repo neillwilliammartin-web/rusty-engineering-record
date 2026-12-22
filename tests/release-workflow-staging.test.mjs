@@ -303,14 +303,21 @@ test('post-activation status text reports the measured Cron and Workflow-step CP
   assert.ok(releaseWorkflow.includes(
     'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
   ));
+  assert.equal(
+    releaseWorkflow.includes('Workflow-step p95/p99.9'),
+    false,
+    'the status message must not claim an unavailable p99.9 step metric'
+  );
 });
 
-test('post-activation status text does not misrepresent aggregate CPU as per-step CPU', () => {
-  assert.ok(releaseWorkflow.includes('Workflow-level CPU totals are diagnostic only'));
+test('post-activation status text does not assume every heartbeat uses the maximum step count', () => {
+  assert.ok(releaseWorkflow.includes(
+    'all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
+  ));
   assert.equal(
     releaseWorkflow.includes('all 45 direct Workflow-step CPU samples per heartbeat'),
     false,
-    'the status message must not invent per-step samples or assume every heartbeat uses the maximum'
+    'the status message must describe the measured step count, not the configured maximum'
   );
 });
 
