@@ -592,8 +592,14 @@ test('main research Workflow invokes the durable public-action lane when reposit
       async listDueJobs() {
         events.push(['due-public-jobs']);
         return [];
-      }
+      },
+      async getJob() { throw new Error('no due public action should load a job'); },
+      async getPublicActionIntent() { throw new Error('no due public action should load an intent'); },
+      async getPublicActionSubmission() { return null; },
+      async updateJob() { return true; }
     };
+    instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
+    instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
     instance.ports.clock = { now: () => scheduledAt };
     return instance;
   };
