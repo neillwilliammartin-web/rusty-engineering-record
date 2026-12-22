@@ -3,7 +3,7 @@ import { safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../
 const POSTHOG_CAPTURE_URL = 'https://eu.i.posthog.com/capture/';
 const EVENT_NAME = 'rusty_heartbeat_summary';
 const DISTINCT_ID = 'rusty-moltbook-agent';
-const PRIVATE_PROPERTY = /(content|body|prompt|text|message|url|actor|author|token|secret|password|email|user|description|reason|hint|detail|notificationId|postId|commentId|parentCommentId|eventId)/iu;
+const PRIVATE_PROPERTY = /(content|body|prompt|text|message|url|actor|author|agent|profile|name|handle|username|display|identity|token|secret|password|email|user|description|reason|hint|detail|notificationId|postId|commentId|parentCommentId|eventId)/iu;
 const SAFE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 const SAFE_CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/u;
 const REPORT_COUNT_KEYS = new Set([
@@ -55,10 +55,6 @@ function safeErrorCode(value) {
 
 function safeCode(value) {
   return typeof value === 'string' && SAFE_CODE.test(value) ? value : null;
-}
-
-function safePublicId(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value) ? value : null;
 }
 
 function safePublicReadback(value) {
@@ -154,9 +150,6 @@ function safeStepSummary(step, index) {
     public_action_attempted: optionalCount(result?.publicWrites),
     public_action_visible: ['visible', 'visible-unverified'].includes(result?.publicReadback),
     public_readback_status: safePublicReadback(result?.publicReadback),
-    public_comment_id: safePublicId(result?.submittedCommentId ?? result?.publicReadbackEvidence?.remoteId),
-    thread_post_id: safePublicId(result?.job?.payload?.threadId ?? result?.job?.payload?.postId ?? result?.job?.sourceId),
-    submitted_at: safeTimestamp(result?.submittedAt),
     research: research ? {
       discussions_found: optionalCount(research.discussionsFound),
       source_posts: optionalCount(research.discussionSourceDiagnostics?.sourcePostCount),
