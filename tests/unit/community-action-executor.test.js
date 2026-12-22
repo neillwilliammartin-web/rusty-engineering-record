@@ -118,7 +118,7 @@ test('follow-agent readback-only recovery reuses its saved reservation and never
     state: 'queued',
     payload: { ...base.payload, communityReservationKey: key }
   });
-  const { ports, repository, calls } = communityPorts(h, { visible: [recovery.id] });
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: [recovery.id] });
   await saveOriginalIntent(ports.storage, recovery);
   await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'follow-agent', now });
 
@@ -137,8 +137,8 @@ test('follow-agent readback-only recovery reuses its saved reservation and never
   assert.deepEqual(calls.readbacks, [recovery.id]);
   assert.deepEqual(calls.readbackOptions, [{ recovery: true }]);
   assert.equal(result.job.state, 'completed');
-  const followed = ports.storage && (await repository.listResearchRecords({ kind: 'followed-agent' }));
-  assert.equal(followed?.some(record => record.subjectId === 'agent-1' && record.status === 'confirmed'), true,
+  const followed = conversationRecords.find(record => record.kind === 'followed-agent');
+  assert.equal(followed?.subjectId === 'agent-1' && followed?.status === 'confirmed', true,
     'GET-only recovery must persist the confirmed follow so later discovery cannot follow the same agent again');
 });
 
