@@ -1,3 +1,15 @@
+## 2026-12-22T00:37:14.252Z — submission and readback contracts separated
+
+- Exact tested code-bearing SHA: `14b03dc18aff8ac3ceb6b5be607e33c2877c9418`; Source CI passed **1,978/1,978**, zero failures. All five candidate gates passed.
+- `heartbeat-engine.js` now exposes separate `submitPublicActionWorkUnit()` and `readPublicActionWorkUnit()` contracts. The legacy runner calls them sequentially and retains the existing durable intent/usage/outcome handling. The readback contract is GET-only; disabled public actions remain a no-network outcome. This refactor is not yet a Workflow integration.
+- The helper result is not yet an acceptable durable Workflow payload: submission currently returns the full platform result for legacy processing. A Workflow adapter must produce a bounded, validated receipt containing only fields required for later API readback and outcome settlement.
+- **Required crash-window protocol before integration:** (1) persist the existing action intent and reservation; (2) persist a distinct submission-started marker before POST; (3) execute one zero-retry submission step; (4) persist/validate the bounded receipt; (5) on replay, if the marker exists but no receipt does, perform GET-only reconciliation and never issue a second POST; (6) run a separate zero-retry API readback step using the saved receipt; (7) persist readback evidence and settle usage only after the durable outcome save is confirmed. Any ambiguous state remains held/uncertain, not resent.
+- The marker/receipt transition must be atomic or otherwise have an explicit idempotent compare-and-set contract in D1. Existing intent ID, idempotency key, notification/job relationship and budget snapshot must be correlated. No raw credentials, notification body or draft text enter the Workflow envelope.
+- Next engineering task: inspect and test the existing D1 public-action intent/outcome schema and transition semantics, especially crash-after-POST-before-receipt persistence. Then implement the bounded receipt and recovery protocol before writing the two Workflow steps. Keep production resources untouched.
+- Production v331, :15/:45 Cron, Gemma 4 26B, Cloudflare Free and £0 constraints remain unchanged. PR #963 stays draft/unmerged. Live CPU issue remains unresolved.
+
+---
+
 ## 2026-12-22T00:31Z — current notification Workflow extraction status
 
 - Exact tested code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`; all five exact-SHA gates passed, including Source CI **1,974/1,974**.
