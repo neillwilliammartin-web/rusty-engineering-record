@@ -135,10 +135,11 @@ function makeSubrequestBudgetSnapshot(workProfile, scopeId, lanes) {
 // Profile A = 4 optional + 4 discovery + 3 fresh-thread reads;
 // Profile B = 1 optional + 7 discovery + 3 fresh-thread reads.
 // The profile-specific lanes are mutually exclusive in one scheduled wake,
-// leaving the full protected plan at 49 requests plus one platform headroom.
+// leaving 49 budgeted work requests plus one no-retry PostHog summary request (50 total).
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
-  headroom: 1,
+  headroom: 0,
+  telemetrySubrequests: 1,
   coreReads: 5,
   notifications: 10,
   researchOptional: 4,
@@ -348,7 +349,8 @@ export function createRustyWorkerRuntime(env, {
       }
     : fetchImpl;
   // The maximum per-profile research allocation is 11, so the full plan
-  // remains at 49 with one request of platform headroom. Four recovery
+  // remains at 49 budgeted work requests; the single PostHog summary request uses
+  // the reserved 50th slot, leaving no spare subrequest headroom. Four recovery
   // requests complete one held action's two-endpoint/two-host readback.
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, {
     limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads',
