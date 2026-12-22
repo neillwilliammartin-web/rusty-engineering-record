@@ -98,7 +98,8 @@ test('missing Comments-tab interaction fails closed', () => {
 
 test('missing one rendered view fails closed', () => {
   const broken = payload();
-  broken.actions.javascriptReturns.pop();
+  broken.actions.javascriptReturns = broken.actions.javascriptReturns.filter(value =>
+    !value.startsWith('__RUSTY_COMMENTS_VIEW__'));
   assert.throws(() => buildObservation(broken), /FIRECRAWL_CAPTURE_INCOMPLETE/);
 });
 
