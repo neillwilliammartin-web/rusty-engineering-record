@@ -2152,3 +2152,49 @@ test('pending public submission selector waits for the saved retry time and skip
   const due = await repository.listPendingPublicActionSubmissions(10, '2026-12-07T12:05:00.000Z');
   assert.deepEqual(due.map(item => item.job.id), [retry.id]);
 });
+
+
+test('pending submission selector includes terminal jobs whose saved outcome still needs marker cleanup', async () => {
+  const { repository } = fixture();
+  const held = createJob({ ...job('held-marker-cleanup', 'notification-reply'), state: 'held' });
+  const completed = createJob({ ...job('completed-marker-cleanup', 'post'), state: 'completed' });
+  await repository.saveJob(held);
+  await repository.saveJob(completed);
+
+  const saveMarker = async item => {
+    const intent = createPublicActionIntent({
+      id: `intent-${item.id}`,
+      idempotencyKey: `key-${item.id}`,
+      kind: item.kind,
+      sourceId: item.sourceId,
+      payload: item.payload,
+      createdAt: item.createdAt
+    });
+    await repository.savePublicActionIntent(intent, item.id, 1);
+    await repository.beginPublicActionSubmission(intent.id, '2026-12-07T11:59:00.000Z');
+    return intent;
+  };
+  const heldIntent = await saveMarker(held);
+  await repository.recordOutcome({
+    actionId: heldIntent.id,
+    idempotencyKey: heldIntent.idempotencyKey,
+    transportOutcome: 'rejected',
+    publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' }
+  });
+  const completedIntent = await saveMarker(completed);
+  await repository.recordOutcome({
+    actionId: completedIntent.id,
+    idempotencyKey: completedIntent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+
+  const pending = await repository.listPendingPublicActionSubmissions(10, '2026-12-07T12:00:00.000Z');
+  assert.deepEqual(
+    pending.map(item => item.job.id).sort(),
+    [held.id, completed.id].sort(),
+    'terminal jobs with definitive outcomes remain selectable until their submission markers are closed'
+  );
+});
