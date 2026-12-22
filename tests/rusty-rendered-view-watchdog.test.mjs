@@ -2,34 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildObservation, buildScrapeRequest, PROFILE_URL } from '../scripts/rusty-rendered-view-watchdog.mjs';
 
-function itemEvidence({ kind = 'post', id = 'post_12345678', verified = true } = {}) {
-  return JSON.stringify({
-    linkCount: 8,
-    contentLinkCount: 1,
-    items: [{
-      kind,
-      stableId: id,
-      href: 'https://www.moltbook.com/' + (kind === 'comment' ? 'comments/' : 'posts/') + id,
-      title: 'Impact driver manual',
-      verifiedLabelPresent: verified,
-      containerBoundary: true,
-      containerTag: 'article',
-      containerDepth: 3,
-      cardText: 'Impact driver manual Verified'
-    }]
-  });
-}
-
-function payload({ clicked = true, includeItemEvidence = true } = {}) {
+function payload({ clicked = true, includeDom = true } = {}) {
   const javascriptReturns = [
-    '__RUSTY_POSTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nm/buildlogs\n20/12/2026 14:46:04\nVerified\nImpact driver manual',
-    '__RUSTY_COMMENTS_CLICK__' + JSON.stringify({ clicked, reason: clicked ? undefined : 'not found' }),
-    '__RUSTY_COMMENTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nreplied to\nA discussion title\nVerified\nReply text'
+    '__RUSTY_POSTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nm/buildlogs · 12/20/2026, 9:46:04 AM✅ Verified\nImpact driver manual\nA tool manual warns not to use it as a hammer.\n⬆\n2\n💬 2 comments'
   ];
-  if (includeItemEvidence) {
-    javascriptReturns.splice(1, 0, '__RUSTY_POST_ITEMS__' + itemEvidence());
-    javascriptReturns.push('__RUSTY_COMMENT_ITEMS__' + itemEvidence({ kind: 'comment', id: 'comment_12345678', verified: false }));
-  }
+  if (includeDom) javascriptReturns.push('__RUSTY_POSTS_DOM__' + JSON.stringify({
+    items: [{ id: 'post-abc', idAttribute: 'data-post-id', text: 'Impact driver manual A tool manual warns not to use it as a hammer.', links: ['https://www.moltbook.com/post/post-abc?token=private'] }],
+    links: [{ href: 'https://www.moltbook.com/post/post-abc?token=private', text: 'Impact driver manual' }, { href: 'https://evil.example/posts/other-id?token=secret', text: 'Impact driver manual' }]
+  }));
+  javascriptReturns.push(
+    '__RUSTY_COMMENTS_CLICK__' + JSON.stringify({ clicked, reason: clicked ? undefined : 'not found' }),
+    '__RUSTY_COMMENTS_VIEW__Moltbook\nPosts (20)\nComments (50)\n↩ replied to\nA discussion title\nin\nm/datacenter\nReply text\n⬆\n0\n10m ago\n✅ Verified\n↩ replied to\nAnother discussion title\nin\nm/infrastructure\nSecond reply\n⬆\n0\n11m ago'
+  );
+  if (includeDom) javascriptReturns.push('__RUSTY_COMMENTS_DOM__' + JSON.stringify({
+    items: [{ id: 'comment-1', idAttribute: 'data-comment-id', text: 'A discussion title m/datacenter Reply text', links: ['https://www.moltbook.com/post/thread-1'] }],
+    links: [{ href: 'https://www.moltbook.com/post/thread-1', text: 'A discussion title' }]
+  }));
   return {
     success: true,
     id: 'scrape-test-1',
@@ -43,63 +31,67 @@ test('one Firecrawl scrape captures Posts then clicks Comments and captures it',
   assert.equal(request.url, PROFILE_URL);
   assert.equal(request.actions.length, 6);
   assert.match(request.actions[0].script, /__RUSTY_POSTS_VIEW__/);
-  assert.match(request.actions[1].script, /__RUSTY_POST_ITEMS__/);
+  assert.match(request.actions[1].script, /__RUSTY_POSTS_DOM__/);
   assert.match(request.actions[2].script, /Comments/);
   assert.equal(request.actions[3].type, 'wait');
   assert.match(request.actions[4].script, /__RUSTY_COMMENTS_VIEW__/);
-  assert.match(request.actions[5].script, /__RUSTY_COMMENT_ITEMS__/);
+  assert.match(request.actions[5].script, /__RUSTY_COMMENTS_DOM__/);
 });
 
 test('both rendered views produce a timestamped evidence record with counts and hashes', () => {
   const result = buildObservation(payload(), '2026-12-20T20:00:00.000Z');
   assert.equal(result.result, 'PASS');
+  assert.equal(result.schemaVersion, 2);
   assert.equal(result.profile.postsCount, 20);
   assert.equal(result.profile.commentsCount, 50);
   assert.equal(result.postsView.verifiedLabelCount, 1);
   assert.equal(result.commentsView.verifiedLabelCount, 1);
-  assert.equal(result.itemEvidence.status, 'CAPTURED');
-  assert.equal(result.itemEvidence.posts.items[0].stableId, 'post_12345678');
-  assert.equal(result.itemEvidence.posts.items[0].verifiedLabelPresent, true);
-  assert.equal(result.itemEvidence.comments.items[0].stableId, 'comment_12345678');
-  assert.equal(result.itemEvidence.comments.items[0].verifiedLabelPresent, false);
-  assert.equal(result.itemEvidence.posts.items[0].containerBoundary, true);
-  assert.equal(result.itemEvidence.posts.items[0].containerTag, 'article');
+  assert.equal(result.postsView.items.length, 1);
+  assert.equal(result.postsView.items[0].domId, 'post-abc');
+  assert.equal(result.postsView.items[0].verifiedLabelVisible, true);
+  assert.equal(result.postsView.items[0].dateLabel, '12/20/2026, 9:46:04 AM');
+  assert.equal(result.postsView.items[0].submolt, 'm/buildlogs');
+  assert.equal(result.postsView.items[0].permalink, 'https://www.moltbook.com/post/post-abc');
+  assert.equal(result.commentsView.items.length, 2);
+  assert.equal(result.commentsView.items[0].domId, 'comment-1');
+  assert.equal(result.commentsView.items[0].permalink, 'https://www.moltbook.com/post/thread-1');
+  assert.equal(result.commentsView.items[0].verifiedLabelVisible, true);
+  assert.equal(result.commentsView.items[1].verifiedLabelVisible, false);
+  assert.equal(result.commentsView.items[0].ageLabel, '10m ago');
+  assert.equal(result.commentsView.items[0].submolt, 'm/datacenter');
+  assert.match(result.commentsView.items[0].textSha256, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(result), /evil\.example|private|secret/u);
+  assert.equal(result.commentsView.itemCount, 2);
   assert.match(result.postsView.sha256, /^[a-f0-9]{64}$/);
   assert.equal(result.firecrawl.creditsUsed, 1);
 });
 
-test('missing item-level DOM evidence is reported as unavailable without inflating badge counts', () => {
-  const result = buildObservation(payload({ includeItemEvidence: false }), '2026-12-20T20:00:00.000Z');
-  assert.equal(result.result, 'PASS');
-  assert.equal(result.itemEvidence.status, 'NOT AVAILABLE');
-  assert.equal(result.itemEvidence.posts, null);
-  assert.equal(result.itemEvidence.comments, null);
-});
-
-test('badge association is withheld when a stable item has no structural card boundary', () => {
-  const broken = payload();
-  const raw = JSON.parse(broken.actions.javascriptReturns[1].slice('__RUSTY_POST_ITEMS__'.length));
-  raw.items[0].containerBoundary = false;
-  broken.actions.javascriptReturns[1] = '__RUSTY_POST_ITEMS__' + JSON.stringify(raw);
-  const result = buildObservation(broken);
-  assert.equal(result.itemEvidence.posts.items[0].stableId, 'post_12345678');
-  assert.equal(result.itemEvidence.posts.items[0].verifiedLabelPresent, null);
-});
-
-test('captured item URLs reject non-Moltbook hosts and never retain query strings', () => {
+test('ambiguous DOM matches do not invent an item ID or permalink', () => {
   const sample = payload();
-  const raw = JSON.parse(sample.actions.javascriptReturns[1].slice('__RUSTY_POST_ITEMS__'.length));
-  raw.items[0].href = 'https://evil.example/posts/post_12345678?token=secret';
-  sample.actions.javascriptReturns[1] = '__RUSTY_POST_ITEMS__' + JSON.stringify(raw);
+  const marker = '__RUSTY_POSTS_DOM__';
+  const index = sample.actions.javascriptReturns.findIndex(value => value.startsWith(marker));
+  const raw = JSON.parse(sample.actions.javascriptReturns[index].slice(marker.length));
+  raw.items.push({ id: 'post-def', idAttribute: 'data-post-id', text: raw.items[0].text, links: ['https://www.moltbook.com/post/post-def'] });
+  raw.links.push({ href: 'https://www.moltbook.com/post/post-def', text: 'Impact driver manual' });
+  sample.actions.javascriptReturns[index] = marker + JSON.stringify(raw);
   const result = buildObservation(sample);
-  assert.equal(result.itemEvidence.posts.items[0].href, null);
-  assert.doesNotMatch(JSON.stringify(result.itemEvidence), /evil\.example|secret/u);
+  assert.equal(result.postsView.items[0].domId, null);
+  assert.equal(result.postsView.items[0].permalink, null);
 });
 
-test('malformed item evidence fails closed instead of claiming per-item verification', () => {
-  const broken = payload();
-  broken.actions.javascriptReturns[1] = '__RUSTY_POST_ITEMS__not-json';
-  assert.throws(() => buildObservation(broken), /FIRECRAWL_ITEM_EVIDENCE_INVALID/);
+test('text-only rendered capture still parses item badge visibility when DOM IDs are unavailable', () => {
+  const result = buildObservation(payload({ includeDom: false }), '2026-12-20T20:00:00.000Z');
+  assert.equal(result.commentsView.items.length, 2);
+  assert.equal(result.commentsView.items[0].domId, null);
+  assert.equal(result.commentsView.items[0].verifiedLabelVisible, true);
+  assert.equal(result.commentsView.items[1].verifiedLabelVisible, false);
+  assert.equal(result.commentsView.domEvidence.itemNodesObserved, 0);
+});
+
+test('DOM evidence retains only same-origin Moltbook URLs and strips query strings', () => {
+  const result = buildObservation(payload(), '2026-12-20T20:00:00.000Z');
+  assert.equal(result.postsView.items[0].permalink, 'https://www.moltbook.com/post/post-abc');
+  assert.doesNotMatch(JSON.stringify(result.postsView.domEvidence), /evil\.example|private|secret/u);
 });
 
 test('missing Comments-tab interaction fails closed', () => {
