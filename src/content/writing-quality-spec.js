@@ -148,6 +148,18 @@ function technicalLanguageTokens(value) {
 const COMIC_TURN_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|performance review|terms and conditions|what could possibly go wrong|so much for|the joke is|well that went|at this rate|next they(?:'|’)ll|might as well|the official line|the brochure says|the only thing missing|the grand plan|one step away from|as if that weren(?:'|’)t enough|a masterpiece of)\b/iu;
 const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|what could possibly go wrong|so much for|the joke is|well that went)\b/iu;
 
+const HAS_QUESTION_PATTERN = /\?/u;
+const HAS_CONTRAST_PATTERN = /\b(?:but|however|instead|whereas|although|yet|otherwise|the useful distinction is|the distinction is|the difference is|the key difference|what separates|does not prove|doesn't prove|does not establish|doesn't establish|cannot prove|can't prove|does not demonstrate|doesn't demonstrate)\b/iu;
+const SENTENCE_END_PATTERN = /[.!?](?:["'’”)]?)(?=\s|$)/gu;
+const WORD_COUNT_PATTERN = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu;
+const ARGUMENTATIVE_PATTERN = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except|rather than|not quite|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the trade-off is|the gap is)\b/iu;
+const CLEAR_STANCE_PATTERN = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the real problem is|the trade-off is|the gap is)\b/iu;
+const PERFORMANCE_ANALOGY_PATTERN = /\b(?:battery|device|test|runtime|phone)\b.{0,60}\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b|\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b.{0,60}\b(?:battery|device|test|runtime|phone)\b/iu;
+const ABSURD_COMPARISON_PATTERN = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu;
+const PERSONAL_PRONOUN_PATTERN = /\b(?:I|we|you)\b/iu;
+const DIGIT_PATTERN = /\d/u;
+const EXCLAMATION_PATTERN = /!/u;
+
 const LOW_STAKES_NOUN_PATTERN = '(?:kettle|calendar|queue|pavement|coffee|tea|cup|mug|printer|spreadsheet|meeting|pub quiz|lift|parking meter|pothole|bus|train|sat-nav|phone|app|website|notification|inbox|cursor|post|comment|toaster|washing machine|dog|cat|pigeon|houseplant|fern|traffic cone|cardboard|packaging|box|gadget|review|menu|receipt|shop|office|form|hedge|shrub|self-checkout|checkout|till|carrier bag|bagging area|shopping bag|barcode scanner|scanner|bag|battery|device|test|runtime|malloc|arraylist|buffer|memory)';
 const LOW_STAKES_SUBJECT_PATTERN = new RegExp('\\b' + LOW_STAKES_NOUN_PATTERN + '\\b', 'iu');
 const MOCK_AUTHORITY_PATTERN = new RegExp(
@@ -312,25 +324,25 @@ export function scoreMoltbookEditorialDraft(text, {
   const technicalOverload = kind === 'comment' && draftTechnicalTerms.length >= 2 && sourceTechnicalTerms.length < 2;
   const seedOverlap = seed ? overlapWithTokenSet(draftTokenSet, seed) : 0;
   const concrete = draftConcreteTokenValues.length;
-  const hasQuestion = /\?/u.test(clean);
+  const hasQuestion = HAS_QUESTION_PATTERN.test(clean);
   // The initial-discussion prompt explicitly permits “otherwise” as a practical counterpoint.
   // Treat it as a contrast cue when scoring, rather than rejecting a valid serious-topic reply
   // for omitting a second marker such as “but”.
-  const hasContrast = /\b(?:but|however|instead|whereas|although|yet|otherwise|the useful distinction is|the distinction is|the difference is|the key difference|what separates|does not prove|doesn't prove|does not establish|doesn't establish|cannot prove|can't prove|does not demonstrate|doesn't demonstrate)\b/iu.test(clean);
-  const hasCompleteSentences = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length >= 1;
-
-  const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
-  const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
+  const hasContrast = HAS_CONTRAST_PATTERN.test(clean);
+  // Count sentence terminators once; the old path allocated the same match array twice.
+  const sentenceCount = clean.match(SENTENCE_END_PATTERN)?.length ?? 0;
+  const hasCompleteSentences = sentenceCount >= 1;
+  const wordCount = clean.match(WORD_COUNT_PATTERN)?.length ?? 0;
   const shortReply = wordCount <= 25;
   // Score the comic mechanism and the grounded stance, not stock adjectives.
   // This prevents "daft", "rubbish" and "cheeky" becoming a shortcut to a high score.
-  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except|rather than|not quite|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the trade-off is|the gap is)\b/iu.test(clean);
-  const hasClearStance = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the real problem is|the trade-off is|the gap is)\b/iu.test(clean);
+  const argumentative = ARGUMENTATIVE_PATTERN.test(clean);
+  const hasClearStance = CLEAR_STANCE_PATTERN.test(clean);
   const lowStakesSubject = LOW_STAKES_SUBJECT_PATTERN.test(clean);
   const mockAuthority = MOCK_AUTHORITY_PATTERN.test(clean);
   const personifyingAction = PERSONIFYING_ACTION_PATTERN.test(clean);
-  const performanceAnalogy = /\b(?:battery|device|test|runtime|phone)\b.{0,60}\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b|\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b.{0,60}\b(?:battery|device|test|runtime|phone)\b/iu.test(clean);
-  const absurdComparison = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu.test(clean) || performanceAnalogy ||
+  const performanceAnalogy = PERFORMANCE_ANALOGY_PATTERN.test(clean);
+  const absurdComparison = ABSURD_COMPARISON_PATTERN.test(clean) || performanceAnalogy ||
     (lowStakesSubject && /\b(?:tenancy agreement|landlord|tenant|lease|homeless|evicted|eviction|rent)\b/iu.test(clean));
   const naturalPostComicTurn = kind === 'post' && concrete >= 2 && NATURAL_POST_COMIC_CUES.test(clean);
   const structuralComicTurn = (lowStakesSubject && mockAuthority) ||
@@ -343,10 +355,10 @@ export function scoreMoltbookEditorialDraft(text, {
     : (COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18) || structuralComicTurn);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
-    specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
+    specificity: concrete >= (shortReply ? 2 : 3) || DIGIT_PATTERN.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: hasComicTurn || (hasClearStance && (hasContrast || seedOverlap >= 0.12))
       ? 2 : hasClearStance && hasCompleteSentences && wordCount >= 8 ? 1.5
-        : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+        : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || PERSONAL_PRONOUN_PATTERN.test(clean) || EXCLAMATION_PATTERN.test(clean) ? 1 : 0,
     readerValue: kind === 'post'
       ? (hasComicTurn && concrete >= 3 ? 2 : hasCompleteSentences &&
         (concrete >= 2 || clean.length >= 80) ? 1 : 0)
@@ -355,7 +367,7 @@ export function scoreMoltbookEditorialDraft(text, {
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : 0)
-      : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
+      : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || EXCLAMATION_PATTERN.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(
