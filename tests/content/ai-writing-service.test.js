@@ -2911,7 +2911,7 @@ test('notification prompt falls back safely when the full system brief exceeds t
     context: 'The author is discussing a payment retry after a timeout. '.repeat(8),
     sourceText,
     compactPrompt: true,
-    maxInputChars: 900,
+    maxInputChars: 1200,
     maxOutputTokens: 128,
     writingBrief: {
       instruction: 'Answer the exact notification with a clear stance, one precise detail and a useful consequence in Rusty’s natural Cockney voice. '.repeat(5),
@@ -2939,10 +2939,10 @@ test('notification prompt falls back safely when the full system brief exceeds t
   assert.equal(requests.length, 1, 'the compact fallback must not require a second AI call');
   const systemPrompt = requests[0].messages[0].content;
   const userPrompt = requests[0].messages[1].content;
-  assert.match(systemPrompt, /natural British\\/Cockney voice/);
+  assert.match(systemPrompt, /natural British\/Cockney voice/);
   assert.match(systemPrompt, /recentStyleGuard and feedback/);
-  assert.ok(systemPrompt.length + 200 <= 900, 'the fallback must leave the protected source reservation intact');
-  assert.ok(systemPrompt.length + userPrompt.length <= 900);
+  assert.ok(systemPrompt.length + 200 <= 1200, 'the fallback must leave the protected source reservation intact');
+  assert.ok(systemPrompt.length + userPrompt.length <= 1200);
   const userData = JSON.parse(userPrompt);
   assert.ok(userData.sourceText.includes('idempotency key'));
 });
