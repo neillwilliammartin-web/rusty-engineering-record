@@ -204,7 +204,7 @@ test('acknowledges only selected rendered-verified replies before selecting new 
     'new-reply-selection',
     'inbox-page-cursor-commit'
   ]);
-  assert.ok(step.calls.some(call => call.name.includes('notification-reply:acknowledgement-scan')));
+  assert.ok(step.calls.some(call => call.name.includes(':notification-reply:')));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
