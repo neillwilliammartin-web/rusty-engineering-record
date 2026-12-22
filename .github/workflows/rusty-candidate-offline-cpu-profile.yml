@@ -1,3 +1,4 @@
+# Offline validation reference for PR #963 candidate source SHA 47fa0d501288b7e62700766e9c89b8ff0787542a; no production code changes.
 name: Rusty candidate offline CPU profile
 
 on:
