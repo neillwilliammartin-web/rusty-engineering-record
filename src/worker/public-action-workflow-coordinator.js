@@ -181,7 +181,7 @@ export async function runPublicActionPreparationStep({
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         };
       }
-      if (marker.state === 'prepared') {
+      if (marker.state === 'prepared' && !pending?.outcome) {
         const preparedAt = typeof marker.preparedAt === 'string' ? marker.preparedAt : now;
         return {
           status: 'prepared',
@@ -198,7 +198,7 @@ export async function runPublicActionPreparationStep({
           preparedPublicAction: Object.freeze({
             actionId: marker.actionId,
             reservationId: marker.usageReservationId ?? null,
-            kind: pending?.job?.kind,
+            kind: pendingJob.kind,
             utcDate: preparedAt.slice(0, 10)
           }),
           heartbeatState,
@@ -487,7 +487,7 @@ export async function runPublicActionSubmissionStep({
         (existingMarker.usageReservationId ?? null) !== reservationId)) {
       throw new Error('prepared public-action submission marker conflicts with its reservation');
     }
-    if (!existingMarker && Date.parse(now) >= deadlineAt) {
+    if ((!existingMarker || existingMarker.state === 'prepared') && Date.parse(now) >= deadlineAt) {
       const resolution = resolvePublicAction(intent, 'not-sent', 'not-visible');
       const readback = {
         publicReadback: 'not-visible',
@@ -526,6 +526,12 @@ export async function runPublicActionSubmissionStep({
       });
       if (await runtime.repository.updateJob(deferred) !== true) {
         throw new Error('public-action deadline deferral was not saved');
+      }
+      if (existingMarker?.state === 'prepared') {
+        const closed = await storage.completePublicActionSubmissionReadback(actionId, resolution, now);
+        if (!['completed', 'already-completed'].includes(closed?.status)) {
+          throw new Error('prepared public-action marker was not closed after definitive no-send outcome');
+        }
       }
       return {
         status: 'deferred-before-submission',
