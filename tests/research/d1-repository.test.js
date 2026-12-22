@@ -32,9 +32,12 @@ function fakeD1() {
                 }
               }
             } else if (sql.startsWith('UPDATE rusty_research_records')) {
-              const [updatedAt, payload, id] = values;
+              const [updatedAt, payload, id, expectedHeartbeatId] = values;
               const current = records.get(id);
-              if (!current) changes = 0;
+              const currentPayload = current ? JSON.parse(current.payload_json) : null;
+              if (!current || (sql.includes("json_extract(payload_json, '$.status') = 'deferred'") &&
+                  (currentPayload.status !== 'deferred' ||
+                   (currentPayload.requestHeartbeatId ?? '') === expectedHeartbeatId))) changes = 0;
               else {
                 const parsed = JSON.parse(payload);
                 records.set(id, { ...current, updated_at: updatedAt, payload_json: payload, kind: parsed.kind ?? current.kind, lane: parsed.lane ?? current.lane, subject_id: parsed.subjectId ?? current.subject_id, created_at: parsed.createdAt ?? current.created_at });
