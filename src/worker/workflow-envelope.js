@@ -21,7 +21,7 @@ const WORK_UNIT_KINDS = new Set([
   'conversation', 'discussion-discovery', 'discussion-source', 'discussion-candidate', 'feed',
   'agent-profile', 'follow-planning', 'recommendation',
   'notification-home', 'notification-page', 'notification-item', 'notification-comment', 'notification-reply',
-  'scheduled-post', 'public-action', 'public-readback'
+  'scheduled-post', 'public-action', 'public-submit', 'public-readback'
 ]);
 
 const NO_RETRY_OPTIONS = Object.freeze({
@@ -48,6 +48,7 @@ const WORKFLOW_PHASES = new Set([
   'writing',
   'challenge',
   'public-write',
+  'public-submit',
   'public-readback',
   'posthog-summary',
   'report',
@@ -144,7 +145,19 @@ function validateWorkUnit(workUnit) {
   const kind = requireText(workUnit.kind, 'workUnit.kind', 64);
   if (!WORK_UNIT_KINDS.has(kind)) throw new TypeError('workUnit kind is not supported');
   const recordId = requireText(workUnit.recordId, 'workUnit.recordId', 160);
-  return Object.freeze({ kind, recordId });
+  if (kind === 'public-submit' && !Object.prototype.hasOwnProperty.call(workUnit, 'reservationId')) {
+    throw new TypeError('public-submit workUnit must carry its bounded reservationId field');
+  }
+  const reservationId = workUnit.reservationId === undefined
+    ? undefined
+    : workUnit.reservationId === null
+      ? null
+      : requireText(workUnit.reservationId, 'workUnit.reservationId', 160);
+  return Object.freeze({
+    kind,
+    recordId,
+    ...(reservationId === undefined ? {} : { reservationId })
+  });
 }
 
 function workUnitKey(workUnit) {
@@ -349,7 +362,7 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
     throw new RangeError('Workflow public-write ceiling of three reached');
   }
   if (publicWrites > current.publicWrites) {
-    if (!current.workUnit || !['notification-comment', 'notification-reply', 'scheduled-post', 'public-action'].includes(current.workUnit.kind)) {
+    if (!current.workUnit || !['notification-comment', 'notification-reply', 'scheduled-post', 'public-action', 'public-submit'].includes(current.workUnit.kind)) {
       throw new TypeError('public writes require an active public-action work unit');
     }
     if (nextSnapshot.lanes['public-actions'].used <= current.subrequestBudgetSnapshot.lanes['public-actions'].used) {
