@@ -16,6 +16,97 @@ function job(id, kind, priority, now, scheduledAt = null) {
   });
 }
 
+test('public submission and API readback are independent bounded work units', async () => {
+  const intent = {
+    id: 'workflow-public-action-1',
+    idempotencyKey: 'moltbook:workflow-public-action-1',
+    kind: 'ordinary-comment',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public comment.' }
+  };
+  let submissions = 0;
+  let readbacks = 0;
+  const platform = {
+    async submit(value) {
+      submissions += 1;
+      assert.equal(value.id, intent.id);
+      assert.equal(value.idempotencyKey, intent.idempotencyKey);
+      return {
+        accepted: true, status: 201, remoteId: 'remote-comment-1',
+        verificationRequired: true, verificationStatus: 'verified', verified: true,
+        submittedAt: '2026-12-22T00:30:00.000Z'
+      };
+    },
+    async readPublic(actionId, savedIntent, submissionResult) {
+      readbacks += 1;
+      assert.equal(actionId, intent.id);
+      assert.equal(savedIntent, intent);
+      assert.equal(submissionResult.remoteId, 'remote-comment-1');
+      return {
+        available: true, visible: true, verified: true, verificationStatus: 'verified',
+        remoteId: 'remote-comment-1', threadListed: true,
+        readbackSource: 'authenticated-thread-comments',
+        metrics: { likes: 2 }, evidence: 'exact public comment found'
+      };
+    }
+  };
+
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  assert.equal(submitted.transportOutcome, 'accepted');
+  assert.equal(submitted.submissionResult.remoteId, 'remote-comment-1');
+  assert.equal(submissions, 1);
+  assert.equal(readbacks, 0);
+
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent,
+    submissionResult: submitted.submissionResult,
+    transportOutcome: submitted.transportOutcome,
+    nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadbackEvidence.remoteId, 'remote-comment-1');
+  assert.equal(observed.publicReadbackEvidence.threadPostId, 'post-1');
+  assert.equal(observed.publicReadbackEvidence.threadListed, true);
+  assert.deepEqual(observed.publicMetrics, { likes: 2 });
+  assert.equal(observed.readbackAt, '2026-12-22T00:30:02.000Z');
+  assert.equal(submissions, 1, 'API readback must never resubmit the public action');
+  assert.equal(readbacks, 1);
+});
+
+test('disabled public action readback is a no-network terminal observation', async () => {
+  const intent = {
+    id: 'workflow-public-action-disabled',
+    idempotencyKey: 'moltbook:workflow-public-action-disabled',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', text: 'A reply.' }
+  };
+  let submissions = 0;
+  let readbacks = 0;
+  const platform = {
+    async submit() {
+      submissions += 1;
+      throw Object.assign(new Error('disabled'), { code: 'PUBLIC_ACTIONS_DISABLED' });
+    },
+    async readPublic() {
+      readbacks += 1;
+      throw new Error('disabled action must not be read back');
+    }
+  };
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  assert.equal(submitted.transportOutcome, 'disabled');
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent,
+    submissionResult: submitted.submissionResult,
+    transportOutcome: submitted.transportOutcome,
+    nowProvider: () => '2026-12-22T00:31:00.000Z'
+  });
+  assert.equal(observed.publicReadback, 'not-visible');
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'not-required');
+  assert.equal(submissions, 1);
+  assert.equal(readbacks, 0);
+});
+
 test('shared public action selector preserves notification fairness and cross-lane priority', () => {
   const now = Date.parse('2026-12-22T00:30:00.000Z');
   const freshNotification = job(
