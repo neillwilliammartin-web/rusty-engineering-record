@@ -113,7 +113,10 @@ export async function runResearchWorkflowInstance({
           typeof runtime.repository?.getPublicActionSubmission === 'function' &&
           typeof runtime.repository?.updateJob === 'function' &&
           typeof runtime.ports?.storage?.beginPublicActionSubmission === 'function' &&
-          typeof runtime.ports?.storage?.savePublicActionSubmissionReceipt === 'function'
+          typeof runtime.ports?.storage?.savePublicActionSubmissionReceipt === 'function' &&
+          typeof runtime.ports?.storage?.getPublicOutcome === 'function' &&
+          typeof runtime.ports?.storage?.recordOutcome === 'function' &&
+          typeof runtime.ports?.storage?.settleUsage === 'function'
       };
     }
   );

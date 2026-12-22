@@ -300,6 +300,58 @@ test('public-submit step treats an existing started marker as GET-only recovery'
 });
 
 
+test('public-submit deadline persists a no-send outcome, releases usage and defers without POST', async () => {
+  const state = heartbeatState();
+  state.activeRun.leaseExpiresAt = '2026-12-22T04:00:00.000Z';
+  let storedOutcome = null;
+  let updatedJob = null;
+  let settled = 0;
+  let posted = 0;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async getJob() { return job; },
+      async getPublicActionIntent() { return intent; },
+      async getPublicActionSubmission() { return null; },
+      async updateJob(value) { updatedJob = value; return true; }
+    },
+    ports: {
+      clock: { now: () => '2026-12-22T03:00:00.000Z' },
+      storage: {
+        async getPublicOutcome() { return storedOutcome; },
+        async recordOutcome(value) { storedOutcome = value; return true; },
+        async settleUsage(id, amount) { assert.equal(id, 'usage-reservation:one'); assert.equal(amount, 0); settled += 1; return true; },
+        async beginPublicActionSubmission() { throw new Error('deadline must prevent marker creation'); },
+        async savePublicActionSubmissionReceipt() { throw new Error('deadline must prevent receipt creation'); }
+      },
+      ledger: {},
+      platform: {
+        async submit() { posted += 1; throw new Error('deadline must prevent POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step: durableStep(),
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: 'usage-reservation:one' },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'deferred-before-submission');
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(result.envelope.publicWrites, 0);
+  assert.equal(updatedJob.state, 'deferred');
+  assert.equal(storedOutcome.transportOutcome, 'not-sent');
+  assert.equal(storedOutcome.publicReadback, 'not-visible');
+  assert.equal(settled, 1);
+  assert.equal(posted, 0);
+});
+
 test('readback step recovers a started marker with GET only and checkpoints heartbeat completion', async () => {
   const step = durableStep();
   const calls = [];

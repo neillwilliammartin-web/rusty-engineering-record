@@ -418,9 +418,29 @@ export async function runPublicActionSubmissionStep({
       runtime.repository.getPublicActionIntent(actionId)
     ]);
     if (!job || !intent || job.id !== actionId || intent.id !== actionId ||
-        job.state !== 'running' || job.kind !== intent.kind ||
+        !['running', 'deferred'].includes(job.state) || job.kind !== intent.kind ||
         job.idempotencyKey !== intent.idempotencyKey || job.sourceId !== intent.sourceId) {
       throw new Error('prepared public-action job and saved intent do not match exactly');
+    }
+    if (job.state === 'deferred') {
+      const previousOutcome = await storage.getPublicOutcome(actionId);
+      if (previousOutcome?.transportOutcome === 'not-sent' &&
+          previousOutcome?.publicReadback === 'not-visible' &&
+          previousOutcome?.resolution?.state === 'not-visible') {
+        return {
+          status: 'deferred-before-submission',
+          job: safeJob(job),
+          actionId,
+          publicWrites: 0,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: recoveredHeartbeatCompletion(
+            current, now, previousOutcome.resolution, pendingHeartbeatCompletion
+          ),
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+      throw new Error('deferred public-action job has no definitive no-send outcome');
     }
     const reservationRequired = job.kind !== 'post';
     if ((reservationRequired && !reservationId) || (!reservationRequired && reservationId !== null)) {
@@ -454,7 +474,9 @@ export async function runPublicActionSubmissionStep({
         resolution,
         reservation: reservationId ? { id: reservationId } : null
       });
-      if (saved?.saved !== true) throw new Error('public-action deadline no-send outcome was not saved');
+      if (saved?.saved !== true && saved?.reused !== true) {
+        throw new Error('public-action deadline no-send outcome was not saved');
+      }
       await settlePublicActionUsageWorkUnit({
         storage,
         ledger: runtime.ports.ledger,
@@ -539,7 +561,9 @@ export async function runPublicActionSubmissionStep({
       submissionMarkerStatus: submission.submissionMarkerStatus,
       receiptSaved: submission.receiptSaved === true,
       publicWrites: attempted ? 1 : 0,
-      lastPublicWriteAt: attempted ? submittedAt : current.lastPublicWriteAt,
+      lastPublicWriteAt: attempted
+        ? (heartbeatState.lastPublicWriteAt ?? submittedAt)
+        : current.lastPublicWriteAt,
       pendingHeartbeatCompletion,
       heartbeatState,
       subrequestBudgetSnapshot
