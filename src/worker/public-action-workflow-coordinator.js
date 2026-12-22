@@ -40,8 +40,7 @@ function runtimeFor(runtimeFactory, env, envelope) {
   });
   if (!runtime?.repository || !runtime?.ports ||
       typeof runtime.ports.clock?.now !== 'function' ||
-      typeof runtime.repository.getHeartbeatState !== 'function' ||
-      typeof runtime.repository.listDueJobs !== 'function') {
+      typeof runtime.repository.getHeartbeatState !== 'function') {
     throw new TypeError('public-action Workflow runtime is missing heartbeat repository support');
   }
   return runtime;
@@ -82,6 +81,9 @@ export async function runPublicActionSubmissionStep({
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
     const heartbeatState = await runtime.repository.getHeartbeatState();
+    if (typeof runtime.repository.listDueJobs !== 'function') {
+      throw new TypeError('public-action Workflow due-job selector is unavailable');
+    }
     const jobs = await runtime.repository.listDueJobs(now, 500);
     if (!heartbeatState || !Array.isArray(jobs)) {
       throw new TypeError('public-action Workflow could not load durable heartbeat state and due jobs');
@@ -95,12 +97,15 @@ export async function runPublicActionSubmissionStep({
       jobs,
       heartbeatState,
       isContinuation: true,
-      profileCheckSummary: { available: true, source: 'durable-workflow-continuation' },
-      notificationSyncSummary,
+      notificationSyncSummary: notificationSyncSummary ?? {
+        available: false,
+        durableBacklogAvailable: false
+      },
       deferResearchToCoordinator: true,
       deferPublicReadback: true
     }, runtime.ports);
     const job = safeJob(result.job);
+    const updatedHeartbeatState = await runtime.repository.getHeartbeatState();
     let receipt = null;
     let actionId = null;
     if (job && typeof runtime.repository.listPublicActionStatesForJobs === 'function') {
@@ -124,13 +129,13 @@ export async function runPublicActionSubmissionStep({
       publicReadback: result.publicReadback ?? null,
       publicWrites: result.publicWrites ?? 0,
       readbackOnlyRecovery: result.readbackOnlyRecovery === true,
-      heartbeatState,
+      lastPublicWriteAt: updatedHeartbeatState?.lastPublicWriteAt ?? null,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });
   if (!persisted || typeof persisted.status !== 'string' ||
-      !persisted.subrequestBudgetSnapshot || !persisted.heartbeatState ||
+      !persisted.subrequestBudgetSnapshot ||
       (persisted.pendingHeartbeatCompletion !== null &&
         typeof persisted.pendingHeartbeatCompletion !== 'object')) {
     throw new TypeError('durable public-action submission checkpoint is invalid');
@@ -143,7 +148,7 @@ export async function runPublicActionSubmissionStep({
     cursor: current.cursor,
     completedWorkUnit: true,
     publicWrites: current.publicWrites + Math.min(1, persisted.publicWrites),
-    lastPublicWriteAt: persisted.heartbeatState.lastPublicWriteAt ?? current.lastPublicWriteAt,
+    lastPublicWriteAt: persisted.lastPublicWriteAt ?? current.lastPublicWriteAt,
     subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
   });
   return Object.freeze({ ...persisted, envelope: next, stepName });
@@ -179,9 +184,10 @@ export async function runPublicActionReadbackStep({
       return { status: 'evidence-unavailable', job: safeJob(job), subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
     }
     const now = validNow(runtime.ports.clock.now());
+    const currentHeartbeatState = await runtime.repository.getHeartbeatState();
     const outcome = await reconcileUncertainPublicAction({
       jobs: [job],
-      heartbeatState: heartbeatState ?? null,
+      heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
       logicalHeartbeatId: current.heartbeatId
     }, runtime.ports, job, state.intent, state.outcome, now, Date.parse(now));
     return {
@@ -227,9 +233,10 @@ export async function runPublicActionHeartbeatCompletionStep({
   const stepName = getHeartbeatWorkflowStepName(active);
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
+    const currentHeartbeatState = await runtime.repository.getHeartbeatState();
     const result = await completeHeartbeatAfterResearch({
       runId: current.heartbeatId,
-      heartbeatState,
+      heartbeatState: currentHeartbeatState,
       pendingHeartbeatCompletion,
       researchPhaseInvokedThisStep: true
     }, runtime.ports, { pendingHeartbeatCompletion });
