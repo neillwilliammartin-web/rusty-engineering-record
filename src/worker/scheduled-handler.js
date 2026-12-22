@@ -15,7 +15,7 @@ function safeErrorSourceFrameFromError(error) {
   const stack = typeof error?.stack === 'string' ? error.stack : '';
   for (const line of stack.split('\n').slice(1, 9)) {
     const match = /(?:^|[\\/])([A-Za-z0-9_.-]+\.js):(\d+):(\d+)\)?\s*$/u.exec(line.trim());
-    if (match) return \`\${match[1]}:\${match[2]}:\${match[3]}\`;
+    if (match) return match[1] + ':' + match[2] + ':' + match[3];
   }
   return null;
 }
