@@ -2,10 +2,68 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, editDistanceWithin } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
+
+function referenceEditDistance(left, right) {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j += 1) {
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + (left.charCodeAt(i - 1) === right.charCodeAt(j - 1) ? 0 : 1)
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length];
+}
+
+test('bounded edit distance matches exact Levenshtein thresholds across band and row-width boundaries', () => {
+  const fixedCases = [
+    ['', '', 0],
+    ['', 'a', 0],
+    ['', 'a', 1],
+    ['a', 'b', 0],
+    ['a', 'b', 1],
+    ['abc', 'ab', 1],
+    ['a'.repeat(64), 'a'.repeat(63) + 'b', 1],
+    ['a'.repeat(65), 'a'.repeat(64) + 'b', 1],
+    ['prefix-' + 'x'.repeat(70) + '-suffix', 'prefix-' + 'x'.repeat(69) + 'y-suffix', 1],
+    ['abc', 'xyz', 254],
+    ['abc', 'xyz', 255],
+    ['abc', 'xyz', 65_534],
+    ['abc', 'xyz', 65_535]
+  ];
+  let state = 0x5eed1234;
+  const next = () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state;
+  };
+  const alphabet = 'abxyz 012';
+  for (let index = 0; index < 240; index += 1) {
+    const leftLength = next() % 81;
+    const rightLength = next() % 81;
+    let left = '';
+    let right = '';
+    for (let i = 0; i < leftLength; i += 1) left += alphabet[next() % alphabet.length];
+    for (let i = 0; i < rightLength; i += 1) right += alphabet[next() % alphabet.length];
+    fixedCases.push([left, right, [0, 1, 2, 3, 4, 8][next() % 6]]);
+  }
+
+  for (const [left, right, maximumDistance] of fixedCases) {
+    const exact = referenceEditDistance(left, right);
+    assert.equal(
+      editDistanceWithin(left, right, maximumDistance),
+      exact <= maximumDistance ? exact : maximumDistance + 1,
+      `bounded distance mismatch for lengths ${left.length}/${right.length} at bound ${maximumDistance}`
+    );
+  }
+});
 
 test('D1 daily read exhaustion while loading challenge learning propagates to the worker', async () => {
   const d1Error = Object.assign(
