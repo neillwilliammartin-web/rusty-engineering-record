@@ -874,10 +874,14 @@ export async function runNotificationPostSelectionWorkflow({
     }
   }
 
+  const replyWorkPendingCount = selected.posts.reduce((count, post) =>
+    count + (Number.isInteger(post.pendingNotificationCount) ? post.pendingNotificationCount : 0), 0);
   return Object.freeze({
-    status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending' : 'complete',
+    status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending'
+      : replyWorkPendingCount > 0 ? 'reply-work-pending' : 'complete',
     envelope: current,
     postsProcessed,
+    replyWorkPendingCount,
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
     nextScanCursor: selected.nextScanCursor
