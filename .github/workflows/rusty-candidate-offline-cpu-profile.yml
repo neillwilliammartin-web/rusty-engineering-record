@@ -23,6 +23,10 @@ on:
       - 'src/worker/research-workflow-entrypoint.js'
       - 'src/worker/research-workflow-instance.js'
       - 'src/worker/research-workflow-worker.js'
+      - 'src/worker/public-action-workflow-coordinator.js'
+      - 'src/worker/notification-workflow-coordinator.js'
+      - 'src/application/heartbeat-engine.js'
+      - 'tests/worker/public-action-workflow-coordinator.test.js'
       - 'tests/worker/research-workflow-entrypoint.test.js'
       - 'tests/worker/research-workflow-instance.test.js'
       - 'wrangler.research-workflow-offline.jsonc'
@@ -156,9 +160,14 @@ jobs:
           mkdir -p profile/profile-a-research profile/profile-b-research
           node --cpu-prof --cpu-prof-dir=profile/profile-a-research --test --test-concurrency=1 --test-name-pattern='Profile A checks three fresh discussions and still spends its fourth optional read on due RSS' tests/research/research-cycle.test.js
           node --cpu-prof --cpu-prof-dir=profile/profile-b-research --test --test-concurrency=1 --test-name-pattern='Profile B records seven discovery requests and three fresh-thread reads independently' tests/research/research-cycle.test.js
-          mkdir -p profile/one-conversation-work-unit profile/one-discussion-candidate-work-unit
+          mkdir -p profile/one-conversation-work-unit profile/one-discussion-candidate-work-unit profile/one-discussion-source-work-unit
           node --cpu-prof --cpu-prof-dir=profile/one-conversation-work-unit --test --test-concurrency=1 --test-name-pattern='conversation research work units process one durable record and skip unrelated research phases' tests/research/research-cycle.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-discussion-candidate-work-unit --test --test-concurrency=1 --test-name-pattern='discussion-candidate work units resume one saved candidate without repeating discovery' tests/research/research-cycle.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-discussion-source-work-unit --test --test-concurrency=1 --test-name-pattern='discussion source work units checkpoint one bounded read and reuse it after runtime recreation' tests/research/research-cycle.test.js
+          mkdir -p profile/one-public-action-work-unit profile/one-public-action-readback-workflow profile/one-notification-acknowledgement
+          node --cpu-prof --cpu-prof-dir=profile/one-public-action-work-unit --test --test-concurrency=1 --test-name-pattern='Workflow public submission checkpoints the transport result before a separate GET-only readback' tests/unit/heartbeat-engine.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
       - name: Write plain-English CPU profile summary
         run: node scripts/summarize-cpu-profiles.mjs profile profile/CPU-PROFILE-SUMMARY.md
       - name: Determine matched benchmark scopes
