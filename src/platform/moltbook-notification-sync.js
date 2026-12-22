@@ -2299,6 +2299,137 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
+    async draftReplyWorkUnit({ notificationId, checkedAt = clock.now() } = {}) {
+      const safeNotificationId = typeof notificationId === 'string' ? notificationId.trim() : '';
+      const at = iso(checkedAt);
+      if (!safeNotificationId || safeNotificationId.length > 200 ||
+          /[\u0000-\u001f]/u.test(safeNotificationId) || !at) {
+        throw new TypeError('notification reply draft work requires a valid notification ID and timestamp');
+      }
+      if (typeof repository.getNotification !== 'function') {
+        return Object.freeze({ status: 'unavailable', reason: 'notification-record-read-unavailable' });
+      }
+      const notification = await repository.getNotification(safeNotificationId);
+      if (!notification) return Object.freeze({ status: 'not-found', notificationId: safeNotificationId });
+      // Only comments already captured from public Moltbook post threads can
+      // enter this route. Inbox reactions, follows, private messages and any
+      // future unclassified event types cannot become reply drafts here.
+      if (notification.source !== 'moltbook-post-comment') {
+        return Object.freeze({
+          status: 'not-supported',
+          reason: 'notification-source-is-not-a-public-post-comment',
+          notificationId: safeNotificationId
+        });
+      }
+      if (notification.acknowledgedAt || notification.retiredAt) {
+        return Object.freeze({ status: 'already-handled', notificationId: safeNotificationId });
+      }
+      if (notification.expiredAt || isNotificationReplyExpired(notification.receivedAt, at)) {
+        const expiry = await expireNotificationReplyWork(repository, notification, at);
+        return Object.freeze({
+          status: expiry.expired ? 'expired' : 'held',
+          reason: expiry.expired ? 'notification-reply-expired' : 'notification-expiry-not-confirmed',
+          notificationId: safeNotificationId
+        });
+      }
+      const currentPostId = typeof notification.postId === 'string' ? notification.postId.trim() : '';
+      const id = typeof notification.commentId === 'string' ? notification.commentId.trim() : '';
+      const author = typeof notification.authorName === 'string' ? notification.authorName.trim() : '';
+      const content = typeof notification.content === 'string' ? notification.content.trim() : '';
+      const receivedAt = iso(notification.receivedAt);
+      if (!currentPostId || currentPostId.length > 160 || /[\u0000-\u001f]/u.test(currentPostId) ||
+          !id || id.length > 160 || /[\u0000-\u001f]/u.test(id) ||
+          !author || author.length > 160 || /[\u0000-\u001f]/u.test(author) ||
+          author === agentName || !content || content.length > 16_000 || !receivedAt) {
+        return Object.freeze({
+          status: 'invalid',
+          reason: author === agentName ? 'own-comment-cannot-be-replied-to' : 'public-comment-record-is-incomplete',
+          notificationId: safeNotificationId
+        });
+      }
+
+      const summary = {
+        draftAttempts: 0,
+        draftFailures: 0,
+        draftFailureReasons: {},
+        draftFailureDetails: [],
+        draftAccepted: 0,
+        draftLimitReached: false,
+        notificationReplyDraftBudget: Math.min(1, maxDraftsPerSync),
+        draftingPausedByBacklog: false,
+        draftingPausedByCooldown: false,
+        alreadyHandled: 0,
+        replyJobsCreated: 0,
+        replyJobIds: [],
+        pendingWork: [],
+        warnings: [],
+        expiredNotifications: 0,
+        expiredReplyJobs: 0
+      };
+      let writingContext = null;
+      const getNotificationWritingContext = async () => {
+        if (writingContext) return writingContext;
+        writingContext = {
+          recentHistory: [],
+          recentStyleGuard: { window: 10, avoidTerms: [], avoidFrames: [], avoidOpenings: [] }
+        };
+        if (typeof repository.listResearchRecords !== 'function') return writingContext;
+        try {
+          const history = await repository.listResearchRecords({ kind: 'creative-use', limit: 40 });
+          const context = buildInspirationContext({
+            now: at,
+            history: Array.isArray(history) ? history : [],
+            research: [],
+            ideaCards: [],
+            maxInspiration: 0,
+            maxResearch: 0,
+            maxVocabulary: 0,
+            maxIdeaPromptPool: 0
+          });
+          writingContext = {
+            recentHistory: [...context.recentHistory].reverse().slice(0, 10),
+            recentStyleGuard: context.recentStyleGuard
+          };
+        } catch (error) {
+          if (isD1DailyRowReadLimitError(error)) throw error;
+          summary.warnings.push('Recent writing-style history was unavailable for this notification reply.');
+        }
+        return writingContext;
+      };
+
+      const result = await draftNotificationReplyWorkUnit({
+        repository,
+        draftReply,
+        clock,
+        notification,
+        currentPostId,
+        id,
+        notificationId: safeNotificationId,
+        author,
+        content,
+        receivedAt,
+        checkedAt: at,
+        pendingRecord: notification,
+        expiredReplyJobIds: new Set(),
+        summary,
+        getNotificationWritingContext
+      });
+      const jobId = summary.replyJobIds.at(-1) ?? notification.replyJobId ?? null;
+      const status = summary.replyJobsCreated > 0 ? 'queued'
+        : summary.draftFailures > 0 || summary.draftAttempts > 0 ? 'held'
+          : summary.alreadyHandled > 0 ? 'already-handled'
+            : result?.status ?? 'no-action';
+      return Object.freeze({
+        status,
+        notificationId: safeNotificationId,
+        jobId,
+        draftAttempts: summary.draftAttempts,
+        draftAccepted: summary.draftAccepted,
+        draftFailureReasons: Object.freeze({ ...summary.draftFailureReasons }),
+        warnings: Object.freeze(summary.warnings.slice(0, 5)),
+        reason: summary.pendingWork[0] ?? null
+      });
+    },
     persistCommentWorkUnit(input = {}) {
       return persistNotificationCommentWorkUnit({
         ...input,
