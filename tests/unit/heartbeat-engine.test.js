@@ -910,7 +910,8 @@ test('an orphaned running intent without an outcome is read back before any resu
   h.platform.readPublic = async (_actionId, intent, submission) => {
     readbackCalls += 1;
     assert.equal(intent.createdAt, originalCreatedAt);
-    assert.equal(submission, null);
+    assert.equal(submission.usageReservationId, reservation.reservation.id,
+      'readback receives the exact recovered usage reservation without exposing action text');
     return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'temporary-readback-unavailable' };
   };
   const result = await engine.runHeartbeat({
