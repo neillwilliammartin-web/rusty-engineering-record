@@ -32,6 +32,22 @@ test('staging workflow expressions and shell variables remain executable', () =>
   assert.equal(releaseWorkflow.includes('\\\\${CANDIDATE_VERSION_ID}'), false, 'candidate version variable must expand in Bash');
 });
 
+test('both staged Worker versions retain existing secret bindings without exposing values', () => {
+  const stage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
+  const workflowRegistration = stepIndex('Create the approved production Workflow resource after deploying its class');
+  const final = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
+  const finalReadback = releaseWorkflow.slice(final, traffic);
+
+  for (const name of ['MOLTBOOK_API_KEY', 'POSTHOG_PROJECT_API_KEY']) {
+    assert.ok(stageReadback.includes(`.type == "secret_text" and .name == "${name}"`));
+    assert.ok(finalReadback.includes(`.type == "secret_text" and .name == "${name}"`));
+  }
+  assert.ok(!releaseWorkflow.includes('MOLTBOOK_API_KEY:'));
+  assert.ok(!releaseWorkflow.includes('POSTHOG_PROJECT_API_KEY:'));
+});
+
 test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workflow resource', () => {
   const capturePrevious = stepIndex('Capture the currently active 100 percent Worker version for rollback');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
