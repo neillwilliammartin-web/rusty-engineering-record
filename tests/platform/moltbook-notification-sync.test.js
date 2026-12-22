@@ -5197,7 +5197,7 @@ test('notification inbox page work unit reads and classifies one page without wr
       requested.push(options);
       return {
         notifications: [
-          { id: 'inbox-work-1', type: 'follow', actor: 'Ada' },
+          { id: 'inbox-work-1', type: 'follow', actor: 'Ada', content: 'unknown event text must not enter Workflow history' },
           { id: 'inbox-work-2', type: 'private_message', actor: 'Bea' },
           { id: 'inbox-work-1', type: 'follow', actor: 'Ada' }
         ],
@@ -5213,6 +5213,8 @@ test('notification inbox page work unit reads and classifies one page without wr
   assert.equal(result.page.items.length, 3);
   assert.deepEqual(result.page.publicItems.map(item => item.id), ['inbox-work-1'],
     'durable Workflow snapshots contain deduplicated public events only');
+  assert.equal(result.page.publicItems[0].content, undefined,
+    'unclassified event text is excluded from durable Workflow history');
   assert.equal(result.page.nextCursor, 'inbox-next');
   assert.equal(result.page.hasMore, true);
   assert.equal(result.classified.notifications.length, 2);
@@ -5484,12 +5486,17 @@ test('inbox item persistence records unknown typed events as unclassified, not a
   const repository = makeRepository();
   const result = await persistNotificationInboxItemWorkUnit({
     repository,
-    item: { id: 'event-unknown', type: 'future_event_type', post_id: 'post-2' },
+    item: {
+      id: 'event-unknown', type: 'future_event_type', post_id: 'post-2',
+      comment_id: 'comment-2', content: 'unclassified event text must not be saved'
+    },
     checkedAt: '2026-12-21T22:00:00.000Z'
   });
   assert.equal(result.status, 'persisted-unclassified');
   assert.equal(result.category, 'unclassified');
   assert.equal(repository.notifications.get(result.notificationId).eventType, 'future_event_type');
+  assert.equal(repository.notifications.get(result.notificationId).content, null,
+    'unknown event content is not persisted while the page remains held');
 });
 
 test('inbox item persistence excludes private messages without storing their content', async () => {
