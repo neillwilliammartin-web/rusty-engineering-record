@@ -1,3 +1,16 @@
+## RUSTY-20261222-021 — acknowledge notification replies only after exact rendered green Verified proof
+
+- **Recorded:** 2026-12-22T00:31Z.
+- **Scope:** candidate Workflow and notification synchroniser only.
+- A notification reply may be acknowledged only when its linked job is completed, the saved public-action intent belongs to that exact job and notification, the API readback confirms the reply is visible in the expected thread, and a fresh Firecrawl rendered capture confirms the exact reply ID under the exact post/parent comment.
+- Rendered proof must be source `firecrawl-rendered-comments`, visible and listed in the thread, have the exact post ID, parent comment ID and reply comment ID, and show badge text `Verified` with colour `green`. Its capture timestamp must be at or after the API readback and no later than acknowledgement time.
+- API-only `verificationStatus=verified`, visible-but-unverified content, a different thread, stale capture, mismatched action intent ID or mismatched job/notification link must remain unacknowledged.
+- Resolve public outcomes by mapping reply job ID to the saved public-action intent ID; do not assume the job ID is the action-outcome record ID. Preserve action-outcome history when rendered evidence is stored.
+- The durable rendered-evidence ingestion step accepts and validates evidence; it does not scrape Moltbook. Actual Firecrawl capture must be part of the same future public-action Workflow sequence, with a pre-capture reservation, monthly credit accounting and no duplicate scrape after an uncertain result. No Firecrawl request or credit was used in this change.
+- **Production boundary:** candidate-only; PR #963 stays draft/unmerged. No production Workflow activation, deployment, D1/KV operation, migration, secret/Cron change, live Moltbook request or public action. £0 / Cloudflare Free only; Gemma 4 26B unchanged.
+
+---
+
 ## RUSTY-20261222-020 — keep supplementary /home reads out of the inbox-draining Workflow
 
 - **Decision:** the candidate Workflow must not issue a supplementary `/home` request while the primary notification inbox is being drained. The runtime notification adapter does not receive a separate `homeReadClient`, and `runResearchWorkflowInstance` does not invoke the home activity step.
