@@ -107,9 +107,9 @@ test('failed staged release deletes only a Workflow resource newly created by th
   const preflightBlock = releaseWorkflow.slice(preflight, register);
   const rollbackBlock = releaseWorkflow.slice(rollback);
 
-  assert.match(preflightBlock, /workflows\\/rusty-research-workflow/);
+  assert.match(preflightBlock, /workflows\/rusty-research-workflow/);
   assert.match(preflightBlock, /HTTP 404/);
-  assert.match(preflightBlock, /workflows\\.api\\.error\\.workflow\\.not_found/);
+  assert.match(preflightBlock, /workflows\.api\.error\.workflow\.not_found/);
   assert.match(preflightBlock, /preexisting=false/);
   assert.match(preflightBlock, /preexisting=true/);
   assert.match(rollbackBlock, /WORKFLOW_PREEXISTING/);
