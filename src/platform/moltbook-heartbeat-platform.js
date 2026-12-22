@@ -1151,7 +1151,7 @@ export function createMoltbookHeartbeatPlatform({
                 item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
               return String(itemId ?? '') === String(expectedCommentId) &&
                 (!itemPostId || String(itemPostId) === String(expectedPostId)) &&
-                (!itemParent || !expectedParent || String(itemParent) === String(expectedParent)) &&
+                (expectedParent ? String(itemParent ?? '') === String(expectedParent) : !itemParent) &&
                 contentOf(item) === expectedText &&
                 (!hasAuthorEvidence || authorMatches(item)) &&
                 matchesTimestamp(item, timestampReference);
@@ -1160,7 +1160,9 @@ export function createMoltbookHeartbeatPlatform({
               const comment = profileMatch[0];
               const status = verificationStatusOf(comment);
               const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
-              const parentRelationConfirmed = expectedParent ? String(parentId ?? '') === String(expectedParent) : true;
+              const parentRelationConfirmed = expectedParent
+                ? String(parentId ?? '') === String(expectedParent)
+                : parentId === null;
               const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText);
               const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
               const verified = rendered.verified && rendered.commentId === String(idOf(comment)) && !statusConflict && parentRelationConfirmed;
