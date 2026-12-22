@@ -1053,7 +1053,8 @@ async function runWorkflowHeartbeatReportStep({
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
         ...(result?.publicActionEvidence ? { publicActionEvidence: result.publicActionEvidence } : {}),
-        ...(publicActionRecoveryEvidence.length ? { publicActionRecoveryEvidence } : {}),
+        ...(Array.isArray(result?.publicActionRecoveryEvidence) && result.publicActionRecoveryEvidence.length
+          ? { publicActionRecoveryEvidence: result.publicActionRecoveryEvidence } : {}),
         heartbeatCompletionStatus: completionStatus,
         resourceUsageCaptured: Object.keys(resources).length > 0
       }
