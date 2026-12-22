@@ -634,7 +634,9 @@ test('failed verified-example storage resumes as a local learning task without a
       available: true, visible: true, remoteId: 'remote-post-verified-retry',
       verificationStatus: 'verified', profileListed: true, renderedListed: true,
       profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
-      readbackAt: now, evidence: 'exact author, post and green challenge confirmed in the public profile'
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
+      readbackAt: now, evidence: 'exact author, post and rendered green challenge confirmed in the public profile'
     },
     submissionEvidence: {
       remoteId: 'remote-post-verified-retry', verificationRequired: true,
@@ -2401,7 +2403,9 @@ test('heartbeat timestamps public readback after the exact platform submission',
     renderedListed: true,
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     verificationStatus: 'verified',
-    evidence: 'public-post-id-content-author-time-and-verification-confirmed'
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
+    evidence: 'public-post-id-content-author-time-and-rendered-verification-confirmed'
     };
   };
 
@@ -2729,9 +2733,14 @@ test('scheduled post prompt selects the three newest approved writing examples',
     remoteId: 'moltbook-' + id,
     verificationStatus,
     profileListed: true,
-    renderedListed: null,
-    profileReadbackSource: 'public-profile-api-only-fallback',
-    readbackSource: 'authenticated-individual-post-api',
+    renderedListed: true,
+    profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+    renderedVerificationStatus: verificationStatus === 'verified' ? 'verified' : 'unverified',
+    renderedBadgeEvidence: {
+      source: 'public-profile-posts-tab-html', found: true,
+      verified: verificationStatus === 'verified'
+    },
+    readbackSource: 'anonymous-public-individual-post-api',
     readbackAt: '2026-12-15T08:30:00.000Z',
     evidence: 'exact public post readback confirmed'
   });
@@ -2743,6 +2752,15 @@ test('scheduled post prompt selects the three newest approved writing examples',
       scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 },
       text: 'DIRECT LINK ONLY EXAMPLE', createdAt: '2026-12-15T08:45:00.000Z',
       publicEvidence: { ...publicEvidence('direct-link'), profileListed: false } },
+    { id: 'api-only-fallback', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 },
+      text: 'API ONLY FALLBACK EXAMPLE', createdAt: '2026-12-15T08:40:00.000Z',
+      publicEvidence: {
+        ...publicEvidence('api-only'), renderedListed: null,
+        profileReadbackSource: 'public-profile-api-only-fallback',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false }
+      } },
     { id: 'challenge-pending', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'PENDING CHALLENGE EXAMPLE', createdAt: '2026-12-15T08:30:00.000Z',
       publicEvidence: publicEvidence('pending', 'pending') },
     { id: 'example-newest', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z', publicEvidence: publicEvidence('newest') },
@@ -2771,7 +2789,7 @@ test('scheduled post prompt selects the three newest approved writing examples',
   assert.ok(capturedExamples.every(item =>
     item.publicationConfirmed === true && item.verificationStatus === 'verified'
   ), 'only publicly confirmed and verified examples may be called successful');
-  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE|DIRECT LINK ONLY/u.test(item.text)), false);
+  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE|DIRECT LINK ONLY|API ONLY FALLBACK/u.test(item.text)), false);
 });
 
 
@@ -2805,8 +2823,10 @@ test('verified reply examples require exact public thread readback and completed
       remoteId: 'public-comment-' + scenario.name,
       verificationStatus: scenario.verificationStatus,
       threadListed: true,
-      readbackSource: 'authenticated-thread-comments',
-      evidence: 'exact comment id, parent thread, author, text, timestamp and verification matched'
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+      evidence: 'exact comment id, parent thread, author, text, timestamp and rendered green badge matched'
     });
     h.ports.researchRepository = {
       async listResearchRecords() { return records; },
@@ -2828,7 +2848,8 @@ test('verified reply examples require exact public thread readback and completed
       assert.equal(examples[0].tier, 'silver');
       assert.equal(examples[0].text, reply.payload.text);
       assert.equal(examples[0].publicEvidence.threadListed, true);
-      assert.equal(examples[0].publicEvidence.readbackSource, 'authenticated-thread-comments');
+      assert.equal(examples[0].publicEvidence.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
+      assert.equal(examples[0].publicEvidence.renderedBadgeEvidence.verified, true);
       assert.equal(examples[0].publicEvidence.remoteId, 'public-comment-verified');
       assert.equal(Object.hasOwn(examples[0].publicEvidence, 'profileListed'), true);
       assert.equal(examples[0].publicEvidence.profileListed, false);
@@ -2984,7 +3005,8 @@ test('readback-only recovery promotes a scheduled post example only after later 
       profileVerificationStatus: 'verified',
       apiVerificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
-      evidence: 'author-profile-listing-matched-exact-post-and-challenge'
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
+      evidence: 'author-profile-listing-matched-exact-post-and-rendered-challenge'
     };
   };
   const result = await engine.runHeartbeat({
