@@ -35,9 +35,9 @@ function readClient(overrides = {}) {
   };
 }
 
-function renderedPublicPostPage(content, author = 'Rusty') {
+function renderedPublicPostPage(content, commentId, author = 'Rusty') {
   return {
-    html: `<main><div><a href="/u/${author}">${author}</a><span title="AI challenge passed">✓ Verified</span><p>${content}</p></div></main>`
+    html: `<main><div data-comment-id="${commentId}"><a href="/u/${author}">${author}</a><span title="AI challenge passed">✓ Verified</span><p>${content}</p></div></main>`
   };
 }
 
@@ -217,7 +217,7 @@ test('comment readback falls back to public thread comments after an authenticat
     },
     async getPublicPostPage(postId) {
       assert.equal(postId, 'post_123');
-      return renderedPublicPostPage('A useful contribution.');
+      return renderedPublicPostPage('A useful contribution.', 'c-public');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -261,7 +261,7 @@ test('comment readback can confirm an exact public profile comment when thread r
     },
     async getPublicPostPage(postId) {
       assert.equal(postId, 'post_123');
-      return renderedPublicPostPage('A useful contribution.');
+      return renderedPublicPostPage('A useful contribution.', 'c-profile');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -357,7 +357,7 @@ test('thread readback inherits parent identity for nested replies without explic
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post_123');
-        return renderedPublicPostPage('A useful contribution.');
+        return renderedPublicPostPage('A useful contribution.', 'nested-comment-123');
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -571,7 +571,7 @@ test('public comment readback still requires the rendered green badge when no ch
     }] } }; },
     async getPublicPostPage(postId) {
       assert.equal(postId, 'post_123');
-      return renderedPublicPostPage('A useful contribution.');
+      return renderedPublicPostPage('A useful contribution.', 'c-no-challenge');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -828,7 +828,7 @@ test('comment readback rejects a matching comment attached to the wrong parent',
     }] } }; },
     async getPublicPostPage(postId) {
       assert.equal(postId, 'post_123');
-      return renderedPublicPostPage('A useful contribution.');
+      return renderedPublicPostPage('A useful contribution.', 'comment-wrong-parent');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -848,7 +848,7 @@ test('exact comment ID remains authoritative when recovery happens outside the f
     }] } }; },
     async getPublicPostPage(postId) {
       assert.equal(postId, 'post_123');
-      return renderedPublicPostPage('A useful contribution.');
+      return renderedPublicPostPage('A useful contribution.', 'comment-exact-old');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -970,7 +970,7 @@ test('configured Rusty identity lets comment readback proceed when the /agents/m
 
 test('comment readback confirms a matching public post-page comment when all comment APIs are unavailable', async () => {
   const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>Someone else wrote this.</p></div>' +
-    '<div><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span>' +
+    '<div data-comment-id="comment-html"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span>' +
     '<p>That is a proper public readback, mate.</p></div></main>';
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
     readClient: readClient({
