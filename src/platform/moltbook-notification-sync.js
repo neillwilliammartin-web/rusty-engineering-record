@@ -2552,6 +2552,87 @@ export function createMoltbookNotificationSynchronizer({
         reason: summary.pendingWork[0] ?? null
       });
     },
+    async recordRenderedReplyReadbackWorkUnit({
+      replyJobId,
+      renderedReadbackEvidence,
+      recordedAt = clock.now()
+    } = {}) {
+      const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
+      const at = iso(recordedAt);
+      if (!safeReplyJobId || safeReplyJobId.length > 200 ||
+          /[\u0000-\u001f]/u.test(safeReplyJobId) || !at) {
+        throw new TypeError('rendered reply readback requires a valid job ID and timestamp');
+      }
+      if (typeof repository.getJob !== 'function' ||
+          typeof repository.getNotification !== 'function' ||
+          typeof repository.getPublicOutcome !== 'function' ||
+          (typeof repository.recordRenderedReadbackEvidence !== 'function' &&
+           typeof repository.setPublicOutcome !== 'function')) {
+        return Object.freeze({
+          status: 'unavailable',
+          reason: 'rendered-reply-readback-storage-unavailable'
+        });
+      }
+      const job = await repository.getJob(safeReplyJobId);
+      if (!job || job.kind !== 'notification-reply' || job.state !== 'completed' ||
+          typeof job.payload?.notificationId !== 'string') {
+        return Object.freeze({
+          status: 'held',
+          reason: 'reply-job-is-not-confirmed-complete'
+        });
+      }
+      const notification = await repository.getNotification(job.payload.notificationId);
+      if (!notification || notification.source !== 'moltbook-post-comment') {
+        return Object.freeze({
+          status: 'held',
+          reason: 'reply-notification-is-not-a-saved-public-comment'
+        });
+      }
+      const outcome = await repository.getPublicOutcome(safeReplyJobId);
+      const evidence = renderedReadbackEvidence && typeof renderedReadbackEvidence === 'object'
+        ? {
+            source: renderedReadbackEvidence.source,
+            available: renderedReadbackEvidence.available,
+            visible: renderedReadbackEvidence.visible,
+            threadListed: renderedReadbackEvidence.threadListed,
+            postId: renderedReadbackEvidence.postId,
+            parentCommentId: renderedReadbackEvidence.parentCommentId,
+            replyCommentId: renderedReadbackEvidence.replyCommentId,
+            verificationBadge: renderedReadbackEvidence.verificationBadge,
+            verificationBadgeColor: renderedReadbackEvidence.verificationBadgeColor,
+            capturedAt: renderedReadbackEvidence.capturedAt
+          }
+        : null;
+      const candidateOutcome = outcome && evidence
+        ? { ...outcome, renderedReadbackEvidence: evidence } : outcome;
+      if (!isVerifiedRenderedNotificationReply(notification, job, candidateOutcome, at)) {
+        return Object.freeze({
+          status: 'held',
+          reason: 'rendered-verified-public-readback-not-confirmed'
+        });
+      }
+      let saved = false;
+      if (typeof repository.recordRenderedReadbackEvidence === 'function') {
+        saved = await repository.recordRenderedReadbackEvidence(safeReplyJobId, evidence) !== false;
+      } else {
+        saved = await repository.setPublicOutcome(safeReplyJobId, candidateOutcome) !== false;
+      }
+      if (!saved) {
+        return Object.freeze({
+          status: 'held',
+          reason: 'rendered-reply-readback-save-not-confirmed'
+        });
+      }
+      const persisted = await repository.getPublicOutcome(safeReplyJobId);
+      if (!isVerifiedRenderedNotificationReply(notification, job, persisted, at)) {
+        throw new Error('rendered-reply-readback-persistence-not-confirmed');
+      }
+      return Object.freeze({
+        status: 'recorded',
+        replyJobId: safeReplyJobId,
+        renderedReadbackEvidence: Object.freeze(evidence)
+      });
+    },
     async acknowledgeReplyWorkUnit({
       notificationId,
       replyJobId,
