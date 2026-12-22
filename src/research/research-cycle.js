@@ -247,13 +247,11 @@ async function planDiscoveredFollowJobs({
     return;
   }
 
-  // The following overview is a partial positive-match list, never proof that
-  // an absent handle is not followed. Require a successful read before planning:
-  // a failed request must never look like "following nobody".
-  // The following overview is a partial positive-match list, never proof that
-  // an absent handle is not followed. Use positive matches to skip known follows;
-  // if the list is unavailable, the idempotent follow endpoint identifies an
-  // existing follow and public readback confirms any newly-created follow.
+  // The following overview is only a partial positive-match list: absence
+  // never proves that an agent is not followed. If this read fails, planning
+  // may continue because the follow endpoint treats an existing follow as an
+  // idempotent conflict and the saved action still requires authoritative
+  // readback. Never interpret an unavailable overview as "following nobody".
   let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
   const needsFollowingOverview = !Array.isArray(suppliedFollowingNames) &&
     typeof sources.getFollowingOverview === 'function';
