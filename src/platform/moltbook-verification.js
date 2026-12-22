@@ -538,10 +538,16 @@ function hasArithmeticSeparator(rawSource, phraseEnd, followingOffset) {
   const compoundGap = followingOffset === 1
     ? separator.replace(/^\s*[\p{P}\p{S}]*[a-z]/iu, '')
     : separator;
+  // Normalise the short gap as well as the number phrase. Otherwise a noisy
+  // OCR operation such as "multiplieed by" can be mistaken for the final
+  // word of a compound number ("thirty two") when the next operand is two.
+  const normalizedSeparator = normalizeCueTokens(separator).join(' ');
+  const arithmeticWords = /\b(?:for|times?|multiplied\s*by|plus|minus|divided\s*by)\b/iu;
   return /[+*/=×÷]/u.test(separator) ||
     (/-/u.test(separator) && /\s/u.test(separator)) ||
     /[a-z0-9]/iu.test(compoundGap) ||
-    /\b(?:for|times?|multiplied\s*by|plus|minus|divided\s*by)\b/iu.test(separator);
+    arithmeticWords.test(separator) ||
+    arithmeticWords.test(normalizedSeparator);
 }
 
 function findFollowingSmallNumber(value, source, rawSource = source) {
