@@ -1065,7 +1065,7 @@ test('comment readback uses documented public profile recentComments when thread
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
+  assert.equal(result.evidence, 'matching-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 
