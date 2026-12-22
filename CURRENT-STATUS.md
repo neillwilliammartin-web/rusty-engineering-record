@@ -5810,3 +5810,14 @@ No production deployment, Workflow registration, traffic/Cron/binding change, D1
 - PR #987 currently changes Source CI and release regression tests only. PR #985 was closed unmerged. Main and candidate deployment workflow files are not yet byte-identical following the new final secret-binding readback; a separate deployment-workflow sync is still required after CI sync is resolved.
 - Remaining blockers: exact-SHA Source CI and all five checks; exact-SHA artifact/offline proof; safe branch ancestry/release review; fresh account-wide Cloudflare Free + D1 reserve preflight; post-activation natural Workflow CPU <=10ms/step; per-action rendered green Verified badge evidence; separate approval for observer acknowledgement bridge. Historical `RST-RUN-001` remains unreconstructable/unverified.
 - Production remains untouched: Worker v331 remains the last verified 100% production version; Cron `15,45 * * * *`; no production Workflow binding/resource. No deploy, restart, Cron edit, D1/KV mutation, secret change, manual heartbeat, public Moltbook action/retry, Firecrawl capture, paid service, or Barry Onions change was performed.
+
+
+## 2026-12-22 13:56 UTC — Free reserve and legacy CPU baseline
+
+Fresh read-only Cloudflare analytics (UTC day through 13:55; 48-hour Cron CPU window through 13:45): Workers AI 1,796.36 / 6,821 protected working ceiling; account Worker requests 56 / 75,000; D1 rows read 1,175,534 / 3,750,000 and rows written 14,526 / 75,000. D1 inventory is 10/10 databases (no count headroom); account storage 111,464,448 bytes / 3.75GB working ceiling; largest DB 97,824,768 bytes / 375MB working ceiling. Required D1 database IDs both exist; one has no usage row today and contributes zero only after complete inventory confirms its existence.
+
+Legacy live Cron CPU baseline: 96/96 natural slots successful; median 595.092ms, p95 1,307.176ms, max 2,041.380ms. Last six-hour account analytics has 12 successful Cron invocations, zero errors, no `worker_rpc` Workflow invocations, and p95/p99.9 1,292.761ms. This is the old live Worker baseline, not candidate Workflow CPU proof. It remains far above intended 5ms p95 / 10ms max acceptance; post-activation natural Workflow evidence is still a hard release gate.
+
+Production snapshot unchanged: Worker version `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100%, Cron `15,45 * * * *`, no production Workflow resource/binding (404). No production mutation, manual heartbeat, restart, public action, D1/KV write, secret change, Firecrawl capture or paid service.
+
+Candidate PR #971 current exact head at checkpoint: `9816e01168b8933ece7941934bb0a26e6f70b475` (latest commit is docs-only). Source CI is not recorded on this exact head; current exact-head checks must be refreshed before PASS. PR #987's two-stage Source CI validator/test sync remains open pending a verifiable check run; do not merge while its CI status is absent.
