@@ -899,6 +899,13 @@ test('an orphaned running intent without an outcome is read back before any resu
     reason: 'interrupted-public-action-preparation', kind: 'ordinary-comment',
     sourceId: 'post-43', payload, createdAt: originalCreatedAt
   })];
+  const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, id, now);
+  assert.equal(reservation.ok, true);
+  h.storage.getPendingUsageReservationForJob = async (jobId, bucket) => {
+    assert.equal(jobId, id);
+    assert.equal(bucket, 'ordinaryComments');
+    return { status: 'found', reservation: reservation.reservation };
+  };
   let readbackCalls = 0;
   h.platform.readPublic = async (_actionId, intent, submission) => {
     readbackCalls += 1;
@@ -917,6 +924,9 @@ test('an orphaned running intent without an outcome is read back before any resu
   assert.equal(readbackCalls, 1);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
+  assert.equal(h.storage.outcomes.at(-1).submissionEvidence.usageReservationId, reservation.reservation.id);
+  const budget = await h.storage.getBudgetSnapshot('ordinaryComments', now);
+  assert.equal(budget.uncertain, 1, 'the original reservation must remain charged when public visibility is unknown');
 });
 
 test('reconciles an uncertain notification reply by readback only and never resubmits it', async () => {
