@@ -1338,6 +1338,18 @@ function deriveExplicitProductOperands(challengeText) {
 }
 
 const ANCHORED_CUE_PATTERN_CACHE = new WeakMap();
+const OPERATION_CUE_RESULT_CACHE = new Map();
+
+function operationCueResultCacheKey(kind, pattern, value) {
+  if (typeof value !== 'string' || value.length > 4096 ||
+      !(pattern instanceof RegExp) || pattern.source.length > 512 ||
+      pattern.flags.includes('g') || pattern.flags.includes('y')) return null;
+  const specialAddition = pattern === OPERATION_CUES['+'] ? '1' : '0';
+  return kind + ':' + specialAddition + ':' +
+    pattern.flags.length + ':' + pattern.flags +
+    pattern.source.length + ':' + pattern.source +
+    value.length + ':' + value;
+}
 
 function anchoredCuePattern(pattern) {
   let anchored = ANCHORED_CUE_PATTERN_CACHE.get(pattern);
@@ -1349,33 +1361,56 @@ function anchoredCuePattern(pattern) {
 }
 
 function findOperationCue(pattern, value) {
+  const cacheKey = operationCueResultCacheKey('find', pattern, value);
+  if (cacheKey !== null) {
+    const cached = OPERATION_CUE_RESULT_CACHE.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
   const tokens = normalizeCueTokens(value);
   const anchored = anchoredCuePattern(pattern);
-  for (let start = 0; start < tokens.length; start += 1) {
+  let result = null;
+  outer: for (let start = 0; start < tokens.length; start += 1) {
     let joined = '';
     for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
       joined += tokens[start + size - 1];
       const normalized = normalizeEvidence(joined);
-      if (anchored.test(normalized)) return normalized;
+      if (anchored.test(normalized)) {
+        result = normalized;
+        break outer;
+      }
     }
   }
-  return null;
+  return cacheKey === null
+    ? result
+    : rememberBounded(OPERATION_CUE_RESULT_CACHE, cacheKey, result, 256);
 }
 
 function operationCueMatches(pattern, value) {
+  const cacheKey = operationCueResultCacheKey('match', pattern, value);
+  if (cacheKey !== null) {
+    const cached = OPERATION_CUE_RESULT_CACHE.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
   const tokens = normalizeCueTokens(value);
   // In the exact repeated-claw challenge, 'push together' means the number of
   // identical lobster sources scales one claw's force; it is not addition.
-  if (pattern === OPERATION_CUES['+'] && tokens.join('').includes('pushtogether')) return false;
-  const anchored = anchoredCuePattern(pattern);
-  for (let start = 0; start < tokens.length; start += 1) {
-    let joined = '';
-    for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
-      joined += tokens[start + size - 1];
-      if (anchored.test(normalizeEvidence(joined))) return true;
+  let matched = false;
+  if (!(pattern === OPERATION_CUES['+'] && tokens.join('').includes('pushtogether'))) {
+    const anchored = anchoredCuePattern(pattern);
+    outer: for (let start = 0; start < tokens.length; start += 1) {
+      let joined = '';
+      for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
+        joined += tokens[start + size - 1];
+        if (anchored.test(normalizeEvidence(joined))) {
+          matched = true;
+          break outer;
+        }
+      }
     }
   }
-  return false;
+  return cacheKey === null
+    ? matched
+    : rememberBounded(OPERATION_CUE_RESULT_CACHE, cacheKey, matched, 256);
 }
 
 function deriveExplicitSingleClawForceMultiplier(challengeText) {
@@ -2509,7 +2544,29 @@ function cleanEvidenceText(value, maxLength = 140) {
     .slice(0, maxLength);
 }
 
+const OPERATOR_SYMBOL_BETWEEN_CACHE = new Map();
+
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
+  if (!['+', '-', '*', '/'].includes(symbol)) return false;
+  const raw = String(challengeText ?? '');
+  const rawA = String(operandAEvidence ?? '');
+  const rawB = String(operandBEvidence ?? '');
+  if (raw.length > 4096 || rawA.length > 1024 || rawB.length > 1024) {
+    return operatorSymbolBetweenEvidenceUncached(raw, rawA, rawB, symbol);
+  }
+  const cacheKey = symbol.length + ':' + symbol +
+    raw.length + ':' + raw + rawA.length + ':' + rawA + rawB.length + ':' + rawB;
+  const cached = OPERATOR_SYMBOL_BETWEEN_CACHE.get(cacheKey);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    OPERATOR_SYMBOL_BETWEEN_CACHE,
+    cacheKey,
+    operatorSymbolBetweenEvidenceUncached(raw, rawA, rawB, symbol),
+    128
+  );
+}
+
+function operatorSymbolBetweenEvidenceUncached(challengeText, operandAEvidence, operandBEvidence, symbol) {
   if (!['+', '-', '*', '/'].includes(symbol)) return false;
   const raw = String(challengeText ?? '');
   if (symbol === '+' || symbol === '-') {
