@@ -54,12 +54,14 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(event.properties.public_writes_attempted, 2);
   assert.equal(event.properties.step_summaries[0].public_readback_status, 'unavailable');
   assert.equal(event.properties.step_summaries[0].public_action_visible, false);
-  assert.equal(event.properties.step_summaries[0].public_comment_id, 'comment-123');
-  assert.equal(event.properties.step_summaries[0].thread_post_id, 'post-123');
+  assert.equal(event.properties.step_summaries[0].public_comment_id, undefined);
+  assert.equal(event.properties.step_summaries[0].thread_post_id, undefined);
   assert.equal(event.properties.step_summaries[1].public_readback_status, 'visible-unverified');
   assert.equal(event.properties.step_summaries[1].public_action_visible, true);
-  assert.equal(event.properties.step_summaries[1].public_comment_id, 'comment-456');
-  assert.equal(event.properties.step_summaries[1].thread_post_id, 'post-456');
+  assert.equal(event.properties.step_summaries[0].submitted_at, undefined);
+  assert.equal(event.properties.step_summaries[1].submitted_at, undefined);
+  assert.equal(event.properties.step_summaries[1].public_comment_id, undefined);
+  assert.equal(event.properties.step_summaries[1].thread_post_id, undefined);
   assert.equal(event.properties.research_comments_queued, 3);
   assert.equal(event.properties.research_first_pass_accepted, 2);
   assert.equal(event.properties.notification_reply_jobs_created, 1);
@@ -187,7 +189,7 @@ test('heartbeat summary exposes exact, plain operational evidence without public
           requestId: 'request-123',
           agentIds: ['agent-1']
         },
-        profileCheck: { status: 'verified', checkedAt: '2026-12-21T02:47:00.000Z' }
+        profileCheck: { status: 'verified', checkedAt: '2026-12-21T02:47:00.000Z', profileName: 'rustybollocks', agentName: 'Rusty' }
       },
       steps: [{
         logicalHeartbeatId: 'rusty-online-20261221024500000',
@@ -284,12 +286,14 @@ test('heartbeat summary exposes exact, plain operational evidence without public
   assert.equal(properties.resource_usage.requestId, undefined);
   assert.equal(properties.resource_usage.agentIds, undefined);
   assert.equal(properties.profile_check.status, 'verified');
+  assert.equal(properties.profile_check.profileName, undefined);
+  assert.equal(properties.profile_check.agentName, undefined);
   assert.equal(properties.step_summaries[0].research.discovery_requests_used, 7);
   assert.equal(properties.step_summaries[0].internal_action_budget.used, 15);
   assert.equal(properties.step_summaries[0].notification_reply_budget.used, 4);
 
   const serialized = JSON.stringify(event);
-  assert.doesNotMatch(serialized, /PRIVATE|actor-42|agent-1|request-123|https:\/\//u);
+  assert.doesNotMatch(serialized, /PRIVATE|actor-42|agent-1|request-123|rustybollocks|comment-123|post-123|comment-456|post-456|https:\/\//u);
   assert.doesNotMatch(serialized, /notificationSync|socialPulse|recentInteractions|content|actorId/u);
   assert.ok(serialized.length < 16_384, 'one heartbeat event stays bounded');
 });
