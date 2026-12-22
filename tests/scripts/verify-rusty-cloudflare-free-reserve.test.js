@@ -419,8 +419,11 @@ test('keeps legacy Worker invocation CPU as a baseline before Workflow activatio
 });
 
 test('does not mistake Workflow-level success CPU and step totals for per-step CPU samples', () => {
-  const workflowLevelEvents = buildWorkflowStepEvents({})
-    .filter(event => event.eventType === 'WORKFLOW_SUCCESS');
+  const workflowLevelEvents = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-21T20:30:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    activationTimestamp: '2026-12-20T02:30:00.000Z'
+  }).filter(event => event.eventType === 'WORKFLOW_SUCCESS');
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -470,7 +473,12 @@ test('measures Workflow CPU against only the natural slots since activation', ()
 });
 
 test('matches the actual completed step count rather than assuming every heartbeat uses all 45 steps', () => {
-  const events = buildWorkflowStepEvents({ stepsPerInstance: 12 });
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-21T20:30:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    activationTimestamp: '2026-12-20T02:30:00.000Z',
+    stepsPerInstance: 12
+  });
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -482,7 +490,11 @@ test('matches the actual completed step count rather than assuming every heartbe
 });
 
 test('fails closed when an individual step CPU sample is missing from a completed instance', () => {
-  const events = buildWorkflowStepEvents({});
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-21T20:30:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    activationTimestamp: '2026-12-20T02:30:00.000Z'
+  });
   const firstStepSample = events.find(event => event.eventType === 'STEP_SUCCESS');
   const incomplete = events.filter(event => event !== firstStepSample);
   const graph = graphqlResponse({ workflowStepEvents: incomplete });
