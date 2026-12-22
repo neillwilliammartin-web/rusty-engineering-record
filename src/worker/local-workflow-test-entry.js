@@ -57,16 +57,24 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
       sources, repository, workUnit, now: observedAt, workProfile,
       getSubrequestBudgetSnapshot
     }) => {
-      const sourcePlan = planDiscussionDiscoverySources({
-        now: observedAt, workProfile, hasSearch: true
-      });
+      const scanId = workUnit.kind === 'discussion-source'
+        ? workUnit.recordId.slice(0, workUnit.recordId.indexOf(':'))
+        : workUnit.kind === 'discussion-discovery'
+          ? workUnit.recordId.slice('discussion-discovery:'.length)
+          : markerId;
+      const persistedSourcePlan = await repository.getResearchRecord(
+        'discussion-source-plan:' + scanId
+      );
+      const sourcePlan = Array.isArray(persistedSourcePlan?.sources)
+        ? persistedSourcePlan.sources
+        : planDiscussionDiscoverySources({ now: observedAt, workProfile, hasSearch: true });
       if (workUnit.kind === 'discussion-source') {
-        const sourceId = workUnit.recordId.slice(markerId.length + 1);
+        const sourceId = workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1);
         const source = sourcePlan.find(item => item.sourceId === sourceId);
         if (!source) throw new Error('Local Workflow source descriptor could not be resumed: ' + sourceId);
         let allowSearches = true;
         if (source.type === 'search') {
-          const planId = 'discussion-source-plan:' + markerId;
+          const planId = 'discussion-source-search-budget:' + scanId;
           let searchPlan = await repository.getResearchRecord(planId);
           if (!searchPlan) {
             const budget = sources.getDiscussionDiscoveryBudgetSnapshot();
@@ -92,7 +100,7 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         });
         const budgetSnapshot = getSubrequestBudgetSnapshot();
         await repository.saveResearchRecord({
-          id: 'discussion-source:' + markerId + ':' + source.sourceId,
+          id: 'discussion-source:' + scanId + ':' + source.sourceId,
           kind: 'discussion-discovery-source',
           lane: 'owner_other',
           subjectId: source.sourceId,
@@ -133,7 +141,7 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
         const sourceResults = [];
         for (const source of sourcePlan) {
           const checkpoint = await repository.getResearchRecord(
-            'discussion-source:' + markerId + ':' + source.sourceId
+            'discussion-source:' + scanId + ':' + source.sourceId
           );
           if (!checkpoint) throw new Error('Local Workflow source checkpoint is missing: ' + source.sourceId);
           sourceResults.push(checkpoint);
@@ -259,7 +267,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       });
       if (firstLoop.status !== 'step-limit' || firstLoop.executedSteps !== 1 ||
           firstLoop.envelope.workUnit?.kind !== 'discussion-source' ||
-          firstLoop.envelope.workUnit?.recordId !== markerId + ':posts:hot') {
+          firstLoop.envelope.workUnit?.recordId !== 'scan-' + Date.parse(firstNow) + ':posts:hot') {
         const proofRow = await this.env.DB.prepare(
           "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
         ).bind(markerId + ':discovery-proof').first();
@@ -362,7 +370,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       if (secondLoop.status !== 'step-limit' || secondLoop.executedSteps !== 1 ||
           secondLoop.envelope.stepCount !== 2 ||
           secondLoop.envelope.workUnit?.kind !== 'discussion-source' ||
-          secondLoop.envelope.workUnit?.recordId !== markerId + ':posts:rising') {
+          secondLoop.envelope.workUnit?.recordId !== 'scan-' + Date.parse(firstNow) + ':posts:rising') {
         throw new Error('Local research Workflow did not resume at the exact next source after restart.');
       }
 
