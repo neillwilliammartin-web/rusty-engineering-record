@@ -2,6 +2,7 @@ name: Rusty candidate offline CPU profile
 
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     branches:
       - rusty-production-release-20261211
@@ -84,7 +85,6 @@ jobs:
         if: github.event_name == 'pull_request'
         run: git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
       - name: Profile isolated scheduled and reporting units (no heartbeat replay)
-        if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
@@ -174,66 +174,6 @@ jobs:
           mkdir -p profile/one-thread-participation-work-unit
           profile_log="$RUNNER_TEMP/thread-participation-profile-test.log"
           node --cpu-prof --cpu-prof-dir=profile/one-thread-participation-work-unit --test --test-reporter=spec --test-concurrency=1 --test-name-pattern='Workflow public-action preparation executes one thread participation action as a bounded durable step' tests/unit/community-action-executor.test.js | tee "$profile_log"
-          grep -Fq '✔ Workflow public-action preparation executes one thread participation action as a bounded durable step' "$profile_log"
-          node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
-          node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
-      - name: Write plain-English CPU profile summary
-        run: node scripts/summarize-cpu-profiles.mjs profile profile/CPU-PROFILE-SUMMARY.md
-      - name: Determine matched benchmark scopes
-        id: benchmark-scope
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          changed_files="$(git diff --name-only FETCH_HEAD HEAD)"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/writing-quality-spec\.js|tests/content/writing-quality-spec\.test\.js|scripts/benchmark-writing-quality\.mjs)$'; then
-            echo "writing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "writing=false" >> "$GITHUB_OUTPUT"
-          fi
-          echo "Changed files for benchmark scope:" >> "$GITHUB_STEP_SUMMARY"
-          printf '%s\n' "$changed_files" | tee -a "$GITHUB_STEP_SUMMARY"
-          if printf '%s\n' "$changed_files" | grep -Fxq 'src/domain/time.js' ||
-             printf '%s\n' "$changed_files" | grep -Fxq 'tests/unit/time.test.js' ||
-             printf '%s\n' "$changed_files" | grep -Fxq 'scripts/benchmark-london-time.mjs'; then
-            echo "london_time=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "london_time=false" >> "$GITHUB_OUTPUT"
-          fi
-          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/idea-bank\.js|tests/content/idea-bank\.test\.js|scripts/benchmark-idea-bank-normalisation\.mjs)$'; then
-            echo "idea_bank=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "idea_bank=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Compare writing quality with the exact release baseline
-        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.writing == 'true'
-        run: |
-          set -euo pipefail
-          git show "FETCH_HEAD:src/content/writing-quality-spec.js" > src/content/writing-quality-baseline.mjs
-          trap 'rm -f src/content/writing-quality-baseline.mjs' EXIT
-          node scripts/benchmark-writing-quality.mjs src/content/writing-quality-baseline.mjs profile/WRITING-QUALITY-BENCHMARK.md
-      - name: Compare modern London-time CPU with the exact release baseline
-        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.london_time == 'true'
-        run: |
-          set -euo pipefail
-          git show "FETCH_HEAD:src/domain/time.js" > src/domain/time-baseline.mjs
-          trap 'rm -f src/domain/time-baseline.mjs' EXIT
-          node scripts/benchmark-london-time.mjs src/domain/time-baseline.mjs profile/LONDON-TIME-BENCHMARK.md
-      - name: Compare idea-bank selection with the exact release baseline
-        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.idea_bank == 'true'
-        run: |
-          set -euo pipefail
-          git show "FETCH_HEAD:src/content/idea-bank.js" > src/content/idea-bank-baseline.mjs
-          trap 'rm -f src/content/idea-bank-baseline.mjs' EXIT
-          node scripts/benchmark-idea-bank-normalisation.mjs src/content/idea-bank-baseline.mjs profile/IDEA-BANK-NORMALISATION-BENCHMARK.md
-      - name: Upload local CPU profiles even when a benchmark fails
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: rusty-comparative-cpu-profiles-${{ github.sha }}
-          path: profile/
-          if-no-files-found: warn
-          retention-days: 3
- tests/unit/community-action-executor.test.js | tee "$profile_log"
           grep -Fq '✔ Workflow public-action preparation executes one thread participation action as a bounded durable step' "$profile_log"
           node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
