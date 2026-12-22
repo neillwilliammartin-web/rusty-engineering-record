@@ -97,7 +97,7 @@ function safeOperationalSnapshot(value, depth = 0) {
   if (typeof value !== 'object') return null;
   const entries = Object.entries(value)
     .filter(([key]) => SAFE_KEY.test(key) && !PRIVATE_PROPERTY.test(key) &&
-      !/(?:^id$|Id|Ids|_id|_ids)$/iu.test(key))
+      !/(?:^id$|ID|IDs|Id|Ids|_id|_ids)$/u.test(key))
     .slice(0, 40)
     .map(([key, item]) => [key, safeOperationalSnapshot(item, depth + 1)])
     .filter(([, item]) => item !== null);
