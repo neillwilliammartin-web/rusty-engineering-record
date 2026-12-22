@@ -32,6 +32,7 @@ on:
       - rusty-reliability-current-release-20261211
       - rusty-production-release-20261211
       - rusty-one-release-candidate-*
+      - sync/rusty-source-ci-two-stage-gate-20261222
     paths:
       - "src/**"
       - "tests/**"
