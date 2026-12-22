@@ -1237,16 +1237,6 @@ function isNotificationReplyExpired(receivedAt, checkedAt) {
     checkedMs - receivedMs > MAX_NOTIFICATION_REPLY_AGE_MS;
 }
 
-function sameRenderedNotificationReplyEvidence(left, right) {
-  if (!left || typeof left !== 'object' || !right || typeof right !== 'object') return false;
-  const keys = [
-    'source', 'available', 'visible', 'threadListed', 'postId',
-    'parentCommentId', 'replyCommentId', 'verificationBadge',
-    'verificationBadgeColor', 'capturedAt'
-  ];
-  return keys.every(key => left[key] === right[key]);
-}
-
 async function readNotificationReplyPublicActionState(repository, jobId) {
   if (typeof repository?.listPublicActionStatesForJobs !== 'function') return null;
   const states = await repository.listPublicActionStatesForJobs([jobId]);
@@ -1263,12 +1253,11 @@ async function readNotificationReplyPublicActionState(repository, jobId) {
 
 function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
-  const rendered = outcome?.renderedReadbackEvidence ?? {};
+  const badge = evidence.renderedBadgeEvidence ?? {};
   const replyId = evidence.remoteId ?? outcome?.submissionEvidence?.remoteId ?? null;
   const expectedParentId = notification?.commentId ?? null;
   const jobParentId = job?.payload?.parentCommentId ?? job?.payload?.parent_id ?? null;
   const jobPostId = job?.payload?.postId ?? job?.payload?.post_id ?? null;
-  const capturedAt = iso(rendered.capturedAt);
   const readbackAt = iso(evidence.readbackAt);
   return outcome?.resolution?.state === 'visible' &&
     outcome?.publicReadback === 'visible' &&
@@ -1276,25 +1265,18 @@ function isVerifiedRenderedNotificationReply(notification, job, outcome, checked
     evidence.visible === true &&
     evidence.threadListed === true &&
     evidence.verificationStatus === 'verified' &&
-    ['anonymous-public-thread-comments', 'authenticated-thread-comments', 'public-thread-comments-fallback']
-      .includes(evidence.readbackSource) &&
+    evidence.readbackSource === 'anonymous-public-thread-comments+rendered-public-post-page' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    badge.source === 'public-post-page-html' &&
+    badge.found === true &&
+    badge.verified === true &&
     typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
     notification?.replyJobId === job?.id &&
     job?.payload?.notificationId === notification?.id &&
     jobPostId === notification?.postId &&
-    jobParentId === notification?.commentId &&
-    rendered.source === 'firecrawl-rendered-comments' &&
-    rendered.available === true &&
-    rendered.visible === true &&
-    rendered.threadListed === true &&
-    rendered.postId === notification?.postId &&
-    rendered.parentCommentId === expectedParentId &&
-    rendered.replyCommentId === replyId &&
-    rendered.verificationBadge === 'Verified' &&
-    rendered.verificationBadgeColor === 'green' &&
-    Boolean(capturedAt) && Boolean(readbackAt) &&
-    Date.parse(capturedAt) >= Date.parse(readbackAt) &&
-    Date.parse(capturedAt) <= Date.parse(checkedAt);
+    jobParentId === expectedParentId &&
+    Boolean(readbackAt) &&
+    Date.parse(readbackAt) <= Date.parse(checkedAt);
 }
 
 async function expireNotificationReplyWork(repository, notification, checkedAt, expiryReason = 'notification-older-than-72-hours') {
@@ -2401,99 +2383,6 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
-    async recordRenderedReplyReadbackWorkUnit({
-      replyJobId,
-      renderedReadbackEvidence,
-      recordedAt = clock.now()
-    } = {}) {
-      const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
-      const at = iso(recordedAt);
-      if (!safeReplyJobId || safeReplyJobId.length > 200 ||
-          /[\u0000-\u001f]/u.test(safeReplyJobId) || !at) {
-        throw new TypeError('rendered notification reply readback requires a valid job ID and timestamp');
-      }
-      if (typeof repository.getJob !== 'function' ||
-          typeof repository.getNotification !== 'function' ||
-          typeof repository.listPublicActionStatesForJobs !== 'function' ||
-          (typeof repository.recordRenderedReadbackEvidence !== 'function' &&
-            typeof repository.recordOutcome !== 'function' &&
-            typeof repository.setPublicOutcome !== 'function')) {
-        return Object.freeze({
-          status: 'unavailable',
-          reason: 'rendered-notification-reply-readback-storage-unavailable'
-        });
-      }
-      const job = await repository.getJob(safeReplyJobId);
-      if (!job || job.kind !== 'notification-reply' || job.state !== 'completed' ||
-          typeof job.payload?.notificationId !== 'string' ||
-          job.payload.notificationId.length > 200) {
-        return Object.freeze({ status: 'held', reason: 'reply-job-is-not-confirmed-complete' });
-      }
-      const notification = await repository.getNotification(job.payload.notificationId);
-      if (!notification || notification.source !== 'moltbook-post-comment' ||
-          notification.replyJobId !== safeReplyJobId || notification.acknowledgedAt ||
-          notification.expiredAt || notification.retiredAt) {
-        return Object.freeze({ status: 'held', reason: 'notification-is-not-pending-for-this-reply' });
-      }
-      const publicActionState = await readNotificationReplyPublicActionState(repository, safeReplyJobId);
-      if (!publicActionState || typeof publicActionState.actionId !== 'string' ||
-          !publicActionState.actionId.trim() || publicActionState.actionId.length > 200 ||
-          /[\u0000-\u001f]/u.test(publicActionState.actionId) ||
-          publicActionState.intent?.kind !== 'notification-reply' ||
-          publicActionState.intent?.payload?.notificationId !== notification.id ||
-          typeof publicActionState.actionId !== 'string' || !publicActionState.actionId.trim() ||
-          publicActionState.actionId.length > 200 || /[\u0000-\u001f]/u.test(publicActionState.actionId)) {
-        return Object.freeze({ status: 'held', reason: 'authoritative-public-readback-not-confirmed' });
-      }
-      const outcome = publicActionState.outcome;
-      if (!outcome || typeof outcome !== 'object') {
-        return Object.freeze({ status: 'held', reason: 'authoritative-public-readback-not-confirmed' });
-      }
-      const supplied = renderedReadbackEvidence && typeof renderedReadbackEvidence === 'object'
-        ? renderedReadbackEvidence : {};
-      const normalizedEvidence = Object.freeze({
-        source: supplied.source,
-        available: supplied.available === true,
-        visible: supplied.visible === true,
-        threadListed: supplied.threadListed === true,
-        postId: typeof supplied.postId === 'string' ? supplied.postId : '',
-        parentCommentId: typeof supplied.parentCommentId === 'string' ? supplied.parentCommentId : '',
-        replyCommentId: typeof supplied.replyCommentId === 'string' ? supplied.replyCommentId : '',
-        verificationBadge: supplied.verificationBadge,
-        verificationBadgeColor: supplied.verificationBadgeColor,
-        capturedAt: iso(supplied.capturedAt)
-      });
-      const candidateOutcome = { ...outcome, renderedReadbackEvidence: normalizedEvidence };
-      if (!isVerifiedRenderedNotificationReply(notification, job, candidateOutcome, at)) {
-        return Object.freeze({
-          status: 'held',
-          reason: 'rendered-verified-public-readback-not-confirmed'
-        });
-      }
-      if (typeof repository.recordRenderedReadbackEvidence === 'function') {
-        const saved = await repository.recordRenderedReadbackEvidence(publicActionState.actionId, normalizedEvidence);
-        if (saved === false) throw new Error('rendered-notification-reply-readback-save-not-confirmed');
-      } else if (typeof repository.recordOutcome === 'function') {
-        await repository.recordOutcome({ actionId: publicActionState.actionId, ...candidateOutcome });
-      } else {
-        const saved = await repository.setPublicOutcome(publicActionState.actionId, candidateOutcome);
-        if (saved === false) throw new Error('rendered-notification-reply-readback-save-not-confirmed');
-      }
-      const confirmedState = await readNotificationReplyPublicActionState(repository, safeReplyJobId);
-      const confirmed = confirmedState?.outcome;
-      if (confirmedState?.actionId !== publicActionState.actionId ||
-          !isVerifiedRenderedNotificationReply(notification, job, confirmed, at) ||
-          !sameRenderedNotificationReplyEvidence(
-            normalizedEvidence, confirmed?.renderedReadbackEvidence
-          )) {
-        throw new Error('rendered-notification-reply-readback-readback-not-confirmed');
-      }
-      return Object.freeze({
-        status: 'recorded',
-        replyJobId: safeReplyJobId,
-        renderedReadbackEvidence: Object.freeze({ ...confirmed.renderedReadbackEvidence })
-      });
-    },
     async selectReplyAcknowledgementWorkUnit({ checkedAt = clock.now() } = {}) {
       const at = iso(checkedAt);
       if (!at) throw new TypeError('notification reply acknowledgement selection requires a valid timestamp');
@@ -2543,8 +2432,7 @@ export function createMoltbookNotificationSynchronizer({
         return Object.freeze({
           status: 'available',
           notificationId: notification.id,
-          replyJobId: notification.replyJobId,
-          renderedReadbackEvidence: outcome.renderedReadbackEvidence
+          replyJobId: notification.replyJobId
         });
       }
       return Object.freeze({ status: 'empty' });
@@ -2735,8 +2623,7 @@ export function createMoltbookNotificationSynchronizer({
     async acknowledgeReplyWorkUnit({
       notificationId,
       replyJobId,
-      acknowledgedAt = clock.now(),
-      renderedReadbackEvidence = null
+      acknowledgedAt = clock.now()
     } = {}) {
       const safeNotificationId = typeof notificationId === 'string' ? notificationId.trim() : '';
       const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
@@ -2787,9 +2674,7 @@ export function createMoltbookNotificationSynchronizer({
       const outcome = publicActionState?.outcome;
       if (!publicActionState || publicActionState.intent?.kind !== 'notification-reply' ||
           publicActionState.intent?.payload?.notificationId !== safeNotificationId ||
-          !isVerifiedRenderedNotificationReply(notification, job, outcome, at) ||
-          (renderedReadbackEvidence !== null &&
-            !sameRenderedNotificationReplyEvidence(renderedReadbackEvidence, outcome?.renderedReadbackEvidence))) {
+          !isVerifiedRenderedNotificationReply(notification, job, outcome, at)) {
         return Object.freeze({ status: 'held', reason: 'rendered-verified-public-readback-not-confirmed' });
       }
 
