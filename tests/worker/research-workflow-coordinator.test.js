@@ -237,7 +237,8 @@ test('selects one saved discussion candidate without repeating discovery', async
     async listDiscussionCandidateWorkUnits() {
       throw new Error('candidate selection must request one eligible D1 row');
     },
-    async listResearchRecords() {
+    async listResearchRecords({ kind } = {}) {
+      if (kind === 'feed-scan-cursor') return [];
       throw new Error('candidate selection must not load the full record inventory');
     },
     async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
