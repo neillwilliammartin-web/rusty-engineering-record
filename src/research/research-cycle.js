@@ -484,6 +484,13 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
     summary.voteDeferredByReadOnlyProfile = true;
     return;
   }
+  // Do not create a public vote unless the adapter can independently read back
+  // this agent's own vote state. The production adapter currently has no such
+  // documented GET field, so live voting stays disabled until it is added.
+  if (settings.votingEnabled !== true || typeof sources.getVoteStatus !== 'function') {
+    summary.voteDeferredForMissingReadback = true;
+    return;
+  }
   if (typeof sources.vote !== 'function' || typeof sources.getFullPost !== 'function' ||
       typeof repository.claimVoteDecision !== 'function' ||
       typeof repository.saveResearchRecord !== 'function') return;
@@ -546,6 +553,22 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
     const targetType = 'post';
     const subjectId = targetType + ':' + String(item.id);
     if (priorTargets.has(subjectId)) continue;
+    let beforeVote;
+    try {
+      beforeVote = await sources.getVoteStatus({ targetType, targetId: String(item.id) });
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      summary.voteDeferredForMissingReadback = true;
+      continue;
+    }
+    if (beforeVote?.available !== true || typeof beforeVote.upvoted !== 'boolean') {
+      summary.voteDeferredForMissingReadback = true;
+      continue;
+    }
+    if (beforeVote.upvoted === true) {
+      summary.votesAlreadyDone += 1;
+      continue;
+    }
     const record = {
       id: 'moltbook-vote:' + subjectId,
       kind: 'vote-decision',
@@ -572,32 +595,42 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
     if (publicActionState && typeof publicActionState === 'object') {
       publicActionState.lastPublicWriteAt = now;
     }
+    let outcome = null;
     try {
-      const outcome = await sources.vote({
+      outcome = await sources.vote({
         targetType,
         targetId: String(item.id),
         direction: decision.direction
       });
-      const status = outcome?.alreadyVoted === true ? 'already-voted'
-        : outcome?.voteAccepted === true ? 'voted'
-          : outcome?.rateLimited === true ? 'rate-limited'
-            : outcome?.accepted === false ? 'rejected' : 'uncertain';
-      await repository.saveResearchRecord({
-        ...record,
-        status,
-        resultCode: outcome?.code ?? null,
-        httpStatus: outcome?.status ?? null,
-        recordedAt: now
-      });
-      if (status === 'voted') summary.votesAccepted += 1;
-      else if (status === 'already-voted') summary.votesAlreadyDone += 1;
-      else if (status === 'rate-limited') summary.warnings.push('vote-rate-limited:' + item.id);
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
-      // Keep the original pending claim. A write with an unknown outcome is
-      // never automatically repeated, because Moltbook may already have cast it.
-      summary.warnings.push('vote-outcome-uncertain:' + item.id + ':' + (error?.code ?? error?.name ?? 'unknown'));
+      summary.warnings.push('vote-transport-uncertain:' + item.id + ':' + (error?.code ?? error?.name ?? 'unknown'));
     }
+    let afterVote;
+    try {
+      afterVote = await sources.getVoteStatus({ targetType, targetId: String(item.id) });
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      summary.warnings.push('vote-readback-unavailable:' + item.id + ':' + (error?.code ?? error?.name ?? 'unknown'));
+    }
+    const readbackConfirmed = afterVote?.available === true && afterVote.upvoted === true;
+    const status = readbackConfirmed ? (outcome?.alreadyVoted === true ? 'already-voted' : 'voted')
+      : afterVote?.available === true && afterVote.upvoted === false && outcome?.rateLimited === true ? 'rate-limited'
+        : afterVote?.available === true && afterVote.upvoted === false && outcome?.accepted === false ? 'rejected'
+          : 'uncertain';
+    await repository.saveResearchRecord({
+      ...record,
+      status,
+      resultCode: outcome?.code ?? null,
+      httpStatus: outcome?.status ?? null,
+      recordedAt: now,
+      readbackAt: observedAt,
+      readbackConfirmed
+    });
+    if (status === 'voted') summary.votesAccepted += 1;
+    else if (status === 'already-voted') summary.votesAlreadyDone += 1;
+    else if (status === 'rate-limited') summary.warnings.push('vote-rate-limited:' + item.id);
+    else summary.warnings.push('vote-readback-not-confirmed:' + item.id);
     priorTargets.add(subjectId);
     votesToday.push(record);
   }
