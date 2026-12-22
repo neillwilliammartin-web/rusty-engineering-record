@@ -310,15 +310,16 @@ test('post-activation status text reports the measured Cron and Workflow-step CP
   );
 });
 
-test('post-activation status text does not assume every heartbeat uses the maximum step count', () => {
+test('post-activation release gate never substitutes aggregate CPU for complete per-step evidence', () => {
   assert.ok(releaseWorkflow.includes(
-    'all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
+    'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
   ));
-  assert.equal(
-    releaseWorkflow.includes('all 45 direct Workflow-step CPU samples per heartbeat'),
-    false,
-    'the status message must describe the measured step count, not the configured maximum'
-  );
+  assert.match(d1ReserveCli, /Cloudflare Workflows analytics contains no successful step CPU samples after Rusty Workflow activation/);
+  assert.match(d1ReserveCli, /instance\.cpuSamples\.length === instance\.expectedStepCount/);
+  assert.match(d1ReserveCli, /p95Ms < FREE_PLAN_LIMITS\.workerCronCpuP95WorkingLimitMs/);
+  assert.match(d1ReserveCli, /maxMs < FREE_PLAN_LIMITS\.workerCpuLimitMs/);
+  assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep'), false,
+    'aggregate Workflow CPU must never substitute for per-step acceptance');
 });
 
 test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
