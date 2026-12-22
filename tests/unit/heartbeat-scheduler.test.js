@@ -274,7 +274,6 @@ test('captures a safe application frame beyond shallow async stack wrappers', as
   assert.equal(store.events.at(-1).details.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
   assert.doesNotMatch(result.sourceErrorFrame, /private provider failure text/u);
 });
-\n
 test('captures a safe application frame from a nested cause beyond deep async wrappers', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
   const cause = new Error('private nested provider failure');
