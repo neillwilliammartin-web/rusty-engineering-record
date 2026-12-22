@@ -14,7 +14,7 @@ import {
 } from './workflow-envelope.js';
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
-const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation']);
+const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply']);
 
 function validNow(value) {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
