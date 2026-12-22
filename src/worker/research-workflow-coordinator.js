@@ -153,11 +153,12 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   let nextRssFeedId = null;
   if (!conversation && candidates.length === 0 && !discoveryDue && rssFeedIds.length > 0) {
     const nextFeedScan = await repository.getSchedule(feedScheduleKey);
-    const feedCursorRecords = await repository.listResearchRecords({
-      kind: 'feed-scan-cursor', limit: 50
-    });
     const feedCursorId = 'feed-scan-cursor:' + envelope.workProfile;
-    const feedCursor = feedCursorRecords.find(record => record.id === feedCursorId) ?? null;
+    const feedCursor = typeof repository.getResearchRecord === 'function'
+      ? await repository.getResearchRecord(feedCursorId)
+      : (await repository.listResearchRecords({
+          kind: 'feed-scan-cursor', limit: 50
+        })).find(record => record.id === feedCursorId) ?? null;
     rssFeedDue = feedCursor?.status === 'active' ||
       !Number.isFinite(Date.parse(nextFeedScan ?? '')) ||
       Date.parse(nextFeedScan) <= Date.parse(now);

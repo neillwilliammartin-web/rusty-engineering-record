@@ -227,8 +227,13 @@ test('selects one saved discussion candidate without repeating discovery', async
     score: 9
   };
   const candidateSelectionCalls = [];
+  const feedCursorLookups = [];
   const repository = {
     async listDueJoinedConversations() { return []; },
+    async getResearchRecord(id) {
+      feedCursorLookups.push(id);
+      return null;
+    },
     async getNextDiscussionCandidateWorkUnit(input) {
       candidateSelectionCalls.push(input);
       return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
@@ -267,6 +272,8 @@ test('selects one saved discussion candidate without repeating discovery', async
 
   assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
   assert.equal(candidateSelectionCalls.length, 2, 'select one candidate initially and refresh one row after completing it');
+  assert.deepEqual(feedCursorLookups, ['feed-scan-cursor:all'],
+    'the next RSS lane should load only its exact cursor record, not scan the research history');
   assert.deepEqual(candidateSelectionCalls[0].completedWorkUnitKeys, []);
   assert.deepEqual(candidateSelectionCalls[1].completedWorkUnitKeys, ['discussion-candidate:' + candidate.id]);
   assert.equal(outcome.status, 'completed');
