@@ -1269,7 +1269,7 @@ test('heartbeat report expands multiple per-action readbacks from one durable re
   assert.equal(report.counts.publicActionsAttempted, 2, 'readback-only recovery must not count as a new submission');
   assert.equal(report.counts.publicActionsVisible, 3);
   assert.equal(report.counts.publicActionsConfirmed, 1);
-  assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.equal(report.visibleButUnverifiedActions.length, 2);
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId).sort(), ['recovery-unverified-three', 'unverified-two']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
   assert.match(formatHeartbeatReport(report), /unverified-two/u);
