@@ -134,17 +134,7 @@ test('two older thread reservations are read back in their reserved lane without
   }, ports);
 
   assert.equal(result.job.id, 'fresh-comment', 'fresh public work still receives the action slot');
-  assert.equal(result.publicWrites, 1, JSON.stringify({
-    status: result.status,
-    publicWrites: result.publicWrites,
-    job: result.job,
-    envelope: result.envelope,
-    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion,
-    communitySubmitCalls: calls.submits.length,
-    communityReadbackCalls: calls.readbacks.length,
-    platformWrites: h.platform.writes.length,
-    activeRun: h.heartbeatState.activeRun
-  }));
+  assert.equal(result.publicWrites, 1);
   assert.deepEqual(calls.readbacks, ['older-reply-a']);
   assert.deepEqual(calls.readbackOptions, [{ recovery: true }]);
   assert.equal(recoveryJobs[1].state, 'queued', 'the second held reservation waits for a later Worker step');
@@ -235,15 +225,7 @@ test('joined discussions can continue beyond 30 when the notification reserve is
     heartbeatState: h.heartbeatState
   }, ports);
   assert.equal(result.job.state, 'completed');
-  assert.equal(calls.submits.length, 1, JSON.stringify({
-    status: result.status,
-    publicWrites: result.publicWrites,
-    job: result.job,
-    communitySubmitCalls: calls.submits.length,
-    communityReadbackCalls: calls.readbacks.length,
-    platformWrites: h.platform.writes.length,
-    activeRun: h.heartbeatState.activeRun
-  }));
+  assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 31);
 });
@@ -1040,7 +1022,17 @@ test('Workflow public-action preparation executes one thread participation actio
     }
   });
 
-  assert.equal(result.publicWrites, 1);
+  assert.equal(result.publicWrites, 1, JSON.stringify({
+    status: result.status,
+    publicWrites: result.publicWrites,
+    job: result.job,
+    envelope: result.envelope,
+    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion,
+    communitySubmitCalls: calls.submits.length,
+    communityReadbackCalls: calls.readbacks.length,
+    platformWrites: h.platform.writes.length,
+    activeRun: h.heartbeatState.activeRun
+  }));
   assert.equal(result.envelope.publicWrites, 1);
   assert.equal(result.envelope.workProfile, 'a');
   assert.equal(result.job.id, job.id);
