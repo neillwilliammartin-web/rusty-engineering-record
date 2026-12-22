@@ -332,13 +332,13 @@ function readRustyWorkerUsageModel(response) {
   if (cpuLimitMs !== null) {
     requireCondition(Number.isSafeInteger(cpuLimitMs) && cpuLimitMs > 0,
       'Cloudflare returned an invalid Rusty Worker CPU limit.');
-    requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.cronCpuMs,
-      `Rusty Worker CPU override ${cpuLimitMs} ms exceeds the Free Cron CPU limit.`);
+    requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.workerCpuLimitMs,
+      `Rusty Worker CPU override ${cpuLimitMs} ms exceeds the Cloudflare Free-plan 10 ms allowance.`);
   }
   return {
     workerUsageModel: usageModel,
     workerConfiguredCpuLimitMs: cpuLimitMs,
-    freeWorkerCpuLimitMs: FREE_PLAN_LIMITS.cronCpuMs
+    freeWorkerCpuLimitMs: FREE_PLAN_LIMITS.workerCpuLimitMs
   };
 }
 
