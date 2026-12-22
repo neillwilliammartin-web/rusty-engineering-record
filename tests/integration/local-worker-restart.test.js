@@ -238,12 +238,13 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(waiting.phaseOneEnvelope.workProfile, 'b');
     assert.equal(waiting.phaseOneEnvelope.phase, 'discussion-discovery');
     assert.equal(waiting.phaseOneEnvelope.stepCount, 1);
+    const scanId = 'scan-' + Date.parse(waiting.phaseOneEnvelope.scheduledAt);
     assert.deepEqual(waiting.phaseOneEnvelope.workUnit, {
       kind: 'discussion-source',
-      recordId: markerId + ':posts:hot'
+      recordId: scanId + ':posts:hot'
     });
     assert.deepEqual(waiting.phaseOneEnvelope.completedWorkUnitKeys, [
-      'discussion-source:' + markerId + ':posts:new'
+      'discussion-source:' + scanId + ':posts:new'
     ]);
     const sourcePlan = planDiscussionDiscoverySources({
       now: waiting.phaseOneEnvelope.scheduledAt,
@@ -299,11 +300,11 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(completed.phaseTwoEnvelope.stepCount, 2);
     assert.deepEqual(completed.phaseTwoEnvelope.workUnit, {
       kind: 'discussion-source',
-      recordId: markerId + ':posts:rising'
+      recordId: scanId + ':posts:rising'
     });
     assert.equal(completed.phaseTwoEnvelope.cursor, null);
     assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, [
-      ...sourcePlan.slice(0, 2).map(source => 'discussion-source:' + markerId + ':' + source.sourceId)
+      ...sourcePlan.slice(0, 2).map(source => 'discussion-source:' + scanId + ':' + source.sourceId)
     ]);
     assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
     assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
