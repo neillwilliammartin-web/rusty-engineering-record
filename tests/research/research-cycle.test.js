@@ -3501,3 +3501,61 @@ test('an uncertain source reservation from an earlier heartbeat is never reread 
   assert.equal(saved.status, 'unavailable');
   assert.equal(saved.diagnostic.errorCode, 'source-read-outcome-uncertain');
 });
+
+
+test('a concurrent source reservation owner prevents a second workflow from sending the same GET', async t => {
+  const { repository } = await temporaryRepository(t, 'concurrent-source-reservation.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'a' })[0];
+  const reservation = {
+    id: 'discussion-source:' + scanId + ':' + source.sourceId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-22T01:15:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'other-workflow-heartbeat',
+    workProfile: 'a',
+    sourceId: source.sourceId,
+    type: source.type,
+    status: 'reserved',
+    diagnostic: { source: source.sourceId, status: 'pending', itemCount: 0 },
+    posts: []
+  };
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  const originalClaim = repository.saveResearchRecord.bind(repository);
+  repository.createResearchRecordIfAbsent = async record => {
+    assert.equal(record.id, reservation.id);
+    return { created: false, record: reservation };
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('another workflow owns the reservation');
+      }
+    },
+    repository,
+    workProfile: 'a',
+    heartbeatId: 'heartbeat-current',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
+  });
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'source-read-reservation-owned-by-another-execution');
+  await originalClaim({ id: 'reservation-test-cleanup', kind: 'test', lane: 'owner_other', createdAt: now });
+});
