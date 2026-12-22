@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
-import { runNotificationHomeActivityStep, runNotificationInboxItemStep, runNotificationInboxPageReadStep, runNotificationInboxPageWorkflow, runNotificationCommentWorkUnitStep, runNotificationCommentCursorCommitStep, runNotificationPostQueueSelectionStep, runNotificationPostSelectionWorkflow, notificationCommentWorkUnitId } from '../../src/worker/notification-workflow-coordinator.js';
+import {
+  runNotificationHomeActivityStep,
+  runNotificationInboxItemStep,
+  runNotificationInboxPageReadStep,
+  runNotificationInboxPageWorkflow,
+  runNotificationCommentWorkUnitStep,
+  runNotificationCommentCursorCommitStep,
+  runNotificationPostQueueSelectionStep,
+  runNotificationPostSelectionWorkflow,
+  runNotificationReplySelectionStep,
+  runNotificationReplyDraftStep,
+  notificationCommentWorkUnitId
+} from '../../src/worker/notification-workflow-coordinator.js';
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0, coreUsed = 0 } = {}) {
   const limits = {
@@ -1381,6 +1393,187 @@ test('reports saved reply work as pending so the inbox page cannot be committed 
     'comment-cursor-commit',
     'post-scan-cursor-commit'
   ]);
+});
+
+test('reply selection is one zero-retry durable step and keeps only the selected notification ID in the envelope', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const selectedId = 'moltbook-notification:comment-reply-123';
+  const outcome = await runNotificationReplySelectionStep({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: {
+          notifications: {
+            async selectReplyWorkUnit() {
+              return { status: 'available', notificationId: selectedId, selectedCount: 2 };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'available');
+  assert.equal(outcome.notificationId, selectedId);
+  assert.equal(outcome.envelope.phase, 'notification-reply');
+  assert.equal(outcome.envelope.workUnit.kind, 'notification-reply');
+  assert.equal(outcome.envelope.cursor.notificationReply.notificationId, selectedId);
+  assert.equal(JSON.stringify(outcome.envelope).includes('comment body'), false);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 3);
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+
+  const replay = await runNotificationReplySelectionStep({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() { throw new Error('replay must reuse the saved selection result'); }
+  });
+  assert.deepEqual(replay, outcome);
+});
+
+test('one notification reply draft is a zero-retry durable step and stores no draft text in the envelope', async () => {
+  const selectionStep = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const selected = await runNotificationReplySelectionStep({
+    step: selectionStep,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: {
+          notifications: {
+            async selectReplyWorkUnit() {
+              return {
+                status: 'available',
+                notificationId: 'moltbook-notification:comment-reply-456',
+                selectedCount: 1
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  const step = durableStep();
+  let draftCalls = 0;
+  const outcome = await runNotificationReplyDraftStep({
+    step,
+    envelope: selected.envelope,
+    env: {},
+    now: '2026-12-21T22:45:02.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: {
+          notifications: {
+            async draftReplyWorkUnit(input) {
+              draftCalls += 1;
+              assert.equal(input.notificationId, 'moltbook-notification:comment-reply-456');
+              return {
+                status: 'queued',
+                jobId: 'notification-reply:comment-reply-456',
+                draftAttempts: 1,
+                draftAccepted: 1
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'queued');
+  assert.equal(outcome.jobId, 'notification-reply:comment-reply-456');
+  assert.equal(outcome.draftAttempts, 1);
+  assert.equal(outcome.draftAccepted, 1);
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 3);
+  assert.equal(JSON.stringify(outcome.envelope).includes('reply text'), false);
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+
+  const replay = await runNotificationReplyDraftStep({
+    step,
+    envelope: selected.envelope,
+    env: {},
+    now: '2026-12-21T22:45:02.000Z',
+    runtimeFactory() { throw new Error('replay must not call the draft writer twice'); }
+  });
+  assert.deepEqual(replay, outcome);
+  assert.equal(draftCalls, 1);
+});
+
+test('a durably held AI draft failure completes its unit so unrelated research is not starved', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const selected = await runNotificationReplySelectionStep({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: { notifications: { async selectReplyWorkUnit() {
+          return { status: 'available', notificationId: 'moltbook-notification:held', selectedCount: 1 };
+        } } }
+      };
+    }
+  });
+  const outcome = await runNotificationReplyDraftStep({
+    step: durableStep(),
+    envelope: selected.envelope,
+    env: {},
+    now: '2026-12-21T22:45:02.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: { notifications: { async draftReplyWorkUnit() {
+          return {
+            status: 'held',
+            reason: 'notification-draft-rejected-retryable',
+            draftAttempts: 1,
+            draftAccepted: 0,
+            jobId: 'notification-reply:held'
+          };
+        } } }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'held');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.phase, 'notification-page');
 });
 
 test('post queue selection replay reuses the saved inventory without another repository read', async () => {
