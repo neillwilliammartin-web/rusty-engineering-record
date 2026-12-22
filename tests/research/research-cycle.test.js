@@ -3364,3 +3364,138 @@ test('durable discussion aggregation ranks the full 161-post source set and fina
   assert.equal(finalization.discussionCandidatesSaved, 5);
   assert.equal(finalization.sourceDiagnostics.length, 7);
 });
+
+
+test('completed source checkpoints are reused across heartbeats without carrying the old budget snapshot', async t => {
+  const { repository } = await temporaryRepository(t, 'cross-heartbeat-source.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'a' })[0];
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  await repository.saveResearchRecord({
+    id: 'discussion-source:' + scanId + ':' + source.sourceId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'heartbeat-old',
+    workProfile: 'a',
+    sourceId: source.sourceId,
+    type: source.type,
+    status: 'available',
+    diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 },
+    posts: [],
+    subrequestBudgetSnapshot: {
+      version: 1, scopeId: 'heartbeat-old', workProfile: 'a',
+      lanes: { 'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 } }
+    }
+  });
+  const currentSnapshot = {
+    version: 1, scopeId: 'heartbeat-new', workProfile: 'a',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+    }
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('a prior heartbeat source result must be reused');
+      }
+    },
+    repository,
+    workProfile: 'a',
+    heartbeatId: 'heartbeat-new',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId },
+    getSubrequestBudgetSnapshot: () => currentSnapshot
+  });
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.subrequestBudgetSnapshot.scopeId, 'heartbeat-new');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
+});
+
+test('an uncertain source reservation from an earlier heartbeat is never reread or charged to the new heartbeat', async t => {
+  const { repository } = await temporaryRepository(t, 'cross-heartbeat-reserved-source.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'a' })[0];
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  await repository.saveResearchRecord({
+    id: 'discussion-source:' + scanId + ':' + source.sourceId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'heartbeat-old',
+    workProfile: 'a',
+    sourceId: source.sourceId,
+    type: source.type,
+    status: 'reserved',
+    diagnostic: { source: source.sourceId, status: 'pending', itemCount: 0 },
+    posts: [],
+    subrequestBudgetSnapshot: {
+      version: 1, scopeId: 'heartbeat-old', workProfile: 'a',
+      lanes: {
+        'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 },
+        'research-optional': { name: 'research-optional', limit: 4, used: 1, remaining: 3 }
+      }
+    }
+  });
+  const currentSnapshot = {
+    version: 1, scopeId: 'heartbeat-new', workProfile: 'a',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+    }
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('an uncertain prior GET must never be repeated');
+      }
+    },
+    repository,
+    workProfile: 'a',
+    heartbeatId: 'heartbeat-new',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId },
+    getSubrequestBudgetSnapshot: () => currentSnapshot
+  });
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + source.sourceId);
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.subrequestBudgetSnapshot.scopeId, 'heartbeat-new');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
+  assert.equal(saved.status, 'unavailable');
+  assert.equal(saved.diagnostic.errorCode, 'source-read-outcome-uncertain');
+});
