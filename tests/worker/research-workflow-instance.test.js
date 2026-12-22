@@ -818,7 +818,8 @@ test('safe-work-pending public action work does not starve independent research'
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'research',
         workUnit: null,
-        completedWorkUnit: true
+        completedWorkUnit: true,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
       }),
       heartbeatState: null,
       pendingHeartbeatCompletion: null,
@@ -845,7 +846,8 @@ test('a public-action readback lease outage does not starve independent research
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'public-readback',
         workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
-        completedWorkUnit: true
+        completedWorkUnit: true,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
       }),
       heartbeatState: null,
       pendingHeartbeatCompletion: null,
@@ -856,7 +858,8 @@ test('a public-action readback lease outage does not starve independent research
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'research',
         workUnit: null,
-        completedWorkUnit: true
+        completedWorkUnit: true,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
       }),
       heartbeatState: null,
       pendingHeartbeatCompletion: null,
