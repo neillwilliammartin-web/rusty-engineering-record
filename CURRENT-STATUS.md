@@ -1,3 +1,31 @@
+# Current production and candidate status — 2026-12-22
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains the last recorded production version at 100% traffic; the natural schedule remains :15 and :45 UTC.
+- The last inspected natural wake in the available evidence remains `rusty-online-20261221184500000`, Profile B. It returned `outcome=ok` but failed logically before work began (`ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`, 822 ms recorded CPU). This checkpoint did not refresh live Cloudflare readback.
+- **Live CPU compliance remains unresolved.** Offline Node/V8 profiles and isolated Workflow dry-runs do not prove Cloudflare CPU compliance.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) is open, draft, unmerged and mergeable. Branch `candidate/rusty-cpu-20261221`; base `rusty-production-release-20261211`.
+- Exact tested code-bearing SHA: `eb45864a22aef7555a34d169957c231150488376`. All five exact-SHA gates passed:
+  - Source CI `50948656081`: **2,016/2,016 tests passed, zero failures**, workflow checks 11/11, exact-SHA proof, reproducible build and isolated dry-runs.
+  - Fast PR feedback `50948656266`.
+  - First-pass writing regression `50948655966`.
+  - Offline verification regressions `50948656345`.
+  - Candidate offline CPU profile `50948656347`.
+- Cross-heartbeat discovery recovery is complete in the candidate: stable schedule-anchored scan identity, persisted source plan and original profile, exclusive D1 reservation/result per source, no repeated uncertain GET, per-heartbeat search-budget re-evaluation and atomic deferred retry, complete-source aggregation, and atomic finalisation/next schedule. Local two-process restart coverage reuses the persisted schedule anchor.
+- Verification now memoizes repeated operation-cue, operator-symbol/evidence and source-evidence decisions. Matched offline challenge fixtures average **435.2 ms versus 560.8 ms** baseline (**22.4% faster**). This is Node/V8 evidence only.
+- The short-fragment normalisation-cache bypass experiment was about 3.3× slower than baseline and has been reverted. Do not reintroduce it.
+- The candidate's rendered Firecrawl evidence ingestion/acknowledgement remains separate from capture: no automatic Firecrawl capture path or observer job is enabled, and no Firecrawl credits were spent.
+
+## Next work
+- Extract public-action preparation (exact intent save, existing usage reservation and running-job persistence) into a bounded zero-retry Workflow step. The separate submission step must load that exact intent/reservation and claim the existing marker; POST only when it owns a new `started` marker. Preserve GET-only recovery and no blind retry.
+- Continue offline CPU profiling after that extraction, prioritising remaining sampled functions without relaxing verification or writing-quality checks.
+- Keep PR #963 draft/unmerged and Worker v331 live. No production Workflow resource/binding, D1/KV operation, migration, secret/Cron change, public action, manual heartbeat/restart, Firecrawl capture or deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains default. Barry Onions and retired Floot Rusty remain untouched.
+
+---
+
 ## 2026-12-22T01:18Z — public-action marker recovery hardening validated
 
 - **Exact tested candidate SHA:** `5e6e79a8b6074edcb2dccfb06c71d5ac7324f3ab`. PR #963 remains open, draft and unmerged. Production Worker v331 remains live and untouched.

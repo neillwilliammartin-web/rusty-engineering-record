@@ -1,3 +1,17 @@
+## RUSTY-20261222-024 — memoize repeated verification decisions; reject short-fragment cache bypass
+
+- **Recorded:** 2026-12-22.
+- **Scope:** candidate-only verification CPU optimisation; no production runtime change.
+- Keep the existing full-source bounded normalisation cache. Add bounded result caches for repeated operation-cue matching, operator-symbol/evidence relationships and evidence-occurrence checks. Cache keys include the exact pattern/flags or source/evidence strings, are length-bounded, and preserve the original pure-function results.
+- Exact candidate code head `eb45864a22aef7555a34d169957c231150488376` passed all five gates: Source CI `50948656081` (2,016/2,016 tests, zero failures), fast feedback `50948656266`, first-pass writing `50948655966`, offline verification `50948656345`, offline CPU profile `50948656347`.
+- Three matched offline Node/V8 challenge-verification runs averaged **435.2 ms** on the candidate versus **560.8 ms** baseline (**22.4% lower**). These profiles are diagnostic only and do not prove Cloudflare production CPU compliance.
+- A proposed bypass for short OCR fragments was rejected after matched profiles increased to about **1.84 seconds** versus **0.565 seconds** baseline (about 3.3× slower). The bypass was reverted. Do not reintroduce it without a new exact-output and performance proof.
+- Preserve all challenge correctness, source alignment and writing-quality gates. No threshold was lowered.
+- **Next engineering task:** split public-action preparation from submission. Preparation saves the exact intent, reserves existing usage and persists running state; submission loads that exact reservation and claims the existing started marker before POST. No blind retries.
+- No production D1/KV, migration, Workflow binding/resource, secret, Cron, live Moltbook/AI call, public action, Firecrawl capture or deployment. £0 / Cloudflare Free only; Gemma 4 26B remains default.
+
+---
+
 ## RUSTY-20261222-023 — persist discovery plans across heartbeats; public-action preparation next
 
 - **Recorded:** 2026-12-22T01:47:13.251Z.

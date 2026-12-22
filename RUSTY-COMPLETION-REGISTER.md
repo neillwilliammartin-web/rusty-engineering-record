@@ -1,3 +1,16 @@
+## 2026-12-22 — verification decision memoization validated
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, remains open/draft/unmerged/mergeable.
+- **Exact tested code head:** `eb45864a22aef7555a34d169957c231150488376`.
+- **All five gates passed:** Source CI `50948656081` (**2,016/2,016 tests, zero failures**); fast feedback `50948656266`; first-pass writing `50948655966`; offline verification `50948656345`; offline CPU profile `50948656347`.
+- Added bounded result memoization for repeated operation-cue matches, operator-symbol/evidence relationships and evidence-occurrence checks. Matched challenge-verification fixtures averaged **435.2 ms** candidate versus **560.8 ms** baseline (**22.4% lower**) across three Node/V8 runs. Full verification regressions and first-pass writing gates passed.
+- A short-fragment normalisation-cache bypass was measured at about **1.84 s** versus **0.565 s** baseline and reverted (about 3.3× slower). Preserve the existing full-source bounded cache; do not reintroduce the bypass.
+- The schedule-anchored, cross-heartbeat discovery Workflow is validated: stable source plan/profile, atomic D1 reservations and deferred retries, saved-result reuse, uncertain-read no-repeat, complete aggregation and atomic finalisation. The local two-process Workflow proof retains the original schedule anchor after process restart.
+- **Next:** extract public-action preparation into its own bounded zero-retry Workflow step: save the exact intent, reserve the existing usage allowance and persist the running job state. The separate submission step must load the exact intent/reservation and claim the existing started marker before POST. Preserve active lease, all daily/heartbeat caps, 21-second spacing, deadline and GET-only recovery.
+- **Boundary:** offline CPU evidence is not live Cloudflare CPU proof. No production Workflow activation, deployment, D1/KV operation, migration, secret/Cron change, live Moltbook/AI request, public action, Firecrawl capture or paid service. £0 / Cloudflare Free; Gemma 4 26B unchanged.
+
+---
+
 ## 2026-12-22T01:47:13.251Z — schedule-anchored discovery recovery validated
 
 - **Candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`, remains open, draft, unmerged and mergeable.
