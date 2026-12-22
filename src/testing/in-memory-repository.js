@@ -524,7 +524,9 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       const at = Date.parse(validIso(now, 'now'));
       const boundedLimit = positiveInteger(limit, 'limit', 500);
       return [...jobs.values()]
-        .filter((job) => ['queued', 'deferred'].includes(job.state))
+        .filter((job) => ['queued', 'deferred'].includes(job.state) ||
+          (job.state === 'running' && [...publicSubmissions.values()].some(submission =>
+            submission.jobId === job.id && ['started', 'receipt-saved'].includes(submission.state))))
         .filter((job) => !job.scheduledAt || Date.parse(job.scheduledAt) <= at)
         .filter((job) => !job.nextAttemptAt || Date.parse(job.nextAttemptAt) <= at)
         .sort(sortByPriorityAndTime)
