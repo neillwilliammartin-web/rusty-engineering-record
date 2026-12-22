@@ -1120,7 +1120,7 @@ export async function readPublicActionWorkUnit({
   if (!platform || typeof platform.readPublic !== 'function' ||
       !intent || typeof intent !== 'object' || Array.isArray(intent) ||
       typeof intent.id !== 'string' || !intent.id.trim() ||
-      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled'].includes(transportOutcome) ||
+      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery'].includes(transportOutcome) ||
       typeof nowProvider !== 'function') {
     throw new TypeError('public action readback requires a saved intent, transport result and clock');
   }
@@ -1255,7 +1255,7 @@ export async function persistPublicActionOutcomeWorkUnit({
       !intent || typeof intent !== 'object' || Array.isArray(intent) ||
       typeof intent.id !== 'string' || !intent.id.trim() ||
       typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
-      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled'].includes(transportOutcome) ||
+      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery'].includes(transportOutcome) ||
       !readback || typeof readback !== 'object' || Array.isArray(readback) ||
       !['visible', 'visible-unverified', 'unavailable', 'not-visible'].includes(readback.publicReadback) ||
       !resolution || typeof resolution !== 'object' || Array.isArray(resolution) ||
