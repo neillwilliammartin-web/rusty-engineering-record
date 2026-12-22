@@ -152,39 +152,6 @@ function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', ove
   };
 }
 
-function workflowInstanceDetailsResponse(instances, { cpuLimitErrorAt = null } = {}) {
-  return {
-    success: true,
-    result: instances.map(instance => {
-      const base = Date.parse(instance.created_on) + 1_000;
-      const steps = Array.from({ length: 45 }, (_, index) => {
-        const start = new Date(base + index * 5).toISOString();
-        const end = new Date(base + index * 5 + 1).toISOString();
-        const cpuLimitFailure = index === cpuLimitErrorAt;
-        const attempt = {
-          start,
-          end,
-          success: !cpuLimitFailure,
-          ...(cpuLimitFailure ? { error: { name: 'Error', message: 'Worker exceeded CPU time limit' } } : {})
-        };
-        return {
-          type: 'step',
-          success: !cpuLimitFailure,
-          attempts: [attempt]
-        };
-      });
-      return {
-        instanceId: instance.id,
-        status: 'complete',
-        success: true,
-        error: null,
-        step_count: steps.length,
-        steps
-      };
-    })
-  };
-}
-
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
     id: 'rusty-workflow-resource-id',
@@ -212,19 +179,10 @@ function evaluate(overrides = {}) {
     workflowCpuRequestsPerGroup: workflowActive ? 45 : 1,
     workflowCpuEventType: workflowActive ? 'worker_rpc' : 'cron'
   });
-  const instances = Object.hasOwn(overrides, 'workflowInstancesResponse')
-    ? overrides.workflowInstancesResponse
-    : workflowActive ? workflowInstancesResponse([]) : null;
-  const details = Object.hasOwn(overrides, 'workflowInstanceDetailsResponse')
-    ? overrides.workflowInstanceDetailsResponse
-    : workflowActive && Array.isArray(instances?.result)
-      ? workflowInstanceDetailsResponse(instances.result)
-      : null;
   return evaluateCloudflareFreeReserve({
     graphqlResponse: graphResponse,
     workflowResponse: workflowResponseValue,
-    workflowInstancesResponse: instances,
-    workflowInstanceDetailsResponse: details,
+    workflowInstancesResponse: null,
     workerSettingsResponse: workerSettingsResponse(),
     since,
     until,
@@ -236,6 +194,19 @@ function evaluate(overrides = {}) {
 }
 
 
+
+test('refuses to stage when direct Workflow-step CPU telemetry is unavailable', () => {
+  const noSamples = graphqlResponse({ workflowStepEvents: [] });
+  assert.throws(() => evaluate({ graphqlResponse: noSamples }),
+    /no direct STEP_SUCCESS CPU samples/);
+});
+
+test('refuses to stage when direct Workflow-step CPU telemetry is adaptively sampled', () => {
+  const sampled = graphqlResponse({
+    workflowStepEvents: buildWorkflowStepEvents({ sampleInterval: 2 })
+  });
+  assert.throws(() => evaluate({ graphqlResponse: sampled }), /adaptively sampled/);
+});
 
 test("accepts Cloudflare's standard label as this owner's Free account", () => {
   const result = evaluate({
@@ -339,7 +310,7 @@ test('allows legacy Cron CPU over-target only as a predeployment baseline before
   assert.equal(result.scheduledCpuP95Ms, 650);
   assert.equal(result.scheduledCpuMaxMs, 650);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
-  assert.equal(result.workerInvocationCpuBaselineOnly, true);
+  assert.equal(result.workerInvocationCpuTargetMet, false);
 });
 
 test('separates pre-activation Cron baseline from post-activation launcher CPU acceptance', () => {
@@ -417,80 +388,134 @@ test('keeps legacy Worker invocation CPU as a baseline before Workflow activatio
   assert.equal(result.workerInvocationCpuP999MaxMs, 650);
 });
 
-test('does not treat sampled Workflow analytics as direct step-attempt evidence', () => {
+test('does not mistake Workflow-level success events with stepCount for per-step CPU samples', () => {
+  const workflowLevelEvents = [
+    {
+      cpuTime: 0,
+      datetime: '2026-12-22T01:15:00.000Z',
+      eventType: 'WORKFLOW_SUCCESS',
+      instanceId: 'rusty-online-202612220115',
+      stepCount: 45,
+      sampleInterval: 1,
+      workflowName: 'rusty-research-workflow'
+    },
+    {
+      cpuTime: 886,
+      datetime: '2026-12-22T01:15:01.000Z',
+      eventType: 'WORKFLOW_RUNNING',
+      instanceId: 'rusty-online-202612220115',
+      stepCount: 0,
+      sampleInterval: 1,
+      workflowName: 'rusty-research-workflow'
+    }
+  ];
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowCpuRequestsPerGroup: 1,
+      workflowStepEvents: workflowLevelEvents
+    })
+  }), /not a successful step/);
+});
+
+test('fails closed when active Workflow CPU analytics do not include step invocations', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1, workflowStepEvents: [] })
+  }), /does not include Workflow step invocations/);
+});
+
+test('measures Workflow CPU against only the natural slots since activation', () => {
+  const cpuUntil = '2026-12-22T02:30:00.000Z';
+  const workflowCpuStart = '2026-12-22T02:15:00.000Z';
   const result = evaluate({
-    workflowResponse: activeRustyWorkflow(),
-    workflowInstancesResponse: workflowInstancesResponse([])
+    cpuUntil,
+    workflowCpuStart,
+    workflowResponse: activeRustyWorkflow({ created_on: workflowCpuStart }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0, workflowCpuStart)
+    ]),
+    graphqlResponse: graphqlResponse({
+      cpuUntil,
+      workflowCpuStart,
+      workflowCpuSamples: [{ p95: 1_000, p999: 1_000 }],
+      workflowCpuRequestsPerGroup: 1,
+      workflowCpuEventType: 'worker_rpc'
+    })
   });
-  assert.equal(result.workflowStepExecutionVerified, false);
-  assert.equal(result.workflowStepExecutionCount, 0);
+
+  assert.equal(result.workerInvocationCpuWorkflowRequestCount, 1);
+  assert.equal(result.workerInvocationCpuTargetMet, true);
+  assert.equal(result.scheduledCpuTargetMet, true);
+  assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
+  assert.equal(result.workflowStepCpuSampleCount, 45);
+  assert.equal(result.workflowStepCpuInstanceCount, 1);
+  assert.equal(result.workflowStepCpuP95Ms, 1);
+  assert.equal(result.workflowStepCpuMaxMs, 1);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('verifies all step-attempt records for each natural Rusty Workflow instance', () => {
-  const instance = completeInstance(0, '2026-12-22T00:15:00.000Z');
-  const result = evaluate({
-    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T00:15:00.000Z' }),
-    workflowInstancesResponse: workflowInstancesResponse([instance]),
-    workflowInstanceDetailsResponse: workflowInstanceDetailsResponse([instance])
-  });
-  assert.equal(result.workflowStepExecutionVerified, true);
-  assert.equal(result.workflowStepExecutionCount, 45);
-  assert.equal(result.workflowStepExecutionInstanceCount, 1);
-  assert.equal(result.workflowStepExecutionAttemptCount, 45);
-  assert.equal(result.workflowStepCpuLimitErrorCount, 0);
-});
-
-test('fails closed when an active Workflow omits per-instance step logs', () => {
+test('fails closed when Workflow step CPU analytics are adaptively sampled', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
-    workflowInstancesResponse: workflowInstancesResponse([completeInstance(0)]),
-    workflowInstanceDetailsResponse: null
-  }), /per-instance Workflow step logs/);
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z',
+        sampleInterval: 2
+      })
+    })
+  }), /adaptively sampled/);
 });
 
-test('fails closed when per-instance step logs omit a natural Workflow instance', () => {
-  const instance = completeInstance(0);
+test('fails closed when any successful Workflow step reaches the Free CPU limit', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
-    workflowInstancesResponse: workflowInstancesResponse([instance]),
-    workflowInstanceDetailsResponse: { success: true, result: [] }
-  }), /step logs are incomplete/);
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z',
+        cpuMs: 10
+      })
+    })
+  }), /Workflow step CPU p95|Workflow step CPU max/);
 });
 
-test('fails closed when a Workflow step-attempt record is incomplete', () => {
-  const instance = completeInstance(0);
-  const details = workflowInstanceDetailsResponse([instance]);
-  delete details.result[0].steps[0].attempts[0].start;
+test('fails closed when Workflow step CPU analytics omit an expected natural heartbeat', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
-    workflowInstancesResponse: workflowInstancesResponse([instance]),
-    workflowInstanceDetailsResponse: details
-  }), /incomplete Workflow step attempt/);
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z',
+        omitLastSlot: true
+      })
+    })
+  }), /missing successful step CPU samples/);
 });
 
-test('fails specifically when a Workflow step attempt reports the Cloudflare CPU limit', () => {
-  const instance = completeInstance(0);
-  const details = workflowInstanceDetailsResponse([instance], { cpuLimitErrorAt: 0 });
-  assert.throws(() => evaluate({
-    workflowResponse: activeRustyWorkflow(),
-    workflowInstancesResponse: workflowInstancesResponse([instance]),
-    workflowInstanceDetailsResponse: details
-  }), /Workflow CPU-limit error.*Free 10 ms per-step compliance failed/);
-});
-
-test('uses promotion time rather than earlier Workflow resource creation for post-activation evidence', () => {
+test('uses promotion time rather than earlier Workflow resource creation for CPU acceptance', () => {
   const resourceCreatedOn = '2026-12-22T01:45:00.000Z';
   const promotedAt = '2026-12-22T02:15:00.000Z';
-  const instance = completeInstance(0, promotedAt);
+  const cpuUntil = '2026-12-22T02:30:00.000Z';
   const result = evaluate({
     workflowActivatedOn: promotedAt,
     workflowResponse: activeRustyWorkflow({ created_on: resourceCreatedOn }),
-    workflowInstancesResponse: workflowInstancesResponse([instance]),
-    workflowInstanceDetailsResponse: workflowInstanceDetailsResponse([instance]),
-    cpuUntil: '2026-12-22T02:30:00.000Z',
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0, promotedAt)
+    ]),
+    cpuUntil,
     workflowCpuStart: promotedAt,
     graphqlResponse: graphqlResponse({
-      cpuUntil: '2026-12-22T02:30:00.000Z',
+      cpuUntil,
       workflowCpuStart: promotedAt,
       workflowCpuSamples: [{ p95: 1_000, p999: 1_000 }],
       workflowCpuRequestsPerGroup: 1,
@@ -500,8 +525,7 @@ test('uses promotion time rather than earlier Workflow resource creation for pos
   assert.equal(result.scheduledCpuActivationTime, promotedAt);
   assert.equal(result.scheduledCpuBaselineSampleCount, 95);
   assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
-  assert.equal(result.workflowStepExecutionVerified, true);
-  assert.equal(result.workflowStepExecutionInstanceCount, 1);
+  assert.equal(result.workerInvocationCpuWorkflowRequestCount, 1);
 });
 
 test('rejects a promotion timestamp that predates Workflow resource creation', () => {
@@ -512,7 +536,21 @@ test('rejects a promotion timestamp that predates Workflow resource creation', (
   }), /must be after resource creation/);
 });
 
-test('retains Worker invocation CPU p95 as supplementary diagnostics without treating it as step-attempt evidence', () => {
+test('does not count unrelated non-Cron Worker events as Workflow steps', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0)
+    ]),
+    graphqlResponse: graphqlResponse({
+      workflowCpuRequestsPerGroup: 45,
+      workflowStepEvents: [],
+      workflowCpuEventType: 'fetch'
+    })
+  }), /does not include Workflow step invocations/);
+});
+
+test('retains Worker invocation CPU p95 as supplementary diagnostics when direct step CPU passes', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -522,10 +560,10 @@ test('retains Worker invocation CPU p95 as supplementary diagnostics without tre
     })
   });
   assert.equal(result.workerInvocationCpuP95Ms, 5);
-  assert.equal(result.workflowStepExecutionVerified, false);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('retains Worker invocation CPU p99.9 as supplementary diagnostics without treating it as step-attempt evidence', () => {
+test('retains Worker invocation CPU p99.9 as supplementary diagnostics when direct step CPU passes', () => {
   const samples = [...Array.from({ length: 11 }, () => ({ p95: 4_000, p999: 9_000 })), { p95: 4_000, p999: 10_000 }];
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
@@ -539,7 +577,7 @@ test('retains Worker invocation CPU p99.9 as supplementary diagnostics without t
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('reports Worker invocation errors separately from Workflow step-attempt evidence', () => {
+test('reports Worker invocation errors separately without substituting them for direct step CPU evidence', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -880,7 +918,10 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.match(graphBody.query, /cpuTimeP95/);
   assert.match(graphBody.query, /cpuTimeP999/);
   assert.match(graphBody.query, /eventType/);
-  assert.doesNotMatch(graphBody.query, /rustyWorkflowEvents|workflowsAdaptive|STEP_SUCCESS/);
+  assert.match(graphBody.query, /rustyWorkflowEvents: workflowsAdaptive/);
+  assert.match(graphBody.query, /STEP_SUCCESS/);
+  assert.match(graphBody.query, /cpuTime/);
+  assert.match(graphBody.query, /sampleInterval/);
   assert.match(graphBody.query, /scheduledDatetime/);
   assert.match(graphBody.query, /cpuTimeUs/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
@@ -899,10 +940,8 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(result.plannedStepsPerDay, 2_160);
 });
 
-test('reads current-day instances and exact per-instance step-attempt logs for the expected Rusty Workflow', async () => {
+test('reads current-day instances only for the expected active Rusty Workflow', async () => {
   const calls = [];
-  const instance = completeInstance(1);
-  const detail = workflowInstanceDetailsResponse([instance]).result[0];
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
     const body = url.endsWith('/graphql')
@@ -913,10 +952,8 @@ test('reads current-day instances and exact per-instance step-attempt logs for t
       : url.endsWith('/settings')
         ? workerSettingsResponse()
         : url.includes('/instances?')
-          ? workflowInstancesResponse([instance])
-          : url.includes('/instances/') && url.endsWith('?simple=false')
-            ? { success: true, result: detail }
-            : activeRustyWorkflow();
+          ? workflowInstancesResponse([completeInstance(1)])
+          : activeRustyWorkflow();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -928,17 +965,12 @@ test('reads current-day instances and exact per-instance step-attempt logs for t
     fetchImpl,
     now: new Date(until)
   });
-  assert.equal(calls.length, 5);
-  assert.match(calls[3].url, /\\/workflows\\/rusty-research-workflow\\/instances\\?per_page=100/);
+  assert.equal(calls.length, 4);
+  assert.match(calls[3].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
   assert.match(calls[3].url, /date_start=2026-12-22/);
   assert.match(calls[3].url, /date_end=2026-12-22/);
-  assert.match(calls[4].url, /\\/workflows\\/rusty-research-workflow\\/instances\\/rusty-online-/);
-  assert.match(calls[4].url, /simple=false/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 45);
-  assert.equal(result.workflowStepExecutionVerified, true);
-  assert.equal(result.workflowStepExecutionCount, 45);
-  assert.equal(result.workflowStepExecutionAttemptCount, 45);
 });
 
 test('does not make requests when required credentials are missing', async () => {
