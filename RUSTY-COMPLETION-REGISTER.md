@@ -1,3 +1,16 @@
+## 2026-12-22T03:43Z — exact candidate rerun and RST-RUN-001 trace re-read
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, still draft/unmerged.
+- **Exact validated executable-source SHA:** `c03faa3d837f9c8c9445fb3edde60562be95be33`.
+- **All five candidate gates passed:** Source CI `50964653667` (**2,079/2,079 tests, zero failures**); first-pass writing `50964653577`; offline verification `50964653613`; fast PR feedback `50964653618`; offline CPU profile `50964653612`.
+- **Immutable source-CI artifact:** `17507093774`; ZIP SHA-256 `12ec70510694f702893d8272b845e149a504d52aa653ad9f3d2d7a1db2a9ca9f`. Offline CPU profile artifact `17508430644` contains 37 Node/V8 profiles and confirms isolated unit measurements only.
+- Removed a stray literal newline token from `tests/unit/heartbeat-scheduler.test.js` after exact Source CI exposed a syntax error; the subsequent exact-SHA rerun passed the full suite. Historical failure remains recorded in CI; current head is green.
+- Live 48-hour CPU still fails the release gate: 96 natural invocations; median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms. No deployment.
+- A bounded read-only 19:15 trace query returned trace `2f50221c5bdc56558e03a77f6acf79a4`, root `scheduled`, 361 spans, 84,739 ms duration, no trace-level errors. It does not identify the `RST-RUN-001` source exception or establish root cause; keep the issue open.
+- No production mutation, Workflow resource/binding, Firecrawl capture, public write, migration or paid resource was used.
+
+---
+
 ## 2026-12-22T03:20Z — account-wide Free reserve and live Cron CPU gate validated
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, remains open/draft/unmerged/mergeable.
