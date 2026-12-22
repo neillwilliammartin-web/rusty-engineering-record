@@ -624,7 +624,7 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
       resultCode: outcome?.code ?? null,
       httpStatus: outcome?.status ?? null,
       recordedAt: now,
-      readbackAt: observedAt,
+      readbackAt: now,
       readbackConfirmed
     });
     if (status === 'voted') summary.votesAccepted += 1;
