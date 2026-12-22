@@ -264,10 +264,12 @@ test('the release waits for the natural Workflow instance and checks the post-ac
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
 
-test('release does not misrepresent the Worker usage_model field as account Free-plan proof', () => {
+test('release preserves the Worker usage_model field without presenting it as account Free-plan proof', () => {
+  const compatibilityChecks = releaseWorkflow.match(
+    /Preserve the live Worker-level usage_model value; this is not an account-plan check/g
+  ) ?? [];
+  assert.equal(compatibilityChecks.length, 2);
   assert.equal(releaseWorkflow.includes('Verified Free usage model'), false);
-  assert.match(releaseWorkflow, /Preserve the live Worker-level usage_model value; this is not an account-plan check/);
-  assert.equal(releaseWorkflow.match(/Preserve the live Worker-level usage_model value; this is not an account-plan check/g)?.length, 1);
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
