@@ -4626,6 +4626,15 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
 
 test('public action outcome persistence is an independent replayable storage work unit', async () => {
   const writes = [];
+  let currentOutcome = null;
+  const storage = {
+    async getPublicOutcome() { return currentOutcome; },
+    async recordOutcome(value) {
+      writes.push(value);
+      currentOutcome = value;
+      return value;
+    }
+  };
   const intent = {
     id: 'workflow-outcome-1',
     idempotencyKey: 'moltbook:workflow-outcome-1',
@@ -4634,7 +4643,7 @@ test('public action outcome persistence is an independent replayable storage wor
     payload: { postId: 'post-1', text: 'A reply.' }
   };
   const result = await engine.persistPublicActionOutcomeWorkUnit({
-    storage: { async recordOutcome(value) { writes.push(value); } },
+    storage,
     intent,
     transportOutcome: 'accepted',
     submissionResult: {
@@ -4663,6 +4672,27 @@ test('public action outcome persistence is an independent replayable storage wor
   assert.equal(writes[0].submissionEvidence.remoteId, 'remote-1');
   assert.equal(writes[0].submissionEvidence.verificationReason, 'exact badge confirmed');
   assert.equal(writes[0].publicReadback, 'visible');
+  const replay = await engine.persistPublicActionOutcomeWorkUnit({
+    storage,
+    intent,
+    transportOutcome: 'accepted',
+    submissionResult: {
+      accepted: true, status: 201, remoteId: 'remote-1',
+      submittedAt: '2026-12-22T00:30:00.000Z',
+      verificationStatus: 'verified', verified: true,
+      verificationReason: '  exact badge confirmed  ',
+      verificationAttemptCount: 2
+    },
+    readback: {
+      publicReadback: 'visible',
+      publicMetrics: { likes: 3 },
+      publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'verified' }
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'verified-public-result' },
+    reservation: { id: 'usage-public-1' }
+  });
+  assert.equal(replay.reused, true);
+  assert.equal(writes.length, 1, 'a replay after the D1 write must not append duplicate outcome history');
 });
 
 test('public action usage settlement preserves visible, not-visible and uncertain accounting', async () => {
