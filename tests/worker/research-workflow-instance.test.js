@@ -358,6 +358,9 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
               remainingCount: 0,
               nextScanCursor: null
             };
+          },
+          async selectReplyWorkUnit() {
+            return { status: 'empty', selectedCount: 0 };
           }
         },
         research: {
