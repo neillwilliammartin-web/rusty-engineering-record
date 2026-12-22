@@ -740,10 +740,15 @@ export async function runPublicActionReadbackStep({
         nextAttemptAt: resolvedJob.nextAttemptAt ?? null
       };
     } else {
-      const orphanedRunningIntent = !marker && !existingOutcome &&
-        job.state === 'running' && intent.id === actionId &&
-        intent.idempotencyKey === job.idempotencyKey && intent.kind === job.kind;
-      if (!marker && !existingOutcome && !orphanedRunningIntent) {
+      // An interrupted preparation can leave its exact intent in queued,
+      // deferred or running state before the prepared marker is checkpointed.
+      // No marker means the submission step never authorised a POST; reconcile
+      // by GET only and recover any exact pending reservation by job/bucket/day.
+      const orphanedIntent = !marker && !existingOutcome &&
+        ['queued', 'deferred', 'running', 'held'].includes(job.state) &&
+        intent.id === actionId && intent.idempotencyKey === job.idempotencyKey &&
+        intent.kind === job.kind && intent.sourceId === job.sourceId;
+      if (!marker && !existingOutcome && !orphanedIntent) {
         return {
           status: 'evidence-unavailable',
           job: safeJob(job),

@@ -634,6 +634,119 @@ test('readback step recovers an orphaned running intent without a marker or prio
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
 
+test('readback step recovers a queued intent after reservation-before-job-state crash with GET only', async () => {
+  const step = durableStep();
+  const calls = [];
+  let savedOutcome = null;
+  let savedJob = { ...job, state: 'queued' };
+  const reservation = { id: 'usage-reservation:queued-orphan', jobId: actionId, bucket: 'notificationReplies', status: 'pending' };
+  const repository = {
+    async getPublicActionSubmission() { return null; },
+    async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+    async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
+    async getJob(id) { assert.equal(id, actionId); return savedJob; },
+    async getHeartbeatState() { return heartbeatState(); },
+    async updateJob(updated) { savedJob = updated; return true; }
+  };
+  const storage = {
+    async getPendingUsageReservationForJob(id, bucket) {
+      assert.equal(id, actionId);
+      assert.equal(bucket, 'notificationReplies');
+      return { status: 'found', reservation };
+    },
+    async markUsageUncertain(id) { calls.push(['mark-uncertain', id]); return true; },
+    async recordOutcome(outcome) { savedOutcome = { ...outcome, recordedAt: now }; return true; },
+    async updateJob(updated) { savedJob = updated; return true; }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      storage,
+      platform: {
+        async readPublic(id, savedIntent, submission) {
+          calls.push(['GET', id]);
+          assert.equal(savedIntent.id, actionId);
+          assert.equal(submission.usageReservationId, reservation.id);
+          return { available: false, visible: false, verificationStatus: 'unknown',
+            evidence: 'temporary-readback-unavailable', readbackAt: now };
+        },
+        async submit() { calls.push(['POST']); throw new Error('orphaned preparation must never POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 1 } })
+  };
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({ phase: 'public-readback', workUnit: { kind: 'public-readback', recordId: actionId }, stepCount: 3 }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
+  assert.equal(calls.filter(call => call[0] === 'POST').length, 0);
+  assert.ok(calls.some(call => call[0] === 'mark-uncertain' && call[1] === reservation.id));
+  assert.equal(savedOutcome.submissionEvidence.usageReservationId, reservation.id);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
+
+test('readback step recovers a queued intent saved before reservation with GET only', async () => {
+  const step = durableStep();
+  const calls = [];
+  let savedOutcome = null;
+  let savedJob = { ...job, state: 'queued' };
+  const repository = {
+    async getPublicActionSubmission() { return null; },
+    async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+    async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
+    async getJob(id) { assert.equal(id, actionId); return savedJob; },
+    async getHeartbeatState() { return heartbeatState(); },
+    async updateJob(updated) { savedJob = updated; return true; }
+  };
+  const storage = {
+    async getPendingUsageReservationForJob(id, bucket) {
+      assert.equal(id, actionId);
+      assert.equal(bucket, 'notificationReplies');
+      return { status: 'not-found', reservation: null };
+    },
+    async recordOutcome(outcome) { savedOutcome = { ...outcome, recordedAt: now }; return true; },
+    async updateJob(updated) { savedJob = updated; return true; }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      storage,
+      platform: {
+        async readPublic(id, savedIntent, submission) {
+          calls.push(['GET', id]);
+          assert.equal(savedIntent.id, actionId);
+          assert.equal(submission?.usageReservationId, undefined);
+          return { available: false, visible: false, verificationStatus: 'unknown',
+            evidence: 'temporary-readback-unavailable', readbackAt: now };
+        },
+        async submit() { calls.push(['POST']); throw new Error('pre-reservation recovery must never POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 1 } })
+  };
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({ phase: 'public-readback', workUnit: { kind: 'public-readback', recordId: actionId }, stepCount: 3 }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
+  assert.equal(calls.filter(call => call[0] === 'POST').length, 0);
+  assert.equal(savedOutcome.submissionEvidence?.usageReservationId, undefined);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
+
 test('readback step recovers a started marker with GET only and checkpoints heartbeat completion', async () => {
   const step = durableStep();
   const calls = [];
