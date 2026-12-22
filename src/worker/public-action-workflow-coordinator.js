@@ -374,11 +374,14 @@ export async function runPublicActionReadbackStep({
           if (saved !== true) throw new Error('public-action recovered job state was not saved');
         }
       }
-      const completed = await repository.completePublicActionSubmissionReadback(
-        actionId, resolution, now
-      );
-      if (!['completed', 'already-completed'].includes(completed?.status)) {
-        throw new Error('saved public-action outcome could not close its submission marker');
+      let completed = { status: 'not-required' };
+      if (marker) {
+        completed = await repository.completePublicActionSubmissionReadback(
+          actionId, resolution, now
+        );
+        if (!['completed', 'already-completed'].includes(completed?.status)) {
+          throw new Error('saved public-action outcome could not close its submission marker');
+        }
       }
       outcome = {
         status: 'processed',
