@@ -220,6 +220,36 @@ test('a verified public readback produces a per-action green badge evidence even
   assert.equal(event.details.remoteId, 'comment-remote-1');
 });
 
+test('community readback recovery results become per-action report evidence', () => {
+  const items = createWorkflowPublicActionRecoveryEvidence([{
+    jobId: 'thread-recovery-1',
+    kind: 'thread-participation',
+    jobState: 'completed',
+    publicReadback: 'visible',
+    publicVerificationStatus: 'verified',
+    resolution: { state: 'visible' },
+    publicReadbackEvidence: {
+      visible: true,
+      remoteId: 'reply-remote-1',
+      verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true,
+        evidence: 'green-verified-badge-confirmed'
+      },
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackAt: scheduledAt
+    }
+  }]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].actionId, 'thread-recovery-1');
+  assert.equal(items[0].publicActionStatus, 'verified');
+  assert.equal(items[0].renderedBadgeEvidence.verified, true);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
+  assert.equal(event.type, 'public-action-confirmed');
+  assert.equal(event.details.remoteId, 'reply-remote-1');
+});
+
 test('a fully Verified public action readback clears the earlier submitted hold', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'action-1', kind: 'ordinary-comment', state: 'running' } },
