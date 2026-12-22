@@ -2447,9 +2447,9 @@ export function createMoltbookNotificationSynchronizer({
         notification && notification.source === 'moltbook-post-comment' &&
         !notification.acknowledgedAt && !notification.expiredAt && !notification.retiredAt &&
         typeof notification.id === 'string' && notification.id.trim() &&
-        notification.id.length <= 200 && !/[\\u0000-\\u001f]/u.test(notification.id) &&
+        notification.id.length <= 200 && !/[\u0000-\u001f]/u.test(notification.id) &&
         typeof notification.replyJobId === 'string' && notification.replyJobId.trim() &&
-        notification.replyJobId.length <= 200 && !/[\\u0000-\\u001f]/u.test(notification.replyJobId) &&
+        notification.replyJobId.length <= 200 && !/[\u0000-\u001f]/u.test(notification.replyJobId) &&
         notification.linkedReplyJob?.state === 'completed' &&
         notification.linkedReplyJob?.kind === 'notification-reply' &&
         notification.linkedReplyJob?.id === notification.replyJobId &&
