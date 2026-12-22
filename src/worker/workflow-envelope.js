@@ -2,6 +2,7 @@ const ENVELOPE_VERSION = 1;
 const MAX_WORKFLOW_STEPS = 45;
 const MAX_WORK_STEPS = 43;
 const MAX_SUBREQUESTS = 50;
+const RESERVED_TELEMETRY_SUBREQUESTS = 1;
 const MAX_CURSOR_BYTES = 8_192;
 const MAX_PUBLIC_WRITES = 3;
 const MIN_PUBLIC_WRITE_GAP_MS = 21_000;
@@ -129,7 +130,7 @@ function validateBudgetSnapshot(snapshot, { scopeId, workProfile }) {
     totalUsed += lane.used;
     lanes[name] = { name, limit: lane.limit, used: lane.used, remaining: lane.remaining };
   }
-  if (totalLimit > MAX_SUBREQUESTS - 1 || totalUsed > MAX_SUBREQUESTS) {
+  if (totalLimit > MAX_SUBREQUESTS - RESERVED_TELEMETRY_SUBREQUESTS || totalUsed > MAX_SUBREQUESTS - RESERVED_TELEMETRY_SUBREQUESTS) {
     throw new TypeError('request-budget snapshot exceeds the protected per-heartbeat subrequest plan');
   }
   return Object.freeze({
@@ -423,7 +424,8 @@ export const HEARTBEAT_WORKFLOW_LIMITS = Object.freeze({
   maxStepsPerHeartbeat: MAX_WORKFLOW_STEPS,
   maxWorkStepsPerHeartbeat: MAX_WORK_STEPS,
   maxSubrequestsPerHeartbeat: MAX_SUBREQUESTS,
-  protectedSubrequestHeadroom: 1,
+  reservedTelemetrySubrequests: RESERVED_TELEMETRY_SUBREQUESTS,
+  protectedSubrequestHeadroom: 0,
   maxCursorBytes: MAX_CURSOR_BYTES,
   minimumPublicWriteGapMs: MIN_PUBLIC_WRITE_GAP_MS,
   maxPublicWritesPerHeartbeat: MAX_PUBLIC_WRITES
