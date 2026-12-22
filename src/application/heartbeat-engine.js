@@ -1217,14 +1217,16 @@ export async function readPublicActionWorkUnit({
     verificationStatus: 'unknown',
     evidence: 'public-readback-not-completed'
   };
-  if (transportOutcome === 'disabled') {
+  if (['disabled', 'not-sent', 'rejected'].includes(transportOutcome)) {
     publicReadback = 'not-visible';
     const readbackAt = timestamp(nowProvider());
     publicReadbackEvidence = {
       available: false,
       visible: false,
-      verificationStatus: 'not-required',
-      evidence: 'public-actions-disabled-before-network',
+      verificationStatus: transportOutcome === 'disabled' ? 'not-required' : 'unknown',
+      evidence: transportOutcome === 'disabled' ? 'public-actions-disabled-before-network'
+        : transportOutcome === 'not-sent' ? 'submission-receipt-confirms-not-sent'
+          : 'submission-receipt-confirms-platform-rejection',
       readbackAt
     };
     return Object.freeze({
