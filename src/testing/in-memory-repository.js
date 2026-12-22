@@ -292,7 +292,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         if (!item.intent || !item.job || !supportedKinds.has(item.job.kind)) return false;
         const runnable = ['running', 'deferred'].includes(item.job.state) &&
           (!item.job.nextAttemptAt || Date.parse(item.job.nextAttemptAt) <= dueAt);
-        const terminalOutcomeNeedsMarkerCleanup = ['completed', 'held'].includes(item.job.state) &&
+        const terminalOutcomeNeedsMarkerCleanup = ['completed', 'held', 'failed'].includes(item.job.state) &&
           ['visible', 'not-visible'].includes(item.outcome?.resolution?.state);
         return runnable || terminalOutcomeNeedsMarkerCleanup;
       })
