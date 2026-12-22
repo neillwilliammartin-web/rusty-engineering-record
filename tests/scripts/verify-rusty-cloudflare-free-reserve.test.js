@@ -13,7 +13,6 @@ function graphqlResponse({
   requests = [95],
   cpuSamples = Array.from({ length: 96 }, () => 1_000),
   cpuStatus = 'success',
-  cron = '15,45 * * * *',
   cpuStart = '2026-12-20T02:30:00.000Z',
   cpuUntil = '2026-12-22T02:30:00.000Z'
 } = {}) {
@@ -25,12 +24,19 @@ function graphqlResponse({
         accounts: [{
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
           workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
-          workersInvocationsScheduled: cpuSamples.map((cpuTimeUs, index) => ({
-            cpuTimeUs,
-            datetime: new Date(Date.parse(cpuStart) + index * windowMs / cpuSamples.length).toISOString(),
-            status: cpuStatus,
-            cron
-          }))
+          rustyCronCpuGroups: cpuSamples.map((cpuTimeUs, index) => {
+            const datetime = new Date(Date.parse(cpuStart) + index * windowMs / cpuSamples.length);
+            datetime.setUTCMinutes(15, 46, 0);
+            return {
+              quantiles: { cpuTimeP50: cpuTimeUs, cpuTimeP99: cpuTimeUs },
+              dimensions: {
+                datetime: datetime.toISOString(),
+                scriptName: 'rusty-moltbook-live',
+                status: cpuStatus
+              },
+              sum: { requests: 1, errors: 0 }
+            };
+          })
         }]
       }
     }
@@ -208,8 +214,8 @@ test('fails closed when scheduled CPU history is too short or incomplete', () =>
     graphqlResponse: graphqlResponse({ cpuStatus: 'error' })
   }), /did not complete successfully/);
   assert.throws(() => evaluate({
-    graphqlResponse: graphqlResponse({ cron: '0 * * * *' })
-  }), /unexpected Cron expression/);
+    graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 96 }, () => 1_000), cpuStatus: 'exception' })
+  }), /did not complete successfully/);
 });
 
 test('estimates Workflow steps conservatively from every current-day instance', () => {
@@ -418,8 +424,8 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
   const graphBody = JSON.parse(calls[0].options.body);
   assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
-  assert.match(graphBody.query, /workersInvocationsScheduled/);
-  assert.match(graphBody.query, /cpuTimeUs/);
+  assert.match(graphBody.query, /rustyCronCpuGroups: workersInvocationsAdaptive/);
+  assert.match(graphBody.query, /cpuTimeP99/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
   assert.equal(graphBody.variables.start, since);
   assert.equal(graphBody.variables.end, until);
