@@ -275,10 +275,9 @@ function readRustyWorkerUsageModel(response) {
     typeof response.result.usage_model === 'string',
   'Cloudflare did not return the Rusty Worker usage model; £0 plan compatibility cannot be verified.');
   const usageModel = response.result.usage_model;
-  // Cloudflare currently reports the owner's Free account as "standard".
-  // Treat that account label as Free-compatible; retain "bundled" for existing
-  // Cloudflare responses and fail closed on every other usage model.
-  requireCondition(['bundled', 'standard'].includes(usageModel),
+  // Standard is Cloudflare's Workers Paid usage model. Under the owner's
+  // £0/Free-only constraint, accept only the legacy bundled model.
+  requireCondition(usageModel === 'bundled',
     `Rusty Worker usage model "${usageModel}" is not accepted for the Cloudflare Free-only / £0 operating constraint.`);
   const cpuLimitMs = response.result.user_limits?.cpu_ms ?? null;
   if (cpuLimitMs !== null) {
