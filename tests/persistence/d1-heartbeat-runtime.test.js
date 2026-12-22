@@ -993,6 +993,8 @@ test('stale public action is completed only after positive public readback', asy
   const clock = createFakeClock('2026-12-07T17:00:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('stale-recovered-comment');
+  const readPublic = platform.readPublic.bind(platform);
+  platform.readPublic = async (...args) => ({ ...await readPublic(...args), authoritative: true });
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform
   });
@@ -2387,7 +2389,7 @@ test('held intent conflict without a durable saved intent remains held and canno
 test('stale interrupted conversation reply saves its joined-conversation record after public confirmation', async () => {
   const clock = createFakeClock('2026-12-08T06:00:00.000Z');
   const communityActions = {
-    async readback() { return { available: true, authoritative: true, visible: true, remoteId: 'stale-visible-comment' }; },
+    async readback() { return { available: true, authoritative: true, visible: true, verified: true, verificationStatus: 'verified', remoteId: 'stale-visible-comment' }; },
     async submit() { throw new Error('stale recovery must not submit again'); }
   };
   const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions });
