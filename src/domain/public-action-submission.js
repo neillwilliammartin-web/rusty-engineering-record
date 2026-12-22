@@ -1,4 +1,4 @@
-const transportOutcomes = new Set(['accepted', 'not-sent', 'rejected', 'timeout', 'disabled']);
+const transportOutcomes = new Set(['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery']);
 const booleanFields = [
   'accepted', 'notSent', 'rateLimited', 'verified', 'published',
   'verificationRequired', 'answerSubmissionAttempted', 'resumedChallenge',
