@@ -14,6 +14,7 @@ import {
   runNotificationReplyDraftStep
 } from './notification-workflow-coordinator.js';
 import {
+  runPublicActionPreparationStep,
   runPublicActionSubmissionStep,
   runPublicActionReadbackStep,
   runPublicActionHeartbeatCompletionStep
@@ -327,8 +328,8 @@ export async function runResearchWorkflowInstance({
     });
   }
 
-  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 41) {
-    publicActionOutcome = await runPublicActionSubmissionStep({
+  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 40) {
+    publicActionOutcome = await runPublicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
       env,
@@ -341,7 +342,22 @@ export async function runResearchWorkflowInstance({
     });
     workflowEnvelope = publicActionOutcome.envelope;
 
-    if (['skipped', 'readback-recovery-lease-unavailable', 'safe-work-pending'].includes(publicActionOutcome.status)) {
+    if (workflowEnvelope.phase === 'public-submit') {
+      publicActionOutcome = await runPublicActionSubmissionStep({
+        step,
+        envelope: workflowEnvelope,
+        env,
+        runtimeFactory
+      });
+      workflowEnvelope = publicActionOutcome.envelope;
+    }
+
+    if ([
+      'skipped',
+      'readback-recovery-lease-unavailable',
+      'submission-lease-unavailable',
+      'safe-work-pending'
+    ].includes(publicActionOutcome.status)) {
       return Object.freeze({
         status: publicActionOutcome.status,
         notificationStatus: pageCursorOutcome.status,
