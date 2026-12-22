@@ -113,6 +113,7 @@ function activeRustyWorkflow(overrides = {}) {
     name: 'rusty-research-workflow',
     script_name: 'rusty-moltbook-live',
     class_name: 'RustyResearchWorkflow',
+    created_on: '2026-12-20T02:30:00.000Z',
     schedules: [],
     script_deleted: false,
     instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 },
@@ -252,6 +253,49 @@ test('allows legacy Cron CPU over-target only as a predeployment baseline before
   assert.equal(result.scheduledCpuMaxMs, 650);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
   assert.equal(result.workerInvocationCpuTargetMet, false);
+});
+
+test('separates pre-activation Cron baseline from post-activation launcher CPU acceptance', () => {
+  const cpuSamples = [
+    ...Array.from({ length: 91 }, () => 650_000),
+    ...Array.from({ length: 5 }, () => 1_000)
+  ];
+  const result = evaluate({
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T00:15:00.000Z' }),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuSamples,
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  });
+  assert.equal(result.scheduledCpuSampleCount, 96);
+  assert.equal(result.scheduledCpuBaselineSampleCount, 91);
+  assert.equal(result.scheduledCpuPostActivationSampleCount, 5);
+  assert.equal(result.scheduledCpuActivationTime, '2026-12-22T00:15:00.000Z');
+  assert.equal(result.scheduledCpuMedianMs, 1);
+  assert.equal(result.scheduledCpuP95Ms, 1);
+  assert.equal(result.scheduledCpuMaxMs, 1);
+  assert.equal(result.scheduledCpuTargetMet, true);
+  assert.equal(result.scheduledCpuBaselineOnly, false);
+});
+
+test('fails closed when no natural Cron CPU sample exists after Workflow activation', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  }), /No natural Cron invocation has occurred since the Rusty Workflow was activated/);
+});
+
+test('fails closed when an active Workflow omits its creation timestamp', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow({ created_on: undefined }),
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /no valid creation timestamp/);
 });
 
 test('fails closed when the Workflow is active and scheduled launcher CPU p95 is not below the 5 ms protected target', () => {
