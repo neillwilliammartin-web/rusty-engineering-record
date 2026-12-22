@@ -838,7 +838,7 @@ test('completed discovery source step advances to the next planned source with t
 
 test('discovery source selection reuses one schedule-anchored scan ID across heartbeat IDs', async () => {
   const records = new Map();
-  const schedules = new Map([['discussions', '2026-12-21T20:30:00.000Z']]);
+  const schedules = new Map();
   const repository = {
     async getSchedule(name) { return schedules.get(name) ?? null; },
     async setSchedule(name, value) { schedules.set(name, new Date(value).toISOString()); return schedules.get(name); },
