@@ -476,6 +476,15 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? { apiVerificationStatus: readback.apiVerificationStatus } : {}),
     ...(typeof readback?.renderedVerificationStatus === 'string'
       ? { renderedVerificationStatus: readback.renderedVerificationStatus } : {}),
+    ...(readback?.renderedBadgeEvidence && typeof readback.renderedBadgeEvidence === 'object'
+      ? { renderedBadgeEvidence: {
+          source: typeof readback.renderedBadgeEvidence.source === 'string'
+            ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+          found: readback.renderedBadgeEvidence.found === true,
+          verified: readback.renderedBadgeEvidence.verified === true,
+          ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
+            ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+        } } : {}),
     ...(typeof readback?.profileReadbackSource === 'string'
       ? { profileReadbackSource: readback.profileReadbackSource } : {}),
     ...(typeof readback?.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
