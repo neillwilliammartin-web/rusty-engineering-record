@@ -122,8 +122,10 @@ test('public submission and API readback are independent bounded work units', as
       return {
         available: true, visible: true, verified: true, verificationStatus: 'verified',
         remoteId: 'remote-comment-1', threadListed: true,
-        readbackSource: 'authenticated-thread-comments',
-        metrics: { likes: 2 }, evidence: 'exact public comment found'
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+        metrics: { likes: 2 }, evidence: 'exact public comment and rendered green badge found'
       };
     }
   };
@@ -144,10 +146,77 @@ test('public submission and API readback are independent bounded work units', as
   assert.equal(observed.publicReadbackEvidence.remoteId, 'remote-comment-1');
   assert.equal(observed.publicReadbackEvidence.threadPostId, 'post-1');
   assert.equal(observed.publicReadbackEvidence.threadListed, true);
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
   assert.deepEqual(observed.publicMetrics, { likes: 2 });
   assert.equal(observed.readbackAt, '2026-12-22T00:30:02.000Z');
   assert.equal(submissions, 1, 'API readback must never resubmit the public action');
   assert.equal(readbacks, 1);
+});
+
+test('Workflow readback refuses to count an API-only post listing as a verified public success', async () => {
+  const intent = {
+    id: 'workflow-api-only-post',
+    idempotencyKey: 'moltbook:workflow-api-only-post',
+    kind: 'post',
+    sourceId: 'slot-api-only',
+    payload: { text: 'A visible post without a rendered profile badge.' }
+  };
+  const platform = {
+    async readPublic() {
+      return {
+        available: true, visible: true, verified: true,
+        remoteId: 'api-only-remote-post',
+        verificationStatus: 'verified',
+        profileListed: true,
+        renderedListed: null,
+        profileReadbackSource: 'anonymous-public-profile-api-only',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
+        evidence: 'API-only profile listing; rendered badge unavailable'
+      };
+    }
+  };
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
+    transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
+});
+
+test('Workflow readback preserves the rendered green badge evidence in its durable checkpoint', async () => {
+  const intent = {
+    id: 'workflow-rendered-post',
+    idempotencyKey: 'moltbook:workflow-rendered-post',
+    kind: 'post',
+    sourceId: 'slot-rendered',
+    payload: { text: 'A post with a rendered green badge.' }
+  };
+  const platform = {
+    async readPublic() {
+      return {
+        available: true, visible: true, verified: true,
+        remoteId: 'rendered-remote-post',
+        verificationStatus: 'verified',
+        profileListed: true, renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-profile-posts-tab-html', found: true, verified: true,
+          evidence: 'exact rendered card contains green Verified badge'
+        },
+        evidence: 'exact post and rendered badge matched'
+      };
+    }
+  };
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent, submissionResult: { remoteId: 'rendered-remote-post' },
+    transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, true);
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
 });
 
 test('Workflow public submission checkpoints the transport result before a separate GET-only readback', async () => {
