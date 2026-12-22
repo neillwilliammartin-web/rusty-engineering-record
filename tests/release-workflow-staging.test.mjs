@@ -107,6 +107,28 @@ test('the staged Workflow API registration matches the production binding and fa
   assert.ok(registration.includes(`"class_name":"${workflow.class_name}"`));
 });
 
+test('release waits for a completed natural Workflow heartbeat and verifies post-activation Free CPU', () => {
+  const verified = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const block = releaseWorkflow.slice(postActivation, rollback);
+
+  assert.ok(verified < postActivation);
+  assert.ok(postActivation < rollback);
+  assert.match(releaseWorkflow, /timeout-minutes: 120/);
+  assert.match(releaseWorkflow, /promoted_at=/);
+  assert.match(block, /PROMOTED_AT/);
+  assert.match(block, /max_wait_seconds=3600/);
+  assert.match(block, /trigger_source == "binding"/);
+  assert.match(block, /status != "complete"/);
+  assert.match(block, /15\\|16\\|45\\|46/);
+  assert.match(block, /metrics_ready_at/);
+  assert.match(block, /d1\\/insights\\/databases/);
+  assert.match(block, /verify-rusty-d1-free-reserve\\.mjs/);
+  assert.match(block, /no heartbeat or public action is triggered/);
+  assert.ok(!block.includes('wrangler workflows trigger'));
+});
+
 test('Workflow registration is checked before promotion while Cron and old traffic remain unchanged', () => {
   const start = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const end = stepIndex('Wait for a safe gap between natural Cron heartbeats');
