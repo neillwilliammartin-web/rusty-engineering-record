@@ -204,7 +204,7 @@ jobs:
           if release_push.get("branches") != ["rusty-production-release-20261211"]:
               raise SystemExit("Production release push trigger must be limited to the dedicated release branch.")
           release_paths = release_push.get("paths", [])
-          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-d1-free-reserve.mjs", "!scripts/verify-rusty-release-approval.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
+          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-d1-free-reserve.mjs", "!scripts/verify-rusty-cloudflare-free-reserve.mjs", "!scripts/verify-rusty-release-approval.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
               if required_path not in release_paths:
                   raise SystemExit(f"Production release trigger is missing required path rule '{required_path}'.")
           if any(item.startswith(".github/workflows/") for item in release_paths):
