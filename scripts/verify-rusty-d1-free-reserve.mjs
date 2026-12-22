@@ -314,7 +314,11 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   }
   const workerInvocationCpuP95Ms = percentile(measuredCpuP95Us, 0.95) / 1000;
   const workerInvocationCpuP999MaxMs = Math.max(...measuredCpuP999Us) / 1000;
-  const workerInvocationCpuTargetMet =
+  // Before Workflow activation these account-wide invocation quantiles are
+  // only a legacy Cron baseline, not proof that the new Workflow step path meets
+  // its CPU target. Keep the compliance flag false until Workflow invocations
+  // are actually measured.
+  const workerInvocationCpuTargetMet = !allowLegacyCpuOverTarget &&
     workerInvocationCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
     workerInvocationCpuP999MaxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
   if (!allowLegacyCpuOverTarget) {
