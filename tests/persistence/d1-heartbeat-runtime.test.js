@@ -1616,6 +1616,14 @@ test('stale recovery resumes safely when the public outcome was saved before the
   await runtime.repository.recordPublicOutcome(job.id, {
     transportOutcome: 'unknown-before-recovery',
     publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, authoritative: true, visible: true, verified: true,
+      verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true
+      }
+    },
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   });
   // Simulate a crash after usage settlement but before the job is marked complete.
