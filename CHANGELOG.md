@@ -1,3 +1,17 @@
+## RUSTY-20261222-020 — durable notification reply drafting and deferred inbox cursor commit
+
+- Recorded: 2026-12-22T00:10Z. Exact tested code-bearing SHA: `30bcef536f94d8fd1abfd483e7fda2db877cb353`. PR #963 remains open, draft, unmerged and mergeable.
+- Added a synchroniser operation to select one due, saved public-comment notification reply. It excludes private/inbox event records, own-authored comments, expired records and retry items whose cooldown/quota lock is not due.
+- Extracted the existing reply-drafting/job-queue block into one explicit `draftReplyWorkUnit()` operation. It retains the AI attempt marker, deterministic job identity, full editorial checks, failure classification, cooldown, and notification/job linkage. No reply text is put in the Workflow envelope.
+- Added zero-automatic-retry durable Workflow steps for reply selection and drafting. The main research Workflow processes at most one due notification reply per heartbeat before handing control to research.
+- Deferred inbox-page cursor commit in the main Workflow until after post/comment processing and due reply work. More selected posts or eligible reply candidates keep the page cursor open; unclassified events keep it held. A separate cursor-commit step advances only after the page is fully classified and no selected work remains.
+- Preserved per-post comment cursor commit, normal post scan-cursor commit, prioritised retry ordering, saved-public-comment fallback on failed thread reads, and strict no-bypass behaviour for budget-deferred reads.
+- Kept supplementary `/home` reads deferred while the primary inbox is drained. Public-write, authoritative rendered-readback and final notification acknowledgement are still future work units; the new reply step only drafts and queues, it does not publish.
+- Exact-head gates all passed on `30bcef536f94d8fd1abfd483e7fda2db877cb353`: Source CI [50932117816] passed **1,964/1,964, zero failures**; fast PR feedback [50932118012], offline verification [50932117783], first-pass writing [50932117800] and candidate offline CPU profile [50932117767] passed.
+- **Production boundary:** no production deployment, Workflow activation/resource/binding, D1/KV operation, migration, Cron/secret change, live Moltbook/AI request or public action. Worker v331 remains live and the live CPU incident remains unresolved. Offline CPU profiles do not prove Cloudflare CPU compliance. £0 / Cloudflare Free; Gemma 4 26B unchanged.
+
+---
+
 ## RUSTY-20261221-019 — durable per-source discussion discovery Workflow units
 
 - Recorded: 2026-12-21T23:21:36Z. Exact tested code-bearing SHA: `daf2982894721802f1d18704ae0c6750a9854271`. PR #963 remains open, draft and unmerged.
