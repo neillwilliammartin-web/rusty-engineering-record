@@ -14,7 +14,7 @@ function safeText(value, maximum = 240) {
     .slice(0, maximum);
 }
 
-function safeSubmissionResult(value) {
+export function safePublicSubmissionResult(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const safe = {};
   for (const key of booleanFields) {
@@ -58,7 +58,7 @@ export function createPublicActionSubmissionReceipt({ transportOutcome, submissi
   if (!transportOutcomes.has(transportOutcome)) {
     throw new TypeError('public action submission receipt has an invalid transport outcome');
   }
-  const safe = safeSubmissionResult(submissionResult);
+  const safe = safePublicSubmissionResult(submissionResult);
   const receipt = Object.freeze({
     transportOutcome,
     submissionResult: safe
