@@ -252,6 +252,33 @@ test('community readback recovery results become per-action report evidence', ()
   assert.equal(event.details.remoteId, 'reply-remote-1');
 });
 
+test('follow recovery confirms public visibility without requiring a challenge badge', () => {
+  const items = createWorkflowPublicActionRecoveryEvidence([{
+    jobId: 'follow-recovery-1',
+    kind: 'follow-agent',
+    jobState: 'completed',
+    publicReadback: 'visible',
+    publicVerificationStatus: 'not-required',
+    resolution: { state: 'visible' },
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      verificationStatus: 'not-required',
+      renderedVerificationStatus: 'not-required',
+      readbackSource: 'anonymous-public-agent-profile',
+      readbackAt: scheduledAt
+    }
+  }]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].publicActionStatus, 'confirmed');
+  assert.equal(items[0].publicReadbackStatus, 'visible');
+  assert.equal(items[0].verificationRequired, false);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
+  assert.equal(event.type, 'public-action-readback-updated');
+  assert.equal(event.details.verificationRequired, false);
+  assert.equal(event.details.publicVerificationStatus, 'not-required');
+});
+
 test('a fully Verified public action readback clears the earlier submitted hold', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'action-1', kind: 'ordinary-comment', state: 'running' } },

@@ -677,12 +677,17 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
             ? { evidence: saved.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
         }
       : null;
-    const badgeConfirmed = publicVerificationStatus === 'verified' &&
+    const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+      .includes(item.kind);
+    const badgeConfirmed = !badgeRequired || (
+      publicVerificationStatus === 'verified' &&
       saved?.renderedVerificationStatus === 'verified' &&
-      renderedBadge?.found === true && renderedBadge?.verified === true;
+      renderedBadge?.found === true && renderedBadge?.verified === true
+    );
     const visible = saved?.visible === true ||
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
-    const publicActionStatus = resolution === 'visible' && badgeConfirmed ? 'verified'
+    const publicActionStatus = resolution === 'visible' && badgeConfirmed
+      ? badgeRequired ? 'verified' : 'confirmed'
       : visible ? 'visible-unverified'
         : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
     const normalizedPublicReadbackStatus = visible && publicReadbackStatus === 'visible' &&
@@ -707,7 +712,7 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       remoteId: typeof saved?.remoteId === 'string' ? saved.remoteId : null,
       readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
       resolution,
-      verificationRequired: true
+      verificationRequired: badgeRequired
     });
   });
 }
