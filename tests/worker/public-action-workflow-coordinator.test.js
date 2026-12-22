@@ -734,6 +734,8 @@ test('readback step recovers an orphaned running intent without a marker or prio
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.pendingHeartbeatCompletion.finalStatus, 'deferred');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].used, 1,
+    'an attempted GET-only recovery must consume its dedicated Workflow request lane');
   assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
   assert.equal(calls.filter(call => call[0] === 'POST').length, 0);
   assert.ok(calls.some(call => call[0] === 'record-outcome' &&
