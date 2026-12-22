@@ -851,7 +851,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           ? { status: 'already-completed', submission: clone(current) }
           : { status: 'conflict', submission: clone(current) };
       }
-      if (!['started', 'receipt-saved'].includes(current.state)) {
+      if (!['prepared', 'started', 'receipt-saved'].includes(current.state)) {
         return { status: 'conflict', submission: clone(current) };
       }
       const outcome = await get('action_outcome', id);
