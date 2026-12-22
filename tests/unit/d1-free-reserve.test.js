@@ -78,10 +78,19 @@ test('a possibly truncated D1 Insights result fails closed', () => {
   }), /may have been truncated/);
 });
 
-test('crossing either protected daily reserve fails closed', () => {
+test('crossing the protected daily row-read reserve fails closed', () => {
   assert.throws(() => evaluateD1FreeReserve({
     databaseList,
     usage: usage([{ database_id: required[0], rows_read: 3_750_000, rows_written: 1 }]),
+    since,
+    until
+  }), /reserve would be breached/);
+});
+
+test('crossing the protected daily row-write reserve fails closed', () => {
+  assert.throws(() => evaluateD1FreeReserve({
+    databaseList,
+    usage: usage([{ database_id: required[0], rows_read: 1, rows_written: 75_000 }]),
     since,
     until
   }), /reserve would be breached/);
