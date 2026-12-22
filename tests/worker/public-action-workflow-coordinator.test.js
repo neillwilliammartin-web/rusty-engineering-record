@@ -289,3 +289,80 @@ test('marker-backed public-action Workflow leaves community actions to their sep
   assert.equal(result.publicWrites, 0);
   assert.equal(result.envelope.phase, 'notification-page');
 });
+
+
+test('definitive GET recovery closes its durable submission marker in the same Workflow step', async () => {
+  const step = durableStep();
+  const calls = [];
+  const followJob = { ...job, kind: 'follow-agent', payload: { agentId: 'agent-one' } };
+  const followIntent = { ...intent, kind: 'follow-agent', payload: { agentId: 'agent-one' } };
+  let savedOutcome = null;
+  let savedJob = followJob;
+  const repository = {
+    async getPublicActionSubmission(id) { assert.equal(id, actionId); return marker; },
+    async getPublicActionIntent(id) { assert.equal(id, actionId); return followIntent; },
+    async getPublicOutcome(id) { return savedOutcome; },
+    async getJob(id) { return savedJob; },
+    async getHeartbeatState() { return heartbeatState(); },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    }
+  };
+  const storage = {
+    async recordOutcome(outcome) {
+      calls.push(['record-outcome', outcome.resolution.state]);
+      savedOutcome = { ...outcome, recordedAt: now };
+      return true;
+    },
+    async updateJob(updated) {
+      savedJob = updated;
+      calls.push(['update-job', updated.state]);
+      return true;
+    }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      storage,
+      platform: {
+        async readPublic(id) {
+          calls.push(['GET', id]);
+          return {
+            available: true,
+            visible: true,
+            verified: true,
+            verificationStatus: 'verified',
+            remoteId: 'remote-follow-one',
+            evidence: 'public-follow-readback-confirmed'
+          };
+        },
+        async submit() { throw new Error('readback recovery must never POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 1 } })
+  };
+
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 2
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
+  assert.deepEqual(calls, [
+    ['GET', actionId],
+    ['record-outcome', 'visible'],
+    ['update-job', 'completed'],
+    ['complete-marker', actionId, 'visible']
+  ]);
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
