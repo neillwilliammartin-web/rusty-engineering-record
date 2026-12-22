@@ -972,38 +972,73 @@ test('readback step recovers a started marker with GET only and checkpoints hear
 });
 
 
-test('public-action preparation leaves follow actions outside the comment workflow', async () => {
+test('public-action preparation routes follows through the reservation-backed Profile A executor', async () => {
   const step = durableStep();
   const calls = [];
+  const followJob = {
+    id: 'follow-one',
+    idempotencyKey: 'moltbook:follow-one',
+    priority: 6,
+    kind: 'follow-agent',
+    sourceId: 'agent-one',
+    state: 'queued',
+    attempt: 0,
+    payload: { agentId: 'agent-one', agentName: 'Agent One' },
+    scheduledAt,
+    createdAt: scheduledAt,
+    reason: 'eligible-follow'
+  };
+  let runnerInput = null;
   const runtime = {
     repository: {
       async getHeartbeatState() { return heartbeatState(); },
       async listPendingPublicActionSubmissions() { return []; },
       async listDueJobs() {
         calls.push('due-jobs');
-        return [
-          { id: 'follow-one', kind: 'follow-agent', state: 'queued' }
-        ];
+        return [followJob];
       }
     },
     ports: {
       clock: { now: () => now },
       platform: {
-        async submit() { calls.push('POST'); throw new Error('follow action must not use the comment workflow'); }
+        async submit() {
+          calls.push('generic-public-action-submit');
+          throw new Error('follows must use the reservation-backed community executor');
+        }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot()
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 1 } })
   };
   const result = await runPublicActionPreparationStep({
     step,
     envelope: envelope(),
     env: {},
-    runtimeFactory: () => runtime
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      runnerInput = input;
+      return {
+        status: 'sent',
+        job: followJob,
+        resolution: { state: 'uncertain', retryable: false, reason: 'follow-readback-unavailable' },
+        transportOutcome: 'accepted',
+        publicReadback: 'unavailable',
+        publicWrites: 1,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: now,
+        pendingHeartbeatCompletion: null,
+        heartbeatState: heartbeatState()
+      };
+    }
   });
-  assert.equal(result.status, 'no-due-public-action');
+  assert.deepEqual(runnerInput.jobs.map(item => item.kind), ['follow-agent']);
+  assert.equal(runnerInput.workProfile, 'a');
+  assert.equal(runnerInput.deferPublicSubmissionToCoordinator, true);
+  assert.equal(result.status, 'sent');
+  assert.equal(result.publicWrites, 1);
+  assert.equal(result.envelope.publicWrites, 1);
+  assert.equal(result.envelope.phase, 'notification-page',
+    'community executor owns the authoritative readback; uncertain follow recovery must be GET-only');
   assert.deepEqual(calls, ['due-jobs']);
-  assert.equal(result.publicWrites, 0);
-  assert.equal(result.envelope.phase, 'notification-page');
 });
 
 

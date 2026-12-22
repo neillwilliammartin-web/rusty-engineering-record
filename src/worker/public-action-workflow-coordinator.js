@@ -27,7 +27,8 @@ const PUBLIC_ACTION_KINDS = new Set([
   'post',
   'ordinary-comment',
   'notification-reply',
-  'thread-participation'
+  'thread-participation',
+  'follow-agent'
 ]);
 
 function consumeWorkflowRequestLane(snapshot, previousSnapshot, laneName, amount = 1) {
@@ -143,9 +144,11 @@ export async function runPublicActionPreparationStep({
   envelope,
   env,
   notificationSyncSummary = null,
-  runtimeFactory = createRustyWorkerRuntime
+  runtimeFactory = createRustyWorkerRuntime,
+  heartbeatRunner = runHeartbeat
 } = {}) {
-  if (!step || typeof step.do !== 'function' || typeof runtimeFactory !== 'function') {
+  if (!step || typeof step.do !== 'function' || typeof runtimeFactory !== 'function' ||
+      typeof heartbeatRunner !== 'function') {
     throw new TypeError('public-action submission requires durable step.do and a runtime factory');
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
@@ -354,7 +357,7 @@ export async function runPublicActionPreparationStep({
       };
     }
     const deadlineAt = new Date(Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS).toISOString();
-    const result = await runHeartbeat({
+    const result = await heartbeatRunner({
       runId: current.heartbeatId,
       logicalHeartbeatId: current.heartbeatId,
       leaseMs: MAX_HEARTBEAT_MS,
@@ -453,10 +456,10 @@ export async function runPublicActionPreparationStep({
   }
   const needsSubmission = persisted.status === 'prepared' &&
     typeof persisted.preparedPublicAction?.actionId === 'string';
-  // Joined-thread participation already performs an authoritative GET in its
-  // community-reservation executor. Reused reservations are GET-only on the
-  // next natural heartbeat, so avoid a duplicate readback in this step.
-  const communityReadbackCompleted = persisted.job?.kind === 'thread-participation';
+  // Joined-thread participation and follows already perform an authoritative GET
+  // in their community-reservation executor. Reused reservations are GET-only on
+  // the next natural heartbeat, so avoid a duplicate readback in this step.
+  const communityReadbackCompleted = ['thread-participation', 'follow-agent'].includes(persisted.job?.kind);
   const needsReadback = persisted.job?.id && !communityReadbackCompleted && (
     persisted.readbackOnlyRecovery === true ||
     (persisted.publicWrites > 0 && persisted.resolution?.state === 'uncertain')
