@@ -701,55 +701,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       return { ...snapshot, lanes };
     };
-    let allowSearches = true;
-    if (source.type === 'search') {
-      const searchBudgetHeartbeatId = requestHeartbeatId;
-      if (!planCheckpoint || planCheckpoint.scanId !== prefix ||
-          planCheckpoint.searchBudgetHeartbeatId !== searchBudgetHeartbeatId ||
-          typeof planCheckpoint.allowSearches !== 'boolean') {
-        const budget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
-          ? sources.getDiscussionDiscoveryBudgetSnapshot()
-          : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-        const planProfile = planCheckpoint?.workProfile ?? workProfile;
-        const required = planProfile === 'b' ? 4 : 1;
-        allowSearches = !budget || !Number.isFinite(budget.remaining) || budget.remaining >= required;
-        planCheckpoint = await repository.saveResearchRecord({
-          ...(planCheckpoint ?? {}),
-          id: planCheckpointId,
-          kind: 'discussion-discovery-plan',
-          lane: 'owner_other',
-          subjectId: prefix,
-          createdAt: planCheckpoint?.createdAt ?? observedAt,
-          scanId: prefix,
-          heartbeatId: prefix,
-          workProfile: planProfile,
-          sources: descriptors,
-          allowSearches,
-          searchBudgetHeartbeatId,
-          requiredSupplementaryRequests: required,
-          remainingAtDecision: Number.isFinite(budget?.remaining) ? budget.remaining : null
-        });
-      } else {
-        if (planCheckpoint.heartbeatId !== prefix ||
-            !['a', 'b', 'all'].includes(planCheckpoint.workProfile)) {
-          throw new Error('discussion source search preflight checkpoint is incompatible');
-        }
-        allowSearches = planCheckpoint.allowSearches;
-      }
-    }
-    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
-        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
-      throw new Error('discussion source plan is incompatible with its scan ID');
-    }
-    // A scan can span multiple natural heartbeats. Keep its original profile
-    // for the source transport even when the current heartbeat profile changes.
-    const sourceWorkProfile = planCheckpoint?.workProfile ?? workProfile;
-    const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
-      ? sources.getDiscussionDiscoveryBudgetSnapshot()
-      : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-    const canSendRequest = source.type !== 'search' || allowSearches;
-    const requestCanBeReserved = canSendRequest &&
-      (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
     const existing = await loadRecord(checkpointId);
     if (existing?.status === 'reserved') {
       // The reservation may belong to an earlier heartbeat. Reuse its request
@@ -801,6 +752,55 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
       };
     }
+    let allowSearches = true;
+    if (source.type === 'search') {
+      const searchBudgetHeartbeatId = requestHeartbeatId;
+      if (!planCheckpoint || planCheckpoint.scanId !== prefix ||
+          planCheckpoint.searchBudgetHeartbeatId !== searchBudgetHeartbeatId ||
+          typeof planCheckpoint.allowSearches !== 'boolean') {
+        const budget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+          ? sources.getDiscussionDiscoveryBudgetSnapshot()
+          : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+        const planProfile = planCheckpoint?.workProfile ?? workProfile;
+        const required = planProfile === 'b' ? 4 : 1;
+        allowSearches = !budget || !Number.isFinite(budget.remaining) || budget.remaining >= required;
+        planCheckpoint = await repository.saveResearchRecord({
+          ...(planCheckpoint ?? {}),
+          id: planCheckpointId,
+          kind: 'discussion-discovery-plan',
+          lane: 'owner_other',
+          subjectId: prefix,
+          createdAt: planCheckpoint?.createdAt ?? observedAt,
+          scanId: prefix,
+          heartbeatId: prefix,
+          workProfile: planProfile,
+          sources: descriptors,
+          allowSearches,
+          searchBudgetHeartbeatId,
+          requiredSupplementaryRequests: required,
+          remainingAtDecision: Number.isFinite(budget?.remaining) ? budget.remaining : null
+        });
+      } else {
+        if (planCheckpoint.heartbeatId !== prefix ||
+            !['a', 'b', 'all'].includes(planCheckpoint.workProfile)) {
+          throw new Error('discussion source search preflight checkpoint is incompatible');
+        }
+        allowSearches = planCheckpoint.allowSearches;
+      }
+    }
+    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
+        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
+      throw new Error('discussion source plan is incompatible with its scan ID');
+    }
+    // A scan can span multiple natural heartbeats. Keep its original profile
+    // for the source transport even when the current heartbeat profile changes.
+    const sourceWorkProfile = planCheckpoint?.workProfile ?? workProfile;
+    const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+      ? sources.getDiscussionDiscoveryBudgetSnapshot()
+      : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+    const canSendRequest = source.type !== 'search' || allowSearches;
+    const requestCanBeReserved = canSendRequest &&
+      (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
     if (!canSendRequest || !requestCanBeReserved) {
       const diagnostic = {
         source: source.sourceId,
