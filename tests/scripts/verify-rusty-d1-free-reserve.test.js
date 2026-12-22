@@ -9,7 +9,7 @@ const until = '2026-12-20T00:00:00.000Z';
 function databaseList(ids = [...requiredDatabaseIds, 'another-account-db']) {
   return {
     success: true,
-    result: ids.map(uuid => ({ uuid })),
+    result: ids.map((uuid, index) => ({ uuid, file_size: (index + 1) * 1_000 })),
     result_info: { total_count: ids.length }
   };
 }
@@ -43,6 +43,11 @@ test('sums every account database and treats an omitted but confirmed Rusty data
   const result = evaluate();
   assert.deepEqual(result.accountWideTotals, { rows_read: 500, rows_written: 10 });
   assert.equal(result.accountDatabaseCount, 3);
+  assert.equal(result.accountDatabaseCountReserve, 7);
+  assert.equal(result.accountStorageBytes, 6_000);
+  assert.equal(result.protectedAccountStorageReserveBytes, 4_999_994_000);
+  assert.equal(result.largestDatabaseBytes, 3_000);
+  assert.equal(result.protectedDatabaseStorageReserveBytes, 499_997_000);
   assert.equal(result.databasesWithUsage, 2);
   assert.deepEqual(result.requiredDatabaseUsage, [
     { databaseId: 'rusty-live-db', rowsRead: 100, rowsWritten: 2, omittedByInsights: false },
@@ -129,4 +134,39 @@ test('refuses missing or null row counters instead of silently treating them as 
   assert.throws(() => evaluate({
     usage: usage([{ database_id: 'rusty-live-db', rows_read: null, rows_written: 0 }])
   }), /missing or invalid rows read value/);
+});
+
+test('fails closed when the account database count exceeds the Free-plan cap', () => {
+  const ids = [...requiredDatabaseIds, ...Array.from({ length: 9 }, (_, index) => 'other-db-' + index)];
+  assert.throws(() => evaluate({ databaseList: databaseList(ids) }), /database count exceeds the Free-plan allowance/);
+});
+
+test('fails closed when account-wide D1 storage reaches its protected working limit', () => {
+  assert.throws(() => evaluate({
+    databaseList: {
+      success: true,
+      result: [{ uuid: 'rusty-live-db', file_size: 3_750_000_000 }],
+      result_info: { total_count: 1 }
+    }
+  }), /Account-wide D1 storage exceeds the protected Free-plan working reserve/);
+});
+
+test('fails closed when an individual database reaches its protected size limit', () => {
+  assert.throws(() => evaluate({
+    databaseList: {
+      success: true,
+      result: [{ uuid: 'rusty-live-db', file_size: 375_000_000 }],
+      result_info: { total_count: 1 }
+    }
+  }), /per-database working reserve/);
+});
+
+test('fails closed when Cloudflare omits a database file size', () => {
+  assert.throws(() => evaluate({
+    databaseList: {
+      success: true,
+      result: [{ uuid: 'rusty-live-db' }],
+      result_info: { total_count: 1 }
+    }
+  }), /invalid database file size/);
 });
