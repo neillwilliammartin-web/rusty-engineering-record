@@ -641,9 +641,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return jobs.map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
-    async beginPublicActionSubmission(actionId, startedAt) {
+    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null) {
       const id = text(actionId, 'actionId');
       const at = iso(startedAt, 'startedAt');
+      const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
       const intentRecord = await get('action_intent', id);
       if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
       const job = await get('job', intentRecord.jobId);
@@ -652,7 +653,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (existing) {
         if (existing.jobId !== intentRecord.jobId ||
             existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
-            existing.actionId !== id) {
+            existing.actionId !== id ||
+            (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
           return { status: 'conflict', submission: null };
         }
         return {
@@ -683,6 +685,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         startedAt: previousOutcome?.submissionEvidence?.submittedAt ?? at,
         receipt,
         receiptSavedAt: previousOutcome?.recordedAt ?? null,
+        usageReservationId: previousOutcome?.submissionEvidence?.usageReservationId ?? reservationId,
         resolutionState: null,
         completedAt: null
       };
@@ -695,7 +698,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (inserted === 1) return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
       const winner = await get('action_submission', id);
       if (!winner || winner.jobId !== record.jobId ||
-          winner.idempotencyKey !== record.idempotencyKey || winner.actionId !== id) {
+          winner.idempotencyKey !== record.idempotencyKey || winner.actionId !== id ||
+          (reservationId && winner.usageReservationId && winner.usageReservationId !== reservationId)) {
         return { status: 'conflict', submission: null };
       }
       return {
