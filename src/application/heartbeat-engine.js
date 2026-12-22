@@ -34,15 +34,14 @@ const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
 
 function resolveEffectiveWorkProfile(input) {
   const explicitProfile = ['a', 'b', 'all'].includes(input?.workProfile) ? input.workProfile : null;
+  // A Workflow's explicit profile describes the current work unit, including
+  // continuations whose original logical heartbeat belongs to the other slot.
+  if (explicitProfile && explicitProfile !== 'all') return explicitProfile;
   const scheduledAt = Number.isFinite(input?.scheduledTime)
     ? input.scheduledTime
     : Date.parse(input?.scheduledAt ?? input?.scheduledSlot ?? input?.wakeSlot ?? '');
   const minute = Number.isFinite(scheduledAt) ? new Date(scheduledAt).getUTCMinutes() : null;
   const scheduledProfile = minute === 15 ? 'a' : minute === 45 ? 'b' : null;
-  if (scheduledProfile && explicitProfile && explicitProfile !== 'all' &&
-      explicitProfile !== scheduledProfile) {
-    throw new TypeError('heartbeat work profile does not match its natural UTC schedule slot');
-  }
   return scheduledProfile ?? explicitProfile ?? 'all';
 }
 
