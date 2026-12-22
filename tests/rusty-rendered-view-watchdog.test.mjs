@@ -86,6 +86,16 @@ test('badge association is withheld when a stable item has no structural card bo
   assert.equal(result.itemEvidence.posts.items[0].verifiedLabelPresent, null);
 });
 
+test('captured item URLs reject non-Moltbook hosts and never retain query strings', () => {
+  const sample = payload();
+  const raw = JSON.parse(sample.actions.javascriptReturns[1].slice('__RUSTY_POST_ITEMS__'.length));
+  raw.items[0].href = 'https://evil.example/posts/post_12345678?token=secret';
+  sample.actions.javascriptReturns[1] = '__RUSTY_POST_ITEMS__' + JSON.stringify(raw);
+  const result = buildObservation(sample);
+  assert.equal(result.itemEvidence.posts.items[0].href, null);
+  assert.doesNotMatch(JSON.stringify(result.itemEvidence), /evil\\.example|secret/u);
+});
+
 test('malformed item evidence fails closed instead of claiming per-item verification', () => {
   const broken = payload();
   broken.actions.javascriptReturns[1] = '__RUSTY_POST_ITEMS__not-json';
