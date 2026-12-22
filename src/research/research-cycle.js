@@ -461,7 +461,7 @@ function voteDirectionForDiscussion(item) {
   const strongSignals = scamSignals.filter(pattern => pattern.test(text)).length +
     (/https?:/iu.test(text) ? 1 : 0);
   if (strongSignals >= 2) {
-    return { direction: 'down', reason: 'multiple-clear-scam-or-phishing-signals' };
+    return { direction: 'skip', reason: 'suspicious-content-skipped' };
   }
   if (item?.qualityScoreAvailable === true && Number(item.qualityScore) >= 8) {
     return { direction: 'up', reason: 'high-platform-quality-score-and-interest-match' };
@@ -479,7 +479,11 @@ function voteDirectionForDiscussion(item) {
   return null;
 }
 
-async function recordOneCarefulVote({ now, discussions, settings, sources, repository, summary, ownAgentName, publicActionState = null }) {
+async function recordOneCarefulVote({ now, discussions, settings, sources, repository, summary, ownAgentName, publicActionState = null, workProfile = 'a' }) {
+  if (workProfile !== 'a') {
+    summary.voteDeferredByReadOnlyProfile = true;
+    return;
+  }
   if (typeof sources.vote !== 'function' || typeof sources.getFullPost !== 'function' ||
       typeof repository.claimVoteDecision !== 'function' ||
       typeof repository.saveResearchRecord !== 'function') return;
@@ -535,6 +539,10 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
     };
     const decision = voteDirectionForDiscussion(fullCandidate);
     if (!decision) continue;
+    if (decision.direction !== 'up') {
+      summary.votesSkippedSuspicious = (summary.votesSkippedSuspicious ?? 0) + 1;
+      continue;
+    }
     const targetType = 'post';
     const subjectId = targetType + ':' + String(item.id);
     if (priorTargets.has(subjectId)) continue;
@@ -1826,7 +1834,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       summary.discussionsFound = ranked.length;
       // Votes are independent public actions, not part of a single-candidate
       // processing or discovery unit. Keep them on the ordinary full research-cycle path.
-      if (workUnit === null) {
+      if (workUnit === null && workProfile === 'a') {
+        // Only Profile A may create a new public upvote. Profile B remains read-only.
         // A vote is optional research too. Keep four requests in reserve so the
         // due RSS scan still has a fair chance after discussion-thread reads.
         const voteBudget = typeof sources.getBudgetSnapshot === 'function'
@@ -1841,7 +1850,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               repository,
               summary,
               ownAgentName,
-              publicActionState
+              publicActionState,
+              workProfile
             });
           } catch (error) {
             if (isD1DailyResourceLimitError(error)) throw error;
@@ -1850,6 +1860,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         } else {
           summary.voteDeferredByPriorityResearch = true;
         }
+      } else if (workUnit === null && workProfile === 'b') {
+        summary.voteDeferredByReadOnlyProfile = true;
       }
       if (workUnit === null || discussionDiscoveryWorkUnit) {
         const nextScanAt = new Date(Date.parse(observedAt) +
