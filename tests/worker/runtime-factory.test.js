@@ -139,6 +139,8 @@ test('production runtime research adapter forwards the shared public-action thro
   assert.equal(calls.length, 1);
   assert.equal(calls[0].workProfile, 'b');
   assert.equal(calls[0].now, '2026-12-15T18:34:10.000Z');
+  assert.equal(calls[0].heartbeatId, 'test-heartbeat-scope',
+    'source checkpoint ownership must use the same ID as the restored request-budget scope');
   assert.strictEqual(calls[0].publicActionState, publicActionState,
     'the research vote path must share the same persisted 21-second public-action throttle state');
   assert.ok(calls[0].sources);
@@ -154,6 +156,7 @@ test('production runtime research adapter forwards the shared public-action thro
   });
   assert.strictEqual(calls[1].workUnit, workUnit,
     'the runtime research adapter must forward the durable unit identity');
+  assert.equal(calls[1].heartbeatId, 'test-heartbeat-scope');
   assert.equal(unitResult.subrequestBudgetSnapshot.version, 1);
   assert.equal(unitResult.subrequestBudgetSnapshot.workProfile, 'b');
   assert.equal(typeof unitResult.subrequestBudgetSnapshot.scopeId, 'string');
@@ -168,7 +171,16 @@ test('production runtime research adapter forwards the shared public-action thro
     }),
     /research work profile must match the runtime subrequest budget profile/u
   );
-  assert.equal(calls.length, 2, 'a mismatched profile must be rejected before the research adapter runs');
+  await assert.rejects(
+    runtime.ports.research.runCycle({
+      now: '2026-12-15T18:34:40.000Z',
+      workProfile: 'b',
+      heartbeatId: 'different-heartbeat-scope',
+      workUnit
+    }),
+    /research source checkpoint heartbeat must match its request-budget scope/u
+  );
+  assert.equal(calls.length, 2, 'a mismatched profile or heartbeat must be rejected before the research adapter runs');
 });
 
 test('resumable research refuses to run before a stable heartbeat budget scope is available', async () => {
