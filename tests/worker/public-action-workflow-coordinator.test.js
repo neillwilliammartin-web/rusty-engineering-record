@@ -972,6 +972,59 @@ test('readback step recovers a started marker with GET only and checkpoints hear
 });
 
 
+test('public-action preparation preserves readback recovery evidence returned by the community executor', async () => {
+  const step = durableStep();
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [{ id: 'follow-recovery', kind: 'follow-agent', state: 'queued' }]; }
+    },
+    ports: {
+      clock: { now: () => now },
+      platform: { async submit() { throw new Error('follow uses community executor'); } }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 1 } })
+  };
+  const evidence = {
+    visible: true,
+    verificationStatus: 'not-required',
+    readbackSource: 'public-agent-profile',
+    readbackAt: now
+  };
+  const recovery = {
+    jobId: 'thread-recovery-1',
+    kind: 'thread-participation',
+    jobState: 'completed',
+    publicReadback: 'visible',
+    publicVerificationStatus: 'verified',
+    resolution: { state: 'visible' },
+    publicReadbackEvidence: { ...evidence, verificationStatus: 'verified' }
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => ({
+      status: 'sent',
+      job: { id: 'follow-recovery', kind: 'follow-agent', state: 'completed' },
+      publicWrites: 1,
+      publicReadback: 'visible',
+      publicVerificationStatus: 'not-required',
+      publicReadbackEvidence: evidence,
+      readbackRecoveries: [recovery],
+      heartbeatState: heartbeatState(),
+      subrequestBudgetSnapshot: snapshot({ used: { 'authoritative-readback': 1 } })
+    })
+  });
+  assert.equal(result.publicReadbackEvidence.readbackSource, 'public-agent-profile');
+  assert.equal(result.publicVerificationStatus, 'not-required');
+  assert.equal(result.readbackRecoveries.length, 1);
+  assert.equal(result.readbackRecoveries[0].jobId, 'thread-recovery-1');
+  assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.verificationStatus, 'verified');
+});
+
 test('public-action preparation routes follows through the reservation-backed Profile A executor', async () => {
   const step = durableStep();
   const calls = [];
