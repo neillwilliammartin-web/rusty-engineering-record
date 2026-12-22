@@ -426,7 +426,7 @@ jobs:
           post_activation_step = release_steps[positions[post_activation_step]]
           post_activation_script = post_activation_step.get("run", "")
           post_activation_env = post_activation_step.get("env", {})
-          promoted_at_expression = "${{ steps.promote_candidate.outputs.promoted_at }}"
+          promoted_at_expression = "$" + "{{ steps.promote_candidate.outputs.promoted_at }}"
           if post_activation_env.get("PROMOTED_AT") != promoted_at_expression or post_activation_env.get("RUSTY_WORKFLOW_ACTIVATED_AT") != promoted_at_expression:
               raise SystemExit("Post-activation CPU evaluation must use the exact final promotion timestamp as its activation cutover.")
           for required_text in [
