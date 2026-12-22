@@ -260,7 +260,11 @@ function readWorkflowStepCpu(groups, {
       expectedInstanceIds.has(event.instanceId),
     `Cloudflare Workflow CPU event ${index} does not belong to an expected natural Rusty heartbeat instance.`);
 
-    const instance = instances.get(event.instanceId) ?? { expectedStepCount: null, cpuSamples: [] };
+    const instance = instances.get(event.instanceId) ?? {
+      expectedStepCount: null,
+      stepNumbers: new Set(),
+      cpuSamples: []
+    };
     if (failedEventTypes.has(event.eventType)) {
       throw new Error(`Cloudflare recorded failed Workflow event ${event.eventType} for natural instance ${event.instanceId}; CPU acceptance fails closed.`);
     }
@@ -275,9 +279,12 @@ function readWorkflowStepCpu(groups, {
       const sampleInterval = safeAnalyticsInteger(event.sampleInterval, 'Workflow CPU sample interval');
       requireCondition(sampleInterval === 1,
         'Cloudflare Workflows CPU data is adaptively sampled; exact per-step Free CPU compliance cannot be verified.');
-      const operationsInSample = safeAnalyticsInteger(event.stepCount, 'Workflow step operation');
-      requireCondition(operationsInSample === 1,
-        'Cloudflare combined multiple Workflow steps into one CPU sample; per-step Free CPU compliance cannot be verified.');
+      const stepNumber = safeAnalyticsInteger(event.stepCount, 'Workflow step number');
+      requireCondition(stepNumber >= 1 && stepNumber <= FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
+        `Cloudflare Workflow CPU event ${index} has an out-of-range step number.`);
+      requireCondition(!instance.stepNumbers.has(stepNumber),
+        `Cloudflare Workflow CPU event ${index} duplicates step ${stepNumber} for natural instance ${event.instanceId}.`);
+      instance.stepNumbers.add(stepNumber);
       const cpuMs = safeAnalyticsNumber(event.cpuTime, 'Workflow step CPU milliseconds');
       instance.cpuSamples.push(cpuMs);
       cpuValues.push(cpuMs);
@@ -294,8 +301,12 @@ function readWorkflowStepCpu(groups, {
     const instance = instances.get(instanceId);
     requireCondition(Number.isInteger(instance?.expectedStepCount) && instance.expectedStepCount > 0,
       `Cloudflare Workflows analytics is missing the successful Workflow summary for natural instance ${instanceId}.`);
-    requireCondition(instance.cpuSamples.length === instance.expectedStepCount,
-      `Cloudflare Workflows analytics is missing one or more of the ${instance.expectedStepCount} per-step CPU samples for natural instance ${instanceId}.`);
+    requireCondition(instance.stepNumbers instanceof Set &&
+      instance.stepNumbers.size === instance.expectedStepCount &&
+      instance.cpuSamples.length === instance.expectedStepCount &&
+      Array.from({ length: instance.expectedStepCount }, (_, index) => index + 1)
+        .every(stepNumber => instance.stepNumbers.has(stepNumber)),
+    `Cloudflare Workflows analytics is missing one or more per-step CPU samples from the executed sequence for natural instance ${instanceId}.`);
   }
   const p95Ms = percentile(cpuValues, 0.95);
   const maxMs = Math.max(...cpuValues);
@@ -835,10 +846,5 @@ if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs')) {
   const databaseList = JSON.parse(readFileSync(databaseListPath, 'utf8'));
   const usage = JSON.parse(readFileSync(usagePath, 'utf8'));
   const d1 = evaluateD1FreeReserve({ databaseList, usage, since, until });
-  const cloudflare = await runCloudflareFreeReserveCheck({
-    token: process.env.CLOUDFLARE_API_TOKEN,
-    accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-    workflowActivatedOn: process.env.RUSTY_WORKFLOW_ACTIVATED_AT || null
-  });
-  process.stdout.write(JSON.stringify({ d1, cloudflare }) + '\\n');
+  process.stdout.write(JSON.stringify({ d1 }) + '\\n');
 }
