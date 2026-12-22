@@ -1087,10 +1087,16 @@ export async function runNotificationReplyAcknowledgementStep({
           selected.replyJobId.length > 200 || /[\u0000-\u001f]/u.test(selected.replyJobId)) {
         throw new TypeError('notification reply acknowledgement selector returned invalid IDs');
       }
+      if (!selected.renderedReadbackEvidence ||
+          typeof selected.renderedReadbackEvidence !== 'object' ||
+          Array.isArray(selected.renderedReadbackEvidence)) {
+        throw new TypeError('notification reply acknowledgement selector omitted rendered verification evidence');
+      }
       result = await notifications.acknowledgeReplyWorkUnit({
         notificationId: selected.notificationId,
         replyJobId: selected.replyJobId,
-        acknowledgedAt: checkedAt
+        acknowledgedAt: checkedAt,
+        renderedReadbackEvidence: selected.renderedReadbackEvidence
       });
       if (!result || !['acknowledged', 'already-acknowledged', 'held', 'conflict',
         'terminal', 'not-found', 'not-supported', 'unavailable'].includes(result.status)) {
