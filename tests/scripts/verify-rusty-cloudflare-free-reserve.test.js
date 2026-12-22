@@ -899,8 +899,10 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(result.plannedStepsPerDay, 2_160);
 });
 
-test('reads current-day instances only for the expected active Rusty Workflow', async () => {
+test('reads current-day instances and exact per-instance step-attempt logs for the expected Rusty Workflow', async () => {
   const calls = [];
+  const instance = completeInstance(1);
+  const detail = workflowInstanceDetailsResponse([instance]).result[0];
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
     const body = url.endsWith('/graphql')
@@ -911,8 +913,10 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
       : url.endsWith('/settings')
         ? workerSettingsResponse()
         : url.includes('/instances?')
-          ? workflowInstancesResponse([completeInstance(1)])
-          : activeRustyWorkflow();
+          ? workflowInstancesResponse([instance])
+          : url.includes('/instances/') && url.endsWith('?simple=false')
+            ? { success: true, result: detail }
+            : activeRustyWorkflow();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -924,12 +928,17 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
     fetchImpl,
     now: new Date(until)
   });
-  assert.equal(calls.length, 4);
-  assert.match(calls[3].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
+  assert.equal(calls.length, 5);
+  assert.match(calls[3].url, /\\/workflows\\/rusty-research-workflow\\/instances\\?per_page=100/);
   assert.match(calls[3].url, /date_start=2026-12-22/);
   assert.match(calls[3].url, /date_end=2026-12-22/);
+  assert.match(calls[4].url, /\\/workflows\\/rusty-research-workflow\\/instances\\/rusty-online-/);
+  assert.match(calls[4].url, /simple=false/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 45);
+  assert.equal(result.workflowStepExecutionVerified, true);
+  assert.equal(result.workflowStepExecutionCount, 45);
+  assert.equal(result.workflowStepExecutionAttemptCount, 45);
 });
 
 test('does not make requests when required credentials are missing', async () => {
