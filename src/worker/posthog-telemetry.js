@@ -3,7 +3,7 @@ import { safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../
 const POSTHOG_CAPTURE_URL = 'https://eu.i.posthog.com/capture/';
 const EVENT_NAME = 'rusty_heartbeat_summary';
 const DISTINCT_ID = 'rusty-moltbook-agent';
-const PRIVATE_PROPERTY = /(content|body|prompt|text|message|url|actor|author|agent|profile|name|handle|username|display|identity|token|secret|password|email|user|description|reason|hint|detail|notificationId|postId|commentId|parentCommentId|eventId)/iu;
+const PRIVATE_PROPERTY = /(content|body|prompt|text|message|title|headline|summary|excerpt|preview|premise|angle|topic|vocabulary|tag|url|actor|author|agent|profile|name|handle|username|display|identity|publicActivity|publicFeed|recentPost|recentComment|token|secret|password|email|user|description|reason|hint|detail|notificationId|postId|commentId|parentCommentId|eventId)/iu;
 const SAFE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 const SAFE_CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/u;
 const REPORT_COUNT_KEYS = new Set([
@@ -61,11 +61,6 @@ function safePublicReadback(value) {
   return ['visible', 'visible-unverified', 'not-visible', 'unavailable'].includes(value) ? value : null;
 }
 
-function safeTimestamp(value) {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return null;
-  return new Date(Date.parse(value)).toISOString();
-}
-
 function getStepResult(step) {
   return step?.result && typeof step.result === 'object' ? step.result : step;
 }
@@ -102,7 +97,7 @@ function safeOperationalSnapshot(value, depth = 0) {
   if (typeof value !== 'object') return null;
   const entries = Object.entries(value)
     .filter(([key]) => SAFE_KEY.test(key) && !PRIVATE_PROPERTY.test(key) &&
-      !/(?:Id|Ids|_id|_ids)$/u.test(key))
+      !/(?:^id$|Id|Ids|_id|_ids)$/iu.test(key))
     .slice(0, 40)
     .map(([key, item]) => [key, safeOperationalSnapshot(item, depth + 1)])
     .filter(([, item]) => item !== null);
