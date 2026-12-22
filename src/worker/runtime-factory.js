@@ -1144,11 +1144,16 @@ function actionableWritingLessonReasons(reasons, contentType) {
       if (workUnit && (typeof budgetScopeId !== 'string' || !budgetScopeId.trim())) {
         throw new TypeError('resumable research work requires a stable heartbeat budget scope');
       }
+      const requestHeartbeatId = input.heartbeatId ?? budgetScopeId ?? null;
+      if (workUnit && requestHeartbeatId !== budgetScopeId) {
+        throw new TypeError('research source checkpoint heartbeat must match its request-budget scope');
+      }
       const result = await researchCycle({
       workProfile: requestedWorkProfile,
       now,
       publicActionState,
       workUnit,
+      heartbeatId: requestHeartbeatId,
       getSubrequestBudgetSnapshot,
       settings: researchSettings,
       sources: researchSources,
