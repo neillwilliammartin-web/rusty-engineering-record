@@ -30,6 +30,12 @@ test('Cloudflare Workflow adapter forwards the durable event, step and bound env
   assert.equal(calls[0].event, event);
   assert.equal(calls[0].step, step);
   assert.equal(calls[0].env, env);
+  assert.equal(stepCalls.length, 1);
+  assert.match(stepCalls[0].name, /posthog-summary/u);
+  assert.equal(stepCalls[0].options.retries.limit, 0);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].result.workflowResult, true);
+  assert.equal(reports[0].result.heartbeatId, 'workflow-test-1');
 });
 
 test('Workflow adapter rejects a missing platform base or runner', () => {
@@ -44,4 +50,18 @@ test('offline Workflow bundle config declares no remote resources or automatic t
   assert.doesNotMatch(config, /"(?:exports|workflows|triggers|d1_databases|kv_namespaces|ai|routes|services)"\s*:/u,
     'the offline bundle proof must not declare a Workflow resource or remote binding');
   assert.doesNotMatch(config, /MOLTBOOK_API_KEY|CLOUDFLARE_API_TOKEN|database_id|workers\.dev/u);
+});
+
+
+test('Workflow adapter reports one failure summary then preserves the original failure', async () => {
+  class WorkflowEntrypointStub { constructor(ctx, env) { this.env = env; } }
+  const error = Object.assign(new Error('private failure'), { code: 'RST-RUN-001' });
+  const reports = [];
+  const step = { async do(_name, _options, callback) { return callback(); } };
+  const WorkflowClass = createRustyResearchWorkflowClass(WorkflowEntrypointStub, async () => { throw error; }, async input => { reports.push(input); return false; });
+  const instance = new WorkflowClass({}, { POSTHOG_PROJECT_API_KEY: 'test' });
+  await assert.rejects(instance.run({ payload: { heartbeatId: 'rusty-online-failure', scheduledAt: '2026-12-22T12:15:00.000Z' } }, step), /private failure/u);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].error, error);
+  assert.equal(reports[0].result, null);
 });
