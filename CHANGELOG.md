@@ -1,3 +1,14 @@
+## RUSTY-20261222-040 — exact candidate validation and joined-conversation follow-up cap
+
+- **Recorded:** 2026-12-22T19:20:34.898Z. Candidate PR #971 exact code/test SHA `e7dfc6c94ad610842606f1c1df80dee35747a181`.
+- All five required exact-SHA workflows passed: Source CI 51146782182 (**2,170/2,170**), Fast feedback 51146782194, Offline verification 51146782207, First-pass writing 51146782198 (**104/104**), Offline CPU profile 51146782224 (**38 profiles**).
+- Source artifact 17583119461; ZIP SHA-256 `4dede892028a6e87ee0c745873f3ee10a9dd97fd4558528c648da25624bd86fc`; candidate bundle TAR SHA-256 `6c27734dac8d8a50a1d365baaa3d930e7c69ac731d9ca033438a553ea354a523`.
+- D1 conversation selection now returns a conversation at its configured three-follow-up cap even when its next check is in the future. The Workflow closes it without fetching the thread; new D1, selector and research-cycle regression tests cover this. A stale test mock's bound-parameter lookup was corrected; no production runtime limit was weakened.
+- Offline writing scorer improved 67.6%; modern London-time conversion improved 60.0% with exact output equality. Offline Node/V8 only, not Cloudflare CPU proof.
+- Fresh read-only Cloudflare snapshot: Worker v331 remains 100%; Cron unchanged; no active Rusty Workflow or binding; account Free/D1 usage remains within protected working limits. No production mutation, migration, secret change, public action, Firecrawl use or paid resource.
+
+---
+
 ## RUSTY-20261222-034 — delayed Workflow schedule and queued-intent crash fix
 
 - Validated candidate SHA `810fbab564f38cb1396f28ab314eb69332616f11`; executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`; all five workflows passed, Source CI **2,091/2,091**. Source artifact `17510493658`, ZIP SHA-256 `03a048ad700904f857d688f62ca4d067e0366633d11bf97e9b5e0aa742385917`, bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`.
