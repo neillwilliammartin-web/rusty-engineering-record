@@ -56,7 +56,17 @@ function ownsActiveHeartbeatLease(state, heartbeatId, now) {
 }
 
 function recoveredHeartbeatCompletion(current, now, resolution, existing = null) {
-  if (existing && typeof existing === 'object') return existing;
+  if (existing && typeof existing === 'object') {
+    if (!existing.deadlineReached && existing.finalStatus === 'deferred' &&
+        resolution?.state === 'visible') {
+      return Object.freeze({
+        ...existing,
+        finalStatus: 'processed',
+        completionReason: resolution.reason ?? 'public-readback-confirmed'
+      });
+    }
+    return existing;
+  }
   const deadlineAt = Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS;
   const deadlineReached = Date.parse(now) >= deadlineAt;
   return Object.freeze({
