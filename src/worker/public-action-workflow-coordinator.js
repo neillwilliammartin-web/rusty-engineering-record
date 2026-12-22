@@ -215,6 +215,24 @@ export async function runPublicActionPreparationStep({
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         };
       }
+      if (marker.state === 'prepared' && !pending?.outcome && current.workProfile !== 'a') {
+        // A prepared marker has not started its POST. Profile B must leave it
+        // untouched for the next Profile A heartbeat, without acquiring a
+        // lease or converting it into a readback-recovery outcome.
+        return {
+          status: current.workProfile === 'b'
+            ? 'profile-b-prepared-marker-deferred' : 'non-profile-a-prepared-marker-deferred',
+          job: pendingJob,
+          actionId: marker.actionId,
+          receipt: null,
+          publicWrites: 0,
+          readbackOnlyRecovery: false,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
       let lease = heartbeatState.activeRun;
       if (!lease) {
         if (typeof runtime.ports.storage?.acquireHeartbeatLease !== 'function') {
