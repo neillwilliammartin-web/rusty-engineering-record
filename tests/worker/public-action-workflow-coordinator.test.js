@@ -300,6 +300,101 @@ test('public-submit step treats an existing started marker as GET-only recovery'
 });
 
 
+test('accepted POST before receipt checkpoint replays through the started marker without a second POST', async () => {
+  const saved = new Map();
+  let crashAfterFirstCallback = true;
+  const step = {
+    calls: [],
+    async do(name, options, callback) {
+      this.calls.push({ name, options });
+      if (saved.has(name)) return saved.get(name);
+      const value = await callback();
+      if (crashAfterFirstCallback) {
+        crashAfterFirstCallback = false;
+        throw new Error('simulated Workflow checkpoint loss after accepted POST');
+      }
+      saved.set(name, value);
+      return value;
+    }
+  };
+  let markerAfter = null;
+  let begins = 0;
+  let posts = 0;
+  let receiptAttempts = 0;
+  let runtimeCalls = 0;
+  const runtimeFactory = () => {
+    const call = runtimeCalls++;
+    const state = heartbeatState();
+    return {
+      repository: {
+        async getHeartbeatState() { return state; },
+        async getJob(id) { assert.equal(id, actionId); return job; },
+        async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+        async getPublicActionSubmission(id) { assert.equal(id, actionId); return markerAfter; }
+      },
+      ports: {
+        clock: { now: () => now },
+        storage: {
+          async beginPublicActionSubmission(id, startedAt, reservationId) {
+            begins += 1;
+            if (markerAfter) {
+              return { status: 'already-started', submission: markerAfter };
+            }
+            markerAfter = {
+              ...marker,
+              state: 'started',
+              startedAt,
+              usageReservationId: reservationId,
+              receipt: null
+            };
+            return { status: 'started', submission: markerAfter };
+          },
+          async savePublicActionSubmissionReceipt() {
+            receiptAttempts += 1;
+            throw new Error('simulated receipt-store outage after Moltbook accepted the POST');
+          }
+        },
+        platform: {
+          async submit() {
+            posts += 1;
+            return { accepted: true, status: 201, remoteId: 'accepted-before-receipt' };
+          }
+        }
+      },
+      getSubrequestBudgetSnapshot: () => call === 1
+        ? snapshot({ used: { 'public-actions': 1 } })
+        : snapshot()
+    };
+  };
+  const args = {
+    step,
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: 'usage-reservation:one' },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory
+  };
+
+  await assert.rejects(
+    runPublicActionSubmissionStep(args),
+    /simulated Workflow checkpoint loss after accepted POST/
+  );
+  const replay = await runPublicActionSubmissionStep(args);
+
+  assert.equal(posts, 1, 'an accepted but uncheckpointed POST must never be sent twice');
+  assert.equal(begins, 2, 'the durable marker is checked again on replay');
+  assert.equal(receiptAttempts, 1, 'replay must not overwrite the first writer receipt');
+  assert.equal(replay.status, 'readback-recovery-pending');
+  assert.equal(replay.envelope.phase, 'public-readback');
+  assert.equal(replay.envelope.publicWrites, 1);
+  assert.equal(replay.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 1,
+    'the uncertain original request is conservatively charged after Workflow replay');
+  assert.equal(JSON.stringify(replay.envelope).includes('A public reply.'), false);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
+
 test('public-submit deadline persists a no-send outcome, releases usage and defers without POST', async () => {
   const state = heartbeatState();
   state.activeRun.leaseExpiresAt = '2026-12-22T04:00:00.000Z';
