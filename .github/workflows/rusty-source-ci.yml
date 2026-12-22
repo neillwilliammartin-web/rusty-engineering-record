@@ -1,5 +1,7 @@
 name: Rusty source CI
 
+# Keep this release-step validator byte-for-byte aligned with the staged live-release workflow.
+
 # Re-run the exact release candidate after the D1 migration gate and default release workflow were synchronised.
 
 # Release validation can be re-triggered after database gates change without modifying application code.
