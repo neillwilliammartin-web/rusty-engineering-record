@@ -465,7 +465,14 @@ test('post readback only confirms exact content, Rusty author and matching time'
   assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
-    renderedVerificationStatus: 'verified', profileListed: true, renderedListed: true,
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: {
+      source: 'public-profile-posts-tab-html',
+      found: true,
+      verified: true,
+      evidence: 'exact-rendered-profile-post-card-green-badge-confirmed'
+    },
+    profileListed: true, renderedListed: true,
     profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
     readbackSource: 'anonymous-public-individual-post-api',
     evidence: 'individual-post-public-profile-list-and-rendered-card-confirmed'
