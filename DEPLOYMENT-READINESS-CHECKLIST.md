@@ -64,20 +64,20 @@ All five required workflows passed on `afdb30088d7a54e51932877c6f3b49c2238aebdb`
 ## 2. Complete public readback and rendered verification
 
 - [x] Connect submission, API readback, rendered evidence and notification acknowledgement as separate durable phases.
-- [ ] Integrate an authorised Firecrawl capture source with pre-capture reservation, duplicate/uncertain-capture protection and monthly accounting.
-- [ ] Stay within Firecrawl's 1,000 free credits/month; no new secret, observer job or paid service without separate explicit approval.
+- [ ] Integrate per-action rendered capture/credit reservation into the public-action Workflow. Existing owner-merged PR #927 observer is approved and captures both tabs hourly in one request, but its profile-level artifact lacks exact per-action ID/green-badge attribution.
+- [ ] Reconcile Firecrawl accounting before any additional capture. Existing observer is owner-approved; current balance 707/1,000, historical daily bins 889 and by-key view differs; the artifact does not report per-run credits. No additional/manual capture or second observer; no new secret without explicit approval.
 - [x] Require exact post/parent/reply correlation and green rendered `Verified` badge before acknowledging a reply as verified.
 - [x] Distinguish visible-but-unverified from verified; never resend a visible or uncertain public action.
 
 ## 3. Complete real Workflow slicing and CPU evidence
 
-- [ ] Decompose remaining monolithic heartbeat/research/public-action work into bounded, deterministic, resumable Workflow steps.
+- [x] Decompose heartbeat/research/public-action work into bounded, deterministic, resumable candidate Workflow steps; native schedule-event validation is complete. Production Workflow resource/binding and schedule activation remain separate approval/release gates.
 - [x] Preserve active lease, request-budget snapshots, daily counters, deadlines, cursor semantics and all existing public-action safeguards.
-- [ ] Profile representative worst-case work per step. Engineering target: p95 below 5 ms and no step at/above the 10 ms Cloudflare Cron CPU reference.
+- [x] Complete offline Node/V8 per-unit profiles and reference-equivalence regressions. Worst sampled units: discovery aggregation 7.4 ms, runtime post 6.4 ms, public-action readback 2.2 ms. [ ] Obtain live Cloudflare per-step proof after authorised activation; target p95 below 5 ms and max below 10 ms.
 - [x] Add fail-closed budget enforcement and tests for 45 steps/heartbeat, 50 subrequests/instance and 2,160/3,000 planned Workflow steps/day (840 planned headroom); production Workflow activation/runtime proof remains separate.
 - [ ] Investigate logical `RST-RUN-001`; do not conflate it with CPU overruns or claim an unproven root cause.
 - [x] Integrate the account-wide Free reserve verifier into the controlled release workflow (AI, Worker requests, D1, Workflow inventory/steps and 48-hour Cron CPU). The owner-confirmed `standard=Free` label is accepted.
-- [ ] Pass the live CPU gate: latest 48-hour p95 is 1,194.984 ms and max 2,041.38 ms; required p95 is below 5 ms and max below 10 ms. No paid upgrade, overage or quota bypass.
+- [ ] Pass the live legacy-Cron CPU gate: 48-hour query at 2026-12-22T04:14:06.594Z returned 96 unique natural invocations; p95 1,194.984 ms, max 2,041.38 ms (min 217.171 ms, average 694.948 ms). Required p95 below 5 ms and max below 10 ms. Candidate Workflow per-step CPU remains offline-only. No paid upgrade, overage or quota bypass.
 
 ## 4. Preserve mandatory operating safeguards
 
@@ -96,9 +96,9 @@ All five required workflows passed on `afdb30088d7a54e51932877c6f3b49c2238aebdb`
 
 - [x] Five candidate workflows passed on exact code-bearing SHA `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde` (Source CI `50962013134`; first-pass `50962013109`; offline verification `50962013098`; fast feedback `50962013100`; CPU profile `50962013085`).
 - [ ] Finish engineering and inspect the complete final diff.
-- [x] Run all five required gates again on exact code-bearing candidate SHA `afdb30088d7a54e51932877c6f3b49c2238aebdb`; no stale-SHA evidence.
-- [x] Confirm full offline suite (2,083/2,083), exact-SHA acceptance proof, reproducible production build, immutable artifact `17508407625` / ZIP SHA-256 `ee6ec62e267a7ef3585d520bcd7ea9667f6369a527f2f9d819e2795ebb784cd9`, bundle TAR SHA-256 `4be35e671911d2069ee59b3a5402782b546edd810fc7f72a3198838c9ef48fe0`, and writing/verification/CPU regressions. The separate local two-process Wrangler restart proof remains recorded against its earlier tested checkpoint, not newly claimed for this SHA.
-- [x] Confirm the controlled release workflow's account-wide Free reserve verifier and exact-source dry-run build path; the isolated-runtime workflow remains disabled and is not represented as passed. Firecrawl capture and production Workflow activation remain separate blockers.
+- [x] Run all five required gates on exact validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6` (latest executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`; later PR commits are documentation-only). Source CI `50969544119`, first-pass writing `50969543779`, offline verification `50969543953`, fast PR feedback `50969543731`, offline CPU profile `50969543682`.
+- [x] Confirm full offline suite (**2,088/2,088**), exact-SHA acceptance proof and reproducible dry-run build: artifact `17509808670`, ZIP SHA-256 `ee4b22561093e7604561ccf8d3a76c833f3d4fdffe7c0c2a4ee5a9637cadec93`, bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`, `index.js` SHA-256 `d9051447fea421a51cc755b5ed82fb6b5f9e6a6af18233022b34e887e2b9ea3e`; CPU profile artifact `17509879173` / ZIP SHA-256 `1f42e5efd28c558bfdf66d987c63cce10e3bf7ec8640b0b72d9753548a82dd8a`. Offline verification median 26.4% lower and normalizer self time 70.9% lower; not live Cloudflare CPU proof. The separate local two-process Wrangler restart proof remains recorded against its earlier tested checkpoint, not newly claimed for this SHA.
+- [x] Confirm the controlled release workflow's account-wide Free reserve verifier and exact-source dry-run build path; the isolated-runtime workflow remains disabled and is not represented as passed. Per-action Firecrawl integration and production Workflow activation remain separate blockers.
 - [x] Refresh the deployment checklist, handover, completion register, current status, branch status and changelog with exact evidence/timestamps; repeat reconciliation after any further code change.
 - [ ] Mark PR #963 ready only when the candidate is complete and reviewable.
 
