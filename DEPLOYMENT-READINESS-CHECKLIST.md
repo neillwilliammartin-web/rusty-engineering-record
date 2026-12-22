@@ -1,3 +1,24 @@
+## 2026-12-22T19:20:34.898Z — refreshed release gate status
+
+<badge>NOT READY TO MERGE</badge>
+
+- [x] Exact source/test SHA `e7dfc6c94ad610842606f1c1df80dee35747a181` passed all five required workflows: Source CI 51146782182 (2,170/2,170); Fast PR feedback 51146782194; Offline verification 51146782207; First-pass writing 51146782198 (104/104); Offline CPU profile 51146782224 (38 profiles).
+- [x] Candidate artifact 17583119461 (ZIP SHA-256 `4dede892028a6e87ee0c745873f3ee10a9dd97fd4558528c648da25624bd86fc`); bundle TAR SHA-256 `6c27734dac8d8a50a1d365baaa3d930e7c69ac731d9ca033438a553ea354a523`.
+- [x] Natural Cron-to-profile routing verified in source: `:15` Profile A, `:45` Profile B; deterministic Workflow ID and duplicate-instance reconciliation.
+- [x] Follow-up cap fix reviewed: D1 selects a conversation at the configured cap regardless of a future next-check time; the work unit closes it without a thread fetch. Exact-SHA tests cover the behaviour.
+- [x] Fresh read-only Cloudflare/Free reserve snapshot 2026-12-22T19:20:34.898Z: AI 2,133.7009/6,821; Worker requests 87/75,000; D1 reads 1,688,394/3,750,000; D1 writes 18,969/75,000; 10/10 D1 databases; storage 113,967,104 bytes; largest DB 100,327,424 bytes. Worker v331 remains 100%; Cron unchanged; no active Rusty Workflow or binding.
+- [ ] Complete manual review of the 93-file / 240-commit PR diff. Do not merge on CI success alone.
+- [ ] Refresh account-wide Free/D1 reserves immediately before deployment; the current snapshot is a checkpoint, not the final preflight.
+- [ ] Complete exact staged-registration and rollback review. Deployment must preserve the prior Worker version, unchanged Cron and any pre-existing Workflow resource; cleanup is allowed only for a resource created by this attempt after rollback and zero-instance checks.
+- [ ] Controlled post-activation acceptance: only natural scheduled Workflow instances; require complete, unsampled per-step CPU records, per-step p95 <5 ms / max <10 ms and Cron launcher p95 <5 ms / max <10 ms. Missing telemetry, incomplete samples, failed instances or over-limit CPU must trigger rollback. No synthetic heartbeat or manual Cron trigger.
+- [ ] Keep rendered public verification strict: an API-visible item without the exact green Verified badge is not a verified success. Existing observer acknowledgement bridge is separate; no extra Firecrawl capture, credit spend or secret/D1-write approval is implied.
+- [ ] Historical `RST-RUN-001` root cause remains unreconstructed; do not claim it is fixed. Record it as a known risk and use the candidate's bounded failure-stage/source-frame diagnostics for future natural incidents.
+- [ ] PR #971 remains draft/open/unmerged until the manual review and all pre-release gates are complete.
+
+Offline CPU evidence only: writing scorer 0.1026→0.0332 ms/call (67.6% lower); London-time conversion 23.682→9.469 ms per 1,825 conversions (60.0% lower), exact output equality. Legacy Cron baseline is 96 natural samples, p95 1,362.125 ms and max 2,041.380 ms; it is not post-activation Workflow evidence.
+
+---
+
 ## 2026-12-22T06:10:46Z — continuation checkpoint: live heartbeat, rendered readback and exact-SHA gates
 
 - **Candidate:** PR #963 remains open, draft and unmerged. Current code-bearing SHA `c77c006249440ae88efc02ef1ebd578bf23dc1a7`. All five exact-SHA workflows passed: Source CI `50986698858`, first-pass writing `50986698901`, offline verification `50986698873`, fast PR feedback `50986698974`, and offline CPU profile `50986698896`. Source candidate artifact `17517315829` (ZIP SHA-256 `beebd0f82fc9911107015ed3c8a5fcf4036a34fe909149d707fab093090b550b`; deployable TAR SHA-256 `1ce24439f6a194488c510eea06a8529d9995f0a16d78ab7e526a36923ff253b`). CPU-profile artifact `17515759655` (ZIP SHA-256 `006ab9b8bfbcd1deb9345ab8695a40fea788cbb01506d5b53f5282f62ba46c61`). Matched offline benchmarks: writing scorer 0.0567 → 0.0196 ms/call (65.4% lower); London-time conversions 15.881 → 5.763 ms per 1,825 conversions (63.7% lower). These are Node/V8 results, not Cloudflare CPU proof.
