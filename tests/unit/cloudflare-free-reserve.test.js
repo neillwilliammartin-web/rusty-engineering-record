@@ -195,7 +195,7 @@ function evaluate(options = {}) {
   });
 }
 
-test('account-wide Free reserve accepts the owner-confirmed Standard-as-Free label and reports protected headroom', () => {
+test('account-wide Free reserve reports 49 work requests plus one telemetry request and zero spare headroom', () => {
   const result = evaluate();
   assert.equal(result.workerUsageModel, 'standard');
   assert.equal(result.freeWorkerCpuLimitMs, 10);
@@ -203,6 +203,9 @@ test('account-wide Free reserve accepts the owner-confirmed Standard-as-Free lab
   assert.equal(result.accountWideWorkersRequests, 0);
   assert.equal(result.plannedStepsPerDay, 2_208);
   assert.equal(result.plannedSubrequestsPerInstance, 49);
+  assert.equal(result.plannedTelemetrySubrequestsPerInstance, 1);
+  assert.equal(result.totalPlannedSubrequestsPerInstance, 50);
+  assert.equal(result.subrequestHeadroomPerInstance, 0);
   assert.equal(result.scheduledCpuBaselineOnly, true);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
 });
