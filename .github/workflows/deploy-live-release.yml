@@ -897,7 +897,7 @@ jobs:
             "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
             "$since" "$until"
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Post-activation account-wide Free reserve passed on genuine natural Workflow instances; Cron launcher and all 45 direct Workflow-step CPU samples per heartbeat meet the 5 ms p95 / 10 ms maximum targets."
+          echo "Post-activation account-wide Free reserve passed on genuine natural Workflow instances; Cron launcher and every completed direct Workflow-step CPU sample are checked against the 5 ms p95 / 10 ms maximum targets."
 
       - name: Restore the previous Worker version if any post-upload stage left the candidate active
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
