@@ -654,10 +654,13 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
   const outsideWindow = maximumDistance + 1;
   // All current call sites use a small edit bound. Keep a safe array fallback
   // for unusually large bounds so the typed rows cannot overflow.
-  const Row = maximumDistance < 65_534 ? Uint16Array : Array;
+  // Most OCR comparisons use edit bounds below 255. Uint8 rows halve
+  // the working-set size; widen only when the caller's bound requires it.
+  const Row = maximumDistance < 255 ? Uint8Array
+    : maximumDistance < 65_534 ? Uint16Array : Array;
   let previous = new Row(bLength + 1);
   let current = new Row(bLength + 1);
-  if (Row === Uint16Array) {
+  if (Row !== Array) {
     previous.fill(outsideWindow);
     current.fill(outsideWindow);
   } else {
@@ -672,11 +675,12 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
     const start = Math.max(1, i - maximumDistance);
     const end = Math.min(bLength, i + maximumDistance);
     let rowMinimum = current[0];
+    const aCode = a.charCodeAt(sharedPrefix + i - 1);
     for (let j = start; j <= end; j += 1) {
       const distance = Math.min(
         previous[j] + 1,
         current[j - 1] + 1,
-        previous[j - 1] + (a.charCodeAt(sharedPrefix + i - 1) === b.charCodeAt(sharedPrefix + j - 1) ? 0 : 1)
+        previous[j - 1] + (aCode === b.charCodeAt(sharedPrefix + j - 1) ? 0 : 1)
       );
       current[j] = distance;
       if (distance < rowMinimum) rowMinimum = distance;
