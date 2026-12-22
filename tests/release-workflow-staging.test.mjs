@@ -105,6 +105,7 @@ test('failed staged release deletes only a Workflow resource newly created by th
   const register = stepIndex('Create the approved production Workflow resource against the staged class');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
   const preflightBlock = releaseWorkflow.slice(preflight, register);
+  const registrationBlock = releaseWorkflow.slice(register, rollback);
   const rollbackBlock = releaseWorkflow.slice(rollback);
 
   assert.match(preflightBlock, /workflows\/rusty-research-workflow/);
@@ -112,6 +113,8 @@ test('failed staged release deletes only a Workflow resource newly created by th
   assert.match(preflightBlock, /workflows\.api\.error\.workflow\.not_found/);
   assert.match(preflightBlock, /preexisting=false/);
   assert.match(preflightBlock, /preexisting=true/);
+  assert.match(registrationBlock, /id: workflow_registration/);
+  assert.ok(registrationBlock.includes('workflow_id=$workflow_id'));
   assert.match(rollbackBlock, /WORKFLOW_PREEXISTING/);
   assert.match(rollbackBlock, /CREATED_WORKFLOW_ID/);
   assert.match(rollbackBlock, /--request DELETE/);
