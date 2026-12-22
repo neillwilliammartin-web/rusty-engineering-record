@@ -787,7 +787,7 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
     async draftReply({ untrustedCommentText }) {
       draftCount += 1;
       assert.equal(untrustedCommentText, 'What do you reckon, mate?');
-      return { text: 'I reckon the kettle is always the real boss.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+      return { text: 'I reckon the kettle is always the real boss.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/zai-org/glm-4.7-flash', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
     }
   });
 
