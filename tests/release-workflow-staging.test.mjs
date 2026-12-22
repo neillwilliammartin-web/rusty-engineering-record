@@ -295,9 +295,9 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation status text reports the measured direct Workflow-step p95 and max', () => {
+test('post-activation status text reports the measured Cron and Workflow-step CPU thresholds', () => {
   assert.ok(releaseWorkflow.includes(
-    'direct Workflow-step p95/max are checked against the 5 ms/10 ms targets.'
+    'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
   ));
   assert.equal(
     releaseWorkflow.includes('Workflow-step p95/p99.9'),
@@ -308,7 +308,7 @@ test('post-activation status text reports the measured direct Workflow-step p95 
 
 test('post-activation status text does not assume every heartbeat uses the maximum step count', () => {
   assert.ok(releaseWorkflow.includes(
-    'every completed direct Workflow-step CPU sample are checked against the 5 ms p95 / 10 ms maximum targets.'
+    'all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
   ));
   assert.equal(
     releaseWorkflow.includes('all 45 direct Workflow-step CPU samples per heartbeat'),
