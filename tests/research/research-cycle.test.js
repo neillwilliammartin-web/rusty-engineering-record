@@ -3128,6 +3128,72 @@ test('a reserved source read is not repeated if durable result persistence fails
   assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
 });
 
+test('a reserved search read recovery does not consume the optional RSS lane', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const checkpointId = 'discussion-source:' + heartbeatId + ':search:broad';
+  const records = new Map();
+  let reads = 0;
+  const repository = {
+    async getResearchRecord(id) { return records.get(id) ?? null; },
+    async listResearchRecords() { return [...records.values()]; },
+    async getSchedule() { return null; },
+    async setSchedule() {},
+    async saveResearchRecord(record) {
+      if (record.id === checkpointId && record.status === 'available') {
+        throw new Error('simulated durable search-result write failure');
+      }
+      const saved = { ...record, updatedAt: '2026-12-21T20:45:00.000Z' };
+      records.set(record.id, saved);
+      return saved;
+    }
+  };
+  const budgetSnapshot = {
+    version: 1,
+    scopeId: heartbeatId,
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 3, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  const input = {
+    now: '2026-12-21T20:45:00.000Z',
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 3, remaining: 4
+      }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 3, remaining: 4
+      }),
+      async readDiscussionDiscoverySourceWorkUnit({ source, allowSearches }) {
+        reads += 1;
+        assert.equal(source.sourceId, 'search:broad');
+        assert.equal(source.type, 'search');
+        assert.equal(allowSearches, true);
+        return {
+          sourceId: source.sourceId,
+          status: 'available',
+          broadDiscovery: true,
+          posts: [],
+          diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':search:broad' },
+    getSubrequestBudgetSnapshot: () => budgetSnapshot
+  };
+
+  await assert.rejects(runAutonomousResearchCycle(input), /simulated durable search-result write failure/u);
+  const resumed = await runAutonomousResearchCycle(input);
+  assert.equal(reads, 1, 'a reserved search must not be sent twice');
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 4);
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-optional'].used, 0);
+  assert.equal(resumed.discussionSourceDiagnostics[0].errorCode, 'source-read-outcome-uncertain');
+});
+
 test('completed discovery finalization marker makes Workflow replay idempotent and retries checkpoint cleanup', async () => {
   const heartbeatId = 'rusty-online-20261221214500000';
   const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
