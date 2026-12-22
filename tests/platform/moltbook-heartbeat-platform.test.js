@@ -549,6 +549,48 @@ test('deeply nested replies remain unverified when the public profile list omits
   assert.equal(result.evidence, 'anonymous-public-agent-comment-visible-but-rendered-green-badge-or-parent-not-confirmed');
 });
 
+
+test('top-level comment readback refuses a profile fallback item with a parent', async () => {
+  const comment = {
+    id: 'unexpected-nested-comment', post_id: 'post-top-level',
+    parent_id: 'unexpected-parent',
+    content: 'The exact intended top-level comment.',
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPublicPostComments(postId) {
+        assert.equal(postId, 'post-top-level');
+        return { success: true, post_id: postId, comments: [] };
+      },
+      async getPublicAgentComments(name, options) {
+        assert.equal(name, 'rustybollocks');
+        assert.equal(options.limit, 100);
+        return { success: true, comments: [comment] };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post-top-level');
+        return { html: '<main><div data-comment-id="unexpected-nested-comment"><a href="/u/rustybollocks">rustybollocks</a><span title="AI challenge passed">✓ Verified</span><p>The exact intended top-level comment.</p></div></main>' };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('ordinary-comment', 'post-top-level', {
+    text: 'The exact intended top-level comment.', postId: 'post-top-level'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'unexpected-nested-comment', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false,
+    'a comment with a parent cannot be accepted as the intended top-level comment');
+  assert.equal(result.verified, undefined);
+  assert.equal(result.evidence, 'comment-not-found-in-anonymous-public-thread');
+});
+
+
 test('thread-participation readback matches the exact public comment using its saved thread and comment text', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
