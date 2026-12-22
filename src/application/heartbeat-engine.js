@@ -1027,7 +1027,11 @@ export async function completeHeartbeatAfterResearch(input, ports, heartbeatResu
     completionReason: pending.completionReason,
     deadlineReached: pending.deadlineReached
   });
-  if (input.researchPhaseInvokedThisStep !== true) {
+  const researchCheckpointed = input.researchPhaseInvokedThisStep === true;
+  const safeHoldCheckpointed = input.researchPhaseSkippedThisStep === true &&
+    pending.finalStatus === 'partial' &&
+    typeof input.researchPhaseSkipReason === 'string' && input.researchPhaseSkipReason.trim().length > 0;
+  if (!researchCheckpointed && !safeHoldCheckpointed) {
     throw new Error('heartbeat-research-phase-has-not-been-checkpointed');
   }
   const activeRun = input.heartbeatState?.activeRun;
