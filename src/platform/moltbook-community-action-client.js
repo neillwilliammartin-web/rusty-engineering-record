@@ -761,7 +761,7 @@ export function createMoltbookCommunityActionClient({
           }
         }
         const renderedBadgeConfirmed = renderedPageMatch?.verified === true;
-        const apiVerificationConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified']
+        const apiVerificationConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified']
           .includes(apiVerificationStatus);
         // API visibility or challenge status alone is never a verified public
         // success. The exact rendered comment must carry Moltbook's green badge.
