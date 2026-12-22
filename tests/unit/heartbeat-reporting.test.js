@@ -1615,7 +1615,7 @@ test('only known follow actions are exempt from the public challenge badge requi
   });
   assert.equal(report.counts.publicActionsVisible, 2);
   assert.equal(report.counts.publicActionsConfirmed, 1);
-  assert.equal(report.counts.publicActionsUnconfirmed, 1);
+  assert.equal(report.outcome, 'FAIL', 'unknown action kinds must not be silently counted as confirmed');
   assert.equal(report.counts.commentActionsNotVerified, 0);
 });
 
