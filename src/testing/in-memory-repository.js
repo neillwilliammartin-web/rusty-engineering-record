@@ -11,6 +11,7 @@ import {
   validateCommunityActionSettlement
 } from '../domain/community-action-budget.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
+import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import {
   createResourceLedger,
   getBudgetDecision,
@@ -71,6 +72,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
   const intents = new Map();
   const intentIdsByKey = new Map();
   const outcomes = new Map();
+  const publicSubmissions = new Map();
   const outcomeHistory = new Map();
   const postSlots = new Map();
   const notifications = new Map();
@@ -170,6 +172,119 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     intents.set(id, record);
     intentIdsByKey.set(key, id);
     return clone(record);
+  }
+
+  async function beginPublicActionSubmission(actionId, startedAt) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(startedAt, 'startedAt');
+    const intentRecord = intents.get(id);
+    if (!intentRecord?.intent || intentRecord.intent.id !== id) {
+      return { status: 'not-found', submission: null };
+    }
+    const job = jobs.get(intentRecord.jobId);
+    if (!job) return { status: 'not-found', submission: null };
+    const existing = publicSubmissions.get(id);
+    if (existing) {
+      if (existing.jobId !== intentRecord.jobId ||
+          existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+          existing.actionId !== id) {
+        return { status: 'conflict', submission: null };
+      }
+      return {
+        status: existing.state === 'receipt-saved' ? 'receipt-saved' :
+          existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+        submission: clone(existing)
+      };
+    }
+    const previousOutcome = outcomes.get(id);
+    if (previousOutcome && previousOutcome.resolution?.state !== 'uncertain') {
+      return { status: 'outcome-exists', submission: null };
+    }
+    const state = previousOutcome ? 'receipt-saved' : 'started';
+    if (!previousOutcome && job.state !== 'running') {
+      return { status: 'job-not-running', submission: null };
+    }
+    const receipt = previousOutcome
+      ? createPublicActionSubmissionReceipt({
+          transportOutcome: previousOutcome.transportOutcome,
+          submissionResult: previousOutcome.submissionEvidence
+        })
+      : null;
+    const record = {
+      actionId: id,
+      jobId: intentRecord.jobId,
+      idempotencyKey: intentRecord.intent.idempotencyKey,
+      state,
+      startedAt: previousOutcome?.submissionEvidence?.submittedAt ?? at,
+      receipt,
+      receiptSavedAt: previousOutcome?.recordedAt ?? null,
+      resolutionState: null,
+      completedAt: null
+    };
+    publicSubmissions.set(id, record);
+    return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
+  }
+
+  async function savePublicActionSubmissionReceipt(actionId, receiptInput, receivedAt) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(receivedAt, 'receivedAt');
+    const receipt = createPublicActionSubmissionReceipt(receiptInput);
+    const current = publicSubmissions.get(id);
+    if (!current) return false;
+    if (current.state === 'receipt-saved' || current.state === 'readback-saved') {
+      return isDeepStrictEqual(current.receipt, receipt);
+    }
+    if (current.state !== 'started') return false;
+    publicSubmissions.set(id, { ...current, state: 'receipt-saved', receipt, receiptSavedAt: at });
+    return true;
+  }
+
+  async function completePublicActionSubmissionReadback(actionId, resolution, completedAt) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(completedAt, 'completedAt');
+    if (!resolution || typeof resolution !== 'object' ||
+        !['visible', 'not-visible', 'uncertain'].includes(resolution.state)) {
+      throw new TypeError('public action readback completion requires a valid resolution');
+    }
+    const current = publicSubmissions.get(id);
+    if (!current) return { status: 'not-found' };
+    if (resolution.state === 'uncertain') return { status: 'pending', submission: clone(current) };
+    if (current.state === 'readback-saved') {
+      return current.resolutionState === resolution.state
+        ? { status: 'already-completed', submission: clone(current) }
+        : { status: 'conflict', submission: clone(current) };
+    }
+    if (!['started', 'receipt-saved'].includes(current.state)) {
+      return { status: 'conflict', submission: clone(current) };
+    }
+    const outcome = outcomes.get(id);
+    if (!outcome || outcome.resolution?.state !== resolution.state) {
+      return { status: 'outcome-not-confirmed', submission: clone(current) };
+    }
+    const next = {
+      ...current,
+      state: 'readback-saved',
+      resolutionState: resolution.state,
+      completedAt: at
+    };
+    publicSubmissions.set(id, next);
+    return { status: 'completed', submission: clone(next) };
+  }
+
+  async function listPendingPublicActionSubmissions(limit = 9) {
+    const bounded = positiveInteger(limit, 'limit', 50);
+    return [...publicSubmissions.values()]
+      .filter(submission => ['started', 'receipt-saved'].includes(submission.state))
+      .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt) ||
+        a.actionId.localeCompare(b.actionId))
+      .slice(0, bounded)
+      .map(submission => ({
+        submission: clone(submission),
+        intent: clone(intents.get(submission.actionId)?.intent ?? null),
+        job: clone(jobs.get(submission.jobId) ?? null),
+        outcome: clone(outcomes.get(submission.actionId) ?? null)
+      }))
+      .filter(item => item.intent && item.job);
   }
 
   async function recordPublicOutcome(actionId, outcome) {
@@ -432,6 +547,13 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     getPublicOutcomeHistory(actionId) {
       return clone(outcomeHistory.get(actionId) ?? []);
     },
+    beginPublicActionSubmission,
+    savePublicActionSubmissionReceipt,
+    completePublicActionSubmissionReadback,
+    getPublicActionSubmission(actionId) {
+      return clone(publicSubmissions.get(actionId) ?? null);
+    },
+    listPendingPublicActionSubmissions,
     async acquireHeartbeatLease(runId, now, leaseMs) {
       return clone(acquireHeartbeatLease(heartbeatState, runId, now, leaseMs));
     },
