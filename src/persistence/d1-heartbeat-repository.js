@@ -670,6 +670,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
       const job = await get('job', intentRecord.jobId);
       if (!job) return { status: 'not-found', submission: null };
+      if (job.kind !== intentRecord.intent.kind) return { status: 'kind-mismatch', submission: null };
       if (job.state !== 'running') return { status: 'job-not-running', submission: null };
       const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
         : job.kind === 'notification-reply' ? 'notificationReplies' : null;
