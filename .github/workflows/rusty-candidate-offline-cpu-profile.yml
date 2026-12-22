@@ -171,12 +171,15 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/one-discussion-discovery-finalization --test --test-concurrency=1 --test-name-pattern='discussion discovery finalization atomically stores its marker and next scan schedule' tests/research/d1-repository.test.js
           mkdir -p profile/one-public-action-work-unit profile/one-public-action-readback-workflow profile/one-notification-acknowledgement
           node --cpu-prof --cpu-prof-dir=profile/one-public-action-work-unit --test --test-concurrency=1 --test-name-pattern='Workflow public submission checkpoints the transport result before a separate GET-only readback' tests/unit/heartbeat-engine.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
+      - name: Profile one thread participation work unit
+        run: |
+          set -euo pipefail
           mkdir -p profile/one-thread-participation-work-unit
           profile_log="$RUNNER_TEMP/thread-participation-profile-test.log"
           node --cpu-prof --cpu-prof-dir=profile/one-thread-participation-work-unit --test --test-reporter=spec --test-concurrency=1 --test-name-pattern='Workflow public-action preparation executes one thread participation action as a bounded durable step' tests/unit/community-action-executor.test.js | tee "$profile_log"
           grep -Fq '✔ Workflow public-action preparation executes one thread participation action as a bounded durable step' "$profile_log"
-          node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
-          node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
       - name: Write plain-English CPU profile summary
         run: node scripts/summarize-cpu-profiles.mjs profile profile/CPU-PROFILE-SUMMARY.md
       - name: Determine matched benchmark scopes
