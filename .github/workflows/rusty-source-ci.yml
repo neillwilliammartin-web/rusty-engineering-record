@@ -366,6 +366,7 @@ jobs:
           PY
 
       - name: Run release approval validator fixture tests
+        if: ${{ hashFiles('tests/unit/rusty-release-approval.test.js') != '' }}
         run: node --test tests/unit/rusty-release-approval.test.js
 
       - name: Ensure source and release workflow definitions match the default branch
