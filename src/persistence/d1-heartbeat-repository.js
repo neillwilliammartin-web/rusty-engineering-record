@@ -744,6 +744,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           return { status: 'conflict', submission: null };
         }
         if (existing.state === 'prepared') {
+          if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
+          if (job.state !== 'running') return { status: 'job-not-running', submission: clone(existing) };
           const started = { ...existing, state: 'started', startedAt: at };
           const result = await run(
             'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
