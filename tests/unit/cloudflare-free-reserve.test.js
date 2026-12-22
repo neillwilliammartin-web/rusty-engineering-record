@@ -242,7 +242,7 @@ test('post-activation CPU evidence follows observed WORKFLOW_RUNNING rows withou
   assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
   assert.equal(result.workflowStepHeadroomPerDay, 792);
   assert.equal(result.workflowWorkingHeadroomPerDay, 192);
-  assert.equal(result.projectedWorkflowStepHeadroom, 240);
+  assert.equal(result.projectedWorkflowStepHeadroom, 192);
 });
 
 test('sampled Workflow aggregate CPU remains diagnostic and is not presented as exact per-step evidence', () => {
