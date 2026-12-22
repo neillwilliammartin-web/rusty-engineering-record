@@ -363,6 +363,18 @@ test('a Verified action with a separate held follow-up remains a heartbeat hold'
 });
 
 
+test('unverified community recovery evidence keeps the heartbeat report on hold', () => {
+  const status = workflowHeartbeatReportStatus({
+    status: 'complete',
+    publicActionRecoveryEvidence: [{
+      actionId: 'recovered-comment-1',
+      actionKind: 'thread-participation',
+      publicActionStatus: 'visible-unverified'
+    }]
+  }, { workUnit: null }, 'completed');
+  assert.equal(status, 'completed-with-holds');
+});
+
 test('public-action selection trusts a completed inbox page or an explicitly saved reply backlog', () => {
   assert.deepEqual(createWorkflowNotificationSyncSummary({
     notificationOutcome: { status: 'pending-cursor-commit' },
