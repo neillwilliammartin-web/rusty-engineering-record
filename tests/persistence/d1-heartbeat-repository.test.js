@@ -2156,8 +2156,8 @@ test('pending public submission selector waits for the saved retry time and skip
 
 test('pending submission selector includes terminal jobs whose saved outcome still needs marker cleanup', async () => {
   const { repository } = fixture();
-  const held = createJob({ ...job('held-marker-cleanup', 'notification-reply'), state: 'held' });
-  const completed = createJob({ ...job('completed-marker-cleanup', 'post'), state: 'completed' });
+  const held = createJob({ ...job('held-marker-cleanup', 'notification-reply'), state: 'running' });
+  const completed = createJob({ ...job('completed-marker-cleanup', 'post'), state: 'running' });
   await repository.saveJob(held);
   await repository.saveJob(completed);
 
@@ -2190,6 +2190,8 @@ test('pending submission selector includes terminal jobs whose saved outcome sti
     publicReadback: 'visible',
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   });
+  assert.equal(await repository.updateJob({ ...held, state: 'held', reason: 'platform-rejected' }), true);
+  assert.equal(await repository.updateJob({ ...completed, state: 'completed', reason: 'public-readback-confirmed' }), true);
 
   const pending = await repository.listPendingPublicActionSubmissions(10, '2026-12-07T12:00:00.000Z');
   assert.deepEqual(
