@@ -1,4 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
+import { safePublicSubmissionResult } from '../domain/public-action-submission.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
@@ -1036,43 +1037,6 @@ async function finishAtHeartbeatDeadline(input, ports) {
  * before starting a GET-only observation step. The caller owns intent
  * persistence, usage reservation and zero-retry Workflow semantics.
  */
-function safePublicSubmissionResult(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const safe = {};
-  for (const key of ['accepted', 'notSent', 'rateLimited', 'verified', 'published',
-    'verificationRequired', 'answerSubmissionAttempted', 'resumedChallenge',
-    'verificationLearningRecordSaved']) {
-    if (typeof value[key] === 'boolean') safe[key] = value[key];
-  }
-  if (Number.isInteger(value.status) && value.status >= 100 && value.status <= 599) {
-    safe.status = value.status;
-  }
-  if (Number.isFinite(value.retryAfterSeconds) && value.retryAfterSeconds > 0) {
-    safe.retryAfterSeconds = Math.min(86_400, Math.floor(value.retryAfterSeconds));
-  }
-  if (Number.isInteger(value.verificationAttemptCount) && value.verificationAttemptCount >= 0) {
-    safe.verificationAttemptCount = Math.min(20, value.verificationAttemptCount);
-  }
-  if (typeof value.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value.remoteId)) {
-    safe.remoteId = value.remoteId;
-  }
-  if (typeof value.remoteKind === 'string' && ['post', 'comment'].includes(value.remoteKind)) {
-    safe.remoteKind = value.remoteKind;
-  }
-  if (typeof value.submittedAt === 'string' && Number.isFinite(Date.parse(value.submittedAt))) {
-    safe.submittedAt = new Date(Date.parse(value.submittedAt)).toISOString();
-  }
-  if (typeof value.verificationStatus === 'string') {
-    safe.verificationStatus = value.verificationStatus.slice(0, 48);
-  }
-  for (const key of ['reason', 'verificationReason', 'verificationFeedback']) {
-    if (typeof value[key] === 'string' && value[key].trim()) {
-      safe[key] = safePlatformRejectionReason(value[key]).slice(0, 240);
-    }
-  }
-  return Object.freeze(safe);
-}
-
 export async function submitPublicActionWorkUnit({ platform, intent } = {}) {
   if (!platform || typeof platform.submit !== 'function' ||
       !intent || typeof intent !== 'object' || Array.isArray(intent) ||
