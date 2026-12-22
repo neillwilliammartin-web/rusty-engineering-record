@@ -482,6 +482,26 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const resolution = resolvePublicAction(intent, effectiveTransportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
     ? readback.remoteId : submissionEvidence?.remoteId ?? null;
+  const renderedBadgeEvidence = readback?.renderedBadgeEvidence &&
+    typeof readback.renderedBadgeEvidence === 'object'
+    ? {
+        source: typeof readback.renderedBadgeEvidence.source === 'string'
+          ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+        found: readback.renderedBadgeEvidence.found === true,
+        verified: readback.renderedBadgeEvidence.verified === true,
+        ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
+          ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+      }
+    : intent.kind === 'post' && readback?.profileListed === true &&
+        readback?.renderedListed === true && readback?.renderedVerificationStatus === 'verified'
+      ? {
+          source: typeof readback.profileReadbackSource === 'string'
+            ? readback.profileReadbackSource.slice(0, 80) : 'rendered-public-profile-posts-tab',
+          found: true,
+          verified: true,
+          evidence: 'rendered-public-profile-post-card-green-badge-confirmed'
+        }
+      : null;
   const publicReadbackEvidence = {
     available: readback?.available === true,
     visible: readback?.visible === true,
@@ -497,15 +517,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? { apiVerificationStatus: readback.apiVerificationStatus } : {}),
     ...(typeof readback?.renderedVerificationStatus === 'string'
       ? { renderedVerificationStatus: readback.renderedVerificationStatus } : {}),
-    ...(readback?.renderedBadgeEvidence && typeof readback.renderedBadgeEvidence === 'object'
-      ? { renderedBadgeEvidence: {
-          source: typeof readback.renderedBadgeEvidence.source === 'string'
-            ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
-          found: readback.renderedBadgeEvidence.found === true,
-          verified: readback.renderedBadgeEvidence.verified === true,
-          ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
-            ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
-        } } : {}),
+    ...(renderedBadgeEvidence ? { renderedBadgeEvidence } : {}),
     ...(typeof readback?.profileReadbackSource === 'string'
       ? { profileReadbackSource: readback.profileReadbackSource } : {}),
     ...(typeof readback?.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
