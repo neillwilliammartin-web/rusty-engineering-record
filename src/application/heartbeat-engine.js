@@ -1236,6 +1236,111 @@ export async function readPublicActionWorkUnit({
   });
 }
 
+/**
+ * Persist the bounded transport and API-readback outcome after their separate
+ * durable steps. This operation performs no platform request and is safe to
+ * replay when the repository's action-outcome write is idempotent.
+ */
+export async function persistPublicActionOutcomeWorkUnit({
+  storage,
+  intent,
+  transportOutcome,
+  submissionResult = null,
+  readback,
+  resolution,
+  reservation = null
+} = {}) {
+  if (!storage || typeof storage.recordOutcome !== 'function' ||
+      !intent || typeof intent !== 'object' || Array.isArray(intent) ||
+      typeof intent.id !== 'string' || !intent.id.trim() ||
+      typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
+      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled'].includes(transportOutcome) ||
+      !readback || typeof readback !== 'object' || Array.isArray(readback) ||
+      !['visible', 'visible-unverified', 'unavailable', 'not-visible'].includes(readback.publicReadback) ||
+      !resolution || typeof resolution !== 'object' || Array.isArray(resolution) ||
+      typeof resolution.state !== 'string') {
+    throw new TypeError('public action outcome persistence requires a saved intent and completed readback');
+  }
+  const safeSubmission = safePublicSubmissionResult(submissionResult);
+  await storage.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome,
+    publicReadback: readback.publicReadback,
+    publicReadbackEvidence: readback.publicReadbackEvidence ?? {},
+    publicMetrics: readback.publicMetrics ?? {},
+    submissionEvidence: {
+      status: Number.isInteger(safeSubmission?.status) ? safeSubmission.status : null,
+      remoteId: safeSubmission?.remoteId ?? null,
+      submittedAt: safeSubmission?.submittedAt ?? null,
+      verificationRequired: safeSubmission?.verificationRequired === true,
+      verificationStatus: safeSubmission?.verificationStatus ?? 'unknown',
+      verified: safeSubmission?.verified === true,
+      verificationReason: safeSubmission?.verificationReason ?? null,
+      verificationAttemptCount: safeSubmission?.verificationAttemptCount ?? 0,
+      verificationAnswerWasSubmitted: safeSubmission?.answerSubmissionAttempted === true,
+      ...(reservation?.id ? { usageReservationId: reservation.id } : {}),
+      verificationFeedback: safeSubmission?.verificationFeedback ?? null,
+      verificationLearningRecordSaved: safeSubmission?.verificationLearningRecordSaved === true
+    },
+    resolution
+  });
+  return Object.freeze({
+    saved: true,
+    actionId: intent.id,
+    resolutionState: resolution.state
+  });
+}
+
+/**
+ * Settle the existing usage reservation from the authoritative API readback.
+ * Ambiguous outcomes remain charged as uncertain and are never treated as a
+ * successful visible action.
+ */
+export async function settlePublicActionUsageWorkUnit({
+  storage,
+  ledger,
+  reservation = null,
+  publicReadback,
+  resolution
+} = {}) {
+  if (!['visible', 'visible-unverified', 'unavailable', 'not-visible'].includes(publicReadback) ||
+      !resolution || typeof resolution !== 'object' || typeof resolution.state !== 'string') {
+    throw new TypeError('public action usage settlement requires a readback and resolution');
+  }
+  if (!reservation) return Object.freeze({ settled: false, status: 'not-required' });
+  if (typeof reservation.id !== 'string' || !reservation.id.trim()) {
+    throw new TypeError('public action usage settlement requires a saved reservation ID');
+  }
+  if (publicReadback === 'visible' || publicReadback === 'visible-unverified') {
+    if (typeof storage?.settleUsage === 'function') {
+      await storage.settleUsage(reservation.id, 1, { usageSource: 'measured' });
+    } else {
+      if (!ledger) throw new TypeError('public action usage settlement requires durable storage or a ledger');
+      settleUsage(ledger, reservation.id, 1, { usageSource: 'measured' });
+    }
+    return Object.freeze({ settled: true, status: 'settled-visible', reservationId: reservation.id });
+  }
+  if (resolution.state === 'not-visible') {
+    if (typeof storage?.settleUsage === 'function') await storage.settleUsage(reservation.id, 0);
+    else {
+      if (!ledger) throw new TypeError('public action usage settlement requires durable storage or a ledger');
+      settleUsage(ledger, reservation.id, 0);
+    }
+    return Object.freeze({ settled: true, status: 'settled-not-visible', reservationId: reservation.id });
+  }
+  if (resolution.state === 'uncertain') {
+    if (typeof storage?.markUsageUncertain === 'function') {
+      await storage.markUsageUncertain(reservation.id);
+    } else {
+      if (!ledger) throw new TypeError('uncertain public action usage requires durable storage or a ledger');
+      holdUnknownUsage(ledger, reservation.id);
+    }
+    return Object.freeze({ settled: true, status: 'uncertain', reservationId: reservation.id });
+  }
+  return Object.freeze({ settled: false, status: 'unchanged', reservationId: reservation.id });
+}
+
 function safePlatformRejectionReason(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   return value
