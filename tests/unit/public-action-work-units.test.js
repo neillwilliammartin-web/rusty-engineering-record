@@ -111,3 +111,126 @@ test('public submission checkpoint redacts bearer and API-key rejection details'
   assert.equal(JSON.stringify(result).includes('do-not-leak-token'), false);
   assert.equal(JSON.stringify(result).includes('do-not-leak-key'), false);
 });
+
+
+test('durable submission marker is claimed before POST and stores a bounded receipt', async () => {
+  const events = [];
+  const intent = {
+    id: 'workflow-public-action-marker-start',
+    idempotencyKey: 'moltbook:workflow-public-action-marker-start',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public reply.' }
+  };
+  let savedReceipt = null;
+  const storage = {
+    async beginPublicActionSubmission(actionId, startedAt, reservationId) {
+      events.push('marker-start');
+      assert.equal(actionId, intent.id);
+      assert.equal(startedAt, '2026-12-22T00:40:00.000Z');
+      assert.equal(reservationId, 'usage-marker-1');
+      return { status: 'started', submission: { actionId, state: 'started' } };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt, savedAt) {
+      events.push('receipt-save');
+      assert.equal(actionId, intent.id);
+      assert.equal(savedAt, '2026-12-22T00:40:00.000Z');
+      savedReceipt = receipt;
+      return true;
+    }
+  };
+  const platform = {
+    async submit() {
+      events.push('POST');
+      return {
+        accepted: true, status: 201, remoteId: 'remote-marker-1',
+        verificationStatus: 'verified', verified: true
+      };
+    }
+  };
+  const result = await submitPublicActionWorkUnit({
+    platform, intent, storage,
+    reservation: { id: 'usage-marker-1' },
+    nowProvider: () => '2026-12-22T00:40:00.000Z'
+  });
+  assert.deepEqual(events, ['marker-start', 'POST', 'receipt-save']);
+  assert.equal(result.transportOutcome, 'accepted');
+  assert.equal(result.submissionMarkerStatus, 'started');
+  assert.equal(result.receiptSaved, true);
+  assert.equal(savedReceipt.submissionResult.remoteId, 'remote-marker-1');
+});
+
+test('an already-started submission marker forces GET-only recovery instead of a second POST', async () => {
+  const events = [];
+  const intent = {
+    id: 'workflow-public-action-marker-replay',
+    idempotencyKey: 'moltbook:workflow-public-action-marker-replay',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public reply.' }
+  };
+  const storage = {
+    async beginPublicActionSubmission() {
+      events.push('marker-already-started');
+      return { status: 'already-started', submission: { actionId: intent.id, state: 'started' } };
+    },
+    async savePublicActionSubmissionReceipt(_id, receipt) {
+      events.push('receipt-save');
+      assert.equal(receipt.transportOutcome, 'timeout');
+      return true;
+    }
+  };
+  const platform = {
+    async submit() {
+      events.push('POST');
+      throw new Error('a started marker must never submit again');
+    }
+  };
+  const result = await submitPublicActionWorkUnit({
+    platform, intent, storage,
+    nowProvider: () => '2026-12-22T00:41:00.000Z'
+  });
+  assert.deepEqual(events, ['marker-already-started', 'receipt-save']);
+  assert.equal(result.transportOutcome, 'timeout');
+  assert.equal(result.submissionMarkerStatus, 'already-started');
+  assert.equal(result.receiptSaved, true);
+});
+
+test('a saved submission receipt is reused without issuing another POST', async () => {
+  let submissions = 0;
+  const intent = {
+    id: 'workflow-public-action-receipt-replay',
+    idempotencyKey: 'moltbook:workflow-public-action-receipt-replay',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public reply.' }
+  };
+  const storage = {
+    async beginPublicActionSubmission() {
+      return {
+        status: 'receipt-saved',
+        submission: {
+          actionId: intent.id,
+          state: 'receipt-saved',
+          receipt: {
+            transportOutcome: 'accepted',
+            submissionResult: { accepted: true, status: 201, remoteId: 'saved-remote-id' }
+          }
+        }
+      };
+    },
+    async savePublicActionSubmissionReceipt() {
+      throw new Error('an existing receipt must be reused');
+    }
+  };
+  const result = await submitPublicActionWorkUnit({
+    platform: { async submit() { submissions += 1; } },
+    intent, storage,
+    nowProvider: () => '2026-12-22T00:42:00.000Z'
+  });
+  assert.equal(result.transportOutcome, 'accepted');
+  assert.equal(result.submissionResult.remoteId, 'saved-remote-id');
+  assert.equal(result.submissionMarkerStatus, 'receipt-saved');
+  assert.equal(result.receiptSaved, true);
+  assert.equal(submissions, 0);
+});
