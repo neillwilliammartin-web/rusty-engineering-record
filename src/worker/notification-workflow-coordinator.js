@@ -1058,11 +1058,12 @@ export async function runNotificationReplyRenderedReadbackStep({
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const recordedAt = validTimestamp(now);
-  const safeReplyJobId = validateNotificationId(replyJobId);
+  const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
   if (current.phase !== 'notification-page' || current.workUnit !== null) {
     throw new TypeError('rendered notification reply readback requires a clear notification-page envelope');
   }
-  if (!recordedAt || !safeReplyJobId) {
+  if (!recordedAt || !safeReplyJobId || safeReplyJobId.length > 200 ||
+      /[\u0000-\u001f]/u.test(safeReplyJobId)) {
     throw new TypeError('rendered notification reply readback requires a valid job ID and timestamp');
   }
   const evidence = renderedReadbackEvidence && typeof renderedReadbackEvidence === 'object' &&
