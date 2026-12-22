@@ -56,7 +56,10 @@ test('failed post-upload release stages restore the previous version if the cand
   assert.ok(releaseWorkflow.includes(
     "if: ${{ failure() && steps.candidate_version.outcome == 'success' }}"
   ));
-  assert.match(releaseWorkflow, /wrangler versions rollback "\$PREVIOUS_VERSION_ID"/);
+  assert.match(releaseWorkflow, /wrangler rollback "\$PREVIOUS_VERSION_ID"/);
+  assert.doesNotMatch(releaseWorkflow, /wrangler versions rollback/);
+  assert.doesNotMatch(releaseWorkflow, /wrangler rollback "\$PREVIOUS_VERSION_ID"[\\s\\S]{0,160}--yes/);
+  assert.match(releaseWorkflow, /--message "Automatic rollback after failed Rusty release verification"/);
   assert.match(releaseWorkflow, /active_candidate/);
   assert.match(releaseWorkflow, /Previous Worker version restored to 100 percent/);
 });
