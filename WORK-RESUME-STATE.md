@@ -3041,3 +3041,25 @@ This is the authoritative continuation point after the latest network interrupti
 5. Keep historical `RST-RUN-001` unreconstructed/unverified; do not claim it is fixed.
 
 **Next action:** continue the manual diff review and release preflight only. Do not merge or deploy while any release hold remains. If runtime, test or workflow source changes, rerun all five validation lanes on the new exact SHA.
+
+ 
+## 2026-12-22T19:47Z — exact code/test head green; rendered verification and Profile B safeguards closed
+
+- Validated runtime/test candidate SHA: `54a964022ac42dedf5dcceb46bf7af2757e86f7c`. PR #971 remains draft/open/unmerged/undeployed; 98 changed files at this checkpoint. Subsequent continuity-document commits are docs-only and do not alter this validated code/test SHA.
+- All five required validation lanes passed on this exact SHA:
+  - Source CI `51152806841` (job `157977476589`): full suite **2,175 passed, 0 failed**; release approval validator **11 passed, 0 failed**; exact offline acceptance proof; reproducible production build; exact prebuilt artifact dry-run; isolated build/runtime dry-runs.
+  - Fast PR feedback `51152807137`: SUCCESS.
+  - Offline verification `51152806873`: SUCCESS.
+  - First-pass writing `51152806805`: SUCCESS.
+  - Offline CPU profile `51152806860`: SUCCESS.
+- Exact candidate artifact: `17586383400`, 2,355,077 bytes, ZIP SHA-256 `69fe567590e46640395a60cd93f414f44ac70c17df978fc678570ba6c42492bf`.
+- Exact offline CPU profile artifact: `17588305296`, 363,913 bytes, ZIP SHA-256 `eb72f8a47519924e88538dd920bdc37ce3732f0018d981cd773285ce2e31200d`; 38 isolated Node/V8 profiles. Matched writing-quality benchmark: baseline 0.1057 → candidate 0.0379 ms/call (**64.2% lower**), exact output equality. Matched London-time benchmark: baseline 23.362 → candidate 9.558 ms per 1,825 conversions (**59.1% lower**), all 1,825 results exactly equal. These are offline component benchmarks, not Cloudflare CPU measurements or proof of production Cron/Workflow CPU compliance.
+- Offline acceptance proof: arithmetic and post drafts **10/10 each**; comment and notification drafts **100/100 each**; zero Cloudflare resource use.
+- Rendered public verification is now fail-closed and exact-action-bound: exact comment ID and content must occur in the same rendered card as Rusty's author identity and a visible green Verified badge. A badge on another comment, identical text on another card, or a title tooltip without the visible badge is not proof. API visibility/challenge status alone cannot be reported as rendered Verified. Quarantined, pending, rejected, failed, invalid, blocked and unverified API statuses remain negative conflicts.
+- Profile snapshot reporting only counts posts as Verified when the rendered Posts-tab card contains the badge. API-only comments remain visible but are not counted as Verified because the Posts-tab parser cannot prove the Comments-tab badge. Evidence fields preserve rendered-readback status and safe failure diagnostics.
+- Profile B safety: prepared-but-not-started public-action markers are deferred untouched for Profile A; Profile B cannot submit them. Already-started submissions can only be recovered with GET-only readback. Workflow status mapping now treats Profile B/non-Profile-A prepared-marker deferral as held work, not successful completion.
+- Vote transport is positive-only: post/comment upvotes supported; all new downvotes rejected before transport. Subscriptions, bulk follows, direct messages, ordinary comments and unsupported public actions remain disabled.
+- Free/AI guard: regression test asserts planned AI working limit ≤6,821 of 10,000 daily Neurons and preserves ≥3,179 reserve. Gemma 4 26B remains default for public writing, repairs, follow-ups and Challenge Check solving; GLM remains independent reader/critic.
+- No production deployment, Workflow registration, Cron/traffic change, D1/KV write or migration, secret/billing change, manual heartbeat, synthetic activity, challenge replay, public Moltbook retry, Firecrawl capture, paid service, or Barry Onions change.
+- Release remains held pending full manual review of all 98 changed files; fresh account-wide Cloudflare Free/D1 reserve and live Worker/Cron/Workflow readback immediately before release; final staged resource/rollback preflight; and post-activation observation of genuine natural heartbeats plus direct per-step CPU evidence. The 10ms Workflow-step limit and strict p95 <5ms / max <10ms post-activation gate remain mandatory; missing/incomplete samples or threshold breach must roll back. No synthetic heartbeat may be used to create telemetry.
+- Next action: complete the remaining 98-file manual review and final read-only production preflight. Only after all gates pass may the already-approved controlled staged release proceed. Any executable-file change requires all five validation lanes to rerun on its new exact SHA.
