@@ -84,60 +84,77 @@ function publicPageText(html) {
     .replace(/\s+/gu, ' ').trim();
 }
 
+function matchingTagEnd(html, tagName, openingTagEnd) {
+  const tagPattern = new RegExp('<\\\\/?' + tagName + '\\\\b[^>]*>', 'giu');
+  tagPattern.lastIndex = openingTagEnd + 1;
+  let depth = 1;
+  let match;
+  while ((match = tagPattern.exec(html))) {
+    if (match[0].startsWith('</')) depth -= 1;
+    else if (!/\\/\\s*>$/u.test(match[0])) depth += 1;
+    if (depth === 0) return tagPattern.lastIndex;
+  }
+  return -1;
+}
+
 export function findPublicPostComment(html, content, ownName, expectedCommentId) {
   if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim() ||
       typeof expectedCommentId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedCommentId)) return null;
-  const flattened = publicPageText(html);
-  const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
-  if (!flattened.includes(expected)) return null;
-  const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
-  const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
-    .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
-  const positions = [];
-  for (const needle of new Set([firstParagraph, escaped])) {
-    if (!needle) continue;
-    let cursor = 0;
-    while (cursor < html.length) {
-      const found = html.indexOf(needle, cursor);
-      if (found < 0) break;
-      positions.push(found);
-      cursor = found + needle.length;
-    }
-  }
-  positions.sort((a, b) => a - b);
+  const expected = decodeHtmlEntities(content).replace(/\\s+/gu, ' ').trim();
+  if (!publicPageText(html).includes(expected)) return null;
   const id = expectedCommentId;
-  const idMarkers = [
+  const markers = [
     'data-comment-id="' + id + '"', "data-comment-id='" + id + "'",
     'data-comment-id="comment-' + id + '"', "data-comment-id='comment-" + id + "'",
     'data-commentid="' + id + '"', "data-commentid='" + id + "'",
     'data-id="' + id + '"', "data-id='" + id + "'",
     'id="' + id + '"', "id='" + id + "'",
-    'id="comment-' + id + '"', "id='comment-" + id + "'",
-    'href="/comment/' + id + '"', "href='/comment/" + id + "'",
-    'href="/comments/' + id + '"', "href='/comments/" + id + "'",
-    'href="/reply/' + id + '"', "href='/reply/" + id + "'",
-    'href="/replies/' + id + '"', "href='/replies/" + id + "'"
+    'id="comment-' + id + '"', "id='comment-" + id + "'"
   ];
-  for (const contentIndex of positions) {
-    // The exact comment ID must be in the same rendered-card window as the
-    // exact text. A badge on another comment with identical text is not proof.
-    const card = html.slice(Math.max(0, contentIndex - 2500), Math.min(html.length, contentIndex + 1500));
-    if (!idMarkers.some(marker => card.includes(marker))) continue;
-    const prefix = html.slice(Math.max(0, contentIndex - 6000), contentIndex);
-    const anchors = [...prefix.matchAll(/<a\b[^>]*href=["']\/u\/([^"'/?#]+)["'][^>]*>/giu)];
-    const authorAnchor = anchors.at(-1);
-    if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) continue;
-    const header = prefix.slice(authorAnchor.index);
-    const verified = /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header);
-    return {
-      commentId: id,
-      verified,
-      evidence: verified
-        ? 'exact-comment-id-author-content-and-rendered-green-badge-confirmed'
-        : 'exact-comment-id-author-and-content-rendered-badge-not-confirmed'
-    };
+  const matches = [];
+  const seenContainers = new Set();
+  for (const marker of markers) {
+    let cursor = 0;
+    while (cursor < html.length) {
+      const markerIndex = html.indexOf(marker, cursor);
+      if (markerIndex < 0) break;
+      cursor = markerIndex + marker.length;
+      const tagStart = html.lastIndexOf('<', markerIndex);
+      const tagEnd = html.indexOf('>', markerIndex);
+      if (tagStart < 0 || tagEnd < markerIndex) continue;
+      const openingTag = html.slice(tagStart, tagEnd + 1);
+      const tagName = openingTag.slice(1).match(/^([a-z][a-z0-9:-]*)\\b/iu)?.[1]?.toLowerCase();
+      if (!['article', 'blockquote', 'div', 'li', 'section'].includes(tagName)) continue;
+      const containerEnd = matchingTagEnd(html, tagName, tagEnd);
+      if (containerEnd <= tagEnd) continue;
+      const container = html.slice(tagStart, containerEnd);
+      const containerKey = tagStart + ':' + containerEnd;
+      if (seenContainers.has(containerKey)) continue;
+      seenContainers.add(containerKey);
+      const containerText = publicPageText(container);
+      if (!containerText.includes(expected)) continue;
+      const firstParagraph = content.split(/\\n\\s*\\n/u)[0].replace(/\\s+/gu, ' ').trim();
+      const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
+        .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
+      let contentIndex = container.indexOf(firstParagraph);
+      if (contentIndex < 0) contentIndex = container.indexOf(escaped);
+      if (contentIndex < 0) continue;
+      const prefix = container.slice(0, contentIndex);
+      const anchors = [...prefix.matchAll(/<a\\b[^>]*href=["']\\/u\\/([^"'/?#]+)["'][^>]*>/giu)];
+      const authorAnchor = anchors.at(-1);
+      if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) continue;
+      const header = prefix.slice(authorAnchor.index);
+      const verified = /AI challenge passed|(?:✓|✅)\\s*Verified/iu.test(header);
+      matches.push({
+        commentId: id,
+        verified,
+        evidence: verified
+          ? 'exact-comment-id-author-content-and-rendered-green-badge-confirmed'
+          : 'exact-comment-id-author-and-content-rendered-badge-not-confirmed'
+      });
+    }
   }
-  return null;
+  return matches.length === 1 ? matches[0] : null;
 }
 function isHardReadbackBudgetExhaustion(error) {
   return error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
