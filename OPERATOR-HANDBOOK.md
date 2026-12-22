@@ -1,3 +1,9 @@
+## 22 December 2026 — owner-confirmed Cloudflare Standard label means Free
+
+The owner explicitly confirmed that Cloudflare's `standard` account / Worker `usage_model` label is a mislabel for this account's **Free** plan: `standard = Free`. Treat it as Free in all reserve checks and reporting; never ask the owner again or infer a paid plan from this label. Accept `standard` and legacy `bundled`; reject `unbound`, `paid` and unknown models. All actual Free limits and release gates still apply.
+
+---
+
 ## 21 December 2026 — existing-test discovery and restart-persistence evidence
 
 Before proposing a test, declaring a release-evidence gap or opening a PR, read the current `AGENTS.md` and `RUSTY-COMPLETION-REGISTER.md`, then inspect the exact commit's test inventory, test collector, local configs, workflow state and exact-SHA CI result.

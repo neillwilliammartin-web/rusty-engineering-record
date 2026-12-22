@@ -1,3 +1,14 @@
+## RUSTY-20261222-028 — Cloudflare standard label is Free for this account
+
+- **Recorded:** 2026-12-22T03:18:01.810Z.
+- **Scope:** account-plan interpretation, Cloudflare reserve verification and all Rusty release gates.
+- The owner explicitly confirmed that Cloudflare's `standard` account / Worker `usage_model` label is a typo/mislabel for this account's Free plan. For this account, `standard = Free`. This is a binding owner clarification; never ask again and do not classify the account as paid from this label.
+- Reserve checks accept `standard` and legacy `bundled` as Free-compatible. They continue to reject `unbound`, `paid` and unknown usage models. The clarification does not waive the 10 ms Cron CPU ceiling, 5 ms p95 working target, account-wide quota reserves or any release gate.
+- The controlled reserve verifier includes account-wide Workers AI, Worker requests, D1 usage/storage, Workflow inventory/step headroom and 48-hour scheduled Cron CPU history. A live CPU sample above the Free ceiling or protected p95 target must still fail closed.
+- No paid upgrade, overage, resource creation, production deployment or production mutation is authorised by this decision.
+
+---
+
 ## RUSTY-20261222-026 — prepared public-action claims are the only POST authorisation
 
 - **Recorded:** 2026-12-22T02:28:40Z.

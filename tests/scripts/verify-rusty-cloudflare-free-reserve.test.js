@@ -37,7 +37,7 @@ function graphqlResponse({
   };
 }
 
-function workerSettingsResponse(usage_model = 'bundled', user_limits = null) {
+function workerSettingsResponse(usage_model = 'standard', user_limits = null) {
   return {
     success: true,
     result: {
@@ -100,8 +100,20 @@ function evaluate(overrides = {}) {
 
 
 
-test('rejects Standard, unbound, paid or unknown Worker usage models under the Free-only policy', () => {
-  for (const usageModel of ['standard', 'unbound', 'paid', 'unknown']) {
+test("accepts Cloudflare's standard label as this owner's Free account", () => {
+  const result = evaluate({
+    workerSettingsResponse: workerSettingsResponse('standard')
+  });
+  assert.equal(result.workerUsageModel, 'standard');
+  assert.equal(result.freeWorkerCpuLimitMs, 10);
+});
+
+test('retains legacy bundled compatibility and rejects unsupported usage models', () => {
+  const legacy = evaluate({
+    workerSettingsResponse: workerSettingsResponse('bundled')
+  });
+  assert.equal(legacy.workerUsageModel, 'bundled');
+  for (const usageModel of ['unbound', 'paid', 'unknown']) {
     assert.throws(() => evaluate({
       workerSettingsResponse: workerSettingsResponse(usageModel)
     }), /not accepted for the Cloudflare Free-only/);
@@ -117,13 +129,13 @@ test('fails closed when the Rusty Worker usage model cannot be verified', () => 
 
 test('rejects a Worker CPU override above the Cloudflare Free allowance', () => {
   assert.throws(() => evaluate({
-    workerSettingsResponse: workerSettingsResponse('bundled', { cpu_ms: 30 })
+    workerSettingsResponse: workerSettingsResponse('standard', { cpu_ms: 30 })
   }), /exceeds the Cloudflare Free-plan 10 ms allowance/);
 });
 
 test('reports the Free-compatible Worker CPU setting when Cloudflare returns one', () => {
   const result = evaluate({
-    workerSettingsResponse: workerSettingsResponse('bundled', { cpu_ms: 10 })
+    workerSettingsResponse: workerSettingsResponse('standard', { cpu_ms: 10 })
   });
   assert.equal(result.workerConfiguredCpuLimitMs, 10);
   assert.equal(result.freeWorkerCpuLimitMs, 10);
