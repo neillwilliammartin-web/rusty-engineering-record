@@ -56,6 +56,20 @@ function buildWorkflowStepEvents({
   });
 }
 
+test('raw STEP_SUCCESS rows represent one step while WORKFLOW_SUCCESS reports the actual total', () => {
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-22T02:15:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    activationTimestamp: '2026-12-22T02:15:00.000Z',
+    stepsPerInstance: 12
+  });
+  const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
+  const workflowSuccess = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
+  assert.equal(stepEvents.length, 12);
+  assert.ok(stepEvents.every(event => event.stepCount === 1));
+  assert.equal(workflowSuccess.stepCount, 12);
+});
+
 function graphqlResponse({
   neurons = 250.4,
   requests = [95],
@@ -569,7 +583,7 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
       workflowStepEvents: [],
       workflowCpuEventType: 'fetch'
     })
-  }), /no direct STEP_SUCCESS CPU samples/);
+  }), /does not include Workflow step invocations/);
 });
 
 test('retains Worker invocation CPU p95 as supplementary diagnostics when direct step CPU passes', () => {
