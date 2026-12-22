@@ -31,6 +31,7 @@ test('bounded edit distance matches exact Levenshtein thresholds across band and
     ['a', 'b', 0],
     ['a', 'b', 1],
     ['abc', 'ab', 1],
+    ['baccacbbbc', 'baccca', 5],
     ['a'.repeat(64), 'a'.repeat(63) + 'b', 1],
     ['a'.repeat(65), 'a'.repeat(64) + 'b', 1],
     ['prefix-' + 'x'.repeat(70) + '-suffix', 'prefix-' + 'x'.repeat(69) + 'y-suffix', 1],
