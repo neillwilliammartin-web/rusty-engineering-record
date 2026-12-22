@@ -121,7 +121,8 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workflowStepsPerHeartbeat: 46,
   heartbeatsPerDay: 48,
   workflowSubrequestsPerInstance: 50,
-  workflowSubrequestsWorkingLimit: 49
+  workflowSubrequestsWorkingLimit: 49,
+  workflowTelemetrySubrequestsPerInstance: 1
 });
 
 const ACCOUNT_ANALYTICS_QUERY = `
@@ -622,8 +623,10 @@ function readWorkflowInventory(response) {
     plannedStepsPerDay <= FREE_PLAN_LIMITS.workflowStepsPerDay,
     'Planned Rusty Workflow steps exceed the protected Free-plan working reserve.');
   const plannedSubrequestsPerInstance = FREE_PLAN_LIMITS.workflowSubrequestsWorkingLimit;
-  requireCondition(plannedSubrequestsPerInstance < FREE_PLAN_LIMITS.workflowSubrequestsPerInstance,
-    'Planned Workflow subrequests do not leave a Free-plan per-instance reserve.');
+  const plannedTelemetrySubrequestsPerInstance = FREE_PLAN_LIMITS.workflowTelemetrySubrequestsPerInstance;
+  const totalPlannedSubrequestsPerInstance = plannedSubrequestsPerInstance + plannedTelemetrySubrequestsPerInstance;
+  requireCondition(totalPlannedSubrequestsPerInstance <= FREE_PLAN_LIMITS.workflowSubrequestsPerInstance,
+    'Planned Workflow work plus the single no-retry PostHog summary request exceeds the Free-plan per-instance subrequest limit.');
   return {
     activeWorkflowCount: active.length,
     expectedWorkflowPresent: expectedWorkflow !== null,
@@ -634,8 +637,10 @@ function readWorkflowInventory(response) {
     workflowStepHeadroomPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay - plannedStepsPerDay,
     workflowWorkingHeadroomPerDay: FREE_PLAN_LIMITS.workflowStepsWorkingLimit - plannedStepsPerDay,
     plannedSubrequestsPerInstance,
+    plannedTelemetrySubrequestsPerInstance,
+    totalPlannedSubrequestsPerInstance,
     freeSubrequestsPerInstance: FREE_PLAN_LIMITS.workflowSubrequestsPerInstance,
-    subrequestHeadroomPerInstance: FREE_PLAN_LIMITS.workflowSubrequestsPerInstance - plannedSubrequestsPerInstance
+    subrequestHeadroomPerInstance: FREE_PLAN_LIMITS.workflowSubrequestsPerInstance - totalPlannedSubrequestsPerInstance
   };
 }
 
