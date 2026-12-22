@@ -79,17 +79,63 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
   }
 
-  const nextDiscussionScan = await repository.getSchedule('discussions');
-  const nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
+  let nextDiscussionScan = await repository.getSchedule('discussions');
+  let nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
+  // A missing schedule must become a durable scan anchor before the first
+  // source read. Keeping this timestamp unchanged until aggregation lets a
+  // later heartbeat resume the same source checkpoints instead of starting
+  // another scan under a new heartbeat ID.
+  if (!Number.isFinite(nextDiscussionScanAt) && typeof repository.setSchedule === 'function') {
+    nextDiscussionScan = await repository.setSchedule('discussions', now);
+    nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? now);
+  }
   const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
     nextDiscussionScanAt <= Date.parse(now);
+  let discoveryScanId = envelope.heartbeatId;
+  let discoverySources = [];
+  if (discoveryDue) {
+    const canPersistPlan = typeof repository.getResearchRecord === 'function' &&
+      typeof repository.saveResearchRecord === 'function' &&
+      Number.isFinite(nextDiscussionScanAt);
+    if (canPersistPlan) {
+      discoveryScanId = 'scan-' + String(nextDiscussionScanAt);
+      const planId = 'discussion-source-plan:' + discoveryScanId;
+      let plan = await repository.getResearchRecord(planId);
+      if (!plan) {
+        const sources = planDiscussionDiscoverySources({
+          now, workProfile: envelope.workProfile, hasSearch: true
+        });
+        plan = await repository.saveResearchRecord({
+          id: planId,
+          kind: 'discussion-discovery-plan',
+          lane: 'owner_other',
+          subjectId: discoveryScanId,
+          createdAt: now,
+          scanId: discoveryScanId,
+          heartbeatId: discoveryScanId,
+          workProfile: envelope.workProfile,
+          status: 'in-progress',
+          sources
+        });
+      }
+      if (plan?.scanId === discoveryScanId && Array.isArray(plan.sources) &&
+          ['a', 'b', 'all'].includes(plan.workProfile)) {
+        discoverySources = plan.sources;
+      } else {
+        throw new Error('persisted discussion discovery plan is incompatible with its schedule anchor');
+      }
+    } else {
+      discoverySources = planDiscussionDiscoverySources({
+        now, workProfile: envelope.workProfile, hasSearch: true
+      });
+    }
+  }
   return {
     conversations,
     candidates,
     discoveryDue,
-    discoverySources: discoveryDue
-      ? planDiscussionDiscoverySources({ now, workProfile: envelope.workProfile, hasSearch: true })
-      : []
+    discoveryScanId,
+    discoverySources
   };
 }
 
@@ -102,6 +148,7 @@ function selectResearchUnit({ envelope, now, context }) {
     candidates: context.candidates,
     discoveryDue: context.discoveryDue,
     discoverySources: context.discoverySources,
+    discoveryScanId: context.discoveryScanId ?? envelope.heartbeatId,
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }
