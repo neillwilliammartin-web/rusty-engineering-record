@@ -2429,7 +2429,15 @@ test('held intent conflict without a durable saved intent remains held and canno
 test('stale interrupted conversation reply saves its joined-conversation record after public confirmation', async () => {
   const clock = createFakeClock('2026-12-08T06:00:00.000Z');
   const communityActions = {
-    async readback() { return { available: true, authoritative: true, visible: true, verified: true, verificationStatus: 'verified', remoteId: 'stale-visible-comment' }; },
+    async readback() {
+      return {
+        available: true, authoritative: true, visible: true, verified: true,
+        verificationStatus: 'verified', threadListed: true,
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+        remoteId: 'stale-visible-comment'
+      };
+    },
     async submit() { throw new Error('stale recovery must not submit again'); }
   };
   const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions });
@@ -2540,6 +2548,7 @@ test('stale recovery settles an uncertain community reservation when its saved o
     publicReadbackEvidence: {
       available: true, authoritative: true, visible: true, verified: true,
       verificationStatus: 'verified',
+      remoteId: 'saved-rendered-badge-comment-id',
       threadListed: true,
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
