@@ -1,3 +1,25 @@
+## RUSTY-20261222-026 — durable public-action preparation and single-writer submission validated
+
+- **Recorded:** 2026-12-22T02:28:40Z. Candidate code-bearing SHA: `aacf538e2be56c761aedf331c5135e9a7ffb41ea`; PR #963 remains open, draft, unmerged and mergeable.
+- Completed the durable preparation → prepared marker → atomic started claim → zero-retry POST → saved receipt → GET-only readback path. Preparation persists the exact existing intent, usage reservation and running job before the Workflow hand-off. Workflow envelopes carry bounded IDs/status only, never draft text, comment text, credentials or raw platform response bodies.
+- D1 and in-memory repositories validate job/intent kind, exact action and reservation identity, owner state and pending reservation. D1's prepared-to-started compare-and-set rechecks the running owner, absence of a terminal outcome and pending reservation inside the same SQL update. Only the unique successful claimant receives `started` and may POST; replays of started/receipt-saved markers are GET-only. No schema migration was needed.
+- Added/extended crash, replay and concurrency coverage for orphaned intent before preparation marker, prepared-marker replay, claim-before-POST recovery, accepted POST before receipt persistence, receipt before outcome persistence, terminal outcome before job/marker cleanup, and competing submitters. Existing public caps, 21-second spacing, active lease, daily accounting and zero automatic retries remain intact.
+- **Exact-SHA gates:** Exact validated code-bearing SHA: `aacf538e2be56c761aedf331c5135e9a7ffb41ea`. PR #963 remains open/draft/unmerged/mergeable.
+  
+  All five exact-SHA candidate gates passed:
+  - Source CI [50953743854]: **2,027/2,027 tests passed, zero failures**; exact-SHA acceptance proof, reproducible production build, production/isolated Wrangler dry-runs, and local two-process D1 + Workflow restart tests passed.
+  - Fast PR feedback [50953742505].
+  - First-pass writing regression [50953742511].
+  - Offline verification regression [50953742984].
+  - Candidate offline CPU profile [50953742531].
+  
+  Immutable candidate artifact: ID `17503955611`, SHA-256 `da56c7278ea734817e361428646d60eb619444bec444200b50ff07c95437c236`. Offline CPU profile artifact: ID `17502239556`, SHA-256 `af4ed2f61e3d098180c73ef2617c03731b9da106448387b08e1c34d4c1a7f2ed`. Matched offline writing score median improved 62.0% (0.0505 → 0.0192 ms/call); London-time conversion improved 61.7% (14.188 → 5.439 ms per 1,825 conversions), both with exact output equality. These are isolated Node/V8 measurements, **not** per-step Cloudflare CPU or live Cron proof.
+- **Production boundary:** candidate-only. The production Worker entrypoint/configuration still does not activate the alternate Workflow class; no production Workflow resource/binding was created. Worker v331 and the :15/:45 Cron are the last recorded live state; this checkpoint did not refresh Cloudflare readback. Live CPU compliance and logical `RST-RUN-001` remain unresolved.
+- **Still blocked:** automatic Firecrawl capture and credit reservation are not integrated. No Firecrawl credit was spent, no secret or observer job was added, and no paid service was used. Do not add any without the separate approval required by the operating rules.
+- **Next:** inspect the complete PR diff; finish rendered capture/acknowledgement integration within the existing authorised boundary; profile worst-case Workflow units and investigate `RST-RUN-001`; then re-run exact final-candidate gates and controlled release checks. No deployment from the candidate branch.
+
+---
+
 ## RUSTY-20261222-025 — deployment checklist and conditional release authorisation recorded
 
 - **Recorded:** 2026-12-22T02:01:16.601Z. Documentation-only update based on candidate head `977d20c2499f4f21415b0e957a4e4dba9897ca74`.
