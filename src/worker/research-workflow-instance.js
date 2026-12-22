@@ -694,6 +694,8 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       jobState: typeof item.jobState === 'string' ? item.jobState : 'unknown',
       publicActionStatus,
       publicActionReadbackStatus: publicActionStatus,
+      attempted: false,
+      readbackOnlyRecovery: true,
       publicReadbackStatus: normalizedPublicReadbackStatus,
       publicReadbackVisible: visible ||
         ['visible', 'visible-unverified'].includes(publicReadbackStatus),
