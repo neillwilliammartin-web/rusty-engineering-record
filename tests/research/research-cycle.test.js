@@ -3533,7 +3533,6 @@ test('a concurrent source reservation owner prevents a second workflow from send
     workProfile: 'a',
     sources: [source]
   });
-  const originalClaim = repository.saveResearchRecord.bind(repository);
   repository.createResearchRecordIfAbsent = async record => {
     assert.equal(record.id, reservation.id);
     return { created: false, record: reservation };
@@ -3557,5 +3556,4 @@ test('a concurrent source reservation owner prevents a second workflow from send
   assert.equal(reads, 0);
   assert.equal(result.workUnit.completed, false);
   assert.equal(result.discussionSourceDiagnostics[0].reason, 'source-read-reservation-owned-by-another-execution');
-  await originalClaim({ id: 'reservation-test-cleanup', kind: 'test', lane: 'owner_other', createdAt: now });
 });
