@@ -306,6 +306,17 @@ test('post-activation status text reports the measured direct Workflow-step p95 
   );
 });
 
+test('post-activation status text does not assume every heartbeat uses the maximum step count', () => {
+  assert.ok(releaseWorkflow.includes(
+    'every completed direct Workflow-step CPU sample are checked against the 5 ms p95 / 10 ms maximum targets.'
+  ));
+  assert.equal(
+    releaseWorkflow.includes('all 45 direct Workflow-step CPU samples per heartbeat'),
+    false,
+    'the status message must describe the measured step count, not the configured maximum'
+  );
+});
+
 test('Source CI keeps the promotion expression literal inside its Python validator', () => {
   const expected = 'promoted_at_expression = "$" + "{{ steps.promote_candidate.outputs.promoted_at }}"';
   assert.ok(sourceCiWorkflow.includes(expected));
