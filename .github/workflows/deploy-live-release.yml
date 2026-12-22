@@ -709,6 +709,5 @@ jobs:
           elif [[ "$WORKFLOW_PREEXISTING" == "true" ]]; then
             echo "Preserved the Workflow resource that existed before this release."
           else
-            echo "::error::Workflow preflight state is unavailable; refusing an unscoped Workflow deletion."
-            exit 1
+            echo "Workflow preflight did not complete, so registration was never attempted; no Workflow deletion is necessary or permitted."
           fi
