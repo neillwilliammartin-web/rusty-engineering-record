@@ -796,7 +796,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             (job.state IN ('running','deferred') AND
               (job.next_attempt_at IS NULL OR job.next_attempt_at<=?))
             OR
-            (job.state IN ('completed','held') AND
+            (job.state IN ('completed','held','failed') AND
               json_extract(outcome.payload_json,'$.resolution.state') IN ('visible','not-visible'))
           )
           AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
