@@ -23,6 +23,7 @@ on:
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/deploy-live-release.yml"
+      - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
   push:
@@ -44,6 +45,7 @@ on:
       - ".github/workflows/first-pass-writing-regression.yml"
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - ".github/workflows/deploy-live-release.yml"
+      - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/rusty-source-ci.yml"
@@ -94,6 +96,7 @@ jobs:
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"push"},
+              ".github/workflows/rusty-candidate-offline-cpu-profile.yml": {"workflow_dispatch", "workflow_call", "pull_request"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -107,6 +110,44 @@ jobs:
               Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8"),
               Loader=yaml.BaseLoader,
           )
+          cpu_profile_path = Path(".github/workflows/rusty-candidate-offline-cpu-profile.yml")
+          cpu_profile_workflow = yaml.load(cpu_profile_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+          cpu_profile_events = set((cpu_profile_workflow.get("on") or {}).keys())
+          if cpu_profile_events != {"workflow_dispatch", "workflow_call", "pull_request"}:
+              raise SystemExit(f"Offline CPU profile workflow has unexpected triggers: {sorted(cpu_profile_events)}")
+          cpu_profile_job = (cpu_profile_workflow.get("jobs") or {}).get("profile-isolated-components") or {}
+          cpu_profile_env = cpu_profile_job.get("env") or {}
+          for secret_name in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "MOLTBOOK_API_KEY", "MOLTBOOK_API_TOKEN"):
+              if cpu_profile_env.get(secret_name) != "":
+                  raise SystemExit(f"Offline CPU profile must keep {secret_name} empty.")
+          cpu_profile_steps = cpu_profile_job.get("steps") or []
+          thread_profile_steps = [
+              step for step in cpu_profile_steps
+              if step.get("name") == "Profile one thread participation work unit"
+          ]
+          if len(thread_profile_steps) != 1:
+              raise SystemExit("Offline CPU profile must run exactly one focused thread-participation profile.")
+          thread_profile_run = thread_profile_steps[0].get("run", "")
+          required_profile_fragments = (
+              "--cpu-prof",
+              "Workflow public-action preparation executes one thread participation action as a bounded durable step",
+              "grep -Fq",
+          )
+          missing_profile_fragments = [fragment for fragment in required_profile_fragments if fragment not in thread_profile_run]
+          if missing_profile_fragments:
+              raise SystemExit(f"Thread-participation CPU profile is incomplete: {missing_profile_fragments}")
+          release_jobs = release_workflow.get("jobs") or {}
+          profile_gate_job = release_jobs.get("offline-cpu-profile") or {}
+          deploy_gate_job = release_jobs.get("validate-and-deploy") or {}
+          if profile_gate_job.get("uses") != "./.github/workflows/rusty-candidate-offline-cpu-profile.yml":
+              raise SystemExit("Production release must call the reusable offline CPU profile workflow.")
+          if profile_gate_job.get("if") != deploy_gate_job.get("if"):
+              raise SystemExit("Offline CPU profile and production deployment must share the same owner-only release gate.")
+          deploy_needs = deploy_gate_job.get("needs") or []
+          if isinstance(deploy_needs, str):
+              deploy_needs = [deploy_needs]
+          if "offline-cpu-profile" not in deploy_needs:
+              raise SystemExit("Production deployment must wait for the offline CPU profile to pass.")
           runtime_path = Path(".github/workflows/deploy-isolated-runtime.yml")
           runtime_deploy = yaml.load(runtime_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
           if set((runtime_deploy.get("on") or {}).keys()) != {"workflow_dispatch"}:
@@ -294,7 +335,7 @@ jobs:
             echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
           else
             git fetch --no-tags origin main --depth=1
-            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
+            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml .github/workflows/rusty-candidate-offline-cpu-profile.yml; do
               git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
               if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
                 echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
