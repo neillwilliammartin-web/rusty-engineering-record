@@ -901,7 +901,7 @@ export async function runPublicActionReadbackStep({
       }, runtime.ports, job, intent, previousOutcome, now, Date.parse(now));
       outcome = {
         ...outcome,
-        readbackPerformed: Boolean(outcome?.publicReadback && typeof outcome.publicReadback === 'object')
+        readbackPerformed: outcome?.readbackPerformed === true
       };
     }
     const resolution = outcome?.resolution ?? existingOutcome?.resolution ?? null;
