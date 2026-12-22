@@ -22,6 +22,16 @@ function graphqlResponse({ neurons = 250.4, requests = [95] } = {}) {
   };
 }
 
+function workerSettingsResponse(usage_model = 'bundled', user_limits = null) {
+  return {
+    success: true,
+    result: {
+      usage_model,
+      ...(user_limits === null ? {} : { user_limits })
+    }
+  };
+}
+
 function workflowResponse(workflows = [{
   name: 'rusty-diagnostics-workflow-20261125',
   script_deleted: true,
@@ -65,11 +75,25 @@ function evaluate(overrides = {}) {
     graphqlResponse: graphqlResponse(),
     workflowResponse: workflowResponse(),
     workflowInstancesResponse: null,
+    workerSettingsResponse: workerSettingsResponse(),
     since,
     until,
     ...overrides
   });
 }
+
+test('rejects the Standard usage model because it is available only on Workers Paid', () => {
+  assert.throws(() => evaluate({
+    workerSettingsResponse: workerSettingsResponse('standard')
+  }), /not accepted for the Cloudflare Free-only/);
+});
+
+test('fails closed when the Rusty Worker usage model cannot be verified', () => {
+  assert.throws(() => evaluate({ workerSettingsResponse: null }), /usage model/);
+  assert.throws(() => evaluate({
+    workerSettingsResponse: { success: true, result: {} }
+  }), /usage model/);
+});
 
 test('accepts account-wide AI, Worker request and Workflow usage with protected Free reserves', () => {
   const result = evaluate();
