@@ -339,20 +339,6 @@ jobs:
           set -euo pipefail
           bundle_dir="artifacts/rusty-production-candidate"
           rebuild_dir="artifacts/rusty-production-candidate-rebuild"
-          # Wrangler names the bundle after the configured main entrypoint.
-          # The controlled release verifier consumes a canonical index.js path,
-          # so rename only the exact configured entrypoint and its source map.
-          main_path="$(sed -nE 's/^[[:space:]]*"main"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' wrangler.production-live.jsonc | head -n 1)"
-          main_name="$(basename "$main_path")"
-          test -n "$main_name"
-          for dir in "$bundle_dir" "$rebuild_dir"; do
-            if [[ "$main_name" != "index.js" ]]; then
-              test -s "$dir/$main_name"
-              test -s "$dir/$main_name.map"
-              mv "$dir/$main_name" "$dir/index.js"
-              mv "$dir/$main_name.map" "$dir/index.js.map"
-            fi
-          done
           # Wrangler embeds the chosen output directory in sourceRoot.
           # Verify the two expected paths, then canonicalise only that path field.
           first_source_root="$(jq -r '.sourceRoot' "$bundle_dir/index.js.map")"
