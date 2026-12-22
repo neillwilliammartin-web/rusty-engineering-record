@@ -1,5 +1,6 @@
 // This regression suite is part of the shared two-stage release Source CI contract.
 // Keep the source-CI push trigger anchored to this release regression test.
+// This alias branch validates the exact candidate tree without changing runtime behavior.
 // Guard Cloudflare's deployed-class requirement, legacy-safe staging and rollback across both versions.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
