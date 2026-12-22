@@ -6,16 +6,16 @@ export const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
 export const REQUEST_TIMEOUT_MS = 60_000;
 export const MAX_CAPTURE_CHARS = 60_000;
 
-const POSTS_CAPTURE = String.raw\`(() => "__RUSTY_POSTS_VIEW__" + (document.body?.innerText ?? ""))()\`;
-const COMMENTS_CLICK = String.raw\`(() => {
+const POSTS_CAPTURE = String.raw`(() => "__RUSTY_POSTS_VIEW__" + (document.body?.innerText ?? ""))()`;
+const COMMENTS_CLICK = String.raw`(() => {
   const candidates = Array.from(document.querySelectorAll('button,[role="tab"],a,[data-state]'));
   const target = candidates.find((element) => /^Comments(?:\\s*\\(\\d+\\))?$/i.test((element.innerText || element.textContent || '').trim()));
   if (!target) return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: false, reason: "Comments tab control not found" });
   target.click();
   return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: true, label: (target.innerText || target.textContent || '').trim() });
-})()\`;
-const COMMENTS_CAPTURE = String.raw\`(() => "__RUSTY_COMMENTS_VIEW__" + (document.body?.innerText ?? ""))()\`;
-const POSTS_DOM_CAPTURE = String.raw\`(() => {
+})()`;
+const COMMENTS_CAPTURE = String.raw`(() => "__RUSTY_COMMENTS_VIEW__" + (document.body?.innerText ?? ""))()`;
+const POSTS_DOM_CAPTURE = String.raw`(() => {
   const items = Array.from(document.querySelectorAll('[data-post-id],[data-comment-id]')).map(element => ({
     id: element.getAttribute('data-post-id') || element.getAttribute('data-comment-id'),
     idAttribute: element.hasAttribute('data-post-id') ? 'data-post-id' : 'data-comment-id',
@@ -27,8 +27,8 @@ const POSTS_DOM_CAPTURE = String.raw\`(() => {
     text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
   })).filter(link => /\\/(?:posts?|comments?|threads?|p)\\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
   return "__RUSTY_POSTS_DOM__" + JSON.stringify({ items, links });
-})()\`;
-const COMMENTS_DOM_CAPTURE = String.raw\`(() => {
+})()`;
+const COMMENTS_DOM_CAPTURE = String.raw`(() => {
   const items = Array.from(document.querySelectorAll('[data-post-id],[data-comment-id]')).map(element => ({
     id: element.getAttribute('data-comment-id') || element.getAttribute('data-post-id'),
     idAttribute: element.hasAttribute('data-comment-id') ? 'data-comment-id' : 'data-post-id',
@@ -40,7 +40,7 @@ const COMMENTS_DOM_CAPTURE = String.raw\`(() => {
     text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
   })).filter(link => /\\/(?:posts?|comments?|threads?|p)\\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
   return "__RUSTY_COMMENTS_DOM__" + JSON.stringify({ items, links });
-})()\`;
+})()`;
 
 export function buildScrapeRequest() {
   return {
