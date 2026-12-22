@@ -1520,7 +1520,9 @@ test('green public Verified badge is required and counted as the successful outc
         details: {
           actionKind: 'ordinary-comment', attempted: true, confirmed: true,
           resolution: 'visible', verificationRequired: true,
-          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+          verificationStatus: 'verified', publicVerificationStatus: 'verified',
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true }
         }
       }),
       createHeartbeatEvent({
@@ -1530,7 +1532,9 @@ test('green public Verified badge is required and counted as the successful outc
         details: {
           actionKind: 'post', attempted: true, confirmed: true,
           resolution: 'visible', verificationRequired: true,
-          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+          verificationStatus: 'verified', publicVerificationStatus: 'verified',
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true }
         }
       })
     ]
@@ -1562,7 +1566,9 @@ test('notification replies require public badge evidence even when submission ve
           wakeSlot: '2026-12-18T17:15:00.000Z',
           actionKind: 'notification-reply', attempted: true, confirmed: true,
           resolution: 'visible', verificationRequired: true,
-          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+          verificationStatus: 'verified', publicVerificationStatus: 'verified',
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true }
         }
       }),
       createHeartbeatEvent({
