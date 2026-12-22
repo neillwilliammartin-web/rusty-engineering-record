@@ -122,7 +122,7 @@ test('running public jobs with an intent but no submission marker re-enter due s
 test('in-memory repository checkpoints preparation then claims exactly one public submitter', async () => {
   const { repository } = fixture();
   const at = '2026-12-07T12:00:00.000Z';
-  const owner = { ...job('prepared-marker-owner', 2), state: 'running' };
+  const owner = { ...job('prepared-marker-owner', 2, null, { kind: 'notification-reply' }), state: 'running' };
   await repository.saveJob(owner);
   const intent = {
     id: owner.id,
