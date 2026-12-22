@@ -78,7 +78,7 @@ function workflowStepGroups({
         datetime: new Date(slotEpoch + 2000).toISOString(),
         eventType: 'WORKFLOW_RUNNING',
         instanceId,
-        stepCount: 45,
+        stepCount: 46,
         sampleInterval: workflowSampleInterval,
         workflowName: 'rusty-research-workflow'
       };
@@ -92,8 +92,8 @@ function workflowStepGroups({
         workflowName: 'rusty-research-workflow'
       };
       const perStepEvents = includePerStepCpu
-        ? Array.from({ length: 45 }, (_, stepIndex) => ({
-            cpuTime: workflowStepOutlierMs !== null && stepIndex === 44
+        ? Array.from({ length: 46 }, (_, stepIndex) => ({
+            cpuTime: workflowStepOutlierMs !== null && stepIndex === 45
               ? workflowStepOutlierMs : workflowStepCpuMs,
             datetime: new Date(slotEpoch + (stepIndex + 4) * 1000).toISOString(),
             eventType: 'STEP_SUCCESS',
@@ -231,8 +231,8 @@ test('post-activation CPU evidence follows observed WORKFLOW_RUNNING rows withou
   assert.equal(result.workflowCpuAggregateSampleCount, 24);
   assert.equal(result.workflowCpuInstanceCount, 12);
   assert.equal(result.workflowCpuAggregateTotalMs, 12 * 45);
-  assert.equal(result.workflowStepCountTotal, 12 * 45);
-  assert.equal(result.workflowCpuAverageMsPerStep, 1);
+  assert.equal(result.workflowStepCountTotal, 12 * 46);
+  assert.equal(result.workflowCpuAverageMsPerStep, 45 / 46);
   assert.equal(result.workflowCpuAggregateExact, true);
   assert.equal(result.workflowCpuSampleIntervalMax, 1);
   assert.equal(result.workflowStepCpuSampleCount, 0);
@@ -263,7 +263,7 @@ test('a failed natural Workflow event blocks post-activation acceptance', () => 
 test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actually supplies it', () => {
   const result = evaluate({ workflowPresent: true, includePerStepCpu: true, workflowStepCpuMs: 2 });
   assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
-  assert.equal(result.workflowStepCpuSampleCount, 12 * 45);
+  assert.equal(result.workflowStepCpuSampleCount, 12 * 46);
   assert.equal(result.workflowStepCpuP95Ms, 2);
   assert.equal(result.workflowStepCpuMaxMs, 2);
   assert.equal(result.workflowStepCpuTargetMet, true);
