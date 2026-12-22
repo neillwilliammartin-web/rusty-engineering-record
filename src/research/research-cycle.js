@@ -703,9 +703,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     };
     let allowSearches = true;
     if (source.type === 'search') {
-      const searchBudgetDate = observedAt.slice(0, 10);
+      const searchBudgetHeartbeatId = requestHeartbeatId;
       if (!planCheckpoint || planCheckpoint.scanId !== prefix ||
-          planCheckpoint.searchBudgetDate !== searchBudgetDate ||
+          planCheckpoint.searchBudgetHeartbeatId !== searchBudgetHeartbeatId ||
           typeof planCheckpoint.allowSearches !== 'boolean') {
         const budget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
           ? sources.getDiscussionDiscoveryBudgetSnapshot()
@@ -725,7 +725,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           workProfile: planProfile,
           sources: descriptors,
           allowSearches,
-          searchBudgetDate,
+          searchBudgetHeartbeatId,
           requiredSupplementaryRequests: required,
           remainingAtDecision: Number.isFinite(budget?.remaining) ? budget.remaining : null
         });
@@ -779,7 +779,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     if (existing && !(source.type === 'search' &&
         existing.status === 'deferred' &&
         existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
-        planCheckpoint?.searchBudgetDate !== observedAt.slice(0, 10))) {
+        existing.requestHeartbeatId !== requestHeartbeatId)) {
       const current = currentBudgetSnapshot();
       const sameHeartbeat = existing.requestHeartbeatId === requestHeartbeatId ||
         (existing.subrequestBudgetSnapshot?.scopeId &&
@@ -803,57 +803,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ? 'supplementary-search-budget-reserved'
           : 'discovery-request-budget-exhausted'
       };
-      const deferredRecord = {
-        id: checkpointId,
-        kind: 'discussion-discovery-source',
-        lane: 'owner_other',
-        subjectId: source.sourceId,
-        createdAt: existing?.createdAt ?? observedAt,
-        heartbeatId: prefix,
-        requestHeartbeatId,
-        workProfile: planCheckpoint?.workProfile ?? workProfile,
-        sourceId: source.sourceId,
-        type: source.type,
-        broadDiscovery: source.broadDiscovery === true,
-        status: 'deferred',
-        diagnostic,
-        posts: [],
-        reservedRequestLane: 'research-discovery',
-        subrequestBudgetSnapshot: currentBudgetSnapshot()
-      };
-      let savedDeferred = null;
-      if (typeof repository.createResearchRecordIfAbsent === 'function') {
-        const claimed = await repository.createResearchRecordIfAbsent(deferredRecord);
-        savedDeferred = claimed?.record ?? null;
-        if (!claimed?.created) {
-          savedDeferred ??= await loadRecord(checkpointId);
-          if (!savedDeferred) {
-            throw new Error('deferred discussion source checkpoint was not durably created');
-          }
-          if (savedDeferred.status === 'reserved') {
-            return {
-              observedAt,
-              discussionDiscoveryCompleted: false,
-              discussionSourceDiagnostics: [{
-                ...diagnostic,
-                reason: 'source-read-reservation-owned-by-another-execution'
-              }],
-              workUnit: { completed: false },
-              ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
-            };
-          }
-        }
-      } else {
-        savedDeferred = await repository.saveResearchRecord(deferredRecord);
-      }
-      if (!savedDeferred) {
-        throw new Error('deferred discussion source checkpoint was not durably saved');
-      }
+      // Do not checkpoint a budget-deferred source as complete. Its scan
+      // identity remains active so the next heartbeat can retry with a fresh
+      // protected request budget. No external request has been sent.
       return {
         observedAt,
         discussionDiscoveryCompleted: false,
-        discussionSourceDiagnostics: [savedDeferred.diagnostic ?? diagnostic],
-        workUnit: { completed: true },
+        discussionSourceDiagnostics: [diagnostic],
+        workUnit: { completed: false },
         ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
       };
     }
