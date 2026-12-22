@@ -338,6 +338,44 @@ test('fails closed when active Workflow CPU analytics do not include step invoca
   }), /does not include Workflow step invocations/);
 });
 
+test('measures Workflow CPU against only the natural slots since activation', () => {
+  const cpuUntil = '2026-12-22T02:30:00.000Z';
+  const workflowCpuStart = '2026-12-22T02:15:00.000Z';
+  const result = evaluate({
+    cpuUntil,
+    workflowCpuStart,
+    workflowResponse: activeRustyWorkflow({ created_on: workflowCpuStart }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0, workflowCpuStart)
+    ]),
+    graphqlResponse: graphqlResponse({
+      cpuUntil,
+      workflowCpuStart,
+      workflowCpuSamples: [{ p95: 1_000, p999: 1_000 }],
+      workflowCpuRequestsPerGroup: 1,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  });
+
+  assert.equal(result.workerInvocationCpuWorkflowRequestCount, 1);
+  assert.equal(result.workerInvocationCpuTargetMet, true);
+  assert.equal(result.scheduledCpuTargetMet, true);
+  assert.equal(result.postActivationScheduledCpuSampleCount, 1);
+});
+
+test('does not count unrelated non-Cron Worker events as Workflow steps', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0)
+    ]),
+    graphqlResponse: graphqlResponse({
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'fetch'
+    })
+  }), /does not include Workflow step invocations/);
+});
+
 test('fails closed when active Workflow Worker invocation CPU p95 reaches the 5 ms target', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
