@@ -250,6 +250,61 @@ test('reply selection skips self-authored and malformed public comment records',
   assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
+test('acknowledgement selection skips completed but unverified replies and returns only verified IDs', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-22T00:25:00.000Z';
+  const entries = [
+    { notificationId: 'moltbook-notification:visible-unverified', jobId: 'notification-reply:visible-unverified', verificationStatus: 'pending' },
+    { notificationId: 'moltbook-notification:verified', jobId: 'notification-reply:verified', verificationStatus: 'verified' }
+  ];
+  for (const entry of entries) {
+    await repository.saveNotification({
+      id: entry.notificationId,
+      source: 'moltbook-post-comment',
+      postId: 'post-' + entry.notificationId,
+      commentId: 'comment-' + entry.notificationId,
+      authorName: 'Ada',
+      content: 'Private draft context must not leave the synchronizer.',
+      receivedAt: '2026-12-22T00:10:00.000Z'
+    });
+    await repository.saveJob({
+      id: entry.jobId,
+      kind: 'notification-reply',
+      state: 'completed',
+      payload: { notificationId: entry.notificationId }
+    });
+    await repository.linkNotificationReplyJob(entry.notificationId, entry.jobId);
+    await repository.setPublicOutcome(entry.jobId, {
+      resolution: { state: 'visible' },
+      publicReadback: 'visible',
+      publicReadbackEvidence: {
+        available: true,
+        visible: true,
+        threadListed: true,
+        verificationStatus: entry.verificationStatus,
+        readbackSource: 'authenticated-thread-comments'
+      }
+    });
+  }
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
+  assert.deepEqual(selected, {
+    status: 'available',
+    notificationId: entries[1].notificationId,
+    replyJobId: entries[1].jobId
+  });
+  assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
+});
+
 test('notification reply acknowledgement requires authoritative verified thread readback and is replay-safe', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:20:00.000Z';
