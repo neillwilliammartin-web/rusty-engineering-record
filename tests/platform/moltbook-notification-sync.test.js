@@ -788,6 +788,29 @@ function makeRepository() {
     async listPendingNotifications(limit = 500) {
       return [...notifications.values()].filter(item => !item.acknowledgedAt && !item.expiredAt && !item.retiredAt).slice(0, limit).map(item => structuredClone(item));
     },
+    async listPendingNotificationsWithJobs(limit = 500) {
+      return [...notifications.values()]
+        .filter(item => !item.acknowledgedAt && !item.expiredAt && !item.retiredAt)
+        .slice(0, limit)
+        .map(item => ({
+          ...structuredClone(item),
+          linkedReplyJob: structuredClone(jobs.get(item.replyJobId) ?? null)
+        }));
+    },
+    async listPublicActionStatesForJobs(jobIds) {
+      return jobIds.map(jobId => {
+        const job = jobs.get(jobId);
+        return job ? {
+          jobId,
+          intent: {
+            id: jobId,
+            kind: job.kind,
+            payload: structuredClone(job.payload ?? {})
+          },
+          outcome: structuredClone(publicOutcomes.get(jobId) ?? null)
+        } : null;
+      }).filter(Boolean);
+    },
     async listOpenJobs(limit = 500) {
       return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
     },
