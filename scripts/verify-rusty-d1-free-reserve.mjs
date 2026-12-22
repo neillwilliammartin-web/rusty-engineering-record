@@ -113,7 +113,7 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workerCpuLimitMs: 10,
   workerCronCpuP95WorkingLimitMs: 5,
   workerCronCpuLookbackHours: 48,
-  workerCronCpuMinimumSamples: 48,
+  workerCronCpuExpectedSamples: 96,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
   workflowStepsPerHeartbeat: 45,
@@ -189,13 +189,13 @@ function readAccountAnalytics(response, { cpuStart, until }) {
   requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
     'Cloudflare Worker request usage data is missing or may be truncated.');
   requireCondition(Array.isArray(cpuGroups) &&
-    cpuGroups.length >= FREE_PLAN_LIMITS.workerCronCpuMinimumSamples &&
-    cpuGroups.length < 1000,
-  'Cloudflare Rusty Worker CPU history is missing, too short or may be truncated; Free CPU compliance cannot be verified.');
+    cpuGroups.length === FREE_PLAN_LIMITS.workerCronCpuExpectedSamples,
+  'Cloudflare Rusty Worker CPU history must contain all 96 expected natural Cron invocations; Free CPU compliance cannot be verified.');
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
+  const seenCronSlots = new Set();
   const cpuValues = cpuGroups.map((group, index) => {
     const dimensions = group?.dimensions;
     requireCondition(dimensions?.scriptName === 'rusty-moltbook-live' &&
@@ -205,9 +205,14 @@ function readAccountAnalytics(response, { cpuStart, until }) {
     requireCondition(Number.isFinite(timestamp) &&
       timestamp >= Date.parse(cpuStart) && timestamp < Date.parse(until),
     `Rusty Worker CPU sample ${index} falls outside the requested lookback window.`);
-    const minute = new Date(timestamp).getUTCMinutes();
+    const date = new Date(timestamp);
+    const minute = date.getUTCMinutes();
     requireCondition(minute === 15 || minute === 45,
       'Rusty Worker CPU history contains an invocation outside the approved natural Cron minutes.');
+    const cronSlotMinute = Math.floor(timestamp / 60_000);
+    requireCondition(!seenCronSlots.has(cronSlotMinute),
+      'Rusty Worker CPU history contains a duplicate natural Cron slot.');
+    seenCronSlots.add(cronSlotMinute);
     const requests = safeAnalyticsInteger(group?.sum?.requests, 'Rusty scheduled Worker requests per CPU sample');
     const errors = safeAnalyticsInteger(group?.sum?.errors, 'Rusty scheduled Worker errors per CPU sample');
     requireCondition(requests === 1 && errors === 0,
@@ -217,6 +222,8 @@ function readAccountAnalytics(response, { cpuStart, until }) {
     requireCondition(p99 >= p50, 'Cloudflare returned inconsistent Rusty Worker CPU quantiles.');
     return p99;
   });
+  requireCondition(seenCronSlots.size === FREE_PLAN_LIMITS.workerCronCpuExpectedSamples,
+    'Rusty Worker CPU history is missing one or more expected natural Cron slots.');
   const medianUs = percentile(cpuValues, 0.5);
   const p95Us = percentile(cpuValues, 0.95);
   const maxUs = Math.max(...cpuValues);

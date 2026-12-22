@@ -210,8 +210,11 @@ test('fails closed when any live scheduled CPU sample reaches the 10 ms Free lim
 
 test('fails closed when scheduled CPU history is too short or incomplete', () => {
   assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 95 }, () => 1_000) })
+  }), /all 96 expected natural Cron invocations/);
+  assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 47 }, () => 1_000) })
-  }), /history is missing, too short/);
+  }), /all 96 expected natural Cron invocations/);
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuStatus: 'error' })
   }), /did not complete successfully/);
@@ -239,6 +242,13 @@ test('fails closed when existing Workflow instances leave insufficient account-w
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse(instances)
   }), /Workflow steps estimated today/);
+});
+
+test('fails closed when the 48-hour CPU history duplicates a natural Cron slot', () => {
+  const response = graphqlResponse();
+  const groups = response.data.viewer.accounts[0].rustyCronCpuGroups;
+  groups[1].dimensions.datetime = groups[0].dimensions.datetime;
+  assert.throws(() => evaluate({ graphqlResponse: response }), /duplicate natural Cron slot/);
 });
 
 test('fails closed when a CPU sample aggregates duplicate scheduled requests', () => {
