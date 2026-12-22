@@ -2160,16 +2160,27 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     ownAgentName: 'rustybollocks',
     workProfile: 'b'
   });
-  assert.equal(second.votesAttempted, 1);
-  assert.equal(second.votesAccepted, 1);
-  assert.deepEqual(voteCalls[1], {
-    targetType: 'post',
-    targetId: 'phishing-agent-post',
-    direction: 'down'
+  assert.equal(second.votesAttempted, 0, 'Profile B must remain read-only');
+  assert.equal(second.votesAccepted, 0);
+  assert.equal(second.voteDeferredByReadOnlyProfile, true);
+  assert.equal(voteCalls.length, 1, 'Profile B must not create another public vote');
+
+  const third = await runAutonomousResearchCycle({
+    now: '2026-12-09T23:00:00Z',
+    settings,
+    sources,
+    repository,
+    publicActionState,
+    ownAgentName: 'rustybollocks',
+    workProfile: 'a'
   });
+  assert.equal(third.votesAttempted, 0, 'suspicious material is skipped, never downvoted');
+  assert.equal(third.votesSkippedSuspicious, 1);
+  assert.equal(voteCalls.length, 1, 'only the original positive upvote may be sent');
   assert.equal(voteCalls.filter(vote => vote.targetId === 'high-quality-agent-post').length, 1);
   const records = await baseRepository.listResearchRecords({ kind: 'vote-decision' });
-  assert.deepEqual(records.map(record => record.status).sort(), ['voted', 'voted']);
+  assert.deepEqual(records.map(record => record.status), ['voted']);
+  assert.equal(records.some(record => record.targetId === 'phishing-agent-post'), false);
 });
 
 test('alternating profiles split optional research feeds while discussion discovery runs on both', async t => {
