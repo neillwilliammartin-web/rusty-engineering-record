@@ -1,4 +1,4 @@
-// Guard the staged deployment order: Wrangler's one-step deploy promotes before Workflow registration.
+// Guard the documented Cloudflare Workflow creation order and the legacy-safe staged release.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -11,6 +11,10 @@ const productionConfig = JSON.parse(readFileSync(
   new URL('../wrangler.production-live.jsonc', import.meta.url),
   'utf8'
 ));
+const stagingConfig = JSON.parse(readFileSync(
+  new URL('../wrangler.production-stage.jsonc', import.meta.url),
+  'utf8'
+));
 
 function stepIndex(name) {
   const index = releaseWorkflow.indexOf(`- name: ${name}`);
@@ -18,121 +22,134 @@ function stepIndex(name) {
   return index;
 }
 
-test('registers the production Workflow while the previous Worker version is still live', () => {
+test('deploys the WorkflowEntrypoint class before creating its Cloudflare Workflow resource', () => {
   const capturePrevious = stepIndex('Capture the currently active 100 percent Worker version for rollback');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
-  const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
-  const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
-  const safeGap = stepIndex('Wait for a safe gap between natural Cron heartbeats');
-  const promote = stepIndex('Promote the exact staged candidate version to 100 percent');
+  const uploadStage = stepIndex('Upload the exact validated candidate as a legacy-safe staging Worker version');
+  const waitStage = stepIndex('Wait for a safe gap before activating the legacy-safe staging Worker');
+  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
+  const verifyStage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
+  const register = stepIndex('Create the approved production Workflow resource after deploying its class');
+  const verifyResource = stepIndex('Verify Workflow resource registration while the legacy-safe Worker remains live');
+  const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
+  const waitFinal = stepIndex('Wait for a safe gap before enabling the Workflow launcher');
+  const promoteFinal = stepIndex('Promote the exact Workflow-enabled candidate version to 100 percent');
   const verifyBundle = stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
 
   assert.ok(capturePrevious < confirmCron);
-  assert.ok(confirmCron < upload);
-  assert.ok(upload < preflight);
-  assert.ok(preflight < register);
+  assert.ok(confirmCron < preflight);
+  assert.ok(preflight < uploadStage);
+  assert.ok(uploadStage < waitStage);
+  assert.ok(waitStage < promoteStage);
+  assert.ok(promoteStage < verifyStage);
+  assert.ok(verifyStage < register);
   assert.ok(register < verifyResource);
-  assert.ok(verifyResource < safeGap);
-  assert.ok(safeGap < promote);
-  assert.ok(promote < verifyBundle);
+  assert.ok(verifyResource < uploadFinal);
+  assert.ok(uploadFinal < waitFinal);
+  assert.ok(waitFinal < promoteFinal);
+  assert.ok(promoteFinal < verifyBundle);
   assert.ok(verifyBundle < verifyBindings);
   assert.ok(verifyBindings < verifyTraffic);
 });
 
-test('production promotion uploads an undeployed version and uses the stable Workflow API before promotion', () => {
-  const start = stepIndex('Capture the currently active 100 percent Worker version for rollback');
-  const end = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
-  const releaseBlock = releaseWorkflow.slice(start, end);
-
-  assert.match(releaseBlock, /wrangler versions upload/);
-  assert.match(releaseBlock, /--request PUT/);
-  assert.match(releaseBlock, /workflows\/rusty-research-workflow/);
-  assert.match(releaseBlock, /wrangler versions deploy/);
-  assert.doesNotMatch(releaseBlock, /wrangler triggers deploy/);
-  assert.doesNotMatch(
-    releaseBlock,
-    /wrangler deploy\s+["']?\$RUNNER_TEMP\/rusty-deploy\/index\.js["']?\s+--no-bundle\s+--config/
-  );
-});
-
-test('failed post-upload release stages restore the previous version if the candidate received traffic', () => {
-  assert.ok(releaseWorkflow.includes(
-    "if: ${{ always() && (failure() || cancelled()) && steps.candidate_version.outcome == 'success' }}"
-  ));
-  assert.match(releaseWorkflow, /wrangler rollback "\$PREVIOUS_VERSION_ID"/);
-  assert.doesNotMatch(releaseWorkflow, /wrangler versions rollback/);
-  assert.doesNotMatch(releaseWorkflow, /wrangler rollback "\$PREVIOUS_VERSION_ID"[\\s\\S]{0,160}--yes/);
-  assert.match(releaseWorkflow, /--message "Automatic rollback after failed Rusty release verification"/);
-  assert.match(releaseWorkflow, /active_candidate/);
-  assert.match(releaseWorkflow, /Previous Worker version restored to 100 percent/);
-});
-
-test('the staged Workflow API registration matches the production binding and fail-closed config', () => {
-  const workflow = productionConfig.workflows.find(item => item.name === 'rusty-research-workflow');
-  assert.ok(workflow);
-  assert.equal(workflow.binding, 'RUSTY_RESEARCH_WORKFLOW');
-  assert.equal(workflow.class_name, 'RustyResearchWorkflow');
-  assert.equal(productionConfig.name, 'rusty-moltbook-live');
+test('the first deployed version is legacy-safe and contains the class without enabling Workflow calls', () => {
+  assert.equal(stagingConfig.name, productionConfig.name);
+  assert.equal(stagingConfig.main, productionConfig.main);
+  assert.deepEqual(stagingConfig.triggers.crons, ['15,45 * * * *']);
+  assert.deepEqual(stagingConfig.d1_databases, productionConfig.d1_databases);
+  assert.deepEqual(stagingConfig.ai, productionConfig.ai);
+  assert.equal(stagingConfig.vars.RUSTY_WORKFLOW_REQUIRED, 'false');
+  assert.equal(stagingConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
+  assert.equal(stagingConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
+  assert.equal(stagingConfig.workflows, undefined);
   assert.equal(productionConfig.vars.RUSTY_WORKFLOW_REQUIRED, 'true');
-  assert.equal(productionConfig.triggers.crons[0], '15,45 * * * *');
+  assert.equal(productionConfig.workflows[0].class_name, 'RustyResearchWorkflow');
+  assert.equal(productionConfig.workflows[0].binding, 'RUSTY_RESEARCH_WORKFLOW');
 
-  const registerStart = stepIndex('Create the approved production Workflow resource against the staged class');
-  const verifyStart = stepIndex('Verify Workflow resource registration while the old Worker remains live');
-  const registration = releaseWorkflow.slice(registerStart, verifyStart);
-  assert.ok(registration.includes(`"script_name":"${productionConfig.name}"`));
-  assert.ok(registration.includes(`"class_name":"${workflow.class_name}"`));
+  const verifyStart = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
+  const registerStart = stepIndex('Create the approved production Workflow resource after deploying its class');
+  const stageVerification = releaseWorkflow.slice(verifyStart, registerStart);
+  assert.match(stageVerification, /RUSTY_WORKFLOW_REQUIRED/);
+  assert.match(stageVerification, /\.text == "false"/);
+  assert.match(stageVerification, /select\(\.type == "workflow" and \.name == "RUSTY_RESEARCH_WORKFLOW"\)\] \| length == 0/);
+  assert.match(stageVerification, /15,45 \\* \\* \\* \\*/);
 });
 
-test('Workflow registration is checked before promotion while Cron and old traffic remain unchanged', () => {
-  const start = stepIndex('Verify Workflow resource registration while the old Worker remains live');
-  const end = stepIndex('Wait for a safe gap between natural Cron heartbeats');
-  const prePromotion = releaseWorkflow.slice(start, end);
+test('Workflow API registration happens only after the staging version is deployed', () => {
+  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
+  const register = stepIndex('Create the approved production Workflow resource after deploying its class');
+  const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
+  const registration = releaseWorkflow.slice(register, uploadFinal);
 
-  assert.match(prePromotion, /rusty-research-workflow/);
-  assert.match(prePromotion, /RustyResearchWorkflow/);
-  assert.match(prePromotion, /PREVIOUS_VERSION_ID/);
-  assert.match(prePromotion, /15,45 \* \* \* \*/);
-  assert.match(releaseWorkflow, /quiet_seconds=600/);
-  assert.match(releaseWorkflow, /max_wait_seconds=1800/);
+  assert.ok(promoteStage < register);
+  assert.match(registration, /--request PUT/);
+  assert.match(registration, /workflows\\/rusty-research-workflow/);
+  assert.match(registration, /RustyResearchWorkflow/);
+  assert.match(registration, /WORKFLOW_PREEXISTING/);
+  assert.match(registration, /Reusing the already registered Rusty Workflow resource without updating it/);
 });
 
-test('failed staged release deletes only a Workflow resource newly created by that attempt', () => {
-  const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
+test('final Workflow-enabled promotion uploads and deploys the exact candidate after resource verification', () => {
+  const verifyResource = stepIndex('Verify Workflow resource registration while the legacy-safe Worker remains live');
+  const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
+  const promoteFinal = stepIndex('Promote the exact Workflow-enabled candidate version to 100 percent');
+  const finalBlock = releaseWorkflow.slice(uploadFinal, stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact'));
+
+  assert.ok(verifyResource < uploadFinal);
+  assert.match(finalBlock, /wrangler versions upload/);
+  assert.match(finalBlock, /wrangler\.production-live\.jsonc/);
+  assert.match(finalBlock, /wrangler versions deploy/);
+  assert.match(releaseWorkflow.slice(promoteFinal), /CANDIDATE_VERSION_ID/);
+  assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
+});
+
+test('failed release restores the exact previous Worker whether staging or final candidate is active', () => {
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
-  const preflightBlock = releaseWorkflow.slice(preflight, register);
-  const registrationBlock = releaseWorkflow.slice(register, rollback);
   const rollbackBlock = releaseWorkflow.slice(rollback);
 
-  assert.match(preflightBlock, /workflows\/rusty-research-workflow/);
-  assert.match(preflightBlock, /\[\[ "\$status" == "404" \]\]/);
-  assert.match(preflightBlock, /workflows\.api\.error\.workflow\.not_found/);
+  assert.ok(releaseWorkflow.includes(
+    "if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}"
+  ));
+  assert.match(rollbackBlock, /STAGE_VERSION_ID/);
+  assert.match(rollbackBlock, /CANDIDATE_VERSION_ID/);
+  assert.match(rollbackBlock, /active_stage/);
+  assert.match(rollbackBlock, /active_candidate/);
+  assert.match(rollbackBlock, /wrangler rollback "\$PREVIOUS_VERSION_ID"/);
+  assert.doesNotMatch(rollbackBlock, /wrangler versions rollback/);
+  assert.match(rollbackBlock, /Previous Worker version restored to 100 percent/);
+  assert.match(rollbackBlock, /15,45 \\* \\* \\* \\*/);
+});
+
+test('failed staged release deletes only a newly created, empty Workflow after Worker rollback', () => {
+  const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
+  const register = stepIndex('Create the approved production Workflow resource after deploying its class');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const preflightBlock = releaseWorkflow.slice(preflight, stepIndex('Upload the exact validated candidate as a legacy-safe staging Worker version'));
+  const registrationBlock = releaseWorkflow.slice(register, stepIndex('Verify Workflow resource registration while the legacy-safe Worker remains live'));
+  const rollbackBlock = releaseWorkflow.slice(rollback);
+
+  assert.match(preflightBlock, /workflows\\/rusty-research-workflow/);
   assert.match(preflightBlock, /preexisting=false/);
   assert.match(preflightBlock, /preexisting=true/);
+  assert.match(preflightBlock, /workflow_id=/);
   assert.match(registrationBlock, /id: workflow_registration/);
-  assert.ok(registrationBlock.includes('workflow_id=$workflow_id'));
   assert.match(rollbackBlock, /WORKFLOW_PREEXISTING/);
   assert.match(rollbackBlock, /CREATED_WORKFLOW_ID/);
-  assert.ok(rollbackBlock.includes('WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}'));
-  assert.ok(rollbackBlock.includes('CREATED_WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}'));
   assert.match(rollbackBlock, /--request DELETE/);
   assert.ok(rollbackBlock.includes('.result.id == $id'));
   assert.ok(rollbackBlock.includes('.result.instances'));
   assert.ok(rollbackBlock.includes('Preserved the Workflow resource because it has existing or unverified instances'));
-  assert.ok(rollbackBlock.includes('Preserved the new Workflow resource because this release did not capture its exact resource ID'));
   assert.ok(
     rollbackBlock.indexOf('.result.instances') < rollbackBlock.indexOf('--request DELETE'),
     'cleanup must verify all Workflow instance counters before DELETE'
   );
   assert.match(rollbackBlock, /Preserved the Workflow resource that existed before this release/);
-  assert.match(rollbackBlock, /Workflow preflight did not complete, so registration was never attempted/);
   assert.ok(
     rollbackBlock.indexOf('Previous Worker version restored to 100 percent; production Cron remains unchanged.') <
-    rollbackBlock.indexOf('--request DELETE'),
+      rollbackBlock.indexOf('--request DELETE'),
     'cleanup must happen only after the previous Worker and Cron have been verified'
   );
 });
