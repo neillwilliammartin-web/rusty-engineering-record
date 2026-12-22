@@ -375,6 +375,37 @@ test('keeps legacy Worker invocation CPU as a baseline before Workflow activatio
   assert.equal(result.workerInvocationCpuP999MaxMs, 650);
 });
 
+test('does not mistake Workflow-level success events with stepCount for per-step CPU samples', () => {
+  const workflowLevelEvents = [
+    {
+      cpuTime: 0,
+      datetime: '2026-12-22T01:15:00.000Z',
+      eventType: 'WORKFLOW_SUCCESS',
+      instanceId: 'rusty-online-202612220115',
+      stepCount: 45,
+      sampleInterval: 1,
+      workflowName: 'rusty-research-workflow'
+    },
+    {
+      cpuTime: 886,
+      datetime: '2026-12-22T01:15:01.000Z',
+      eventType: 'WORKFLOW_RUNNING',
+      instanceId: 'rusty-online-202612220115',
+      stepCount: 0,
+      sampleInterval: 1,
+      workflowName: 'rusty-research-workflow'
+    }
+  ];
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowCpuRequestsPerGroup: 1,
+      workflowStepEvents: workflowLevelEvents
+    })
+  }), /not a successful step/);
+});
+
 test('fails closed when active Workflow CPU analytics do not include step invocations', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
