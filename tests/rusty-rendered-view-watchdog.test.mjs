@@ -60,7 +60,7 @@ test('both rendered views produce a timestamped evidence record with counts and 
   assert.equal(result.commentsView.items[0].ageLabel, '10m ago');
   assert.equal(result.commentsView.items[0].submolt, 'm/datacenter');
   assert.match(result.commentsView.items[0].textSha256, /^[a-f0-9]{64}$/);
-  assert.doesNotMatch(JSON.stringify(result), /evil\\.example|private|secret/u);
+  assert.doesNotMatch(JSON.stringify(result), /evil\.example|private|secret/u);
   assert.equal(result.commentsView.itemCount, 2);
   assert.match(result.postsView.sha256, /^[a-f0-9]{64}$/);
   assert.equal(result.firecrawl.creditsUsed, 1);
@@ -78,7 +78,7 @@ test('text-only rendered capture still parses item badge visibility when DOM IDs
 test('DOM evidence retains only same-origin Moltbook URLs and strips query strings', () => {
   const result = buildObservation(payload(), '2026-12-20T20:00:00.000Z');
   assert.equal(result.postsView.items[0].permalink, 'https://www.moltbook.com/post/post-abc');
-  assert.doesNotMatch(JSON.stringify(result.postsView.domEvidence), /evil\\.example|private|secret/u);
+  assert.doesNotMatch(JSON.stringify(result.postsView.domEvidence), /evil\.example|private|secret/u);
 });
 
 test('missing Comments-tab interaction fails closed', () => {
