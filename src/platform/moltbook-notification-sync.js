@@ -2340,6 +2340,83 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
+    async recordRenderedReplyReadbackWorkUnit({
+      replyJobId,
+      renderedReadbackEvidence,
+      recordedAt = clock.now()
+    } = {}) {
+      const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
+      const at = iso(recordedAt);
+      if (!safeReplyJobId || safeReplyJobId.length > 200 ||
+          /[\\u0000-\\u001f]/u.test(safeReplyJobId) || !at) {
+        throw new TypeError('rendered notification reply readback requires a valid job ID and timestamp');
+      }
+      if (typeof repository.getJob !== 'function' ||
+          typeof repository.getNotification !== 'function' ||
+          typeof repository.getPublicOutcome !== 'function' ||
+          (typeof repository.recordPublicOutcome !== 'function' &&
+            typeof repository.setPublicOutcome !== 'function')) {
+        return Object.freeze({
+          status: 'unavailable',
+          reason: 'rendered-notification-reply-readback-storage-unavailable'
+        });
+      }
+      const job = await repository.getJob(safeReplyJobId);
+      if (!job || job.kind !== 'notification-reply' || job.state !== 'completed' ||
+          typeof job.payload?.notificationId !== 'string' ||
+          job.payload.notificationId.length > 200) {
+        return Object.freeze({ status: 'held', reason: 'reply-job-is-not-confirmed-complete' });
+      }
+      const notification = await repository.getNotification(job.payload.notificationId);
+      if (!notification || notification.source !== 'moltbook-post-comment' ||
+          notification.replyJobId !== safeReplyJobId || notification.acknowledgedAt ||
+          notification.expiredAt || notification.retiredAt) {
+        return Object.freeze({ status: 'held', reason: 'notification-is-not-pending-for-this-reply' });
+      }
+      const outcome = await repository.getPublicOutcome(safeReplyJobId);
+      if (!outcome || typeof outcome !== 'object') {
+        return Object.freeze({ status: 'held', reason: 'authoritative-public-readback-not-confirmed' });
+      }
+      const supplied = renderedReadbackEvidence && typeof renderedReadbackEvidence === 'object'
+        ? renderedReadbackEvidence : {};
+      const normalizedEvidence = Object.freeze({
+        source: supplied.source,
+        available: supplied.available === true,
+        visible: supplied.visible === true,
+        threadListed: supplied.threadListed === true,
+        postId: typeof supplied.postId === 'string' ? supplied.postId : '',
+        parentCommentId: typeof supplied.parentCommentId === 'string' ? supplied.parentCommentId : '',
+        replyCommentId: typeof supplied.replyCommentId === 'string' ? supplied.replyCommentId : '',
+        verificationBadge: supplied.verificationBadge,
+        verificationBadgeColor: supplied.verificationBadgeColor,
+        capturedAt: iso(supplied.capturedAt)
+      });
+      const candidateOutcome = { ...outcome, renderedReadbackEvidence: normalizedEvidence };
+      if (!isVerifiedRenderedNotificationReply(notification, job, candidateOutcome, at)) {
+        return Object.freeze({
+          status: 'held',
+          reason: 'rendered-verified-public-readback-not-confirmed'
+        });
+      }
+      if (typeof repository.recordPublicOutcome === 'function') {
+        await repository.recordPublicOutcome(safeReplyJobId, candidateOutcome);
+      } else {
+        const saved = await repository.setPublicOutcome(safeReplyJobId, candidateOutcome);
+        if (saved === false) throw new Error('rendered-notification-reply-readback-save-not-confirmed');
+      }
+      const confirmed = await repository.getPublicOutcome(safeReplyJobId);
+      if (!isVerifiedRenderedNotificationReply(notification, job, confirmed, at) ||
+          !sameRenderedNotificationReplyEvidence(
+            normalizedEvidence, confirmed?.renderedReadbackEvidence
+          )) {
+        throw new Error('rendered-notification-reply-readback-readback-not-confirmed');
+      }
+      return Object.freeze({
+        status: 'recorded',
+        replyJobId: safeReplyJobId,
+        renderedReadbackEvidence: Object.freeze({ ...confirmed.renderedReadbackEvidence })
+      });
+    },
     async selectReplyAcknowledgementWorkUnit({ checkedAt = clock.now() } = {}) {
       const at = iso(checkedAt);
       if (!at) throw new TypeError('notification reply acknowledgement selection requires a valid timestamp');
