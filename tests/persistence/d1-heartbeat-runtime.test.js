@@ -1098,7 +1098,7 @@ test('uncertain community action recovery settles AI usage and preserves its sep
   assert.equal(platform.writes.length, 0);
 });
 
-test('stale recovery reconciles many community reservations with one D1 update and readback', async () => {
+test('stale recovery bounds readbacks and reconciles many community reservations in batches', async () => {
   const clock = createFakeClock('2026-12-08T05:00:00.000Z');
   const baseDb = createD1();
   const queryCounts = { communityUpdates: 0, bulkReadbacks: 0, jobBatchReads: 0, jobSingleReads: 0 };
@@ -1183,14 +1183,24 @@ test('stale recovery reconciles many community reservations with one D1 update a
   queryCounts.jobBatchReads = 0;
   queryCounts.jobSingleReads = 0;
 
-  const recovered = await runtime.recoverStaleRun(clock.now());
-  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  const passes = [];
+  for (let pass = 0; pass < count / 2; pass += 1) {
+    const readbacksBefore = readbacks.length;
+    const result = await runtime.recoverStaleRun(clock.now());
+    assert.equal(readbacks.length - readbacksBefore, 2,
+      'each stale recovery pass is capped at two public readbacks');
+    passes.push(result);
+    assert.equal(result.released, pass === count / 2 - 1,
+      'the stale lease stays held until every batch has been reconciled');
+  }
+  const reconciledActions = passes.flatMap(result => result.reconciledActions ?? []);
+  const heldActions = passes.flatMap(result => result.heldActions ?? []);
   assert.equal(readbacks.length, count);
-  assert.equal(recovered.reconciledActions.length, 1);
-  assert.equal(recovered.heldActions.length, count - 1);
-  assert.equal(queryCounts.communityUpdates, 1);
-  assert.equal(queryCounts.bulkReadbacks, 1);
-  assert.equal(queryCounts.jobBatchReads, 1);
+  assert.equal(reconciledActions.length, 1);
+  assert.equal(heldActions.length, count - 1);
+  assert.equal(queryCounts.communityUpdates, count / 2);
+  assert.equal(queryCounts.bulkReadbacks, count / 2);
+  assert.equal(queryCounts.jobBatchReads, count / 2);
   assert.equal(queryCounts.jobSingleReads, 0);
   for (const item of keys) {
     assert.equal((await runtime.repository.getCommunityActionReservation(item.key)).status,

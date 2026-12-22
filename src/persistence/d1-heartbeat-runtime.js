@@ -13,6 +13,7 @@ import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
+const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
 function safeStepBudgetDiagnostic(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -250,7 +251,32 @@ export function createD1HeartbeatRuntime({
 
       const reconciledActions = [];
       const heldActions = [];
-      const actionsToRecover = inspection.staleRun.actions.filter(action => action.intent);
+      const terminalJobStates = new Set(['held','completed','failed']);
+      const pendingUsageJobIds = new Set(
+        (inspection.staleRun.pendingReservations ?? [])
+          .map(reservation => reservation?.job_id)
+          .filter(jobId => typeof jobId === 'string' && jobId)
+      );
+      const pendingCommunityActionKeys = new Set();
+      for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
+        if (reservation?.status !== 'pending') continue;
+        const key = typeof reservation.idempotency_key === 'string' ? reservation.idempotency_key : '';
+        const marker = key.lastIndexOf(':community:');
+        if (marker > 0) pendingCommunityActionKeys.add(key.slice(0, marker));
+      }
+      // Only process a small number of unresolved actions per natural wake.
+      // Terminal uncertain jobs with already-uncertain reservations need no
+      // repeated GET; visible outcomes and any still-open reservations remain
+      // eligible for settlement. Unprocessed actions keep the stale lease held
+      // and are picked up on the next scheduled wake.
+      const actionsToRecover = inspection.staleRun.actions
+        .filter(action => action.intent &&
+          ['queued','deferred','running','held','completed','failed'].includes(action.jobState) &&
+          (!terminalJobStates.has(action.jobState) ||
+            !action.outcomeRecorded ||
+            pendingUsageJobIds.has(action.jobId) ||
+            pendingCommunityActionKeys.has(action.intent.idempotencyKey)))
+        .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
       const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
       const jobsById = new Map();
       if (typeof repository.listJobsByIds === 'function') {
