@@ -496,3 +496,58 @@ test('a held job with a definitive not-visible outcome closes its marker without
   assert.equal(result.job.state, 'held');
   assert.deepEqual(calls, [['complete-marker', actionId, 'not-visible']]);
 });
+
+
+test('legacy terminal readback outcome without a submission marker still finalises the job', async () => {
+  const step = durableStep();
+  const calls = [];
+  const legacyJob = { ...job, state: 'running' };
+  const existingOutcome = {
+    actionId,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      verificationStatus: 'verified'
+    },
+    submissionEvidence: null,
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  };
+  const repository = {
+    async getPublicActionSubmission() { return null; },
+    async getPublicActionIntent() { return intent; },
+    async getPublicOutcome() { return existingOutcome; },
+    async getJob() { return legacyJob; },
+    async getHeartbeatState() { return heartbeatState(); },
+    async updateJob(updated) {
+      calls.push(['update-job', updated.state, updated.reason]);
+      return true;
+    }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      storage: {}
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 4
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
+  assert.deepEqual(calls, [
+    ['update-job', 'completed', 'public-readback-confirmed-during-recovery']
+  ]);
+});
