@@ -1,3 +1,17 @@
+## RUSTY-20261222-020 — keep supplementary /home reads out of the inbox-draining Workflow
+
+- **Decision:** the candidate Workflow must not issue a supplementary `/home` request while the primary notification inbox is being drained. The runtime notification adapter does not receive a separate `homeReadClient`, and `runResearchWorkflowInstance` does not invoke the home activity step.
+- **Reason:** this preserves the production release branch's request-allocation decision and prevents a supplementary activity read from competing with inbox/comment work or protected research capacity. The optional helper rejects use before the inbox cursor is null.
+- **Implementation boundary:** this is a candidate-only alignment. No production adapter, Worker, Cron, binding, database or live Moltbook behaviour was changed. Reconsider only through a separately reviewed change after the primary inbox is drained and request budgets are re-evaluated.
+
+## RUSTY-20261222-021 — draft at most one saved public notification reply per heartbeat
+
+- **Decision:** notification reply drafting is a separate durable Workflow unit. It selects one due saved public post-comment notification, carries only its ID in the envelope, and persists the deterministic reply job/retry marker before the step completes.
+- **Limits:** at most one notification reply draft attempt per heartbeat; public writes remain a separate phase and continue to use the existing shared action cap, 15/day notification-reply subcap, three-action heartbeat cap and 21-second gap. Private messages and self-authored comments are excluded.
+- **Recovery:** if expiry cannot be durably confirmed, retain the selected notification ID and hold the work unit. If an AI draft attempt fails after its retry marker is saved, complete the durable unit and let the persisted cooldown control the next attempt.
+- **Evidence:** offline tests only; no live Moltbook request or public reply was made. PR #963 remains draft and unmerged.
+
+---
 ## 2026-12-22 — Notification reply drafting is a separate durable work unit; inbox cursor commits last
 
 **Decision ID:** RUSTY-20261222-020  
