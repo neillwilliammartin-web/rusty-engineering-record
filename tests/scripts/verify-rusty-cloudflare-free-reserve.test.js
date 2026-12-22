@@ -322,12 +322,13 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
-  assert.equal(result.plannedRemainingStepsToday, 1_935);
-  assert.equal(result.projectedWorkflowStepsToday, 1_935);
-  assert.equal(result.projectedWorkflowStepHeadroom, 465);
+  assert.equal(result.plannedRemainingStepsToday, 1_978);
+  assert.equal(result.projectedWorkflowStepsToday, 1_978);
+  assert.equal(result.projectedWorkflowStepHeadroom, 422);
   assert.equal(result.activeWorkflowCount, 0);
-  assert.equal(result.plannedStepsPerDay, 2_160);
-  assert.equal(result.workflowStepHeadroomPerDay, 840);
+  assert.equal(result.plannedStepsPerDay, 2_208);
+  assert.equal(result.workflowStepHeadroomPerDay, 792);
+  assert.equal(result.workflowWorkingHeadroomPerDay, 192);
   assert.equal(result.plannedSubrequestsPerInstance, 49);
   assert.equal(result.subrequestHeadroomPerInstance, 1);
   assert.match(result.analyticsSource, /not a billing meter/);
