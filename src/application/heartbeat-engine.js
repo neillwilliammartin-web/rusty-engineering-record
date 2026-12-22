@@ -1851,7 +1851,10 @@ export async function runHeartbeat(input, ports) {
       input.readbackRecoveries.push({
         jobId: candidate.id,
         kind: candidate.kind,
+        jobState: typeof result.job?.state === 'string' ? result.job.state : 'unknown',
         publicReadback: result.publicReadback ?? 'unavailable',
+        publicVerificationStatus: result.publicVerificationStatus ??
+          result.publicReadbackEvidence?.verificationStatus ?? 'unknown',
         resolution: result.resolution ?? null,
         // Preserve bounded, sanitised readback diagnostics without a new request.
         publicReadbackEvidence: result.publicReadbackEvidence ?? null,
