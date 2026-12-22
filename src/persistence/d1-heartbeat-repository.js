@@ -1538,16 +1538,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource};
     },
-    async getPendingUsageReservationForJob(jobId, bucketName, at = now()) {
+    async getPendingUsageReservationForJob(jobId, bucketName) {
       const owner = text(jobId, 'jobId');
       const bucket = text(bucketName, 'bucket');
-      const timestamp = iso(at, 'now');
-      const day = timestamp.slice(0, 10);
+      // A public action can outlive its UTC day. Search all days and fail closed
+      // if more than one outstanding reservation could belong to this intent.
       const matches = await all(
         `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
          FROM rusty_usage_reservations
-         WHERE job_id=? AND bucket=? AND day_utc=? AND status IN ('pending','unknown')
-         ORDER BY created_at DESC,id DESC LIMIT 2`, owner, bucket, day
+         WHERE job_id=? AND bucket=? AND status IN ('pending','unknown')
+         ORDER BY created_at DESC,id DESC LIMIT 2`, owner, bucket
       );
       if (matches.length > 1) return { status: 'ambiguous', reservation: null };
       if (!matches.length) return { status: 'not-found', reservation: null };
