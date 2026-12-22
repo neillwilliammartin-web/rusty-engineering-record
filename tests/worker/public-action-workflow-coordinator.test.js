@@ -244,3 +244,39 @@ test('readback step recovers a started marker with GET only and checkpoints hear
   assert.deepEqual(replay, result);
   assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
 });
+
+
+test('marker-backed public-action Workflow leaves community actions to their separate recovery lane', async () => {
+  const step = durableStep();
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() {
+        calls.push('due-jobs');
+        return [
+          { id: 'follow-one', kind: 'follow-agent', state: 'queued' },
+          { id: 'thread-one', kind: 'thread-participation', state: 'queued' }
+        ];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      platform: {
+        async submit() { calls.push('POST'); throw new Error('community action must not use the marker-backed lane'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+  assert.equal(result.status, 'no-due-public-action');
+  assert.deepEqual(calls, ['due-jobs']);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.phase, 'notification-page');
+});
