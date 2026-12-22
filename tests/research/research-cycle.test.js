@@ -3271,3 +3271,96 @@ test('an exhausted discovery lane defers a source before primary or fallback tra
   assert.equal(result.discussionSourceDiagnostics[0].status, 'deferred');
   assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
 });
+
+
+test('durable discussion aggregation ranks the full 161-post source set and finalises without external reads', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-aggregate-profile.json');
+  const { createMoltbookResearchSources, planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:00:00.000Z';
+  const heartbeatId = 'rusty-online-20261222010000000';
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  assert.equal(sourcePlan.length, 7);
+  const posts = Array.from({ length: 161 }, (_, index) => {
+    const eligible = index < 95;
+    const id = 'aggregate-post-' + String(index).padStart(3, '0');
+    return {
+      id,
+      title: eligible
+        ? 'Air conditioning maintenance handover question ' + index
+        : 'Garden compost and bird feeder discussion ' + index,
+      content: eligible
+        ? 'A practical discussion about HVAC servicing, maintenance handovers and the evidence that proves the job is complete.'
+        : 'A practical discussion about compost, garden birds and seasonal planting in a small outdoor space.',
+      created_at: new Date(Date.parse(now) - (index % 12) * 60 * 60_000).toISOString(),
+      author: { id: 'aggregate-author-' + index, name: 'Aggregate Author ' + index, karma: 240 },
+      upvotes: 2 + (index % 5),
+      comment_count: 1 + (index % 7),
+      url: 'https://www.moltbook.com/post/' + id
+    };
+  });
+  const perSourceCounts = [40, 40, 40, 10, 10, 10, 11];
+  let offset = 0;
+  for (let index = 0; index < sourcePlan.length; index += 1) {
+    const source = sourcePlan[index];
+    const sourcePosts = posts.slice(offset, offset + perSourceCounts[index]).map(post =>
+      source.type === 'submolt' ? { ...post, submolt_name: source.submolt } : post
+    );
+    await repository.saveResearchRecord({
+      id: 'discussion-source:' + heartbeatId + ':' + source.sourceId,
+      kind: 'discussion-discovery-source',
+      lane: 'owner_other',
+      subjectId: source.sourceId,
+      createdAt: now,
+      heartbeatId,
+      workProfile: 'b',
+      sourceId: source.sourceId,
+      type: source.type,
+      broadDiscovery: source.broadDiscovery === true,
+      status: 'available',
+      diagnostic: { source: source.sourceId, status: 'available', itemCount: sourcePosts.length },
+      posts: sourcePosts
+    });
+    offset += perSourceCounts[index];
+  }
+  assert.equal(offset, 161);
+
+  const client = {
+    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+    async getPublicPosts() { throw new Error('aggregation must not perform a public feed read'); },
+    async getPosts() { throw new Error('aggregation must not perform a feed read'); },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({
+    client,
+    interests: ['air conditioning', 'HVAC', 'maintenance']
+  });
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {
+      interests: ['air conditioning', 'HVAC', 'maintenance'],
+      discussionScanLimit: 50,
+      discussionCandidatesPerCycle: 5,
+      discussionMaxAgeHours: 72,
+      discussionMaxComments: 80
+    },
+    sources,
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  });
+
+  assert.equal(result.discussionDiscoveryCompleted, true);
+  assert.equal(result.discussionCandidatesSaved, 5);
+  assert.equal(result.discussionsFound, 5);
+  assert.equal(result.discussionSourceDiagnostics.sourcePostCount, 161);
+  assert.equal(result.discussionSourceDiagnostics.eligibleDiscussionCount, 105);
+  const saved = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 20 });
+  assert.equal(saved.length, 5);
+  assert.ok(saved.every(candidate => candidate.status === 'discovered'));
+  const finalization = await repository.getResearchRecord('discussion-discovery-finalized:' + heartbeatId);
+  assert.equal(finalization.discussionCandidatesSaved, 5);
+  assert.equal(finalization.sourceDiagnostics.length, 7);
+});
