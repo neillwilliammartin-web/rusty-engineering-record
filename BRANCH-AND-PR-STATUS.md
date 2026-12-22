@@ -1,3 +1,21 @@
+## 2026-12-22T00:31Z — rendered Verified acknowledgement gate validated
+
+- Active candidate PR: [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`.
+- Exact tested code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`. All five gates passed:
+  - Source CI [50935593160]: **1,974/1,974 tests passed, zero failures**.
+  - Fast PR feedback [50935593107].
+  - Offline verification [50935593114].
+  - First-pass writing regression [50935593211].
+  - Candidate offline CPU profile [50935593134].
+- PR remains **open / draft / unmerged / mergeable**.
+- Candidate notification workflow now includes durable inbox/post/comment processing, one reply draft/queue unit, deferred inbox-page cursor commit, a rendered-evidence ingestion step, and a fail-closed rendered-Verified acknowledgement scan.
+- Acknowledgement requires the exact notification/job/action-intent identity, API thread readback and fresh Firecrawl rendered evidence showing the exact reply in the exact thread with the green `Verified` badge. API-only verification is insufficient.
+- The rendered-evidence step only validates and persists supplied Firecrawl evidence; it does not scrape. No Firecrawl credits were used. Public write, API readback and actual Firecrawl capture are not yet integrated into the main Workflow.
+- Production Worker v331 remains at 100% traffic; natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow resource/binding, migration, deployment, manual trigger/restart or public action. £0 / Cloudflare Free only.
+- Live CPU incident remains unresolved; offline CPU profiling is not live Cloudflare CPU proof.
+
+---
+
 ## 2026-12-22T00:10Z — notification post/reply work units validated
 
 - **Active PR:** [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`. PR is open, draft and unmerged. GitHub currently reports `mergeable=true`; the PR remains draft and unmerged, and no merge is attempted.
