@@ -8,25 +8,14 @@ import {
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
 
-function graphqlResponse({
-  neurons = 250.4,
-  requests = [95],
-  workflowSteps = [0],
-  otherWorkflowEvents = []
-} = {}) {
+function graphqlResponse({ neurons = 250.4, requests = [95] } = {}) {
   return {
     errors: null,
     data: {
       viewer: {
         accounts: [{
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
-          workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
-          workflowStepGroups: [
-            ...workflowSteps.map(count => ({ count, dimensions: { eventType: 'STEP_START' } })),
-            ...otherWorkflowEvents.map(({ count, eventType }) => ({
-              count, dimensions: { eventType }
-            }))
-          ]
+          workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } }))
         }]
       }
     }
@@ -45,10 +34,37 @@ function workflowResponse(workflows = [{
   };
 }
 
+function workflowInstancesResponse(instances = []) {
+  return {
+    success: true,
+    result: instances,
+    result_info: { count: instances.length, per_page: 100, cursor: null }
+  };
+}
+
+function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', overrides = {}) {
+  return {
+    id: 'rusty-online-2026122200300' + String(index).padStart(3, '0'),
+    created_on: createdOn,
+    status: 'complete',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function activeRustyWorkflow() {
+  return workflowResponse([{
+    name: 'rusty-research-workflow',
+    script_deleted: false,
+    instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0 }
+  }]);
+}
+
 function evaluate(overrides = {}) {
   return evaluateCloudflareFreeReserve({
     graphqlResponse: graphqlResponse(),
     workflowResponse: workflowResponse(),
+    workflowInstancesResponse: null,
     since,
     until,
     ...overrides
@@ -61,7 +77,8 @@ test('accepts account-wide AI, Worker request and Workflow usage with protected 
   assert.equal(result.protectedWorkersAiNeuronReserve, 3_179);
   assert.equal(result.accountWideWorkersRequests, 95);
   assert.equal(result.protectedWorkersRequestReserve, 25_000);
-  assert.equal(result.accountWideWorkflowStepsUsedToday, 0);
+  assert.equal(result.accountWideWorkflowInstancesToday, 0);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
   assert.equal(result.plannedRemainingStepsToday, 1_935);
   assert.equal(result.projectedWorkflowStepsToday, 1_935);
@@ -74,16 +91,12 @@ test('accepts account-wide AI, Worker request and Workflow usage with protected 
   assert.match(result.analyticsSource, /not a billing meter/);
 });
 
-test('sums every account-wide Workers AI, Worker request and Workflow step analytics group', () => {
+test('sums every account-wide Workers AI and Worker request analytics group', () => {
   const result = evaluate({
-    graphqlResponse: graphqlResponse({
-      neurons: 100.25, requests: [100, 200, 300], workflowSteps: [20, 30, 40]
-    })
+    graphqlResponse: graphqlResponse({ neurons: 100.25, requests: [100, 200, 300] })
   });
   assert.equal(result.accountWideWorkersAiNeurons, 100.25);
   assert.equal(result.accountWideWorkersRequests, 600);
-  assert.equal(result.accountWideWorkflowStepsUsedToday, 90);
-  assert.equal(result.projectedWorkflowStepsToday, 2_025);
 });
 
 test('fails closed when account-wide Workers AI usage reaches its protected working limit', () => {
@@ -98,71 +111,104 @@ test('fails closed when account-wide Worker requests reach their protected worki
   }), /exceeds the protected working limit/);
 });
 
-test('fails closed when existing Workflow steps leave insufficient account-wide headroom', () => {
-  assert.throws(() => evaluate({
-    graphqlResponse: graphqlResponse({ workflowSteps: [500] })
-  }), /Workflow steps used today/);
-});
-
-test('counts only STEP_START events and ignores Workflow lifecycle, success and retry events', () => {
+test('estimates Workflow steps conservatively from every current-day instance', () => {
   const result = evaluate({
-    graphqlResponse: graphqlResponse({
-      workflowSteps: [20, 30],
-      otherWorkflowEvents: [
-        { count: 400, eventType: 'WORKFLOW_START' },
-        { count: 800, eventType: 'STEP_SUCCESS' },
-        { count: 50, eventType: 'ATTEMPT_START' },
-        { count: 25, eventType: 'ROLLBACK_STEP_START' }
-      ]
-    })
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(1),
+      completeInstance(2, '2026-12-22T00:45:00.000Z')
+    ])
   });
-  assert.equal(result.accountWideWorkflowStepsUsedToday, 50);
-  assert.equal(result.projectedWorkflowStepsToday, 1_985);
+  assert.equal(result.accountWideWorkflowInstancesToday, 2);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 90);
+  assert.equal(result.projectedWorkflowStepsToday, 2_025);
 });
 
-test('fails closed when a Workflow analytics group omits its event type', () => {
-  const malformed = graphqlResponse();
-  malformed.data.viewer.accounts[0].workflowStepGroups[0].dimensions = {};
-  assert.throws(() => evaluate({ graphqlResponse: malformed }), /event-type dimensions/);
+test('fails closed when existing Workflow instances leave insufficient account-wide headroom', () => {
+  const instances = Array.from({ length: 11 }, (_, index) => completeInstance(index));
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse(instances)
+  }), /Workflow steps estimated today/);
 });
 
 test('projects only the remaining natural Cron steps for the current UTC day', () => {
+  const instances = Array.from({ length: 22 }, (_, index) => completeInstance(index));
   const result = evaluate({
     until: '2026-12-22T12:20:00.000Z',
-    graphqlResponse: graphqlResponse({ workflowSteps: [1_000] })
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse(instances)
   });
   assert.equal(result.remainingHeartbeatsToday, 23);
   assert.equal(result.plannedRemainingStepsToday, 1_035);
-  assert.equal(result.projectedWorkflowStepsToday, 2_035);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 990);
+  assert.equal(result.projectedWorkflowStepsToday, 2_025);
 });
 
-test('fails closed when Workflow step analytics are missing or truncated', () => {
-  const missing = graphqlResponse();
-  delete missing.data.viewer.accounts[0].workflowStepGroups;
-  assert.throws(() => evaluate({ graphqlResponse: missing }), /Workflow step usage data is missing/);
+test('fails closed when Workflow instances exceed the natural daily Cron schedule', () => {
+  const instances = Array.from({ length: 49 }, (_, index) => completeInstance(index));
   assert.throws(() => evaluate({
-    graphqlResponse: graphqlResponse({ workflowSteps: Array.from({ length: 10000 }, () => 0) })
-  }), /Workflow step usage data is missing/);
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse(instances)
+  }), /more Workflow instances today/);
 });
 
-test('fails closed on GraphQL errors, missing account data or truncated analytics', () => {
+test('fails closed on unfinished, errored, terminated or non-binding Workflow instances', () => {
+  for (const overrides of [
+    { status: 'running' },
+    { status: 'errored' },
+    { status: 'terminated' },
+    { trigger_source: 'api' }
+  ]) {
+    assert.throws(() => evaluate({
+      workflowResponse: activeRustyWorkflow(),
+      workflowInstancesResponse: workflowInstancesResponse([completeInstance(1, undefined, overrides)])
+    }), /not complete|not created through the scheduled Worker binding/);
+  }
+});
+
+test('fails closed when Workflow instance identity or timestamps do not match a natural heartbeat', () => {
   assert.throws(() => evaluate({
-    graphqlResponse: { errors: [{ message: 'analytics permission denied' }], data: {} }
-  }), /GraphQL returned errors/);
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(1, undefined, { id: 'manual-test-instance' })
+    ])
+  }), /natural Rusty heartbeat ID format/);
   assert.throws(() => evaluate({
-    graphqlResponse: { errors: 'malformed', data: { viewer: { accounts: [] } } }
-  }), /GraphQL returned errors/);
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(1, '2026-12-21T23:59:00.000Z')
+    ])
+  }), /outside the current UTC-day query window/);
+});
+
+test('fails closed when current-day Workflow instance results are paginated or incomplete', () => {
   assert.throws(() => evaluate({
-    graphqlResponse: { data: { viewer: { accounts: [] } } }
-  }), /exactly one account/);
-  assert.throws(() => evaluate({
-    graphqlResponse: {
-      data: { viewer: { accounts: [{
-        aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: 0 } }],
-        workersInvocationsAdaptive: Array.from({ length: 1_000 }, () => ({ sum: { requests: 0 } }))
-      }] } }
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: {
+      ...workflowInstancesResponse([completeInstance(1)]),
+      result_info: { count: 2, per_page: 100, cursor: null }
     }
-  }), /missing or may be truncated/);
+  }), /instance list is incomplete/);
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: {
+      ...workflowInstancesResponse([completeInstance(1)]),
+      result_info: { count: 1, per_page: 1, cursor: 'next-page' }
+    }
+  }), /instance list is paginated/);
+});
+
+test('requires current-day Workflow instances whenever the expected Workflow is active', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow()
+  }), /omitted current-day Rusty Workflow instances/);
+});
+
+test('rejects Workflow instance data when the expected Workflow is absent', () => {
+  assert.throws(() => evaluate({
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /supplied without the expected active Rusty Workflow/);
 });
 
 test('fails closed when another active Workflow could consume account step allowance', () => {
@@ -170,79 +216,36 @@ test('fails closed when another active Workflow could consume account step allow
     workflowResponse: workflowResponse([{
       name: 'unrelated-active-workflow',
       script_deleted: false,
-      instances: {
-        total: 0, queued: 0, running: 0, waiting: 0, paused: 0,
-        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0
-      }
+      instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0 }
     }])
   }), /Another active Cloudflare Workflow exists/);
 });
 
-test('accepts an idle Rusty Workflow when optional state counters are omitted by Cloudflare', () => {
-  const result = evaluate({
-    workflowResponse: workflowResponse([{
-      name: 'rusty-research-workflow',
-      script_deleted: false,
-      instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0 }
-    }])
-  });
-  assert.equal(result.activeWorkflowCount, 1);
-});
-
-test('fails closed while the Rusty Workflow has active or errored instances', () => {
+test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: {
-        total: 1, queued: 0, running: 1, waiting: 0, paused: 0,
-        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0
-      }
-    }])
+      instances: { total: 1, queued: 0, running: 1, waiting: 0, errored: 0 }
+    }]),
+    workflowInstancesResponse: workflowInstancesResponse([])
   }), /active or errored instances/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: {
-        total: 1, queued: 0, running: 0, waiting: 0, paused: 0,
-        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 1
-      }
-    }])
+      instances: { total: 1, queued: 0, running: 0, waiting: 0, errored: 1 }
+    }]),
+    workflowInstancesResponse: workflowInstancesResponse([])
   }), /active or errored instances/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: {
-        total: 0, queued: 0, running: 0, waiting: 0, paused: 0,
-        waitingForPause: 0, rollingBack: 0, unknown: 0
-      }
-    }])
+      instances: { total: 0, queued: 0, running: 0, waiting: 0 }
+    }]),
+    workflowInstancesResponse: workflowInstancesResponse([])
   }), /invalid Workflow errored instance count/);
-});
-
-test('fails closed when a paused or transitioning Workflow instance remains', () => {
-  assert.throws(() => evaluate({
-    workflowResponse: workflowResponse([{
-      name: 'rusty-research-workflow',
-      script_deleted: false,
-      instances: {
-        total: 1, queued: 0, running: 0, waiting: 0, paused: 1,
-        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0
-      }
-    }])
-  }), /active or errored instances/);
-  assert.throws(() => evaluate({
-    workflowResponse: workflowResponse([{
-      name: 'rusty-research-workflow',
-      script_deleted: false,
-      instances: {
-        total: 1, queued: 0, running: 0, waiting: 0, paused: 0,
-        waitingForPause: 0, rollingBack: 1, unknown: 0, errored: 0
-      }
-    }])
-  }), /active or errored instances/);
 });
 
 test('fails closed when Workflow inventory is incomplete or malformed', () => {
@@ -250,10 +253,7 @@ test('fails closed when Workflow inventory is incomplete or malformed', () => {
     workflowResponse: { success: false, result: [], result_info: { total_count: 0 } }
   }), /complete account Workflow list/);
   assert.throws(() => evaluate({
-    workflowResponse: {
-      success: true, result: [],
-      result_info: { total_count: 1 }
-    }
+    workflowResponse: { success: true, result: [], result_info: { total_count: 1 } }
   }), /Workflow list is incomplete/);
 });
 
@@ -278,17 +278,41 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[0].options.method, 'POST');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
   const graphBody = JSON.parse(calls[0].options.body);
-  assert.match(graphBody.query, /workflowsAdaptiveGroups/);
-  assert.match(graphBody.query, /dimensions \{ eventType \}/);
-  assert.doesNotMatch(graphBody.query, /filter: \{[^}]*eventType/);
-  assert.match(graphBody.query, /datetimeHour_geq: \$start/);
-  assert.match(graphBody.query, /datetimeHour_leq: \$end/);
+  assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
   assert.equal(graphBody.variables.start, since);
   assert.equal(graphBody.variables.end, until);
   assert.equal(calls[1].options.method, 'GET');
   assert.match(calls[1].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
   assert.equal(result.plannedStepsPerDay, 2_160);
+});
+
+test('reads current-day instances only for the expected active Rusty Workflow', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    const body = url.endsWith('/graphql')
+      ? graphqlResponse()
+      : url.includes('/instances?')
+        ? workflowInstancesResponse([completeInstance(1)])
+        : activeRustyWorkflow();
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until)
+  });
+  assert.equal(calls.length, 3);
+  assert.match(calls[2].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
+  assert.match(calls[2].url, /date_start=2026-12-22/);
+  assert.match(calls[2].url, /date_end=2026-12-22/);
+  assert.equal(result.accountWideWorkflowInstancesToday, 1);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 45);
 });
 
 test('does not make requests when required credentials are missing', async () => {
