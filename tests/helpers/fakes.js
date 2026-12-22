@@ -43,9 +43,9 @@ export function createFakePlatform() {
         published: true
       };
     },
-    async readPublic(actionId) {
+    async readPublic(actionId, intent) {
       const visible = readbacks.includes(actionId);
-      return {
+      const base = {
         available: true,
         visible,
         verified: visible,
@@ -53,6 +53,32 @@ export function createFakePlatform() {
         actionId,
         ...(visible ? { remoteId: actionId } : {})
       };
+      if (!visible) return base;
+      if (intent?.kind === 'post') {
+        return {
+          ...base,
+          profileListed: true,
+          renderedListed: true,
+          profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: {
+            source: 'public-profile-posts-tab-html', found: true, verified: true
+          },
+          readbackSource: 'anonymous-public-individual-post-api'
+        };
+      }
+      if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent?.kind)) {
+        return {
+          ...base,
+          threadListed: true,
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: {
+            source: 'public-post-page-html', found: true, verified: true
+          }
+        };
+      }
+      return base;
     }
   };
 }
