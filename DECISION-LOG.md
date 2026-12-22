@@ -1,3 +1,13 @@
+## RUSTY-20261222-040 — use natural Workflow acceptance with strict rollback; preserve legacy staging behaviour
+
+- **Recorded:** 2026-12-22T19:20:34.898Z. Owner requested that the candidate be deployed when safe and that its success be judged using real-world data.
+- This does not authorise synthetic heartbeats, manual Cron triggers, public test writes, quota probes, paid resources or bypassing release gates. The only acceptable live evidence is genuine scheduled `:15`/`:45` activity after the controlled release.
+- The temporary staging Worker intentionally retains the legacy fallback while the Workflow resource/binding is registered. Do not change legacy Profile B behaviour during this staging phase. The final Workflow-enabled path uses the new profile rules: :15 Profile A, :45 Profile B; Profile B is read-only for new public posts/comments/replies; uncertain existing submissions remain GET-only.
+- The first genuine Workflow instances are the only valid source of post-activation step CPU evidence. The release gate must fail closed and restore the exact previous Worker version if a natural Workflow fails, per-step samples are missing/incomplete/adaptively sampled, Cron launcher p95 is not below 5 ms, Cron max is not below 10 ms, or Workflow step p95/max miss the same targets.
+- This decision does not clear the outstanding full 93-file manual review, final fresh Free/D1 reserve check, or exact rollback review. PR #971 stays draft/unmerged until those are complete. No production mutation occurred at the time of this decision.
+
+---
+
 ## RUSTY-20261222-033 — owner approves production Workflow resource and binding; pre-activation CPU is baseline only
 
 - **Recorded:** 2026-12-22T05:25Z. The owner explicitly approved creation of the production Rusty Workflow resource and binding at 05:23Z.
