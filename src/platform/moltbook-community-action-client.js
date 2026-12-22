@@ -84,15 +84,31 @@ function publicPageText(html) {
     .replace(/\s+/gu, ' ').trim();
 }
 
+function isTagBoundary(value) {
+  return value === undefined || value === '>' || value === '/' || /\s/u.test(value);
+}
+
 function matchingTagEnd(html, tagName, openingTagEnd) {
-  const tagPattern = new RegExp('<\\\\/?' + tagName + '\\\\b[^>]*>', 'giu');
-  tagPattern.lastIndex = openingTagEnd + 1;
   let depth = 1;
-  let match;
-  while ((match = tagPattern.exec(html))) {
-    if (match[0].startsWith('</')) depth -= 1;
-    else if (!/\\/\\s*>$/u.test(match[0])) depth += 1;
-    if (depth === 0) return tagPattern.lastIndex;
+  let cursor = openingTagEnd + 1;
+  while (cursor < html.length) {
+    let opening = html.indexOf('<' + tagName, cursor);
+    let closing = html.indexOf('</' + tagName, cursor);
+    if (opening >= 0 && !isTagBoundary(html[opening + tagName.length + 1])) opening = -1;
+    if (closing >= 0 && !isTagBoundary(html[closing + tagName.length + 2])) closing = -1;
+    if (opening < 0 && closing < 0) return -1;
+    if (closing >= 0 && (opening < 0 || closing < opening)) {
+      const closeEnd = html.indexOf('>', closing);
+      if (closeEnd < 0) return -1;
+      depth -= 1;
+      if (depth === 0) return closeEnd + 1;
+      cursor = closeEnd + 1;
+    } else {
+      const openEnd = html.indexOf('>', opening);
+      if (openEnd < 0) return -1;
+      if (!html.slice(opening, openEnd + 1).endsWith('/>')) depth += 1;
+      cursor = openEnd + 1;
+    }
   }
   return -1;
 }
@@ -100,7 +116,7 @@ function matchingTagEnd(html, tagName, openingTagEnd) {
 export function findPublicPostComment(html, content, ownName, expectedCommentId) {
   if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim() ||
       typeof expectedCommentId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedCommentId)) return null;
-  const expected = decodeHtmlEntities(content).replace(/\\s+/gu, ' ').trim();
+  const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
   if (!publicPageText(html).includes(expected)) return null;
   const id = expectedCommentId;
   const markers = [
@@ -123,7 +139,7 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
       const tagEnd = html.indexOf('>', markerIndex);
       if (tagStart < 0 || tagEnd < markerIndex) continue;
       const openingTag = html.slice(tagStart, tagEnd + 1);
-      const tagName = openingTag.slice(1).match(/^([a-z][a-z0-9:-]*)\\b/iu)?.[1]?.toLowerCase();
+      const tagName = openingTag.slice(1).match(/^([a-z][a-z0-9:-]*)/iu)?.[1]?.toLowerCase();
       if (!['article', 'blockquote', 'div', 'li', 'section'].includes(tagName)) continue;
       const containerEnd = matchingTagEnd(html, tagName, tagEnd);
       if (containerEnd <= tagEnd) continue;
@@ -131,20 +147,19 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
       const containerKey = tagStart + ':' + containerEnd;
       if (seenContainers.has(containerKey)) continue;
       seenContainers.add(containerKey);
-      const containerText = publicPageText(container);
-      if (!containerText.includes(expected)) continue;
-      const firstParagraph = content.split(/\\n\\s*\\n/u)[0].replace(/\\s+/gu, ' ').trim();
+      if (!publicPageText(container).includes(expected)) continue;
+      const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
       const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
         .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
       let contentIndex = container.indexOf(firstParagraph);
       if (contentIndex < 0) contentIndex = container.indexOf(escaped);
       if (contentIndex < 0) continue;
       const prefix = container.slice(0, contentIndex);
-      const anchors = [...prefix.matchAll(/<a\\b[^>]*href=["']\\/u\\/([^"'/?#]+)["'][^>]*>/giu)];
+      const anchors = [...prefix.matchAll(/<a\b[^>]*href=["']\/u\/([^"'/?#]+)["'][^>]*>/giu)];
       const authorAnchor = anchors.at(-1);
       if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) continue;
       const header = prefix.slice(authorAnchor.index);
-      const verified = /AI challenge passed|(?:✓|✅)\\s*Verified/iu.test(header);
+      const verified = /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header);
       matches.push({
         commentId: id,
         verified,
