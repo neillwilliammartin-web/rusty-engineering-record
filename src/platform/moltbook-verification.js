@@ -312,6 +312,7 @@ const NORMALIZED_TEXT_OFFSETS_CACHE = new Map();
 const CANONICAL_UNIT_WORD_CACHE = new Map();
 const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
+const EVIDENCE_SOURCE_CACHE = new Map();
 
 function rememberBounded(cache, key, value, maximumEntries) {
   if (cache.size >= maximumEntries) cache.delete(cache.keys().next().value);
@@ -762,6 +763,22 @@ function uniqueNumericEvidencePosition(normalizedSource, sourceText, evidence) {
 }
 
 function evidenceOccursInSource(source, evidence) {
+  if (typeof source === 'string' && typeof evidence === 'string' &&
+      source.length <= 4096 && evidence.length <= 512) {
+    const cacheKey = source.length + ':' + source + evidence.length + ':' + evidence;
+    const cached = EVIDENCE_SOURCE_CACHE.get(cacheKey);
+    if (cached !== undefined) return cached;
+    return rememberBounded(
+      EVIDENCE_SOURCE_CACHE,
+      cacheKey,
+      evidenceOccursInSourceUncached(source, evidence),
+      512
+    );
+  }
+  return evidenceOccursInSourceUncached(source, evidence);
+}
+
+function evidenceOccursInSourceUncached(source, evidence) {
   const phraseTokens = normalizeCueTokens(evidence);
   const sourceTokens = normalizeCueTokens(source);
   if (!phraseTokens.length || !sourceTokens.length) return false;
