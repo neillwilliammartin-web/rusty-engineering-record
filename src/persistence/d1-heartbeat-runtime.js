@@ -250,6 +250,27 @@ export function createD1HeartbeatRuntime({
 
       const reconciledActions = [];
       const heldActions = [];
+      const actionsToRecover = inspection.staleRun.actions.filter(action => action.intent);
+      const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
+      const jobsById = new Map();
+      if (typeof repository.listJobsByIds === 'function') {
+        // The D1 adapter bounds this lookup to 100 IDs and chunks SQL binds
+        // internally. Reuse it instead of issuing one SELECT for every stale action.
+        for (let offset = 0; offset < actionJobIds.length; offset += 100) {
+          const jobs = await repository.listJobsByIds(actionJobIds.slice(offset, offset + 100));
+          for (const job of jobs ?? []) jobsById.set(job.id, job);
+        }
+      } else {
+        const jobs = await Promise.all(actionJobIds.map(id => repository.getJob(id)));
+        for (const job of jobs) if (job) jobsById.set(job.id, job);
+      }
+      const usageReservationsByJobId = new Map();
+      for (const reservation of inspection.staleRun.pendingReservations ?? []) {
+        const jobId = reservation?.job_id;
+        if (typeof jobId !== 'string' || !jobId) continue;
+        if (!usageReservationsByJobId.has(jobId)) usageReservationsByJobId.set(jobId, []);
+        usageReservationsByJobId.get(jobId).push(reservation);
+      }
       const communityReservationsByActionKey = new Map();
       for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
         const key = typeof reservation?.idempotency_key === 'string' ? reservation.idempotency_key : '';
@@ -265,9 +286,8 @@ export function createD1HeartbeatRuntime({
       const settledCommunityReservationKeys = [];
       const actionFinalisations = [];
 
-      for (const action of inspection.staleRun.actions) {
-        if (!action.intent) continue;
-        let job = await repository.getJob(action.jobId);
+      for (const action of actionsToRecover) {
+        let job = jobsById.get(action.jobId);
         if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
         let verifiedVisible = action.resolution?.state === 'visible';
@@ -302,11 +322,9 @@ export function createD1HeartbeatRuntime({
               resolution:uncertain
             });
           }
-          for (const reservation of inspection.staleRun.pendingReservations) {
-            if (reservation.job_id === job.id) {
-              if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-              await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
-            }
+          for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
+            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
           }
           uncertainCommunityReservationKeys.push(
             ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
@@ -328,11 +346,9 @@ export function createD1HeartbeatRuntime({
           });
         }
 
-        for (const reservation of inspection.staleRun.pendingReservations) {
-          if (reservation.job_id === job.id) {
-            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
-          }
+        for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
+          if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+          await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
         }
         settledCommunityReservationKeys.push(
           ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])

@@ -1101,14 +1101,25 @@ test('uncertain community action recovery settles AI usage and preserves its sep
 test('stale recovery reconciles many community reservations with one D1 update and readback', async () => {
   const clock = createFakeClock('2026-12-08T05:00:00.000Z');
   const baseDb = createD1();
-  const queryCounts = { communityUpdates: 0, bulkReadbacks: 0 };
+  const queryCounts = { communityUpdates: 0, bulkReadbacks: 0, jobBatchReads: 0, jobSingleReads: 0 };
   const db = {
     prepare(sql) {
       const statement = baseDb.prepare(sql);
       return {
-        bind(...values) { statement.bind(...values); return this; },
+        bind(...values) {
+          if (sql.includes('FROM rusty_runtime_records') &&
+              sql.includes('record_type=?') && sql.includes('record_id=?') && values[0] === 'job') {
+            queryCounts.jobSingleReads += 1;
+          }
+          statement.bind(...values);
+          return this;
+        },
         first() { return statement.first(); },
         async all() {
+          if (sql.includes('FROM rusty_runtime_records') &&
+              sql.includes("record_type='job'") && sql.includes('record_id IN')) {
+            queryCounts.jobBatchReads += 1;
+          }
           if (sql.includes('SELECT * FROM rusty_community_action_reservations') &&
               sql.includes('json_each')) queryCounts.bulkReadbacks += 1;
           return statement.all();
@@ -1169,6 +1180,8 @@ test('stale recovery reconciles many community reservations with one D1 update a
     assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
   }
   clock.advanceBy(120000);
+  queryCounts.jobBatchReads = 0;
+  queryCounts.jobSingleReads = 0;
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true, JSON.stringify(recovered));
@@ -1177,6 +1190,8 @@ test('stale recovery reconciles many community reservations with one D1 update a
   assert.equal(recovered.heldActions.length, count - 1);
   assert.equal(queryCounts.communityUpdates, 1);
   assert.equal(queryCounts.bulkReadbacks, 1);
+  assert.equal(queryCounts.jobBatchReads, 1);
+  assert.equal(queryCounts.jobSingleReads, 0);
   for (const item of keys) {
     assert.equal((await runtime.repository.getCommunityActionReservation(item.key)).status,
       item.visible ? 'settled' : 'uncertain');
