@@ -23,7 +23,7 @@ const ITEM_EVIDENCE_CAPTURE = String.raw`(() => {
     try {
       const url = new URL(anchor.getAttribute('href') || '', location.href);
       if (url.origin !== location.origin) return false;
-      return /\\/(?:posts?|comments?|threads?|p)\\/[A-Za-z0-9_-]{6,}(?:\\/|$)/i.test(url.pathname) ||
+      return /\/(?:posts?|comments?|threads?|p)\/[A-Za-z0-9_-]{6,}(?:\/|$)/i.test(url.pathname) ||
         /[?&](?:post|comment|thread)(?:_id)?=/i.test(url.search) ||
         /#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}/i.test(url.hash);
     } catch { return false; }
@@ -32,31 +32,31 @@ const ITEM_EVIDENCE_CAPTURE = String.raw`(() => {
     let url;
     try { url = new URL(anchor.getAttribute('href') || '', location.href); }
     catch { return null; }
-    const pathMatch = url.pathname.match(/\\/(?:posts?|comments?|threads?|p)\\/([A-Za-z0-9_-]{6,})(?:\\/|$)/i);
+    const pathMatch = url.pathname.match(/\/(?:posts?|comments?|threads?|p)\/([A-Za-z0-9_-]{6,})(?:\/|$)/i);
     const hashMatch = url.hash.match(/#(?:comment|post)[-_]?([A-Za-z0-9_-]{6,})/i);
     const queryId = url.searchParams.get('post_id') || url.searchParams.get('comment_id') || url.searchParams.get('id');
     const stableId = pathMatch?.[1] || hashMatch?.[1] || (queryId && /^[A-Za-z0-9_-]{6,}$/u.test(queryId) ? queryId : null);
     let node = anchor;
     let chosen = null;
     for (let depth = 0; depth <= 7 && node; depth += 1, node = node.parentElement) {
-      const text = String(node.innerText || node.textContent || '').replace(/\\s+/gu, ' ').trim();
+      const text = String(node.innerText || node.textContent || '').replace(/\s+/gu, ' ').trim();
       const tooBroad = text.length > 2400 ||
-        (/Posts\\s*\\(\\s*\\d+\\s*\\)/i.test(text) && /Comments\\s*\\(\\s*\\d+\\s*\\)/i.test(text)) ||
+        (/Posts\s*\(\s*\d+\s*\)/i.test(text) && /Comments\s*\(\s*\d+\s*\)/i.test(text)) ||
         (text.match(/↩ replied to/g) || []).length > 1;
       if (text.length >= 24 && !tooBroad) {
         chosen = { text, depth };
-        if (/\\bVerified\\b/u.test(text)) break;
+        if (/\bVerified\b/u.test(text)) break;
       }
     }
     const cardText = chosen?.text || '';
-    const kind = /\\/comments?\\//i.test(url.pathname) ? 'comment'
-      : /\\/threads?\\//i.test(url.pathname) ? 'thread' : 'post';
+    const kind = /\/comments?\//i.test(url.pathname) ? 'comment'
+      : /\/threads?\//i.test(url.pathname) ? 'thread' : 'post';
     return {
       kind,
       stableId,
       href: url.origin + url.pathname + (/^#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}$/i.test(url.hash) ? url.hash : ''),
-      title: String(anchor.innerText || anchor.textContent || '').replace(/\\s+/gu, ' ').trim().slice(0, 240),
-      verifiedLabelPresent: chosen ? /\\bVerified\\b/u.test(cardText) : null,
+      title: String(anchor.innerText || anchor.textContent || '').replace(/\s+/gu, ' ').trim().slice(0, 240),
+      verifiedLabelPresent: chosen ? /\bVerified\b/u.test(cardText) : null,
       containerDepth: chosen?.depth ?? null,
       cardText: cardText.slice(0, 1200)
     };
@@ -80,7 +80,7 @@ function parseItemEvidence(values, marker) {
     items: parsed.items.slice(0, 120).map((item) => ({
       kind: ['post', 'comment', 'thread'].includes(item?.kind) ? item.kind : 'unknown',
       stableId: typeof item?.stableId === 'string' && /^[A-Za-z0-9_-]{6,120}$/u.test(item.stableId) ? item.stableId : null,
-      href: typeof item?.href === 'string' && /^https:\\/\\/[A-Za-z0-9.-]+\\/[^\\s]{0,500}$/u.test(item.href) ? item.href : null,
+      href: typeof item?.href === 'string' && /^https:\/\/[A-Za-z0-9.-]+\/[^\s]{0,500}$/u.test(item.href) ? item.href : null,
       title: typeof item?.title === 'string' ? item.title.slice(0, 240) : '',
       verifiedLabelPresent: typeof item?.verifiedLabelPresent === 'boolean' ? item.verifiedLabelPresent : null,
       containerDepth: Number.isSafeInteger(item?.containerDepth) ? item.containerDepth : null,
