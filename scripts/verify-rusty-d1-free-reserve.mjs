@@ -226,7 +226,17 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     rustyInvocationGroups.length > 0 && rustyInvocationGroups.length < 1000,
     'Cloudflare Rusty Worker invocation CPU data is missing or may be truncated.');
   const expectedCronSlots = expectedNaturalCronSlots(cpuStart, cpuUntil);
-  const expectedWorkflowCpuCronSlots = expectedNaturalCronSlots(workflowCpuStart, cpuUntil);
+  const activationTimestamp = allowLegacyCpuOverTarget ? null : Date.parse(workflowCreatedOn ?? '');
+  if (!allowLegacyCpuOverTarget) {
+    requireCondition(Number.isFinite(activationTimestamp),
+      'The active Rusty Workflow has no trustworthy activation timestamp.');
+  }
+  const workflowCpuMeasurementStartMs = allowLegacyCpuOverTarget
+    ? Date.parse(workflowCpuStart)
+    : Math.max(Date.parse(workflowCpuStart), activationTimestamp);
+  const expectedWorkflowCpuCronSlots = workflowCpuMeasurementStartMs < Date.parse(cpuUntil)
+    ? expectedNaturalCronSlots(new Date(workflowCpuMeasurementStartMs).toISOString(), cpuUntil)
+    : new Set();
   requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
     `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
@@ -262,11 +272,6 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // Workflow resource exists, enforce launcher CPU only on invocations scheduled
   // at or after resource creation. Legacy monolithic samples must not block the
   // post-activation acceptance check.
-  const activationTimestamp = allowLegacyCpuOverTarget ? null : Date.parse(workflowCreatedOn ?? '');
-  if (!allowLegacyCpuOverTarget) {
-    requireCondition(Number.isFinite(activationTimestamp),
-      'The active Rusty Workflow has no trustworthy activation timestamp.');
-  }
   const scheduledSamples = cpuGroups.map((group, index) => ({
     slot: Math.floor(Date.parse(group.scheduledDatetime) / 60_000),
     scheduledTimestamp: Date.parse(group.scheduledDatetime),
@@ -327,15 +332,16 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     const requests = safeAnalyticsInteger(group?.sum?.requests, 'Rusty Worker invocation requests');
     requireCondition(requests > 0, 'Cloudflare returned an empty Rusty Worker invocation CPU group.');
     workerInvocationRequestCount += requests;
-    workerInvocationCpuErrorCount += safeAnalyticsInteger(group?.sum?.errors, 'Rusty Worker invocation errors');
+    const groupErrors = safeAnalyticsInteger(group?.sum?.errors, 'Rusty Worker invocation errors');
     const p95 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP95, 'Rusty Worker invocation CPU p95 microseconds');
     const p999 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP999, 'Rusty Worker invocation CPU p99.9 microseconds');
     requireCondition(p999 >= p95, 'Cloudflare returned invalid Rusty Worker invocation CPU quantiles.');
     workerInvocationEventTypes.add(group.dimensions.eventType);
     allInvocationCpuP95Us.push(p95);
     allInvocationCpuP999Us.push(p999);
-    if (group.dimensions.eventType !== 'cron') {
+    if (group.dimensions.eventType === 'worker_rpc') {
       workerInvocationWorkflowRequestCount += requests;
+      workerInvocationCpuErrorCount += groupErrors;
       workflowInvocationCpuP95Us.push(p95);
       workflowInvocationCpuP999Us.push(p999);
     }
@@ -343,9 +349,11 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   const measuredCpuP95Us = allowLegacyCpuOverTarget ? allInvocationCpuP95Us : workflowInvocationCpuP95Us;
   const measuredCpuP999Us = allowLegacyCpuOverTarget ? allInvocationCpuP999Us : workflowInvocationCpuP999Us;
   if (!allowLegacyCpuOverTarget) {
+    requireCondition(expectedWorkflowCpuCronSlots.size > 0,
+      'No natural Workflow CPU slot has occurred since the Rusty Workflow was activated.');
     requireCondition(workflowInvocationCpuP95Us.length > 0 &&
       workerInvocationWorkflowRequestCount >= expectedWorkflowCpuCronSlots.size,
-    'Cloudflare Rusty Worker invocation CPU history does not include Workflow step invocations for every expected natural Cron slot.');
+    'Cloudflare Rusty Worker invocation CPU history does not include Workflow step invocations for every expected post-activation natural Cron slot.');
   }
   const workerInvocationCpuP95Ms = percentile(measuredCpuP95Us, 0.95) / 1000;
   const workerInvocationCpuP999MaxMs = Math.max(...measuredCpuP999Us) / 1000;
