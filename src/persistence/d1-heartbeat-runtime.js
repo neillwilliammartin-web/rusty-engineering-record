@@ -344,7 +344,11 @@ export function createD1HeartbeatRuntime({
         // perform a fresh anonymous GET-only readback before settling reservations.
         let confirmedVisible = action.resolution?.state === 'visible' &&
           (!badgeRequired || savedRenderedBadgeConfirmed);
-        let publicReadback = null;
+        // Preserve the exact saved public evidence (including the remote comment ID)
+        // when a prior green-badge proof is sufficient to settle stale recovery.
+        let publicReadback = confirmedVisible
+          ? action.publicReadbackEvidence ?? null
+          : null;
         if (!confirmedVisible) {
           let readback = null;
           try {
