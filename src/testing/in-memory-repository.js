@@ -174,9 +174,10 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     return clone(record);
   }
 
-  async function beginPublicActionSubmission(actionId, startedAt) {
+  async function beginPublicActionSubmission(actionId, startedAt, usageReservationId = null) {
     const id = requiredText(actionId, 'actionId');
     const at = validIso(startedAt, 'startedAt');
+    const reservationId = usageReservationId === null ? null : requiredText(usageReservationId, 'usageReservationId');
     const intentRecord = intents.get(id);
     if (!intentRecord?.intent || intentRecord.intent.id !== id) {
       return { status: 'not-found', submission: null };
@@ -187,7 +188,8 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     if (existing) {
       if (existing.jobId !== intentRecord.jobId ||
           existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
-          existing.actionId !== id) {
+          existing.actionId !== id ||
+          (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
         return { status: 'conflict', submission: null };
       }
       return {
@@ -218,6 +220,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       startedAt: previousOutcome?.submissionEvidence?.submittedAt ?? at,
       receipt,
       receiptSavedAt: previousOutcome?.recordedAt ?? null,
+      usageReservationId: previousOutcome?.submissionEvidence?.usageReservationId ?? reservationId,
       resolutionState: null,
       completedAt: null
     };
