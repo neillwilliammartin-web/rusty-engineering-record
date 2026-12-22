@@ -4973,3 +4973,42 @@ test('definitive non-accepted submission receipts finalise without a recovery GE
     assert.equal(budget.used, 0);
   }
 });
+
+
+test('normal confirmed not-sent submission is held for a fresh intent instead of retrying a closed marker', async () => {
+  const now = '2026-12-10T20:30:00.000Z';
+  const h = createHarness({ now });
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    const error = new Error('request was not started');
+    error.code = 'NETWORK_NOT_STARTED';
+    error.notSent = true;
+    throw error;
+  };
+  h.ports.platform.readPublic = async () => {
+    readbackCalls += 1;
+    throw new Error('confirmed no-send must not perform a GET');
+  };
+  const jobs = [job('post-not-sent-normal', 'post', 1, now, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-public-action-not-sent',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(result.transportOutcome, 'not-sent');
+  assert.deepEqual(result.resolution, {
+    state: 'not-visible',
+    retryable: true,
+    reason: 'submission-not-sent'
+  });
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-action-not-sent-requires-new-intent');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
+  assert.deepEqual(h.heartbeatState.postCountByUtcDate, {});
+});
