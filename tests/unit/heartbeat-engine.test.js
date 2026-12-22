@@ -4813,3 +4813,104 @@ test('readback recovery reuses the saved submission receipt and settles its orig
   const budget = await h.storage.getBudgetSnapshot('notificationReplies', now);
   assert.equal(budget.committed, 1);
 });
+
+
+test('definitive not-sent public submission recovery finalises locally without another GET or POST', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  const actionJob = createJob({
+    id: 'not-sent-marker-recovery',
+    idempotencyKey: 'moltbook:not-sent-marker-recovery',
+    priority: 1,
+    state: 'running',
+    reason: 'public submission marker started',
+    kind: 'notification-reply',
+    sourceId: 'post-not-sent',
+    payload: { postId: 'post-not-sent', parentCommentId: 'parent-not-sent', text: 'A reply.' },
+    createdAt: now,
+    scheduledAt: now
+  });
+  const intent = createPublicActionIntent({
+    id: actionJob.id,
+    idempotencyKey: actionJob.idempotencyKey,
+    kind: actionJob.kind,
+    sourceId: actionJob.sourceId,
+    payload: actionJob.payload,
+    createdAt: now
+  });
+  const marker = {
+    actionId: intent.id,
+    jobId: actionJob.id,
+    idempotencyKey: intent.idempotencyKey,
+    state: 'receipt-saved',
+    startedAt: now,
+    receipt: {
+      transportOutcome: 'not-sent',
+      submissionResult: { notSent: true, reason: 'network-request-not-started' }
+    },
+    usageReservationId: null
+  };
+  let savedOutcome = null;
+  let savedJob = actionJob;
+  const events = [];
+  const storage = {
+    async getPublicActionSubmission(id) {
+      assert.equal(id, intent.id);
+      return marker;
+    },
+    async getPublicOutcome() { return savedOutcome; },
+    async recordOutcome(outcome) {
+      events.push('record-outcome');
+      savedOutcome = outcome;
+      return true;
+    },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      events.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    },
+    async updateJob(updated) {
+      savedJob = updated;
+      events.push(['update-job', updated.state, updated.reason]);
+      return true;
+    }
+  };
+  const ports = {
+    storage,
+    clock: { now: () => now },
+    platform: {
+      async readPublic() { events.push('GET'); throw new Error('a not-sent receipt must not trigger readback'); },
+      async submit() { events.push('POST'); throw new Error('recovery must never resubmit'); }
+    }
+  };
+  const input = {
+    jobs: [actionJob],
+    heartbeatState: { activeRun: { runId: 'heartbeat-not-sent' }, lastPublicWriteAt: null },
+    logicalHeartbeatId: 'heartbeat-not-sent'
+  };
+  const previousOutcome = {
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'not-sent',
+    publicReadback: 'unavailable',
+    publicReadbackEvidence: { available: false, visible: false },
+    submissionEvidence: null,
+    resolution: { state: 'uncertain', retryable: false, reason: 'submission-marker-pending' }
+  };
+
+  const result = await engine.reconcileUncertainPublicAction(
+    input, ports, actionJob, intent, previousOutcome, now, Date.parse(now)
+  );
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.resolution.state, 'not-visible');
+  assert.equal(result.resolution.retryable, true);
+  assert.equal(result.publicReadback, 'not-visible');
+  assert.equal(savedOutcome.transportOutcome, 'not-sent');
+  assert.equal(savedOutcome.publicReadback, 'not-visible');
+  assert.equal(savedJob.state, 'held');
+  assert.equal(savedJob.reason, 'public-action-not-sent-requires-new-intent');
+  assert.deepEqual(events, [
+    'record-outcome',
+    ['complete-marker', intent.id, 'not-visible'],
+    ['update-job', 'held', 'public-action-not-sent-requires-new-intent']
+  ]);
+});
