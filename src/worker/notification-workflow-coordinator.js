@@ -33,6 +33,18 @@ function validTimestamp(value) {
   return new Date(timestamp).toISOString();
 }
 
+function notificationReplyWorkUnitId(notificationId) {
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (const character of notificationId) {
+    const code = character.codePointAt(0);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ (code + first), 0x85ebca6b);
+  }
+  return 'draft-' + (first >>> 0).toString(16).padStart(8, '0') +
+    (second >>> 0).toString(16).padStart(8, '0');
+}
+
 function deduplicateInboxItems(items) {
   if (!Array.isArray(items)) throw new TypeError('notification Workflow inbox items must be an array');
   const seen = new Set();
@@ -869,6 +881,217 @@ export async function runNotificationPostSelectionWorkflow({
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
     nextScanCursor: selected.nextScanCursor
+  });
+}
+
+/**
+ * Select exactly one due, already-saved public comment reply. The selected
+ * notification ID is retained in a durable step result and compact envelope;
+ * comment text and draft content never enter the envelope.
+ */
+export async function runNotificationReplySelectionStep({
+  step,
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification reply selection requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const checkedAt = validTimestamp(now);
+  if (current.phase !== 'notification-page' || current.workUnit !== null) {
+    throw new TypeError('notification reply selection must follow completed post processing');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null });
+  }
+  const active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-reply',
+    workUnit: { kind: 'notification-reply', recordId: 'select' }
+  });
+  const persisted = await step.do(
+    getHeartbeatWorkflowStepName(active),
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: current.workProfile,
+        budgetScopeId: current.scopeId,
+        subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+      });
+      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+          typeof runtime.ports?.notifications?.selectReplyWorkUnit !== 'function') {
+        throw new TypeError('notification Workflow runtime is missing reply selection or budget snapshot support');
+      }
+      const result = await runtime.ports.notifications.selectReplyWorkUnit({ checkedAt });
+      if (!result || !['available', 'empty', 'unavailable'].includes(result.status)) {
+        throw new TypeError('notification reply selector returned an invalid result');
+      }
+      if (result.status === 'available' &&
+          (typeof result.notificationId !== 'string' || !result.notificationId.trim() ||
+           result.notificationId.length > 200 || /[\u0000-\u001f]/u.test(result.notificationId))) {
+        throw new TypeError('notification reply selector returned an invalid notification ID');
+      }
+      return {
+        status: result.status,
+        reason: result.reason ?? null,
+        notificationId: result.notificationId ?? null,
+        selectedCount: Number.isInteger(result.selectedCount) ? result.selectedCount : null,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+  );
+  if (!persisted || typeof persisted !== 'object' ||
+      !['available', 'empty', 'unavailable'].includes(persisted.status) ||
+      !persisted.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification reply selection returned an invalid checkpoint');
+  }
+  if (persisted.status === 'unavailable') {
+    const held = advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'notification-reply',
+      workUnit: active.workUnit,
+      cursor: current.cursor,
+      completedWorkUnit: false,
+      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    });
+    return Object.freeze({
+      status: 'unavailable',
+      reason: persisted.reason,
+      envelope: held,
+      notificationId: null
+    });
+  }
+  if (persisted.status === 'empty') {
+    const completed = advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'notification-page',
+      workUnit: null,
+      cursor: current.cursor,
+      completedWorkUnit: true,
+      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    });
+    return Object.freeze({
+      status: 'empty',
+      envelope: completed,
+      notificationId: null,
+      selectedCount: persisted.selectedCount
+    });
+  }
+  const notificationId = persisted.notificationId;
+  const selected = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: 'notification-reply',
+    workUnit: {
+      kind: 'notification-reply',
+      recordId: notificationReplyWorkUnitId(notificationId)
+    },
+    cursor: {
+      ...(current.cursor ?? {}),
+      notificationReply: { notificationId }
+    },
+    completedWorkUnit: true,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: 'available',
+    envelope: selected,
+    notificationId,
+    selectedCount: persisted.selectedCount
+  });
+}
+
+/**
+ * Draft one reply for the selected public notification. AI attempt reservation,
+ * policy checks, deterministic job persistence and notification linkage are
+ * performed by the synchroniser inside one zero-retry durable step.
+ */
+export async function runNotificationReplyDraftStep({
+  step,
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification reply draft requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const checkedAt = validTimestamp(now);
+  const notificationId = current.cursor?.notificationReply?.notificationId;
+  if (current.phase !== 'notification-reply' ||
+      current.workUnit?.kind !== 'notification-reply' ||
+      typeof notificationId !== 'string' || !notificationId.trim() ||
+      notificationId.length > 200 || /[\u0000-\u001f]/u.test(notificationId) ||
+      current.workUnit.recordId !== notificationReplyWorkUnitId(notificationId)) {
+    throw new TypeError('notification reply draft envelope does not identify its selected notification');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, jobId: null });
+  }
+  const stepName = getHeartbeatWorkflowStepName(current);
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const runtime = runtimeFactory(env, {
+      workProfile: current.workProfile,
+      budgetScopeId: current.scopeId,
+      subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+    });
+    if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+        typeof runtime.ports?.notifications?.draftReplyWorkUnit !== 'function') {
+      throw new TypeError('notification Workflow runtime is missing reply drafting or budget snapshot support');
+    }
+    const result = await runtime.ports.notifications.draftReplyWorkUnit({
+      notificationId,
+      checkedAt
+    });
+    if (!result || typeof result.status !== 'string') {
+      throw new TypeError('notification reply draft operation returned an invalid result');
+    }
+    return {
+      status: result.status,
+      reason: result.reason ?? null,
+      jobId: result.jobId ?? null,
+      draftAttempts: result.draftAttempts ?? 0,
+      draftAccepted: result.draftAccepted ?? 0,
+      subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+    };
+  });
+  if (!persisted || typeof persisted !== 'object' ||
+      !['queued', 'already-handled', 'held', 'expired', 'not-supported', 'invalid',
+        'not-found', 'unavailable', 'no-action'].includes(persisted.status) ||
+      !persisted.subrequestBudgetSnapshot ||
+      !Number.isInteger(persisted.draftAttempts) || persisted.draftAttempts < 0 || persisted.draftAttempts > 1 ||
+      !Number.isInteger(persisted.draftAccepted) || persisted.draftAccepted < 0 ||
+      persisted.draftAccepted > persisted.draftAttempts ||
+      (persisted.jobId !== null && (typeof persisted.jobId !== 'string' ||
+        !persisted.jobId.trim() || persisted.jobId.length > 200))) {
+    throw new TypeError('durable notification reply draft returned an invalid checkpoint');
+  }
+  const mustHold = persisted.status === 'unavailable' ||
+    (persisted.status === 'held' && persisted.reason === 'notification-expiry-not-confirmed');
+  const next = advanceHeartbeatWorkflowEnvelope(current, {
+    phase: mustHold ? 'notification-reply' : 'notification-page',
+    workUnit: mustHold ? current.workUnit : null,
+    cursor: {
+      ...(current.cursor ?? {}),
+      notificationReply: null
+    },
+    completedWorkUnit: !mustHold,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.status,
+    reason: persisted.reason,
+    envelope: next,
+    jobId: persisted.jobId,
+    draftAttempts: persisted.draftAttempts,
+    draftAccepted: persisted.draftAccepted,
+    stepName
   });
 }
 
