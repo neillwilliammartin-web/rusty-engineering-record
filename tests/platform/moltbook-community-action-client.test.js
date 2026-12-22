@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMoltbookCommunityActionClient, MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES } from '../../src/platform/moltbook-community-action-client.js';
+import { createMoltbookCommunityActionClient, findPublicPostComment, MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES } from '../../src/platform/moltbook-community-action-client.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 
 function response(data, { status = 200 } = {}) {
@@ -40,6 +40,26 @@ function renderedPublicPostPage(content, commentId, author = 'Rusty') {
     html: `<main><div data-comment-id="${commentId}"><a href="/u/${author}">${author}</a><span title="AI challenge passed">✓ Verified</span><p>${content}</p></div></main>`
   };
 }
+
+test('rendered comment verification requires the exact comment ID inside the matching card', () => {
+  const positive = '<main><div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
+  const verified = findPublicPostComment(positive, 'Same rendered text.', 'Rusty', 'target-comment');
+  assert.equal(verified?.commentId, 'target-comment');
+  assert.equal(verified?.verified, true);
+
+  const duplicate = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div>' +
+    '<div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<p>Same rendered text.</p></div></main>';
+  const exactButUnverified = findPublicPostComment(duplicate, 'Same rendered text.', 'Rusty', 'target-comment');
+  assert.equal(exactButUnverified?.commentId, 'target-comment');
+  assert.equal(exactButUnverified?.verified, false);
+
+  const wrongCardOnly = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
+  assert.equal(findPublicPostComment(wrongCardOnly, 'Same rendered text.', 'Rusty', 'target-comment'), null);
+});
 
 test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {
   const fake = fakeFetch([response({ success: true, data: { following: true } })]);
