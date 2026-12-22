@@ -737,6 +737,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         allowSearches = planCheckpoint.allowSearches;
       }
     }
+    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
+        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
+      throw new Error('discussion source plan is incompatible with its scan ID');
+    }
+    // A scan can span multiple natural heartbeats. Keep its original profile
+    // for the source transport even when the current heartbeat profile changes.
+    const sourceWorkProfile = planCheckpoint?.workProfile ?? workProfile;
     const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
       ? sources.getDiscussionDiscoveryBudgetSnapshot()
       : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
@@ -823,7 +830,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       createdAt: existing?.createdAt ?? observedAt,
       heartbeatId: prefix,
       requestHeartbeatId,
-      workProfile,
+      workProfile: sourceWorkProfile,
       sourceId: source.sourceId,
       type: source.type,
       broadDiscovery: source.broadDiscovery === true,
@@ -890,7 +897,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
       source,
       limit: settings.discussionScanLimit ?? 50,
-      workProfile,
+      workProfile: sourceWorkProfile,
       allowSearches
     });
     const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
