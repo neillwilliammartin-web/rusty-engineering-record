@@ -2701,8 +2701,7 @@ export function createMoltbookNotificationSynchronizer({
       }
       if (typeof repository.getNotification !== 'function' ||
           typeof repository.getJob !== 'function' ||
-          (typeof repository.listPublicActionStatesForJobs !== 'function' &&
-           typeof repository.getPublicOutcome !== 'function') ||
+          typeof repository.listPublicActionStatesForJobs !== 'function' ||
           typeof repository.acknowledgeNotification !== 'function') {
         return Object.freeze({ status: 'unavailable', reason: 'verified-notification-acknowledgement-storage-unavailable' });
       }
