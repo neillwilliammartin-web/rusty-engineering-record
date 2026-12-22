@@ -360,7 +360,7 @@ test('measures Workflow CPU against only the natural slots since activation', ()
   assert.equal(result.workerInvocationCpuWorkflowRequestCount, 1);
   assert.equal(result.workerInvocationCpuTargetMet, true);
   assert.equal(result.scheduledCpuTargetMet, true);
-  assert.equal(result.postActivationScheduledCpuSampleCount, 1);
+  assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
 });
 
 test('does not count unrelated non-Cron Worker events as Workflow steps', () => {
