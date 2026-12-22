@@ -2299,6 +2299,53 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
+    async selectReplyAcknowledgementWorkUnit({ checkedAt = clock.now() } = {}) {
+      const at = iso(checkedAt);
+      if (!at) throw new TypeError('notification reply acknowledgement selection requires a valid timestamp');
+      const listPending = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (!listPending || typeof repository.getJob !== 'function' ||
+          typeof repository.getPublicOutcome !== 'function') {
+        return Object.freeze({
+          status: 'unavailable',
+          reason: 'verified-notification-acknowledgement-storage-unavailable'
+        });
+      }
+      const records = await listPending(500);
+      if (!Array.isArray(records)) {
+        throw new TypeError('notification reply acknowledgement selector returned an invalid list');
+      }
+      for (const notification of records) {
+        if (!notification || notification.source !== 'moltbook-post-comment' ||
+            notification.acknowledgedAt || notification.expiredAt || notification.retiredAt ||
+            typeof notification.id !== 'string' || !notification.id.trim() ||
+            notification.id.length > 200 || /[\\u0000-\\u001f]/u.test(notification.id)) continue;
+        const jobId = typeof notification.replyJobId === 'string' ? notification.replyJobId.trim() : '';
+        if (!jobId || jobId.length > 200 || /[\\u0000-\\u001f]/u.test(jobId)) continue;
+        const job = notification.linkedReplyJob ?? await repository.getJob(jobId);
+        if (!job || job.id !== jobId || job.kind !== 'notification-reply' ||
+            job.payload?.notificationId !== notification.id || job.state !== 'completed') continue;
+        const outcome = await repository.getPublicOutcome(jobId);
+        const evidence = outcome?.publicReadbackEvidence ?? {};
+        const verified = outcome?.resolution?.state === 'visible' &&
+          outcome?.publicReadback === 'visible' &&
+          evidence.available === true &&
+          evidence.visible === true &&
+          evidence.threadListed === true &&
+          evidence.verificationStatus === 'verified' &&
+          ['authenticated-thread-comments', 'public-thread-comments-fallback']
+            .includes(evidence.readbackSource);
+        if (!verified) continue;
+        return Object.freeze({
+          status: 'available',
+          notificationId: notification.id,
+          replyJobId: jobId
+        });
+      }
+      return Object.freeze({ status: 'empty' });
+    },
     async selectReplyWorkUnit({ checkedAt = clock.now() } = {}) {
       const at = iso(checkedAt);
       if (!at) throw new TypeError('notification reply selection requires a valid timestamp');
