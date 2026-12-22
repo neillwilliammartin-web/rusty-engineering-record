@@ -126,7 +126,7 @@ export async function runPublicActionSubmissionStep({
             receipt: marker.receipt ?? null,
             publicWrites: 0,
             readbackOnlyRecovery: false,
-            lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+            lastPublicWriteAt: current.lastPublicWriteAt,
             pendingHeartbeatCompletion: null,
             heartbeatState,
             subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
@@ -143,7 +143,7 @@ export async function runPublicActionSubmissionStep({
             receipt: marker.receipt ?? null,
             publicWrites: 0,
             readbackOnlyRecovery: false,
-            lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+            lastPublicWriteAt: current.lastPublicWriteAt,
             pendingHeartbeatCompletion: null,
             heartbeatState,
             subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
@@ -160,7 +160,7 @@ export async function runPublicActionSubmissionStep({
           receipt: marker.receipt ?? null,
           publicWrites: 0,
           readbackOnlyRecovery: false,
-          lastPublicWriteAt: heartbeatState?.lastPublicWriteAt ?? null,
+          lastPublicWriteAt: current.lastPublicWriteAt,
           pendingHeartbeatCompletion: null,
           heartbeatState,
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
@@ -184,8 +184,7 @@ export async function runPublicActionSubmissionStep({
         // enforce the daily cap and the 21-second spacing.
         publicWrites: 0,
         readbackOnlyRecovery: true,
-        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ??
-          receipt?.submissionResult?.submittedAt ?? marker.startedAt ?? null,
+        lastPublicWriteAt: current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
         heartbeatState,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
@@ -210,7 +209,7 @@ export async function runPublicActionSubmissionStep({
         publicReadback: null,
         publicWrites: 0,
         readbackOnlyRecovery: false,
-        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+        lastPublicWriteAt: current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
@@ -256,7 +255,9 @@ export async function runPublicActionSubmissionStep({
       publicReadback: result.publicReadback ?? null,
       publicWrites: result.publicWrites ?? 0,
       readbackOnlyRecovery: result.readbackOnlyRecovery === true,
-      lastPublicWriteAt: updatedHeartbeatState?.lastPublicWriteAt ?? null,
+      lastPublicWriteAt: (result.publicWrites ?? 0) > 0
+        ? updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
+        : current.lastPublicWriteAt,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
