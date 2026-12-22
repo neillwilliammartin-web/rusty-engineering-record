@@ -130,10 +130,10 @@ test('submission step routes an unfinished marker to readback without selecting 
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.actionId, actionId);
   assert.equal(result.receipt, null);
-  assert.equal(result.publicWrites, 1, 'uncertain submission counts conservatively against the heartbeat cap');
+  assert.equal(result.publicWrites, 0, 'readback recovery must not consume this heartbeat\'s new-write allowance');
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(result.envelope.workUnit.recordId, actionId);
-  assert.equal(result.envelope.publicWrites, 1);
+  assert.equal(result.envelope.publicWrites, 0);
   assert.deepEqual(calls, [['pending', 1]]);
   assert.equal(step.calls.length, 1);
   assert.equal(step.calls[0].options.retries.limit, 0);
