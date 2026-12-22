@@ -241,6 +241,101 @@ function validateController(controller) {
   return controller.scheduledTime;
 }
 
+function createScheduledWorkflowPayload(controller, scheduledTime) {
+  if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
+  const scheduledDate = new Date(scheduledTime);
+  const minute = scheduledDate.getUTCMinutes();
+  if (!Number.isFinite(scheduledDate.getTime()) || scheduledDate.getUTCSeconds() !== 0 ||
+      scheduledDate.getUTCMilliseconds() !== 0 || ![15, 45].includes(minute)) {
+    throw new TypeError('Workflow launcher time is outside the approved natural :15/:45 slots');
+  }
+  const scheduledAt = scheduledDate.toISOString();
+  const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+  return Object.freeze({ heartbeatId, scheduledAt, workProfile: minute === 15 ? 'a' : 'b' });
+}
+
+function isExistingWorkflowInstanceError(error) {
+  return typeof error?.message === 'string' && error.message.includes('(instance.already_exists)');
+}
+
+function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus = 'created', maxStepsPerCron, publicWriteGapMs }) {
+  return {
+    ran: false,
+    action: duplicate ? 'workflow-already-exists' : 'workflow-started',
+    operationMode: 'online',
+    heartbeatStatus: duplicate ? 'workflow-already-exists' : 'workflow-started',
+    status: duplicate ? 'workflow-already-exists' : 'workflow-started',
+    publicWrites: 0,
+    logicalHeartbeatId: payload.heartbeatId,
+    workflowInstanceId: instance.id,
+    workflowStatus,
+    workflowDuplicate: duplicate,
+    workProfile: payload.workProfile,
+    stepBatch: { stepCount: 0, publicWrites: 0, maxStepsPerCron, publicWriteGapMs, finished: false },
+    steps: []
+  };
+}
+
+async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs }) {
+  const binding = env?.RUSTY_RESEARCH_WORKFLOW;
+  if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
+    const details = recordScheduledError(logger,
+      new TypeError('RUSTY_WORKFLOW_REQUIRED is true but the Rusty Workflow binding is unavailable'),
+      'workflow-binding');
+    return failedWakeResult(details, 'workflow-binding-unavailable');
+  }
+  let payload;
+  try {
+    payload = createScheduledWorkflowPayload(controller, scheduledTime);
+  } catch (error) {
+    const details = recordScheduledError(logger, error, 'workflow-schedule');
+    return failedWakeResult(details, 'workflow-schedule-invalid');
+  }
+  let instance;
+  let duplicate = false;
+  let workflowStatus = 'created';
+  try {
+    instance = await binding.create({ id: payload.heartbeatId, params: payload });
+  } catch (error) {
+    if (!isExistingWorkflowInstanceError(error)) {
+      const details = recordScheduledError(logger, error, 'workflow-create');
+      return failedWakeResult(details, 'workflow-create-failed');
+    }
+    duplicate = true;
+    try {
+      instance = await binding.get(payload.heartbeatId);
+      if (!instance || instance.id !== payload.heartbeatId || typeof instance.status !== 'function') {
+        throw new TypeError('existing Rusty Workflow instance could not be verified');
+      }
+      const status = await instance.status();
+      workflowStatus = typeof status?.status === 'string' ? status.status : 'unknown';
+    } catch (getError) {
+      const details = recordScheduledError(logger, getError, 'workflow-existing-instance');
+      return failedWakeResult(details, 'workflow-existing-instance-unavailable');
+    }
+  }
+  if (!instance || instance.id !== payload.heartbeatId) {
+    const details = recordScheduledError(logger,
+      new TypeError('Cloudflare returned an unexpected Rusty Workflow instance ID'),
+      'workflow-instance-validation');
+    return failedWakeResult(details, 'workflow-instance-invalid');
+  }
+  if (typeof logger?.info === 'function') {
+    logger.info({
+      event: 'rusty-workflow-instance-started',
+      cron: controller.cron,
+      scheduledTime,
+      heartbeatId: payload.heartbeatId,
+      workflowName: 'rusty-research-workflow',
+      workflowInstanceId: instance.id,
+      workProfile: payload.workProfile,
+      duplicate,
+      workflowStatus
+    });
+  }
+  return scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus, maxStepsPerCron, publicWriteGapMs });
+}
+
 function defaultSleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -726,6 +821,10 @@ export function createScheduledHandler({
         }
         return { ...last, preflight: true, stepBatch: batch, steps: [] };
       }
+    }
+
+    if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
+      return startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs });
     }
 
     let runtime;

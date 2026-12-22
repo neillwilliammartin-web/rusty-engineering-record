@@ -88,11 +88,16 @@ function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', ove
   };
 }
 
-function activeRustyWorkflow() {
+function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
+    id: 'rusty-workflow-resource-id',
     name: 'rusty-research-workflow',
+    script_name: 'rusty-moltbook-live',
+    class_name: 'RustyResearchWorkflow',
+    schedules: [],
     script_deleted: false,
-    instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
+    instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 },
+    ...overrides
   }]);
 }
 
@@ -199,15 +204,29 @@ test('fails closed when account-wide Worker requests reach their protected worki
   }), /exceeds the protected working limit/);
 });
 
-test('fails closed when live scheduled CPU p95 is not below the 5 ms protected target', () => {
+test('allows legacy Cron CPU over-target only as a predeployment baseline before the Workflow is active', () => {
+  const result = evaluate({
+    graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 96 }, () => 650_000) })
+  });
+  assert.equal(result.scheduledCpuBaselineOnly, true);
+  assert.equal(result.scheduledCpuTargetMet, false);
+  assert.equal(result.scheduledCpuP95Ms, 650);
+  assert.equal(result.scheduledCpuMaxMs, 650);
+});
+
+test('fails closed when the Workflow is active and scheduled launcher CPU p95 is not below the 5 ms protected target', () => {
   assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 96 }, () => 6_000) })
   }), /CPU p95/);
 });
 
-test('fails closed when any live scheduled CPU sample reaches the 10 ms Free limit', () => {
+test('fails closed when an active Workflow launcher CPU sample reaches the 10 ms Free limit', () => {
   const samples = [...Array.from({ length: 95 }, () => 1_000), 10_000];
   assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({ cpuSamples: samples })
   }), /CPU max/);
 });
@@ -390,6 +409,26 @@ test('rejects Workflow instance data when the expected Workflow is absent', () =
   assert.throws(() => evaluate({
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /supplied without the expected active Rusty Workflow/);
+});
+
+test('requires the active Rusty Workflow to use the live Worker script and expected class', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow({ script_name: 'another-worker' }),
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /unexpected Worker script or class/);
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow({ class_name: 'AnotherWorkflow' }),
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /unexpected Worker script or class/);
+});
+
+test('rejects native Workflow schedules because the existing Worker Cron is the only approved scheduler', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow({
+      schedules: [{ cron: '15,45 * * * *', next_instance: '2026-12-22T00:45:00.000Z' }]
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /native Workflow schedules would duplicate heartbeats/);
 });
 
 test('fails closed when a deleted Workflow still has completed or terminated instances', () => {

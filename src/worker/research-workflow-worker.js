@@ -2,9 +2,10 @@ import { WorkflowEntrypoint } from 'cloudflare:workers';
 import worker from './index.js';
 import { createRustyResearchWorkflowClass } from './research-workflow-entrypoint.js';
 
-// This alternate module is used only by the isolated Workflow build. The
-// production Worker entrypoint remains index.js until a separately approved
-// release changes its configuration and scheduler hand-off.
+// The controlled production entrypoint retains the normal scheduled Worker
+// launcher and exposes the durable Workflow class from the same script. The
+// Worker Cron starts one idempotent Workflow instance; the class runs its
+// bounded steps without creating a second schedule.
 export const RustyResearchWorkflow = createRustyResearchWorkflowClass(WorkflowEntrypoint);
 
 export default worker;

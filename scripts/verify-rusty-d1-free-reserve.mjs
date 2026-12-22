@@ -194,7 +194,7 @@ function expectedNaturalCronSlots(from, until) {
   return slots;
 }
 
-function readAccountAnalytics(response, { cpuStart, cpuUntil }) {
+function readAccountAnalytics(response, { cpuStart, cpuUntil, allowLegacyCpuOverTarget = false }) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
     'Cloudflare GraphQL returned errors; account-wide usage cannot be verified.');
@@ -246,10 +246,15 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil }) {
   const medianMs = medianUs / 1000;
   const p95Ms = p95Us / 1000;
   const maxMs = maxUs / 1000;
-  requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
-    `Rusty Cron CPU p95 ${p95Ms} ms is not below the protected Free-plan target ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms.`);
-  requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs,
-    `Rusty Cron CPU max ${maxMs} ms reaches or exceeds the Free-plan ${FREE_PLAN_LIMITS.workerCpuLimitMs} ms limit.`);
+  const scheduledCpuTargetMet =
+    p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
+    maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
+  if (!allowLegacyCpuOverTarget) {
+    requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
+      `Rusty Cron CPU p95 ${p95Ms} ms is not below the protected Free-plan target ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms.`);
+    requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs,
+      `Rusty Cron CPU max ${maxMs} ms reaches or exceeds the Free-plan ${FREE_PLAN_LIMITS.workerCpuLimitMs} ms limit.`);
+  }
   return {
     aiNeurons,
     workerRequests,
@@ -257,7 +262,9 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil }) {
     scheduledCpuWindow: { from: cpuStart, to: cpuUntil },
     scheduledCpuMedianMs: medianMs,
     scheduledCpuP95Ms: p95Ms,
-    scheduledCpuMaxMs: maxMs
+    scheduledCpuMaxMs: maxMs,
+    scheduledCpuTargetMet,
+    scheduledCpuBaselineOnly: allowLegacyCpuOverTarget
   };
 }
 
@@ -270,6 +277,14 @@ function readWorkflowInventory(response) {
   const active = response.result.filter(workflow => workflow?.script_deleted !== true);
   requireCondition(active.every(workflow => workflow?.name === EXPECTED_WORKFLOW_NAME),
     'Another active Cloudflare Workflow exists; account-wide step usage requires review before release.');
+  const expectedWorkflow = active.find(workflow => workflow?.name === EXPECTED_WORKFLOW_NAME) ?? null;
+  if (expectedWorkflow) {
+    requireCondition(expectedWorkflow.script_name === 'rusty-moltbook-live' &&
+      expectedWorkflow.class_name === 'RustyResearchWorkflow',
+    'The active Rusty Workflow is attached to an unexpected Worker script or class.');
+    requireCondition(!Array.isArray(expectedWorkflow.schedules) || expectedWorkflow.schedules.length === 0,
+      'Rusty must use the existing Worker Cron as its only schedule; native Workflow schedules would duplicate heartbeats.');
+  }
   // Deleted resources can still have instances finishing from earlier triggers.
   // Check every listed resource before treating the account as idle.
   for (const workflow of response.result) {
@@ -301,7 +316,7 @@ function readWorkflowInventory(response) {
     'Planned Workflow subrequests do not leave a Free-plan per-instance reserve.');
   return {
     activeWorkflowCount: active.length,
-    expectedWorkflowPresent: active.some(workflow => workflow.name === EXPECTED_WORKFLOW_NAME),
+    expectedWorkflowPresent: expectedWorkflow !== null,
     plannedStepsPerHeartbeat: FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
     plannedStepsPerDay,
     freeWorkflowStepsPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay,
@@ -394,15 +409,20 @@ export function evaluateCloudflareFreeReserve({
     cpuFrom < cpuTo && cpuTo <= to,
     'Cloudflare scheduled CPU lookback window is invalid.');
   const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
+  const workflow = readWorkflowInventory(workflowResponse);
   const {
     aiNeurons, workerRequests, scheduledCpuSampleCount,
-    scheduledCpuWindow, scheduledCpuMedianMs, scheduledCpuP95Ms, scheduledCpuMaxMs
-  } = readAccountAnalytics(graphqlResponse, { cpuStart, cpuUntil });
+    scheduledCpuWindow, scheduledCpuMedianMs, scheduledCpuP95Ms, scheduledCpuMaxMs,
+    scheduledCpuTargetMet, scheduledCpuBaselineOnly
+  } = readAccountAnalytics(graphqlResponse, {
+    cpuStart,
+    cpuUntil,
+    allowLegacyCpuOverTarget: !workflow.expectedWorkflowPresent
+  });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
   requireCondition(workerRequests < FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     `Account-wide Workers request usage ${workerRequests} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersRequestsWorkingLimit} requests/day.`);
-  const workflow = readWorkflowInventory(workflowResponse);
   if (workflow.expectedWorkflowPresent) {
     requireCondition(workflowInstancesResponse !== null,
       'Cloudflare omitted current-day Rusty Workflow instances; reserve check fails closed.');
@@ -432,6 +452,8 @@ export function evaluateCloudflareFreeReserve({
     scheduledCpuMedianMs,
     scheduledCpuP95Ms,
     scheduledCpuMaxMs,
+    scheduledCpuTargetMet,
+    scheduledCpuBaselineOnly,
     freeCronCpuLimitMs: FREE_PLAN_LIMITS.workerCpuLimitMs,
     protectedCronCpuP95TargetMs: FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
     protectedWorkersRequestReserve: FREE_PLAN_LIMITS.workersRequestsPerDay - FREE_PLAN_LIMITS.workersRequestsWorkingLimit,

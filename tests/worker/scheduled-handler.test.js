@@ -6,6 +6,130 @@ function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
   return { cron: '15,45 * * * *', scheduledTime };
 }
 
+test('workflow-required Cron wake creates one deterministic durable instance without constructing the legacy runtime', async () => {
+  const created = [];
+  let runtimeCreated = false;
+  const events = [];
+  const workflow = {
+    async create(options) { created.push(options); return { id: options.id }; },
+    async get() { throw new Error('get must not run after a successful create'); }
+  };
+  const scheduledTime = Date.parse('2026-12-22T04:15:00.000Z');
+  const handler = createScheduledHandler({
+    createRuntime: async () => { runtimeCreated = true; throw new Error('legacy runtime must not be constructed'); },
+    preflight: null,
+    logger: { info(entry) { events.push(entry); }, error(entry) { events.push(entry); } }
+  });
+  const result = await handler(tick(scheduledTime), { RUSTY_WORKFLOW_REQUIRED: 'true', RUSTY_RESEARCH_WORKFLOW: workflow });
+  const expectedId = 'rusty-online-20261222041500000';
+  assert.equal(runtimeCreated, false);
+  assert.equal(created.length, 1);
+  assert.deepEqual(created[0], { id: expectedId, params: { heartbeatId: expectedId, scheduledAt: '2026-12-22T04:15:00.000Z', workProfile: 'a' } });
+  assert.equal(result.action, 'workflow-started');
+  assert.equal(result.heartbeatStatus, 'workflow-started');
+  assert.equal(result.logicalHeartbeatId, expectedId);
+  assert.equal(result.workflowInstanceId, expectedId);
+  assert.equal(result.workflowDuplicate, false);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.stepBatch.stepCount, 0);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].event, 'rusty-workflow-instance-started');
+  assert.equal(events[0].workflowInstanceId, expectedId);
+});
+
+test('workflow-required Cron wake maps the :45 slot to Profile B', async () => {
+  let params;
+  const scheduledTime = Date.parse('2026-12-22T04:45:00.000Z');
+  const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('legacy runtime must not run'); }, preflight: null, logger: null });
+  const result = await handler(tick(scheduledTime), {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create(options) { params = options.params; return { id: options.id }; },
+      async get() { throw new Error('unexpected get'); }
+    }
+  });
+  assert.equal(params.workProfile, 'b');
+  assert.equal(params.heartbeatId, 'rusty-online-20261222044500000');
+  assert.equal(result.action, 'workflow-started');
+});
+
+test('a replayed workflow-required Cron delivery reuses the existing deterministic instance without creating a second one', async () => {
+  let createCalls = 0;
+  let getCalls = 0;
+  const events = [];
+  const scheduledTime = Date.parse('2026-12-22T04:15:00.000Z');
+  const id = 'rusty-online-20261222041500000';
+  const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('legacy runtime must not run'); }, preflight: null, logger: { info(entry) { events.push(entry); }, error(entry) { events.push(entry); } } });
+  const result = await handler(tick(scheduledTime), {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create() { createCalls += 1; throw new Error('Cloudflare conflict (instance.already_exists)'); },
+      async get(instanceId) { getCalls += 1; assert.equal(instanceId, id); return { id, async status() { return { status: 'running' }; } }; }
+    }
+  });
+  assert.equal(createCalls, 1);
+  assert.equal(getCalls, 1);
+  assert.equal(result.action, 'workflow-already-exists');
+  assert.equal(result.workflowDuplicate, true);
+  assert.equal(result.workflowStatus, 'running');
+  assert.equal(result.workflowInstanceId, id);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].duplicate, true);
+});
+
+test('workflow-required Cron wake fails closed when its binding is missing and never falls back to the legacy runtime', async () => {
+  let runtimeCreated = false;
+  const handler = createScheduledHandler({ createRuntime: async () => { runtimeCreated = true; return { async runScheduledStep() { return { ran: true }; } }; }, preflight: null, logger: null });
+  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), { RUSTY_WORKFLOW_REQUIRED: 'true' });
+  assert.equal(runtimeCreated, false);
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.reason, 'workflow-binding-unavailable');
+  assert.equal(result.publicWrites, 0);
+});
+
+test('workflow-required Cron wake rejects non-natural scheduled minutes without creating an instance', async () => {
+  let createCalls = 0;
+  const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('legacy runtime must not run'); }, preflight: null, logger: null });
+  const result = await handler(tick(Date.parse('2026-12-22T04:30:00.000Z')), {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: { async create() { createCalls += 1; return { id: 'unexpected' }; }, async get() { throw new Error('unexpected get'); } }
+  });
+  assert.equal(createCalls, 0);
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.reason, 'workflow-schedule-invalid');
+});
+
+test('workflow-required Cron preflight holds do not create a Workflow instance', async () => {
+  let createCalls = 0;
+  const handler = createScheduledHandler({
+    createRuntime: async () => { throw new Error('legacy runtime must not run'); },
+    preflight: async () => ({ skip: true, result: { ran: false, action: 'stay-off', operationMode: 'off', heartbeatStatus: 'stay-off', publicWrites: 0 } }),
+    logger: null
+  });
+  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: { async create() { createCalls += 1; return { id: 'unexpected' }; }, async get() { throw new Error('unexpected get'); } }
+  });
+  assert.equal(createCalls, 0);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.preflight, true);
+});
+
+test('non-duplicate Workflow creation errors stop the wake without falling back to legacy work', async () => {
+  let runtimeCreated = false;
+  let getCalls = 0;
+  const handler = createScheduledHandler({ createRuntime: async () => { runtimeCreated = true; return { async runScheduledStep() { return { ran: true }; } }; }, preflight: null, logger: null });
+  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: { async create() { throw new Error('Cloudflare network unavailable'); }, async get() { getCalls += 1; throw new Error('must not look up'); } }
+  });
+  assert.equal(runtimeCreated, false);
+  assert.equal(getCalls, 0);
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.reason, 'workflow-create-failed');
+});
+
 test('one Cron wake can run the bounded saved-step batch with a full 21-second gap after public writes', async () => {
   const calls = [];
   const sleeps = [];
