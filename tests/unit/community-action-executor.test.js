@@ -225,7 +225,15 @@ test('joined discussions can continue beyond 30 when the notification reserve is
     heartbeatState: h.heartbeatState
   }, ports);
   assert.equal(result.job.state, 'completed');
-  assert.equal(calls.submits.length, 1);
+  assert.equal(calls.submits.length, 1, JSON.stringify({
+    status: result.status,
+    publicWrites: result.publicWrites,
+    job: result.job,
+    communitySubmitCalls: calls.submits.length,
+    communityReadbackCalls: calls.readbacks.length,
+    platformWrites: h.platform.writes.length,
+    activeRun: h.heartbeatState.activeRun
+  }));
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 31);
 });
