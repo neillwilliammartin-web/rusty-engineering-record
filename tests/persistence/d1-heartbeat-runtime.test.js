@@ -1058,6 +1058,57 @@ test('stale public action without positive readback holds only its job and lets 
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
 });
 
+
+test('stale visible-but-unverified public comments remain held and are never completed', async () => {
+  const clock = createFakeClock('2026-12-07T18:30:00.000Z');
+  const platform = createFakePlatform();
+  platform.readPublic = async actionId => ({
+    available: true,
+    authoritative: true,
+    visible: true,
+    verified: false,
+    verificationStatus: 'pending',
+    remoteId: actionId,
+    readbackSource: 'anonymous-public-thread-comments',
+    evidence: 'exact-comment-visible-but-rendered-green-badge-not-confirmed'
+  });
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+  const job = createJob({
+    id: 'stale-visible-unverified-comment',
+    idempotencyKey: 'stale-visible-unverified-comment-key',
+    priority: 1, reason: 'interrupted comment', kind: 'ordinary-comment',
+    sourceId: 'thread-visible-unverified',
+    payload: { text: 'A comment visible without its Verified badge.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.acquireHeartbeatLease('stale-visible-unverified-run', clock.now(), 60000);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: job.sourceId, payload: job.payload,
+    createdAt: clock.now(), state: 'intent-saved'
+  }, job.id, 1);
+  await runtime.repository.updateJob({ ...job, state: 'running' });
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true);
+  assert.deepEqual(recovered.reconciledActions, []);
+  assert.deepEqual(recovered.heldActions, [job.id]);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  const outcome = await runtime.repository.getPublicOutcome(job.id);
+  assert.equal(outcome.resolution.state, 'uncertain');
+  assert.equal(outcome.publicReadback, 'visible-unverified');
+  assert.equal(outcome.publicReadbackEvidence.visible, true);
+  assert.equal(outcome.publicReadbackEvidence.verified, false);
+  assert.equal(outcome.publicReadbackEvidence.verificationStatus, 'pending');
+  assert.equal(platform.writes.length, 0);
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
+});
+
+
 test('stale community follow is reconciled and its reserved budget is settled after positive readback', async () => {
   const clock = createFakeClock('2026-12-07T19:00:00.000Z');
   const readbacks = [];
