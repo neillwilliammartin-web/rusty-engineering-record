@@ -776,8 +776,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getPublicActionSubmission(actionId) {
       return clone(await get('action_submission', text(actionId, 'actionId')));
     },
-    async listPendingPublicActionSubmissions(limit = 9) {
+    async listPendingPublicActionSubmissions(limit = 9, at = now()) {
       const bounded = positive(limit, 'limit', 50);
+      const timestamp = iso(at, 'now');
       const rows = await all(`SELECT submission.payload_json AS submission_json,
           intent.payload_json AS intent_json,
           job.payload_json AS job_json,
@@ -791,8 +792,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
         WHERE submission.record_type='action_submission'
           AND submission.state IN ('started','receipt-saved')
+          AND job.state IN ('running','deferred')
+          AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
+          AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
         ORDER BY submission.created_at ASC,submission.record_id ASC
-        LIMIT ?`, bounded);
+        LIMIT ?`, timestamp, bounded);
       return rows.map(row => ({
         submission: parse({ payload_json: row.submission_json }),
         intent: parse({ payload_json: row.intent_json })?.intent ?? null,
