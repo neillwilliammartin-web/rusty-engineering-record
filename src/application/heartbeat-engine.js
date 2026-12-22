@@ -348,7 +348,7 @@ function deferWritingExampleCapture(job, nowMs) {
 }
 
 export async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
-  if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
+  if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
       !['accepted', 'timeout', 'unknown-before-recovery', 'not-sent', 'rejected', 'disabled'].includes(previousOutcome.transportOutcome)) return null;
 
