@@ -280,7 +280,8 @@ jobs:
           if "Run the complete offline test suite" in release_step_names:
               raise SystemExit("Production promotion must reuse source CI tests rather than rerun the complete suite.")
           proof_artifact_step = "Verify exact-SHA offline proof embedded in the source-CI candidate artifact"
-          upload_step = "Upload the exact validated candidate as an undeployed Worker version"
+          upload_stage_step = "Upload the exact validated candidate as a legacy-safe staging Worker version"
+          upload_final_step = "Upload the exact validated candidate as an undeployed Workflow-enabled Worker version"
           capture_previous_step = "Capture the currently active 100 percent Worker version for rollback"
           confirm_cron_step = "Confirm the existing production Cron schedule before staging"
           create_workflow_step = "Create the approved production Workflow resource against the staged class"
@@ -289,10 +290,11 @@ jobs:
           promote_step = "Promote the exact staged candidate version to 100 percent"
           if release_step_names.count(proof_artifact_step) != 1:
               raise SystemExit("Production promotion must validate the offline proof embedded in the exact source-CI artifact.")
-          if release_step_names.count(upload_step) != 1:
-              raise SystemExit("Production release must upload the exact validated candidate as one undeployed version.")
-          if release_step_names.index(proof_artifact_step) >= release_step_names.index(upload_step):
-              raise SystemExit("The embedded exact-SHA offline proof must be verified before the candidate version is uploaded.")
+          for upload_step in [upload_stage_step, upload_final_step]:
+              if release_step_names.count(upload_step) != 1:
+                  raise SystemExit(f"Production release must upload exactly one version at stage '{upload_step}'.")
+          if release_step_names.index(proof_artifact_step) >= release_step_names.index(upload_stage_step):
+              raise SystemExit("The embedded exact-SHA offline proof must be verified before the legacy-safe staging version is uploaded.")
           if release_step_names.count("Recheck current release head immediately before deployment") != 1:
               raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
           if release_step_names.count(capture_previous_step) != 1:
@@ -304,13 +306,14 @@ jobs:
                   raise SystemExit(f"Staged production release is missing exactly one required step: {required_step}")
           capture_index = release_step_names.index(capture_previous_step)
           cron_index = release_step_names.index(confirm_cron_step)
-          upload_index = release_step_names.index(upload_step)
+          upload_stage_index = release_step_names.index(upload_stage_step)
+          upload_final_index = release_step_names.index(upload_final_step)
           create_workflow_index = release_step_names.index(create_workflow_step)
           pre_promotion_index = release_step_names.index(pre_promotion_workflow_check)
           safe_gap_index = release_step_names.index(safe_gap_step)
           promote_index = release_step_names.index(promote_step)
-          if not (capture_index < cron_index < upload_index < create_workflow_index < pre_promotion_index < safe_gap_index < promote_index):
-              raise SystemExit("Staged release order must capture rollback state, confirm Cron, upload, register and verify Workflow, wait for a safe gap, then promote.")
+          if not (capture_index < cron_index < upload_stage_index < create_workflow_index < pre_promotion_index < safe_gap_index < upload_final_index < promote_index):
+              raise SystemExit("Staged release order must capture rollback state, confirm Cron, upload legacy-safe stage, register and verify Workflow, wait for a safe gap, upload the Workflow-enabled candidate, then promote.")
           create_workflow_script = release_steps[create_workflow_index].get("run", "")
           for required_text in [
               "--request PUT",
