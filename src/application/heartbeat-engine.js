@@ -1,5 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
-import { safePublicSubmissionResult } from '../domain/public-action-submission.js';
+import { createPublicActionSubmissionReceipt, safePublicSubmissionResult } from '../domain/public-action-submission.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
@@ -1051,14 +1051,68 @@ async function finishAtHeartbeatDeadline(input, ports) {
  * before starting a GET-only observation step. The caller owns intent
  * persistence, usage reservation and zero-retry Workflow semantics.
  */
-export async function submitPublicActionWorkUnit({ platform, intent } = {}) {
+export async function submitPublicActionWorkUnit({
+  platform,
+  intent,
+  storage = null,
+  reservation = null,
+  nowProvider = () => new Date().toISOString()
+} = {}) {
   if (!platform || typeof platform.submit !== 'function' ||
       !intent || typeof intent !== 'object' || Array.isArray(intent) ||
       typeof intent.id !== 'string' || !intent.id.trim() ||
       typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
-      typeof intent.kind !== 'string' || !intent.kind.trim()) {
-    throw new TypeError('public action submission requires a platform and saved intent');
+      typeof intent.kind !== 'string' || !intent.kind.trim() ||
+      typeof nowProvider !== 'function') {
+    throw new TypeError('public action submission requires a platform, saved intent and clock');
   }
+  let markerStatus = 'not-supported';
+  if (typeof storage?.beginPublicActionSubmission === 'function') {
+    const begun = await storage.beginPublicActionSubmission(
+      intent.id,
+      timestamp(nowProvider()),
+      reservation?.id ?? null
+    );
+    if (!begun || typeof begun.status !== 'string') {
+      throw new TypeError('public action submission marker returned an invalid result');
+    }
+    markerStatus = begun.status;
+    if (['receipt-saved', 'readback-saved'].includes(begun.status)) {
+      if (!begun.submission?.receipt) {
+        throw new Error('saved public action submission marker omitted its receipt');
+      }
+      return Object.freeze({
+        ...createPublicActionSubmissionReceipt(begun.submission.receipt),
+        submissionMarkerStatus: begun.status,
+        receiptSaved: true
+      });
+    }
+    if (begun.status === 'already-started') {
+      const receipt = createPublicActionSubmissionReceipt({
+        transportOutcome: 'timeout',
+        submissionResult: null
+      });
+      let receiptSaved = false;
+      if (typeof storage.savePublicActionSubmissionReceipt === 'function') {
+        try {
+          receiptSaved = await storage.savePublicActionSubmissionReceipt(
+            intent.id, receipt, timestamp(nowProvider())
+          ) === true;
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+        }
+      }
+      return Object.freeze({
+        ...receipt,
+        submissionMarkerStatus: begun.status,
+        receiptSaved
+      });
+    }
+    if (begun.status !== 'started') {
+      throw new Error('public action submission was not authorised by its durable marker: ' + begun.status);
+    }
+  }
+
   let transportOutcome;
   let submissionResult = null;
   try {
@@ -1080,7 +1134,25 @@ export async function submitPublicActionWorkUnit({ platform, intent } = {}) {
       transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
     }
   }
-  return Object.freeze({ transportOutcome, submissionResult });
+  const receipt = createPublicActionSubmissionReceipt({ transportOutcome, submissionResult });
+  let receiptSaved = false;
+  if (markerStatus === 'started' &&
+      typeof storage?.savePublicActionSubmissionReceipt === 'function') {
+    try {
+      receiptSaved = await storage.savePublicActionSubmissionReceipt(
+        intent.id, receipt, timestamp(nowProvider())
+      ) === true;
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      // The started marker prevents a replay from POSTing again. The heartbeat
+      // still persists its own outcome and the later GET-only step can recover.
+    }
+  }
+  return Object.freeze({
+    ...receipt,
+    submissionMarkerStatus: markerStatus,
+    receiptSaved
+  });
 }
 
 /**
@@ -2995,7 +3067,13 @@ export async function runHeartbeat(input, ports) {
     throw new TypeError('public readback may be deferred only to the durable Workflow coordinator');
   }
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
-  const submission = await submitPublicActionWorkUnit({ platform: ports.platform, intent });
+  const submission = await submitPublicActionWorkUnit({
+    platform: ports.platform,
+    intent,
+    storage: ports.storage,
+    reservation,
+    nowProvider: refreshClock
+  });
   const transportOutcome = submission.transportOutcome;
   const submissionResult = submission.submissionResult;
   const readback = input.deferPublicReadback === true
