@@ -1584,6 +1584,41 @@ test('green public Verified badge is required and counted as the successful outc
 });
 
 
+test('only known follow actions are exempt from the public challenge badge requirement', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-known-follow-only',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'follow-confirmed', heartbeatId: 'hb-known-follow-only',
+        at: '2026-12-22T20:45:30.000Z', type: 'public-action-confirmed',
+        description: 'The public follow action was confirmed.',
+        details: {
+          actionId: 'follow-1', actionKind: 'follow-agent', attempted: true,
+          publicReadbackStatus: 'visible', publicReadbackVisible: true,
+          publicVerificationStatus: 'not-required'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'unknown-public-action', heartbeatId: 'hb-known-follow-only',
+        at: '2026-12-22T20:46:00.000Z', type: 'public-action-confirmed',
+        description: 'An unclassified public action was reported as confirmed.',
+        details: {
+          actionId: 'unknown-1', actionKind: 'unknown-action', attempted: true,
+          publicReadbackStatus: 'visible', publicReadbackVisible: true,
+          publicVerificationStatus: 'not-required'
+        }
+      })
+    ]
+  });
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsUnconfirmed, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
+});
+
 test('notification replies require public badge evidence even when submission verification passed', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-notification-verification-field',
