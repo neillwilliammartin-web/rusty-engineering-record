@@ -816,7 +816,7 @@ test('safe-work-pending public action work does not starve independent research'
     publicActionPreparationStep: async ({ envelope }) => ({
       status: 'safe-work-pending',
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
-        phase: 'research',
+        phase: 'research-discovery',
         workUnit: null,
                 subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
       }),
@@ -854,7 +854,7 @@ test('a public-action readback lease outage does not starve independent research
     publicActionReadbackStep: async ({ envelope }) => ({
       status: 'readback-recovery-lease-unavailable',
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
-        phase: 'research',
+        phase: 'research-discovery',
         workUnit: null,
         completedWorkUnit: true,
         subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot

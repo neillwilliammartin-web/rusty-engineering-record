@@ -20,8 +20,8 @@ import {
 } from './workflow-envelope.js';
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
-// Keep every existing public-action kind on the durable Workflow path.
-// Thread participation and follows use the reservation-protected community executor.
+// Keep Profile A's supported public-action kinds on the durable Workflow path.
+// Joined-thread participation uses the reservation-protected community executor.
 const PUBLIC_ACTION_KINDS = new Set([
   'post',
   'ordinary-comment',
@@ -132,10 +132,10 @@ function recoveredHeartbeatCompletion(current, now, resolution, existing = null)
 /**
  * Run the existing policy-controlled heartbeat selector and persist one exact
  * public-action intent and reservation. Posts, ordinary comments and
- * notification replies use separate durable POST/readback steps.
- * Joined-thread participation remains in the separate community-reservation
- * lane and is not selected by this coordinator. Automatic Workflow retries
- * remain disabled.
+ * notification replies use separate durable POST/readback steps. Joined-thread
+ * participation is selected here but uses the reservation-protected community
+ * executor, including its own readback. Follow actions remain outside this path.
+ * Automatic Workflow retries remain disabled.
  */
 export async function runPublicActionPreparationStep({
   step,
