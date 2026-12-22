@@ -649,6 +649,7 @@ test('readback step recovers a queued intent after reservation-before-job-state 
     async updateJob(updated) { savedJob = updated; return true; }
   };
   const storage = {
+    async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
     async getPendingUsageReservationForJob(id, bucket) {
       assert.equal(id, actionId);
       assert.equal(bucket, 'notificationReplies');
@@ -684,7 +685,7 @@ test('readback step recovers a queued intent after reservation-before-job-state 
   });
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.state, 'deferred');
   assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
   assert.equal(calls.filter(call => call[0] === 'POST').length, 0);
   assert.ok(calls.some(call => call[0] === 'mark-uncertain' && call[1] === reservation.id));
@@ -706,6 +707,7 @@ test('readback step recovers a queued intent saved before reservation with GET o
     async updateJob(updated) { savedJob = updated; return true; }
   };
   const storage = {
+    async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
     async getPendingUsageReservationForJob(id, bucket) {
       assert.equal(id, actionId);
       assert.equal(bucket, 'notificationReplies');
@@ -740,7 +742,7 @@ test('readback step recovers a queued intent saved before reservation with GET o
   });
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.state, 'deferred');
   assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
   assert.equal(calls.filter(call => call[0] === 'POST').length, 0);
   assert.equal(savedOutcome.submissionEvidence?.usageReservationId, undefined);
