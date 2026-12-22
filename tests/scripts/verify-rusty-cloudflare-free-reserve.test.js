@@ -18,7 +18,12 @@ function graphqlResponse({
   cpuStart = '2026-12-20T02:30:00.000Z',
   cpuUntil = '2026-12-22T02:30:00.000Z'
 } = {}) {
-  const windowMs = Date.parse(cpuUntil) - Date.parse(cpuStart);
+  let firstSlot = Date.parse(cpuStart);
+  while (firstSlot < Date.parse(cpuStart) ||
+    ![15, 45].includes(new Date(firstSlot).getUTCMinutes()) ||
+    new Date(firstSlot).getUTCSeconds() !== 0) {
+    firstSlot += 60 * 1000;
+  }
   return {
     errors: null,
     data: {
@@ -27,8 +32,7 @@ function graphqlResponse({
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
           workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
           workersInvocationsScheduled: cpuSamples.map((cpuTimeUs, index) => {
-            const datetime = new Date(Date.parse(cpuStart) + index * 30 * 60 * 1000);
-            datetime.setUTCMinutes(index % 2 === 0 ? 45 : 15, 46, 0);
+            const datetime = new Date(firstSlot + index * 30 * 60 * 1000);
             return {
               cpuTimeUs,
               datetime: datetime.toISOString(),
@@ -205,6 +209,23 @@ test('fails closed when any live scheduled CPU sample reaches the 10 ms Free lim
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: samples })
   }), /CPU max/);
+});
+
+test('accepts the exact natural Cron slot count for a non-aligned 48-hour lookback', () => {
+  const cpuStart = '2026-12-20T03:46:00.000Z';
+  const until = '2026-12-22T03:46:00.000Z';
+  const result = evaluate({
+    until,
+    cpuStart,
+    graphqlResponse: graphqlResponse({
+      cpuStart,
+      cpuUntil: until,
+      cpuSamples: Array.from({ length: 95 }, () => 1_000)
+    })
+  });
+  assert.equal(result.scheduledCpuSampleCount, 95);
+  assert.equal(result.scheduledCpuWindow.from, cpuStart);
+  assert.equal(result.scheduledCpuWindow.to, until);
 });
 
 test('fails closed when scheduled CPU history is too short or incomplete', () => {
