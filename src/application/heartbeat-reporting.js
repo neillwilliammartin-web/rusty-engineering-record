@@ -674,30 +674,40 @@ export function buildHeartbeatReport({
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
   const workflowPublicActionEvents = normalizedEvents
-    .filter(event => event.type === 'heartbeat-report-updated' &&
-      event.details?.publicActionEvent && typeof event.details.publicActionEvent === 'object' &&
-      !Array.isArray(event.details.publicActionEvent))
-    .map(event => {
-      const nested = createHeartbeatEvent(event.details.publicActionEvent);
-      const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
-        .includes(nested.details?.actionKind);
-      const badge = nested.details?.renderedBadgeEvidence;
-      const badgeVerified = badge?.found === true && badge?.verified === true;
-      if (!badgeRequired || badgeVerified || nested.details?.publicVerificationStatus !== 'verified') {
-        return nested;
+    .filter(event => event.type === 'heartbeat-report-updated')
+    .flatMap(event => {
+      const nestedEvents = [];
+      if (event.details?.publicActionEvent && typeof event.details.publicActionEvent === 'object' &&
+          !Array.isArray(event.details.publicActionEvent)) {
+        nestedEvents.push(event.details.publicActionEvent);
       }
-      const readbackOnly = nested.type === 'public-action-readback-updated';
-      const visible = nested.details?.publicReadbackVisible === true;
-      return createHeartbeatEvent({
-        ...nested,
-        type: readbackOnly ? 'public-action-readback-updated'
-          : visible ? 'public-action-held' : 'public-action-attempted',
-        description: visible
-          ? 'Public ' + nested.details.actionKind + ' action ' + nested.details.actionId +
-            ' is visible, but a rendered green Verified badge is not confirmed.'
-          : 'Public ' + nested.details.actionKind + ' action ' + nested.details.actionId +
-            ' has no confirmed rendered green Verified badge; public success is not claimed.',
-        details: { ...nested.details, publicVerificationStatus: 'unverified', verificationRequired: true }
+      if (Array.isArray(event.details?.publicActionEvents)) {
+        nestedEvents.push(...event.details.publicActionEvents.filter(item =>
+          item && typeof item === 'object' && !Array.isArray(item)
+        ).slice(0, 3));
+      }
+      return nestedEvents.map(value => {
+        const nested = createHeartbeatEvent(value);
+        const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+          .includes(nested.details?.actionKind);
+        const badge = nested.details?.renderedBadgeEvidence;
+        const badgeVerified = badge?.found === true && badge?.verified === true;
+        if (!badgeRequired || (badgeVerified && nested.details?.publicVerificationStatus === 'verified')) {
+          return nested;
+        }
+        const readbackOnly = nested.type === 'public-action-readback-updated';
+        const visible = nested.details?.publicReadbackVisible === true;
+        return createHeartbeatEvent({
+          ...nested,
+          type: readbackOnly ? 'public-action-readback-updated'
+            : visible ? 'public-action-held' : 'public-action-attempted',
+          description: visible
+            ? 'Public ' + nested.details.actionKind + ' action ' + nested.details.actionId +
+              ' is visible, but a rendered green Verified badge is not confirmed.'
+            : 'Public ' + nested.details.actionKind + ' action ' + nested.details.actionId +
+              ' has no confirmed rendered green Verified badge; public success is not claimed.',
+          details: { ...nested.details, publicVerificationStatus: 'unverified', verificationRequired: true }
+        });
       });
     });
   const actionEvents = [...normalizedEvents, ...workflowPublicActionEvents];
