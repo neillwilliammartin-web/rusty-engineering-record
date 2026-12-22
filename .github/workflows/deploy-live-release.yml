@@ -730,6 +730,8 @@ jobs:
             .result.usage_model == "standard" and
             (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
             (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "MOLTBOOK_API_KEY")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "POSTHOG_PROJECT_API_KEY")) and
             (.result.bindings | any(.type == "workflow" and .name == "RUSTY_RESEARCH_WORKFLOW" and .workflow_name == "rusty-research-workflow" and ((.script_name // "rusty-moltbook-live") == "rusty-moltbook-live"))) and
             (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_WORKFLOW_REQUIRED" and .text == "true")) and
             (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
