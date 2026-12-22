@@ -136,6 +136,10 @@ test('follow-agent readback-only recovery reuses its saved reservation and never
   assert.deepEqual(calls.submits, []);
   assert.deepEqual(calls.readbacks, [recovery.id]);
   assert.deepEqual(calls.readbackOptions, [{ recovery: true }]);
+  assert.equal(result.job.state, 'completed');
+  const followed = ports.storage && (await repository.listResearchRecords({ kind: 'followed-agent' }));
+  assert.equal(followed?.some(record => record.subjectId === 'agent-1' && record.status === 'confirmed'), true,
+    'GET-only recovery must persist the confirmed follow so later discovery cannot follow the same agent again');
 });
 
 test('two older thread reservations are read back in their reserved lane without consuming the fresh action slot', async () => {
