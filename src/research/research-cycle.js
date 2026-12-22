@@ -803,15 +803,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ? 'supplementary-search-budget-reserved'
           : 'discovery-request-budget-exhausted'
       };
-      // Do not checkpoint a budget-deferred source as complete. Its scan
-      // identity remains active so the next heartbeat can retry with a fresh
-      // protected request budget. No external request has been sent.
+      // No GET was sent, so do not create a completed checkpoint. Keep this
+      // source as the active work unit; the schedule-anchored scan resumes it
+      // on the next heartbeat when its protected budget is available.
+      const snapshot = currentBudgetSnapshot();
       return {
         observedAt,
         discussionDiscoveryCompleted: false,
         discussionSourceDiagnostics: [diagnostic],
         workUnit: { completed: false },
-        ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
       };
     }
     const reservationRecord = {
