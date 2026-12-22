@@ -2894,6 +2894,58 @@ test('full notification writing brief cannot consume the 1,800-character source 
   assert.ok(userData.sourceText.length > 40, 'the exact notification comment must survive compaction');
 });
 
+test('notification prompt falls back safely when the full system brief exceeds the reserved input', async () => {
+  const repo = repository();
+  const requests = [];
+  const sourceText = 'The retry sends the payment again after timeout; without an idempotency key, customers can be charged twice.';
+  const response = 'The retry looks harmless, but without the idempotency key one timeout can charge the customer twice.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
+    repository, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'The retry can charge customers twice',
+    context: 'The author is discussing a payment retry after a timeout. '.repeat(8),
+    sourceText,
+    compactPrompt: true,
+    maxInputChars: 900,
+    maxOutputTokens: 128,
+    writingBrief: {
+      instruction: 'Answer the exact notification with a clear stance, one precise detail and a useful consequence in Rusty’s natural Cockney voice. '.repeat(5),
+      writingFeedbackRules: ['Make the reader consequence explicit. '.repeat(3), 'Use a fair contrast and a thread-specific dry turn. '.repeat(3)],
+      recentStyleGuard: {
+        window: 10,
+        avoidTerms: ['matey', 'obviously', 'daft'],
+        avoidFrames: ['because-led explanation', 'which-means ending', 'means-led explanation'],
+        avoidOpenings: ['I agree', 'I reckon', 'That is right'],
+        avoidInspirationIds: ['card-17', 'card-22', 'card-31'],
+        avoidCategories: ['payments', 'retries'],
+        avoidMechanisms: ['dry aside', 'status inversion']
+      },
+      recentHistory: Array.from({ length: 40 }, (_, index) => ({
+        createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
+        text: 'HISTORY_' + index + '_' + 'A previous line about a payment retry. '.repeat(4),
+        category: 'payments',
+        jokeMechanism: 'dry aside',
+        structureKey: 'observation',
+        openingKey: 'detail'
+      }))
+    }
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(requests.length, 1, 'the compact fallback must not require a second AI call');
+  const systemPrompt = requests[0].messages[0].content;
+  const userPrompt = requests[0].messages[1].content;
+  assert.match(systemPrompt, /natural British\\/Cockney voice/);
+  assert.match(systemPrompt, /recentStyleGuard and feedback/);
+  assert.ok(systemPrompt.length + 200 <= 900, 'the fallback must leave the protected source reservation intact');
+  assert.ok(systemPrompt.length + userPrompt.length <= 900);
+  const userData = JSON.parse(userPrompt);
+  assert.ok(userData.sourceText.includes('idempotency key'));
+});
+
 test('compact initial-discussion draft passes the 7/10 gate without unnecessary repair', async () => {
   const repo = repository();
   const calls = [];

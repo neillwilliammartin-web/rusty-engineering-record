@@ -807,7 +807,7 @@ export function buildHeartbeatReport({
     notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
-    notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected/iu.test(event.description ?? '')),
+    notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected|reply draft failed/iu.test(event.description ?? '')),
     initialCommentsDraftFailures: sumResearchProfileDetail('initialCommentsDraftFailures'),
     initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }),
     initialCommentsFirstPassFailures: sumResearchProfileDetail('initialCommentsFirstPassFailures', { missingAsNull: true }),

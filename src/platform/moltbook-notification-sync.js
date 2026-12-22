@@ -1447,6 +1447,11 @@ function sanitizeDraftDiagnostics(value) {
   for (const field of ['providerInvoked', 'textReturned']) {
     if (typeof value[field] === 'boolean') provider[field] = value[field];
   }
+  const promptBudget = value.promptBudget && typeof value.promptBudget === 'object'
+    ? Object.fromEntries(['systemPromptChars', 'inputLimit', 'minimumUserPromptChars', 'briefChars', 'skillInstructionChars']
+        .filter(field => Number.isSafeInteger(value.promptBudget[field]) && value.promptBudget[field] >= 0)
+        .map(field => [field, value.promptBudget[field]]))
+    : null;
   return {
     valid: value.valid === true,
     wordCount: Number.isSafeInteger(value.wordCount) ? value.wordCount : null,
@@ -1460,6 +1465,7 @@ function sanitizeDraftDiagnostics(value) {
     reasons: Array.isArray(value.reasons)
       ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
       : [],
+    ...(promptBudget && Object.keys(promptBudget).length ? { promptBudget } : {}),
     ...(value.editorialReview && typeof value.editorialReview === 'object' ? {
       editorialReview: {
         scores: Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
@@ -1495,7 +1501,7 @@ function captureNotificationDraftFailureDiagnostics(error) {
   const knownStages = new Set([
     'creative-context', 'writing-pipeline', 'pre-inference-reservation',
     'workers-ai-inference', 'workers-ai-response', 'usage-settlement',
-    'writing-history', 'notification-draft'
+    'writing-history', 'writing-prompt-budget', 'notification-draft'
   ]);
   const failureStage = knownStages.has(error?.stage) ? error.stage : 'notification-draft';
   return {
