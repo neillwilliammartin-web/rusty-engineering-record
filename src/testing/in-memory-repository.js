@@ -600,6 +600,19 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       }
       return clone(reserveUsage(ledger, bucket, estimate, jobId, at));
     },
+    async getPendingUsageReservationForJob(jobId, bucketName, at = clock.now()) {
+      const owner = requiredText(jobId, 'jobId');
+      const bucket = requiredText(bucketName, 'bucket');
+      const day = validIso(at, 'now').slice(0, 10);
+      const matches = [...ledger.reservations.values()]
+        .filter(record => record.jobId === owner && record.bucket === bucket &&
+          record.dayUtc === day && ['pending', 'unknown'].includes(record.status))
+        .sort((a, b) => b.id.localeCompare(a.id))
+        .slice(0, 2);
+      if (matches.length > 1) return { status: 'ambiguous', reservation: null };
+      if (!matches.length) return { status: 'not-found', reservation: null };
+      return { status: 'found', reservation: clone(matches[0]) };
+    },
     async settleUsage(reservationId, actual) {
       return clone(settleUsage(ledger, reservationId, actual));
     },
