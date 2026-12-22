@@ -49,7 +49,7 @@ const COMMENTS_DOM_CAPTURE = String.raw`(() => {
     id: element.getAttribute('data-comment-id') || element.getAttribute('data-post-id'),
     idAttribute: element.hasAttribute('data-comment-id') ? 'data-comment-id' : 'data-post-id',
     text: (element.innerText || element.textContent || '').trim().slice(0, 1200),
-    links: Array.from(element.querySelectorAll('a[href]')).map(link => link.href).slice(0, 6)
+    links: Array.from(element.querySelectorAll('a[href]')).map(link => safeHref(link.href)).filter(Boolean).slice(0, 6)
   })).filter(item => item.id && item.text).slice(0, 30);
   const links = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
     href: anchor.href,
@@ -96,15 +96,33 @@ function countLabel(text, label) {
   return match ? Number(match[1]) : null;
 }
 
+function safePublicHref(value) {
+  try {
+    const url = new URL(value, PROFILE_URL);
+    if (url.origin !== new URL(PROFILE_URL).origin) return null;
+    const hash = /^#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}$/i.test(url.hash) ? url.hash : '';
+    return url.origin + url.pathname + hash;
+  } catch {
+    return null;
+  }
+}
+
 function parseDomCapture(values, marker) {
   const captured = captureAfterMarker(values, marker);
   if (!captured) return null;
   try {
     const value = JSON.parse(captured);
-    return {
-      items: Array.isArray(value.items) ? value.items.filter(item => item && typeof item.id === 'string' && typeof item.text === 'string').slice(0, 30) : [],
-      links: Array.isArray(value.links) ? value.links.filter(link => link && typeof link.href === 'string').slice(0, 60) : []
-    };
+    const items = Array.isArray(value.items) ? value.items.slice(0, 30).map(item => ({
+      id: typeof item?.id === 'string' && /^[A-Za-z0-9_-]{6,120}$/u.test(item.id) ? item.id : null,
+      idAttribute: ['data-post-id', 'data-comment-id'].includes(item?.idAttribute) ? item.idAttribute : null,
+      text: typeof item?.text === 'string' ? item.text.slice(0, 1200) : '',
+      links: Array.isArray(item?.links) ? item.links.map(safePublicHref).filter(Boolean).slice(0, 6) : []
+    })).filter(item => item.id && item.text) : [];
+    const links = Array.isArray(value.links) ? value.links.slice(0, 60).map(link => ({
+      href: safePublicHref(link?.href),
+      text: typeof link?.text === 'string' ? link.text.slice(0, 180) : ''
+    })).filter(link => link.href) : [];
+    return { items, links };
   } catch {
     return null;
   }
@@ -144,7 +162,7 @@ export function parseCommentItems(text, domEvidence = null) {
       kind: 'comment',
       domId: domItem?.id ?? null,
       domIdAttribute: domItem?.idAttribute ?? null,
-      permalink: matchingPermalink(domEvidence, title) ?? domItem?.links?.[0] ?? null,
+      permalink: domItem?.links?.[0] ?? matchingPermalink(domEvidence, title) ?? null,
       threadTitle: title,
       submolt,
       commentText,
@@ -233,7 +251,7 @@ export function buildObservation(payload, observedAt = new Date().toISOString())
   const postCount = countLabel(postsText, 'Posts');
   const commentCount = countLabel(commentsText, 'Comments');
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     source: 'firecrawl_rendered_public_profile',
     observedAt,
     profileUrl: PROFILE_URL,
@@ -297,9 +315,12 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
       '- Comments tab count: ' + (observation.profile.commentsCount ?? 'NOT AVAILABLE'),
       '- Verified labels visible — Posts: ' + observation.postsView.verifiedLabelCount,
       '- Verified labels visible — Comments: ' + observation.commentsView.verifiedLabelCount,
+      '- Post items parsed: ' + observation.postsView.items.length,
+      '- Post items with a visible Verified label: ' + observation.postsView.items.filter(item => item.verifiedLabelVisible).length,
+      '- Post items with a public ID: ' + observation.postsView.items.filter(item => item.domId).length,
       '- Comment items parsed: ' + observation.commentsView.items.length,
       '- Comment items with a visible Verified label: ' + observation.commentsView.items.filter(item => item.verifiedLabelVisible).length,
-      '- Comment items without a visible Verified label: ' + observation.commentsView.items.filter(item => !item.verifiedLabelVisible).length,
+      '- Comment items with a public ID: ' + observation.commentsView.items.filter(item => item.domId).length,
       '- Firecrawl credits used: ' + (observation.firecrawl.creditsUsed ?? 'NOT REPORTED'),
       '- Evidence: ' + path,
       '',
