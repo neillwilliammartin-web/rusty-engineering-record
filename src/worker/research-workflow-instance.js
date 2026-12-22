@@ -115,13 +115,19 @@ export async function runResearchWorkflowInstance({
   event,
   step,
   env,
-  runtimeFactory = createRustyWorkerRuntime
+  runtimeFactory = createRustyWorkerRuntime,
+  publicActionPreparationStep = runPublicActionPreparationStep,
+  publicActionReadbackStep = runPublicActionReadbackStep
 } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('research Workflow instance requires durable step.do');
   }
   if (typeof runtimeFactory !== 'function') {
     throw new TypeError('research Workflow runtime factory is required');
+  }
+  if (typeof publicActionPreparationStep !== 'function' ||
+      typeof publicActionReadbackStep !== 'function') {
+    throw new TypeError('research Workflow public-action steps must be functions');
   }
 
   const payload = validateWorkflowPayload(event);
@@ -389,7 +395,7 @@ export async function runResearchWorkflowInstance({
   }
 
   if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 40) {
-    publicActionOutcome = await runPublicActionPreparationStep({
+    publicActionOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
       env,
@@ -413,31 +419,15 @@ export async function runResearchWorkflowInstance({
       workflowEnvelope = publicActionOutcome.envelope;
     }
 
-    if ([
-      'skipped',
-      'readback-recovery-lease-unavailable',
-      'submission-lease-unavailable',
-      'safe-work-pending'
-    ].includes(publicActionOutcome.status)) {
-      return Object.freeze({
-        status: publicActionOutcome.status,
-        notificationStatus: pageCursorOutcome.status,
-        postQueueStatus: postQueueOutcome.status,
-        postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-        notificationReplyStatus: replyOutcome.status,
-        notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-        notificationPageCursorStatus: pageCursorOutcome.status,
-        publicActionStatus: publicActionOutcome.status,
-        publicActionJobId: publicActionOutcome.job?.id ?? null,
-        heartbeatId: payload.heartbeatId,
-        workProfile: payload.workProfile,
-        executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
-        envelope: workflowEnvelope
-      });
-    }
+    // A held, unavailable or absent public action is isolated work. It must
+    // never prevent the independent research lane from using the remaining
+    // durable-step allowance; the final completion step still settles any
+    // heartbeat lease returned by the public-action coordinator.
+
+
 
     if (workflowEnvelope.phase === 'public-readback') {
-      publicReadbackOutcome = await runPublicActionReadbackStep({
+      publicReadbackOutcome = await publicActionReadbackStep({
         step,
         envelope: workflowEnvelope,
         env,
@@ -446,23 +436,7 @@ export async function runResearchWorkflowInstance({
         runtimeFactory
       });
       workflowEnvelope = publicReadbackOutcome.envelope;
-      if (publicReadbackOutcome.status === 'readback-recovery-lease-unavailable') {
-        return Object.freeze({
-          status: publicReadbackOutcome.status,
-          notificationStatus: pageCursorOutcome.status,
-          postQueueStatus: postQueueOutcome.status,
-          postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-          notificationReplyStatus: replyOutcome.status,
-          notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-          notificationPageCursorStatus: pageCursorOutcome.status,
-          publicActionStatus: publicActionOutcome.status,
-          publicActionReadbackStatus: publicReadbackOutcome.status,
-          heartbeatId: payload.heartbeatId,
-          workProfile: payload.workProfile,
-          executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
-          envelope: workflowEnvelope
-        });
-      }
+
     }
   }
 
