@@ -3949,16 +3949,19 @@ test('a saved scheduled post recovers by its immutable public payload when creat
   ].map(name => [name, async () => { ideaRepositoryCalls += 1; throw new Error('readback recovery must not prepare a new draft'); }]));
   let readbackCalls = 0;
   let submitCalls = 0;
+  let readbackSnapshot = null;
   h.ports.platform.submit = async () => {
     submitCalls += 1;
     throw new Error('readback recovery must never resubmit the original post');
   };
   h.ports.platform.readPublic = async (_actionId, intent, submission) => {
     readbackCalls += 1;
-    assert.equal(intent.createdAt, intentCreatedAt);
-    assert.equal(intent.payload.text, text);
-    assert.equal(intent.payload.ideaRepetitionScore, 0.17, 'the saved intent remains the source of truth');
-    assert.equal(submission.remoteId, '7b288913-e137-4fa0-9513-c1308a96b93f');
+    readbackSnapshot = {
+      createdAt: intent?.createdAt ?? null,
+      text: intent?.payload?.text ?? null,
+      ideaRepetitionScore: intent?.payload?.ideaRepetitionScore ?? null,
+      remoteId: submission?.remoteId ?? null
+    };
     return {
       available: true, visible: true, verified: true,
       remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f',
@@ -3979,6 +3982,12 @@ test('a saved scheduled post recovers by its immutable public payload when creat
     leaseMs: 60_000, jobs: [scheduled], heartbeatState: h.heartbeatState
   }, h.ports);
 
+  assert.deepEqual(readbackSnapshot, {
+    createdAt: intentCreatedAt,
+    text,
+    ideaRepetitionScore: 0.17,
+    remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f'
+  }, 'readback must use the immutable saved intent and original submission receipt');
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.publicReadback, 'visible');
