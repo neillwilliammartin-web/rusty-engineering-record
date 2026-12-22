@@ -503,7 +503,7 @@ test('measures Workflow CPU against only the natural slots since activation', ()
   assert.equal(result.workflowCpuInstanceCount, 1);
   assert.equal(result.workflowCpuAggregateTotalMs, 45);
   assert.equal(result.workflowStepCountTotal, 46);
-  assert.equal(result.workflowCpuAverageMsPerStep, 1);
+  assert.equal(result.workflowCpuAverageMsPerStep, 45 / 46);
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuP95Ms, null);
   assert.equal(result.workflowStepCpuMaxMs, null);
