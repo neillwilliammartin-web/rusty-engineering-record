@@ -376,3 +376,65 @@ test('definitive GET recovery closes its durable submission marker in the same W
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
+
+
+test('a terminal saved outcome repairs a running job before its marker is closed', async () => {
+  const step = durableStep();
+  const calls = [];
+  let savedJob = { ...job, state: 'running' };
+  const existingOutcome = {
+    actionId,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'verified' },
+    submissionEvidence: { remoteId: 'remote-terminal-one', verified: true, verificationStatus: 'verified' },
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  };
+  const repository = {
+    async getPublicActionSubmission(id) { assert.equal(id, actionId); return marker; },
+    async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+    async getPublicOutcome(id) { assert.equal(id, actionId); return existingOutcome; },
+    async getJob(id) { assert.equal(id, actionId); return savedJob; },
+    async getHeartbeatState() { return heartbeatState(); },
+    async updateJob(updated) {
+      savedJob = updated;
+      calls.push(['update-job', updated.state]);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      platform: {
+        async readPublic() { calls.push(['GET']); throw new Error('terminal outcome needs no GET'); },
+        async submit() { calls.push(['POST']); throw new Error('terminal outcome must never POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
+  assert.deepEqual(calls, [
+    ['update-job', 'completed'],
+    ['complete-marker', actionId, 'visible']
+  ]);
+  assert.equal(result.pendingHeartbeatCompletion.finalStatus, 'processed');
+  assert.equal(result.envelope.phase, 'notification-page');
+});
