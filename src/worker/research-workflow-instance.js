@@ -19,6 +19,25 @@ import {
   runPublicActionHeartbeatCompletionStep
 } from './public-action-workflow-coordinator.js';
 
+/**
+ * Translate completed durable inbox work into the narrow availability signal
+ * used by the legacy public-action selector. A successful page read is
+ * authoritative; when it failed, only a persisted reply job/backlog may
+ * override the failure and allow a notification reply to proceed.
+ */
+export function createWorkflowNotificationSyncSummary({
+  notificationOutcome,
+  postQueueOutcome,
+  replyOutcome
+} = {}) {
+  const available = notificationOutcome?.status === 'pending-cursor-commit';
+  const durableBacklogAvailable =
+    (typeof replyOutcome?.jobId === 'string' && replyOutcome.jobId.trim().length > 0) ||
+    (Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
+      postQueueOutcome.replyWorkPendingCount > 0);
+  return Object.freeze({ available, durableBacklogAvailable });
+}
+
 function validateWorkflowPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new TypeError('research Workflow payload must be an object');
@@ -313,6 +332,11 @@ export async function runResearchWorkflowInstance({
       step,
       envelope: workflowEnvelope,
       env,
+      notificationSyncSummary: createWorkflowNotificationSyncSummary({
+        notificationOutcome,
+        postQueueOutcome,
+        replyOutcome
+      }),
       runtimeFactory
     });
     workflowEnvelope = publicActionOutcome.envelope;
