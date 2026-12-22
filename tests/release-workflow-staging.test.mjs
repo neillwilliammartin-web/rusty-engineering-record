@@ -123,8 +123,8 @@ test('release waits for a completed natural Workflow heartbeat and verifies post
   assert.match(block, /status != "complete"/);
   assert.ok(block.includes('15|16|45|46'));
   assert.match(block, /metrics_ready_at/);
-  assert.match(block, /d1\\/insights\\/databases/);
-  assert.match(block, /verify-rusty-d1-free-reserve\\.mjs/);
+  assert.ok(block.includes('d1/insights/databases'));
+  assert.ok(block.includes('verify-rusty-d1-free-reserve.mjs'));
   assert.match(block, /no heartbeat or public action is triggered/);
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
