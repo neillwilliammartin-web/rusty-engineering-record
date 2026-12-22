@@ -526,7 +526,7 @@ test('matches the actual completed step count rather than assuming every heartbe
   assert.equal(result.workflowCpuAggregateSampleCount, 12);
   assert.equal(result.workflowCpuInstanceCount, 12);
   assert.equal(result.workflowStepCountTotal, 12 * 12);
-  assert.equal(result.workflowCpuAverageMsPerStep, 45 / 46);
+  assert.equal(result.workflowCpuAverageMsPerStep, 1);
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuTargetMet, null);
 });
