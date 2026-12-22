@@ -181,6 +181,30 @@ export async function runPublicActionPreparationStep({
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         };
       }
+      if (marker.state === 'prepared') {
+        const preparedAt = typeof marker.preparedAt === 'string' ? marker.preparedAt : now;
+        return {
+          status: 'prepared',
+          job: pendingJob,
+          actionId: marker.actionId,
+          receipt: null,
+          resolution: null,
+          transportOutcome: null,
+          publicReadback: null,
+          publicWrites: 0,
+          readbackOnlyRecovery: false,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          preparedPublicAction: Object.freeze({
+            actionId: marker.actionId,
+            reservationId: marker.usageReservationId ?? null,
+            kind: pending?.job?.kind,
+            utcDate: preparedAt.slice(0, 10)
+          }),
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
       const receipt = marker.receipt
         ? createPublicActionSubmissionReceipt(marker.receipt) : null;
       return {
@@ -255,6 +279,18 @@ export async function runPublicActionPreparationStep({
             (typeof prepared.reservationId !== 'string' || !prepared.reservationId.trim())) ||
           typeof prepared.utcDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(prepared.utcDate)) {
         throw new TypeError('prepared public action did not preserve its exact job, intent and reservation');
+      }
+      if (typeof runtime.ports.storage?.savePublicActionPreparation !== 'function') {
+        throw new TypeError('public-action preparation marker storage is unavailable');
+      }
+      const preparation = await runtime.ports.storage.savePublicActionPreparation(
+        prepared.actionId, now, prepared.reservationId ?? null
+      );
+      if (!preparation || !['prepared', 'already-prepared'].includes(preparation.status) ||
+          preparation.submission?.actionId !== prepared.actionId ||
+          preparation.submission?.jobId !== job.id ||
+          (preparation.submission?.usageReservationId ?? null) !== (prepared.reservationId ?? null)) {
+        throw new Error('public-action preparation marker did not preserve the exact saved intent and reservation');
       }
       return {
         status: 'prepared',
