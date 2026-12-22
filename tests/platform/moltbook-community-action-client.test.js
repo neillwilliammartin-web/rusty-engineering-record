@@ -1042,6 +1042,14 @@ test('comment readback confirms a matching public post-page comment when all com
   assert.equal(result.available, true); assert.equal(result.authoritative, true); assert.equal(result.visible, true);
   assert.equal(result.verified, true); assert.equal(result.readbackSource, 'public-post-page-html');
   assert.equal(result.remoteId, 'comment-html');
+  assert.equal(result.renderedVerificationStatus, 'verified');
+  assert.deepEqual(result.renderedBadgeEvidence, {
+    source: 'public-post-page-html',
+    commentId: 'comment-html',
+    found: true,
+    verified: true,
+    evidence: 'exact-comment-id-author-content-and-rendered-green-badge-confirmed'
+  });
 });
 
 test('public post-page readback refuses to attribute another agent\'s matching text to Rusty', async () => {
