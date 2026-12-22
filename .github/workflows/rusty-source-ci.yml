@@ -625,3 +625,4 @@ jobs:
       - name: Dry-run isolated runtime build with isolated D1 and KV bindings
         if: hashFiles('package-lock.json') != ''
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
+# Exact-head CI alias: no application or release behavior changes.
