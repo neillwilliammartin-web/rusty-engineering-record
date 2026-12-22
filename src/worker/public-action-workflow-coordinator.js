@@ -105,7 +105,7 @@ export async function runPublicActionSubmissionStep({
     if (typeof runtime.repository.listPendingPublicActionSubmissions !== 'function') {
       throw new TypeError('public-action Workflow submission recovery selector is unavailable');
     }
-    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(1);
+    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(1, now);
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
