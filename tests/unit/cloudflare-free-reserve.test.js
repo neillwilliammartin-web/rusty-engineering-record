@@ -92,12 +92,14 @@ function fixture({
             aiInferenceAdaptiveGroups: aiNeurons === 0 ? [] : [{ sum: { totalNeurons: aiNeurons } }],
             workersInvocationsAdaptive: workerRequests === 0 ? [] : [{ sum: { requests: workerRequests } }],
             rustyWorkerInvocationsAdaptive: invocationGroups,
-            rustyWorkflowEvents: workflowPresent ? workflowStepGroups({
+            // Retained historical STEP_SUCCESS samples prove the CPU telemetry source
+            // is available before any new staging or promotion is attempted.
+            rustyWorkflowEvents: workflowStepGroups({
               omitWorkflowStepSlot,
               workflowStepCpuMs,
               workflowStepOutlierMs,
               workflowSampleInterval
-            }) : [],
+            }),
             workersInvocationsScheduled: scheduled
           }]
         }
