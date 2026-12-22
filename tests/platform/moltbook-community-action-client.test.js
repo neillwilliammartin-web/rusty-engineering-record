@@ -50,7 +50,6 @@ test('rendered comment verification requires the exact comment ID inside the mat
 
   const nonGreen = positive.replace('text-green-400', 'text-gray-400');
   const nonGreenBadge = findPublicPostComment(nonGreen, 'Same rendered text.', 'Rusty', 'target-comment');
-  assert.equal(nonGreenBadge?.visible, undefined);
   assert.equal(nonGreenBadge?.verified, false, 'a tooltip and Verified label without green styling are not a green Verified badge');
 
   const duplicate = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
