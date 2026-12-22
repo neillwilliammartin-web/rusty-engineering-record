@@ -1688,7 +1688,7 @@ export async function runHeartbeat(input, ports) {
   const refreshReadbackRecoveryIds = async () => {
     heldReadbackRecoveryIds.clear();
     const candidates = input.jobs.filter(candidate =>
-      ['queued', 'deferred', 'held', 'completed'].includes(candidate.state) &&
+      ['queued', 'deferred', 'running', 'held', 'completed'].includes(candidate.state) &&
       PUBLIC_ACTION_KINDS.has(candidate.kind) &&
       isDue({ ...candidate, state: 'queued' }, nowMs));
     const unchecked = candidates.filter(candidate => !readbackRecoveryCheckCache.has(candidate.id));
