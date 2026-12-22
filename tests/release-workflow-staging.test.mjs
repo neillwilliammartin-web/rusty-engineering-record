@@ -117,6 +117,8 @@ test('failed staged release deletes only a Workflow resource newly created by th
   assert.ok(registrationBlock.includes('workflow_id=$workflow_id'));
   assert.match(rollbackBlock, /WORKFLOW_PREEXISTING/);
   assert.match(rollbackBlock, /CREATED_WORKFLOW_ID/);
+  assert.ok(rollbackBlock.includes('WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}'));
+  assert.ok(rollbackBlock.includes('CREATED_WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}'));
   assert.match(rollbackBlock, /--request DELETE/);
   assert.ok(rollbackBlock.includes('.result.id == $id'));
   assert.ok(rollbackBlock.includes('.result.instances'));
