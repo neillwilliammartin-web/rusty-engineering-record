@@ -1,7 +1,6 @@
 name: Rusty source CI
 
 # Keep this release-step validator byte-for-byte aligned with the staged live-release workflow.
-# Validate candidate branch pushes directly; PR checks may be suppressed by base-branch workflow policy.
 
 # Re-run the exact release candidate after the D1 migration gate and default release workflow were synchronised.
 
@@ -624,4 +623,3 @@ jobs:
       - name: Dry-run isolated runtime build with isolated D1 and KV bindings
         if: hashFiles('package-lock.json') != ''
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
-# Exact-head CI alias: no application or release behavior changes.
