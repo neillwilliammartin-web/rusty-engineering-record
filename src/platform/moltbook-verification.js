@@ -368,7 +368,7 @@ function normalizeEvidence(value) {
   );
 }
 
-const NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER = /(?:twenenty|tweenty|seveen|seeven|threety|meeters|seecond|multipli+e{2,}d|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|twoo|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|velawcitee|velawcitey|reduceespeedby|aceleratesby|increeases)/u;
+const NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER = /(?:ga{2,}i+n+s+|gai{2,}n+s+|multipli{2,}e+s|multipli{2,}e+d|multipli+e{2,}d|totaal|whaat|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|twoo|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|velawcitee|velawcitey|reduceespeedby|aceleratesby|increeases)/u;
 const NONCANONICAL_VELOCITY_PATTERN = /v+e+l+o+c+i+t+y/gu;
 
 function hasNoncanonicalVelocityCorrection(value) {
