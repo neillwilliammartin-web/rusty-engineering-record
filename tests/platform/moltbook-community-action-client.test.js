@@ -988,6 +988,27 @@ test('configured Rusty identity lets comment readback proceed when the /agents/m
 });
 
 
+test('a challenge tooltip without the visible green Verified badge is not verified', async () => {
+  const html = '<main><div data-comment-id="comment-title-only"><a href="/u/Rusty">Rusty</a>' +
+    '<span title="AI challenge passed"></span><p>A comment with no visible badge.</p></div></main>';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({
+      async getPublicPostPage() { return { url: 'https://www.moltbook.com/post/post_123', html }; }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A comment with no visible badge.'
+  }), {
+    remoteId: 'comment-title-only', verificationRequired: true,
+    verificationStatus: 'pending', verified: false
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.evidence, 'matching-public-post-page-comment-visible-but-verification-not-confirmed');
+});
+
 test('comment readback confirms a matching public post-page comment when all comment APIs are unavailable', async () => {
   const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>Someone else wrote this.</p></div>' +
     '<div data-comment-id="comment-html"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span>' +
