@@ -2975,13 +2975,13 @@ export async function runHeartbeat(input, ports) {
   const running = transitionJob(job, 'running', { reason: 'intent-saved; awaiting public result' });
   await replaceAndSave(input, ports, job, running);
 
+  if (input.deferPublicReadback === true && input.deferResearchToCoordinator !== true) {
+    throw new TypeError('public readback may be deferred only to the durable Workflow coordinator');
+  }
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   const submission = await submitPublicActionWorkUnit({ platform: ports.platform, intent });
   const transportOutcome = submission.transportOutcome;
   const submissionResult = submission.submissionResult;
-  if (input.deferPublicReadback === true && input.deferResearchToCoordinator !== true) {
-    throw new TypeError('public readback may be deferred only to the durable Workflow coordinator');
-  }
   const readback = input.deferPublicReadback === true
     ? Object.freeze({
         publicReadback: 'unavailable',
