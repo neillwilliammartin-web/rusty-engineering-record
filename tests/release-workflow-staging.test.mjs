@@ -34,7 +34,7 @@ test('staging workflow expressions and shell variables remain executable', () =>
 
 test('both staged Worker versions retain existing secret bindings without exposing values', () => {
   const stage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
-  const workflowRegistration = stepIndex('Create the approved production Workflow resource against the staged class');
+  const workflowRegistration = stepIndex('Create the approved production Workflow resource after deploying its class');
   const final = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
@@ -56,7 +56,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   const waitStage = stepIndex('Wait for a safe gap before activating the legacy-safe staging Worker');
   const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const verifyStage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
+  const register = stepIndex('Create the approved production Workflow resource after deploying its class');
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const waitFinal = stepIndex('Wait for a safe gap between natural Cron heartbeats');
@@ -99,7 +99,7 @@ test('the first deployed version contains the class but remains on the existing 
   assert.match(workflowEntrypoint, /export const RustyResearchWorkflow/);
 
   const verifyStart = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
-  const registerStart = stepIndex('Create the approved production Workflow resource against the staged class');
+  const registerStart = stepIndex('Create the approved production Workflow resource after deploying its class');
   const stageVerification = releaseWorkflow.slice(verifyStart, registerStart);
   assert.match(stageVerification, /RUSTY_WORKFLOW_REQUIRED/);
   assert.match(stageVerification, /\.text == "false"/);
@@ -109,7 +109,7 @@ test('the first deployed version contains the class but remains on the existing 
 
 test('Workflow API registration occurs only after the deployed class is verified', () => {
   const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
+  const register = stepIndex('Create the approved production Workflow resource after deploying its class');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const registration = releaseWorkflow.slice(register, uploadFinal);
 
@@ -125,7 +125,7 @@ test('Workflow API registration occurs only after the deployed class is verified
 test('pre-existing Workflow resources are reused without a PUT update', () => {
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
+  const register = stepIndex('Create the approved production Workflow resource after deploying its class');
   const registration = releaseWorkflow.slice(register, stepIndex('Verify Workflow resource registration while the old Worker remains live'));
   const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
 
@@ -175,7 +175,7 @@ test('failed release restores the previous Worker if either staging or final can
 
 test('rollback deletes only the exact newly-created empty Workflow after Worker rollback', () => {
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
+  const register = stepIndex('Create the approved production Workflow resource after deploying its class');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
   const preflightBlock = releaseWorkflow.slice(preflight, stepIndex('Upload the exact validated candidate as an undeployed Worker version'));
   const registrationBlock = releaseWorkflow.slice(register, stepIndex('Verify Workflow resource registration while the old Worker remains live'));
