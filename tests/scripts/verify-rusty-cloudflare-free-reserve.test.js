@@ -18,8 +18,9 @@ function graphqlResponse({
   cpuStart = '2026-12-20T02:30:00.000Z',
   cpuUntil = '2026-12-22T02:30:00.000Z',
   workflowCpuStart = new Date(Date.parse(cpuUntil) - 6 * 60 * 60 * 1000).toISOString(),
-  workflowCpuSamples = Array.from({ length: 12 }, () => ({ p50: 1_000, p99: 1_000 })),
+  workflowCpuSamples = Array.from({ length: 12 }, () => ({ p95: 1_000, p999: 1_000 })),
   workflowCpuRequestsPerGroup = 1,
+  workflowCpuEventType = 'cron',
   workflowCpuStatus = 'success',
   workflowCpuErrors = 0
 } = {})
@@ -38,11 +39,15 @@ function graphqlResponse({
           workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
           rustyWorkerInvocationsAdaptive: workflowCpuSamples.map((sample, index) => ({
             sum: { requests: workflowCpuRequestsPerGroup, errors: workflowCpuErrors },
-            quantiles: { cpuTimeP50: sample.p50, cpuTimeP99: sample.p99 },
+            quantiles: {
+              cpuTimeP95: sample.p95 ?? sample.p50,
+              cpuTimeP999: sample.p999 ?? sample.p99
+            },
             dimensions: {
               datetime: new Date(Date.parse(workflowCpuStart) + index * 30 * 60 * 1000).toISOString(),
               scriptName: 'rusty-moltbook-live',
-              status: workflowCpuStatus
+              status: workflowCpuStatus,
+              eventType: sample.eventType ?? workflowCpuEventType
             }
           })),
           workersInvocationsScheduled: cpuSamples.map((cpuTimeUs, index) => {
@@ -125,7 +130,8 @@ function evaluate(overrides = {}) {
     new Date(Date.parse(cpuUntil) - 6 * 60 * 60 * 1000).toISOString();
   const graphResponse = overrides.graphqlResponse ?? graphqlResponse({
     workflowCpuStart,
-    workflowCpuRequestsPerGroup: workflowActive ? 46 : 1
+    workflowCpuRequestsPerGroup: workflowActive ? 45 : 1,
+    workflowCpuEventType: workflowActive ? 'worker_rpc' : 'cron'
   });
   return evaluateCloudflareFreeReserve({
     graphqlResponse: graphResponse,
@@ -196,8 +202,10 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.equal(result.scheduledCpuMaxMs, 1);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
   assert.equal(result.workerInvocationCpuRequestCount, 12);
+  assert.equal(result.workerInvocationCpuWorkflowRequestCount, 0);
+  assert.deepEqual(result.workerInvocationCpuEventTypes, ['cron']);
   assert.equal(result.workerInvocationCpuP95Ms, 1);
-  assert.equal(result.workerInvocationCpuP99MaxMs, 1);
+  assert.equal(result.workerInvocationCpuP999MaxMs, 1);
   assert.equal(result.freeCronCpuLimitMs, 10);
   assert.equal(result.protectedCronCpuP95TargetMs, 5);
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
@@ -252,7 +260,7 @@ test('fails closed when the Workflow is active and scheduled launcher CPU p95 is
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
       cpuSamples: Array.from({ length: 96 }, () => 6_000),
-      workflowCpuRequestsPerGroup: 46
+      workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc'
     })
   }), /CPU p95/);
 });
@@ -262,20 +270,20 @@ test('fails closed when an active Workflow launcher CPU sample reaches the 10 ms
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
-    graphqlResponse: graphqlResponse({ cpuSamples: samples, workflowCpuRequestsPerGroup: 46 })
+    graphqlResponse: graphqlResponse({ cpuSamples: samples, workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc' })
   }), /CPU max/);
 });
 
 test('keeps legacy Worker invocation CPU as a baseline before Workflow activation', () => {
   const result = evaluate({
     graphqlResponse: graphqlResponse({
-      workflowCpuSamples: Array.from({ length: 12 }, () => ({ p50: 650_000, p99: 650_000 }))
+      workflowCpuSamples: Array.from({ length: 12 }, () => ({ p95: 650_000, p999: 650_000 }))
     })
   });
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
   assert.equal(result.workerInvocationCpuTargetMet, false);
   assert.equal(result.workerInvocationCpuP95Ms, 650);
-  assert.equal(result.workerInvocationCpuP99MaxMs, 650);
+  assert.equal(result.workerInvocationCpuP999MaxMs, 650);
 });
 
 test('fails closed when active Workflow CPU analytics do not include step invocations', () => {
@@ -291,22 +299,22 @@ test('fails closed when active Workflow Worker invocation CPU p95 reaches the 5 
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      workflowCpuRequestsPerGroup: 46,
-      workflowCpuSamples: Array.from({ length: 12 }, () => ({ p50: 5_000, p99: 9_000 }))
+      workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc',
+      workflowCpuSamples: Array.from({ length: 12 }, () => ({ p95: 5_000, p999: 9_000 }))
     })
   }), /Worker invocation CPU p95/);
 });
 
-test('fails closed when active Workflow Worker invocation CPU p99 reaches the 10 ms limit', () => {
-  const samples = [...Array.from({ length: 11 }, () => ({ p50: 4_000, p99: 9_000 })), { p50: 4_000, p99: 10_000 }];
+test('fails closed when active Workflow Worker invocation CPU p99.9 reaches the 10 ms limit', () => {
+  const samples = [...Array.from({ length: 11 }, () => ({ p95: 4_000, p999: 9_000 })), { p95: 4_000, p999: 10_000 }];
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      workflowCpuRequestsPerGroup: 46,
+      workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc',
       workflowCpuSamples: samples
     })
-  }), /Worker invocation CPU p99/);
+  }), /Workflow invocation CPU p99.9/);
 });
 
 test('fails closed when active Workflow Worker invocation CPU telemetry reports errors', () => {
@@ -314,15 +322,15 @@ test('fails closed when active Workflow Worker invocation CPU telemetry reports 
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      workflowCpuRequestsPerGroup: 46,
+      workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc',
       workflowCpuErrors: 1
     })
   }), /invocation errors/);
 });
 
 test('fails closed when active Workflow Worker invocation CPU quantiles are incomplete', () => {
-  const response = graphqlResponse({ workflowCpuRequestsPerGroup: 46 });
-  delete response.data.viewer.accounts[0].rustyWorkerInvocationsAdaptive[0].quantiles.cpuTimeP99;
+  const response = graphqlResponse({ workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc' });
+  delete response.data.viewer.accounts[0].rustyWorkerInvocationsAdaptive[0].quantiles.cpuTimeP999;
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -425,7 +433,7 @@ test('projects only the remaining natural Cron steps for the current UTC day', (
       cpuStart,
       cpuUntil: until,
       cpuSamples: Array.from({ length: 96 }, () => 1_000),
-      workflowCpuRequestsPerGroup: 46
+      workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc'
     }),
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse(instances)
@@ -642,8 +650,9 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
   assert.match(graphBody.query, /workersInvocationsScheduled/);
   assert.match(graphBody.query, /rustyWorkerInvocationsAdaptive/);
-  assert.match(graphBody.query, /cpuTimeP50/);
-  assert.match(graphBody.query, /cpuTimeP99/);
+  assert.match(graphBody.query, /cpuTimeP95/);
+  assert.match(graphBody.query, /cpuTimeP999/);
+  assert.match(graphBody.query, /eventType/);
   assert.match(graphBody.query, /scheduledDatetime/);
   assert.match(graphBody.query, /cpuTimeUs/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
@@ -667,7 +676,7 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
     const body = url.endsWith('/graphql')
-      ? graphqlResponse({ workflowCpuRequestsPerGroup: 46 })
+      ? graphqlResponse({ workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc' })
       : url.endsWith('/settings')
         ? workerSettingsResponse()
         : url.includes('/instances?')
