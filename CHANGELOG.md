@@ -1,3 +1,14 @@
+## RUSTY-20261222-030 — exact candidate validation rerun
+
+- **Recorded:** 2026-12-22T03:43Z. Executable-source SHA: `c03faa3d837f9c8c9445fb3edde60562be95be33`.
+- All five exact-SHA candidate gates passed; Source CI passed **2,079/2,079 tests**. Immutable artifact `17507093774`, ZIP SHA-256 `12ec70510694f702893d8272b845e149a504d52aa653ad9f3d2d7a1db2a9ca9f`.
+- Fixed a stray literal newline token in the scheduler regression test after CI caught the syntax error; subsequent exact-SHA full-suite rerun passed.
+- Re-read the 19:15 trace: root `scheduled`, 361 spans, 84,739 ms duration, no trace-level errors. `RST-RUN-001` remains unresolved.
+- Live Cron CPU remains above the Free limit (96 invocations; median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms). Candidate is not deployable.
+- No production deployment, Workflow resource/binding, migration, secret change, public action, Firecrawl capture or paid service.
+
+---
+
 ## RUSTY-20261222-029 — account-wide Free reserve and live Cron CPU guard
 
 - **Recorded:** 2026-12-22T03:22:14.005Z. Candidate validated code-bearing SHA: `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`; PR #963 remains draft/unmerged.
