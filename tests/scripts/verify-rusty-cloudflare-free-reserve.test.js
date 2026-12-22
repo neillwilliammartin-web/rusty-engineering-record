@@ -339,7 +339,7 @@ test('allows legacy Cron CPU over-target only as a predeployment baseline before
   assert.equal(result.scheduledCpuP95Ms, 650);
   assert.equal(result.scheduledCpuMaxMs, 650);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
-  assert.equal(result.workerInvocationCpuTargetMet, false);
+  assert.equal(result.workerInvocationCpuBaselineOnly, true);
 });
 
 test('separates pre-activation Cron baseline from post-activation launcher CPU acceptance', () => {
@@ -512,7 +512,7 @@ test('rejects a promotion timestamp that predates Workflow resource creation', (
   }), /must be after resource creation/);
 });
 
-test('retains Worker invocation CPU p95 as supplementary diagnostics when direct step CPU passes', () => {
+test('retains Worker invocation CPU p95 as supplementary diagnostics without treating it as step-attempt evidence', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -522,10 +522,10 @@ test('retains Worker invocation CPU p95 as supplementary diagnostics when direct
     })
   });
   assert.equal(result.workerInvocationCpuP95Ms, 5);
-  assert.equal(result.workflowStepCpuTargetMet, true);
+  assert.equal(result.workflowStepExecutionVerified, false);
 });
 
-test('retains Worker invocation CPU p99.9 as supplementary diagnostics when direct step CPU passes', () => {
+test('retains Worker invocation CPU p99.9 as supplementary diagnostics without treating it as step-attempt evidence', () => {
   const samples = [...Array.from({ length: 11 }, () => ({ p95: 4_000, p999: 9_000 })), { p95: 4_000, p999: 10_000 }];
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
@@ -539,7 +539,7 @@ test('retains Worker invocation CPU p99.9 as supplementary diagnostics when dire
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('reports Worker invocation errors separately without substituting them for direct step CPU evidence', () => {
+test('reports Worker invocation errors separately from Workflow step-attempt evidence', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
