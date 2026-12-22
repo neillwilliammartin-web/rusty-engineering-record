@@ -136,7 +136,7 @@ test('one saved public-comment reply work unit reserves its attempt, queues once
         text: 'The useful answer is to check the actual evidence before deciding.',
         aiWriting: {
           provider: 'cloudflare-workers-ai',
-          model: '@cf/openai/gpt-oss-120b',
+          model: '@cf/zai-org/glm-4.7-flash',
           neurons: 12,
           reservationId: 'notification-work-unit-reservation',
           usageVerified: true
@@ -200,6 +200,54 @@ test('one saved notification reply work unit never drafts inbox or private-messa
   assert.equal(result.status, 'not-supported');
   assert.equal(drafts, 0);
   assert.equal(repository.jobs.size, 0);
+});
+
+test('reply selection skips self-authored and malformed public comment records', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-21T22:45:00.000Z';
+  const validId = 'moltbook-notification:valid-reply';
+  await repository.saveNotification({
+    id: 'moltbook-notification:self-reply',
+    source: 'moltbook-post-comment',
+    postId: 'post-self',
+    commentId: 'comment-self',
+    authorName: 'Rusty',
+    content: 'A self-authored comment must not receive a reply.',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  await repository.saveNotification({
+    id: 'moltbook-notification:bad\u0000id',
+    source: 'moltbook-post-comment',
+    postId: 'post-malformed',
+    commentId: 'comment-malformed',
+    authorName: 'Ada',
+    content: 'A malformed record must not block later valid comments.',
+    receivedAt: '2026-12-21T22:41:00.000Z'
+  });
+  await repository.saveNotification({
+    id: validId,
+    source: 'moltbook-post-comment',
+    postId: 'post-valid',
+    commentId: 'comment-valid',
+    authorName: 'Ada',
+    content: 'A valid public comment with a real question.',
+    receivedAt: '2026-12-21T22:42:00.000Z'
+  });
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const selected = await synchronizer.selectReplyWorkUnit({ checkedAt });
+  assert.equal(selected.status, 'available');
+  assert.equal(selected.notificationId, validId);
+  assert.equal(selected.selectedCount, 1);
+  assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
 test('one saved public-comment reply work unit holds a failed draft with the existing cooldown policy', async () => {
