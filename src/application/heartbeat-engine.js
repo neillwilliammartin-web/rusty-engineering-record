@@ -442,6 +442,20 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     outcomeSaved = false;
   }
 
+  if (outcomeSaved) {
+    try {
+      const marker = await completePublicSubmissionMarker(
+        ports.storage, intent, resolution, readbackAt
+      );
+      if (marker.status === 'not-found') {
+        // Legacy actions created before Workflow submission markers remain valid.
+      }
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      outcomeSaved = false;
+    }
+  }
+
   const usageReservationId = previousOutcome.submissionEvidence?.usageReservationId;
   const recoveredUsageActual = ['visible', 'visible-unverified'].includes(publicReadback) ? 1
     : resolution.state === 'not-visible' ? 0 : null;
@@ -1206,6 +1220,19 @@ export async function readPublicActionWorkUnit({
  * current D1 outcome before appending, so a save/checkpoint crash cannot add
  * duplicate history on replay.
  */
+async function completePublicSubmissionMarker(storage, intent, resolution, completedAt) {
+  if (typeof storage?.completePublicActionSubmissionReadback !== 'function') {
+    return Object.freeze({ status: 'not-supported' });
+  }
+  const result = await storage.completePublicActionSubmissionReadback(
+    intent.id, resolution, completedAt
+  );
+  if (!result || !['not-found', 'pending', 'completed', 'already-completed'].includes(result.status)) {
+    throw new Error('public-action-submission-readback-marker-not-confirmed');
+  }
+  return result;
+}
+
 export async function persistPublicActionOutcomeWorkUnit({
   storage,
   intent,
@@ -1259,6 +1286,9 @@ export async function persistPublicActionOutcomeWorkUnit({
       'submissionEvidence', 'resolution'].every(key =>
       JSON.stringify(previous[key] ?? null) === JSON.stringify(outcome[key] ?? null));
   if (sameOutcome) {
+    await completePublicSubmissionMarker(
+      storage, intent, resolution, readback.readbackAt ?? readback.publicReadbackEvidence?.readbackAt
+    );
     return Object.freeze({
       saved: false,
       reused: true,
@@ -1267,6 +1297,9 @@ export async function persistPublicActionOutcomeWorkUnit({
     });
   }
   await storage.recordOutcome(outcome);
+  await completePublicSubmissionMarker(
+    storage, intent, resolution, readback.readbackAt ?? readback.publicReadbackEvidence?.readbackAt
+  );
   return Object.freeze({
     saved: true,
     reused: false,
