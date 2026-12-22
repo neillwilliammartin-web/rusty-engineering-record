@@ -740,25 +740,64 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (existing.jobId !== intentRecord.jobId ||
             existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
             existing.actionId !== id ||
-            (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
+            (existing.usageReservationId ?? null) !== reservationId) {
           return { status: 'conflict', submission: null };
         }
         if (existing.state === 'prepared') {
+          const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+            : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+          if ((expectedBucket !== null) !== (reservationId !== null)) {
+            return { status: 'reservation-mismatch', submission: clone(existing) };
+          }
+          if (reservationId) {
+            const reservation = await first(
+              'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=?',
+              reservationId, job.id, expectedBucket, 'pending'
+            );
+            if (!reservation) return { status: 'reservation-not-pending', submission: clone(existing) };
+          }
           if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
           if (job.state !== 'running') return { status: 'job-not-running', submission: clone(existing) };
           const started = { ...existing, state: 'started', startedAt: at };
+          // The state transition itself is the single-writer claim. Recheck the
+          // owning job, terminal outcome and reservation in the same SQL UPDATE
+          // so a concurrent recovery/settlement cannot slip between preflight
+          // reads and the external POST authorisation.
           const result = await run(
-            'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
-            'started', at, JSON.stringify(started), 'action_submission', id, 'prepared'
+            `UPDATE rusty_runtime_records
+             SET state=?,updated_at=?,payload_json=?
+             WHERE record_type=? AND record_id=? AND state=?
+               AND EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS owner
+                 WHERE owner.record_type='job' AND owner.record_id=? AND owner.state='running'
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS outcome
+                 WHERE outcome.record_type='action_outcome' AND outcome.record_id=?
+               )
+               AND (? IS NULL OR EXISTS (
+                 SELECT 1 FROM rusty_usage_reservations AS reservation
+                 WHERE reservation.id=? AND reservation.job_id=? AND reservation.bucket=? AND reservation.status='pending'
+               ))`,
+            'started', at, JSON.stringify(started), 'action_submission', id, 'prepared',
+            job.id, id, reservationId, reservationId, job.id, expectedBucket
           );
           const changes = result.meta?.changes ?? result.changes ?? 0;
           if (changes === 1) return { status: 'started', submission: clone(started) };
+          if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
           const latest = await get('action_submission', id);
           if (!latest || latest.jobId !== intentRecord.jobId ||
               latest.idempotencyKey !== intentRecord.intent.idempotencyKey ||
               latest.actionId !== id ||
-              (reservationId && latest.usageReservationId && latest.usageReservationId !== reservationId)) {
+              (latest.usageReservationId ?? null) !== reservationId) {
             return { status: 'conflict', submission: null };
+          }
+          const latestJob = await get('job', intentRecord.jobId);
+          if (latest.state === 'prepared' && latestJob?.state !== 'running') {
+            return { status: 'job-not-running', submission: clone(latest) };
+          }
+          if (latest.state === 'prepared' && reservationId) {
+            return { status: 'reservation-not-pending', submission: clone(latest) };
           }
           return {
             status: latest.state === 'receipt-saved' ? 'receipt-saved' :
