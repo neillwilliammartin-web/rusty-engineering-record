@@ -326,7 +326,7 @@ test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries
     d1ReserveCli.indexOf("if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs')) {")
   );
   assert.equal(d1Cli.includes('runCloudflareFreeReserveCheck({'), false);
-  assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck\\(/);
+  assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck\(/);
 });
 
 test('Source CI keeps the promotion expression literal inside its Python validator', () => {
