@@ -7,6 +7,7 @@ import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_H
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+import { createPublicActionSubmissionReceipt } from '../../src/domain/public-action-submission.js';
 
 function sqliteD1() {
   const database = new DatabaseSync(':memory:');
@@ -648,6 +649,131 @@ test('public action intents require a saved job and retry only after verified ab
   const retry = { ...intent, id: 'action-2', idempotencyKey: 'action-key-2' };
   assert.equal((await repository.savePublicActionIntent(retry, owner.id, 2)).attemptNumber, 2);
   assert.equal((await repository.getPublicOutcomeHistory('action-1')).length, 1);
+});
+
+test('public submission marker is atomic, receipt-bounded and replay-safe across repository instances', async () => {
+  const f = fixture();
+  const other = createD1HeartbeatRepository(f.db, {
+    limits: f.limits,
+    clock: () => '2026-12-07T12:00:03.000Z'
+  });
+  const owner = job('submission-marker-owner', 'notification-reply', 1);
+  await f.repository.saveJob(owner);
+  const running = { ...owner, state: 'running' };
+  await f.repository.updateJob(running);
+  const intent = {
+    id: 'submission-marker-action',
+    idempotencyKey: 'submission-marker-idempotency',
+    kind: 'notification-reply',
+    sourceId: 'post-submission-marker',
+    payload: { postId: 'post-submission-marker', parentCommentId: 'parent-1', text: 'A public reply.' }
+  };
+  await f.repository.savePublicActionIntent(intent, owner.id, 1);
+
+  const startedAt = '2026-12-07T12:00:01.000Z';
+  const [first, concurrent] = await Promise.all([
+    f.repository.beginPublicActionSubmission(intent.id, startedAt),
+    other.beginPublicActionSubmission(intent.id, startedAt)
+  ]);
+  assert.deepEqual([first.status, concurrent.status].sort(), ['already-started', 'started']);
+  const marker = await other.getPublicActionSubmission(intent.id);
+  assert.equal(marker.state, 'started');
+  assert.equal(marker.jobId, owner.id);
+  assert.equal(marker.idempotencyKey, intent.idempotencyKey);
+  assert.equal(marker.receipt, null);
+
+  // A restarted executor sees the marker and must choose GET-only recovery.
+  const replay = await other.beginPublicActionSubmission(intent.id, '2026-12-07T12:00:02.000Z');
+  assert.equal(replay.status, 'already-started');
+  assert.equal(replay.submission.state, 'started');
+  const pendingBeforeReceipt = await other.listPendingPublicActionSubmissions(9);
+  assert.equal(pendingBeforeReceipt.length, 1);
+  assert.equal(pendingBeforeReceipt[0].submission.state, 'started');
+  assert.equal(pendingBeforeReceipt[0].job.id, owner.id);
+  assert.equal(pendingBeforeReceipt[0].intent.id, intent.id);
+
+  const receipt = createPublicActionSubmissionReceipt({
+    transportOutcome: 'accepted',
+    submissionResult: {
+      accepted: true,
+      status: 201,
+      remoteId: 'remote-comment-1',
+      remoteKind: 'comment',
+      verificationRequired: true,
+      verificationStatus: 'verified',
+      verified: true,
+      submittedAt: '2026-12-07T12:00:02.500Z',
+      challengeText: 'must never be persisted',
+      answer: 'must never be persisted',
+      responseBody: 'must never be persisted'
+    }
+  });
+  assert.equal(receipt.submissionResult.challengeText, undefined);
+  assert.equal(await f.repository.savePublicActionSubmissionReceipt(
+    intent.id, receipt, '2026-12-07T12:00:03.000Z'
+  ), true);
+  assert.equal(await other.savePublicActionSubmissionReceipt(
+    intent.id, receipt, '2026-12-07T12:00:04.000Z'
+  ), true, 'saving the same receipt after a crash is idempotent');
+
+  const saved = await other.getPublicActionSubmission(intent.id);
+  assert.equal(saved.state, 'receipt-saved');
+  assert.equal(saved.receipt.transportOutcome, 'accepted');
+  assert.equal(saved.receipt.submissionResult.remoteId, 'remote-comment-1');
+  assert.equal(JSON.stringify(saved).includes('must never be persisted'), false);
+  assert.equal(await other.savePublicActionSubmissionReceipt(intent.id, {
+    transportOutcome: 'accepted',
+    submissionResult: { accepted: true, status: 201, remoteId: 'different-comment' }
+  }, '2026-12-07T12:00:05.000Z'), false, 'a different receipt cannot replace the first');
+
+  await f.repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false }
+  });
+  const completed = await other.completePublicActionSubmissionReadback(
+    intent.id, { state: 'visible' }, '2026-12-07T12:00:06.000Z'
+  );
+  assert.equal(completed.status, 'completed');
+  assert.equal((await f.repository.getPublicActionSubmission(intent.id)).state, 'readback-saved');
+  assert.equal((await other.listPendingPublicActionSubmissions(9)).length, 0);
+  assert.equal((await other.beginPublicActionSubmission(intent.id, '2026-12-07T12:00:07.000Z')).status,
+    'readback-saved');
+});
+
+test('public submission marker remains pending when outcome is uncertain and only completes after durable terminal outcome', async () => {
+  const f = fixture();
+  const owner = job('submission-marker-uncertain-owner', 'ordinary-comment', 2);
+  await f.repository.saveJob(owner);
+  await f.repository.updateJob({ ...owner, state: 'running' });
+  const intent = {
+    id: 'submission-marker-uncertain-action',
+    idempotencyKey: 'submission-marker-uncertain-idempotency',
+    kind: 'ordinary-comment',
+    sourceId: 'post-uncertain',
+    payload: { postId: 'post-uncertain', parentCommentId: 'parent-uncertain', text: 'A public comment.' }
+  };
+  await f.repository.savePublicActionIntent(intent, owner.id, 1);
+  await f.repository.beginPublicActionSubmission(intent.id, '2026-12-07T12:00:01.000Z');
+  assert.equal((await f.repository.completePublicActionSubmissionReadback(
+    intent.id, { state: 'uncertain' }, '2026-12-07T12:00:02.000Z'
+  )).status, 'pending');
+  assert.equal((await f.repository.getPublicActionSubmission(intent.id)).state, 'started');
+  assert.equal((await f.repository.listPendingPublicActionSubmissions(9)).length, 1);
+
+  await f.repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false }
+  });
+  assert.equal((await f.repository.completePublicActionSubmissionReadback(
+    intent.id, { state: 'visible' }, '2026-12-07T12:00:03.000Z'
+  )).status, 'outcome-not-confirmed');
+  assert.equal((await f.repository.getPublicActionSubmission(intent.id)).state, 'started');
 });
 
 test('public action history keeps the exact public item ID, link, verification and readback evidence', async () => {
