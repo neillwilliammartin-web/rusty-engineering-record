@@ -267,6 +267,7 @@ test('the release waits for the natural Workflow instance and checks the post-ac
 test('release does not misrepresent the Worker usage_model field as account Free-plan proof', () => {
   assert.equal(releaseWorkflow.includes('Verified Free usage model'), false);
   assert.match(releaseWorkflow, /Preserve the live Worker-level usage_model value; this is not an account-plan check/);
+  assert.equal(releaseWorkflow.match(/Preserve the live Worker-level usage_model value; this is not an account-plan check/g)?.length, 1);
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
