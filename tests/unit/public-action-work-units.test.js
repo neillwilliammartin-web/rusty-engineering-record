@@ -160,7 +160,7 @@ test('durable submission marker is claimed before POST and stores a bounded rece
   assert.equal(savedReceipt.submissionResult.remoteId, 'remote-marker-1');
 });
 
-test('an already-started submission marker forces GET-only recovery instead of a second POST', async () => {
+test('an already-started submission marker forces GET-only recovery without overwriting the first writer receipt', async () => {
   const events = [];
   const intent = {
     id: 'workflow-public-action-marker-replay',
@@ -174,10 +174,9 @@ test('an already-started submission marker forces GET-only recovery instead of a
       events.push('marker-already-started');
       return { status: 'already-started', submission: { actionId: intent.id, state: 'started' } };
     },
-    async savePublicActionSubmissionReceipt(_id, receipt) {
+    async savePublicActionSubmissionReceipt() {
       events.push('receipt-save');
-      assert.equal(receipt.transportOutcome, 'timeout');
-      return true;
+      throw new Error('the in-flight owner must retain receipt ownership');
     }
   };
   const platform = {
@@ -190,10 +189,10 @@ test('an already-started submission marker forces GET-only recovery instead of a
     platform, intent, storage,
     nowProvider: () => '2026-12-22T00:41:00.000Z'
   });
-  assert.deepEqual(events, ['marker-already-started', 'receipt-save']);
-  assert.equal(result.transportOutcome, 'timeout');
+  assert.deepEqual(events, ['marker-already-started']);
+  assert.equal(result.transportOutcome, 'unknown-before-recovery');
   assert.equal(result.submissionMarkerStatus, 'already-started');
-  assert.equal(result.receiptSaved, true);
+  assert.equal(result.receiptSaved, false);
 });
 
 test('a saved submission receipt is reused without issuing another POST', async () => {
