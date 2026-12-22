@@ -440,3 +440,59 @@ test('a terminal saved outcome repairs a running job before its marker is closed
   assert.equal(result.pendingHeartbeatCompletion.finalStatus, 'processed');
   assert.equal(result.envelope.phase, 'notification-page');
 });
+
+
+test('a held job with a definitive not-visible outcome closes its marker without a held-to-held transition', async () => {
+  const step = durableStep();
+  const calls = [];
+  const heldJob = { ...job, state: 'held', reason: 'platform-rejected' };
+  const existingOutcome = {
+    actionId,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'rejected',
+    publicReadback: 'not-visible',
+    publicReadbackEvidence: { available: false, visible: false, verificationStatus: 'unknown' },
+    submissionEvidence: null,
+    resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' }
+  };
+  const repository = {
+    async getPublicActionSubmission() { return marker; },
+    async getPublicActionIntent() { return intent; },
+    async getPublicOutcome() { return existingOutcome; },
+    async getJob() { return heldJob; },
+    async getHeartbeatState() { return heartbeatState(); },
+    async updateJob() {
+      calls.push(['unexpected-update-job']);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      platform: {
+        async readPublic() { throw new Error('saved terminal outcome needs no GET'); },
+        async submit() { throw new Error('saved terminal outcome must never POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 4
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.resolution.state, 'not-visible');
+  assert.equal(result.job.state, 'held');
+  assert.deepEqual(calls, [['complete-marker', actionId, 'not-visible']]);
+});
