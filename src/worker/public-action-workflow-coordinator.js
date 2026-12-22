@@ -20,7 +20,7 @@ import {
 } from './workflow-envelope.js';
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
-const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation']);
+const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply']);
 
 function validNow(value) {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -86,10 +86,10 @@ function recoveredHeartbeatCompletion(current, now, resolution, existing = null)
 /**
  * Run the existing policy-controlled heartbeat selector and persist one exact
  * public-action intent and reservation. Posts, ordinary comments and
- * notification replies use separate durable POST/readback steps. Joined-thread
- * comments use the existing community-reservation executor as one bounded
- * durable step; replay of a reused reservation is GET-only. Automatic
- * Workflow retries remain disabled.
+ * notification replies use separate durable POST/readback steps.
+ * Joined-thread participation remains in the separate community-reservation
+ * lane and is not selected by this coordinator. Automatic Workflow retries
+ * remain disabled.
  */
 export async function runPublicActionPreparationStep({
   step,
