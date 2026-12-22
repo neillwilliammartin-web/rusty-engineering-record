@@ -927,6 +927,49 @@ test('an orphaned running intent defers its GET to the durable Workflow readback
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('an orphaned queued intent saved before reservation defers its GET to durable Workflow readback', async () => {
+  const now = '2026-12-07T12:30:00.000Z';
+  const originalCreatedAt = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'comment-intent-before-reservation';
+  const idempotencyKey = 'moltbook:comment-intent-before-reservation';
+  const payload = { text: 'A previously intended public comment.' };
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'ordinary-comment', sourceId: 'post-45',
+    payload, createdAt: originalCreatedAt
+  }));
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 3, state: 'queued',
+    reason: 'interrupted-public-action-preparation', kind: 'ordinary-comment',
+    sourceId: 'post-45', payload, createdAt: originalCreatedAt
+  })];
+  h.storage.getPendingUsageReservationForJob = async (jobId, bucket) => {
+    assert.equal(jobId, id);
+    assert.equal(bucket, 'ordinaryComments');
+    return { status: 'not-found', reservation: null };
+  };
+  let readbackCalls = 0;
+  h.platform.readPublic = async () => {
+    readbackCalls += 1;
+    return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'deferred-to-workflow' };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'queued-intent-without-reservation-deferred-readback',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    deferPublicReadback: true,
+    deferPublicSubmissionToCoordinator: true
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.actionId, id);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0, 'the preparation step leaves the GET to its durable readback step');
+  assert.equal(h.storage.outcomes.length, 0, 'preparation must not persist a speculative readback outcome');
+  assert.equal(h.platform.writes.length, 0, 'an intent without a reservation or submission marker must never POST');
+});
+
 test('an orphaned running intent without an outcome is read back before any resubmission', async () => {
   const now = '2026-12-07T12:30:00.000Z';
   const originalCreatedAt = '2026-12-07T12:00:00.000Z';
