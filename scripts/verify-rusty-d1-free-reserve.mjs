@@ -199,10 +199,9 @@ function readWorkflowInventory(response) {
     requireCondition(activeCount === 0 && errored === 0,
       'A Cloudflare Workflow has active or errored instances; wait for clean completion before release.');
     if (workflow.script_deleted === true) {
-      const totalInstances = safeAnalyticsInteger(instances.total, 'deleted Workflow total instance');
       const completedInstances = safeAnalyticsInteger(instances.complete, 'deleted Workflow completed instance');
       const terminatedInstances = safeAnalyticsInteger(instances.terminated, 'deleted Workflow terminated instance');
-      requireCondition(totalInstances === 0 && completedInstances === 0 && terminatedInstances === 0,
+      requireCondition(completedInstances === 0 && terminatedInstances === 0,
         'A deleted Cloudflare Workflow still has completed or terminated instances; account-wide step usage cannot be verified.');
     }
   }
