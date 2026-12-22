@@ -520,7 +520,13 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const scheduleStatement = db.prepare(
         'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at'
       ).bind('discussions', value);
-      await db.batch([recordStatement, scheduleStatement]);
+      const sourcePrefix = 'discussion-source:' + heartbeatId.trim() + ':';
+      const planId = 'discussion-source-plan:' + heartbeatId.trim();
+      const cleanupStatement = db.prepare(
+        "DELETE FROM rusty_research_records WHERE (kind = 'discussion-discovery-source' AND substr(id, 1, ?) = ?) OR (kind = 'discussion-discovery-plan' AND id = ?)"
+      ).bind(sourcePrefix.length, sourcePrefix, planId);
+      await db.batch([recordStatement, scheduleStatement, cleanupStatement]);
+      invalidateRecordCache();
       updateRecordCache(record);
       return record;
     },
@@ -547,6 +553,32 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         id
       );
       return decode(row);
+    },
+    async createResearchRecordIfAbsent(record) {
+      if (!record?.id || !record?.kind || !record?.createdAt) {
+        throw new TypeError('research record id, kind and createdAt are required');
+      }
+      if (typeof record.id !== 'string' || record.id.length > 160 ||
+          /[\\u0000-\\u001f]/u.test(record.id)) {
+        throw new TypeError('research record id must be a bounded safe string');
+      }
+      const updatedAt = clock();
+      const saved = { ...record, updatedAt };
+      const result = await run(
+        'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
+        record.id, record.kind, record.lane ?? 'owner_other', record.subjectId ?? null,
+        record.createdAt, updatedAt, JSON.stringify(saved)
+      );
+      const created = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      if (created) updateRecordCache(saved);
+      const current = created ? saved : await first(
+        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
+        record.id
+      );
+      return Object.freeze({
+        created,
+        record: created ? saved : decode(current)
+      });
     },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
