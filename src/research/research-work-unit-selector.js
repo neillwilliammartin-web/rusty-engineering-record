@@ -42,6 +42,9 @@ export function selectNextResearchWorkUnit({
   discoveryDue = false,
   discoverySources = [],
   discoveryScanId = heartbeatId,
+  rssFeedIds = [],
+  rssFeedDue = false,
+  nextRssFeedId = null,
   completedWorkUnitKeys = []
 } = {}) {
   const nowMs = Date.parse(now ?? '');
@@ -94,6 +97,20 @@ export function selectNextResearchWorkUnit({
     }
     const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + discoveryScanId };
     if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+  }
+
+  if (rssFeedDue === true && Array.isArray(rssFeedIds) && rssFeedIds.length > 0) {
+    const validFeedIds = rssFeedIds.filter(id =>
+      typeof id === 'string' && id.trim() && id.length <= 80 &&
+      /^[A-Za-z0-9:_-]+$/u.test(id));
+    const cursorIndex = validFeedIds.indexOf(nextRssFeedId);
+    const orderedFeedIds = cursorIndex >= 0
+      ? [...validFeedIds.slice(cursorIndex), ...validFeedIds.slice(0, cursorIndex)]
+      : validFeedIds;
+    for (const feedId of orderedFeedIds) {
+      const unit = { kind: 'rss-feed', recordId: workProfile + ':' + feedId };
+      if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+    }
   }
   return null;
 }

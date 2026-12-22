@@ -600,7 +600,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
   if (workUnit !== null && (!workUnit || typeof workUnit !== 'object' ||
-      !['conversation', 'discussion-candidate', 'discussion-discovery', 'discussion-source'].includes(workUnit.kind) ||
+      !['conversation', 'discussion-candidate', 'discussion-discovery', 'discussion-source', 'rss-feed'].includes(workUnit.kind) ||
       typeof workUnit.recordId !== 'string' || !workUnit.recordId.trim())) {
     throw new TypeError('workUnit must be null or a conversation/discussion discovery/candidate unit with a recordId');
   }
@@ -1900,18 +1900,36 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
         : settings.feeds;
   const feedScheduleKey = workProfile === 'all' ? 'feeds' : `feeds:${workProfile}`;
-  if (workUnit === null && sources.readFeed && profileFeeds.length && await due(feedScheduleKey)) {
+  const rssFeedWorkUnit = workUnit?.kind === 'rss-feed';
+  const feedCursorId = 'feed-scan-cursor:' + workProfile;
+  const feedCursorRecords = rssFeedWorkUnit
+    ? await repository.listResearchRecords({ kind: 'feed-scan-cursor', limit: 50 }) : [];
+  const feedCursorRecord = feedCursorRecords.find(record => record.id === feedCursorId) ?? null;
+  const feedScanDue = rssFeedWorkUnit
+    ? (feedCursorRecord?.status === 'active' || await due(feedScheduleKey))
+    : (workUnit === null && await due(feedScheduleKey));
+  if ((workUnit === null || rssFeedWorkUnit) && sources.readFeed && profileFeeds.length && feedScanDue) {
     try {
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
       let feedBudgetExhausted = false;
-      const cursorId = 'feed-scan-cursor:' + workProfile;
-      const cursorRecords = await repository.listResearchRecords({ kind: 'feed-scan-cursor', limit: 50 });
-      const cursorRecord = cursorRecords.find(record => record.id === cursorId) ?? null;
+      const cursorId = feedCursorId;
+      const cursorRecord = rssFeedWorkUnit
+        ? feedCursorRecord
+        : (await repository.listResearchRecords({ kind: 'feed-scan-cursor', limit: 50 }))
+          .find(record => record.id === cursorId) ?? null;
       const cursorIndex = profileFeeds.findIndex(feed => feed.id === cursorRecord?.nextFeedId);
       const feedOffset = cursorIndex >= 0 ? cursorIndex : 0;
       const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
-      const feedWindow = orderedProfileFeeds.slice(0, 30);
+      const requestedFeedId = rssFeedWorkUnit
+        ? workUnit.recordId.slice(workProfile.length + 1) : null;
+      const feedWindow = rssFeedWorkUnit
+        ? orderedProfileFeeds.filter(feed => feed.id === requestedFeedId).slice(0, 1)
+        : orderedProfileFeeds.slice(0, 30);
+      if (rssFeedWorkUnit && (!requestedFeedId || feedWindow.length !== 1 ||
+          feedWindow[0].id !== (cursorRecord?.nextFeedId ?? orderedProfileFeeds[0]?.id))) {
+        summary.warnings.push('rss-work-unit-cursor-mismatch');
+      }
       let nextFeedId = feedWindow[0]?.id ?? orderedProfileFeeds[0]?.id ?? null;
       let lastScannedFeedId = cursorRecord?.lastScannedFeedId ?? null;
       for (let feedIndex = 0; feedIndex < feedWindow.length; feedIndex += 1) {
@@ -1981,8 +1999,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary.feedItemsFound += 1;
           }
           lastScannedFeedId = feed.id;
-          nextFeedId = feedWindow[feedIndex + 1]?.id ??
-            orderedProfileFeeds[feedWindow.length]?.id ??
+          const orderedIndex = orderedProfileFeeds.findIndex(item => item.id === feed.id);
+          nextFeedId = orderedProfileFeeds[orderedIndex + 1]?.id ??
             orderedProfileFeeds[0]?.id ?? feed.id;
         } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
@@ -2022,6 +2040,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             orderedProfileFeeds[0]?.id ?? feed.id;
         }
       }
+      const scanComplete = !feedBudgetExhausted &&
+        nextFeedId === orderedProfileFeeds[0]?.id;
       if (nextFeedId) {
         await repository.saveResearchRecord({
           id: cursorId,
@@ -2029,7 +2049,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           lane: workProfile === 'a' ? 'rusty_self' : 'owner_other',
           subjectId: workProfile,
           title: 'RSS feed scan cursor (' + workProfile + ')',
-          status: 'active',
+          status: scanComplete ? 'complete' : 'active',
           nextFeedId,
           lastScannedFeedId,
           createdAt: cursorRecord?.createdAt ?? observedAt,
@@ -2038,8 +2058,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           evidence: { nextFeedId, lastScannedFeedId, feedBudgetExhausted }
         });
       }
-      await schedule(feedScheduleKey, feedBudgetExhausted
-        ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
+      if (feedBudgetExhausted) {
+        await schedule(feedScheduleKey, 15 * 60_000);
+      } else if (scanComplete || !rssFeedWorkUnit) {
+        await schedule(feedScheduleKey, settings.feedScanIntervalMs ?? 3600000);
+      }
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`feed-discovery:${error.message}`);
@@ -2374,7 +2397,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ? summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
         : workUnit.kind === 'discussion-candidate'
           ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0
-          : summary.discussionDiscoveryCompleted === true
+          : workUnit.kind === 'rss-feed'
+            ? summary.feedScans.some(scan => scan.feedId === workUnit.recordId.slice(workProfile.length + 1) &&
+                scan.status !== 'deferred')
+            : summary.discussionDiscoveryCompleted === true
     };
   }
   return summary;

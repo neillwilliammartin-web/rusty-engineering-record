@@ -213,3 +213,27 @@ test('selects discovery sources one at a time before the final aggregation unit'
       'discussion-source:' + heartbeatId + ':' + source.sourceId)
   }), { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId });
 });
+
+
+test('selects one RSS feed after due discussion discovery and higher-priority work', () => {
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'a',
+    rssFeedIds: ['arxiv-cs-ai', 'huggingface-blog', 'workers-sdk-releases'],
+    rssFeedDue: true, nextRssFeedId: 'huggingface-blog'
+  }), { kind: 'rss-feed', recordId: 'a:huggingface-blog' });
+});
+
+test('RSS selection follows the durable cursor and skips a feed completed in this heartbeat', () => {
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b',
+    rssFeedIds: ['openai-news', 'cloudflare-changelog', 'bank-of-england-news'],
+    rssFeedDue: true, nextRssFeedId: 'cloudflare-changelog',
+    completedWorkUnitKeys: ['rss-feed:b:cloudflare-changelog']
+  }), { kind: 'rss-feed', recordId: 'b:bank-of-england-news' });
+});
+
+test('does not select RSS feeds before their schedule or active scan is due', () => {
+  assert.equal(selectNextResearchWorkUnit({
+    now, heartbeatId, rssFeedIds: ['arxiv-cs-ai'], rssFeedDue: false
+  }), null);
+});

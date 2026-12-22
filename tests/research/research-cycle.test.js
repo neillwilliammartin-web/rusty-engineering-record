@@ -3747,3 +3747,65 @@ test('source reads use the persisted plan profile after a heartbeat profile chan
   assert.equal(saved.workProfile, 'a');
   assert.equal(saved.requestHeartbeatId, 'heartbeat-current-b');
 });
+
+
+test('RSS feed Workflow unit reads one selected feed and advances its cursor', async t => {
+  const { repository } = await temporaryRepository(t);
+  const feeds = [
+    { id: 'feed-one', name: 'Feed one', url: 'https://example.com/one.xml', lane: 'rusty_self' },
+    { id: 'feed-two', name: 'Feed two', url: 'https://example.com/two.xml', lane: 'rusty_self' }
+  ];
+  await repository.saveResearchRecord({
+    id: 'feed-scan-cursor:a', kind: 'feed-scan-cursor', lane: 'rusty_self',
+    subjectId: 'a', status: 'active', nextFeedId: 'feed-one',
+    createdAt: '2026-12-21T00:00:00.000Z'
+  });
+  const calls = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T22:00:00.000Z', workProfile: 'a', settings: { feeds },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: calls.length, remaining: 4 - calls.length }),
+      async readFeed({ id }) {
+        calls.push(id);
+        return [{ id: 'item-' + id, title: 'A useful engineering update',
+          url: 'https://example.com/' + id, publishedAt: '2026-12-21T21:00:00.000Z',
+          summary: 'A concrete update.' }];
+      }
+    },
+    repository, heartbeatId: 'heartbeat-rss-a',
+    workUnit: { kind: 'rss-feed', recordId: 'a:feed-one' }
+  });
+  assert.deepEqual(calls, ['feed-one']);
+  assert.equal(result.feedItemsFound, 1);
+  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'a:feed-one', completed: true });
+  const cursor = await repository.getResearchRecord('feed-scan-cursor:a');
+  assert.equal(cursor.nextFeedId, 'feed-two');
+  assert.equal(cursor.status, 'active');
+  assert.equal(await repository.getSchedule('feeds:a'), null);
+});
+
+test('RSS Workflow unit leaves a budget-deferred feed at the durable cursor', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'feed-scan-cursor:b', kind: 'feed-scan-cursor', lane: 'owner_other',
+    subjectId: 'b', status: 'active', nextFeedId: 'openai-news',
+    createdAt: '2026-12-21T00:00:00.000Z'
+  });
+  let calls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T22:00:00.000Z', workProfile: 'b',
+    settings: { feeds: [{ id: 'openai-news', url: 'https://example.com/news.xml', lane: 'owner_factory' }] },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
+      async readFeed() { calls += 1; throw new Error('request must not be sent'); }
+    },
+    repository, heartbeatId: 'heartbeat-rss-b',
+    workUnit: { kind: 'rss-feed', recordId: 'b:openai-news' }
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.feedScans[0]?.status, 'deferred');
+  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'b:openai-news', completed: false });
+  const cursor = await repository.getResearchRecord('feed-scan-cursor:b');
+  assert.equal(cursor.nextFeedId, 'openai-news');
+  assert.equal(cursor.status, 'active');
+});

@@ -1,5 +1,6 @@
 import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
 import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
+import { DEFAULT_RESEARCH_FEEDS } from '../research/default-feeds.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -14,7 +15,8 @@ const PHASE_BY_WORK_UNIT = Object.freeze({
   conversation: 'conversation',
   'discussion-discovery': 'discussion-discovery',
   'discussion-source': 'discussion-discovery',
-  'discussion-candidate': 'discussion-candidate'
+  'discussion-candidate': 'discussion-candidate',
+  'rss-feed': 'feed-scan'
 });
 
 function validNow(value) {
@@ -79,6 +81,24 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
   }
 
+  const feedScheduleKey = envelope.workProfile === 'all'
+    ? 'feeds' : 'feeds:' + envelope.workProfile;
+  const nextFeedScan = await repository.getSchedule(feedScheduleKey);
+  const feedCursorRecords = await repository.listResearchRecords({
+    kind: 'feed-scan-cursor', limit: 50
+  });
+  const feedCursorId = 'feed-scan-cursor:' + envelope.workProfile;
+  const feedCursor = feedCursorRecords.find(record => record.id === feedCursorId) ?? null;
+  const rssFeedIds = DEFAULT_RESEARCH_FEEDS
+    .filter(feed => envelope.workProfile === 'a' ? feed.lane === 'rusty_self'
+      : envelope.workProfile === 'b' ? feed.lane !== 'rusty_self' : true)
+    .map(feed => feed.id);
+  const rssFeedDue = feedCursor?.status === 'active' ||
+    !Number.isFinite(Date.parse(nextFeedScan ?? '')) ||
+    Date.parse(nextFeedScan) <= Date.parse(now);
+  const nextRssFeedId = typeof feedCursor?.nextFeedId === 'string'
+    ? feedCursor.nextFeedId : rssFeedIds[0] ?? null;
+
   let nextDiscussionScan = await repository.getSchedule('discussions');
   let nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
   // A missing schedule must become a durable scan anchor before the first
@@ -141,7 +161,10 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     candidates,
     discoveryDue,
     discoveryScanId,
-    discoverySources
+    discoverySources,
+    rssFeedIds,
+    rssFeedDue,
+    nextRssFeedId
   };
 }
 
@@ -155,6 +178,9 @@ function selectResearchUnit({ envelope, now, context }) {
     discoveryDue: context.discoveryDue,
     discoverySources: context.discoverySources,
     discoveryScanId: context.discoveryScanId ?? envelope.heartbeatId,
+    rssFeedIds: context.rssFeedIds ?? [],
+    rssFeedDue: context.rssFeedDue === true,
+    nextRssFeedId: context.nextRssFeedId ?? null,
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }

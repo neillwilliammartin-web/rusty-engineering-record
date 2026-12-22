@@ -934,3 +934,65 @@ test('an active discovery scan keeps its saved source rotation when the heartbea
     recordId: scanId + ':submolt:philosophy'
   });
 });
+
+
+test('selects one due RSS feed after protected discussion discovery is complete', async () => {
+  const repository = {
+    async listResearchRecords({ kind }) { return kind === 'feed-scan-cursor' ? [] : []; },
+    async getSchedule(key) {
+      if (key === 'discussions') return '2026-12-21T19:00:00.000Z';
+      if (key === 'feeds:b') return null;
+      return null;
+    },
+    async setSchedule() { return '2026-12-21T19:00:00.000Z'; },
+    async getResearchRecord() { return null; },
+    async saveResearchRecord() { throw new Error('no new discovery plan expected'); }
+  };
+  let selected;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      selected = input.workUnit;
+      return { workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'b' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(outcome.status, 'incomplete');
+  assert.deepEqual(selected, { kind: 'rss-feed', recordId: 'b:openai-news' });
+});
+
+test('active RSS cursor resumes despite the ordinary schedule retry window', async () => {
+  const repository = {
+    async listResearchRecords({ kind }) {
+      return kind === 'feed-scan-cursor' ? [{
+        id: 'feed-scan-cursor:a', kind: 'feed-scan-cursor',
+        status: 'active', nextFeedId: 'huggingface-blog'
+      }] : [];
+    },
+    async getSchedule(key) {
+      if (key === 'discussions') return '2026-12-21T19:00:00.000Z';
+      if (key === 'feeds:a') return '2026-12-21T21:00:00.000Z';
+      return null;
+    },
+    async setSchedule() { return '2026-12-21T19:00:00.000Z'; },
+    async getResearchRecord() { return null; },
+    async saveResearchRecord() { throw new Error('no new discovery plan expected'); }
+  };
+  let selected;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      selected = input.workUnit;
+      return { workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'a' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(outcome.status, 'incomplete');
+  assert.deepEqual(selected, { kind: 'rss-feed', recordId: 'a:huggingface-blog' });
+});
