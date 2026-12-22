@@ -1244,9 +1244,11 @@ test('definitive GET recovery closes its durable submission marker in the same W
             verified: true,
             verificationStatus: 'verified',
             threadListed: true,
-            readbackSource: 'authenticated-thread-comments',
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+            renderedVerificationStatus: 'verified',
+            renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
             remoteId: 'remote-comment-one',
-            evidence: 'public-thread-comment-readback-confirmed'
+            evidence: 'public-thread-comment-and-rendered-green-badge-readback-confirmed'
           };
         },
         async submit() { throw new Error('readback recovery must never POST'); }
