@@ -3039,6 +3039,57 @@ test('discussion source work units checkpoint one bounded read and reuse it afte
   assert.equal(saved.heartbeatId, heartbeatId);
 });
 
+test('a resumed discovery source keeps the persisted scan profile when the heartbeat profile changes', async t => {
+  const { repository } = await temporaryRepository(t, 'discovery-profile-resume.json');
+  const { planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const scanId = 'scan-1797885000000';
+  const now = '2026-12-22T02:00:00.000Z';
+  const planCreatedAt = '2026-12-21T20:30:00.000Z';
+  const source = planDiscussionDiscoverySources({
+    now: planCreatedAt, workProfile: 'a', hasSearch: true
+  })[0];
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: planCreatedAt,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source],
+    allowSearches: true,
+    searchBudgetHeartbeatId: 'heartbeat-profile-a'
+  });
+  let readerProfile = null;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit(input) {
+        readerProfile = input.workProfile;
+        return {
+          sourceId: input.source.sourceId,
+          status: 'available',
+          broadDiscovery: input.source.broadDiscovery === true,
+          diagnostic: { source: input.source.sourceId, status: 'available', itemCount: 0 },
+          posts: []
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-profile-b-next',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
+  });
+
+  assert.equal(readerProfile, 'a');
+  assert.equal(result.workUnit.completed, true);
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + source.sourceId);
+  assert.equal(saved.workProfile, 'a');
+  assert.equal(saved.requestHeartbeatId, 'heartbeat-profile-b-next');
+});
+
 test('Profile B supplementary-search preflight is stable within a heartbeat and refreshes on the next heartbeat', async t => {
   const { repository } = await temporaryRepository(t, 'discussion-search-plan.json');
   const scanId = 'rusty-online-20261221204500000';
