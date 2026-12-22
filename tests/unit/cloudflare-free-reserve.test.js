@@ -132,5 +132,6 @@ test('post-activation Workflow CPU is measured separately from the legacy Cron b
   assert.equal(result.workerInvocationCpuBaselineOnly, false);
   assert.equal(result.workerInvocationCpuTargetMet, true);
   assert.equal(result.workerInvocationCpuWorkflowRequestCount, 12 * 45);
-  assert.equal(result.workflowStepHeadroomPerDay, 2_400 - 2_160);
+  assert.equal(result.workflowStepHeadroomPerDay, 840);
+  assert.equal(result.projectedWorkflowStepHeadroom, 240);
 });
