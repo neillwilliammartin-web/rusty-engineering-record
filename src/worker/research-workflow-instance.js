@@ -1,5 +1,6 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import {
+  advanceHeartbeatWorkflowEnvelope,
   createHeartbeatWorkflowEnvelope,
   getHeartbeatWorkflowStepOptions,
   validateHeartbeatWorkflowEnvelope
@@ -103,6 +104,7 @@ export async function runResearchWorkflowInstance({
           scheduledAt: payload.scheduledAt,
           workProfile: payload.workProfile,
           phase: 'preflight',
+          stepCount: 1,
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         }),
         publicActionWorkflowAvailable: typeof runtime.repository?.getHeartbeatState === 'function' &&
@@ -125,7 +127,14 @@ export async function runResearchWorkflowInstance({
   );
 
   // Older durable instances may replay the original bare envelope output.
-  const initialEnvelope = initial?.envelope ?? initial;
+  // Their original initialise step was not included in stepCount, so count it
+  // once when upgrading that persisted envelope before any further step runs.
+  const persistedInitialEnvelope = initial?.envelope ?? initial;
+  const initialEnvelope = persistedInitialEnvelope?.stepCount === 0
+    ? advanceHeartbeatWorkflowEnvelope(persistedInitialEnvelope, {
+        subrequestBudgetSnapshot: persistedInitialEnvelope.subrequestBudgetSnapshot
+      })
+    : persistedInitialEnvelope;
   const publicActionWorkflowAvailable = initial?.publicActionWorkflowAvailable === true;
   const envelope = validateHeartbeatWorkflowEnvelope(initialEnvelope, {
     heartbeatId: payload.heartbeatId,
