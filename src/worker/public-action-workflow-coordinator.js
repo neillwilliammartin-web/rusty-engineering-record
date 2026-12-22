@@ -14,6 +14,7 @@ import {
 } from './workflow-envelope.js';
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
+const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 
 function validNow(value) {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -192,9 +193,26 @@ export async function runPublicActionSubmissionStep({
     if (typeof runtime.repository.listDueJobs !== 'function') {
       throw new TypeError('public-action Workflow due-job selector is unavailable');
     }
-    const jobs = await runtime.repository.listDueJobs(now, 500);
-    if (!Array.isArray(jobs)) {
+    const dueJobs = await runtime.repository.listDueJobs(now, 500);
+    if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
+    }
+    const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind));
+    if (jobs.length === 0) {
+      return {
+        status: 'no-due-public-action',
+        job: null,
+        actionId: null,
+        receipt: null,
+        resolution: null,
+        transportOutcome: null,
+        publicReadback: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+        pendingHeartbeatCompletion: null,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
     }
     const deadlineAt = new Date(Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS).toISOString();
     const result = await runHeartbeat({
@@ -408,7 +426,7 @@ export async function runPublicActionHeartbeatCompletionStep({
     throw new TypeError('heartbeat completion requires durable step.do and a runtime factory');
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
-  if (!heartbeatState || !pendingHeartbeatCompletion) {
+  if (!pendingHeartbeatCompletion) {
     return Object.freeze({ status: 'not-pending', envelope: current });
   }
   const active = createHeartbeatWorkflowEnvelope({ ...current, phase: 'report', workUnit: null });
