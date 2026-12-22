@@ -32,6 +32,38 @@ function budgetSnapshot(scopeId, workProfile = 'b') {
   };
 }
 
+
+function createHeartbeatReportRepository() {
+  const events = [];
+  const reports = [];
+  return {
+    events,
+    reports,
+    async recordHeartbeatEvent(event) {
+      const existing = events.find(item => item.id === event.id);
+      if (existing) {
+        assert.deepEqual(existing, event);
+        return { saved: true, duplicate: true, event: structuredClone(existing) };
+      }
+      events.push(structuredClone(event));
+      return { saved: true, duplicate: false, event: structuredClone(event) };
+    },
+    async listHeartbeatEvents(id) {
+      return events.filter(event => event.heartbeatId === id).map(event => structuredClone(event));
+    },
+    async saveHeartbeatReport(report) {
+      const index = reports.findIndex(item => item.heartbeatId === report.heartbeatId);
+      if (index < 0) reports.push(structuredClone(report));
+      else reports[index] = structuredClone(report);
+      return { saved: true, report: structuredClone(report) };
+    },
+    async getHeartbeatState() { return null; },
+    async getBudgetSnapshots() { return {}; },
+    async getAiUsageReport() { return null; },
+    async getCommunityActionBudgetSnapshot() { return null; }
+  };
+}
+
 function durableStepStore() {
   const results = new Map();
   const calls = [];
@@ -50,6 +82,7 @@ function durableStepStore() {
 function runtimeFactoryCalls() {
   const calls = [];
   const repository = {
+    ...createHeartbeatReportRepository(),
     async getNextJoinedConversationWorkUnit() { return null; },
     async getNextDiscussionCandidateWorkUnit() { return null; },
     async listResearchRecords() { return []; },
@@ -60,11 +93,14 @@ function runtimeFactoryCalls() {
     let currentSnapshot = options.subrequestBudgetSnapshot ??
       budgetSnapshot(options.budgetScopeId, options.workProfile);
     return {
+      repository,
       researchRepository: repository,
       getSubrequestBudgetSnapshot() {
         return currentSnapshot;
       },
       ports: {
+        clock: { now: () => scheduledAt },
+        storage: {},
         notifications: {
           async getInboxPageCursorWorkUnit() { return null; },
           async readInboxPageWorkUnit() {
@@ -158,7 +194,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 7);
+  assert.equal(outcome.envelope.stepCount, 8);
   assert.equal(step.calls.length, outcome.envelope.stepCount,
     'the durable step counter must include initialization as well as every later step');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
@@ -168,6 +204,26 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.ok(step.calls[2].name.includes(':notification-page:'));
   assert.equal(step.calls.some(call => call.name.includes(':notification-home:')), false);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+
+test('Profile B read-only Workflow persists its durable D1 heartbeat report', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.heartbeatReportStatus, 'completed');
+  assert.equal(outcome.heartbeatReport.heartbeatId, heartbeatId);
+  assert.equal(outcome.heartbeatReport.status, 'completed');
+  assert.equal(runtime.repository.reports.length, 1);
+  assert.ok(step.calls.some(call => call.name.includes(':report:')));
+  assert.equal(outcome.envelope.phase, 'complete');
 });
 
 test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule event', async () => {
@@ -328,6 +384,7 @@ test('processes public notification posts and commits their cursors before resea
     const currentSnapshot = options.subrequestBudgetSnapshot ??
       budgetSnapshot(options.budgetScopeId, options.workProfile);
     return {
+      repository: createHeartbeatReportRepository(),
       researchRepository,
       getSubrequestBudgetSnapshot: () => currentSnapshot,
       ports: {
@@ -531,7 +588,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 7);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 8);
 });
 
 test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
@@ -623,8 +680,8 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
-  assert.equal(outcome.executedSteps, 7);
-  assert.equal(factoryCalls.length, 8,
+  assert.equal(outcome.executedSteps, 8);
+  assert.equal(factoryCalls.length, 9,
     'initialisation, page read, item persistence, cursor decision, acknowledgement selection, reply selection and research selection each use the expected runtime');
 });
 
@@ -657,6 +714,7 @@ test('main research Workflow keeps Profile B read-only when public-action reposi
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.repository = {
+      ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
         return { activeRun: null, lastPublicWriteAt: null };
       },
@@ -781,6 +839,7 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
       };
     }
     instance.repository = {
+      ...createHeartbeatReportRepository(),
       async getHeartbeatState() { return { lastPublicWriteAt: null }; },
       async listPendingPublicActionSubmissions() { return []; },
       async listDueJobs() { return []; },

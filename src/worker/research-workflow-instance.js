@@ -1,4 +1,7 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
+import { completeHeartbeatAfterResearch } from '../application/heartbeat-engine.js';
+import { saveHeartbeatProgress, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
   createHeartbeatWorkflowEnvelope,
@@ -18,8 +21,7 @@ import {
 import {
   runPublicActionPreparationStep,
   runPublicActionSubmissionStep,
-  runPublicActionReadbackStep,
-  runPublicActionHeartbeatCompletionStep
+  runPublicActionReadbackStep
 } from './public-action-workflow-coordinator.js';
 
 /**
@@ -112,7 +114,7 @@ function validateWorkflowPayload(event) {
  * through Workflow params. The first durable step creates the authoritative
  * zero-use budget snapshot; subsequent unit steps restore and carry it.
  */
-export async function runResearchWorkflowInstance({
+async function runResearchWorkflowWork({
   event,
   step,
   env,
@@ -373,7 +375,6 @@ export async function runResearchWorkflowInstance({
   let workflowEnvelope = pageCursorOutcome.envelope;
   let publicActionOutcome = null;
   let publicReadbackOutcome = null;
-  let heartbeatCompletionOutcome = null;
 
   // Leave enough durable steps for a public submission, its separate GET-only
   // readback, at least one research unit, and heartbeat completion. When the
@@ -453,6 +454,9 @@ export async function runResearchWorkflowInstance({
       notificationPageCursorStatus: pageCursorOutcome.status,
       publicActionStatus: publicActionOutcome?.status ?? 'deferred-step-ceiling',
       publicActionReadbackStatus: publicReadbackOutcome?.status ?? 'not-required',
+      pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
+      heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
+      researchPhaseCheckpointed: false,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
       executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
@@ -471,18 +475,6 @@ export async function runResearchWorkflowInstance({
 
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
-  if (pendingHeartbeatCompletion) {
-    heartbeatCompletionOutcome = await runPublicActionHeartbeatCompletionStep({
-      step,
-      envelope: outcome.envelope,
-      env,
-      heartbeatState: publicReadbackOutcome?.heartbeatState ??
-        publicActionOutcome?.heartbeatState ?? null,
-      pendingHeartbeatCompletion,
-      runtimeFactory
-    });
-  }
-  const finalEnvelope = heartbeatCompletionOutcome?.envelope ?? outcome.envelope;
 
   return Object.freeze({
     status: outcome.status,
@@ -501,12 +493,320 @@ export async function runResearchWorkflowInstance({
     publicActionJobId: publicActionOutcome?.job?.id ?? null,
     publicActionWrites: publicActionOutcome?.publicWrites ?? 0,
     publicActionReadbackStatus: publicReadbackOutcome?.status ?? 'not-required',
-    heartbeatCompletionStatus: heartbeatCompletionOutcome?.status ?? 'not-pending',
+    heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
+    pendingHeartbeatCompletion,
+    heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
+    researchPhaseCheckpointed: true,
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: finalEnvelope.stepCount - envelope.stepCount,
-    envelope: finalEnvelope
+    executedSteps: outcome.envelope.stepCount - envelope.stepCount,
+    envelope: outcome.envelope
+  });
+}
+
+
+function workflowStatusNeedsHold(value) {
+  if (typeof value !== 'string') return false;
+  return new Set([
+    'held', 'failed', 'deferred', 'step-ceiling', 'incomplete', 'more-pending',
+    'pending-cursor-commit', 'reply-work-pending', 'readback-recovery-pending',
+    'readback-recovery-lease-unavailable', 'evidence-unavailable',
+    'submission-lease-unavailable', 'safe-work-pending', 'prepared', 'started',
+    'submitted', 'visible-unverified', 'uncertain', 'queued', 'drafted', 'available'
+  ]).has(value);
+}
+
+function workflowHeartbeatReportStatus(result, envelope, completionStatus) {
+  if (result?.status === 'failed') return 'failed';
+  if (result?.status === 'allowance-exhausted') return 'allowance-exhausted';
+  if (result?.status === 'paused') return 'paused';
+  if (result?.status === 'held') return 'held';
+  const statuses = [
+    result?.notificationStatus,
+    result?.postQueueStatus,
+    result?.notificationReplyStatus,
+    result?.notificationReplyAcknowledgementStatus,
+    result?.notificationPageCursorStatus,
+    result?.publicActionStatus,
+    result?.publicActionReadbackStatus
+  ];
+  const held = envelope.workUnit !== null ||
+    result?.status !== 'complete' ||
+    statuses.some(workflowStatusNeedsHold) ||
+    Number(result?.replyWorkPendingCount ?? 0) > 0 ||
+    completionStatus === 'pending-research' ||
+    completionStatus === 'failed';
+  return held ? 'completed-with-holds' : 'completed';
+}
+
+function workflowPendingWork(result, envelope, reportStatus) {
+  const pending = [];
+  if (envelope.workUnit) {
+    pending.push('The saved ' + envelope.workUnit.kind +
+      ' work unit remains unfinished and is retained for a later natural heartbeat.');
+  }
+  for (const [label, value] of [
+    ['Notification inbox', result?.notificationStatus],
+    ['Post queue', result?.postQueueStatus],
+    ['Notification replies', result?.notificationReplyStatus],
+    ['Notification reply acknowledgement', result?.notificationReplyAcknowledgementStatus],
+    ['Notification page cursor', result?.notificationPageCursorStatus],
+    ['Public action', result?.publicActionStatus],
+    ['Public readback', result?.publicActionReadbackStatus]
+  ]) {
+    if (workflowStatusNeedsHold(value)) pending.push(label + ' remains ' + value + '.');
+  }
+  if (Number(result?.replyWorkPendingCount ?? 0) > 0) {
+    pending.push(String(result.replyWorkPendingCount) + ' saved notification reply item(s) remain pending.');
+  }
+  if (!pending.length && reportStatus === 'completed-with-holds') {
+    pending.push('Some bounded work remains held or deferred for a later natural heartbeat.');
+  }
+  return pending.slice(0, 50);
+}
+
+function workflowActivityCounter(snapshot, fallbackLimit, { settledIsVisible = false } = {}) {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  const used = Number(snapshot.used ?? snapshot.committed);
+  const limit = Number(snapshot.dailyLimit ?? snapshot.workingLimit ?? fallbackLimit);
+  const pending = Number(snapshot.pending ?? snapshot.reserved ?? 0);
+  const uncertain = Number(snapshot.uncertain ?? 0);
+  const committed = Number(snapshot.committed ?? (used + pending + uncertain));
+  const publiclyVisible = Number(snapshot.publiclyVisible ?? (settledIsVisible ? used : 0));
+  const unverified = Number(snapshot.unverified ??
+    (settledIsVisible ? 0 : Math.max(0, used - publiclyVisible)));
+  const remaining = Number.isFinite(Number(snapshot.remaining))
+    ? Math.max(0, Number(snapshot.remaining))
+    : Math.max(0, limit - committed);
+  if (![used, limit, pending, uncertain, committed, publiclyVisible, unverified, remaining]
+    .every(Number.isFinite) || limit <= 0) return null;
+  return {
+    used: Math.max(0, used),
+    limit,
+    remaining,
+    publiclyVisible: Math.max(0, publiclyVisible),
+    unverified: Math.max(0, unverified),
+    heldOrInvisible: Math.max(0, pending + uncertain),
+    committed: Math.max(0, committed)
+  };
+}
+
+async function workflowHeartbeatResourceUsage(repository, at) {
+  const resources = {};
+  if (typeof repository.getBudgetSnapshots === 'function') {
+    try {
+      Object.assign(resources, await repository.getBudgetSnapshots(at) ?? {});
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      resources.budgetSnapshotStatus = 'unknown';
+    }
+  } else {
+    resources.budgetSnapshotStatus = 'not-available';
+  }
+  if (typeof repository.getAiUsageReport === 'function') {
+    try {
+      const aiUsage = await repository.getAiUsageReport(at);
+      if (aiUsage) resources.aiUsage = aiUsage;
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      resources.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0, 10) };
+    }
+  } else {
+    resources.aiUsage = { status: 'not-available', dayUtc: String(at).slice(0, 10) };
+  }
+  return resources;
+}
+
+async function workflowHeartbeatDailyActivity(repository, heartbeatState, resources, at) {
+  if (!heartbeatState || typeof heartbeatState !== 'object') return null;
+  let communityBudgetSnapshot = null;
+  if (typeof repository.getCommunityActionBudgetSnapshot === 'function') {
+    try {
+      communityBudgetSnapshot = await repository.getCommunityActionBudgetSnapshot(at);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      communityBudgetSnapshot = null;
+    }
+  }
+  const postCount = Number(heartbeatState.postCountByUtcDate?.[String(at).slice(0, 10)] ?? 0);
+  const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
+  const shared = workflowActivityCounter(resources.commentReplyAttempts, 55);
+  const joined = workflowActivityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true });
+  let combinedCommentReplies = null;
+  if (shared && joined) {
+    const committed = shared.committed + joined.committed;
+    combinedCommentReplies = {
+      used: shared.used + joined.used,
+      limit: shared.limit,
+      remaining: Math.max(0, shared.limit - committed),
+      publiclyVisible: shared.publiclyVisible + joined.publiclyVisible,
+      unverified: shared.unverified + joined.unverified,
+      heldOrInvisible: shared.heldOrInvisible + joined.heldOrInvisible
+    };
+  }
+  return {
+    originalPosts: {
+      used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0,
+      limit: 5
+    },
+    communityComments: workflowActivityCounter(resources.ordinaryComments, 45),
+    joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true }),
+    notificationReplies: workflowActivityCounter(resources.notificationReplies, 15),
+    combinedCommentReplies
+  };
+}
+
+async function runWorkflowHeartbeatReportStep({
+  step, envelope, env, runtimeFactory, result,
+  pendingHeartbeatCompletion = null,
+  heartbeatState = null,
+  researchPhaseCheckpointed = false
+} = {}) {
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const reportEnvelope = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: current.workUnit === null ? 'report' : current.phase
+  });
+  const stepName = getHeartbeatWorkflowStepName(reportEnvelope);
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const runtime = runtimeFactory(env, {
+      workProfile: current.workProfile,
+      budgetScopeId: current.scopeId,
+      subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+    });
+    const repository = runtime?.repository;
+    if (!repository || typeof repository.recordHeartbeatEvent !== 'function' ||
+        typeof repository.listHeartbeatEvents !== 'function' ||
+        typeof repository.saveHeartbeatReport !== 'function') {
+      throw new TypeError('Workflow heartbeat report repository is incomplete');
+    }
+
+    let completionStatus = pendingHeartbeatCompletion ? 'pending-research' : 'not-pending';
+    let completionError = null;
+    if (pendingHeartbeatCompletion && researchPhaseCheckpointed) {
+      try {
+        const persistedState = heartbeatState?.activeRun?.runId === current.heartbeatId
+          ? heartbeatState
+          : await repository.getHeartbeatState();
+        await completeHeartbeatAfterResearch({
+          runId: current.heartbeatId,
+          heartbeatState: persistedState,
+          pendingHeartbeatCompletion,
+          researchPhaseInvokedThisStep: true
+        }, runtime.ports, { pendingHeartbeatCompletion });
+        completionStatus = 'completed';
+      } catch (error) {
+        completionStatus = 'failed';
+        completionError = error;
+      }
+    }
+
+    // Use the logical slot timestamp so a partially completed D1 report step
+    // can replay idempotently without changing the event ID's timestamp.
+    const at = pendingHeartbeatCompletion?.finishedAt ?? current.scheduledAt;
+    const resources = await workflowHeartbeatResourceUsage(repository, at);
+    let currentHeartbeatState = heartbeatState;
+    if (!currentHeartbeatState && typeof repository.getHeartbeatState === 'function') {
+      currentHeartbeatState = await repository.getHeartbeatState();
+    }
+    const dailyActivity = await workflowHeartbeatDailyActivity(
+      repository, currentHeartbeatState, resources, at
+    );
+    const reportStatus = workflowHeartbeatReportStatus(result, current, completionStatus);
+    const pendingWork = workflowPendingWork(result, current, reportStatus);
+    const problems = [];
+    if (reportStatus === 'completed-with-holds') {
+      problems.push('One or more bounded Workflow lanes remain held or pending; saved work is retained for a later natural heartbeat.');
+    }
+    if (completionError) {
+      problems.push('Heartbeat lease completion could not be confirmed; safe recovery remains required.');
+    }
+    const completionErrorCode = completionError ? safeErrorSourceCodeFromError(completionError) : null;
+    const completionErrorFrame = completionError ? safeErrorSourceFrameFromError(completionError) : null;
+    const event = {
+      id: current.heartbeatId + ':workflow-report-updated',
+      heartbeatId: current.heartbeatId,
+      at,
+      type: 'heartbeat-report-updated',
+      description: 'The durable Workflow heartbeat report was saved. Current result: ' + reportStatus + '.',
+      details: {
+        workerRunId: current.heartbeatId,
+        wakeSlot: current.scheduledAt,
+        reportStatus,
+        workflow: true,
+        workProfile: current.workProfile,
+        workflowStepCount: reportEnvelope.stepCount + 1,
+        workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
+        publicWrites: Number.isFinite(Number(result?.publicActionWrites))
+          ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        heartbeatCompletionStatus: completionStatus,
+        ...(completionErrorCode ? { completionErrorCode } : {}),
+        ...(completionErrorFrame ? { completionErrorFrame } : {})
+      }
+    };
+    const saved = await saveHeartbeatProgress(repository, {
+      heartbeatId: current.heartbeatId,
+      startedAt: current.scheduledAt,
+      at,
+      status: reportStatus,
+      scheduledSlot: current.scheduledAt,
+      event,
+      pendingWork,
+      problems,
+      resourceUsage: resources,
+      dailyActivity,
+      evidence: {
+        lastWorkerRunId: current.heartbeatId,
+        lastWorkerResult: typeof result?.status === 'string' ? result.status : 'unknown',
+        workflow: true,
+        workProfile: current.workProfile,
+        workflowStepCount: reportEnvelope.stepCount + 1,
+        publicWrites: Number.isFinite(Number(result?.publicActionWrites))
+          ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        heartbeatCompletionStatus: completionStatus,
+        resourceUsageCaptured: Object.keys(resources).length > 0
+      }
+    });
+    return {
+      reportStatus,
+      heartbeatCompletionStatus: completionStatus,
+      heartbeatReport: saved.report,
+      heartbeatReportText: saved.text
+    };
+  });
+  const next = advanceHeartbeatWorkflowEnvelope(reportEnvelope, {
+    phase: current.workUnit === null ? 'complete' : current.phase,
+    workUnit: current.workUnit,
+    cursor: current.cursor,
+    subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+  });
+  return Object.freeze({ ...persisted, envelope: next, stepName });
+}
+
+export async function runResearchWorkflowInstance(input = {}) {
+  const result = await runResearchWorkflowWork(input);
+  const finalization = await runWorkflowHeartbeatReportStep({
+    step: input.step,
+    envelope: result.envelope,
+    env: input.env,
+    runtimeFactory: input.runtimeFactory ?? createRustyWorkerRuntime,
+    result,
+    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+    heartbeatState: result.heartbeatState ?? null,
+    researchPhaseCheckpointed: result.researchPhaseCheckpointed === true
+  });
+  if (finalization.heartbeatCompletionStatus === 'failed') {
+    throw new Error('heartbeat-completion-not-confirmed');
+  }
+  return Object.freeze({
+    ...result,
+    heartbeatReportStatus: finalization.reportStatus,
+    heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
+    heartbeatReport: finalization.heartbeatReport,
+    heartbeatReportText: finalization.heartbeatReportText,
+    envelope: finalization.envelope,
+    executedSteps: result.executedSteps + 1
   });
 }
