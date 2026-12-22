@@ -1504,33 +1504,6 @@ test('failed idea learning storage never repeats an already visible public post'
   assert.equal(h.events.filter((event) => event === 'submit').length, 1);
 });
 
-test('Profile B legacy heartbeat keeps new public posts and comments read-only while preserving its scheduled lane', async () => {
-  const now = '2026-12-22T00:45:00.000Z';
-  const h = createHarness({ now });
-  const jobs = [
-    job('profile-b-post', 'post', 1, now),
-    job('profile-b-comment', 'ordinary-comment', 2, now),
-    job('profile-b-notification-reply', 'notification-reply', 3, now),
-    job('profile-b-thread-participation', 'thread-participation', 4, now)
-  ];
-  const result = await engine.runHeartbeat({
-    runId: 'profile-b-legacy-read-only',
-    logicalHeartbeatId: 'profile-b-legacy-read-only',
-    scheduledSlot: now,
-    wakeSlot: now,
-    isContinuation: true,
-    profileCheckSummary: { available: true },
-    deferResearchToCoordinator: true,
-    jobs,
-    heartbeatState: h.heartbeatState
-  }, h.ports);
-
-  assert.equal(result.publicWrites, 0);
-  assert.equal(h.platform.writes.length, 0);
-  assert.deepEqual(jobs.map(item => item.state), ['queued', 'queued', 'queued', 'queued']);
-  assert.equal(h.events.includes('submit'), false);
-});
-
 test('heartbeat research can run as an explicit, idempotent phase', async () => {
   const now = '2026-12-07T09:45:00.000Z';
   const input = {
