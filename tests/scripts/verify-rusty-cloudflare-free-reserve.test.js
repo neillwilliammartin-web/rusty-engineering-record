@@ -26,7 +26,7 @@ function naturalCronSlots(from, until) {
 
 function buildWorkflowStepEvents({
   workflowCpuStart, cpuUntil, activationTimestamp,
-  cpuMs = 45, sampleInterval = 1, omitLastSlot = false, stepsPerInstance = 45,
+  cpuMs = 45, stepCpuMs = 1, sampleInterval = 1, omitLastSlot = false, stepsPerInstance = 45,
   includePerStepCpu = false
 } = {}) {
   const startMs = Math.max(Date.parse(workflowCpuStart ?? ''), Date.parse(activationTimestamp ?? ''));
@@ -55,7 +55,7 @@ function buildWorkflowStepEvents({
     };
     const stepEvents = includePerStepCpu
       ? Array.from({ length: stepsPerInstance }, (_, index) => ({
-        cpuTime: cpuMs / stepsPerInstance,
+        cpuTime: stepCpuMs,
         datetime: new Date(slotMs + (index + 2) * 1000).toISOString(),
         eventType: 'STEP_SUCCESS',
         instanceId,
@@ -256,8 +256,8 @@ test('does not use pre-activation Workflow step samples as post-activation CPU p
   });
   const result = evaluate({ graphqlResponse: sampled });
   assert.equal(result.scheduledCpuBaselineOnly, true);
-  assert.equal(result.workflowStepCpuTargetMet, false);
-  assert.equal(result.workflowStepCpuSampleInterval, null);
+  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowCpuSampleIntervalMax, null);
 });
 
 test("accepts Cloudflare's standard label as this owner's Free account", () => {
@@ -577,7 +577,7 @@ test('fails closed when any successful Workflow step reaches the Free CPU limit'
         workflowCpuStart: '2026-12-21T20:30:00.000Z',
         cpuUntil: '2026-12-22T02:30:00.000Z',
         activationTimestamp: '2026-12-20T02:30:00.000Z',
-        cpuMs: 10,
+        stepCpuMs: 10,
         includePerStepCpu: true
       })
     })
@@ -644,7 +644,7 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
       workflowStepEvents: [],
       workflowCpuEventType: 'fetch'
     })
-  }), /does not include Workflow step invocations/);
+  }), /does not include Workflow execution events/);
 });
 
 test('retains Worker invocation CPU p95 as supplementary diagnostics when per-step CPU is unavailable', () => {
