@@ -482,7 +482,6 @@ export async function runPublicActionSubmissionStep({
 
 /** GET-only recovery for the exact job and saved public-action intent. */
 export async function runPublicActionReadbackStep({
-export async function runPublicActionReadbackStep({
   step,
   envelope,
   env,
