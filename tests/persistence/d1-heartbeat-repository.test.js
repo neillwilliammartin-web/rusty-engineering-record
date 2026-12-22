@@ -705,7 +705,8 @@ test('public submission marker is atomic, receipt-bounded and replay-safe across
       submittedAt: '2026-12-07T12:00:02.500Z',
       challengeText: 'must never be persisted',
       answer: 'must never be persisted',
-      responseBody: 'must never be persisted'
+      responseBody: 'must never be persisted',
+      reason: 'Bearer do-not-leak-token API key=do-not-leak-key'
     }
   });
   assert.equal(receipt.submissionResult.challengeText, undefined);
@@ -720,6 +721,7 @@ test('public submission marker is atomic, receipt-bounded and replay-safe across
   assert.equal(saved.state, 'receipt-saved');
   assert.equal(saved.receipt.transportOutcome, 'accepted');
   assert.equal(saved.receipt.submissionResult.remoteId, 'remote-comment-1');
+  assert.equal(saved.receipt.submissionResult.reason, 'Bearer [redacted] API key [redacted]');
   assert.equal(JSON.stringify(saved).includes('must never be persisted'), false);
   assert.equal(await other.savePublicActionSubmissionReceipt(intent.id, {
     transportOutcome: 'accepted',
@@ -757,6 +759,9 @@ test('public submission marker remains pending when outcome is uncertain and onl
   };
   await f.repository.savePublicActionIntent(intent, owner.id, 1);
   await f.repository.beginPublicActionSubmission(intent.id, '2026-12-07T12:00:01.000Z');
+  assert.equal(createPublicActionSubmissionReceipt({
+    transportOutcome: 'unknown-before-recovery', submissionResult: null
+  }).transportOutcome, 'unknown-before-recovery');
   assert.equal((await f.repository.completePublicActionSubmissionReadback(
     intent.id, { state: 'uncertain' }, '2026-12-07T12:00:02.000Z'
   )).status, 'pending');
