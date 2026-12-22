@@ -346,7 +346,7 @@ function deferWritingExampleCapture(job, nowMs) {
   });
 }
 
-async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
+export async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
   if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
       !['accepted', 'timeout', 'unknown-before-recovery'].includes(previousOutcome.transportOutcome)) return null;
@@ -2979,13 +2979,28 @@ export async function runHeartbeat(input, ports) {
   const submission = await submitPublicActionWorkUnit({ platform: ports.platform, intent });
   const transportOutcome = submission.transportOutcome;
   const submissionResult = submission.submissionResult;
-  const readback = await readPublicActionWorkUnit({
-    platform: ports.platform,
-    intent,
-    submissionResult,
-    transportOutcome,
-    nowProvider: refreshClock
-  });
+  if (input.deferPublicReadback === true && input.deferResearchToCoordinator !== true) {
+    throw new TypeError('public readback may be deferred only to the durable Workflow coordinator');
+  }
+  const readback = input.deferPublicReadback === true
+    ? Object.freeze({
+        publicReadback: 'unavailable',
+        publicMetrics: Object.freeze({}),
+        publicReadbackEvidence: Object.freeze({
+          available: false,
+          visible: false,
+          verificationStatus: 'unknown',
+          evidence: 'public-readback-deferred-to-durable-workflow-step'
+        }),
+        readbackAt: timestamp(refreshClock())
+      })
+    : await readPublicActionWorkUnit({
+        platform: ports.platform,
+        intent,
+        submissionResult,
+        transportOutcome,
+        nowProvider: refreshClock
+      });
   now = readback.readbackAt;
   nowMs = Date.parse(now);
   const publicReadback = readback.publicReadback;
