@@ -228,7 +228,7 @@ function readWorkflowStepCpu(groups, {
   workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots
 }) {
   requireCondition(Array.isArray(groups) && groups.length > 0 && groups.length < 1000,
-    'Cloudflare Workflows analytics is missing, empty or may be truncated; Workflow CPU compliance cannot be verified.');
+    'Cloudflare Workflows analytics does not include Workflow step invocations; Workflow CPU compliance cannot be verified.');
   requireCondition(expectedCronSlots instanceof Set && expectedCronSlots.size > 0,
     'No natural Workflow CPU slots are available for the post-activation acceptance check.');
   const expectedInstanceIds = new Set([...expectedCronSlots].map(slot => {
@@ -307,6 +307,10 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   const expectedWorkflowCpuCronSlots = workflowCpuMeasurementStartMs < Date.parse(cpuUntil)
     ? expectedNaturalCronSlots(new Date(workflowCpuMeasurementStartMs).toISOString(), cpuUntil)
     : new Set();
+  if (!allowLegacyCpuOverTarget) {
+    requireCondition(expectedWorkflowCpuCronSlots.size > 0,
+      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
+  }
   const workflowStepCpu = allowLegacyCpuOverTarget ? null : readWorkflowStepCpu(workflowStepGroups, {
     workflowCpuStart,
     cpuUntil,
