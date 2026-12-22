@@ -391,6 +391,17 @@ export async function runPublicActionReadbackStep({
         heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
         logicalHeartbeatId: current.heartbeatId
       }, runtime.ports, job, intent, previousOutcome, now, Date.parse(now));
+      // The outcome and job are persisted by reconciliation before this
+      // marker is closed. If either save failed, reconciliation returns an
+      // uncertain result and the marker remains eligible for GET-only retry.
+      if (outcome?.resolution && outcome.resolution.state !== 'uncertain') {
+        const completed = await repository.completePublicActionSubmissionReadback(
+          actionId, outcome.resolution, now
+        );
+        if (!['completed', 'already-completed'].includes(completed?.status)) {
+          throw new Error('public-action readback outcome saved but submission marker completion was not confirmed');
+        }
+      }
     }
     const resolution = outcome?.resolution ?? existingOutcome?.resolution ?? null;
     const completion = recoveredHeartbeatCompletion(current, now, resolution, pendingHeartbeatCompletion);
