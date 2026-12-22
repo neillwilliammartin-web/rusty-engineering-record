@@ -255,6 +255,26 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
   assert.equal(resumed.result.received.logicalHeartbeatId, first.logicalHeartbeatId);
 });
 
+test('captures a safe application frame beyond shallow async stack wrappers', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const error = new Error('private provider failure text');
+  error.stack = [
+    'Error: private provider failure text',
+    ...Array.from({ length: 12 }, (_, index) =>
+      `    at async wrapper${index} (node:internal/process/task_queues:${index + 1}:1)`),
+    '    at async runHeartbeat (src/application/heartbeat-engine.mjs:123:45)',
+    '    at async scheduled (src/worker/scheduled-handler.js:67:89)'
+  ].join('\\n');
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw error; }
+  });
+  assert.equal(result.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
+  assert.equal(store.events.at(-1).details.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
+  assert.doesNotMatch(result.sourceErrorFrame, /private provider failure text/u);
+});
+
 test('an uncertain public action is held while Rusty remains online for the next slot', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
   const first = await runScheduledHeartbeatStep({
