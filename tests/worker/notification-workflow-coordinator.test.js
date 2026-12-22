@@ -1301,6 +1301,88 @@ test('a later deferred prioritised retry does not undo an earlier normal post cu
   assert.equal(outcome.envelope.cursor.notificationComment.postId, 'post-prioritised-retry');
 });
 
+test('reports saved reply work as pending so the inbox page cannot be committed early', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221234500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T23:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const events = [];
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T23:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit() {
+              return {
+                status: 'available',
+                posts: [{
+                  postId: 'post-with-pending-reply',
+                  postNotifiedCommentIds: ['saved-comment-1'],
+                  homeReportedCount: 0,
+                  pageCursor: null,
+                  processedCommentIds: [],
+                  pendingNotifications: [{
+                    commentId: 'saved-comment-1',
+                    authorName: 'Ada',
+                    content: 'A saved public comment awaiting its reply job.',
+                    receivedAt: '2026-12-21T23:40:00.000Z',
+                    parentCommentId: null,
+                    eventType: 'comment_reply'
+                  }],
+                  pendingNotificationCount: 1,
+                  isPrioritizedRetry: false
+                }],
+                hasMore: false,
+                remainingCount: 0,
+                nextScanCursor: 'post-with-pending-reply'
+              };
+            },
+            async processCommentWorkUnit() {
+              events.push('comment-work-unit');
+              return {
+                status: 'no-eligible-comment',
+                checkpoint: {
+                  cursor: null,
+                  nextCursor: null,
+                  hasMoreSelected: false,
+                  hasMorePages: false,
+                  limit: 50
+                }
+              };
+            },
+            async commitCommentPageWorkUnit() {
+              events.push('comment-cursor-commit');
+              return { status: 'committed', committed: true, cursor: null, hasMorePages: false };
+            },
+            async commitPostQueueWorkUnit(input) {
+              events.push('post-scan-cursor-commit');
+              return { status: 'committed', committed: true, scanCursor: input.nextScanCursor };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'reply-work-pending');
+  assert.equal(outcome.replyWorkPendingCount, 1);
+  assert.deepEqual(events, [
+    'comment-work-unit',
+    'comment-cursor-commit',
+    'post-scan-cursor-commit'
+  ]);
+});
+
 test('post queue selection replay reuses the saved inventory without another repository read', async () => {
   const step = durableStep();
   const initial = createHeartbeatWorkflowEnvelope({
