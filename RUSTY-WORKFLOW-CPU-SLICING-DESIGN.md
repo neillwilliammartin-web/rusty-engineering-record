@@ -1,3 +1,14 @@
+## 2026-12-22T00:31Z — current notification Workflow extraction status
+
+- Exact tested code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`; all five exact-SHA gates passed, including Source CI **1,974/1,974**.
+- The candidate Workflow now sequences inbox page/item processing, bounded post selection, per-post comment-page work, individual comment processing, per-post/global cursor commits, one public-comment reply draft/queue unit, an acknowledgement scan, and deferred inbox-page cursor commit before research.
+- Reply acknowledgement is fail-closed. It resolves the reply job to its actual public-action intent ID and requires both API thread readback and stored rendered evidence from the existing read-only observer: exact post, parent comment and reply IDs; visible/listed in the correct thread; fresh capture; green `Verified` badge. API-only status is insufficient.
+- A zero-retry rendered-evidence ingestion step and D1 action-outcome persistence exist. They validate and store supplied Firecrawl evidence; they do not scrape Moltbook. Reuse the existing rendered observer and do not create another observer, Cron or Worker.
+- **Still outstanding:** extract the existing monolithic public-write path into one durable write unit and a separate API readback unit; connect the existing rendered observer evidence to the ingestion step within that same Workflow sequence; reserve/track Firecrawl credits before any capture so uncertain requests are not repeated. No Firecrawl request or credit was used in this change.
+- Candidate-only evidence. PR #963 remains draft/unmerged. Worker v331 and production Cron/D1/KV/secrets/Moltbook activity remain untouched. Offline CPU profile is not live Cloudflare CPU proof; the live CPU incident remains unresolved.
+
+---
+
 ## 2026-12-21 — durable per-source discussion discovery is now integrated
 
 - **Exact tested code head before this documentation refresh:** `daf2982894721802f1d18704ae0c6750a9854271`; PR #963 remains open/draft/unmerged.
