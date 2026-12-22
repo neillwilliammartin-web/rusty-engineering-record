@@ -439,6 +439,11 @@ export async function runPublicActionPreparationStep({
       resolution: result.resolution ?? null,
       transportOutcome: result.transportOutcome ?? null,
       publicReadback: result.publicReadback ?? null,
+      publicVerificationStatus: result.publicVerificationStatus ??
+        result.publicReadbackEvidence?.verificationStatus ?? 'unknown',
+      publicReadbackEvidence: result.publicReadbackEvidence ?? null,
+      readbackRecoveries: Array.isArray(result.readbackRecoveries)
+        ? result.readbackRecoveries : [],
       publicWrites: result.publicWrites ?? 0,
       readbackOnlyRecovery: result.readbackOnlyRecovery === true,
       lastPublicWriteAt: (result.publicWrites ?? 0) > 0
