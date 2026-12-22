@@ -119,6 +119,12 @@ test('reports the Free-compatible Worker CPU setting when Cloudflare returns one
   assert.equal(result.freeWorkerCpuLimitMs, 10);
 });
 
+test('rejects the Standard usage model under the Free-only operating constraint', () => {
+  assert.throws(() => evaluate({
+    workerSettingsResponse: workerSettingsResponse('standard')
+  }), /not accepted for the Cloudflare Free-only/);
+});
+
 test('accepts account-wide AI, Worker request and Workflow usage with protected Free reserves', () => {
   const result = evaluate();
   assert.equal(result.accountWideWorkersAiNeurons, 250.4);
