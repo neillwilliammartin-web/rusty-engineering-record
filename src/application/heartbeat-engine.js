@@ -556,6 +556,11 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     });
   }
   await replaceAndSave(input, ports, running, updated);
+  if (outcomeSaved) {
+    await completePublicSubmissionMarker(
+      ports.storage, intent, resolution, readbackAt
+    );
+  }
 
   return {
     // A readback-only recovery pass is completed work even when the underlying
@@ -3232,6 +3237,7 @@ export async function runHeartbeat(input, ports) {
     nextAttemptAt
   });
   await replaceAndSave(input, ports, running, updated);
+  await completePublicSubmissionMarker(ports.storage, intent, resolution, readback.readbackAt);
 
   const stepStatus = state === 'completed' ||
     (state === 'held' && resolution.state === 'uncertain')
