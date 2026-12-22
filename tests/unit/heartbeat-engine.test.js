@@ -4910,8 +4910,8 @@ test('definitive not-sent public submission recovery finalises locally without a
   assert.equal(savedJob.reason, 'public-action-not-sent-requires-new-intent');
   assert.deepEqual(events, [
     'record-outcome',
-    ['complete-marker', intent.id, 'not-visible'],
-    ['update-job', 'held', 'public-action-not-sent-requires-new-intent']
+    ['update-job', 'held', 'public-action-not-sent-requires-new-intent'],
+    ['complete-marker', intent.id, 'not-visible']
   ]);
 });
 
