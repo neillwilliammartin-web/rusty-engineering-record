@@ -190,7 +190,10 @@ test('preparation step resumes a durable prepared marker into the submit phase w
 test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
   const step = durableStep();
   const calls = [];
-  let markerAfter = null;
+  let markerAfter = {
+    ...marker, state: 'prepared', startedAt: null, preparedAt: now,
+    usageReservationId: 'usage-reservation:one'
+  };
   const preparedEnvelope = envelope({
     phase: 'public-submit',
     workUnit: {
@@ -283,6 +286,48 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   });
   assert.deepEqual(replay, result);
   assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
+});
+
+test('public-submit step fails closed when its prepared marker is missing', async () => {
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob() { return job; },
+      async getPublicActionIntent() { return intent; },
+      async getPublicActionSubmission() { return null; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() {
+          calls.push(['begin-marker']);
+          throw new Error('a missing preparation marker must never be created at submit time');
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('a missing preparation marker must never authorise POST');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  await assert.rejects(
+    runPublicActionSubmissionStep({
+      step: durableStep(),
+      envelope: envelope({
+        phase: 'public-submit',
+        workUnit: { kind: 'public-submit', recordId: actionId, reservationId: 'usage-reservation:one' },
+        stepCount: 3
+      }),
+      env: {},
+      runtimeFactory: () => runtime
+    }),
+    /prepared public-action submission marker is missing or conflicts/
+  );
+  assert.deepEqual(calls, [], 'the marker check must stop before marker creation or POST');
 });
 
 test('public-submit step treats an existing started marker as GET-only recovery', async () => {
@@ -448,7 +493,10 @@ test('public-submit deadline persists a no-send outcome, releases usage and defe
       async getHeartbeatState() { return state; },
       async getJob() { return job; },
       async getPublicActionIntent() { return intent; },
-      async getPublicActionSubmission() { return null; },
+      async getPublicActionSubmission() {
+        return { ...marker, state: 'prepared', startedAt: null, preparedAt: now,
+          usageReservationId: 'usage-reservation:one' };
+      },
       async updateJob(value) { updatedJob = value; return true; }
     },
     ports: {
@@ -457,8 +505,14 @@ test('public-submit deadline persists a no-send outcome, releases usage and defe
         async getPublicOutcome() { return storedOutcome; },
         async recordOutcome(value) { storedOutcome = value; return true; },
         async settleUsage(id, amount) { assert.equal(id, 'usage-reservation:one'); assert.equal(amount, 0); settled += 1; return true; },
-        async beginPublicActionSubmission() { throw new Error('deadline must prevent marker creation'); },
-        async savePublicActionSubmissionReceipt() { throw new Error('deadline must prevent receipt creation'); }
+        async beginPublicActionSubmission() { throw new Error('deadline must prevent marker transition'); },
+        async savePublicActionSubmissionReceipt() { throw new Error('deadline must prevent receipt creation'); },
+        async completePublicActionSubmissionReadback(id, resolution, at) {
+          assert.equal(id, actionId);
+          assert.equal(resolution.state, 'not-visible');
+          assert.equal(at, '2026-12-22T03:00:00.000Z');
+          return { status: 'completed' };
+        }
       },
       ledger: {},
       platform: {
