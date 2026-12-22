@@ -809,7 +809,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
       };
     }
-    const reservation = await repository.saveResearchRecord({
+    const reservationRecord = {
       id: checkpointId,
       kind: 'discussion-discovery-source',
       lane: 'owner_other',
@@ -831,7 +831,46 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       posts: [],
       reservedRequestLane: 'research-discovery',
       subrequestBudgetSnapshot: currentBudgetSnapshot()
-    });
+    };
+    let reservation = null;
+    if (typeof repository.createResearchRecordIfAbsent === 'function') {
+      const claimed = await repository.createResearchRecordIfAbsent(reservationRecord);
+      if (!claimed?.created) {
+        const raced = claimed?.record ?? await loadRecord(checkpointId);
+        if (!raced) throw new Error('discussion source reservation race lost without a durable record');
+        if (raced.status === 'reserved') {
+          return {
+            observedAt,
+            discussionDiscoveryCompleted: false,
+            discussionSourceDiagnostics: [{
+              source: source.sourceId,
+              status: 'deferred',
+              itemCount: 0,
+              reason: 'source-read-reservation-owned-by-another-execution'
+            }],
+            workUnit: { completed: false },
+            ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
+          };
+        }
+        const current = currentBudgetSnapshot();
+        const sameHeartbeat = raced.requestHeartbeatId === requestHeartbeatId ||
+          (raced.subrequestBudgetSnapshot?.scopeId &&
+            raced.subrequestBudgetSnapshot.scopeId === current?.scopeId);
+        const snapshot = sameHeartbeat && raced.subrequestBudgetSnapshot
+          ? raced.subrequestBudgetSnapshot : current;
+        return {
+          observedAt,
+          discussionDiscoveryCompleted: false,
+          discussionSourceDiagnostics: [raced.diagnostic],
+          workUnit: { completed: true },
+          ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+        };
+      }
+      reservation = claimed.record;
+    } else {
+      reservation = await repository.saveResearchRecord(reservationRecord);
+    }
+    if (!reservation) throw new Error('discussion source reservation was not durably created');
     const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
       source,
       limit: settings.discussionScanLimit ?? 50,
