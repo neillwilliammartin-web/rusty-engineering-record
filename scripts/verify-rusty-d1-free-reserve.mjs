@@ -274,21 +274,21 @@ function readRustyWorkerUsageModel(response) {
     typeof response.result.usage_model === 'string',
   'Cloudflare did not return the Rusty Worker usage model; £0 plan compatibility cannot be verified.');
   const usageModel = response.result.usage_model;
-  // Standard is Cloudflare's Workers Paid usage model. Under the owner's
-  // £0/Free-only constraint, accept only the legacy bundled model.
+  // Standard is Cloudflare's Workers Paid usage model, not a Free-plan signal.
+  // Under the owner's £0/Free-only constraint, accept only the legacy bundled model.
   requireCondition(usageModel === 'bundled',
     `Rusty Worker usage model "${usageModel}" is not accepted for the Cloudflare Free-only / £0 operating constraint.`);
   const cpuLimitMs = response.result.user_limits?.cpu_ms ?? null;
   if (cpuLimitMs !== null) {
     requireCondition(Number.isSafeInteger(cpuLimitMs) && cpuLimitMs > 0,
       'Cloudflare returned an invalid Rusty Worker CPU limit.');
-    requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.workerCpuLimitMs,
-      'Rusty Worker configured CPU limit exceeds the Cloudflare Free-plan 10 ms allowance.');
+    requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.cronCpuMs,
+      `Rusty Worker CPU override ${cpuLimitMs} ms exceeds the Free Cron CPU limit.`);
   }
   return {
     workerUsageModel: usageModel,
     workerConfiguredCpuLimitMs: cpuLimitMs,
-    freeWorkerCpuLimitMs: FREE_PLAN_LIMITS.workerCpuLimitMs
+    freeWorkerCpuLimitMs: FREE_PLAN_LIMITS.cronCpuMs
   };
 }
 
