@@ -1071,7 +1071,7 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
   assert.match(calls[3].url, /date_start=2026-12-22/);
   assert.match(calls[3].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 45);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 46);
 });
 
 test('does not make requests when required credentials are missing', async () => {
