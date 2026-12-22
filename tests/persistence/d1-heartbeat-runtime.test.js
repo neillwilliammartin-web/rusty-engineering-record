@@ -3143,7 +3143,7 @@ test('an idle heartbeat can PASS without manufacturing a public comment', async 
 });
 
 test('a public comment is counted only after exact public readback', async () => {
-  const clock = createFakeClock('2026-12-11T04:45:00.000Z');
+  const clock = createFakeClock('2026-12-11T04:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('visible-comment');
   const runtime = createD1HeartbeatRuntime({
@@ -3158,7 +3158,7 @@ test('a public comment is counted only after exact public readback', async () =>
   const result = await runtime.run({
     runId: 'comment-required-visible',
     leaseMs: 60000,
-    wakeSlot: '2026-12-11T04:45:00.000Z',
+    wakeSlot: '2026-12-11T04:15:00.000Z',
   });
   assert.equal(result.status, 'processed');
   assert.equal(result.resolution.state, 'visible');
