@@ -123,7 +123,7 @@ jobs:
           cpu_profile_steps = cpu_profile_job.get("steps") or []
           thread_profile_steps = [
               step for step in cpu_profile_steps
-              if step.get("name") == "Profile one thread participation work unit"
+              if "Workflow public-action preparation executes one thread participation action as a bounded durable step" in step.get("run", "")
           ]
           if len(thread_profile_steps) != 1:
               raise SystemExit("Offline CPU profile must run exactly one focused thread-participation profile.")
