@@ -1030,6 +1030,110 @@ export async function runNotificationReplySelectionStep({
  * policy checks, deterministic job persistence and notification linkage are
  * performed by the synchroniser inside one zero-retry durable step.
  */
+/**
+ * Acknowledge at most one completed notification reply, and only after the
+ * synchronizer rechecks its authoritative green-Verified rendered readback.
+ * Selection and acknowledgement share one zero-retry durable unit; the saved
+ * result contains IDs and status only, never comment or draft text.
+ */
+export async function runNotificationReplyAcknowledgementStep({
+  step,
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification reply acknowledgement requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const checkedAt = validTimestamp(now);
+  if (current.phase !== 'notification-page' || current.workUnit !== null) {
+    throw new TypeError('notification reply acknowledgement must follow completed post processing');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null, replyJobId: null });
+  }
+  const active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-reply',
+    workUnit: { kind: 'notification-reply', recordId: 'acknowledgement-scan' }
+  });
+  const stepName = getHeartbeatWorkflowStepName(active);
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const runtime = runtimeFactory(env, {
+      workProfile: current.workProfile,
+      budgetScopeId: current.scopeId,
+      subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+    });
+    const notifications = runtime?.ports?.notifications;
+    if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+        typeof notifications?.selectReplyAcknowledgementWorkUnit !== 'function' ||
+        typeof notifications?.acknowledgeReplyWorkUnit !== 'function') {
+      throw new TypeError('notification Workflow runtime is missing verified reply acknowledgement support');
+    }
+    const selected = await notifications.selectReplyAcknowledgementWorkUnit({ checkedAt });
+    if (!selected || !['available', 'empty', 'unavailable'].includes(selected.status)) {
+      throw new TypeError('notification reply acknowledgement selector returned an invalid result');
+    }
+    let result = selected;
+    if (selected.status === 'available') {
+      if (typeof selected.notificationId !== 'string' || !selected.notificationId.trim() ||
+          selected.notificationId.length > 200 || /[\u0000-\u001f]/u.test(selected.notificationId) ||
+          typeof selected.replyJobId !== 'string' || !selected.replyJobId.trim() ||
+          selected.replyJobId.length > 200 || /[\u0000-\u001f]/u.test(selected.replyJobId)) {
+        throw new TypeError('notification reply acknowledgement selector returned invalid IDs');
+      }
+      result = await notifications.acknowledgeReplyWorkUnit({
+        notificationId: selected.notificationId,
+        replyJobId: selected.replyJobId,
+        acknowledgedAt: checkedAt
+      });
+      if (!result || !['acknowledged', 'already-acknowledged', 'held', 'conflict',
+        'terminal', 'not-found', 'not-supported', 'unavailable'].includes(result.status)) {
+        throw new TypeError('notification reply acknowledgement returned an invalid result');
+      }
+    }
+    return {
+      status: result.status,
+      reason: result.reason ?? null,
+      notificationId: result.notificationId ?? selected.notificationId ?? null,
+      replyJobId: result.replyJobId ?? selected.replyJobId ?? null,
+      acknowledgedAt: result.acknowledgedAt ?? null,
+      subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+    };
+  });
+  if (!persisted || typeof persisted !== 'object' ||
+      !['empty', 'unavailable', 'acknowledged', 'already-acknowledged', 'held',
+        'conflict', 'terminal', 'not-found', 'not-supported'].includes(persisted.status) ||
+      !persisted.subrequestBudgetSnapshot ||
+      (persisted.notificationId !== null && (typeof persisted.notificationId !== 'string' ||
+        persisted.notificationId.length > 200)) ||
+      (persisted.replyJobId !== null && (typeof persisted.replyJobId !== 'string' ||
+        persisted.replyJobId.length > 200))) {
+    throw new TypeError('durable notification reply acknowledgement returned an invalid checkpoint');
+  }
+  const next = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: current.cursor,
+    completedWorkUnit: true,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.status,
+    reason: persisted.reason,
+    notificationId: persisted.notificationId,
+    replyJobId: persisted.replyJobId,
+    acknowledgedAt: persisted.acknowledgedAt,
+    envelope: next,
+    stepName
+  });
+}
+
 export async function runNotificationReplyDraftStep({
   step,
   envelope,
