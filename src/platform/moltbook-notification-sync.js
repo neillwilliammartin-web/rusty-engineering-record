@@ -2482,6 +2482,80 @@ export function createMoltbookNotificationSynchronizer({
         reason: summary.pendingWork[0] ?? null
       });
     },
+    async acknowledgeReplyWorkUnit({
+      notificationId,
+      replyJobId,
+      acknowledgedAt = clock.now()
+    } = {}) {
+      const safeNotificationId = typeof notificationId === 'string' ? notificationId.trim() : '';
+      const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
+      const at = iso(acknowledgedAt);
+      if (!safeNotificationId || safeNotificationId.length > 200 ||
+          /[\u0000-\u001f]/u.test(safeNotificationId) ||
+          !safeReplyJobId || safeReplyJobId.length > 200 ||
+          /[\u0000-\u001f]/u.test(safeReplyJobId) || !at) {
+        throw new TypeError('notification reply acknowledgement requires valid IDs and timestamp');
+      }
+      if (typeof repository.getNotification !== 'function' ||
+          typeof repository.getJob !== 'function' ||
+          typeof repository.getPublicOutcome !== 'function' ||
+          typeof repository.acknowledgeNotification !== 'function') {
+        return Object.freeze({ status: 'unavailable', reason: 'verified-notification-acknowledgement-storage-unavailable' });
+      }
+
+      const notification = await repository.getNotification(safeNotificationId);
+      if (!notification) return Object.freeze({ status: 'not-found', notificationId: safeNotificationId });
+      if (notification.source !== 'moltbook-post-comment') {
+        return Object.freeze({ status: 'not-supported', reason: 'notification-is-not-a-public-post-comment' });
+      }
+      if (notification.retiredAt || notification.expiredAt) {
+        return Object.freeze({ status: 'terminal', reason: 'terminal-notification-cannot-be-acknowledged-by-reply' });
+      }
+      if (notification.acknowledgedAt) {
+        if (notification.replyJobId === safeReplyJobId) {
+          return Object.freeze({
+            status: 'already-acknowledged',
+            notificationId: safeNotificationId,
+            replyJobId: safeReplyJobId,
+            acknowledgedAt: notification.acknowledgedAt
+          });
+        }
+        return Object.freeze({ status: 'conflict', reason: 'notification-already-acknowledged-by-another-reply' });
+      }
+
+      const job = await repository.getJob(safeReplyJobId);
+      if (!job || job.kind !== 'notification-reply' ||
+          job.payload?.notificationId !== safeNotificationId ||
+          job.state !== 'completed') {
+        return Object.freeze({ status: 'held', reason: 'reply-job-is-not-confirmed-complete' });
+      }
+      const outcome = await repository.getPublicOutcome(safeReplyJobId);
+      const evidence = outcome?.publicReadbackEvidence ?? {};
+      const verified = outcome?.resolution?.state === 'visible' &&
+        outcome?.publicReadback === 'visible' &&
+        evidence.available === true &&
+        evidence.visible === true &&
+        evidence.threadListed === true &&
+        evidence.verificationStatus === 'verified' &&
+        ['authenticated-thread-comments', 'public-thread-comments-fallback']
+          .includes(evidence.readbackSource);
+      if (!verified) {
+        return Object.freeze({ status: 'held', reason: 'rendered-verified-public-readback-not-confirmed' });
+      }
+
+      const saved = await repository.acknowledgeNotification(
+        safeNotificationId, safeReplyJobId, at
+      );
+      if (!saved?.acknowledgedAt || saved.replyJobId !== safeReplyJobId) {
+        throw new Error('notification-reply-acknowledgement-not-confirmed');
+      }
+      return Object.freeze({
+        status: 'acknowledged',
+        notificationId: safeNotificationId,
+        replyJobId: safeReplyJobId,
+        acknowledgedAt: saved.acknowledgedAt
+      });
+    },
     persistCommentWorkUnit(input = {}) {
       return persistNotificationCommentWorkUnit({
         ...input,
