@@ -303,6 +303,10 @@ test('public-submit step fails closed when its prepared marker is missing', asyn
         async beginPublicActionSubmission() {
           calls.push(['begin-marker']);
           throw new Error('a missing preparation marker must never be created at submit time');
+        },
+        async savePublicActionSubmissionReceipt() {
+          calls.push(['save-receipt']);
+          throw new Error('a missing preparation marker must never authorise a receipt');
         }
       },
       platform: {
