@@ -229,8 +229,10 @@ function readWorkflowInstances(response, since, until) {
   const from = Date.parse(since);
   const to = Date.parse(until);
   for (const instance of response.result) {
-    requireCondition(typeof instance?.id === 'string' && instance.id.trim(),
-      'Cloudflare omitted a Workflow instance ID.');
+    requireCondition(typeof instance?.id === 'string' && /^rusty-online-[0-9]{17}$/u.test(instance.id),
+      'Cloudflare returned a Workflow instance without the natural Rusty heartbeat ID format.');
+    requireCondition(instance.trigger_source === 'binding',
+      'A Rusty Workflow instance was not created through the scheduled Worker binding.');
     const created = Date.parse(instance.created_on);
     requireCondition(Number.isFinite(created) && created >= from && created <= to,
       'Cloudflare returned a Workflow instance outside the current UTC-day query window.');
