@@ -34,7 +34,9 @@ export function createRustyResearchWorkflowClass(
         operationMode: 'online',
         heartbeatStatus: result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? result?.status,
         stepBatch: {
-          stepCount: result?.envelope?.stepCount ?? result?.executedSteps ?? null,
+          stepCount: Number.isSafeInteger(result?.envelope?.stepCount ?? result?.executedSteps)
+            ? (result?.envelope?.stepCount ?? result?.executedSteps) + 1
+            : null,
           publicWrites: result?.publicActionWrites ?? result?.publicWrites ?? 0
         },
         heartbeatId: result?.heartbeatId ?? heartbeatId
