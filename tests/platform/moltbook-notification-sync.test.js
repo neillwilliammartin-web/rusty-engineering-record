@@ -250,6 +250,98 @@ test('reply selection skips self-authored and malformed public comment records',
   assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
+test('rendered reply readback persists only matching green Verified badge evidence after API readback', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-22T00:25:00.000Z';
+  const notificationId = 'moltbook-notification:rendered-proof';
+  const replyJobId = 'notification-reply:rendered-proof';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-rendered-proof',
+    commentId: 'comment-rendered-proof',
+    authorName: 'Ada',
+    content: 'Private notification text must not be returned.',
+    receivedAt: '2026-12-22T00:10:00.000Z'
+  });
+  await repository.saveJob({
+    id: replyJobId,
+    kind: 'notification-reply',
+    state: 'completed',
+    payload: {
+      notificationId,
+      postId: 'post-rendered-proof',
+      parentCommentId: 'comment-rendered-proof'
+    }
+  });
+  await repository.linkNotificationReplyJob(notificationId, replyJobId);
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      threadListed: true,
+      verificationStatus: 'verified',
+      readbackSource: 'authenticated-thread-comments',
+      remoteId: 'reply-rendered-proof',
+      readbackAt: '2026-12-22T00:24:00.000Z'
+    }
+  });
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const evidence = {
+    source: 'firecrawl-rendered-comments',
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: 'post-rendered-proof',
+    parentCommentId: 'comment-rendered-proof',
+    replyCommentId: 'reply-rendered-proof',
+    verificationBadge: 'Verified',
+    verificationBadgeColor: 'green',
+    capturedAt: checkedAt
+  };
+  const stale = await synchronizer.recordRenderedReplyReadbackWorkUnit({
+    replyJobId,
+    renderedReadbackEvidence: { ...evidence, capturedAt: '2026-12-22T00:23:59.000Z' },
+    recordedAt: checkedAt
+  });
+  assert.equal(stale.status, 'held');
+  assert.equal(stale.reason, 'rendered-verified-public-readback-not-confirmed');
+
+  const mismatched = await synchronizer.recordRenderedReplyReadbackWorkUnit({
+    replyJobId,
+    renderedReadbackEvidence: { ...evidence, parentCommentId: 'another-parent' },
+    recordedAt: checkedAt
+  });
+  assert.equal(mismatched.status, 'held');
+
+  const recorded = await synchronizer.recordRenderedReplyReadbackWorkUnit({
+    replyJobId,
+    renderedReadbackEvidence: evidence,
+    recordedAt: checkedAt
+  });
+  assert.equal(recorded.status, 'recorded');
+  assert.deepEqual(recorded.renderedReadbackEvidence, evidence);
+  const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
+  assert.deepEqual(selected, {
+    status: 'available',
+    notificationId,
+    replyJobId,
+    renderedReadbackEvidence: evidence
+  });
+  assert.equal(JSON.stringify(recorded).includes('Private notification text'), false);
+});
+
 test('acknowledgement selection requires both API and rendered green Verified evidence', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:25:00.000Z';
