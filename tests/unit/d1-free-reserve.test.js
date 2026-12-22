@@ -11,9 +11,9 @@ const required = [
 const databaseList = {
   success: true,
   result: [
-    { uuid: required[0], name: 'rusty-balls-v1-live' },
-    { uuid: required[1], name: 'rusty-isolated-clean-test-20261210' },
-    { uuid: 'another-db', name: 'other' }
+    { uuid: required[0], name: 'rusty-balls-v1-live', file_size: 100 },
+    { uuid: required[1], name: 'rusty-isolated-clean-test-20261210', file_size: 100 },
+    { uuid: 'another-db', name: 'other', file_size: 100 }
   ],
   result_info: { total_count: 3 }
 };
