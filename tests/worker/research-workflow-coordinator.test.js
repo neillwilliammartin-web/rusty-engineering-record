@@ -953,11 +953,7 @@ test('selects one due RSS feed after protected discussion discovery is complete'
       return null;
     },
     async setSchedule() { return '2026-12-21T19:00:00.000Z'; },
-    async getResearchRecord(id) {
-      return id === 'feed-scan-cursor:a' ? {
-        id, kind: 'feed-scan-cursor', status: 'active', nextFeedId: 'huggingface-blog'
-      } : null;
-    },
+    async getResearchRecord() { return null; },
     async saveResearchRecord() { throw new Error('no new discovery plan expected'); }
   };
   let selected;
@@ -990,7 +986,11 @@ test('active RSS cursor resumes despite the ordinary schedule retry window', asy
       return null;
     },
     async setSchedule() { return '2026-12-21T19:00:00.000Z'; },
-    async getResearchRecord() { return null; },
+    async getResearchRecord(id) {
+      return id === 'feed-scan-cursor:a' ? {
+        id, kind: 'feed-scan-cursor', status: 'active', nextFeedId: 'huggingface-blog'
+      } : null;
+    },
     async saveResearchRecord() { throw new Error('no new discovery plan expected'); }
   };
   let selected;
