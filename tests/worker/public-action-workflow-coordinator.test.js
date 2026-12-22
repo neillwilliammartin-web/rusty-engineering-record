@@ -427,6 +427,10 @@ test('public-submit step reloads the exact prepared intent and reservation, then
     ports: {
       clock: { now: () => now },
       storage: {
+        async savePublicActionPreparation(id, preparedAt, reservationId) {
+          calls.push(['prepare-marker', id, reservationId]);
+          return { status: 'already-prepared', submission: markerAfter };
+        },
         async beginPublicActionSubmission(id, startedAt, reservationId) {
           calls.push(['begin-marker', id, reservationId]);
           markerAfter = {
@@ -554,6 +558,9 @@ test('public-submit step treats an existing started marker as GET-only recovery'
     ports: {
       clock: { now: () => now },
       storage: {
+        async savePublicActionPreparation() {
+          return { status: 'already-started', submission: marker };
+        },
         async beginPublicActionSubmission(id, startedAt, reservationId) {
           calls.push(['begin-marker', id, reservationId]);
           return { status: 'already-started', submission: {
@@ -633,6 +640,11 @@ test('accepted POST before receipt checkpoint replays through the started marker
       ports: {
         clock: { now: () => now },
         storage: {
+          async savePublicActionPreparation() {
+            return markerAfter?.state === 'prepared'
+              ? { status: 'already-prepared', submission: markerAfter }
+              : { status: 'already-started', submission: markerAfter };
+          },
           async beginPublicActionSubmission(id, startedAt, reservationId) {
             begins += 1;
             if (markerAfter?.state === 'prepared') {
