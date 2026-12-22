@@ -1215,8 +1215,9 @@ function isVerifiedRenderedNotificationReply(notification, job, outcome, checked
   const evidence = outcome?.publicReadbackEvidence ?? {};
   const rendered = outcome?.renderedReadbackEvidence ?? {};
   const replyId = evidence.remoteId ?? outcome?.submissionEvidence?.remoteId ?? null;
-  const expectedParentId = job?.payload?.parentCommentId ?? job?.payload?.parent_id ??
-    notification?.commentId ?? null;
+  const expectedParentId = notification?.commentId ?? null;
+  const jobParentId = job?.payload?.parentCommentId ?? job?.payload?.parent_id ?? null;
+  const jobPostId = job?.payload?.postId ?? job?.payload?.post_id ?? null;
   const capturedAt = iso(rendered.capturedAt);
   const readbackAt = iso(evidence.readbackAt);
   return outcome?.resolution?.state === 'visible' &&
@@ -1228,6 +1229,10 @@ function isVerifiedRenderedNotificationReply(notification, job, outcome, checked
     ['anonymous-public-thread-comments', 'authenticated-thread-comments', 'public-thread-comments-fallback']
       .includes(evidence.readbackSource) &&
     typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
+    notification?.replyJobId === job?.id &&
+    job?.payload?.notificationId === notification?.id &&
+    jobPostId === notification?.postId &&
+    jobParentId === notification?.commentId &&
     rendered.source === 'firecrawl-rendered-comments' &&
     rendered.available === true &&
     rendered.visible === true &&
