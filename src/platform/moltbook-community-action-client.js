@@ -700,7 +700,7 @@ export function createMoltbookCommunityActionClient({
         const verified = renderedBadgeConfirmed && !apiVerificationConflict;
         const verificationStatus = verified ? 'verified'
           : apiVerificationConflict ? apiVerificationStatus : 'unknown';
-        const renderedReadbackEvidence = {
+        const renderedBadgeEvidence = {
           source: 'public-post-page-html',
           found: Boolean(renderedPageMatch),
           verified: renderedBadgeConfirmed,
@@ -717,7 +717,7 @@ export function createMoltbookCommunityActionClient({
           verificationStatus,
           renderedVerificationStatus: renderedBadgeConfirmed ? 'verified'
             : renderedPageMatch ? 'unverified' : 'unknown',
-          renderedReadbackEvidence,
+          renderedBadgeEvidence,
           readbackSource: renderedPageMatch ? readbackSource + '+rendered-public-post-page' : readbackSource,
           threadListed: Boolean(threadReadbackSource),
           ...(threadReadbackSource ? { threadReadbackSource } : {}),
