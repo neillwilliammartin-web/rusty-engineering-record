@@ -966,7 +966,7 @@ function workflowBudgetSnapshot(scopeId) {
   };
 }
 
-test('Workflow public-action preparation executes one thread participation action as a bounded durable step', async () => {
+test('public-action Workflow preparation leaves thread participation to its separate community lane', async () => {
   const workflowScheduledAt = '2026-12-07T12:15:00.000Z';
   const workflowNow = '2026-12-07T12:16:00.000Z';
   const workflowHeartbeatId = 'rusty-online-20261207121500000';
@@ -1023,17 +1023,16 @@ test('Workflow public-action preparation executes one thread participation actio
     }
   });
 
-  assert.equal(result.publicWrites, 1);
-  assert.equal(result.envelope.publicWrites, 1);
+  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.publicWrites, 0);
   assert.equal(result.envelope.workProfile, 'a');
-  assert.equal(result.job.id, job.id);
-  assert.equal(calls.submits.length, 1);
-  assert.equal(calls.readbacks.length, 1);
-  assert.equal(h.platform.writes.length, 0,
-    'joined-thread comments use the reservation-protected community action client');
-  assert.equal(commentActionsUsed(h.heartbeatState, workflowHeartbeatId), 1);
+  assert.equal(result.job, null);
+  assert.equal(calls.submits.length, 0);
+  assert.equal(calls.readbacks.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(commentActionsUsed(h.heartbeatState, workflowHeartbeatId), 0);
   assert.equal(step.calls.length, 1);
-  assert.equal(step.calls[0].options.retries.limit, 0,
-    'the durable step must never automatically retry a public side effect');
+  assert.equal(step.calls[0].options.retries.limit, 0);
 });
 
