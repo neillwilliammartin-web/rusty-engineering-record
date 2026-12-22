@@ -4,6 +4,7 @@ import {
   evaluateCloudflareFreeReserve,
   runCloudflareFreeReserveCheck
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import { runCloudflareFreeReserveCli } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
@@ -758,4 +759,19 @@ test('does not make requests when required credentials are missing', async () =>
     now: new Date(until)
   }), /CLOUDFLARE_API_TOKEN is required/);
   assert.equal(calls, 0);
+});
+
+
+test('release CLI forwards exact account credentials to the read-only Free reserve evaluator', async () => {
+  const calls = [];
+  const result = await runCloudflareFreeReserveCli({
+    env: { CLOUDFLARE_API_TOKEN: 'test-token', CLOUDFLARE_ACCOUNT_ID: 'test-account' },
+    check: async input => { calls.push(input); return { workerUsageModel: 'standard', projectedWorkflowStepsToday: 2_000 }; }
+  });
+  assert.deepEqual(calls, [{ token: 'test-token', accountId: 'test-account' }]);
+  assert.deepEqual(result, { workerUsageModel: 'standard', projectedWorkflowStepsToday: 2_000 });
+});
+
+test('release CLI fails closed when Cloudflare credentials are missing', async () => {
+  await assert.rejects(() => runCloudflareFreeReserveCli({ env: {}, check: runCloudflareFreeReserveCheck }), /CLOUDFLARE_API_TOKEN is required/u);
 });
