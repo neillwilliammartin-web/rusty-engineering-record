@@ -4,6 +4,7 @@ import {
   createWorkflowNotificationSyncSummary,
   runResearchWorkflowInstance
 } from '../../src/worker/research-workflow-instance.js';
+import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 
 const scheduledAt = '2026-12-21T20:45:00.000Z';
 const heartbeatId = 'rusty-online-20261221204500000';
@@ -768,3 +769,103 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
+function publicActionReadyRuntimeFactory(runtime, researchCalls) {
+  return (env, options) => {
+    const instance = runtime.factory(env, options);
+    const researchRepository = instance.researchRepository;
+    for (const method of ['getNextJoinedConversationWorkUnit', 'getNextDiscussionCandidateWorkUnit']) {
+      const original = researchRepository[method].bind(researchRepository);
+      researchRepository[method] = async (...args) => {
+        researchCalls.count += 1;
+        return original(...args);
+      };
+    }
+    instance.repository = {
+      async getHeartbeatState() { return { lastPublicWriteAt: null }; },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return []; },
+      async getJob() { return null; },
+      async getPublicActionIntent() { return null; },
+      async getPublicActionSubmission() { return null; },
+      async updateJob() { return true; }
+    };
+    instance.ports.storage = {
+      ...(instance.ports.storage ?? {}),
+      async beginPublicActionSubmission() { return { status: 'started' }; },
+      async savePublicActionSubmissionReceipt() { return true; },
+      async getPublicOutcome() { return null; },
+      async recordOutcome() { return true; },
+      async settleUsage() { return true; },
+      async savePublicActionPreparation() { return { status: 'prepared' }; },
+      async getPendingUsageReservationForJob() { return { status: 'not-found', reservation: null }; },
+      async markUsageUncertain() { return true; }
+    };
+    return instance;
+  };
+}
+
+test('safe-work-pending public action work does not starve independent research', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const researchCalls = { count: 0 };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'a' } },
+    step,
+    env: {},
+    runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
+    publicActionPreparationStep: async ({ envelope }) => ({
+      status: 'safe-work-pending',
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'research',
+        workUnit: null,
+        completedWorkUnit: true
+      }),
+      heartbeatState: null,
+      pendingHeartbeatCompletion: null,
+      publicWrites: 0
+    })
+  });
+
+  assert.equal(outcome.publicActionStatus, 'safe-work-pending');
+  assert.ok(researchCalls.count > 0, 'research selection must still run after a held public action');
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
+test('a public-action readback lease outage does not starve independent research', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const researchCalls = { count: 0 };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'a' } },
+    step,
+    env: {},
+    runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
+    publicActionPreparationStep: async ({ envelope }) => ({
+      status: 'readback-recovery-pending',
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'public-readback',
+        workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
+        completedWorkUnit: true
+      }),
+      heartbeatState: null,
+      pendingHeartbeatCompletion: null,
+      publicWrites: 0
+    }),
+    publicActionReadbackStep: async ({ envelope }) => ({
+      status: 'readback-recovery-lease-unavailable',
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'research',
+        workUnit: null,
+        completedWorkUnit: true
+      }),
+      heartbeatState: null,
+      pendingHeartbeatCompletion: null,
+      publicWrites: 0
+    })
+  });
+
+  assert.equal(outcome.publicActionStatus, 'readback-recovery-pending');
+  assert.equal(outcome.publicActionReadbackStatus, 'readback-recovery-lease-unavailable');
+  assert.ok(researchCalls.count > 0, 'research selection must still run after a readback lease outage');
+  assert.equal(outcome.envelope.phase, 'complete');
+});
