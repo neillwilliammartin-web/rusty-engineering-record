@@ -41,6 +41,7 @@ export function selectNextResearchWorkUnit({
   candidates = [],
   discoveryDue = false,
   discoverySources = [],
+  discoveryScanId = heartbeatId,
   completedWorkUnitKeys = []
 } = {}) {
   const nowMs = Date.parse(now ?? '');
@@ -81,13 +82,17 @@ export function selectNextResearchWorkUnit({
   }
 
   if (discoveryDue === true) {
+    if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
+        discoveryScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(discoveryScanId)) {
+      throw new TypeError('discoveryScanId must be a stable safe identifier');
+    }
     for (const source of discoverySources) {
       if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
           source.sourceId.length > 80) continue;
-      const unit = { kind: 'discussion-source', recordId: heartbeatId + ':' + source.sourceId };
+      const unit = { kind: 'discussion-source', recordId: discoveryScanId + ':' + source.sourceId };
       if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
     }
-    const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId };
+    const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + discoveryScanId };
     if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
   }
   return null;
