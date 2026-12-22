@@ -93,6 +93,9 @@ function runtimeFactoryCalls() {
               remainingCount: 0,
               nextScanCursor: null
             };
+          },
+          async selectReplyWorkUnit() {
+            return { status: 'empty', selectedCount: 0 };
           }
         },
         research: {
@@ -121,7 +124,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 4);
+  assert.equal(outcome.envelope.stepCount, 5);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
@@ -218,6 +221,24 @@ test('processes public notification posts and commits their cursors before resea
               committed: true,
               scanCursor: 'post-queue-1'
             };
+          },
+          async selectReplyWorkUnit() {
+            events.push('reply-selection');
+            return {
+              status: 'available',
+              notificationId: 'moltbook-notification:comment-work-unit',
+              selectedCount: 1
+            };
+          },
+          async draftReplyWorkUnit(input) {
+            events.push('reply-draft');
+            assert.equal(input.notificationId, 'moltbook-notification:comment-work-unit');
+            return {
+              status: 'queued',
+              jobId: 'notification-reply:comment-work-unit',
+              draftAttempts: 1,
+              draftAccepted: 1
+            };
           }
         },
         research: {
@@ -244,7 +265,9 @@ test('processes public notification posts and commits their cursors before resea
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
   assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('inbox-page-cursor-commit'));
-  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('reply-selection'));
+  assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
+  assert.ok(events.indexOf('reply-draft') < events.indexOf('research-selection'));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
@@ -270,7 +293,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 5);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 6);
 });
 
 test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
@@ -357,9 +380,9 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
-  assert.equal(outcome.executedSteps, 5);
-  assert.equal(factoryCalls.length, 6,
-    'initialisation, page read, item persistence, cursor decision and research selection each use the expected runtime');
+  assert.equal(outcome.executedSteps, 6);
+  assert.equal(factoryCalls.length, 7,
+    'initialisation, page read, item persistence, cursor decision, reply selection and research selection each use the expected runtime');
 });
 
 test('rejects missing, malformed or mismatched Workflow payloads before creating a runtime', async () => {
