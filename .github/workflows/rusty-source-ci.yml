@@ -342,7 +342,7 @@ jobs:
           # Wrangler names the bundle after the configured main entrypoint.
           # The controlled release verifier consumes a canonical index.js path,
           # so rename only the exact configured entrypoint and its source map.
-          main_path="$(sed -nE 's/^[[:space:]]*"main"[[:space:]]*:[[:space:]]*"([^"]+)".*/\\1/p' wrangler.production-live.jsonc | head -n 1)"
+          main_path="$(sed -nE 's/^[[:space:]]*"main"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' wrangler.production-live.jsonc | head -n 1)"
           main_name="$(basename "$main_path")"
           test -n "$main_name"
           for dir in "$bundle_dir" "$rebuild_dir"; do
