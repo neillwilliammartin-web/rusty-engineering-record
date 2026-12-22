@@ -2158,8 +2158,10 @@ test('pending submission selector includes terminal jobs whose saved outcome sti
   const { repository } = fixture();
   const held = createJob({ ...job('held-marker-cleanup', 'notification-reply'), state: 'running' });
   const completed = createJob({ ...job('completed-marker-cleanup', 'post'), state: 'running' });
+  const failed = createJob({ ...job('failed-marker-cleanup', 'ordinary-comment'), state: 'running' });
   await repository.saveJob(held);
   await repository.saveJob(completed);
+  await repository.saveJob(failed);
 
   const saveMarker = async item => {
     const intent = createPublicActionIntent({
@@ -2190,13 +2192,22 @@ test('pending submission selector includes terminal jobs whose saved outcome sti
     publicReadback: 'visible',
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   });
+  const failedIntent = await saveMarker(failed);
+  await repository.recordOutcome({
+    actionId: failedIntent.id,
+    idempotencyKey: failedIntent.idempotencyKey,
+    transportOutcome: 'rejected',
+    publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' }
+  });
   assert.equal(await repository.updateJob({ ...held, state: 'held', reason: 'platform-rejected' }), true);
   assert.equal(await repository.updateJob({ ...completed, state: 'completed', reason: 'public-readback-confirmed' }), true);
+  assert.equal(await repository.updateJob({ ...failed, state: 'failed', reason: 'platform-rejected' }), true);
 
   const pending = await repository.listPendingPublicActionSubmissions(10, '2026-12-07T12:00:00.000Z');
   assert.deepEqual(
     pending.map(item => item.job.id).sort(),
-    [held.id, completed.id].sort(),
-    'terminal jobs with definitive outcomes remain selectable until their submission markers are closed'
+    [held.id, completed.id, failed.id].sort(),
+    'held, completed and failed jobs with definitive outcomes remain selectable until their submission markers are closed'
   );
 });
