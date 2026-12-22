@@ -845,7 +845,11 @@ test('exact comment ID remains authoritative when recovery happens outside the f
       id: 'comment-exact-old', post_id: 'post_123', parent_id: null,
       content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
       verification_status: 'verified', author: { id: 'rusty-id' }
-    }] } }; }
+    }] } }; },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.');
+    }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.'
@@ -1199,10 +1203,13 @@ test('reused-reservation recovery confirms an exact visible comment through the 
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.renderedBadgeEvidence.verified, false);
   assert.equal(result.remoteId, 'profile-recovered-comment');
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.deepEqual(calls, ['public-thread', 'public-agent-comments']);
+  assert.deepEqual(calls, ['public-thread', 'public-agent-comments'],
+    'the bounded recovery lane does not spend a third request to fetch rendered evidence');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
