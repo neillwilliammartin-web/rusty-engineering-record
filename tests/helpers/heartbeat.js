@@ -22,27 +22,39 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     // Visible posts model the full public proof required for a green result:
     // author-filtered API listing plus the exact rendered Posts-tab badge.
     // Tests that need the weaker API-only case opt in with apiOnlyPostIds.
-    if (intent?.kind !== 'post' || result?.visible !== true) return result;
-    if (apiOnlyPostIdSet.has(id)) {
+    if (result?.visible !== true) return result;
+    if (intent?.kind === 'post') {
+      if (apiOnlyPostIdSet.has(id)) {
+        return {
+          ...result,
+          profileListed: true,
+          renderedListed: null,
+          profileReadbackSource: 'anonymous-public-profile-api-only',
+          renderedVerificationStatus: 'unknown',
+          renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
+          readbackSource: 'anonymous-public-individual-post-api'
+        };
+      }
       return {
         ...result,
         profileListed: true,
-        renderedListed: null,
-        profileReadbackSource: 'anonymous-public-profile-api-only',
-        renderedVerificationStatus: 'unknown',
-        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
+        renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
         readbackSource: 'anonymous-public-individual-post-api'
       };
     }
-    return {
-      ...result,
-      profileListed: true,
-      renderedListed: true,
-      profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
-      renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
-      readbackSource: 'anonymous-public-individual-post-api'
-    };
+    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent?.kind)) {
+      return {
+        ...result,
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true }
+      };
+    }
+    return result;
   };
 
   const storage = createFakeStorage();
