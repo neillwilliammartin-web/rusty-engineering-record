@@ -299,9 +299,15 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation status text remains aligned with the shared release workflow', () => {
+test('post-activation status text distinguishes enforced CPU limits from available telemetry', () => {
   assert.ok(releaseWorkflow.includes(
-    'Post-activation account-wide Free reserve passed on genuine natural Workflow instances; Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
+    'Cron launcher CPU p95/max and Workflow failure outcomes are checked.'
+  ));
+  assert.ok(releaseWorkflow.includes(
+    'Cloudflare enforces the 10 ms per-step ceiling; Workflow-level CPU totals are diagnostic only'
+  ));
+  assert.ok(releaseWorkflow.includes(
+    'per-step p95 is reported only if complete unsampled STEP_SUCCESS CPU rows are actually exposed (otherwise NOT AVAILABLE).'
   ));
   assert.equal(releaseWorkflow.includes('Workflow-step p95/p99.9'), false);
 });
