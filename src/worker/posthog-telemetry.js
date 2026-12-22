@@ -1,3 +1,5 @@
+import { safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
+
 const POSTHOG_CAPTURE_URL = 'https://eu.i.posthog.com/capture/';
 const EVENT_NAME = 'rusty_heartbeat_summary';
 const DISTINCT_ID = 'rusty-moltbook-agent';
@@ -381,6 +383,8 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       profile_check: safeOperationalSnapshot(report?.profileCheck),
       error_codes: allErrorCodes,
       error_code: safeErrorCode(error?.code ?? result?.errorCode ?? rawSteps.at(-1)?.errorCode),
+      source_error_code: safeErrorSourceCodeFromError(error),
+      source_error_frame: safeErrorSourceFrameFromError(error),
       error_category: ['network', 'resource', 'storage', 'runtime', 'unknown'].includes(
         result?.errorCategory ?? rawSteps.at(-1)?.errorCategory
       ) ? (result?.errorCategory ?? rawSteps.at(-1)?.errorCategory) : null
