@@ -36,8 +36,8 @@ function renderProfilePage(name, posts) {
     '<div>· ' + (post.created_at ?? post.createdAt ?? '') + '</div>' +
     '</a></div>'
   ).join('');
-  return '<main><h1>u/' + name + '</h1><button>Posts (' + rustysPosts.length +
-    ')</button><div class="space-y-4">' + cards + '</div></main>';
+  return '<main><h1>u/' + name + '</h1><button>Posts<span>(' + rustysPosts.length +
+    ')</span></button><div class="space-y-4">' + cards + '</div></main>';
 }
 
 function publicProfileShell(name = 'rustybollocks') {
@@ -231,7 +231,7 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
   assert.equal(publicCheck.publicFeed.comments[1].verificationStatus, 'pending');
   assert.equal(publicCheck.publicFeed.comments[1].profileListedAndVerified, false);
   assert.equal(publicCheck.publicFeed.postsVerifiedForRusty, 1);
-  assert.equal(publicCheck.publicFeed.commentsVerifiedForRusty, 1);
+  assert.equal(publicCheck.publicFeed.commentsVerifiedForRusty, 0, 'the Posts tab cannot prove a badge on comments');
 
   const wrong = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
