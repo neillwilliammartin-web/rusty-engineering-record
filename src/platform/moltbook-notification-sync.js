@@ -1532,6 +1532,356 @@ async function saveRejectedDraftMarker({
 }
 
 
+
+
+/**
+ * Draft and durably queue one reply for one already-persisted public comment.
+ * The caller owns the zero-retry Workflow boundary; this operation preserves
+ * the same daily-attempt, cooldown, editorial-proof and deterministic-job rules
+ * used by the compatibility synchroniser.
+ */
+async function draftNotificationReplyWorkUnit({
+  repository,
+  draftReply,
+  clock,
+  notification,
+  currentPostId,
+  id,
+  notificationId,
+  author,
+  content,
+  receivedAt,
+  checkedAt,
+  pendingRecord = null,
+  expiredReplyJobIds = new Set(),
+  summary,
+  getNotificationWritingContext
+} = {}) {
+  if (!repository || typeof draftReply !== 'function' || !clock || typeof clock.now !== 'function' ||
+      !notification || typeof notification !== 'object' || !summary ||
+      typeof getNotificationWritingContext !== 'function' || !(expiredReplyJobIds instanceof Set)) {
+    throw new TypeError('notification reply draft work unit dependencies are invalid');
+  }
+  const standardJobId = deterministicId('notification-reply', id);
+  const shortV1JobId = deterministicId('notification-reply-short-v1', id);
+  const shortV2JobId = deterministicId('notification-reply-short-v2', id);
+  const joinedJobProvided = pendingRecord &&
+    pendingRecord.replyJobId === notification.replyJobId &&
+    Object.hasOwn(pendingRecord, 'linkedReplyJob');
+  const linkedJobProvided = joinedJobProvided || Object.hasOwn(notification, 'linkedReplyJob');
+  let existingJob = joinedJobProvided
+    ? pendingRecord.linkedReplyJob ?? null
+    : linkedJobProvided ? notification.linkedReplyJob ?? null : null;
+  if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
+    existingJob = await repository.getJob(notification.replyJobId);
+  }
+  if (!existingJob && standardJobId !== notification.replyJobId &&
+      typeof repository.getJob === 'function') {
+    // A stale linked id may coexist with the original deterministic job.
+    // Keep that fallback without re-reading valid joined jobs.
+    existingJob = await repository.getJob(standardJobId);
+  }
+  let jobId = standardJobId;
+  let rejectedDraftRetry = null;
+  const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
+  if (existingJob) {
+    const retryCheckedAt = iso(clock.now()) ?? checkedAt;
+    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt);
+    if (rejectedRetry) {
+      if (!rejectedRetry.allowed) {
+        if (rejectedRetry.reason === 'notification-reply-expired') {
+          try {
+            const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
+            if (expiry.expired) summary.expiredNotifications += 1;
+            if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+              expiredReplyJobIds.add(expiry.replyJobId);
+              summary.expiredReplyJobs += 1;
+            }
+          } catch (error) {
+  if (isD1DailyRowReadLimitError(error)) throw error;
+            summary.warnings.push('An expired reply could not be durably closed; it remains held without a new draft.');
+          }
+          summary.alreadyHandled += 1;
+          return Object.freeze({ status: 'handled' });
+        }
+        if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
+          await repository.linkNotificationReplyJob(notificationId, existingJob.id);
+        }
+        summary.alreadyHandled += 1;
+        summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
+          ? 'A reply is waiting for its one-hour retry window.'
+          : rejectedRetry.reason === 'draft-content-rejected-terminal'
+            ? 'A rejected reply is held and will not be regenerated automatically.'
+            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+              ? 'A reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
+              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                ? 'An output-limited reply is held until the next UTC day.'
+                : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
+        return Object.freeze({ status: 'handled' });
+      }
+      jobId = existingJob.id;
+      rejectedDraftRetry = rejectedRetry.reason === 'draft-policy-upgrade-recovery'
+        ? { ...existingJob, policyUpgradeRecovery: true }
+        : existingJob;
+    } else {
+      const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteNotificationReply(existingJob.payload?.text);
+      const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
+      if (replaceQueuedDraft) {
+        const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' });
+        await repository.updateJob(held);
+        jobId = shortV2JobId;
+      } else if (retryHeldDraft) {
+        jobId = shortV2JobId;
+      } else {
+        if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
+          await repository.linkNotificationReplyJob(notificationId, existingJob.id);
+        }
+        summary.alreadyHandled += 1;
+        return Object.freeze({ status: 'handled' });
+      }
+    }
+  }
+  if (!rejectedDraftRetry && jobId === shortV2JobId && typeof repository.getJob === 'function') {
+    const oldShort = await repository.getJob(shortV1JobId);
+    if (oldShort) {
+      const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteNotificationReply(oldShort.payload?.text);
+      const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
+      if (oldShortIsReplaceable) {
+        await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
+      } else if (!oldShortWasHeldForReplacement) {
+        if (typeof repository.linkNotificationReplyJob === 'function') await repository.linkNotificationReplyJob(notificationId, oldShort.id);
+        summary.alreadyHandled += 1;
+        return Object.freeze({ status: 'handled' });
+      }
+    }
+  }
+  if (!rejectedDraftRetry && typeof repository.getJob === 'function') {
+    const replacement = await repository.getJob(jobId);
+    if (replacement) {
+      const retryCheckedAt = iso(clock.now()) ?? checkedAt;
+      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt);
+      if (rejectedRetry) {
+        if (!rejectedRetry.allowed) {
+          if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
+            await repository.linkNotificationReplyJob(notificationId, replacement.id);
+          }
+          summary.alreadyHandled += 1;
+          summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
+            ? `A reply to ${author} is waiting for its one-hour retry window.`
+            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+              ? `A reply to ${author} is held until the daily AI resource allowance refreshes at 00:00 UTC.`
+              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                ? `An output-limited reply to ${author} is held until the next UTC day.`
+                : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
+          return Object.freeze({ status: 'handled' });
+        }
+        jobId = replacement.id;
+        rejectedDraftRetry = replacement;
+      } else {
+        if (['queued', 'deferred'].includes(replacement.state) && !isCompleteNotificationReply(replacement.payload?.text)) {
+          await repository.updateJob(transitionJob(replacement, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
+          summary.pendingWork.push(`A complete reply to ${author} on post ${currentPostId} is still waiting.`);
+          return Object.freeze({ status: 'handled' });
+        }
+        if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
+          await repository.linkNotificationReplyJob(notificationId, replacement.id);
+        }
+        summary.alreadyHandled += 1;
+        return Object.freeze({ status: 'handled' });
+      }
+    }
+  }
+  if (summary.draftAttempts >= summary.notificationReplyDraftBudget) {
+    if (!summary.draftLimitReached) {
+      summary.pendingWork.push(summary.draftingPausedByBacklog
+        ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
+        : summary.draftingPausedByCooldown
+          ? 'Inbox items were saved; the notification reply cooldown is active and drafting will resume when the next window opens.'
+          : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
+    }
+    summary.draftLimitReached = true;
+    // Continue scanning the page; durable pending records resume on a later wake.
+    return Object.freeze({ status: 'handled' });
+  }
+  const draftCheckedAt = iso(clock.now()) ?? checkedAt;
+  summary.draftAttempts += 1;
+  // Save the attempt and its one-hour back-off BEFORE calling AI. If
+  // D1 cannot confirm this marker, no paid-for draft call is allowed.
+  const draftRetryAttempt = rejectedDraftRetry?.policyUpgradeRecovery
+    ? 0
+    : rejectedDraftRetry
+      ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+  // Preserve the previous QA result before the in-progress marker is
+  // written. The next draft receives only structured diagnostics,
+  // never the rejected draft text.
+  const previousDraftFeedback = rejectedDraftRetry && [
+    'comment-incomplete-or-unpunctuated',
+    'comment-too-long',
+    'reply-format-check-failed',
+    'notification-reply-incomplete-or-too-long',
+    'writing-quality-rejected'
+  ].includes(rejectedDraftRetry.payload?.draftFailureReason)
+    ? {
+        failureReason: rejectedDraftRetry.payload.draftFailureReason,
+        diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
+      }
+    : null;
+  let attemptMarker;
+  try {
+    attemptMarker = await saveRejectedDraftMarker({
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
+      failureKind: 'transient', failureReason: 'draft-generation-in-progress'
+    });
+  } catch (error) {
+  if (isD1DailyRowReadLimitError(error)) throw error;
+    // A failed pre-AI marker write must not consume a pacing slot:
+    // no paid AI request has been made. Release only our own marker.
+    try {
+      await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
+    } catch (error) {
+  if (isD1DailyRowReadLimitError(error)) throw error;
+  /* Preserve the original error and never call AI. */
+        }
+    throw error;
+  }
+  rejectedDraftRetry = attemptMarker.job;
+  let draft;
+  try {
+    draft = await draftReply({
+      notification: structuredClone(notification),
+      currentPostId,
+      untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
+        ? notification.content : content.trim(),
+      checkedAt: iso(clock.now()) ?? draftCheckedAt,
+      retryAttempt: draftRetryAttempt,
+      previousDraftFeedback,
+      writingBrief: await getNotificationWritingContext()
+    });
+  } catch (error) {
+  if (isD1DailyRowReadLimitError(error)) throw error;
+    recordNotificationDraftFailure(summary, error?.code ?? error?.name ?? 'unknown');
+    const failureDiagnostics = captureNotificationDraftFailureDiagnostics(error);
+    summary.draftFailureDetails.push({
+      reason: String(error?.code ?? error?.name ?? 'unknown').toLowerCase().slice(0, 80),
+      diagnostics: sanitizeDraftDiagnostics(failureDiagnostics)
+    });
+    const held = await saveRejectedDraftMarker({
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
+      failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
+      failureDiagnostics,
+      attemptAlreadyReserved: true
+    });
+    summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
+    summary.pendingWork.push(held.finalForDay
+      ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
+      : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
+    return Object.freeze({ status: 'handled' });
+  }
+  const replyText = typeof draft === 'string' ? draft : draft?.text;
+  const aiWriting = draft && typeof draft === 'object' ? draft.aiWriting : null;
+  if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteNotificationReply(replyText)) {
+    const draftFailureReason = typeof draft?.reason === 'string' ? draft.reason :
+      !isAiWritingProof(aiWriting) ? 'ai-writing-proof-missing' : 'reply-format-check-failed';
+    recordNotificationDraftFailure(summary, draftFailureReason);
+    const formatFailure = [
+      'comment-incomplete-or-unpunctuated',
+      'comment-too-long',
+      'reply-format-check-failed',
+      'notification-reply-incomplete-or-too-long',
+      'writing-quality-rejected'
+    ].includes(draftFailureReason);
+    const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
+    const resourceFailure = [
+      'ai-daily-neuron-quota-exhausted',
+      'neuron-budget-reservation-denied',
+      'exhausted'
+    ].includes(draftFailureReason);
+    const transientFailure = [
+      'ai-request-failed',
+      'ai-response-empty',
+      'ai-response-output-limited',
+      'ai-provider-error',
+      'ai-provider-timeout',
+      'ai-response-malformed',
+      'ai-writing-proof-missing',
+      'notification-ai-writer-unavailable'
+    ].includes(draftFailureReason) ||
+      (formatFailure && attemptsUsed < MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
+    const held = await saveRejectedDraftMarker({
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
+      failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
+      failureReason: draftFailureReason,
+      failureDiagnostics: draft && typeof draft === 'object' ? {
+        ...(draft.responseDiagnostics && typeof draft.responseDiagnostics === 'object' ? draft.responseDiagnostics : {}),
+        ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
+        ...(draft.repairDiagnostics && typeof draft.repairDiagnostics === 'object' ? draft.repairDiagnostics : {})
+      } : null,
+      attemptAlreadyReserved: true
+    });
+    summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
+    summary.pendingWork.push(held.resourceExhausted
+      ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
+      : held.contentRejected
+        ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
+        : held.finalForDay
+          ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
+          : 'The reply is held for one controlled retry after the one-hour cooldown.');
+    return Object.freeze({ status: 'handled' });
+  }
+  const job = createJob({
+    id: jobId,
+    idempotencyKey: jobId,
+    priority: 3,
+    reason: 'reply to a new Moltbook notification',
+    kind: 'notification-reply',
+    sourceId: currentPostId,
+    payload: {
+      text: replyText.trim(),
+      aiWriting,
+      commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
+      creativeContext: draft && typeof draft === 'object' && draft.creativeContext
+        ? draft.creativeContext : null,
+      postId: currentPostId,
+      parentCommentId: id,
+      notificationId,
+      originalAuthor: author,
+      originalComment: notification.content ?? content.trim(),
+      notificationReceivedAt: receivedAt,
+      ...(Number(rejectedDraftRetry?.payload?.draftPolicyRecoveryCount ?? 0) > 0 ? {
+        draftDayUtc: rejectedDraftRetry.payload.draftDayUtc ?? checkedAt.slice(0, 10),
+        draftAttemptCount: Number(rejectedDraftRetry.payload.draftAttemptCount ?? 1),
+        draftPolicyRecoveryCount: Number(rejectedDraftRetry.payload.draftPolicyRecoveryCount),
+        draftPolicyRecoveryVersion: rejectedDraftRetry.payload.draftPolicyRecoveryVersion ?? null,
+        draftPolicyVersion: rejectedDraftRetry.payload.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
+      } : {})
+    },
+    createdAt: checkedAt,
+    scheduledAt: checkedAt
+  });
+  if (rejectedDraftRetry) {
+    const updated = await repository.updateJob(job);
+    if (updated === false) throw new Error('notification-reply-draft-save-not-confirmed');
+  } else {
+    const saved = await repository.saveJob(job);
+    if (saved === false) throw new Error('notification-reply-draft-save-not-confirmed');
+  }
+  if (typeof repository.getJob === 'function') {
+    const persisted = await repository.getJob(job.id);
+    if (persisted?.state !== 'queued' || persisted.payload?.text !== replyText.trim()) {
+      throw new Error('notification-reply-draft-readback-not-confirmed');
+    }
+  }
+  if (typeof repository.linkNotificationReplyJob === 'function') {
+    await repository.linkNotificationReplyJob(notificationId, jobId);
+  }
+  summary.replyJobsCreated += 1;
+  summary.draftAccepted += 1;
+  summary.replyJobIds.push(jobId);
+  return Object.freeze({ status: 'queued', jobId: summary.replyJobIds.at(-1) ?? null });
+}
 /**
  * Commit the inbox-page cursor only after the caller has durably completed
  * every item and all per-post work for that page. Production D1 uses the
@@ -2956,325 +3306,24 @@ export function createMoltbookNotificationSynchronizer({
             continue;
           }
 
-          const standardJobId = deterministicId('notification-reply', id);
-          const shortV1JobId = deterministicId('notification-reply-short-v1', id);
-          const shortV2JobId = deterministicId('notification-reply-short-v2', id);
           const pendingRecord = pendingNotificationsById.get(notificationId);
-          const joinedJobProvided = pendingRecord &&
-            pendingRecord.replyJobId === notification.replyJobId &&
-            Object.hasOwn(pendingRecord, 'linkedReplyJob');
-          const linkedJobProvided = joinedJobProvided || Object.hasOwn(notification, 'linkedReplyJob');
-          let existingJob = joinedJobProvided
-            ? pendingRecord.linkedReplyJob ?? null
-            : linkedJobProvided ? notification.linkedReplyJob ?? null : null;
-          if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
-            existingJob = await repository.getJob(notification.replyJobId);
-          }
-          if (!existingJob && standardJobId !== notification.replyJobId &&
-              typeof repository.getJob === 'function') {
-            // A stale linked id may coexist with the original deterministic job.
-            // Keep that fallback without re-reading valid joined jobs.
-            existingJob = await repository.getJob(standardJobId);
-          }
-          let jobId = standardJobId;
-          let rejectedDraftRetry = null;
-          const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
-          if (existingJob) {
-            const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-            const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt);
-            if (rejectedRetry) {
-              if (!rejectedRetry.allowed) {
-                if (rejectedRetry.reason === 'notification-reply-expired') {
-                  try {
-                    const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
-                    if (expiry.expired) summary.expiredNotifications += 1;
-                    if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
-                      expiredReplyJobIds.add(expiry.replyJobId);
-                      summary.expiredReplyJobs += 1;
-                    }
-                  } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-                    summary.warnings.push('An expired reply could not be durably closed; it remains held without a new draft.');
-                  }
-                  summary.alreadyHandled += 1;
-                  continue;
-                }
-                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
-                  await repository.linkNotificationReplyJob(notificationId, existingJob.id);
-                }
-                summary.alreadyHandled += 1;
-                summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
-                  ? 'A reply is waiting for its one-hour retry window.'
-                  : rejectedRetry.reason === 'draft-content-rejected-terminal'
-                    ? 'A rejected reply is held and will not be regenerated automatically.'
-                    : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-                      ? 'A reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-                      : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-                        ? 'An output-limited reply is held until the next UTC day.'
-                        : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
-                continue;
-              }
-              jobId = existingJob.id;
-              rejectedDraftRetry = rejectedRetry.reason === 'draft-policy-upgrade-recovery'
-                ? { ...existingJob, policyUpgradeRecovery: true }
-                : existingJob;
-            } else {
-              const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteNotificationReply(existingJob.payload?.text);
-              const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
-              if (replaceQueuedDraft) {
-                const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' });
-                await repository.updateJob(held);
-                jobId = shortV2JobId;
-              } else if (retryHeldDraft) {
-                jobId = shortV2JobId;
-              } else {
-                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
-                  await repository.linkNotificationReplyJob(notificationId, existingJob.id);
-                }
-                summary.alreadyHandled += 1;
-                continue;
-              }
-            }
-          }
-          if (!rejectedDraftRetry && jobId === shortV2JobId && typeof repository.getJob === 'function') {
-            const oldShort = await repository.getJob(shortV1JobId);
-            if (oldShort) {
-              const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteNotificationReply(oldShort.payload?.text);
-              const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
-              if (oldShortIsReplaceable) {
-                await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
-              } else if (!oldShortWasHeldForReplacement) {
-                if (typeof repository.linkNotificationReplyJob === 'function') await repository.linkNotificationReplyJob(notificationId, oldShort.id);
-                summary.alreadyHandled += 1;
-                continue;
-              }
-            }
-          }
-          if (!rejectedDraftRetry && typeof repository.getJob === 'function') {
-            const replacement = await repository.getJob(jobId);
-            if (replacement) {
-              const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-              const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt);
-              if (rejectedRetry) {
-                if (!rejectedRetry.allowed) {
-                  if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
-                    await repository.linkNotificationReplyJob(notificationId, replacement.id);
-                  }
-                  summary.alreadyHandled += 1;
-                  summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
-                    ? `A reply to ${author} is waiting for its one-hour retry window.`
-                    : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-                      ? `A reply to ${author} is held until the daily AI resource allowance refreshes at 00:00 UTC.`
-                      : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-                        ? `An output-limited reply to ${author} is held until the next UTC day.`
-                        : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
-                  continue;
-                }
-                jobId = replacement.id;
-                rejectedDraftRetry = replacement;
-              } else {
-                if (['queued', 'deferred'].includes(replacement.state) && !isCompleteNotificationReply(replacement.payload?.text)) {
-                  await repository.updateJob(transitionJob(replacement, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
-                  summary.pendingWork.push(`A complete reply to ${author} on post ${currentPostId} is still waiting.`);
-                  continue;
-                }
-                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
-                  await repository.linkNotificationReplyJob(notificationId, replacement.id);
-                }
-                summary.alreadyHandled += 1;
-                continue;
-              }
-            }
-          }
-          if (summary.draftAttempts >= summary.notificationReplyDraftBudget) {
-            if (!summary.draftLimitReached) {
-              summary.pendingWork.push(summary.draftingPausedByBacklog
-                ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
-                : summary.draftingPausedByCooldown
-                  ? 'Inbox items were saved; the notification reply cooldown is active and drafting will resume when the next window opens.'
-                  : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
-            }
-            summary.draftLimitReached = true;
-            // Continue scanning the page; durable pending records resume on a later wake.
-            continue;
-          }
-          const draftCheckedAt = iso(clock.now()) ?? checkedAt;
-          summary.draftAttempts += 1;
-          // Save the attempt and its one-hour back-off BEFORE calling AI. If
-          // D1 cannot confirm this marker, no paid-for draft call is allowed.
-          const draftRetryAttempt = rejectedDraftRetry?.policyUpgradeRecovery
-            ? 0
-            : rejectedDraftRetry
-              ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
-          // Preserve the previous QA result before the in-progress marker is
-          // written. The next draft receives only structured diagnostics,
-          // never the rejected draft text.
-          const previousDraftFeedback = rejectedDraftRetry && [
-            'comment-incomplete-or-unpunctuated',
-            'comment-too-long',
-            'reply-format-check-failed',
-            'notification-reply-incomplete-or-too-long',
-            'writing-quality-rejected'
-          ].includes(rejectedDraftRetry.payload?.draftFailureReason)
-            ? {
-                failureReason: rejectedDraftRetry.payload.draftFailureReason,
-                diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
-              }
-            : null;
-          let attemptMarker;
-          try {
-            attemptMarker = await saveRejectedDraftMarker({
-              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-              notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
-              failureKind: 'transient', failureReason: 'draft-generation-in-progress'
-            });
-          } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-            // A failed pre-AI marker write must not consume a pacing slot:
-            // no paid AI request has been made. Release only our own marker.
-            try {
-              await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
-            } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          /* Preserve the original error and never call AI. */
-        }
-            throw error;
-          }
-          rejectedDraftRetry = attemptMarker.job;
-          let draft;
-          try {
-            draft = await draftReply({
-              notification: structuredClone(notification),
-              currentPostId,
-              untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
-                ? notification.content : content.trim(),
-              checkedAt: iso(clock.now()) ?? draftCheckedAt,
-              retryAttempt: draftRetryAttempt,
-              previousDraftFeedback,
-              writingBrief: await getNotificationWritingContext()
-            });
-          } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-            recordNotificationDraftFailure(summary, error?.code ?? error?.name ?? 'unknown');
-            const failureDiagnostics = captureNotificationDraftFailureDiagnostics(error);
-            summary.draftFailureDetails.push({
-              reason: String(error?.code ?? error?.name ?? 'unknown').toLowerCase().slice(0, 80),
-              diagnostics: sanitizeDraftDiagnostics(failureDiagnostics)
-            });
-            const held = await saveRejectedDraftMarker({
-              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-              notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
-              failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
-              failureDiagnostics,
-              attemptAlreadyReserved: true
-            });
-            summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
-            summary.pendingWork.push(held.finalForDay
-              ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
-              : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
-            continue;
-          }
-          const replyText = typeof draft === 'string' ? draft : draft?.text;
-          const aiWriting = draft && typeof draft === 'object' ? draft.aiWriting : null;
-          if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteNotificationReply(replyText)) {
-            const draftFailureReason = typeof draft?.reason === 'string' ? draft.reason :
-              !isAiWritingProof(aiWriting) ? 'ai-writing-proof-missing' : 'reply-format-check-failed';
-            recordNotificationDraftFailure(summary, draftFailureReason);
-            const formatFailure = [
-              'comment-incomplete-or-unpunctuated',
-              'comment-too-long',
-              'reply-format-check-failed',
-              'notification-reply-incomplete-or-too-long',
-              'writing-quality-rejected'
-            ].includes(draftFailureReason);
-            const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
-            const resourceFailure = [
-              'ai-daily-neuron-quota-exhausted',
-              'neuron-budget-reservation-denied',
-              'exhausted'
-            ].includes(draftFailureReason);
-            const transientFailure = [
-              'ai-request-failed',
-              'ai-response-empty',
-              'ai-response-output-limited',
-              'ai-provider-error',
-              'ai-provider-timeout',
-              'ai-response-malformed',
-              'ai-writing-proof-missing',
-              'notification-ai-writer-unavailable'
-            ].includes(draftFailureReason) ||
-              (formatFailure && attemptsUsed < MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
-            const held = await saveRejectedDraftMarker({
-              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-              notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
-              failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
-              failureReason: draftFailureReason,
-              failureDiagnostics: draft && typeof draft === 'object' ? {
-                ...(draft.responseDiagnostics && typeof draft.responseDiagnostics === 'object' ? draft.responseDiagnostics : {}),
-                ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
-                ...(draft.repairDiagnostics && typeof draft.repairDiagnostics === 'object' ? draft.repairDiagnostics : {})
-              } : null,
-              attemptAlreadyReserved: true
-            });
-            summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
-            summary.pendingWork.push(held.resourceExhausted
-              ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-              : held.contentRejected
-                ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
-                : held.finalForDay
-                  ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
-                  : 'The reply is held for one controlled retry after the one-hour cooldown.');
-            continue;
-          }
-          const job = createJob({
-            id: jobId,
-            idempotencyKey: jobId,
-            priority: 3,
-            reason: 'reply to a new Moltbook notification',
-            kind: 'notification-reply',
-            sourceId: currentPostId,
-            payload: {
-              text: replyText.trim(),
-              aiWriting,
-              commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
-              creativeContext: draft && typeof draft === 'object' && draft.creativeContext
-                ? draft.creativeContext : null,
-              postId: currentPostId,
-              parentCommentId: id,
-              notificationId,
-              originalAuthor: author,
-              originalComment: notification.content ?? content.trim(),
-              notificationReceivedAt: receivedAt,
-              ...(Number(rejectedDraftRetry?.payload?.draftPolicyRecoveryCount ?? 0) > 0 ? {
-                draftDayUtc: rejectedDraftRetry.payload.draftDayUtc ?? checkedAt.slice(0, 10),
-                draftAttemptCount: Number(rejectedDraftRetry.payload.draftAttemptCount ?? 1),
-                draftPolicyRecoveryCount: Number(rejectedDraftRetry.payload.draftPolicyRecoveryCount),
-                draftPolicyRecoveryVersion: rejectedDraftRetry.payload.draftPolicyRecoveryVersion ?? null,
-                draftPolicyVersion: rejectedDraftRetry.payload.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
-              } : {})
-            },
-            createdAt: checkedAt,
-            scheduledAt: checkedAt
+          await draftNotificationReplyWorkUnit({
+            repository,
+            draftReply,
+            clock,
+            notification,
+            currentPostId,
+            id,
+            notificationId,
+            author,
+            content,
+            receivedAt,
+            checkedAt,
+            pendingRecord,
+            expiredReplyJobIds,
+            summary,
+            getNotificationWritingContext
           });
-          if (rejectedDraftRetry) {
-            const updated = await repository.updateJob(job);
-            if (updated === false) throw new Error('notification-reply-draft-save-not-confirmed');
-          } else {
-            const saved = await repository.saveJob(job);
-            if (saved === false) throw new Error('notification-reply-draft-save-not-confirmed');
-          }
-          if (typeof repository.getJob === 'function') {
-            const persisted = await repository.getJob(job.id);
-            if (persisted?.state !== 'queued' || persisted.payload?.text !== replyText.trim()) {
-              throw new Error('notification-reply-draft-readback-not-confirmed');
-            }
-          }
-          if (typeof repository.linkNotificationReplyJob === 'function') {
-            await repository.linkNotificationReplyJob(notificationId, jobId);
-          }
-          summary.replyJobsCreated += 1;
-          summary.draftAccepted += 1;
-          summary.replyJobIds.push(jobId);
         }
         if (summary.postScanBlocked) break;
 
