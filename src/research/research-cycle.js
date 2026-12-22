@@ -595,7 +595,7 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
   }
 }
 
-export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null, workUnit = null, getSubrequestBudgetSnapshot = null }) {
+export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null, workUnit = null, heartbeatId = null, getSubrequestBudgetSnapshot = null }) {
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
@@ -643,32 +643,40 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
   if (workUnit?.kind === 'discussion-source') {
-    const descriptors = planDiscussionDiscoverySources({
-      now: observedAt, workProfile, hasSearch: true
-    });
-    // Both heartbeat IDs and source IDs may contain colons (for example an
-    // ISO timestamp plus "posts:new"). Match a known source suffix instead
-    // of splitting at the first colon, which corrupts timestamped IDs.
-    const source = descriptors.find(item => workUnit.recordId.endsWith(':' + item.sourceId));
-    const prefix = source
-      ? workUnit.recordId.slice(0, -(source.sourceId.length + 1))
-      : '';
+    // Source scan IDs are stable across heartbeats. The suffix is one of the
+    // bounded source IDs; the prefix may itself contain separators.
+    const sourceMatch = workUnit.recordId.match(
+      /^(.*):(posts:(?:new|hot|rising)|search:(?:broad|agent-improvement|rotating)|submolt:[a-z0-9-]+)$/u
+    );
+    const prefix = sourceMatch?.[1] ?? '';
+    const sourceId = sourceMatch?.[2] ?? '';
     if (!prefix || prefix.length > 128) {
       throw new TypeError('discussion source work-unit identity is invalid');
     }
-    if (!source || typeof sources.readDiscussionDiscoverySourceWorkUnit !== 'function') {
-      throw new TypeError('discussion source work unit does not match a supported planned source');
-    }
-    const checkpointId = 'discussion-source:' + prefix + ':' + source.sourceId;
+    const checkpointId = 'discussion-source:' + prefix + ':' + sourceId;
     const planCheckpointId = 'discussion-source-plan:' + prefix;
     if (checkpointId.length > 160 || planCheckpointId.length > 160) {
       throw new RangeError('discussion source checkpoint identity exceeds the D1 record ID limit');
     }
     const loadRecord = async id => {
       if (typeof repository.getResearchRecord === 'function') return repository.getResearchRecord(id);
-      const records = await repository.listResearchRecords({ limit: 2000 });
+      const records = await repository.listResearchRecords({ kind: 'discussion-discovery-plan', limit: 2000 });
       return records.find(item => item.id === id) ?? null;
     };
+    let planCheckpoint = await loadRecord(planCheckpointId);
+    const descriptors = Array.isArray(planCheckpoint?.sources)
+      ? planCheckpoint.sources
+      : planDiscussionDiscoverySources({ now: observedAt, workProfile, hasSearch: true });
+    const source = descriptors.find(item => item?.sourceId === sourceId);
+    if (!source || typeof sources.readDiscussionDiscoverySourceWorkUnit !== 'function') {
+      throw new TypeError('discussion source work unit does not match a supported persisted source plan');
+    }
+    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
+        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
+      throw new Error('discussion source plan checkpoint is incompatible with its scan ID');
+    }
+    const requestHeartbeatId = typeof heartbeatId === 'string' && heartbeatId.trim()
+      ? heartbeatId.trim() : prefix;
     const currentBudgetSnapshot = () =>
       typeof getSubrequestBudgetSnapshot === 'function' ? getSubrequestBudgetSnapshot() : null;
     const chargeReservedDiscoveryRequest = snapshot => {
