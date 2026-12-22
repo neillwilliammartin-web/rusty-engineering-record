@@ -65,7 +65,8 @@ function utcDayWindow(now) {
 }
 
 function readAnalytics(graphqlResponse) {
-  requireCondition(Array.isArray(graphqlResponse?.errors) === false || graphqlResponse.errors.length === 0,
+  requireCondition(graphqlResponse?.errors === undefined ||
+    (Array.isArray(graphqlResponse.errors) && graphqlResponse.errors.length === 0),
     'Cloudflare GraphQL returned errors; account-wide usage cannot be verified.');
   const accounts = graphqlResponse?.data?.viewer?.accounts;
   requireCondition(Array.isArray(accounts) && accounts.length === 1,
@@ -104,11 +105,9 @@ function readWorkflowReserve(workflowResponse, {
     const instances = workflow.instances;
     requireCondition(instances && typeof instances === 'object',
       'Cloudflare omitted Workflow instance counts; reserve check fails closed.');
-    const activeCount = ['queued', 'running', 'waiting', 'paused'].reduce((sum, key) => {
-      const value = instances[key] ?? 0;
-      return sum + safeInteger(value, `Workflow ${key} instance`);
-    }, 0);
-    const errored = safeInteger(instances.errored ?? 0, 'Workflow errored instance');
+    const activeCount = ['queued', 'running', 'waiting'].reduce((sum, key) =>
+      sum + safeInteger(instances[key], `Workflow ${key} instance`), 0);
+    const errored = safeInteger(instances.errored, 'Workflow errored instance');
     requireCondition(activeCount === 0 && errored === 0,
       'The Rusty Workflow has active or errored instances; wait for clean completion before release.');
   }
