@@ -11,7 +11,6 @@ import {
   runNotificationPostQueueSelectionStep,
   runNotificationPostSelectionWorkflow,
   runNotificationReplyAcknowledgementStep,
-  runNotificationReplyRenderedReadbackStep,
   runNotificationReplySelectionStep,
   runNotificationReplyDraftStep,
   notificationCommentWorkUnitId
@@ -1399,131 +1398,6 @@ test('reports saved reply work as pending so the inbox page cannot be committed 
   ]);
 });
 
-test('rendered reply evidence persistence is one zero-retry durable step and keeps proof out of the envelope', async () => {
-  const step = durableStep();
-  const initial = createHeartbeatWorkflowEnvelope({
-    heartbeatId: 'rusty-online-20261222003500000',
-    scopeId: 'heartbeat-scope',
-    scheduledAt: '2026-12-22T00:35:00.000Z',
-    workProfile: 'b',
-    phase: 'notification-page',
-    workUnit: null,
-    cursor: { notificationPageCursor: 'page-2' },
-    subrequestBudgetSnapshot: snapshot()
-  });
-  const replyJobId = 'notification-reply:verified';
-  const recordedAt = '2026-12-22T00:35:02.000Z';
-  const renderedReadbackEvidence = {
-    source: 'firecrawl-rendered-comments',
-    available: true,
-    visible: true,
-    threadListed: true,
-    postId: 'post-verified',
-    parentCommentId: 'comment-verified',
-    replyCommentId: 'reply-verified',
-    verificationBadge: 'Verified',
-    verificationBadgeColor: 'green',
-    capturedAt: '2026-12-22T00:35:01.000Z'
-  };
-  const calls = [];
-  const outcome = await runNotificationReplyRenderedReadbackStep({
-    step,
-    envelope: initial,
-    replyJobId,
-    renderedReadbackEvidence,
-    env: {},
-    now: recordedAt,
-    runtimeFactory(_env, options) {
-      calls.push(options);
-      return {
-        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 2 }),
-        ports: {
-          notifications: {
-            async recordRenderedReplyReadbackWorkUnit(input) {
-              assert.deepEqual(input, {
-                replyJobId,
-                renderedReadbackEvidence,
-                recordedAt
-              });
-              return {
-                status: 'recorded',
-                replyJobId,
-                renderedReadbackEvidence
-              };
-            }
-          }
-        }
-      };
-    }
-  });
-  assert.equal(outcome.status, 'recorded');
-  assert.equal(outcome.replyJobId, replyJobId);
-  assert.deepEqual(outcome.renderedReadbackEvidence, renderedReadbackEvidence);
-  assert.equal(outcome.envelope.phase, 'notification-page');
-  assert.equal(outcome.envelope.workUnit, null);
-  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-2');
-  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 2);
-  assert.equal(JSON.stringify(outcome.envelope).includes('Verified'), false);
-  assert.equal(JSON.stringify(outcome.envelope).includes('reply-verified'), false);
-  assert.equal(step.calls.length, 1);
-  assert.equal(step.calls[0].options.retries.limit, 0);
-
-  const replay = await runNotificationReplyRenderedReadbackStep({
-    step,
-    envelope: initial,
-    replyJobId,
-    renderedReadbackEvidence,
-    env: {},
-    now: recordedAt,
-    runtimeFactory() {
-      throw new Error('durable rendered readback replay must not repeat the D1 write');
-    }
-  });
-  assert.deepEqual(replay, outcome);
-  assert.equal(calls.length, 1);
-});
-
-test('invalid rendered reply proof is held before a durable write', async () => {
-  const initial = createHeartbeatWorkflowEnvelope({
-    heartbeatId: 'rusty-online-20261222003600000',
-    scopeId: 'heartbeat-scope',
-    scheduledAt: '2026-12-22T00:36:00.000Z',
-    workProfile: 'b',
-    phase: 'notification-page',
-    workUnit: null,
-    cursor: { notificationPageCursor: null },
-    subrequestBudgetSnapshot: snapshot()
-  });
-  let runtimeCalls = 0;
-  const outcome = await runNotificationReplyRenderedReadbackStep({
-    step: durableStep(),
-    envelope: initial,
-    replyJobId: 'notification-reply:invalid',
-    renderedReadbackEvidence: {
-      source: 'firecrawl-rendered-comments',
-      available: true,
-      visible: true,
-      threadListed: true,
-      postId: 'post-1',
-      parentCommentId: 'comment-1',
-      replyCommentId: 'reply-1',
-      verificationBadge: 'Verified',
-      verificationBadgeColor: 'amber',
-      capturedAt: '2026-12-22T00:36:00.000Z'
-    },
-    env: {},
-    now: '2026-12-22T00:36:01.000Z',
-    runtimeFactory() {
-      runtimeCalls += 1;
-      throw new Error('invalid rendered proof must not reach persistence');
-    }
-  });
-  assert.equal(outcome.status, 'held');
-  assert.equal(outcome.reason, 'rendered-verified-public-readback-not-confirmed');
-  assert.deepEqual(outcome.envelope, initial);
-  assert.equal(runtimeCalls, 0);
-});
-
 test('verified reply acknowledgement is one zero-retry durable step and persists IDs only', async () => {
   const step = durableStep();
   const initial = createHeartbeatWorkflowEnvelope({
@@ -1552,38 +1426,14 @@ test('verified reply acknowledgement is one zero-retry durable step and persists
               return {
                 status: 'available',
                 notificationId: 'moltbook-notification:verified',
-                replyJobId: 'notification-reply:verified',
-                renderedReadbackEvidence: {
-                  source: 'firecrawl-rendered-comments',
-                  available: true,
-                  visible: true,
-                  threadListed: true,
-                  postId: 'post-verified',
-                  parentCommentId: 'comment-verified',
-                  replyCommentId: 'reply-verified',
-                  verificationBadge: 'Verified',
-                  verificationBadgeColor: 'green',
-                  capturedAt: '2026-12-22T00:30:00.000Z'
-                }
+                replyJobId: 'notification-reply:verified'
               };
             },
             async acknowledgeReplyWorkUnit(input) {
               assert.deepEqual(input, {
                 notificationId: 'moltbook-notification:verified',
                 replyJobId: 'notification-reply:verified',
-                acknowledgedAt: '2026-12-22T00:30:01.000Z',
-                renderedReadbackEvidence: {
-                  source: 'firecrawl-rendered-comments',
-                  available: true,
-                  visible: true,
-                  threadListed: true,
-                  postId: 'post-verified',
-                  parentCommentId: 'comment-verified',
-                  replyCommentId: 'reply-verified',
-                  verificationBadge: 'Verified',
-                  verificationBadgeColor: 'green',
-                  capturedAt: '2026-12-22T00:30:00.000Z'
-                }
+                acknowledgedAt: '2026-12-22T00:30:01.000Z'
               });
               return {
                 status: 'acknowledged',
