@@ -403,7 +403,10 @@ test('accepted POST before receipt checkpoint replays through the started marker
       return value;
     }
   };
-  let markerAfter = null;
+  let markerAfter = {
+    ...marker, state: 'prepared', startedAt: null, preparedAt: now,
+    usageReservationId: 'usage-reservation:one'
+  };
   let begins = 0;
   let posts = 0;
   let receiptAttempts = 0;
@@ -423,17 +426,17 @@ test('accepted POST before receipt checkpoint replays through the started marker
         storage: {
           async beginPublicActionSubmission(id, startedAt, reservationId) {
             begins += 1;
-            if (markerAfter) {
-              return { status: 'already-started', submission: markerAfter };
+            if (markerAfter?.state === 'prepared') {
+              markerAfter = {
+                ...markerAfter,
+                state: 'started',
+                startedAt,
+                usageReservationId: reservationId,
+                receipt: null
+              };
+              return { status: 'started', submission: markerAfter };
             }
-            markerAfter = {
-              ...marker,
-              state: 'started',
-              startedAt,
-              usageReservationId: reservationId,
-              receipt: null
-            };
-            return { status: 'started', submission: markerAfter };
+            return { status: 'already-started', submission: markerAfter };
           },
           async savePublicActionSubmissionReceipt() {
             receiptAttempts += 1;
