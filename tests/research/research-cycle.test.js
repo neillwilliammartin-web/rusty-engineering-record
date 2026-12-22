@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
 import { COMMENT_DRAFT_QA_GUIDANCE, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
+import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
 
 test('research-cycle comment QA leaves response length and paragraph structure to the subject', () => {
   const guidance = Object.values(COMMENT_DRAFT_QA_GUIDANCE).join(' ');
