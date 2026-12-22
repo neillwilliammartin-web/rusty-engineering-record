@@ -20,7 +20,15 @@ import {
 } from './workflow-envelope.js';
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
-const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply']);
+// Keep every existing public-action kind on the durable Workflow path.
+// Thread participation and follows use the reservation-protected community executor.
+const PUBLIC_ACTION_KINDS = new Set([
+  'post',
+  'ordinary-comment',
+  'notification-reply',
+  'follow-agent',
+  'thread-participation'
+]);
 
 function validNow(value) {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
