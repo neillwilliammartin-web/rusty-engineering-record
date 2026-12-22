@@ -884,7 +884,7 @@ jobs:
             "$RUNNER_TEMP/rusty-postactivation-d1-database-list.json" \
             "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
             "$since" "$until"
-          echo "Post-activation Free reserve passed on genuine natural Workflow instances; Cron launcher p95/max and Workflow-step p95/p99.9 are now checked against the 5 ms/10 ms targets."
+          echo "Post-activation Free reserve passed on genuine natural Workflow instances; Cron launcher p95/max and direct Workflow-step p95/max are checked against the 5 ms/10 ms targets."
 
       - name: Restore the previous Worker version if any post-upload stage left the candidate active
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
