@@ -1923,14 +1923,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
       const requestedFeedId = rssFeedWorkUnit
         ? workUnit.recordId.slice(workProfile.length + 1) : null;
-      const feedWindow = rssFeedWorkUnit
-        ? orderedProfileFeeds.filter(feed => feed.id === requestedFeedId).slice(0, 1)
-        : orderedProfileFeeds.slice(0, 30);
       const cursorFeedIsKnown = cursorIndex >= 0;
       const expectedFeedId = cursorFeedIsKnown
         ? cursorRecord.nextFeedId : orderedProfileFeeds[0]?.id;
+      const requestedFeedWindow = rssFeedWorkUnit
+        ? orderedProfileFeeds.filter(feed => feed.id === requestedFeedId).slice(0, 1) : [];
       const feedWorkUnitMismatch = rssFeedWorkUnit &&
-        (!requestedFeedId || feedWindow.length !== 1 || feedWindow[0].id !== expectedFeedId);
+        (!requestedFeedId || requestedFeedWindow.length !== 1 ||
+          requestedFeedWindow[0].id !== expectedFeedId);
+      const feedWindow = rssFeedWorkUnit
+        ? (feedWorkUnitMismatch ? [] : requestedFeedWindow)
+        : orderedProfileFeeds.slice(0, 30);
       let nextFeedId = feedWindow[0]?.id ?? expectedFeedId ?? orderedProfileFeeds[0]?.id ?? null;
       let lastScannedFeedId = cursorRecord?.lastScannedFeedId ?? null;
       if (feedWorkUnitMismatch) {
