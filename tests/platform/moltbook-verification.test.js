@@ -743,7 +743,7 @@ test('normalises the doubled-e OCR form of multiplied-by before source-grounded 
     },
     fetchImpl: async (url, init) => {
       submissions += 1;
-      assert.match(url, /\\/api\\/v1\\/verify$/u);
+      assert.match(url, /\/api\/v1\/verify$/u);
       assert.equal(JSON.parse(init.body).answer, '64.00');
       return response({ success: true, content_type: 'post', content_id: 'multiplieed-force-product' });
     }
