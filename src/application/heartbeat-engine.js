@@ -1397,6 +1397,11 @@ export async function readPublicActionWorkUnit({
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && postListingConfirmed && commentListingConfirmed;
+    const publicVerificationStatus = verifiedPublicResult
+      ? 'verified'
+      : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
+        ? 'unverified'
+        : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
     publicReadback = verifiedPublicResult ? 'visible'
       : (result?.available === true && result?.visible === true ? 'visible-unverified'
         : result?.available === false ? 'unavailable' : 'not-visible');
@@ -1422,8 +1427,7 @@ export async function readPublicActionWorkUnit({
       remoteId,
       threadPostId: safeThreadPostId,
       publicUrl,
-      verificationStatus: typeof result?.verificationStatus === 'string'
-        ? result.verificationStatus : 'unknown',
+      verificationStatus: publicVerificationStatus,
       ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
       ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
       ...(typeof result?.parentRelationConfirmed === 'boolean'
