@@ -154,8 +154,8 @@ async function requestCloudflareJson(fetchImpl, url, options, label) {
 }
 
 function readAccountAnalytics(response) {
-  requireCondition(response?.errors === undefined ||
-    (Array.isArray(response.errors) && response.errors.length === 0),
+  const errors = response?.errors;
+  requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
     'Cloudflare GraphQL returned errors; account-wide usage cannot be verified.');
   const accounts = response?.data?.viewer?.accounts;
   requireCondition(Array.isArray(accounts) && accounts.length === 1,
@@ -186,7 +186,9 @@ function readWorkflowInventory(response) {
     const instances = workflow.instances;
     requireCondition(instances && typeof instances === 'object',
       'Cloudflare omitted Workflow instance counts; reserve check fails closed.');
-    const activeCount = ['queued', 'running', 'waiting'].reduce((sum, key) =>
+    const activeCount = [
+      'queued', 'running', 'waiting', 'paused', 'waitingForPause', 'rollingBack', 'unknown'
+    ].reduce((sum, key) =>
       sum + safeAnalyticsInteger(instances[key], `Workflow ${key} instance`), 0);
     const errored = safeAnalyticsInteger(instances.errored, 'Workflow errored instance');
     requireCondition(activeCount === 0 && errored === 0,

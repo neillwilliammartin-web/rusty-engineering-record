@@ -10,6 +10,7 @@ const until = '2026-12-22T02:30:00.000Z';
 
 function graphqlResponse({ neurons = 250.4, requests = [95] } = {}) {
   return {
+    errors: null,
     data: {
       viewer: {
         accounts: [{
@@ -24,7 +25,10 @@ function graphqlResponse({ neurons = 250.4, requests = [95] } = {}) {
 function workflowResponse(workflows = [{
   name: 'rusty-diagnostics-workflow-20261125',
   script_deleted: true,
-  instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0, complete: 0 }
+  instances: {
+    total: 0, queued: 0, running: 0, waiting: 0, paused: 0,
+    waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0, complete: 0
+  }
 }]) {
   return {
     success: true,
@@ -102,7 +106,10 @@ test('fails closed when another active Workflow could consume account step allow
     workflowResponse: workflowResponse([{
       name: 'unrelated-active-workflow',
       script_deleted: false,
-      instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0 }
+      instances: {
+        total: 0, queued: 0, running: 0, waiting: 0, paused: 0,
+        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0
+      }
     }])
   }), /Another active Cloudflare Workflow exists/);
 });
@@ -112,23 +119,55 @@ test('fails closed while the Rusty Workflow has active or errored instances', ()
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: { total: 1, queued: 0, running: 1, waiting: 0, errored: 0 }
+      instances: {
+        total: 1, queued: 0, running: 1, waiting: 0, paused: 0,
+        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0
+      }
     }])
   }), /active or errored instances/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: { total: 1, queued: 0, running: 0, waiting: 0, errored: 1 }
+      instances: {
+        total: 1, queued: 0, running: 0, waiting: 0, paused: 0,
+        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 1
+      }
     }])
   }), /active or errored instances/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: { total: 0, queued: 0, running: 0, waiting: 0 }
+      instances: {
+        total: 0, queued: 0, running: 0, waiting: 0, paused: 0,
+        waitingForPause: 0, rollingBack: 0, unknown: 0
+      }
     }])
   }), /invalid Workflow errored instance count/);
+});
+
+test('fails closed when a paused or transitioning Workflow instance remains', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: workflowResponse([{
+      name: 'rusty-research-workflow',
+      script_deleted: false,
+      instances: {
+        total: 1, queued: 0, running: 0, waiting: 0, paused: 1,
+        waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0
+      }
+    }])
+  }), /active or errored instances/);
+  assert.throws(() => evaluate({
+    workflowResponse: workflowResponse([{
+      name: 'rusty-research-workflow',
+      script_deleted: false,
+      instances: {
+        total: 1, queued: 0, running: 0, waiting: 0, paused: 0,
+        waitingForPause: 0, rollingBack: 1, unknown: 0, errored: 0
+      }
+    }])
+  }), /active or errored instances/);
 });
 
 test('fails closed when Workflow inventory is incomplete or malformed', () => {
