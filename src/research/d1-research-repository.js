@@ -580,6 +580,30 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         record: created ? saved : decode(current)
       });
     },
+    async claimDeferredResearchRecordRetry(record) {
+      if (!record?.id || !record?.kind || !record?.createdAt ||
+          typeof record.requestHeartbeatId !== 'string' || !record.requestHeartbeatId.trim()) {
+        throw new TypeError('a deferred research retry requires a durable record and heartbeat ID');
+      }
+      if (typeof record.id !== 'string' || record.id.length > 160 ||
+          /[\\u0000-\\u001f]/u.test(record.id)) {
+        throw new TypeError('research record id must be a bounded safe string');
+      }
+      const updatedAt = clock();
+      const saved = { ...record, updatedAt };
+      const result = await run(
+        "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND json_extract(payload_json, '$.status') = 'deferred' AND json_extract(payload_json, '$.requestHeartbeatId') <> ?",
+        updatedAt, JSON.stringify(saved), record.id, record.requestHeartbeatId
+      );
+      const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      const current = claimed ? saved : await first(
+        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
+        record.id
+      );
+      const resolved = claimed ? saved : decode(current);
+      if (resolved) updateRecordCache(resolved);
+      return Object.freeze({ claimed, record: resolved });
+    },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       const updatedAt = clock();
