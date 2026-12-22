@@ -1,19 +1,19 @@
 # RESUME FIRST — Rusty deployment checklist
 
-**Last updated:** 2026-12-22T04:40Z
+**Last updated:** 2026-12-22T05:01Z
 **Resume phrase:** “Continue with the checklist”
 **Canonical tracker:** [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md)
 **Continuation handover:** [CONTINUE-CHECKLIST-HANDOVER.md](CONTINUE-CHECKLIST-HANDOVER.md)
 **Candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`.
-**Validated candidate SHA:** `b24b6797be8be6acd9008063bf02c4efe9a325ad`.
+**Validated candidate SHA:** `ef0991ed9777639d6c4c5977312d85231abe7863`.
 
 The owner authorises deployment **when safe and ready**, conditional on every exact-SHA and controlled release gate. No gate is waived. Keep PR #963 draft/unmerged.
 
-**Exact-SHA evidence:** All five gates passed on `b24b6797be8be6acd9008063bf02c4efe9a325ad`: Source CI `50973740616` (**2,105/2,105 tests, zero failures**), first-pass writing `50973740759`, offline verification `50973740699`, fast PR feedback `50973740684`, offline CPU profile `50973740599`. Artifact `17512505072`; ZIP SHA-256 `2f2d6bd72e166451de08fefd61552b568fb8f76dea53681904eacd130b1722da`; bundle TAR SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`; `index.js` SHA-256 `c52014f1c3983c4c9d1cd327b48e5ca4aab90838c465cba75c9f8518d703556e`; map SHA-256 `08d3705e7ca8e47bd85856eeeac5ad310a838c26e2fe38e6991f76ab1e0c2539`. Offline CPU artifact `17511452016` (37 profiles): verification-candidate median 350.3 ms vs baseline 449.1 ms (22.0% lower); normalizer self time 47.6 ms vs 145.0 ms (67.2% lower). Offline only, not Cloudflare CPU proof.
+**Exact-SHA evidence:** All five gates passed on `ef0991ed9777639d6c4c5977312d85231abe7863`: Source CI `50976969042`, first-pass writing `50976969137`, offline verification `50976969038`, fast PR feedback `50976969059`, offline CPU profile `50976969063`. Immutable artifact `17513301019`; ZIP SHA-256 `c334fc37c7c4a0ea1f4330077eb8beade56f8942df1b10c2ab4e9c9f30df4a85`; deployable TAR SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`. Embedded offline proof passed 10/10 arithmetic, 100/100 comment drafts, 10/10 posts and 100/100 notification replies with zero external or production operations.
 
 **Latest production watchdog:** run `50973641929` reports four consecutive successful Cron invocations over the Free 10 ms CPU reference: 612.908, 415.248, 444.261 and 715.853 ms (02:45, 03:15, 03:45, 04:15 UTC), triggering `RST-WDG-006`. `RST-RUN-001` remains unresolved.
 
-**Current blockers:** per-action rendered green Verified badge proof and Firecrawl capture/reservation/ack integration remain missing; Workflow binding/resource remains candidate-only and needs separate explicit approval; no live Workflow CPU proof exists. Read-only Cloudflare inventory still has no active Workflow binding/resource. Keep PR #963 draft/unmerged; no production writes or deployment.
+**Current blockers:** 48-hour Cron CPU p95 1,200.456 ms / max 2,041.380 ms against Free 10 ms CPU and 5 ms p95 target; 12 recent Cron invocation groups have p95/p99.9 1,307.176 ms and no Workflow samples. `RST-RUN-001` remains unresolved (8 generic events in the last 24 hours). The production Workflow binding/resource is absent and requires separate approval. Per-action rendered green Verified evidence and automatic per-action Firecrawl capture/reservation/ack integration remain incomplete; the latest two public comments are visible-but-unverified.
 
 
 **Latest fixes:** Cloudflare scheduled Workflow timestamps now tolerate second-level delivery delay and normalise to the UTC Cron minute slot; the :15/:45 regression uses :46 timestamps. A queued public-action intent saved before usage reservation now has explicit crash-recovery coverage; preparation defers GET to the durable readback step and never POSTs.

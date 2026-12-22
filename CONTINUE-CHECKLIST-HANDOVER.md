@@ -1,3 +1,45 @@
+## 2026-12-22T05:01Z — current exact-SHA gates, account-wide Free reserve and live readback
+
+**Candidate:** PR #963 remains open, draft and unmerged. Exact validated source SHA: `ef0991ed9777639d6c4c5977312d85231abe7863`. The candidate is not approved for production release yet.
+
+**All five required gates passed on this exact SHA:**
+- Source CI `50976969042`
+- First-pass writing `50976969137`
+- Offline verification `50976969038`
+- Fast PR feedback `50976969059`
+- Offline CPU profile `50976969063`
+
+**Immutable build evidence:**
+- Source artifact `17513301019`; ZIP SHA-256 `c334fc37c7c4a0ea1f4330077eb8beade56f8942df1b10c2ab4e9c9f30df4a85`.
+- Deployable candidate TAR SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`.
+- `index.js` SHA-256 `c52014f1c3983c4c9d1cd327b48e5ca4aab90838c465cba75c9f8518d703556e`; source map SHA-256 `08d3705e7ca8e47bd85856eeeac5ad310a838c26e2fe38e6991f76ab1e0c2539`.
+- Embedded offline proof: arithmetic 10/10, comment drafts 100/100, posts 10/10, notification replies 100/100; zero Workers AI calls, Cloudflare API calls, remote Worker deployments, remote D1/KV operations, public writes or external fetches.
+- CPU profile artifact `17512307526` contains 37 isolated Node/V8 profiles. Matched writing scorer median fell 65.9% (0.1162 to 0.0396 ms/call); modern London-time conversion fell 61.4% (24.416 to 9.414 ms per 1,825 conversions). These are offline improvements only, not Cloudflare CPU proof.
+
+**Read-only account-wide Cloudflare Free reserve check at 05:01 UTC:**
+- Worker `usage_model=standard` (this account's Free label); current script has no Workflow binding. Workflow inventory has no active Rusty Workflow, only the deleted historical diagnostic resource.
+- Workers AI: 580.19 neurons today against the 6,821 protected working limit (10,000 Free allowance).
+- Worker requests: 21 today against the 75,000 protected working limit (100,000 Free allowance).
+- D1: 10/10 account database slots; 106,131,456 bytes total storage; largest database 92,491,776 bytes. Today's account-wide D1 usage: 231,683 rows read and 4,799 rows written against protected working limits of 3,750,000 and 75,000. The required live and isolated Rusty databases both exist; the isolated database had no usage in this window. No D1 changes were made. The account has no spare database slot, but this candidate adds no D1 database.
+- Workflow projection if activated: 38 natural heartbeats remain today × 45 planned steps = 1,710 steps; 690 headroom to the 2,400 working limit and 1,290 to the 3,000 Free daily allowance. Planned 49 subrequests per instance leaves one below the 50 ceiling. This is a projection, not live Workflow CPU evidence.
+- Scheduled Cron CPU, 96 natural samples over 48 hours: median 653.461 ms, p95 1,200.456 ms, max 2,041.380 ms. The last six-hour Worker-invocation window contains 12 Cron invocations, p95/p99.9 1,307.176 ms, zero reported invocation errors, and no Workflow/RPC samples. The latest 04:45 invocation was 1,307.176 ms. These readings are far above the Free 10 ms CPU limit and 5 ms p95 design target; the candidate's pre-activation flag correctly keeps Workflow CPU compliance unproven.
+
+**Natural 04:45 heartbeat and rendered public view:**
+- Heartbeat `rusty-online-20261222044500000` completed with holds, two steps and two public comments; no original post. Both API readbacks were visible but unverified: `717f0643-d375-4936-bcee-8e8a9d517b11` (submitted 04:46:23.029Z) and `375fb6d1-91bf-4e89-8582-a00308bed1cc` (submitted 04:47:59.869Z).
+- The existing scheduled rendered observer completed successfully at 04:58:44.655Z (run `50976701940`, artifact `17511754225`). It captured Posts(20) and Comments(50) in one scrape. The two newest matching comment texts were visible, but neither displayed a green **Verified** badge. Aggregate badge counts (Posts 21, Comments 26) do not prove per-item verification. Firecrawl credit use was **not reported**; do not infer a credit balance or make a duplicate capture.
+- Profile B: 176 source posts, 101 eligible discussions, 3 fresh threads checked, 7 discovery requests used; one optional feed was deferred by its protected lane. Two drafts were held by editorial/critic safeguards. Notification backlog remained (2 pending), cursor was not advanced, and budget-deferred reads were retained.
+
+**Still blocking release:**
+1. Production Cron CPU remains severely over target; offline profiles do not prove Cloudflare compliance.
+2. `RST-RUN-001` remains unresolved. Eight generic unclassified-runtime-error events were found in the previous 24 hours; live logs lacked a usable source frame. Candidate instrumentation adds sanitised source-frame/code diagnostics for future failures but has not been deployed.
+3. Candidate config adds `rusty-research-workflow`, `RUSTY_RESEARCH_WORKFLOW` and `RUSTY_WORKFLOW_REQUIRED=true`. Production has no active Workflow binding/resource. Creating that new production resource is a separate explicit approval gate and is not covered by standing conditional deployment authorisation.
+4. Per-action rendered green Verified evidence and automatic per-action Firecrawl capture/reservation/ack integration are not complete. The latest two comments remain visible-but-unverified.
+5. Post-activation Workflow CPU proof and natural-heartbeat acceptance do not exist.
+
+**Production safety:** no deploy, merge, Workflow resource/binding creation, D1/KV operation, migration, secret/Cron/traffic change, manual heartbeat/restart, public test write, manual Firecrawl capture or paid resource was used. Keep PR #963 draft/unmerged. Re-read release-branch instructions and this handover after any disconnect; resume phrase remains “Continue with the checklist”.
+
+---
+
 ## 2026-12-22T05:05Z — live 04:45 heartbeat, CPU overrun and exact-SHA recheck
 
 **Candidate:** PR #963 remains draft/open/unmerged. Current head before this handover update: `40c19d13dfecc8d53ecb3b400cbfdf7daad621d2`. The latest docs-only head is on top of the validated executable source `b24b6797be8be6acd9008063bf02c4efe9a325ad`.
