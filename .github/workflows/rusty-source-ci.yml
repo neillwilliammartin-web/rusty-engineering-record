@@ -1,4 +1,5 @@
 name: Rusty source CI
+# Temporary trigger-probe note; close the validation PR without merging.
 
 # Keep this release-step validator byte-for-byte aligned with the staged live-release workflow.
 
