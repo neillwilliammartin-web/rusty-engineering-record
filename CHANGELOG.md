@@ -1,3 +1,14 @@
+## RUSTY-20261222-033 — native Workflow schedules and rendered public evidence
+
+- Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`; all five candidate workflows passed, Source CI **2,088/2,088**. Artifact `17509808670`, ZIP SHA-256 `ee4b22561093e7604561ccf8d3a76c833f3d4fdffe7c0c2a4ee5a9637cadec93`.
+- Added candidate support for Cloudflare's native scheduled Workflow event shape, validating exact :15/:45 Cron and deriving stable heartbeat IDs/A-B profile. No production Workflow binding or schedule configuration added.
+- Free Workflow design budget: 45 steps ×48 heartbeats/day =2,160/day against 3,000/day; 45/1,024 steps per instance; 10 ms CPU/step remains the live target.
+- Existing owner-merged hourly Firecrawl observer captured Posts and Comments at03:57:48Z. The two newest reply texts are visible after HTTP201 POSTs; aggregate Verified counts do not establish per-item green badges.
+- Live legacy Cron CPU remains above Free threshold; `RST-RUN-001` unresolved. Firecrawl balance/history views remain inconsistent; no extra manual capture.
+- No production Workflow resource/binding, deployment, migration, secret change or paid service.
+
+---
+
 ## RUSTY-20261222-032 — dynamic Cron slots, ingestion lag and safe failure frames
 
 - **Recorded:** 2026-12-22T03:54Z. Executable-source SHA: `afdb30088d7a54e51932877c6f3b49c2238aebdb`; PR #963 remains open, draft and unmerged.

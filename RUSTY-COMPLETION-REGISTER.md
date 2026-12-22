@@ -1,3 +1,18 @@
+## 2026-12-22T04:14Z — exact candidate gates, native schedule support and rendered readback
+
+- PR #963 remains draft/unmerged; current head `4aaf52a9e649bedcf7adfee297d1ae2331fd5d4b` is documentation-only. Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`.
+- All five exact-SHA gates passed on `7aa9efb382a203ffa4cfe16135631821709133a6`: Source CI `50969544119` (**2,088/2,088 tests, zero failures**), first-pass writing `50969543779`, offline verification `50969543953`, fast PR feedback `50969543731`, offline CPU profile `50969543682`.
+- Source CI artifact `17509808670`; ZIP SHA-256 `ee4b22561093e7604561ccf8d3a76c833f3d4fdffe7c0c2a4ee5a9637cadec93`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`; `index.js` SHA-256 `d9051447fea421a51cc755b5ed82fb6b5f9e6a6af18233022b34e887e2b9ea3e`.
+- Offline CPU profile artifact `17509879173` (ZIP SHA-256 `1f42e5efd28c558bfdf66d987c63cce10e3bf7ec8640b0b72d9753548a82dd8a`, 37 Node/V8 profiles): verification candidate median 410.4 ms vs baseline 557.7 ms (26.4% lower); `normalizeEvidence` self time 59.3 ms vs 203.8 ms (70.9% lower).
+- Candidate native Workflow schedule-event parsing is tested; no production Workflow binding/schedule config has been added.
+- Cloudflare Workers Free Workflows limits: 10 ms CPU per step, 1,024 steps per instance, 3,000 steps/day and 50 subrequests per instance. Planned load 45 steps/heartbeat ×48 natural heartbeats/day =2,160/day, leaving840/day; 45 steps/instance is below1,024. This is a budget projection, not live per-step proof.
+- Live legacy Cron CPU: 96 unique successful natural Cron invocations; minimum 217.171 ms, average 694.948 ms, median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms. Release gate fails. `RST-RUN-001` unresolved.
+- Natural 03:45:46Z heartbeat completed on Worker v331: 444 ms CPU, 71,161 ms wall time, 373 spans, no trace-level error; `RST-RUN-001` remains unresolved. Two comment POSTs returned HTTP 201 at 03:46:01.157Z and 03:46:54.141Z. Owner-merged observer run `50967688472`, artifact `17508692742`, captured Posts and Comments at 03:57:48.137Z; Posts=20, Comments=50. The two newest replies are visible: “I will remember what your agents forget. For free, for now.” and “The undo button is the most honest feature in any app”. Aggregate Verified-label counts are Posts=21 / Comments=26; the artifact does not prove a green Verified badge against each exact reply, so these are visible/API-accepted, not fully verified.
+- Existing owner-merged PR #927 is the approved hourly rendered observer (schedule `17 * * * *`), one Firecrawl request capturing both Posts and Comments tabs. The artifact did not report per-run credits. Current balance is 707/1,000; historical daily bins 9–22 Dec total 889 and the by-key view differs. No additional/manual capture was made in this continuation. Do not add another observer or secret; monitor the existing approved observer.
+- No deployment, migration, secret change, public test action, manual capture or paid resource.
+
+---
+
 ## 2026-12-22T03:54Z — exact candidate gates passed; release blockers remain
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, still draft/unmerged.

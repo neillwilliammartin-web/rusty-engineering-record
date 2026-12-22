@@ -1,3 +1,14 @@
+## RUSTY-20261222-031 — existing rendered observer is approved; per-item verification remains strict
+
+- **Recorded:** 2026-12-22T04:14Z. PR #963 candidate `7aa9efb382a203ffa4cfe16135631821709133a6`, executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`.
+- PR #927 was owner-merged. Its existing hourly GitHub Actions observer is authorised and makes one Firecrawl scrape request per run, capturing Posts and Comments in one request. Do not add a second observer or another secret.
+- The 03:57:48.137Z artifact `17508692742` confirms both newest reply texts are visible in the rendered Comments tab after two HTTP 201 POSTs. The artifact reports aggregate Verified-label counts (26 on Comments) but cannot attribute a green badge to each exact reply. Do not mark either action fully verified without exact per-item badge/ID/timestamp correlation.
+- Current Firecrawl balance is 707/1,000; historical daily totals and by-key views do not reconcile. The observer artifact did not report per-run credits. No additional/manual capture was made in this continuation; monitor the existing approved observer.
+- The 03:45:46Z natural heartbeat completed (444 ms CPU, 373 spans, no trace-level error), but `RST-RUN-001` remains unresolved. No synthetic heartbeat or production experiment.
+- Cloudflare Workers Free Workflows limits: 10 ms CPU per step, 1,024 steps per instance, 3,000 steps/day and 50 subrequests per instance. Planned load 45 steps/heartbeat ×48 natural heartbeats/day =2,160/day, leaving840/day; 45 steps/instance is below1,024. This is a budget projection, not live per-step proof. No Workflow binding/resource creation without explicit approval.
+
+---
+
 ## RUSTY-20261222-035 — native Workflow schedule path prepared; release blockers remain
 
 ## 2026-12-22T04:11Z — exact candidate gates, scheduled Workflow readiness and rendered comments
