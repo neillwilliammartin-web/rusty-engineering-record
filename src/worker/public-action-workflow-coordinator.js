@@ -232,6 +232,27 @@ export async function runPublicActionPreparationStep({
         };
       }
       if (marker.state === 'prepared' && !pending?.outcome) {
+        if (current.workProfile !== 'a') {
+          return {
+            status: 'readback-recovery-pending',
+            job: pendingJob,
+            actionId: marker.actionId,
+            receipt: null,
+            resolution: {
+              state: 'uncertain',
+              retryable: false,
+              reason: 'prepared-public-action-marker-read-only-recovery'
+            },
+            transportOutcome: 'unknown-before-recovery',
+            publicReadback: 'unavailable',
+            publicWrites: 0,
+            readbackOnlyRecovery: true,
+            lastPublicWriteAt: current.lastPublicWriteAt,
+            pendingHeartbeatCompletion: null,
+            heartbeatState,
+            subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+          };
+        }
         const preparedAt = typeof marker.preparedAt === 'string' ? marker.preparedAt : now;
         return {
           status: 'prepared',
@@ -481,6 +502,9 @@ export async function runPublicActionSubmissionStep({
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   if (current.phase !== 'public-submit' || current.workUnit?.kind !== 'public-submit') {
     throw new TypeError('public-action submission requires its prepared public-submit work unit');
+  }
+  if (current.workProfile !== 'a') {
+    throw new TypeError('Profile B cannot execute public-action submission');
   }
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
