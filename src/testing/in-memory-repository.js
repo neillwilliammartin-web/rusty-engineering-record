@@ -288,10 +288,14 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         job: clone(jobs.get(submission.jobId) ?? null),
         outcome: clone(outcomes.get(submission.actionId) ?? null)
       }))
-      .filter(item => item.intent && item.job &&
-        supportedKinds.has(item.job.kind) &&
-        ['running', 'deferred'].includes(item.job.state) &&
-        (!item.job.nextAttemptAt || Date.parse(item.job.nextAttemptAt) <= dueAt))
+      .filter(item => {
+        if (!item.intent || !item.job || !supportedKinds.has(item.job.kind)) return false;
+        const runnable = ['running', 'deferred'].includes(item.job.state) &&
+          (!item.job.nextAttemptAt || Date.parse(item.job.nextAttemptAt) <= dueAt);
+        const terminalOutcomeNeedsMarkerCleanup = ['completed', 'held'].includes(item.job.state) &&
+          ['visible', 'not-visible'].includes(item.outcome?.resolution?.state);
+        return runnable || terminalOutcomeNeedsMarkerCleanup;
+      })
       .slice(0, bounded);
   }
 
