@@ -3227,11 +3227,9 @@ export async function runHeartbeat(input, ports) {
     nextAttemptAt = captureDeferredJob.nextAttemptAt;
   } else if (resolution.state === 'visible') state = 'completed';
   else if (resolution.state === 'not-visible' && resolution.retryable) {
-    state = 'deferred';
-    const platformRetryMs = Number(submissionResult?.retryAfterSeconds) * 1000;
-    const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > PUBLIC_ACTION_MIN_GAP_MS
-      ? platformRetryMs : PUBLIC_ACTION_MIN_GAP_MS;
-    nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
+    // The durable submission marker is terminal for this intent. A safe retry
+    // needs a fresh intent/idempotency key; never defer and replay this marker.
+    state = 'held';
   } else if (resolution.state === 'uncertain') {
     // A readback outage or ambiguous transport must never hold up fresh comments.
     // Defer this one idempotent action to GET-only reconciliation; never resend it.
@@ -3240,8 +3238,10 @@ export async function runHeartbeat(input, ports) {
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
     reason: captureDeferredJob ? captureDeferredJob.reason :
-      (state === 'deferred' && resolution.state === 'uncertain' && acceptedAndVerified
-        ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
+      (resolution.state === 'not-visible' && resolution.retryable
+        ? 'public-action-not-sent-requires-new-intent'
+        : state === 'deferred' && resolution.state === 'uncertain' && acceptedAndVerified
+          ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
     nextAttemptAt
   });
   await replaceAndSave(input, ports, running, updated);
