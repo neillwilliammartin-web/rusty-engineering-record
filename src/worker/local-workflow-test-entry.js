@@ -241,7 +241,12 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       throw new TypeError('Invalid local Workflow persistence marker.');
     }
 
-    const firstNow = new Date().toISOString();
+    // Workflow code is replayed from the beginning after a process restart.
+    // Persist the schedule anchor as its own durable step so discovery scan IDs
+    // remain stable when the second process resumes the saved continuation.
+    const firstNow = await step.do('local-proof-scheduled-at', {
+      retries: { limit: 0 }
+    }, async () => new Date().toISOString());
     const initialRuntime = createLocalResearchRuntime(this.env, markerId, null, firstNow);
     const initialEnvelope = createHeartbeatWorkflowEnvelope({
       heartbeatId: markerId,
