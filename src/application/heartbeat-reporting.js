@@ -687,7 +687,7 @@ export function buildHeartbeatReport({
       if (Array.isArray(event.details?.publicActionEvents)) {
         nestedEvents.push(...event.details.publicActionEvents.filter(item =>
           item && typeof item === 'object' && !Array.isArray(item)
-        ).slice(0, 3));
+        ).slice(0, 4));
       }
       return nestedEvents.map(value => {
         const nested = createHeartbeatEvent(value);
