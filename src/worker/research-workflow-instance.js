@@ -455,6 +455,7 @@ async function runResearchWorkflowWork({
     }
   }
 
+  const publicActionStatuses = derivePublicActionWorkflowStatuses(publicActionOutcome, publicReadbackOutcome);
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
@@ -465,8 +466,8 @@ async function runResearchWorkflowWork({
       notificationReplyStatus: replyOutcome.status,
       notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
       notificationPageCursorStatus: pageCursorOutcome.status,
-      publicActionStatus: publicActionOutcome?.status ?? 'deferred-step-ceiling',
-      publicActionReadbackStatus: publicReadbackOutcome?.status ?? 'not-required',
+      publicActionStatus: publicActionStatuses.publicActionStatus,
+      publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
       pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
       heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
       researchPhaseCheckpointed: false,
@@ -502,10 +503,10 @@ async function runResearchWorkflowWork({
     notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
     notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
     notificationPageCursorStatus: pageCursorOutcome.status,
-    publicActionStatus: publicActionOutcome?.status ?? 'not-run',
+    publicActionStatus: publicActionStatuses.publicActionStatus,
     publicActionJobId: publicActionOutcome?.job?.id ?? null,
     publicActionWrites: publicActionOutcome?.publicWrites ?? 0,
-    publicActionReadbackStatus: publicReadbackOutcome?.status ?? 'not-required',
+    publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
     heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
@@ -520,6 +521,40 @@ async function runResearchWorkflowWork({
 }
 
 
+export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOutcome) {
+  if (!readbackOutcome) {
+    return Object.freeze({
+      publicActionStatus: submissionOutcome?.status ?? 'not-run',
+      publicActionReadbackStatus: 'not-required'
+    });
+  }
+  const resolution = readbackOutcome.resolution?.state ?? null;
+  const job = readbackOutcome.job ?? submissionOutcome?.job ?? null;
+  const kind = job?.kind ?? submissionOutcome?.job?.kind ?? null;
+  const requiresBadge = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(kind);
+  if (resolution === 'visible') {
+    const confirmed = requiresBadge ? 'verified' : 'confirmed';
+    const status = job?.state === 'completed' ? confirmed : confirmed + '-with-hold';
+    return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
+  }
+  if (readbackOutcome.publicReadback === 'visible-unverified') {
+    return Object.freeze({
+      publicActionStatus: 'visible-unverified',
+      publicActionReadbackStatus: 'visible-unverified'
+    });
+  }
+  if (resolution === 'not-visible') {
+    return Object.freeze({ publicActionStatus: 'not-visible', publicActionReadbackStatus: 'not-visible' });
+  }
+  if (resolution === 'uncertain') {
+    return Object.freeze({ publicActionStatus: 'readback-pending', publicActionReadbackStatus: 'readback-pending' });
+  }
+  const fallback = readbackOutcome.status ?? submissionOutcome?.status ?? 'not-run';
+  const status = fallback === 'processed' ? 'readback-unresolved' : fallback;
+  return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
+}
+
 function workflowStatusNeedsHold(value) {
   if (typeof value !== 'string') return false;
   return new Set([
@@ -527,12 +562,14 @@ function workflowStatusNeedsHold(value) {
     'pending-cursor-commit', 'reply-work-pending', 'readback-recovery-pending',
     'readback-recovery-lease-unavailable', 'evidence-unavailable',
     'submission-lease-unavailable', 'safe-work-pending', 'prepared', 'started',
-    'submitted', 'visible-unverified', 'uncertain', 'queued', 'drafted', 'available',
+    'submitted', 'visible-unverified', 'uncertain', 'not-visible', 'readback-pending',
+    'readback-unresolved', 'verified-with-hold', 'confirmed-with-hold',
+    'queued', 'drafted', 'available',
     'profile-b-prepared-marker-deferred', 'non-profile-a-prepared-marker-deferred'
   ]).has(value);
 }
 
-function workflowHeartbeatReportStatus(result, envelope, completionStatus) {
+export function workflowHeartbeatReportStatus(result, envelope, completionStatus) {
   if (result?.status === 'failed') return 'failed';
   if (result?.status === 'allowance-exhausted') return 'allowance-exhausted';
   if (result?.status === 'paused') return 'paused';
