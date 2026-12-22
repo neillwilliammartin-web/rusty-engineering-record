@@ -113,7 +113,16 @@ test('failed staged release deletes only a Workflow resource newly created by th
   assert.match(preflightBlock, /preexisting=false/);
   assert.match(preflightBlock, /preexisting=true/);
   assert.match(rollbackBlock, /WORKFLOW_PREEXISTING/);
+  assert.match(rollbackBlock, /CREATED_WORKFLOW_ID/);
   assert.match(rollbackBlock, /--request DELETE/);
+  assert.ok(rollbackBlock.includes('.result.id == $id'));
+  assert.ok(rollbackBlock.includes('.result.instances'));
+  assert.ok(rollbackBlock.includes('Preserved the Workflow resource because it has existing or unverified instances'));
+  assert.ok(rollbackBlock.includes('Preserved the new Workflow resource because this release did not capture its exact resource ID'));
+  assert.ok(
+    rollbackBlock.indexOf('.result.instances') < rollbackBlock.indexOf('--request DELETE'),
+    'cleanup must verify all Workflow instance counters before DELETE'
+  );
   assert.match(rollbackBlock, /Preserved the Workflow resource that existed before this release/);
   assert.match(rollbackBlock, /Workflow preflight did not complete, so registration was never attempted/);
   assert.ok(
