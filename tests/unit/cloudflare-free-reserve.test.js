@@ -1,4 +1,5 @@
 // Release gate coverage for account-wide Free usage and post-activation Workflow CPU.
+// This comment-only revision lets the release-candidate branch run the full Source CI lane.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateCloudflareFreeReserve } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
