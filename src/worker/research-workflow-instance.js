@@ -5,7 +5,12 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
-import { runNotificationInboxPageWorkflow, runNotificationPostSelectionWorkflow } from './notification-workflow-coordinator.js';
+import {
+  runNotificationInboxPageWorkflow,
+  runNotificationPostSelectionWorkflow,
+  runNotificationReplySelectionStep,
+  runNotificationReplyDraftStep
+} from './notification-workflow-coordinator.js';
 
 function validateWorkflowPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -135,9 +140,63 @@ export async function runResearchWorkflowInstance({
     });
   }
 
-  const outcome = await runResearchWorkflowLoop({
+  const replySelectionOutcome = await runNotificationReplySelectionStep({
     step,
     envelope: postQueueOutcome.envelope,
+    env,
+    now: payload.scheduledAt,
+    runtimeFactory
+  });
+  if (replySelectionOutcome.envelope.workUnit !== null ||
+      replySelectionOutcome.status === 'step-ceiling') {
+    return Object.freeze({
+      status: replySelectionOutcome.status,
+      notificationStatus: notificationOutcome.status,
+      postQueueStatus: postQueueOutcome.status,
+      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+      notificationReplyStatus: replySelectionOutcome.status,
+      homeActivityStatus: 'deferred',
+      homeActivityPostsAvailable: 0,
+      heartbeatId: payload.heartbeatId,
+      workProfile: payload.workProfile,
+      executedSteps: replySelectionOutcome.envelope.stepCount - envelope.stepCount,
+      envelope: replySelectionOutcome.envelope
+    });
+  }
+
+  let replyOutcome = replySelectionOutcome;
+  if (replySelectionOutcome.status === 'available') {
+    replyOutcome = await runNotificationReplyDraftStep({
+      step,
+      envelope: replySelectionOutcome.envelope,
+      env,
+      now: payload.scheduledAt,
+      runtimeFactory
+    });
+    if (replyOutcome.envelope.workUnit !== null ||
+        replyOutcome.status === 'step-ceiling') {
+      return Object.freeze({
+        status: replyOutcome.status,
+        notificationStatus: notificationOutcome.status,
+        postQueueStatus: postQueueOutcome.status,
+        postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+        notificationReplyStatus: replyOutcome.status,
+        notificationReplyJobId: replyOutcome.jobId ?? null,
+        notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
+        notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
+        homeActivityStatus: 'deferred',
+        homeActivityPostsAvailable: 0,
+        heartbeatId: payload.heartbeatId,
+        workProfile: payload.workProfile,
+        executedSteps: replyOutcome.envelope.stepCount - envelope.stepCount,
+        envelope: replyOutcome.envelope
+      });
+    }
+  }
+
+  const outcome = await runResearchWorkflowLoop({
+    step,
+    envelope: replyOutcome.envelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory
@@ -148,11 +207,15 @@ export async function runResearchWorkflowInstance({
     notificationStatus: notificationOutcome.status,
     postQueueStatus: postQueueOutcome.status,
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+    notificationReplyStatus: replyOutcome.status,
+    notificationReplyJobId: replyOutcome.jobId ?? null,
+    notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
+    notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: postQueueOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
+    executedSteps: replyOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
     envelope: outcome.envelope
   });
 }
