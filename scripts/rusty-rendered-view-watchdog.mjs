@@ -130,15 +130,18 @@ function parseDomCapture(values, marker) {
 
 function matchingDomItem(domEvidence, title, body) {
   const needle = typeof body === 'string' ? body.slice(0, Math.min(80, body.length)) : '';
-  return domEvidence?.items?.find(item =>
+  const matches = domEvidence?.items?.filter(item =>
     typeof item.text === 'string' && item.text.includes(title) && (!needle || item.text.includes(needle))
-  ) ?? null;
+  ) ?? [];
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function matchingPermalink(domEvidence, title) {
-  return domEvidence?.links?.find(link =>
+  const matches = domEvidence?.links?.filter(link =>
     typeof link.text === 'string' && (link.text === title || link.text.includes(title))
-  )?.href ?? null;
+  ) ?? [];
+  const uniqueHrefs = [...new Set(matches.map(link => link.href).filter(Boolean))];
+  return uniqueHrefs.length === 1 ? uniqueHrefs[0] : null;
 }
 
 export function parseCommentItems(text, domEvidence = null) {
