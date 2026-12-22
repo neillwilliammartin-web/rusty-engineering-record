@@ -614,6 +614,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
     }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  let discussionPlanWorkProfile = workProfile;
   if (workUnit?.kind === 'discussion-discovery') {
     const heartbeatId = workUnit.recordId.startsWith('discussion-discovery:')
       ? workUnit.recordId.slice('discussion-discovery:'.length) : '';
@@ -625,7 +626,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       ? await repository.getResearchRecord(finalizationId)
       : (await repository.listResearchRecords({ kind: 'discussion-discovery-finalized', limit: 2000 }))
         .find(item => item.id === finalizationId);
-    if (finalization?.heartbeatId === heartbeatId && finalization.workProfile === workProfile) {
+    if (finalization?.heartbeatId === heartbeatId &&
+        ['a', 'b', 'all'].includes(finalization.workProfile)) {
       if (typeof repository.deleteDiscussionDiscoveryCheckpoints === 'function') {
         try { await repository.deleteDiscussionDiscoveryCheckpoints(heartbeatId); }
         catch (error) { summary.warnings.push('discussion-checkpoint-cleanup:' + (error?.code ?? error?.name ?? 'Error')); }
@@ -1443,6 +1445,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (plan && (plan.scanId !== scanId || !['a', 'b', 'all'].includes(plan.workProfile))) {
           throw new Error('discussion discovery plan is incompatible with its scan ID');
         }
+        discussionPlanWorkProfile = plan?.workProfile ?? workProfile;
         const sourceResults = [];
         for (const source of sourcePlan) {
           const checkpointId = 'discussion-source:' + scanId + ':' + source.sourceId;
@@ -1880,7 +1883,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const heartbeatId = workUnit.recordId.slice('discussion-discovery:'.length);
           const finalizationInput = {
             heartbeatId,
-            workProfile,
+            workProfile: discussionPlanWorkProfile,
             createdAt: observedAt,
             nextScanAt,
             discussionCandidatesSaved: summary.discussionCandidatesSaved,
