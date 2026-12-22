@@ -2914,6 +2914,10 @@ export async function runHeartbeat(input, ports) {
     if (writingQualityExampleSaved === false) {
       const deferred = deferWritingExampleCapture(job, nowMs);
       await replaceAndSave(input, ports, job, deferred);
+      await completePublicSubmissionMarker(
+        ports.storage, intent, previousOutcome.resolution,
+        previousOutcome.publicReadbackEvidence?.readbackAt ?? now
+      );
       return finish(input, ports, now, deferred.state, {
         job: deferred, reason: deferred.reason, publicWrites: 0,
         writingQualityExampleSaved: false, nextAttemptAt: deferred.nextAttemptAt ?? null
@@ -2921,6 +2925,10 @@ export async function runHeartbeat(input, ports) {
     }
     const completed = transitionJob(job, 'completed', { reason: 'public-readback-already-confirmed' });
     await replaceAndSave(input, ports, job, completed);
+    await completePublicSubmissionMarker(
+      ports.storage, intent, previousOutcome.resolution,
+      previousOutcome.publicReadbackEvidence?.readbackAt ?? now
+    );
     return finish(input, ports, now, 'processed', {
       job: completed, resolution: previousOutcome.resolution, publicWrites: 0,
       ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
