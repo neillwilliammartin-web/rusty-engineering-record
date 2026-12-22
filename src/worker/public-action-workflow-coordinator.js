@@ -2,7 +2,8 @@ import {
   completeHeartbeatAfterResearch,
   reconcileUncertainPublicAction,
   runHeartbeat,
-  settlePublicActionUsageWorkUnit
+  settlePublicActionUsageWorkUnit,
+  submitPublicActionWorkUnit
 } from '../application/heartbeat-engine.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { transitionJob } from '../domain/jobs.js';
@@ -80,12 +81,11 @@ function recoveredHeartbeatCompletion(current, now, resolution, existing = null)
 }
 
 /**
- * Run the existing policy-controlled heartbeat selector and one public write.
- * Intent persistence, usage reservation, action ordering, challenge handling
- * and the three-write/21-second limits remain in heartbeat-engine. The API GET
- * is deferred to the next durable step and automatic Workflow retries stay off.
+ * Run the existing policy-controlled heartbeat selector and persist one exact
+ * public-action intent and usage reservation. The public POST is a separate
+ * durable step; automatic Workflow retries remain disabled.
  */
-export async function runPublicActionSubmissionStep({
+export async function runPublicActionPreparationStep({
   step,
   envelope,
   env,
@@ -240,10 +240,39 @@ export async function runPublicActionSubmissionStep({
         durableBacklogAvailable: false
       },
       deferResearchToCoordinator: true,
-      deferPublicReadback: true
+      deferPublicReadback: true,
+      deferPublicSubmissionToCoordinator: true
     }, runtime.ports);
     const job = safeJob(result.job);
     const updatedHeartbeatState = await runtime.repository.getHeartbeatState();
+    if (result.preparedPublicAction) {
+      const prepared = result.preparedPublicAction;
+      if (!job || prepared.actionId !== job.id || prepared.kind !== job.kind ||
+          (prepared.reservationId !== null && typeof prepared.reservationId !== 'string')) {
+        throw new TypeError('prepared public action did not preserve its exact job, intent and reservation');
+      }
+      return {
+        status: 'prepared',
+        job,
+        actionId: prepared.actionId,
+        receipt: null,
+        resolution: null,
+        transportOutcome: null,
+        publicReadback: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        preparedPublicAction: Object.freeze({
+          actionId: prepared.actionId,
+          reservationId: prepared.reservationId ?? null,
+          kind: prepared.kind,
+          utcDate: prepared.utcDate
+        }),
+        heartbeatState: updatedHeartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     let receipt = null;
     let actionId = null;
     if (job && typeof runtime.repository.listPublicActionStatesForJobs === 'function') {
@@ -280,13 +309,22 @@ export async function runPublicActionSubmissionStep({
         typeof persisted.pendingHeartbeatCompletion !== 'object')) {
     throw new TypeError('durable public-action submission checkpoint is invalid');
   }
+  const needsSubmission = persisted.status === 'prepared' &&
+    typeof persisted.preparedPublicAction?.actionId === 'string';
   const needsReadback = persisted.job?.id && (
     persisted.readbackOnlyRecovery === true ||
     (persisted.publicWrites > 0 && persisted.resolution?.state === 'uncertain')
   );
   const next = advanceHeartbeatWorkflowEnvelope(active, {
-    phase: needsReadback ? 'public-readback' : 'notification-page',
-    workUnit: needsReadback ? { kind: 'public-readback', recordId: persisted.actionId ?? persisted.job.id } : null,
+    phase: needsSubmission ? 'public-submit'
+      : needsReadback ? 'public-readback' : 'notification-page',
+    workUnit: needsSubmission
+      ? {
+          kind: 'public-submit',
+          recordId: persisted.preparedPublicAction.actionId,
+          reservationId: persisted.preparedPublicAction.reservationId ?? null
+        }
+      : needsReadback ? { kind: 'public-readback', recordId: persisted.actionId ?? persisted.job.id } : null,
     cursor: current.cursor,
     completedWorkUnit: true,
     publicWrites: current.publicWrites + Math.min(1, persisted.publicWrites),
@@ -300,7 +338,152 @@ export async function runPublicActionSubmissionStep({
   return Object.freeze({ ...persisted, envelope: next, stepName });
 }
 
+}
+
+/**
+ * Claim the prepared intent's existing submission marker and perform at most
+ * one public POST. The intent and reservation are reloaded from durable storage;
+ * only a newly-created started marker authorises the transport call.
+ */
+export async function runPublicActionSubmissionStep({
+  step,
+  envelope,
+  env,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function' || typeof runtimeFactory !== 'function') {
+    throw new TypeError('public-action submission requires durable step.do and a runtime factory');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  if (current.phase !== 'public-submit' || current.workUnit?.kind !== 'public-submit') {
+    throw new TypeError('public-action submission requires its prepared public-submit work unit');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      heartbeatState: null,
+      pendingHeartbeatCompletion: null,
+      job: null,
+      receipt: null
+    });
+  }
+
+  const actionId = current.workUnit.recordId;
+  const reservationId = current.workUnit.reservationId ?? null;
+  const stepName = getHeartbeatWorkflowStepName(current);
+
+  // A read-only preflight leaves the durable step unconsumed when the lease or
+  // logical deadline is no longer valid. The callback repeats both checks.
+  const preflightRuntime = runtimeFor(runtimeFactory, env, current);
+  const preflightNow = validNow(preflightRuntime.ports.clock.now());
+  const preflightState = await preflightRuntime.repository.getHeartbeatState();
+  if (!ownsActiveHeartbeatLease(preflightState, current.heartbeatId, preflightNow)) {
+    return Object.freeze({
+      status: 'submission-lease-unavailable',
+      envelope: current,
+      job: null,
+      actionId,
+      publicWrites: 0,
+      lastPublicWriteAt: current.lastPublicWriteAt,
+      pendingHeartbeatCompletion: null,
+      heartbeatState: preflightState,
+      subrequestBudgetSnapshot: preflightRuntime.getSubrequestBudgetSnapshot()
+    });
+  }
+  const deadlineAt = Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS;
+  if (Date.parse(preflightNow) >= deadlineAt) {
+    return Object.freeze({
+      status: 'safe-work-pending',
+      envelope: current,
+      job: null,
+      actionId,
+      publicWrites: 0,
+      lastPublicWriteAt: current.lastPublicWriteAt,
+      pendingHeartbeatCompletion: null,
+      heartbeatState: preflightState,
+      subrequestBudgetSnapshot: preflightRuntime.getSubrequestBudgetSnapshot()
+    });
+  }
+
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const runtime = runtimeFor(runtimeFactory, env, current);
+    const now = validNow(runtime.ports.clock.now());
+    const heartbeatState = await runtime.repository.getHeartbeatState();
+    if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
+      throw new Error('public-action heartbeat lease was lost before its submission step');
+    }
+    if (Date.parse(now) >= deadlineAt) {
+      throw new Error('public-action logical heartbeat deadline was reached before submission');
+    }
+    const storage = runtime.ports.storage;
+    if (typeof storage?.beginPublicActionSubmission !== 'function' ||
+        typeof storage?.savePublicActionSubmissionReceipt !== 'function') {
+      throw new TypeError('public-action submission requires durable marker and receipt storage');
+    }
+    if (typeof runtime.repository.getJob !== 'function' ||
+        typeof runtime.repository.getPublicActionIntent !== 'function') {
+      throw new TypeError('prepared public-action job and intent readers are unavailable');
+    }
+    const [job, intent] = await Promise.all([
+      runtime.repository.getJob(actionId),
+      runtime.repository.getPublicActionIntent(actionId)
+    ]);
+    if (!job || !intent || job.id !== actionId || intent.id !== actionId ||
+        job.state !== 'running' || job.kind !== intent.kind ||
+        job.idempotencyKey !== intent.idempotencyKey || job.sourceId !== intent.sourceId) {
+      throw new Error('prepared public-action job and saved intent do not match exactly');
+    }
+    const reservationRequired = job.kind !== 'post';
+    if ((reservationRequired && !reservationId) || (!reservationRequired && reservationId !== null)) {
+      throw new Error('prepared public-action reservation does not match its action kind');
+    }
+    const submission = await submitPublicActionWorkUnit({
+      platform: runtime.ports.platform,
+      intent,
+      storage,
+      reservation: reservationId ? { id: reservationId } : null,
+      nowProvider: runtime.ports.clock.now
+    });
+    const transportOutcome = submission.transportOutcome;
+    const alreadyTerminal = submission.submissionMarkerStatus === 'readback-saved';
+    const attempted = !alreadyTerminal && !['not-sent', 'disabled'].includes(transportOutcome);
+    const submittedAt = validNow(runtime.ports.clock.now());
+    return {
+      status: 'submitted',
+      job: safeJob(job),
+      actionId,
+      transportOutcome,
+      submissionMarkerStatus: submission.submissionMarkerStatus,
+      receiptSaved: submission.receiptSaved === true,
+      publicWrites: attempted ? 1 : 0,
+      lastPublicWriteAt: attempted ? submittedAt : current.lastPublicWriteAt,
+      pendingHeartbeatCompletion: null,
+      heartbeatState,
+      subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+    };
+  });
+
+  if (!persisted || typeof persisted.status !== 'string' ||
+      !persisted.subrequestBudgetSnapshot || persisted.actionId !== actionId) {
+    throw new TypeError('durable public-action submission checkpoint is invalid');
+  }
+  const next = advanceHeartbeatWorkflowEnvelope(current, {
+    phase: 'public-readback',
+    workUnit: { kind: 'public-readback', recordId: actionId },
+    cursor: current.cursor,
+    completedWorkUnit: true,
+    publicWrites: current.publicWrites + Math.min(1, persisted.publicWrites ?? 0),
+    lastPublicWriteAt: (persisted.publicWrites ?? 0) > 0
+      ? persisted.lastPublicWriteAt ?? current.lastPublicWriteAt
+      : current.lastPublicWriteAt,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({ ...persisted, envelope: next, stepName });
+}
+
 /** GET-only recovery for the exact job and saved public-action intent. */
+export async function runPublicActionReadbackStep({
 export async function runPublicActionReadbackStep({
   step,
   envelope,
