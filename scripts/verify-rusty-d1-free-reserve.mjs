@@ -322,7 +322,7 @@ function readWorkflowStepCpu(groups, {
     totalCpuMs += instance.cpuMs;
     aggregateCpuSampleCount += instance.cpuSampleCount;
     aggregateCpuSampleIntervalMax = Math.max(aggregateCpuSampleIntervalMax, instance.cpuSampleIntervalMax);
-    if (!instance.cpuSamplesExact) aggregateCpuExact = false;
+    if (!instance.cpuSamplesExact || instance.cpuSampleCount === 0) aggregateCpuExact = false;
     if (instance.perStepEvidenceComplete &&
         instance.perStepCpuSamples.length === instance.expectedStepCount) {
       allPerStepSamples.push(...instance.perStepCpuSamples);
@@ -339,7 +339,12 @@ function readWorkflowStepCpu(groups, {
   let perStepCpuP95Ms = null;
   let perStepCpuMaxMs = null;
   let perStepCpuTargetMet = null;
-  let perStepCpuEvidenceStatus = 'not-exposed-by-cloudflare-workflows-analytics';
+  const hasAnyPerStepEvidence = [...expectedInstanceIds].some(instanceId => {
+    const instance = instances.get(instanceId);
+    return instance.perStepCpuSamples.length > 0 || !instance.perStepEvidenceComplete;
+  });
+  let perStepCpuEvidenceStatus = hasAnyPerStepEvidence
+    ? 'partial-or-sampled-step-cpu-evidence' : 'not-exposed-by-cloudflare-workflows-analytics';
   if (hasCompletePerStepEvidence) {
     perStepCpuP95Ms = percentile(allPerStepSamples, 0.95);
     perStepCpuMaxMs = Math.max(...allPerStepSamples);
@@ -552,12 +557,18 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     workerInvocationCpuWorkflowRequestCount: workerInvocationWorkflowRequestCount,
     workerInvocationCpuEventTypes: [...workerInvocationEventTypes].sort(),
     workerInvocationCpuBaselineOnly: allowLegacyCpuOverTarget,
-    workflowStepCpuSampleCount: workflowStepCpu?.sampleCount ?? 0,
-    workflowStepCpuInstanceCount: workflowStepCpu?.instanceCount ?? 0,
-    workflowStepCpuP95Ms: workflowStepCpu?.p95Ms ?? null,
-    workflowStepCpuMaxMs: workflowStepCpu?.maxMs ?? null,
-    workflowStepCpuTargetMet: workflowStepCpu?.targetMet ?? false,
-    workflowStepCpuSampleInterval: workflowStepCpu?.sampleInterval ?? null
+    workflowCpuAggregateSampleCount: workflowStepCpu?.sampleCount ?? 0,
+    workflowCpuInstanceCount: workflowStepCpu?.instanceCount ?? 0,
+    workflowCpuAggregateTotalMs: workflowStepCpu?.workflowCpuTotalMs ?? null,
+    workflowStepCountTotal: workflowStepCpu?.workflowStepCountTotal ?? 0,
+    workflowCpuAverageMsPerStep: workflowStepCpu?.workflowCpuAverageMsPerStep ?? null,
+    workflowCpuAggregateExact: workflowStepCpu?.workflowCpuAggregateExact ?? false,
+    workflowCpuSampleIntervalMax: workflowStepCpu?.workflowCpuSampleIntervalMax ?? null,
+    workflowStepCpuSampleCount: workflowStepCpu?.perStepCpuSampleCount ?? 0,
+    workflowStepCpuP95Ms: workflowStepCpu?.perStepCpuP95Ms ?? null,
+    workflowStepCpuMaxMs: workflowStepCpu?.perStepCpuMaxMs ?? null,
+    workflowStepCpuTargetMet: workflowStepCpu?.perStepCpuTargetMet ?? null,
+    workflowStepCpuEvidenceStatus: workflowStepCpu?.perStepCpuEvidenceStatus ?? 'not-activated'
   };
 }
 
@@ -738,10 +749,12 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuGroupCount, workerInvocationCpuRequestCount,
     workerInvocationCpuErrorCount, workerInvocationCpuP95Ms,
     workerInvocationCpuP999MaxMs, workerInvocationCpuWorkflowRequestCount,
-    workerInvocationCpuEventTypes, 
-    workerInvocationCpuBaselineOnly, workflowStepCpuSampleCount,
-    workflowStepCpuInstanceCount, workflowStepCpuP95Ms, workflowStepCpuMaxMs,
-    workflowStepCpuTargetMet, workflowStepCpuSampleInterval
+    workerInvocationCpuEventTypes,
+    workerInvocationCpuBaselineOnly, workflowCpuAggregateSampleCount,
+    workflowCpuInstanceCount, workflowCpuAggregateTotalMs, workflowStepCountTotal,
+    workflowCpuAverageMsPerStep, workflowCpuAggregateExact, workflowCpuSampleIntervalMax,
+    workflowStepCpuSampleCount, workflowStepCpuP95Ms, workflowStepCpuMaxMs,
+    workflowStepCpuTargetMet, workflowStepCpuEvidenceStatus
   } = readAccountAnalytics(graphqlResponse, {
     cpuStart,
     cpuUntil,
@@ -795,14 +808,19 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuP999MaxMs,
     workerInvocationCpuWorkflowRequestCount,
     workerInvocationCpuEventTypes,
-    
     workerInvocationCpuBaselineOnly,
+    workflowCpuAggregateSampleCount,
+    workflowCpuInstanceCount,
+    workflowCpuAggregateTotalMs,
+    workflowStepCountTotal,
+    workflowCpuAverageMsPerStep,
+    workflowCpuAggregateExact,
+    workflowCpuSampleIntervalMax,
     workflowStepCpuSampleCount,
-    workflowStepCpuInstanceCount,
     workflowStepCpuP95Ms,
     workflowStepCpuMaxMs,
     workflowStepCpuTargetMet,
-    workflowStepCpuSampleInterval,
+    workflowStepCpuEvidenceStatus,
     freeCronCpuLimitMs: FREE_PLAN_LIMITS.workerCpuLimitMs,
     protectedCronCpuP95TargetMs: FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
     protectedWorkersRequestReserve: FREE_PLAN_LIMITS.workersRequestsPerDay - FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
