@@ -1880,7 +1880,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   platform.readbacks.push('scheduled-comment');
   platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, visible: true, verified: true,
-    remoteId: submission.remoteId, verificationStatus: 'verified',
+    remoteId: submission?.remoteId ?? _actionId, verificationStatus: 'verified',
     ...(intent.kind === 'post' ? {
       profileListed: true, renderedListed: true,
       profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
@@ -2007,7 +2007,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
   platform.readbacks.push('comment-one', 'comment-two');
   platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, visible: true, verified: true,
-    remoteId: submission.remoteId, verificationStatus: 'verified',
+    remoteId: submission?.remoteId ?? _actionId, verificationStatus: 'verified',
     ...(intent.kind === 'post' ? {
       profileListed: true, renderedListed: true,
       profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
@@ -2067,7 +2067,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   platform.readbacks.push('notification-reply:comment-99');
   platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, visible: true, verified: true,
-    remoteId: submission.remoteId, verificationStatus: 'verified',
+    remoteId: submission?.remoteId ?? _actionId, verificationStatus: 'verified',
     threadListed: true,
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
     renderedVerificationStatus: 'verified',
