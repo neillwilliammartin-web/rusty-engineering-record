@@ -132,9 +132,9 @@ query($accountTag: String!, $start: Time!, $end: Time!) {
       ) { sum { requests } }
       workflowStepGroups: workflowsAdaptiveGroups(
         limit: 10000,
-        filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "STEP_START" },
+        filter: { datetimeHour_geq: $start, datetimeHour_leq: $end },
         orderBy: [count_DESC]
-      ) { count }
+      ) { count dimensions { eventType } }
     }
   }
 }`;
@@ -178,10 +178,15 @@ function readAccountAnalytics(response) {
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
-  // STEP_START counts each first execution of a step. Retry attempts and rollback
-  // handlers have separate event types and are excluded from billable step count.
-  const workflowSteps = workflowStepGroups.reduce((total, group) =>
-    total + safeAnalyticsInteger(group?.count, 'account-wide Workflow steps'), 0);
+  // Count only first step starts. Workflow lifecycle, completion, retry and
+  // rollback events are separate analytics groups and are not billable steps.
+  requireCondition(workflowStepGroups.every(group =>
+    typeof group?.dimensions?.eventType === 'string'),
+  'Cloudflare omitted Workflow event-type dimensions; account-wide step usage cannot be verified.');
+  const workflowSteps = workflowStepGroups
+    .filter(group => group.dimensions.eventType === 'STEP_START')
+    .reduce((total, group) =>
+      total + safeAnalyticsInteger(group?.count, 'account-wide Workflow steps'), 0);
   return { aiNeurons, workerRequests, workflowSteps };
 }
 
