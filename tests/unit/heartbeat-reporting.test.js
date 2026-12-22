@@ -985,7 +985,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsVisible, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.heldPublicActions.length, 0);
-  assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.equal(report.visibleButUnverifiedActions.length, 2);
 });
 
 test('duplicate held events for the same job count once and cannot receive PASS', () => {
@@ -1223,19 +1223,59 @@ test('heartbeat report expands multiple per-action readbacks from one durable re
               renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: false },
               verificationRequired: true
             }
+          },
+          {
+            id: heartbeatId + ':public-action:recovery-unverified-three',
+            heartbeatId,
+            at: '2026-12-22T20:46:00.000Z',
+            type: 'public-action-readback-updated',
+            description: 'Readback-only recovery found a visible but unverified comment.',
+            details: {
+              actionId: 'recovery-unverified-three',
+              actionKind: 'thread-participation',
+              attempted: false,
+              readbackOnlyRecovery: true,
+              publicReadbackStatus: 'visible-unverified',
+              publicReadbackVisible: true,
+              publicVerificationStatus: 'unverified',
+              renderedVerificationStatus: 'unverified',
+              renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: false },
+              verificationRequired: true
+            }
+          },
+          {
+            id: heartbeatId + ':public-action:recovery-pending-four',
+            heartbeatId,
+            at: '2026-12-22T20:46:00.000Z',
+            type: 'public-action-readback-updated',
+            description: 'Readback-only recovery remains pending.',
+            details: {
+              actionId: 'recovery-pending-four',
+              actionKind: 'ordinary-comment',
+              attempted: false,
+              readbackOnlyRecovery: true,
+              publicReadbackStatus: 'readback-pending',
+              publicReadbackVisible: false,
+              publicVerificationStatus: 'unknown',
+              renderedVerificationStatus: 'unknown',
+              verificationRequired: true
+            }
           }
         ]
       }
     })]
   });
-  assert.equal(report.publicActionReadbacks.length, 2);
-  assert.equal(report.counts.publicActionsAttempted, 2);
-  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.publicActionReadbacks.length, 4);
+  assert.equal(report.counts.publicActionsAttempted, 2, 'readback-only recovery must not count as a new submission');
+  assert.equal(report.counts.publicActionsVisible, 3);
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
-  assert.equal(report.visibleButUnverifiedActions[0].actionId, 'unverified-two');
+  assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId).sort(), ['recovery-unverified-three', 'unverified-two']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
   assert.match(formatHeartbeatReport(report), /unverified-two/u);
+  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.heldPublicActions[0].actionId, 'recovery-pending-four');
+  assert.match(formatHeartbeatReport(report), /recovery-pending-four/u);
 });
 
 test('a visible comment with an unresolved challenge is visible but not verified and fails the heartbeat', () => {
