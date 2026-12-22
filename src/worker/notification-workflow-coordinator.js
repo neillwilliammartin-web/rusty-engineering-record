@@ -1171,6 +1171,137 @@ export async function runNotificationReplyRenderedReadbackStep({
   });
 }
 
+function normalizedRenderedReplyEvidence(value, checkedAt) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const id = candidate => typeof candidate === 'string' && candidate.trim() &&
+    candidate.length <= 160 && !/[\u0000-\u001f]/u.test(candidate);
+  const capturedAt = Date.parse(value.capturedAt ?? '');
+  const checkedAtMs = Date.parse(checkedAt);
+  if (value.source !== 'firecrawl-rendered-comments' ||
+      value.available !== true || value.visible !== true || value.threadListed !== true ||
+      !id(value.postId) || !id(value.parentCommentId) || !id(value.replyCommentId) ||
+      value.verificationBadge !== 'Verified' || value.verificationBadgeColor !== 'green' ||
+      !Number.isFinite(capturedAt) || capturedAt > checkedAtMs) return null;
+  return Object.freeze({
+    source: value.source,
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: value.postId.trim(),
+    parentCommentId: value.parentCommentId.trim(),
+    replyCommentId: value.replyCommentId.trim(),
+    verificationBadge: value.verificationBadge,
+    verificationBadgeColor: value.verificationBadgeColor,
+    capturedAt: new Date(capturedAt).toISOString()
+  });
+}
+
+/**
+ * Persist one Firecrawl-rendered public-thread capture after the authoritative
+ * API readback. Only the compact badge and identity evidence enters Workflow
+ * history; original post/comment/reply text is never accepted here.
+ */
+export async function runNotificationReplyRenderedReadbackStep({
+  step,
+  envelope,
+  replyJobId,
+  renderedReadbackEvidence,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('rendered notification reply readback requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const recordedAt = validTimestamp(now);
+  const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
+  const evidence = normalizedRenderedReplyEvidence(renderedReadbackEvidence, recordedAt);
+  if (!safeReplyJobId || safeReplyJobId.length > 200 ||
+      /[\u0000-\u001f]/u.test(safeReplyJobId)) {
+    throw new TypeError('rendered notification reply readback requires a valid reply job ID');
+  }
+  if (!evidence) {
+    return Object.freeze({
+      status: 'held',
+      reason: 'rendered-verified-public-readback-not-confirmed',
+      replyJobId: safeReplyJobId,
+      renderedReadbackEvidence: null,
+      envelope: current
+    });
+  }
+  if (current.phase !== 'notification-page' || current.workUnit !== null) {
+    throw new TypeError('rendered reply readback must follow completed notification post work');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      replyJobId: safeReplyJobId,
+      renderedReadbackEvidence: null
+    });
+  }
+  const active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-reply',
+    workUnit: {
+      kind: 'notification-reply',
+      recordId: 'rendered-' + notificationReplyWorkUnitId(safeReplyJobId).slice(6)
+    }
+  });
+  const stepName = getHeartbeatWorkflowStepName(active);
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const runtime = runtimeFactory(env, {
+      workProfile: current.workProfile,
+      budgetScopeId: current.scopeId,
+      subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+    });
+    const record = runtime?.ports?.notifications?.recordRenderedReplyReadbackWorkUnit;
+    if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+        typeof record !== 'function') {
+      throw new TypeError('notification Workflow runtime is missing rendered reply evidence persistence');
+    }
+    const result = await record({
+      replyJobId: safeReplyJobId,
+      renderedReadbackEvidence: evidence,
+      recordedAt
+    });
+    if (!result || !['recorded', 'held', 'unavailable'].includes(result.status)) {
+      throw new TypeError('rendered notification reply evidence persistence returned an invalid result');
+    }
+    return {
+      status: result.status,
+      reason: result.reason ?? null,
+      replyJobId: safeReplyJobId,
+      renderedReadbackEvidence: result.status === 'recorded' ? evidence : null,
+      subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+    };
+  });
+  if (!persisted || !['recorded', 'held', 'unavailable'].includes(persisted.status) ||
+      !persisted.subrequestBudgetSnapshot) {
+    throw new TypeError('durable rendered reply evidence returned an invalid checkpoint');
+  }
+  const completed = persisted.status === 'recorded';
+  const next = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: completed ? 'notification-page' : 'notification-reply',
+    workUnit: completed ? null : active.workUnit,
+    cursor: current.cursor,
+    completedWorkUnit: completed,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.status,
+    reason: persisted.reason,
+    replyJobId: persisted.replyJobId,
+    renderedReadbackEvidence: persisted.renderedReadbackEvidence,
+    envelope: next,
+    stepName
+  });
+}
+
 export async function runNotificationReplyAcknowledgementStep({
   step,
   envelope,
