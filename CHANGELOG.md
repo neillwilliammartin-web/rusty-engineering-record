@@ -1,3 +1,13 @@
+## RUSTY-20261222-022 — separate public submission and API readback work units
+
+- Recorded: 2026-12-22T00:37:14.252Z. Exact tested code-bearing SHA: `14b03dc18aff8ac3ceb6b5be607e33c2877c9418`.
+- Extracted `submitPublicActionWorkUnit()` and `readPublicActionWorkUnit()` from the monolithic heartbeat job path. The legacy runner now calls the two contracts sequentially, preserving its existing intent save, usage reservation, verification, readback classification, outcome persistence and recovery behaviour.
+- The submission unit performs only the public submit operation and returns its transport classification/result. The readback unit performs only the API observation; it never resubmits. Known-disabled actions remain no-network terminal observations. D1 resource-limit errors continue to propagate.
+- Added independent tests proving submission does not perform readback, readback does not resubmit, exact public IDs/verification metadata are retained, and disabled actions do not trigger a GET.
+- **Exact-SHA gates:** Source CI `50936573531` PASS — **1,978/1,978 tests, zero failures**; fast PR feedback `50936573605`, offline verification `50936573567`, first-pass writing `50936573586`, and candidate offline CPU profile `50936573558` all PASS. Production and isolated builds were dry-runs only.
+- **Boundary:** these are independently callable contracts, not yet separate durable Workflow steps. The next extraction must checkpoint a bounded, replay-safe submission receipt before a separate GET-only readback step. It must not repeat an uncertain POST if the Workflow restarts between network acceptance and checkpoint persistence.
+- **Safety:** PR #963 remains draft/unmerged. Worker v331, :15/:45 Cron, production D1/KV, secrets, Gemma 4 26B and live Moltbook activity are untouched. No production Workflow resource/binding, migration, live API request, public write, challenge replay, manual heartbeat or deployment. £0 / Cloudflare Free only; CPU compliance remains unresolved.
+
 ## RUSTY-20261222-021 — rendered Verified reply acknowledgement
 
 - Recorded: 2026-12-22T00:31Z. Exact tested code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`. All five exact-SHA gates passed; Source CI [50935593160] passed **1,974/1,974, zero failures**.
