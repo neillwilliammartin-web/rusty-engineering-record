@@ -908,10 +908,11 @@ test('unknown scheduled failures are not blindly retried or logged with arbitrar
   assert.equal(JSON.stringify(logged[0]).includes('token-do-not-log'), false);
 });
 
-test('scheduled error telemetry preserves a safe nested cause without exposing the exception text', async () => {
+test('scheduled error telemetry preserves a safe nested cause and source frame without exposing stack text', async () => {
   const logged = [];
   const outer = new Error('Bearer secret-token');
   outer.name = 'Bearer secret-name';
+  outer.stack = 'Error: Bearer secret-token\\n    at scheduledHandler (index.js:123:45)\\n    at process (node:internal/process/task_queues:95:5)';
   outer.cause = new Error('intermediate', {
     cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
   });
@@ -923,8 +924,30 @@ test('scheduled error telemetry preserves a safe nested cause without exposing t
   assert.equal(result.errorCode, 'RST-NET-005');
   assert.equal(logged[0].sourceErrorCode, 'ECONNRESET');
   assert.equal(logged[0].sourceErrorName, 'Error');
+  assert.equal(logged[0].sourceErrorFrame, 'index.js:123:45');
   assert.equal(logged[0].errorCode, 'RST-NET-005');
-  assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer/);
+  assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer|task_queues/);
+});
+
+test('heartbeat-step failures retain only the safe bundle source frame and stage', async () => {
+  const logged = [];
+  const error = Object.assign(new Error('internal failure'), { code: 'RST-RUN-001' });
+  error.stack = 'Error: internal failure\\n    at scheduledHeartbeat (index.js:456:78)\\n    at process (node:internal/process/task_queues:95:5)';
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() { throw error; }
+    }),
+    logger: { info(entry) { logged.push(entry); }, error(entry) { logged.push(entry); } },
+    maxStepsPerCron: 1,
+    sleep: async () => {}
+  });
+  const result = await handler(tick(), {});
+  const batch = logged.find(entry => entry.event === 'rusty-worker-step-batch-finished');
+  assert.equal(result.failureStage, 'run-heartbeat-step');
+  assert.equal(result.sourceErrorFrame, 'index.js:456:78');
+  assert.equal(batch.failureStage, 'run-heartbeat-step');
+  assert.equal(batch.sourceErrorFrame, 'index.js:456:78');
+  assert.doesNotMatch(JSON.stringify(logged), /internal failure|task_queues/);
 });
 
 
