@@ -321,6 +321,10 @@ test('definitive GET recovery closes its durable submission marker in the same W
       savedOutcome = { ...outcome, recordedAt: now };
       return true;
     },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    },
     async updateJob(updated) {
       savedJob = updated;
       calls.push(['update-job', updated.state]);
@@ -366,8 +370,8 @@ test('definitive GET recovery closes its durable submission marker in the same W
   assert.deepEqual(calls, [
     ['GET', actionId],
     ['record-outcome', 'visible'],
-    ['update-job', 'completed'],
-    ['complete-marker', actionId, 'visible']
+    ['complete-marker', actionId, 'visible'],
+    ['update-job', 'completed']
   ]);
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(step.calls[0].options.retries.limit, 0);
