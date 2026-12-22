@@ -104,7 +104,7 @@ function evaluate(overrides = {}) {
     workerSettingsResponse: workerSettingsResponse(),
     since,
     until,
-    cpuStart: '2026-12-20T00:00:00.000Z',
+    cpuStart: '2026-12-20T02:30:00.000Z',
     ...overrides
   });
 }
