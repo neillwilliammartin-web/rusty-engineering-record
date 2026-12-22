@@ -1037,11 +1037,6 @@ export async function runNotificationReplySelectionStep({
  * Selection and acknowledgement share one zero-retry durable unit; the saved
  * result contains IDs and status only, never comment or draft text.
  */
-/**
- * Persist externally captured Firecrawl proof for one completed notification
- * reply. This step does not fetch pages or submit public actions; it only
- * records bounded badge/visibility metadata after the capture has been made.
- */
 export async function runNotificationReplyAcknowledgementStep({
   step,
   envelope,
