@@ -33,7 +33,7 @@ const POSTS_DOM_CAPTURE = String.raw`(() => {
   const links = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
     href: safeHref(anchor.href),
     text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
-  })).filter(link => /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
+  })).filter(link => link.href && /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
   return "__RUSTY_POSTS_DOM__" + JSON.stringify({ items, links });
 })()`;
 const COMMENTS_DOM_CAPTURE = String.raw`(() => {
@@ -54,7 +54,7 @@ const COMMENTS_DOM_CAPTURE = String.raw`(() => {
   const links = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
     href: safeHref(anchor.href),
     text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
-  })).filter(link => /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
+  })).filter(link => link.href && /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
   return "__RUSTY_COMMENTS_DOM__" + JSON.stringify({ items, links });
 })()`;
 
