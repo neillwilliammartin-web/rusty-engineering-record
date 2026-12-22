@@ -207,7 +207,7 @@ function expectedNaturalCronSlots(from, until) {
   return slots;
 }
 
-function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false }) {
+function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false, workflowCreatedOn = null }) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
     'Cloudflare GraphQL returned errors; account-wide usage cannot be verified.');
@@ -258,9 +258,41 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   requireCondition(seenCronSlots.size === expectedCronSlots.size &&
     [...expectedCronSlots].every(slot => seenCronSlots.has(slot)),
     'Rusty Worker CPU history is missing one or more expected natural Cron slots.');
-  const medianUs = percentile(cpuValues, 0.5);
-  const p95Us = percentile(cpuValues, 0.95);
-  const maxUs = Math.max(...cpuValues);
+  // Keep the full 48-hour Cron history as the auditable baseline, but once the
+  // Workflow resource exists, enforce launcher CPU only on invocations scheduled
+  // at or after resource creation. Legacy monolithic samples must not block the
+  // post-activation acceptance check.
+  const activationTimestamp = allowLegacyCpuOverTarget ? null : Date.parse(workflowCreatedOn ?? '');
+  if (!allowLegacyCpuOverTarget) {
+    requireCondition(Number.isFinite(activationTimestamp),
+      'The active Rusty Workflow has no trustworthy activation timestamp.');
+  }
+  const scheduledSamples = cpuGroups.map((group, index) => ({
+    slot: Math.floor(Date.parse(group.scheduledDatetime) / 60_000),
+    scheduledTimestamp: Date.parse(group.scheduledDatetime),
+    cpuUs: cpuValues[index]
+  }));
+  const postActivationSamples = allowLegacyCpuOverTarget
+    ? []
+    : scheduledSamples.filter(sample => sample.scheduledTimestamp >= activationTimestamp);
+  const baselineSamples = allowLegacyCpuOverTarget
+    ? scheduledSamples
+    : scheduledSamples.filter(sample => sample.scheduledTimestamp < activationTimestamp);
+  if (!allowLegacyCpuOverTarget) {
+    const postActivationStart = new Date(Math.max(Date.parse(cpuStart), activationTimestamp)).toISOString();
+    const expectedPostActivationSlots = expectedNaturalCronSlots(postActivationStart, cpuUntil);
+    requireCondition(expectedPostActivationSlots.size > 0,
+      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
+    const seenPostActivationSlots = new Set(postActivationSamples.map(sample => sample.slot));
+    requireCondition(postActivationSamples.length === expectedPostActivationSlots.size &&
+      [...expectedPostActivationSlots].every(slot => seenPostActivationSlots.has(slot)),
+    'Post-activation Rusty Cron CPU history is missing one or more expected natural slots.');
+  }
+  const measuredScheduledSamples = allowLegacyCpuOverTarget ? scheduledSamples : postActivationSamples;
+  const measuredCpuValues = measuredScheduledSamples.map(sample => sample.cpuUs);
+  const medianUs = percentile(measuredCpuValues, 0.5);
+  const p95Us = percentile(measuredCpuValues, 0.95);
+  const maxUs = Math.max(...measuredCpuValues);
   const medianMs = medianUs / 1000;
   const p95Ms = p95Us / 1000;
   const maxMs = maxUs / 1000;
@@ -339,6 +371,9 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     aiNeurons,
     workerRequests,
     scheduledCpuSampleCount: cpuGroups.length,
+    scheduledCpuBaselineSampleCount: baselineSamples.length,
+    scheduledCpuPostActivationSampleCount: postActivationSamples.length,
+    scheduledCpuActivationTime: allowLegacyCpuOverTarget ? null : new Date(activationTimestamp).toISOString(),
     scheduledCpuWindow: { from: cpuStart, to: cpuUntil },
     scheduledCpuMedianMs: medianMs,
     scheduledCpuP95Ms: p95Ms,
@@ -368,7 +403,12 @@ function readWorkflowInventory(response) {
   requireCondition(active.every(workflow => workflow?.name === EXPECTED_WORKFLOW_NAME),
     'Another active Cloudflare Workflow exists; account-wide step usage requires review before release.');
   const expectedWorkflow = active.find(workflow => workflow?.name === EXPECTED_WORKFLOW_NAME) ?? null;
+  let expectedWorkflowCreatedOn = null;
   if (expectedWorkflow) {
+    const createdTimestamp = Date.parse(expectedWorkflow.created_on ?? '');
+    requireCondition(Number.isFinite(createdTimestamp),
+      'The active Rusty Workflow has no valid creation timestamp for CPU baseline separation.');
+    expectedWorkflowCreatedOn = new Date(createdTimestamp).toISOString();
     requireCondition(expectedWorkflow.script_name === 'rusty-moltbook-live' &&
       expectedWorkflow.class_name === 'RustyResearchWorkflow',
     'The active Rusty Workflow is attached to an unexpected Worker script or class.');
@@ -407,6 +447,7 @@ function readWorkflowInventory(response) {
   return {
     activeWorkflowCount: active.length,
     expectedWorkflowPresent: expectedWorkflow !== null,
+    expectedWorkflowCreatedOn,
     plannedStepsPerHeartbeat: FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
     plannedStepsPerDay,
     freeWorkflowStepsPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay,
@@ -507,6 +548,7 @@ export function evaluateCloudflareFreeReserve({
   const {
     aiNeurons, workerRequests, scheduledCpuSampleCount,
     scheduledCpuWindow, scheduledCpuMedianMs, scheduledCpuP95Ms, scheduledCpuMaxMs,
+    scheduledCpuBaselineSampleCount, scheduledCpuPostActivationSampleCount, scheduledCpuActivationTime,
     scheduledCpuTargetMet, scheduledCpuBaselineOnly, workflowCpuWindow,
     workerInvocationCpuGroupCount, workerInvocationCpuRequestCount,
     workerInvocationCpuErrorCount, workerInvocationCpuP95Ms,
@@ -517,7 +559,8 @@ export function evaluateCloudflareFreeReserve({
     cpuStart,
     cpuUntil,
     workflowCpuStart,
-    allowLegacyCpuOverTarget: !workflow.expectedWorkflowPresent
+    allowLegacyCpuOverTarget: !workflow.expectedWorkflowPresent,
+    workflowCreatedOn: workflow.expectedWorkflowCreatedOn
   });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
@@ -552,6 +595,9 @@ export function evaluateCloudflareFreeReserve({
     scheduledCpuMedianMs,
     scheduledCpuP95Ms,
     scheduledCpuMaxMs,
+    scheduledCpuBaselineSampleCount,
+    scheduledCpuPostActivationSampleCount,
+    scheduledCpuActivationTime,
     scheduledCpuTargetMet,
     scheduledCpuBaselineOnly,
     workflowCpuWindow,
