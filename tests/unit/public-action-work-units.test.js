@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  submitPublicActionWorkUnit,
+  readPublicActionWorkUnit
+} from '../../src/application/heartbeat-engine.js';
+
+test('public submission checkpoint excludes challenge answers and raw response bodies', async () => {
+  const secretChallengeAnswer = 'challenge-answer-must-not-enter-workflow-state';
+  const privateResponseBody = 'private-response-body-must-not-enter-workflow-state';
+  const intent = {
+    id: 'workflow-public-action-sanitization',
+    idempotencyKey: 'moltbook:workflow-public-action-sanitization',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public reply.' }
+  };
+  let readbackInput = null;
+  const platform = {
+    async submit() {
+      return {
+        accepted: true,
+        status: 201,
+        remoteId: 'remote-comment-1',
+        submittedAt: '2026-12-22T00:30:00.000Z',
+        verificationRequired: true,
+        verificationStatus: 'verified',
+        verified: true,
+        verificationAnswerSubmitted: secretChallengeAnswer,
+        responseBody: { content: privateResponseBody }
+      };
+    },
+    async readPublic(_actionId, _intent, submissionResult) {
+      readbackInput = submissionResult;
+      return {
+        available: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        remoteId: 'remote-comment-1',
+        threadListed: true,
+        readbackSource: 'authenticated-thread-comments',
+        evidence: 'exact public reply found'
+      };
+    }
+  };
+
+  const submitted = await submitPublicActionWorkUnit({ platform, intent });
+  assert.equal(submitted.transportOutcome, 'accepted');
+  assert.deepEqual(submitted.submissionResult, {
+    accepted: true,
+    status: 201,
+    remoteId: 'remote-comment-1',
+    submittedAt: '2026-12-22T00:30:00.000Z',
+    verificationRequired: true,
+    verificationStatus: 'verified',
+    verified: true
+  });
+  assert.equal(JSON.stringify(submitted).includes(secretChallengeAnswer), false);
+  assert.equal(JSON.stringify(submitted).includes(privateResponseBody), false);
+
+  const observed = await readPublicActionWorkUnit({
+    platform,
+    intent,
+    submissionResult: submitted.submissionResult,
+    transportOutcome: submitted.transportOutcome,
+    nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(readbackInput.verificationAnswerSubmitted, undefined);
+  assert.equal(readbackInput.responseBody, undefined);
+  assert.equal(JSON.stringify(observed).includes(secretChallengeAnswer), false);
+  assert.equal(JSON.stringify(observed).includes(privateResponseBody), false);
+});
