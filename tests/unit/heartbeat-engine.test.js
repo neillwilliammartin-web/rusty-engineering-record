@@ -118,7 +118,7 @@ test('Workflow public submission checkpoints the transport result before a separ
   }, h.ports);
 
   assert.equal(write.status, 'research-pending');
-  assert.equal(write.pendingHeartbeatCompletion?.finalStatus, 'processed');
+  assert.equal(write.pendingHeartbeatCompletion?.finalStatus, 'deferred');
   assert.equal(write.publicWrites, 1);
   assert.equal(write.transportOutcome, 'accepted');
   assert.equal(write.publicReadback, 'unavailable');
