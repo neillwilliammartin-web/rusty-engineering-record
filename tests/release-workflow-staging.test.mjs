@@ -54,7 +54,7 @@ test('production promotion uploads an undeployed version and uses the stable Wor
 
 test('failed post-upload release stages restore the previous version if the candidate received traffic', () => {
   assert.ok(releaseWorkflow.includes(
-    "if: ${{ failure() && steps.candidate_version.outcome == 'success' }}"
+    "if: ${{ always() && (failure() || cancelled()) && steps.candidate_version.outcome == 'success' }}"
   ));
   assert.match(releaseWorkflow, /wrangler rollback "\$PREVIOUS_VERSION_ID"/);
   assert.doesNotMatch(releaseWorkflow, /wrangler versions rollback/);
