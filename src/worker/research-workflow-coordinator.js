@@ -105,7 +105,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
         const sources = planDiscussionDiscoverySources({
           now, workProfile: envelope.workProfile, hasSearch: true
         });
-        plan = await repository.saveResearchRecord({
+        const planRecord = {
           id: planId,
           kind: 'discussion-discovery-plan',
           lane: 'owner_other',
@@ -116,7 +116,13 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
           workProfile: envelope.workProfile,
           status: 'in-progress',
           sources
-        });
+        };
+        if (typeof repository.createResearchRecordIfAbsent === 'function') {
+          const claimed = await repository.createResearchRecordIfAbsent(planRecord);
+          plan = claimed?.record ?? null;
+        } else {
+          plan = await repository.saveResearchRecord(planRecord);
+        }
       }
       if (plan?.scanId === discoveryScanId && Array.isArray(plan.sources) &&
           ['a', 'b', 'all'].includes(plan.workProfile)) {
