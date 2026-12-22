@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const releaseWorkflow = readFileSync(
+  new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
+  'utf8'
+);
+
+function stepIndex(name) {
+  const index = releaseWorkflow.indexOf(`- name: ${name}`);
+  assert.notEqual(index, -1, `Missing release step: ${name}`);
+  return index;
+}
+
+test('registers the production Workflow while the previous Worker version is still live', () => {
+  const capturePrevious = stepIndex('Capture the currently active 100 percent Worker version for rollback');
+  const triggerPreview = stepIndex('Preview trigger and Workflow registration without changing production');
+  const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
+  const register = stepIndex('Register the production Workflow resource before promoting the Worker version');
+  const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+  const promote = stepIndex('Promote the exact staged candidate version to 100 percent');
+  const verifyBundle = stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact');
+  const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+
+  assert.ok(capturePrevious < triggerPreview);
+  assert.ok(triggerPreview < upload);
+  assert.ok(upload < register);
+  assert.ok(register < verifyResource);
+  assert.ok(verifyResource < promote);
+  assert.ok(promote < verifyBundle);
+  assert.ok(verifyBundle < verifyBindings);
+  assert.ok(verifyBindings < verifyTraffic);
+});
+
+test('production promotion uses an undeployed version upload and explicit trigger registration, not one-step deploy', () => {
+  const start = stepIndex('Capture the currently active 100 percent Worker version for rollback');
+  const end = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const releaseBlock = releaseWorkflow.slice(start, end);
+
+  assert.match(releaseBlock, /wrangler versions upload/);
+  assert.match(releaseBlock, /wrangler triggers deploy --config wrangler\.production-live\.jsonc/);
+  assert.match(releaseBlock, /wrangler versions deploy/);
+  assert.doesNotMatch(
+    releaseBlock,
+    /wrangler deploy\s+["']?\$RUNNER_TEMP\/rusty-deploy\/index\.js["']?\s+--no-bundle\s+--config/
+  );
+});
+
+test('failed post-upload release stages restore the previous version if the candidate received traffic', () => {
+  assert.ok(releaseWorkflow.includes(
+    "if: ${{ failure() && steps.candidate_version.outcome == 'success' }}"
+  ));
+  assert.match(releaseWorkflow, /wrangler versions rollback "\$PREVIOUS_VERSION_ID"/);
+  assert.match(releaseWorkflow, /active_candidate/);
+  assert.match(releaseWorkflow, /Previous Worker version restored to 100 percent/);
+});
+
+test('Workflow registration is checked before promotion while Cron and old traffic remain unchanged', () => {
+  const start = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+  const end = stepIndex('Promote the exact staged candidate version to 100 percent');
+  const prePromotion = releaseWorkflow.slice(start, end);
+
+  assert.match(prePromotion, /rusty-research-workflow/);
+  assert.match(prePromotion, /RustyResearchWorkflow/);
+  assert.match(prePromotion, /PREVIOUS_VERSION_ID/);
+  assert.match(prePromotion, /15,45 \\* \\* \\* \\*/);
+});
