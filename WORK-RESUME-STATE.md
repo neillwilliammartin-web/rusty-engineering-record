@@ -1,3 +1,25 @@
+## 2026-12-22T00:10Z — notification post and reply Workflow units integrated
+
+- **Candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. PR remains open, draft and unmerged; GitHub currently reports `mergeable=false`. Do not merge or deploy.
+- **Latest tested code-bearing SHA:** `30bcef536f94d8fd1abfd483e7fda2db877cb353`. All five exact-SHA gates passed:
+  - Source CI [50932117816]: **1,964/1,964 offline tests passed, zero failures**; workflow YAML checks **11/11**; exact-SHA offline acceptance proof passed.
+  - Fast PR feedback [50932118012].
+  - Offline verification regression checks [50932117783].
+  - First-pass writing regression [50932117800].
+  - Candidate offline CPU profile [50932117767].
+- **Notification processing now connected as durable zero-automatic-retry units:**
+  - Read/classify one bounded inbox page; persist public items independently; unknown event types remain durable and keep the inbox cursor held.
+  - Select a bounded post inventory from saved public notifications and retry markers. Process one post's comment pages and one comment work unit at a time.
+  - Persist comment-page cursors only after selected comments have durable completion markers. Commit the normal scan cursor after each completed normal post; prioritised retries never rewind it.
+  - On a genuine comment-read failure, persist a retry marker and preserve the existing comment cursor. Previously saved public notification content may be used as fallback. A budget-deferred read is never bypassed.
+  - Select one due saved public-comment notification and draft/queue it in its own durable step. The selected ID, not comment content, is carried in the envelope. Existing AI attempt reservation, deterministic job identity, editorial checks and cooldown logic are reused. At most one notification reply draft is attempted per heartbeat.
+  - Hold the inbox-page cursor while selected post work or additional eligible reply drafts remain. Once the page is fully drained, its commit resets the per-page scan cursor as in the legacy synchroniser.
+- **Home-read policy reconciliation:** supplementary `/home` reads remain deferred while the primary inbox is being drained. The Workflow does not call the home step; the runtime notification adapter does not pass a separate `homeReadClient`. The optional helper rejects pre-inbox use and is only permitted after the inbox cursor is null. This follows the production release branch decision.
+- **Evidence boundary:** production and isolated Wrangler builds were dry-run only. Offline acceptance proof recorded arithmetic/post checks 10/10 and comment/notification draft checks 100/100 with zero Cloudflare resource use. Offline Node/V8 CPU results are not Cloudflare per-step CPU evidence. Live Worker v331 CPU issue and the earlier logical `RST-RUN-001` failure remain unresolved.
+- **Next engineering action:** extract the public-write, authoritative rendered-readback and notification-acknowledgement phases. Do not treat an API response as public success; require the Moltbook rendered green Verified badge. Preserve the 55/day shared comment/reply cap, 15/day notification-reply subcap, max three public actions per heartbeat, 21-second write gap, public-only handling, and request-budget lanes.
+- **Safety:** Worker v331 at 100% traffic, natural :15/:45 Cron, production D1/KV, secrets, AI model assignments, Moltbook activity and production configuration remain untouched. No production Workflow resource/binding, migration, live Moltbook request/write, synthetic heartbeat, challenge replay, manual restart or deployment. £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default AI brain. Barry Onions and retired Floot Rusty remain untouched.
+
+---
 ## 2026-12-22T00:10Z — durable notification reply drafting and deferred page cursor commit
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`. Exact tested head before this resume-state update: `30bcef536f94d8fd1abfd483e7fda2db877cb353`. PR is open/draft/unmerged/mergeable.
