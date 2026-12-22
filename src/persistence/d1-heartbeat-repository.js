@@ -792,8 +792,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
         WHERE submission.record_type='action_submission'
           AND submission.state IN ('started','receipt-saved')
-          AND job.state IN ('running','deferred')
-          AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
+          AND (
+            (job.state IN ('running','deferred') AND
+              (job.next_attempt_at IS NULL OR job.next_attempt_at<=?))
+            OR
+            (job.state IN ('completed','held') AND
+              json_extract(outcome.payload_json,'$.resolution.state') IN ('visible','not-visible'))
+          )
           AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
         ORDER BY submission.created_at ASC,submission.record_id ASC
         LIMIT ?`, timestamp, bounded);
