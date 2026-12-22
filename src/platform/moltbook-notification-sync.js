@@ -1211,6 +1211,30 @@ function sameRenderedNotificationReplyEvidence(left, right) {
   return keys.every(key => left[key] === right[key]);
 }
 
+async function readNotificationReplyPublicActionState(repository, jobId) {
+  if (typeof repository?.listPublicActionStatesForJobs === 'function') {
+    const states = await repository.listPublicActionStatesForJobs([jobId]);
+    if (!Array.isArray(states)) {
+      throw new TypeError('notification reply public action state lookup returned an invalid list');
+    }
+    const state = states.find(item => item?.jobId === jobId && item?.intent);
+    return state ? {
+      actionId: state.intent.id,
+      intent: state.intent,
+      outcome: state.outcome ?? null
+    } : null;
+  }
+  if (typeof repository?.getPublicOutcome === 'function') {
+    const outcome = await repository.getPublicOutcome(jobId);
+    return outcome ? {
+      actionId: jobId,
+      intent: { id: jobId, kind: 'notification-reply', payload: { notificationId: null } },
+      outcome
+    } : null;
+  }
+  return null;
+}
+
 function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
   const rendered = outcome?.renderedReadbackEvidence ?? {};
@@ -2358,7 +2382,8 @@ export function createMoltbookNotificationSynchronizer({
       }
       if (typeof repository.getJob !== 'function' ||
           typeof repository.getNotification !== 'function' ||
-          typeof repository.getPublicOutcome !== 'function' ||
+          (typeof repository.listPublicActionStatesForJobs !== 'function' &&
+           typeof repository.getPublicOutcome !== 'function') ||
           (typeof repository.recordRenderedReadbackEvidence !== 'function' &&
             typeof repository.recordOutcome !== 'function' &&
             typeof repository.setPublicOutcome !== 'function')) {
@@ -2379,7 +2404,13 @@ export function createMoltbookNotificationSynchronizer({
           notification.expiredAt || notification.retiredAt) {
         return Object.freeze({ status: 'held', reason: 'notification-is-not-pending-for-this-reply' });
       }
-      const outcome = await repository.getPublicOutcome(safeReplyJobId);
+      const publicActionState = await readNotificationReplyPublicActionState(repository, safeReplyJobId);
+      if (!publicActionState || publicActionState.intent?.kind !== 'notification-reply' ||
+          publicActionState.intent?.payload?.notificationId !== notification.id ||
+          typeof publicActionState.actionId !== 'string' || !publicActionState.actionId.trim()) {
+        return Object.freeze({ status: 'held', reason: 'authoritative-public-readback-not-confirmed' });
+      }
+      const outcome = publicActionState.outcome;
       if (!outcome || typeof outcome !== 'object') {
         return Object.freeze({ status: 'held', reason: 'authoritative-public-readback-not-confirmed' });
       }
@@ -2405,16 +2436,18 @@ export function createMoltbookNotificationSynchronizer({
         });
       }
       if (typeof repository.recordRenderedReadbackEvidence === 'function') {
-        const saved = await repository.recordRenderedReadbackEvidence(safeReplyJobId, normalizedEvidence);
+        const saved = await repository.recordRenderedReadbackEvidence(publicActionState.actionId, normalizedEvidence);
         if (saved === false) throw new Error('rendered-notification-reply-readback-save-not-confirmed');
       } else if (typeof repository.recordOutcome === 'function') {
-        await repository.recordOutcome({ actionId: safeReplyJobId, ...candidateOutcome });
+        await repository.recordOutcome({ actionId: publicActionState.actionId, ...candidateOutcome });
       } else {
-        const saved = await repository.setPublicOutcome(safeReplyJobId, candidateOutcome);
+        const saved = await repository.setPublicOutcome(publicActionState.actionId, candidateOutcome);
         if (saved === false) throw new Error('rendered-notification-reply-readback-save-not-confirmed');
       }
-      const confirmed = await repository.getPublicOutcome(safeReplyJobId);
-      if (!isVerifiedRenderedNotificationReply(notification, job, confirmed, at) ||
+      const confirmedState = await readNotificationReplyPublicActionState(repository, safeReplyJobId);
+      const confirmed = confirmedState?.outcome;
+      if (confirmedState?.actionId !== publicActionState.actionId ||
+          !isVerifiedRenderedNotificationReply(notification, job, confirmed, at) ||
           !sameRenderedNotificationReplyEvidence(
             normalizedEvidence, confirmed?.renderedReadbackEvidence
           )) {
@@ -2679,7 +2712,8 @@ export function createMoltbookNotificationSynchronizer({
       }
       if (typeof repository.getNotification !== 'function' ||
           typeof repository.getJob !== 'function' ||
-          typeof repository.getPublicOutcome !== 'function' ||
+          (typeof repository.listPublicActionStatesForJobs !== 'function' &&
+           typeof repository.getPublicOutcome !== 'function') ||
           typeof repository.acknowledgeNotification !== 'function') {
         return Object.freeze({ status: 'unavailable', reason: 'verified-notification-acknowledgement-storage-unavailable' });
       }
@@ -2713,8 +2747,11 @@ export function createMoltbookNotificationSynchronizer({
           job.state !== 'completed') {
         return Object.freeze({ status: 'held', reason: 'reply-job-is-not-confirmed-complete' });
       }
-      const outcome = await repository.getPublicOutcome(safeReplyJobId);
-      if (!isVerifiedRenderedNotificationReply(notification, job, outcome, at) ||
+      const publicActionState = await readNotificationReplyPublicActionState(repository, safeReplyJobId);
+      const outcome = publicActionState?.outcome;
+      if (!publicActionState || publicActionState.intent?.kind !== 'notification-reply' ||
+          publicActionState.intent?.payload?.notificationId !== safeNotificationId ||
+          !isVerifiedRenderedNotificationReply(notification, job, outcome, at) ||
           (renderedReadbackEvidence !== null &&
             !sameRenderedNotificationReplyEvidence(renderedReadbackEvidence, outcome?.renderedReadbackEvidence))) {
         return Object.freeze({ status: 'held', reason: 'rendered-verified-public-readback-not-confirmed' });
