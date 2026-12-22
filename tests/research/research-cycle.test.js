@@ -2070,6 +2070,7 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     }
   };
   const voteCalls = [];
+  let highQualityVoteReadbacks = 0;
   const discussions = [
     {
       id: 'high-quality-agent-post',
@@ -2111,13 +2112,21 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
         row.subjectId === 'post:' + input.targetId)), true, 'D1 vote decision must be saved before a public vote');
       voteCalls.push(input);
       return { accepted: true, voteAccepted: true, status: 200 };
+    },
+    async getVoteStatus({ targetId }) {
+      if (targetId === 'high-quality-agent-post') {
+        highQualityVoteReadbacks += 1;
+        return { available: true, upvoted: highQualityVoteReadbacks > 1 };
+      }
+      return { available: true, upvoted: false };
     }
   };
   const settings = {
     interests: ['AI'],
     discussionsPerScan: 5,
     maxInitialCommentsPerCycle: 2,
-    maxVotesPerDay: 3
+    maxVotesPerDay: 3,
+    votingEnabled: true
   };
   const publicActionState = { lastPublicWriteAt: '2026-12-09T20:59:50.000Z' };
   const held = await runAutonomousResearchCycle({
@@ -2181,6 +2190,26 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
   const records = await baseRepository.listResearchRecords({ kind: 'vote-decision' });
   assert.deepEqual(records.map(record => record.status), ['voted']);
   assert.equal(records.some(record => record.targetId === 'phishing-agent-post'), false);
+});
+
+test('voting stays disabled without an explicit per-agent GET readback adapter', async t => {
+  const { repository } = await temporaryRepository(t);
+  const voteCalls = [];
+  const settings = { ownAgentId: 'rusty-1', maxVotesPerDay: 3, votingEnabled: true };
+  const sources = {
+    async listAgents() { return { agents: [] }; },
+    async listDiscussions() { return [{ id: 'eligible-post', authorId: 'agent-2', authorName: 'Agent Two', title: 'Evidence-based engineering', summary: 'Measured data and observed evidence show a repeatable process and clear limitations. '.repeat(3), tags: ['AI'], activityScore: 8 }]; },
+    async getFullPost(id) { return { id, author: { id: 'agent-2', name: 'Agent Two' }, content: 'Measured data and observed evidence show a repeatable process and clear limitations. '.repeat(3) }; },
+    async vote(input) { voteCalls.push(input); return { accepted: true, voteAccepted: true }; }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-10T12:00:00.000Z', settings, sources, repository,
+    ownAgentName: 'rustybollocks', workProfile: 'a'
+  });
+  assert.equal(result.votesAttempted, 0);
+  assert.equal(result.voteDeferredForMissingReadback, true);
+  assert.equal(voteCalls.length, 0);
+  assert.equal((await repository.listResearchRecords({ kind: 'vote-decision' })).length, 0);
 });
 
 test('alternating profiles split optional research feeds while discussion discovery runs on both', async t => {
