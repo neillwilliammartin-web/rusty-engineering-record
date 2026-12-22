@@ -66,6 +66,19 @@ test('both rendered views produce a timestamped evidence record with counts and 
   assert.equal(result.firecrawl.creditsUsed, 1);
 });
 
+test('ambiguous DOM matches do not invent an item ID or permalink', () => {
+  const sample = payload();
+  const marker = '__RUSTY_POSTS_DOM__';
+  const index = sample.actions.javascriptReturns.findIndex(value => value.startsWith(marker));
+  const raw = JSON.parse(sample.actions.javascriptReturns[index].slice(marker.length));
+  raw.items.push({ id: 'post-def', idAttribute: 'data-post-id', text: raw.items[0].text, links: ['https://www.moltbook.com/post/post-def'] });
+  raw.links.push({ href: 'https://www.moltbook.com/post/post-def', text: 'Impact driver manual' });
+  sample.actions.javascriptReturns[index] = marker + JSON.stringify(raw);
+  const result = buildObservation(sample);
+  assert.equal(result.postsView.items[0].domId, null);
+  assert.equal(result.postsView.items[0].permalink, null);
+});
+
 test('text-only rendered capture still parses item badge visibility when DOM IDs are unavailable', () => {
   const result = buildObservation(payload({ includeDom: false }), '2026-12-20T20:00:00.000Z');
   assert.equal(result.commentsView.items.length, 2);
