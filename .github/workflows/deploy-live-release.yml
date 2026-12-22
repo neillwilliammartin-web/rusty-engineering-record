@@ -551,7 +551,7 @@ jobs:
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact staging version is live at 100 percent, uses the existing natural Cron and legacy handler, and has no Workflow binding."
 
-      - name: Create the approved production Workflow resource against the staged class
+      - name: Create the approved production Workflow resource after deploying its class
         id: workflow_registration
         shell: bash
         env:
