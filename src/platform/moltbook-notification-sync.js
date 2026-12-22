@@ -2312,17 +2312,29 @@ export function createMoltbookNotificationSynchronizer({
       const records = await listPending(500);
       if (!Array.isArray(records)) throw new TypeError('pending notification reply selection returned an invalid list');
       const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
-      const candidates = recoverable.filter(item =>
-        item?.source === 'moltbook-post-comment' &&
-        typeof item.id === 'string' && item.id.trim() && item.id.length <= 200 &&
-        typeof item.postId === 'string' && item.postId.trim() && item.postId.length <= 160 &&
-        typeof item.commentId === 'string' && item.commentId.trim() && item.commentId.length <= 160 &&
-        typeof item.authorName === 'string' && item.authorName.trim() &&
-        item.authorName.trim() !== agentName && item.authorName.length <= 160 &&
-        typeof item.content === 'string' && item.content.trim() && item.content.length <= 16_000 &&
-        iso(item.receivedAt) && !isNotificationReplyExpired(item.receivedAt, at) &&
-        !item.acknowledgedAt && !item.expiredAt && !item.retiredAt
-      );
+      const candidates = [];
+      for (const item of recoverable) {
+        if (item?.source !== 'moltbook-post-comment' ||
+            typeof item.id !== 'string' || !item.id.trim() || item.id.length > 200 ||
+            typeof item.postId !== 'string' || !item.postId.trim() || item.postId.length > 160 ||
+            typeof item.commentId !== 'string' || !item.commentId.trim() || item.commentId.length > 160 ||
+            typeof item.authorName !== 'string' || !item.authorName.trim() ||
+            item.authorName.trim() === agentName || item.authorName.length > 160 ||
+            typeof item.content !== 'string' || !item.content.trim() || item.content.length > 16_000 ||
+            !iso(item.receivedAt) || isNotificationReplyExpired(item.receivedAt, at) ||
+            item.acknowledgedAt || item.expiredAt || item.retiredAt) continue;
+
+        let linkedJob = item.linkedReplyJob ?? null;
+        if (!Object.hasOwn(item, 'linkedReplyJob') && item.replyJobId &&
+            typeof repository.getJob === 'function') {
+          linkedJob = await repository.getJob(item.replyJobId);
+        }
+        if (linkedJob?.state === 'held') {
+          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt);
+          if (retry && !retry.allowed) continue;
+        }
+        candidates.push(item);
+      }
       candidates.sort((a, b) =>
         Date.parse(a.receivedAt) - Date.parse(b.receivedAt) ||
         a.id.localeCompare(b.id)
