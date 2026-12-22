@@ -583,7 +583,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
               sourceRecords.set(record.id, record);
             } else if (workUnit.kind === 'discussion-discovery') {
               discoveryRuns += 1;
-              assert.equal(sourceRecords.size, 7, 'all seven Profile B source checkpoints exist before aggregation');
+              assert.equal([...sourceRecords.values()].filter(record => record.kind === 'discussion-discovery-source').length, 7, 'all seven Profile B source checkpoints exist before aggregation');
               candidates = [candidate];
               schedule = '2026-12-21T21:00:00.000Z';
             } else if (workUnit.kind === 'discussion-candidate') {
