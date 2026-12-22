@@ -591,6 +591,61 @@ test('scheduled steps recover stale queued public actions before acquiring a new
   assert.equal(platform.writes.length, 0);
 });
 
+test('scheduled step yields without starting a new heartbeat while stale recovery remains batched', async () => {
+  const clock = createFakeClock('2026-12-07T19:00:00.000Z');
+  const readbacks = [];
+  const platform = createFakePlatform();
+  const communityActions = {
+    async readback(intent) {
+      readbacks.push(intent.id);
+      return { available: false, authoritative: false, visible: false };
+    },
+    async submit() { throw new Error('stale recovery must never resubmit an interrupted action'); }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform, communityActions
+  });
+  await runtime.repository.acquireHeartbeatLease('stale-batched-run', clock.now(), 60000);
+  for (let index = 0; index < 3; index += 1) {
+    const job = createJob({
+      id: `stale-batched-job-${index}`,
+      idempotencyKey: `stale-batched-key-${index}`,
+      priority: 1, reason: 'interrupted public action',
+      kind: 'thread-participation', sourceId: `thread-batched-${index}`,
+      payload: { threadId: `thread-batched-${index}`, commentText: 'A saved reply awaiting recovery.' },
+      createdAt: clock.now(), scheduledAt: clock.now()
+    });
+    await runtime.repository.saveJob(job);
+    await runtime.repository.savePublicActionIntent({
+      id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+      sourceId: job.sourceId, payload: job.payload, createdAt: clock.now(), state: 'intent-saved'
+    }, job.id, 1);
+    await runtime.repository.reserveCommunityAction({
+      idempotencyKey: job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt',
+      actionType: 'thread-participation', now: clock.now()
+    });
+    assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
+  }
+  clock.advanceBy(120000);
+  const operationModeBefore = await runtime.repository.getOperationModeState();
+
+  const result = await runtime.runScheduledStep({
+    runId: 'blocked-new-wake',
+    scheduledTime: Date.parse(clock.now())
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.ran, false);
+  assert.equal(result.reason, 'stale-run-recovery-incomplete');
+  assert.equal(result.staleRunRecovery.released, false);
+  assert.equal(result.staleRunRecovery.reason, 'stale-run-has-unresolved-work');
+  assert.equal(readbacks.length, 2, 'one natural wake performs no more than two recovery readbacks');
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun.runId, 'stale-batched-run');
+  assert.deepEqual(await runtime.repository.getOperationModeState(), operationModeBefore,
+    'the scheduler must not start or mutate a new logical heartbeat while stale recovery is incomplete');
+  assert.equal(platform.writes.length, 0);
+});
+
 test('scheduled steps settle orphaned AI reservations before releasing a stale lease', async () => {
   const clock = createFakeClock('2026-12-14T02:00:00.000Z');
   const platform = createFakePlatform();

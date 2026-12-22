@@ -1112,6 +1112,23 @@ export function createD1HeartbeatRuntime({
           errorName: error?.name ?? 'Error'
         };
       }
+      // Never try to acquire a new heartbeat lease while the previous stale
+      // run still has unresolved actions or recovery itself failed. The next
+      // natural Cron wake continues the bounded readback batch; attempting a
+      // new logical heartbeat here only collides with the still-active lease.
+      if (staleRunRecovery?.released === false &&
+          staleRunRecovery.reason !== 'stale-run-not-ready-for-inspection') {
+        return {
+          status: 'safe-work-pending',
+          ran: false,
+          finished: false,
+          reason: 'stale-run-recovery-incomplete',
+          detail: 'The prior heartbeat still has unresolved work; no new heartbeat was started.',
+          staleRunRecovery,
+          publicWrites: 0,
+          ordinaryCommentsSent: 0
+        };
+      }
       // Save the first-run marker before the schedule controller writes its
       // own operation-mode version, avoiding a version race during the step.
       let liveStartedAt;
