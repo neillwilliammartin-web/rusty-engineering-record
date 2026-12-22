@@ -52,7 +52,6 @@ test('Profile B preserves GET-only recovery for an existing uncertain public com
     heartbeatState: h.heartbeatState,
     isContinuation: true,
     profileCheckSummary: { available: true },
-    deferResearchToCoordinator: true
   }, h.ports);
   assert.equal(first.resolution.state, 'uncertain');
   assert.equal(first.publicWrites, 1);
@@ -74,7 +73,6 @@ test('Profile B preserves GET-only recovery for an existing uncertain public com
     heartbeatState: h.heartbeatState,
     isContinuation: true,
     profileCheckSummary: { available: true },
-    deferResearchToCoordinator: true
   }, h.ports);
 
   assert.equal(second.readbackOnlyRecovery, true);
