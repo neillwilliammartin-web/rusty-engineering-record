@@ -1,3 +1,14 @@
+## 2026-12-22T19:20:34.898Z — exact candidate validation and live acceptance boundary
+
+- Exact candidate code/test SHA `e7dfc6c94ad610842606f1c1df80dee35747a181` passed all five required workflows (Source CI 2,170/2,170; fast feedback; offline verification; first-pass writing 104/104; offline CPU profile 38 profiles). Artifact 17583119461; ZIP SHA-256 `4dede892028a6e87ee0c745873f3ee10a9dd97fd4558528c648da25624bd86fc`.
+- Offline writing scorer is 67.6% lower and London-time conversion is 60.0% lower over 1,825 conversions, with exact output equality. These component benchmarks are not production CPU evidence.
+- Natural schedule routing is verified in source: :15 Profile A and :45 Profile B. The Workflow uses deterministic instance IDs, durable one-unit steps, bounded envelope/subrequest budgets and GET-only recovery for uncertain public submissions. Profile B is read-only for new public posts/comments/replies in the Workflow path; the legacy staging version preserves existing fallback behaviour until final promotion.
+- Pre-activation Cloudflare baseline at 2026-12-22T19:20:34.898Z: 96 natural Cron samples, median 587.743 ms, p95 1,362.125 ms, max 2,041.380 ms. No new Workflow exists yet, so no genuine Workflow step CPU sample exists. The controlled release is allowed to obtain evidence only from natural scheduled instances; missing/incomplete/adaptively sampled step data or any threshold breach must roll back.
+- Free reserve at 2026-12-22T19:20:34.898Z: AI 2,133.7009/6,821; requests 87/75,000; D1 reads 1,688,394/3,750,000; D1 writes 18,969/75,000; 10/10 D1 database slots; storage 113,967,104 bytes. No new D1 DB or migration.
+- Release remains held pending complete 93-file manual review, exact staged registration/rollback review and final pre-deploy reserve refresh. Rendered per-action green Verified acknowledgement remains separate and no extra Firecrawl capture/secret is authorised. Historical RST-RUN-001 remains unproven.
+
+---
+
 ## 2026-12-22T04:25Z — scheduled Workflow jitter and public-action crash recovery
 
 - Validated candidate SHA `810fbab564f38cb1396f28ab314eb69332616f11`; executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`; all five gates pass, Source CI **2,091/2,091**.
