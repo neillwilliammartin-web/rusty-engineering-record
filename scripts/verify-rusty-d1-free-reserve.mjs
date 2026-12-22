@@ -274,7 +274,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // contains only the twelve natural Cron launcher invocations.
   let workerInvocationRequestCount = 0;
   let workerInvocationWorkflowRequestCount = 0;
-  let workerInvocationErrorCount = 0;
+  let workerInvocationCpuErrorCount = 0;
   const workerInvocationEventTypes = new Set();
   const allInvocationCpuP95Us = [];
   const allInvocationCpuP999Us = [];
@@ -292,7 +292,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     const requests = safeAnalyticsInteger(group?.sum?.requests, 'Rusty Worker invocation requests');
     requireCondition(requests > 0, 'Cloudflare returned an empty Rusty Worker invocation CPU group.');
     workerInvocationRequestCount += requests;
-    workerInvocationErrorCount += safeAnalyticsInteger(group?.sum?.errors, 'Rusty Worker invocation errors');
+    workerInvocationCpuErrorCount += safeAnalyticsInteger(group?.sum?.errors, 'Rusty Worker invocation errors');
     const p95 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP95, 'Rusty Worker invocation CPU p95 microseconds');
     const p999 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP999, 'Rusty Worker invocation CPU p99.9 microseconds');
     requireCondition(p999 >= p95, 'Cloudflare returned invalid Rusty Worker invocation CPU quantiles.');
@@ -318,7 +318,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     workerInvocationCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
     workerInvocationCpuP999MaxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
   if (!allowLegacyCpuOverTarget) {
-    requireCondition(workerInvocationErrorCount === 0,
+    requireCondition(workerInvocationCpuErrorCount === 0,
       'Cloudflare reported Rusty Worker invocation errors; Workflow CPU compliance cannot be verified.');
     requireCondition(workerInvocationCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
       `Rusty Workflow invocation CPU p95 ${workerInvocationCpuP95Ms} ms is not below the protected Free-plan target ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms.`);

@@ -302,7 +302,7 @@ test('fails closed when active Workflow Worker invocation CPU p95 reaches the 5 
       workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc',
       workflowCpuSamples: Array.from({ length: 12 }, () => ({ p95: 5_000, p999: 9_000 }))
     })
-  }), /Worker invocation CPU p95/);
+  }), /Workflow invocation CPU p95/);
 });
 
 test('fails closed when active Workflow Worker invocation CPU p99.9 reaches the 10 ms limit', () => {
