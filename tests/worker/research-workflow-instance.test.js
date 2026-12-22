@@ -82,7 +82,6 @@ function runtimeFactoryCalls() {
             };
           },
           async commitInboxPageWorkUnit() {
-            events.push('inbox-page-cursor-commit');
             return { status: 'committed', pageCursorHasMore: false };
           },
           async selectPostQueueWorkUnit() {
