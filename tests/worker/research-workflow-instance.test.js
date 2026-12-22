@@ -4,6 +4,7 @@ import {
   createWorkflowNotificationSyncSummary,
   createWorkflowPublicActionEvidence,
   createWorkflowPublicActionEvent,
+  createWorkflowPublicActionRecoveryEvidence,
   derivePublicActionWorkflowStatuses,
   runResearchWorkflowInstance,
   workflowHeartbeatReportStatus
