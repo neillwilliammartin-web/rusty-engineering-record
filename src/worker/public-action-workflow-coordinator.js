@@ -312,6 +312,21 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
+    // No pending marker means there is nothing for Profile B to recover.
+    // Return before due-job selection so this profile never selects a new write.
+    if (current.workProfile !== 'a') {
+      return {
+        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
+        job: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     // Any remaining path is Profile A: non-A profiles returned above unless
     // they are performing GET-only recovery of an already-started submission.
     if (typeof runtime.repository.listDueJobs !== 'function') {
