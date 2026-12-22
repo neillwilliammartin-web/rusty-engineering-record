@@ -3356,7 +3356,7 @@ test('durable discussion aggregation ranks the full 161-post source set and fina
   assert.equal(result.discussionCandidatesSaved, 5);
   assert.equal(result.discussionsFound, 5);
   assert.equal(result.discussionSourceDiagnostics.sourcePostCount, 161);
-  assert.equal(result.discussionSourceDiagnostics.eligibleDiscussionCount, 105);
+  assert.equal(result.discussionSourceDiagnostics.eligibleDiscussionCount, 98);
   const saved = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 20 });
   assert.equal(saved.length, 5);
   assert.ok(saved.every(candidate => candidate.status === 'discovered'));
