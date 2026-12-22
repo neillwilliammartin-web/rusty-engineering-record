@@ -1,3 +1,25 @@
+## 2026-12-22T04:40Z — Workflow entrypoint canonicalisation and exact-SHA gates
+
+**Current candidate:** PR #963 remains draft and unmerged. Exact head: `b24b6797be8be6acd9008063bf02c4efe9a325ad`.
+
+All five required gates passed on that exact SHA:
+- Source CI `50973740616`: **2,105/2,105 tests passed**, release/source workflow definitions match default branch, production dry-run succeeded twice byte-for-byte, canonical archive and immutable artifact generated, isolated dry-runs passed.
+- First-pass writing `50973740759`; offline verification `50973740699`; fast PR feedback `50973740684`; offline CPU profile `50973740599`.
+
+Immutable candidate artifact `17512505072`; ZIP SHA-256 `2f2d6bd72e166451de08fefd61552b568fb8f76dea53681904eacd130b1722da`; deployable TAR SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`; `index.js` SHA-256 `c52014f1c3983c4c9d1cd327b48e5ca4aab90838c465cba75c9f8518d703556e`; `index.js.map` SHA-256 `08d3705e7ca8e47bd85856eeeac5ad310a838c26e2fe38e6991f76ab1e0c2539`. The Workflow wrapper now lives at `src/worker/workflow/index.js`, keeping Wrangler's deployable entrypoint and source map on the release pipeline's canonical `index.js` names. The source CI workflow was restored to exact default-branch content; no CI policy was bypassed.
+
+Offline CPU artifact `17511452016` (37 Node/V8 profiles): verification-candidate median **350.3 ms** vs baseline **449.1 ms** (**22.0% lower**); `normalizeEvidence` self time **47.6 ms** vs **145.0 ms** (**67.2% lower**). This is isolated Node/V8 profiling only, not Cloudflare CPU proof.
+
+**Still not deploy-ready:**
+1. Production Cron watchdog run `50973641929` reports `RST-WDG-006`: four consecutive successful invocations exceeded the Free 10 ms CPU reference — 02:45 **612.908 ms**, 03:15 **415.248 ms**, 03:45 **444.261 ms**, 04:15 **715.853 ms** UTC. Invocation status was successful; this is a repeated CPU overrun, not proof of a logical heartbeat failure.
+2. `RST-RUN-001` / `unclassified-runtime-error` root cause remains unresolved; offline crash/replay tests do not establish live resolution.
+3. The Workflow resource/binding is present only in the candidate config. Current read-only Cloudflare inventory shows **no active production Workflow binding or resource** (only a deleted historical diagnostic resource). Creating/activating it remains a separate explicit approval gate; do not deploy it under the standing conditional authorisation alone.
+4. Exact per-action rendered Moltbook readback with a green **Verified** badge is still not proven. The approved hourly observer can capture Posts and Comments together, but its existing capture only proved text visibility; aggregate badge counts do not prove the badge for each exact reply. No additional Firecrawl capture or credits were used in this work.
+
+Production remains untouched: no deployment, live Workflow resource, D1/KV operation, migration, secret/Cron/traffic change, public Moltbook write, synthetic heartbeat, manual restart, or paid resource. Keep PR #963 draft/unmerged. Resume by reading the release-branch instructions and this handover, then continue the single candidate.
+
+---
+
 ## 2026-12-22T04:25Z — scheduled-time jitter and queued-intent crash coverage
 
 All five exact-SHA gates passed on `810fbab564f38cb1396f28ab314eb69332616f11`: Source CI `50971394952` (**2,091/2,091 tests, zero failures**), first-pass writing `50971394818`, offline verification `50971394789`, fast PR feedback `50971394844`, offline CPU profile `50971395254`.
