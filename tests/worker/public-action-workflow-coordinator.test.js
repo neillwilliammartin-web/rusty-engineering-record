@@ -98,12 +98,13 @@ function heartbeatState() {
   };
 }
 
-test('Profile B can recover existing markers but cannot select a new public action', async () => {
+test('Profile B without pending submissions stays read-only without acquiring a lease', async () => {
   const step = durableStep();
   const calls = [];
+  const leaseCalls = [];
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; },
       async listPendingPublicActionSubmissions(limit) {
         calls.push(['pending-submissions', limit]);
         return [];
@@ -113,7 +114,15 @@ test('Profile B can recover existing markers but cannot select a new public acti
         throw new Error('Profile B must not select new public writes');
       }
     },
-    ports: { clock: { now: () => now }, storage: {} },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async acquireHeartbeatLease(...args) {
+          leaseCalls.push(args);
+          return { acquired: true };
+        }
+      }
+    },
     getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
   const result = await runPublicActionPreparationStep({
@@ -126,6 +135,7 @@ test('Profile B can recover existing markers but cannot select a new public acti
   assert.equal(result.status, 'profile-b-read-only');
   assert.equal(result.publicWrites, 0);
   assert.deepEqual(calls, [['pending-submissions', 1]]);
+  assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
 
@@ -218,9 +228,10 @@ test('preparation step resumes a durable prepared marker into the submit phase w
   assert.deepEqual(calls, [['pending', 1]]);
 });
 
-test('Profile B defers a prepared-but-not-started marker untouched for Profile A', async () => {
+test('Profile B defers a prepared-but-not-started marker without acquiring a lease', async () => {
   const step = durableStep();
   const calls = [];
+  const leaseCalls = [];
   const preparedMarker = {
     ...marker,
     state: 'prepared',
@@ -230,14 +241,22 @@ test('Profile B defers a prepared-but-not-started marker untouched for Profile A
   };
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; },
       async listPendingPublicActionSubmissions(limit) {
         calls.push(['pending', limit]);
         return [{ submission: preparedMarker, job, intent, outcome: null }];
       },
       async listDueJobs() { throw new Error('Profile B must not reselect or submit prepared work'); }
     },
-    ports: { clock: { now: () => now }, storage: {} },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async acquireHeartbeatLease(...args) {
+          leaseCalls.push(args);
+          return { acquired: true };
+        }
+      }
+    },
     getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
   const result = await runPublicActionPreparationStep({
@@ -254,6 +273,7 @@ test('Profile B defers a prepared-but-not-started marker untouched for Profile A
   assert.equal(result.envelope.workUnit, null);
   assert.equal(result.envelope.publicWrites, 0);
   assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(leaseCalls, [], 'Profile B leaves the prepared marker untouched without acquiring a lease');
   assert.equal(step.calls.length, 1,
     'Profile B leaves the prepared marker untouched for the next Profile A heartbeat');
 });
