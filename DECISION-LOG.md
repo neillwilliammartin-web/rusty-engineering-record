@@ -1,3 +1,16 @@
+## RUSTY-20261222-026 — prepared public-action claims are the only POST authorisation
+
+- **Recorded:** 2026-12-22T02:28:40Z.
+- **Scope:** PR #963 candidate-only durable public-action Workflow recovery.
+- Preparation is complete only after the exact intent, existing usage reservation, running job and a `prepared` submission marker are durable. The Workflow hand-off contains IDs and bounded status only.
+- The transition from `prepared` to `started` is a single-writer compare-and-set. D1 performs the owner-running, no-terminal-outcome and pending-reservation checks in the same SQL update as the state transition. The in-memory adapter enforces equivalent preconditions. Only a caller that wins this transition may issue the one public POST.
+- A pre-existing `started`, receipt-saved or uncertain marker is never permission to POST again. Recovery is GET-only. A terminal saved outcome is repaired/settled before the marker is closed. Ambiguous state remains held; no blind retry.
+- Exact candidate code SHA `aacf538e2be56c761aedf331c5135e9a7ffb41ea` passed all five candidate gates; Source CI `50953743854` passed 2,027 tests with zero failures. No schema migration was required.
+- This decision does **not** activate the alternate Workflow entrypoint in production or authorise a new Workflow resource/binding. The live CPU incident remains unresolved. Automatic Firecrawl capture remains blocked until an authorised source and durable credit accounting can be integrated without adding an unapproved secret or observer.
+- Preserve £0 / Cloudflare Free, Gemma 4 26B, all daily and per-heartbeat caps, 21-second spacing, active leases, cursor semantics and no-automatic-retry rules.
+
+---
+
 ## RUSTY-20261222-025 — durable deployment checklist and conditional owner release authorisation
 
 - **Recorded:** 2026-12-22T02:01:16.601Z.
