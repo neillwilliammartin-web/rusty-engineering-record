@@ -271,6 +271,60 @@ test('processes public notification posts and commits their cursors before resea
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+test('multiple saved replies keep the inbox cursor held after one durable reply draft', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  let pageCursorCommits = 0;
+  const events = [];
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.ports.notifications.selectReplyWorkUnit = async () => {
+      events.push('reply-selection');
+      return {
+        status: 'available',
+        notificationId: 'moltbook-notification:oldest-pending',
+        selectedCount: 2
+      };
+    };
+    instance.ports.notifications.draftReplyWorkUnit = async ({ notificationId }) => {
+      events.push('reply-draft');
+      assert.equal(notificationId, 'moltbook-notification:oldest-pending');
+      return {
+        status: 'queued',
+        jobId: 'notification-reply:oldest-pending',
+        draftAttempts: 1,
+        draftAccepted: 1
+      };
+    };
+    instance.ports.notifications.commitInboxPageWorkUnit = async () => {
+      pageCursorCommits += 1;
+      events.push('inbox-page-cursor-commit');
+      return { status: 'committed', pageCursorHasMore: false };
+    };
+    instance.research.runCycle = async () => {
+      events.push('research-cycle');
+      return { warnings: [] };
+    };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.notificationReplyStatus, 'queued');
+  assert.equal(outcome.notificationPageCursorStatus, 'held');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
+  assert.equal(pageCursorCommits, 0);
+  assert.deepEqual(events, ['reply-selection', 'reply-draft']);
+  assert.equal(step.calls.some(call => call.name.includes(':notification-cursor-commit:')), false);
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
 test('replay reuses the persisted initialization and completed research steps without recreating runtimes', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
