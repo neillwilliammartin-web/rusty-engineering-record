@@ -75,17 +75,6 @@ function graphqlResponse({
     activationTimestamp: workflowCpuStart
   });
   return {
-      cpuTime: sample.cpuTime ?? 1,
-      datetime: new Date(scheduled + 1000).toISOString(),
-      eventType: sample.eventType ?? 'STEP_SUCCESS',
-      instanceId: sample.instanceId ??
-        'rusty-online-' + instanceTimestamp.toISOString().replace(/[-:.TZ]/gu, ''),
-      sampleInterval: sample.sampleInterval ?? 1,
-      stepCount: sample.stepCount ?? 45,
-      workflowName: sample.workflowName ?? 'rusty-research-workflow'
-    };
-  });
-  return {
     errors: null,
     data: {
       viewer: {
