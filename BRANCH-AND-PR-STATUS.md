@@ -1,3 +1,16 @@
+## 2026-12-22T00:10Z — notification post/reply work units validated
+
+- **Active PR:** [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`. PR is open, draft and unmerged. GitHub currently reports `mergeable=false`; no merge is attempted.
+- **Latest tested code-bearing SHA:** `30bcef536f94d8fd1abfd483e7fda2db877cb353`.
+- **Exact-SHA gates:** all five passed. Source CI [50932117816] passed **1,964/1,964** with zero failures and workflow YAML checks **11/11**; first-pass writing [50932117800], offline verification [50932117783], offline CPU profile [50932117767] and fast PR feedback [50932118012] passed.
+- **Notification implementation:** inbox page classification/persistence, bounded post inventory, per-post comment-page work, one-comment durable units, guarded comment cursor commits, per-normal-post scan cursor commits, and retry-safe failed-read handling are connected. Prioritised retries cannot rewind the normal scan cursor.
+- **Reply drafting:** a separate selector and durable draft/queue step handle one due saved public post-comment notification per heartbeat. Private messages and self-authored comments are excluded; malformed and cooldown-held candidates are skipped. Only IDs and compact status are carried in the Workflow envelope; content remains in D1/step-local processing.
+- **Cursor safety:** the inbox page cursor remains held while selected post work or multiple eligible reply drafts remain. The page commit resets the per-page scan cursor only after the page is drained. Failed or uncertain cursor commits keep the Workflow held.
+- **`/home`:** supplementary `/home` reads remain deferred during inbox drain. The main Workflow does not call the home step and the runtime adapter omits a separate `homeReadClient`, matching the production release decision.
+- **Not complete:** public reply submission, authoritative rendered Moltbook readback and notification acknowledgement still need their own durable units. Public success must continue to require the rendered green Verified badge.
+- **Production boundary:** Worker v331 remains live at 100% traffic; CPU incident remains open. No production Workflow resource/binding, D1/KV operation, migration, secret change, Cron change, public write, manual heartbeat/restart or deployment. £0 / Cloudflare Free; Gemma 4 26B remains the default AI brain.
+
+---
 ## 2026-12-22T00:10Z — notification reply drafting and inbox cursor ownership validated
 
 - Active candidate: PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`, exact tested code/test SHA `30bcef536f94d8fd1abfd483e7fda2db877cb353`. PR remains **open / draft / mergeable / unmerged / undeployed**.
