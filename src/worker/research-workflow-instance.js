@@ -888,6 +888,15 @@ async function runWorkflowHeartbeatReportStep({
     // Use the logical slot timestamp so a partially completed D1 report step
     // can replay idempotently without changing the event ID's timestamp.
     const at = pendingHeartbeatCompletion?.finishedAt ?? current.scheduledAt;
+    const publicActionEvent = createWorkflowPublicActionEvent({
+      heartbeatId: current.heartbeatId, at, evidence: result?.publicActionEvidence
+    });
+    if (publicActionEvent) {
+      const actionEventSave = await repository.recordHeartbeatEvent(publicActionEvent);
+      if (actionEventSave?.saved !== true) {
+        throw new Error('public-action readback evidence was not confirmed in the heartbeat event log');
+      }
+    }
     const resources = await workflowHeartbeatResourceUsage(repository, at);
     let currentHeartbeatState = null;
     if (typeof repository.getHeartbeatState === 'function') {
@@ -930,6 +939,13 @@ async function runWorkflowHeartbeatReportStep({
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        ...(result?.publicActionEvidence ? {
+          publicActionId: result.publicActionEvidence.actionId,
+          publicActionKind: result.publicActionEvidence.actionKind,
+          publicActionStatus: result.publicActionEvidence.publicActionStatus,
+          publicActionReadbackStatus: result.publicActionEvidence.publicActionReadbackStatus,
+          publicVerificationStatus: result.publicActionEvidence.publicVerificationStatus
+        } : {}),
         heartbeatCompletionStatus: completionStatus,
         ...(completionErrorCode ? { completionErrorCode } : {}),
         ...(completionErrorFrame ? { completionErrorFrame } : {})
@@ -954,6 +970,7 @@ async function runWorkflowHeartbeatReportStep({
         workflowStepCount: reportEnvelope.stepCount + 1,
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        ...(result?.publicActionEvidence ? { publicActionEvidence: result.publicActionEvidence } : {}),
         heartbeatCompletionStatus: completionStatus,
         resourceUsageCaptured: Object.keys(resources).length > 0
       }
