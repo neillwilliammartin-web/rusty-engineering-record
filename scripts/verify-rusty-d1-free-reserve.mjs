@@ -347,7 +347,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     workerInvocationCpuErrorCount,
     workerInvocationCpuP95Ms,
     workerInvocationCpuP999MaxMs,
-    workerInvocationCpuWorkflowRequestCount,
+    workerInvocationCpuWorkflowRequestCount: workerInvocationWorkflowRequestCount,
     workerInvocationCpuEventTypes: [...workerInvocationEventTypes].sort(),
     workerInvocationCpuTargetMet,
     workerInvocationCpuBaselineOnly: allowLegacyCpuOverTarget
