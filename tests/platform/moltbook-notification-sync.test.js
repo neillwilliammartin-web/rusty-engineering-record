@@ -268,7 +268,7 @@ test('notification reply acknowledgement requires authoritative verified thread 
     id: replyJobId,
     kind: 'notification-reply',
     state: 'completed',
-    payload: { notificationId }
+    payload: { notificationId, postId: 'post-verified-ack', parentCommentId: 'comment-verified-ack' }
   });
   const synchronizer = createMoltbookNotificationSynchronizer({
     readClient: {
@@ -307,11 +307,41 @@ test('notification reply acknowledgement requires authoritative verified thread 
       visible: true,
       threadListed: true,
       verificationStatus: 'verified',
-      readbackSource: 'authenticated-thread-comments'
+      readbackSource: 'authenticated-thread-comments',
+      remoteId: 'reply-verified-ack',
+      readbackAt: checkedAt
     }
   });
-  const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
+  const missingRenderedProof = await synchronizer.acknowledgeReplyWorkUnit({
     notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(missingRenderedProof.status, 'held');
+  assert.equal(missingRenderedProof.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  const renderedReadbackEvidence = {
+    source: 'firecrawl-rendered-comments',
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: 'post-verified-ack',
+    parentCommentId: 'comment-verified-ack',
+    replyCommentId: 'reply-verified-ack',
+    verificationBadge: 'Verified',
+    verificationBadgeColor: 'green',
+    capturedAt: checkedAt
+  };
+  const wrongRenderedProof = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId,
+    replyJobId,
+    acknowledgedAt: checkedAt,
+    renderedReadbackEvidence: { ...renderedReadbackEvidence, replyCommentId: 'another-reply' }
+  });
+  assert.equal(wrongRenderedProof.status, 'held');
+  assert.equal(wrongRenderedProof.reason, 'rendered-verified-public-readback-not-confirmed');
+
+  const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt, renderedReadbackEvidence
   });
   assert.equal(acknowledged.status, 'acknowledged');
   assert.equal(acknowledged.notificationId, notificationId);
