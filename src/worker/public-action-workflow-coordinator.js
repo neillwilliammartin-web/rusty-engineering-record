@@ -324,11 +324,13 @@ export async function runPublicActionReadbackStep({
     if (typeof repository.getPublicActionSubmission !== 'function' ||
         typeof repository.getPublicActionIntent !== 'function' ||
         typeof repository.getPublicOutcome !== 'function' ||
-        typeof repository.getJob !== 'function' ||
-        typeof repository.completePublicActionSubmissionReadback !== 'function') {
-      throw new TypeError('public-action readback marker repository methods are unavailable');
+        typeof repository.getJob !== 'function') {
+      throw new TypeError('public-action readback repository methods are unavailable');
     }
     const marker = await repository.getPublicActionSubmission(actionId);
+    if (marker && typeof repository.completePublicActionSubmissionReadback !== 'function') {
+      throw new TypeError('public-action submission marker cannot be closed by this repository');
+    }
     const jobId = marker?.jobId ?? actionId;
     const job = await repository.getJob(jobId);
     const intent = await repository.getPublicActionIntent(actionId);
