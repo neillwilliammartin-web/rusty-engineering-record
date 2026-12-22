@@ -1,0 +1,6 @@
+Offline validation reference only.
+
+Candidate PR: #963
+Candidate executable source commit: 47fa0d501288b7e62700766e9c89b8ff0787542a
+
+This branch exists only to invoke the repository's existing offline candidate CPU-profile, source-CI and writing-regression workflows. It contains no source-code changes, live credentials, deployment configuration changes, or production actions.
