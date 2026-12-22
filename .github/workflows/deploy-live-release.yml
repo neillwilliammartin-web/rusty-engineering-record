@@ -660,13 +660,13 @@ jobs:
           ' <<< "$schedules" >/dev/null
           echo "Previous Worker version restored to 100 percent; production Cron remains unchanged."
           if [[ "${{ steps.workflow_baseline.outputs.existed }}" == "false" &&
-                "${{ steps.workflow_registration.outcome }}" == "success" ]]; then
+                "${{ steps.workflow_registration.outcome }}" != "skipped" ]]; then
             settings="$(curl --fail --silent --show-error -H "$auth" \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/settings")"
             if jq -e '.success == true and (.result.bindings | any(.type == "workflow" and .name == "RUSTY_RESEARCH_WORKFLOW")) == false and (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_WORKFLOW_REQUIRED" and .text == "true")) == false' <<< "$settings" >/dev/null; then
               workflow_file="$RUNNER_TEMP/rusty-workflow-cleanup.json"
               workflow_status="$(curl --silent --show-error --output "$workflow_file" --write-out '%{http_code}' -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow")"
-              if [[ "$workflow_status" == "200" ]] && jq -e '.success == true and .result.name == "rusty-research-workflow" and .result.script_name == "rusty-moltbook-live" and .result.class_name == "RustyResearchWorkflow" and (.result.instances | type == "object") and (.result.instances | length > 0) and ([.result.instances[] | select(type != "number" or . != 0)] | length == 0)' "$workflow_file" >/dev/null; then
+              if [[ "$workflow_status" == "200" ]] && jq -e '.success == true and .result.name == "rusty-research-workflow" and .result.script_name == "rusty-moltbook-live" and .result.class_name == "RustyResearchWorkflow" and (.result.instances | type == "object") and (.result.instances | has("queued") and has("running") and has("waiting") and has("errored") and has("complete") and has("terminated")) and ([.result.instances[] | select(type != "number" or . != 0)] | length == 0)' "$workflow_file" >/dev/null; then
                 deleted="$(curl --fail --silent --show-error --request DELETE -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow")"
                 jq -e '.success == true and .result.status == "ok"' <<< "$deleted" >/dev/null
                 verify_status="$(curl --silent --show-error --output "$workflow_file" --write-out '%{http_code}' -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow")"

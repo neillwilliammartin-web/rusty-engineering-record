@@ -80,6 +80,8 @@ test('rollback deletes only a newly-created empty Workflow resource after restor
   assert.match(releaseWorkflow.slice(registration, rollback), /id: workflow_registration/);
   assert.match(block, /steps\\.workflow_baseline\\.outputs\\.existed/);
   assert.match(block, /steps\\.workflow_registration\\.outcome/);
+  assert.match(block, /workflow_registration\\.outcome.*!=.*skipped/);
+  assert.match(block, /has\\("complete"\\).*has\\("terminated"\\)/);
   assert.match(block, /instances/);
   assert.match(block, /RUSTY_RESEARCH_WORKFLOW/);
   assert.match(block, /--request DELETE/);
