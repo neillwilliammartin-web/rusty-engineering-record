@@ -93,6 +93,8 @@ function runtimeFactoryCalls() {
               nextScanCursor: null
             };
           },
+          async selectReplyAcknowledgementWorkUnit() { return { status: 'empty' }; },
+          async acknowledgeReplyWorkUnit() { throw new Error('no acknowledgement should be selected'); },
           async selectReplyWorkUnit() {
             return { status: 'empty', selectedCount: 0 };
           }
@@ -123,7 +125,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 5);
+  assert.equal(outcome.envelope.stepCount, 6);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
@@ -222,6 +224,11 @@ test('processes public notification posts and commits their cursors before resea
               scanCursor: 'post-queue-1'
             };
           },
+          async selectReplyAcknowledgementWorkUnit() {
+            events.push('reply-acknowledgement-selection');
+            return { status: 'empty' };
+          },
+          async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
           async selectReplyWorkUnit() {
             events.push('reply-selection');
             return {
@@ -264,7 +271,8 @@ test('processes public notification posts and commits their cursors before resea
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
-  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('reply-selection'));
+  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('reply-acknowledgement-selection'));
+  assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
   assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
   assert.ok(events.indexOf('reply-draft') < events.indexOf('inbox-page-cursor-commit'));
   assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
@@ -343,7 +351,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 6);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 7);
 });
 
 test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
@@ -409,6 +417,8 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
               nextScanCursor: null
             };
           },
+          async selectReplyAcknowledgementWorkUnit() { return { status: 'empty' }; },
+          async acknowledgeReplyWorkUnit() { throw new Error('no acknowledgement should be selected'); },
           async selectReplyWorkUnit() {
             return { status: 'empty', selectedCount: 0 };
           }
@@ -433,9 +443,9 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
-  assert.equal(outcome.executedSteps, 6);
-  assert.equal(factoryCalls.length, 7,
-    'initialisation, page read, item persistence, cursor decision, reply selection and research selection each use the expected runtime');
+  assert.equal(outcome.executedSteps, 7);
+  assert.equal(factoryCalls.length, 8,
+    'initialisation, page read, item persistence, cursor decision, acknowledgement selection, reply selection and research selection each use the expected runtime');
 });
 
 test('rejects missing, malformed or mismatched Workflow payloads before creating a runtime', async () => {
