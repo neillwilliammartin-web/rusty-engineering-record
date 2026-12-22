@@ -1042,7 +1042,8 @@ export function createMoltbookHeartbeatPlatform({
       return {
         available: true,
         found: Boolean(match),
-        verified: match?.verified === true,
+        verified: match?.verified === true && match?.commentId === String(commentId ?? ''),
+        commentId: match?.commentId ?? null,
         evidence: match?.evidence ?? 'rendered-comment-or-green-badge-not-found'
       };
     } catch (error) {
@@ -1157,7 +1158,7 @@ export function createMoltbookHeartbeatPlatform({
               const parentRelationConfirmed = expectedParent ? String(parentId ?? '') === String(expectedParent) : true;
               const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText);
               const statusConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
-              const verified = rendered.verified && !statusConflict && parentRelationConfirmed;
+              const verified = rendered.verified && rendered.commentId === String(idOf(comment)) && !statusConflict && parentRelationConfirmed;
               return {
                 available: true, authoritative: true, visible: true,
                 verified, remoteId: String(idOf(comment)),
@@ -1199,7 +1200,7 @@ export function createMoltbookHeartbeatPlatform({
     const apiVerificationStatus = verificationStatusOf(comment);
     const rendered = await readRenderedCommentEvidence(expectedPostId, remoteId, expectedText);
     const statusConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(apiVerificationStatus);
-    const verified = rendered.verified && !statusConflict;
+    const verified = rendered.verified && rendered.commentId === String(remoteId) && !statusConflict;
     return {
       available: true, visible: true, verified, remoteId: String(remoteId),
       verificationStatus: verified ? 'verified' : (statusConflict ? apiVerificationStatus : 'unknown'),
