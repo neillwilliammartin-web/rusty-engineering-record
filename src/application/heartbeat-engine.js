@@ -350,7 +350,7 @@ function deferWritingExampleCapture(job, nowMs) {
 export async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
   if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
-      !['accepted', 'timeout', 'unknown-before-recovery'].includes(previousOutcome.transportOutcome)) return null;
+      !['accepted', 'timeout', 'unknown-before-recovery', 'not-sent', 'rejected', 'disabled'].includes(previousOutcome.transportOutcome)) return null;
 
   let ready = job;
   if (job.state === 'completed') {
@@ -399,24 +399,38 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   let readback = null;
   let readbackAt = now;
-  try {
-    const savedSubmission = submissionEvidence;
-    const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
-      ? {
-          ...savedSubmission,
-          submittedAt: savedSubmission.submittedAt ?? previousOutcome.recordedAt ?? null
-        }
-      : savedSubmission;
-    if (intent.kind === 'thread-participation' && ports.communityActions?.readback) {
-      // Older uncertain replies use the separately reserved recovery lane.
-      // This is GET-only reconciliation; it never resubmits the public action.
-      readback = await ports.communityActions.readback(intent, submissionForReadback, { recovery: true });
-    } else {
-      readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
+  const definitiveNoPublicResult = ['not-sent', 'rejected', 'disabled'].includes(effectiveTransportOutcome);
+  if (definitiveNoPublicResult) {
+    // The saved transport receipt is authoritative: no accepted public item
+    // exists to discover. Finalise locally without spending a GET or retrying
+    // the POST. A retryable not-sent result needs a fresh intent in a later
+    // implementation; this marker must not be reused for another submission.
+    readback = {
+      available: false,
+      visible: false,
+      verificationStatus: effectiveTransportOutcome === 'disabled' ? 'not-required' : 'unknown',
+      evidence: `submission-receipt-confirms-${effectiveTransportOutcome}`
+    };
+  } else {
+    try {
+      const savedSubmission = submissionEvidence;
+      const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
+        ? {
+            ...savedSubmission,
+            submittedAt: savedSubmission.submittedAt ?? previousOutcome.recordedAt ?? null
+          }
+        : savedSubmission;
+      if (intent.kind === 'thread-participation' && ports.communityActions?.readback) {
+        // Older uncertain replies use the separately reserved recovery lane.
+        // This is GET-only reconciliation; it never resubmits the public action.
+        readback = await ports.communityActions.readback(intent, submissionForReadback, { recovery: true });
+      } else {
+        readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
+      }
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      readback = null;
     }
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    readback = null;
   }
   readbackAt = timestamp(ports.clock.now());
 
@@ -425,9 +439,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     ? readback?.verificationStatus === 'verified'
     : ['verified', 'not-required'].includes(readback?.verificationStatus);
   const verified = readback?.visible === true && readback?.verified === true && verificationConfirmed;
-  const publicReadback = verified ? 'visible'
-    : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
-      : readback?.available === false ? 'unavailable' : 'not-visible');
+  const publicReadback = definitiveNoPublicResult ? 'not-visible'
+    : verified ? 'visible'
+      : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
+        : readback?.available === false ? 'unavailable' : 'not-visible');
   const resolution = resolvePublicAction(intent, effectiveTransportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
     ? readback.remoteId : submissionEvidence?.remoteId ?? null;
@@ -505,6 +520,11 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
+  } else if (outcomeSaved && resolution.state === 'not-visible') {
+    const reason = resolution.retryable
+      ? 'public-action-not-sent-requires-new-intent'
+      : resolution.reason;
+    updated = transitionJob(running, 'held', { reason });
   } else if (outcomeSaved && hasMoreChecks) {
     // Readback is observation, never a gate on the next public contribution.
     // Whether the original POST was accepted or timed out, keep its idempotency
