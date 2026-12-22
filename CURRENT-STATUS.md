@@ -1,3 +1,13 @@
+# Candidate continuity update — 2026-12-22T02:01:16.601Z
+
+- Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
+- Owner authorises deployment **when safe and ready**, conditional on every exact-SHA and controlled release gate; none is waived.
+- One active candidate: PR #963 on `candidate/rusty-cpu-20261221`. Exact head `977d20c2499f4f21415b0e957a4e4dba9897ca74` passed all five candidate workflows. Last recorded production Worker is v331; live CPU compliance unresolved.
+- Next engineering item: integrate prepared public-action hand-off into durable coordinator, implement atomic submission claim and prove crash/replay/concurrency safety.
+- This update is documentation-only; production resources and live activity untouched.
+
+---
+
 # Current production and candidate status — 2026-12-22
 
 ## Live production

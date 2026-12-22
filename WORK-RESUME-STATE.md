@@ -1,3 +1,24 @@
+# RESUME FIRST — Rusty deployment checklist
+
+**Last updated:** 2026-12-22T02:01:16.601Z  
+**Resume phrase:** “continue with the checklist”  
+**Canonical tracker:** [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md)  
+**One active candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`.
+
+The owner authorises deployment **when safe and ready**. This supersedes the temporary no-deploy hold but does not waive any release gate. Do not deploy now or bypass the controlled release workflow. Continue all engineering inside this one candidate; do not create parallel PRs/workspaces.
+
+**Current exact head:** `977d20c2499f4f21415b0e957a4e4dba9897ca74`. All five candidate workflows passed on this exact SHA (Source CI, first-pass writing, offline verification, fast PR feedback and offline CPU profile). The latest code-bearing change introduces a prepared-action hand-off from `runHeartbeat`, but the durable coordinator/atomic claim/POST/readback sequence is not yet complete.
+
+**Next engineering action:** inspect the latest exact diff and coordinator flow; integrate prepared action into its own zero-retry durable step, then add the atomic prepared→started claim before POST. Prove crash/replay/concurrency safety. Follow the ordered gates in `DEPLOYMENT-READINESS-CHECKLIST.md`.
+
+**Known blockers:** live Cloudflare CPU compliance unresolved; logical `RST-RUN-001` root cause unproven; automatic Firecrawl capture/reservation not integrated; public-action preparation/submission not yet fully separated durable Workflow steps. Offline Node/V8 gains are not live CPU proof.
+
+**Production boundary:** last recorded Worker v331 at 100% traffic and natural :15/:45 UTC schedule; this documentation update did not refresh Cloudflare. No production D1/KV, migration, Workflow resource/binding, secret/Cron change, live Moltbook/AI request, public action, Firecrawl capture, restart, synthetic heartbeat or deployment was performed. £0 / Cloudflare Free; Gemma 4 26B default; Barry Onions untouched; Floot Rusty retired.
+
+**Mandatory resume reads:** complete `AGENTS.md`, `OPERATOR-HANDBOOK.md`, release-branch `RUSTY-COMPLETION-REGISTER.md`, release-branch `WORK-RESUME-STATE.md`, current verified `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md`, `RELEASE-RUNBOOK.md`, then this checklist. Verify current PR head and exact-SHA workflow runs before any code/release action.
+
+---
+
 ## 2026-12-22 — verification hot-path memoization validated on exact code head
 
 - **Exact tested code-bearing SHA:** `eb45864a22aef7555a34d169957c231150488376`. PR #963 remains open, draft, unmerged and mergeable on `candidate/rusty-cpu-20261221`.

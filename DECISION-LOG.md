@@ -1,3 +1,17 @@
+## RUSTY-20261222-025 — durable deployment checklist and conditional owner release authorisation
+
+- **Recorded:** 2026-12-22T02:01:16.601Z.
+- **Scope:** continuity, candidate governance and conditional release authorisation.
+- The owner requests a durable, regularly maintained deployment-readiness checklist and will say “continue with the checklist” after a disconnection.
+- Canonical ordered tracker: `DEPLOYMENT-READINESS-CHECKLIST.md`. The first section of `WORK-RESUME-STATE.md` must link it and state exact next action, candidate SHA, passed gates and blockers.
+- The owner authorises production deployment **when safe and ready**. This supersedes the temporary no-deploy hold, but does not waive exact-SHA validation, reviewed scope, controlled release, immutable artifact/provenance, migration/D1 guards, account-wide Free reserve, branch-head recheck or independent live readback. No deployment is authorised while a required gate is outstanding.
+- Keep one coherent candidate/PR/workspace: continue PR #963 on `candidate/rusty-cpu-20261221`; no parallel repair PRs. Preserve historical branches/evidence and do not touch Barry Onions.
+- Keep £0 / Cloudflare Free, Gemma 4 26B, public-only policy, action caps, 21-second spacing, no-blind-retry rules and no synthetic production activity.
+- Update checklist, handover, changelog, status/completion records and PR description after material engineering changes, test results, blockers, release decisions and deployment events.
+- At recording time exact candidate head `977d20c2499f4f21415b0e957a4e4dba9897ca74` had all five candidate workflows passed. This is offline candidate evidence, not live CPU proof. Worker v331 is last recorded live version; this docs update did not refresh production.
+
+---
+
 ## RUSTY-20261222-024 — memoize repeated verification decisions; reject short-fragment cache bypass
 
 - **Recorded:** 2026-12-22.

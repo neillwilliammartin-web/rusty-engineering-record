@@ -1,3 +1,14 @@
+## RUSTY-20261222-025 — deployment checklist and conditional release authorisation recorded
+
+- **Recorded:** 2026-12-22T02:01:16.601Z. Documentation-only update based on candidate head `977d20c2499f4f21415b0e957a4e4dba9897ca74`.
+- Added canonical `DEPLOYMENT-READINESS-CHECKLIST.md` covering public-action safety extraction, rendered readback/Firecrawl, Workflow slicing/CPU proof, exact-head validation, controlled release and natural post-release acceptance.
+- Added a prominent resume-first handover section. The phrase “continue with the checklist” points to the canonical tracker and identifies next action and blockers.
+- Recorded conditional owner authorisation to deploy when safe and ready; no release gate is waived.
+- All five candidate workflows passed on exact pre-update head `977d20c2499f4f21415b0e957a4e4dba9897ca74`; this does not prove live Cloudflare CPU compliance.
+- No production resources, source runtime behaviour, D1/KV, migration, secret, Cron, live Moltbook/AI activity, Firecrawl credit or deployment changed.
+
+---
+
 ## RUSTY-20261222-023 — schedule-anchored discovery scan recovery validated
 
 - Recorded: 2026-12-22T01:47:13.251Z. Exact candidate head `2c95ab16cc3a7f3e87de6e95f78d3f16051b6366`.
