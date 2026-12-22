@@ -63,6 +63,7 @@ function graphqlResponse({
   cpuUntil = '2026-12-22T02:30:00.000Z',
   workflowCpuStart = new Date(Date.parse(cpuUntil) - 6 * 60 * 60 * 1000).toISOString(),
   workflowCpuSamples = Array.from({ length: 12 }, () => ({ p95: 1_000, p999: 1_000 })),
+  workflowStepCpuSamples = null,
   workflowCpuRequestsPerGroup = 1,
   workflowCpuEventType = 'cron',
   workflowCpuStatus = 'success',
@@ -75,6 +76,30 @@ function graphqlResponse({
     new Date(firstSlot).getUTCSeconds() !== 0) {
     firstSlot += 60 * 1000;
   }
+  let firstWorkflowSlot = Date.parse(workflowCpuStart);
+  while (firstWorkflowSlot < Date.parse(workflowCpuStart) ||
+    ![15, 45].includes(new Date(firstWorkflowSlot).getUTCMinutes()) ||
+    new Date(firstWorkflowSlot).getUTCSeconds() !== 0) {
+    firstWorkflowSlot += 60 * 1000;
+  }
+  const stepSamples = workflowStepCpuSamples ?? Array.from(
+    { length: workflowCpuSamples.length },
+    () => ({ cpuTime: 1, stepCount: 45, sampleInterval: 1 })
+  );
+  const workflowEvents = stepSamples.map((sample, index) => {
+    const scheduled = firstWorkflowSlot + index * 30 * 60 * 1000;
+    const instanceTimestamp = new Date(scheduled);
+    return {
+      cpuTime: sample.cpuTime ?? 1,
+      datetime: new Date(scheduled + 1000).toISOString(),
+      eventType: sample.eventType ?? 'STEP_SUCCESS',
+      instanceId: sample.instanceId ??
+        'rusty-online-' + instanceTimestamp.toISOString().replace(/[-:.TZ]/gu, ''),
+      sampleInterval: sample.sampleInterval ?? 1,
+      stepCount: sample.stepCount ?? 45,
+      workflowName: sample.workflowName ?? 'rusty-research-workflow'
+    };
+  });
   return {
     errors: null,
     data: {
@@ -96,6 +121,7 @@ function graphqlResponse({
               eventType: sample.eventType ?? workflowCpuEventType
             }
           })),
+          rustyWorkflowEvents: workflowEvents,
           workersInvocationsScheduled: cpuSamples.map((cpuTimeUs, index) => {
             const datetime = new Date(firstSlot + index * 30 * 60 * 1000);
             return {
