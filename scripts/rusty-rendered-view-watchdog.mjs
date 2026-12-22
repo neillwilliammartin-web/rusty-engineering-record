@@ -16,6 +16,79 @@ const COMMENTS_CLICK = String.raw`(() => {
 })()`;
 const COMMENTS_CAPTURE = String.raw`(() => "__RUSTY_COMMENTS_VIEW__" + (document.body?.innerText ?? ""))()`;
 
+const ITEM_EVIDENCE_CAPTURE = String.raw`(() => {
+  const marker = "__RUSTY_ITEM_MARKER__";
+  const candidates = Array.from(document.querySelectorAll('a[href]'));
+  const contentLinks = candidates.filter((anchor) => {
+    try {
+      const url = new URL(anchor.getAttribute('href') || '', location.href);
+      if (url.origin !== location.origin) return false;
+      return /\\/(?:posts?|comments?|threads?|p)\\/[A-Za-z0-9_-]{6,}(?:\\/|$)/i.test(url.pathname) ||
+        /[?&](?:post|comment|thread)(?:_id)?=/i.test(url.search) ||
+        /#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}/i.test(url.hash);
+    } catch { return false; }
+  });
+  const items = contentLinks.slice(0, 120).map((anchor) => {
+    let url;
+    try { url = new URL(anchor.getAttribute('href') || '', location.href); }
+    catch { return null; }
+    const pathMatch = url.pathname.match(/\\/(?:posts?|comments?|threads?|p)\\/([A-Za-z0-9_-]{6,})(?:\\/|$)/i);
+    const hashMatch = url.hash.match(/#(?:comment|post)[-_]?([A-Za-z0-9_-]{6,})/i);
+    const queryId = url.searchParams.get('post_id') || url.searchParams.get('comment_id') || url.searchParams.get('id');
+    const stableId = pathMatch?.[1] || hashMatch?.[1] || (queryId && /^[A-Za-z0-9_-]{6,}$/u.test(queryId) ? queryId : null);
+    let node = anchor;
+    let chosen = null;
+    for (let depth = 0; depth <= 7 && node; depth += 1, node = node.parentElement) {
+      const text = String(node.innerText || node.textContent || '').replace(/\\s+/gu, ' ').trim();
+      const tooBroad = text.length > 2400 ||
+        (/Posts\\s*\\(\\s*\\d+\\s*\\)/i.test(text) && /Comments\\s*\\(\\s*\\d+\\s*\\)/i.test(text)) ||
+        (text.match(/↩ replied to/g) || []).length > 1;
+      if (text.length >= 24 && !tooBroad) {
+        chosen = { text, depth };
+        if (/\\bVerified\\b/u.test(text)) break;
+      }
+    }
+    const cardText = chosen?.text || '';
+    const kind = /\\/comments?\\//i.test(url.pathname) ? 'comment'
+      : /\\/threads?\\//i.test(url.pathname) ? 'thread' : 'post';
+    return {
+      kind,
+      stableId,
+      href: url.origin + url.pathname + (/^#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}$/i.test(url.hash) ? url.hash : ''),
+      title: String(anchor.innerText || anchor.textContent || '').replace(/\\s+/gu, ' ').trim().slice(0, 240),
+      verifiedLabelPresent: chosen ? /\\bVerified\\b/u.test(cardText) : null,
+      containerDepth: chosen?.depth ?? null,
+      cardText: cardText.slice(0, 1200)
+    };
+  }).filter(Boolean);
+  return marker + JSON.stringify({ linkCount: candidates.length, contentLinkCount: contentLinks.length, items });
+})()`;
+
+function parseItemEvidence(values, marker) {
+  const raw = captureAfterMarker(values, marker);
+  if (!raw) return null;
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch { throw new Error('FIRECRAWL_ITEM_EVIDENCE_INVALID: Could not parse rendered item evidence.'); }
+  if (!parsed || !Array.isArray(parsed.items) ||
+      !Number.isSafeInteger(parsed.linkCount) || !Number.isSafeInteger(parsed.contentLinkCount)) {
+    throw new Error('FIRECRAWL_ITEM_EVIDENCE_INVALID: Rendered item evidence has an unexpected shape.');
+  }
+  return {
+    linkCount: Math.max(0, parsed.linkCount),
+    contentLinkCount: Math.max(0, parsed.contentLinkCount),
+    items: parsed.items.slice(0, 120).map((item) => ({
+      kind: ['post', 'comment', 'thread'].includes(item?.kind) ? item.kind : 'unknown',
+      stableId: typeof item?.stableId === 'string' && /^[A-Za-z0-9_-]{6,120}$/u.test(item.stableId) ? item.stableId : null,
+      href: typeof item?.href === 'string' && /^https:\\/\\/[A-Za-z0-9.-]+\\/[^\\s]{0,500}$/u.test(item.href) ? item.href : null,
+      title: typeof item?.title === 'string' ? item.title.slice(0, 240) : '',
+      verifiedLabelPresent: typeof item?.verifiedLabelPresent === 'boolean' ? item.verifiedLabelPresent : null,
+      containerDepth: Number.isSafeInteger(item?.containerDepth) ? item.containerDepth : null,
+      cardText: typeof item?.cardText === 'string' ? item.cardText.slice(0, 1200) : ''
+    }))
+  };
+}
+
 export function buildScrapeRequest() {
   return {
     url: PROFILE_URL,
@@ -25,9 +98,11 @@ export function buildScrapeRequest() {
     timeout: REQUEST_TIMEOUT_MS,
     actions: [
       { type: 'executeJavascript', script: POSTS_CAPTURE },
+      { type: 'executeJavascript', script: ITEM_EVIDENCE_CAPTURE.replace('__RUSTY_ITEM_MARKER__', '__RUSTY_POST_ITEMS__') },
       { type: 'executeJavascript', script: COMMENTS_CLICK },
       { type: 'wait', milliseconds: 1200 },
-      { type: 'executeJavascript', script: COMMENTS_CAPTURE }
+      { type: 'executeJavascript', script: COMMENTS_CAPTURE },
+      { type: 'executeJavascript', script: ITEM_EVIDENCE_CAPTURE.replace('__RUSTY_ITEM_MARKER__', '__RUSTY_COMMENT_ITEMS__') }
     ]
   };
 }
@@ -74,6 +149,8 @@ export function buildObservation(payload, observedAt = new Date().toISOString())
   const postsText = captureAfterMarker(values, '__RUSTY_POSTS_VIEW__');
   const clickText = captureAfterMarker(values, '__RUSTY_COMMENTS_CLICK__');
   const commentsText = captureAfterMarker(values, '__RUSTY_COMMENTS_VIEW__');
+  const postsItemEvidence = parseItemEvidence(values, '__RUSTY_POST_ITEMS__');
+  const commentsItemEvidence = parseItemEvidence(values, '__RUSTY_COMMENT_ITEMS__');
   if (!postsText || !clickText || !commentsText) {
     throw new Error('FIRECRAWL_CAPTURE_INCOMPLETE: Firecrawl did not return both rendered tabs and the tab-click result.');
   }
@@ -98,6 +175,12 @@ export function buildObservation(payload, observedAt = new Date().toISOString())
     },
     postsView: summarizeView(postsText),
     commentsView: summarizeView(commentsText),
+    itemEvidence: {
+      status: postsItemEvidence && commentsItemEvidence ? 'CAPTURED' : 'NOT AVAILABLE',
+      posts: postsItemEvidence,
+      comments: commentsItemEvidence,
+      interpretation: 'A badge is associated only when it appears in a bounded ancestor card for a same-site content link. Missing IDs or card boundaries remain unverified; this does not by itself prove heartbeat attribution.'
+    },
     firecrawl: {
       scrapeId: payload.id ?? payload.metadata?.scrapeId ?? null,
       creditsUsed: payload.metadata?.creditsUsed ?? payload.creditsUsed ?? payload.creditsCost ?? null,
