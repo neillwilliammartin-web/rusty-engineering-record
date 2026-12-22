@@ -1388,9 +1388,6 @@ export async function persistPublicActionOutcomeWorkUnit({
       'submissionEvidence', 'resolution'].every(key =>
       JSON.stringify(previous[key] ?? null) === JSON.stringify(outcome[key] ?? null));
   if (sameOutcome) {
-    await completePublicSubmissionMarker(
-      storage, intent, resolution, readback.readbackAt ?? readback.publicReadbackEvidence?.readbackAt
-    );
     return Object.freeze({
       saved: false,
       reused: true,
@@ -1399,9 +1396,6 @@ export async function persistPublicActionOutcomeWorkUnit({
     });
   }
   await storage.recordOutcome(outcome);
-  await completePublicSubmissionMarker(
-    storage, intent, resolution, readback.readbackAt ?? readback.publicReadbackEvidence?.readbackAt
-  );
   return Object.freeze({
     saved: true,
     reused: false,
