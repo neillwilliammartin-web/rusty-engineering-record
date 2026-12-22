@@ -338,8 +338,6 @@ export async function runPublicActionPreparationStep({
   return Object.freeze({ ...persisted, envelope: next, stepName });
 }
 
-}
-
 /**
  * Claim the prepared intent's existing submission marker and perform at most
  * one public POST. The intent and reservation are reloaded from durable storage;
