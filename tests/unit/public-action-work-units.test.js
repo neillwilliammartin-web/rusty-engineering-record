@@ -126,6 +126,13 @@ test('durable submission marker is claimed before POST and stores a bounded rece
   };
   let savedReceipt = null;
   const storage = {
+    async savePublicActionPreparation(actionId, preparedAt, reservationId) {
+      events.push('marker-prepare');
+      assert.equal(actionId, intent.id);
+      assert.equal(preparedAt, '2026-12-22T00:40:00.000Z');
+      assert.equal(reservationId, 'usage-marker-1');
+      return { status: 'prepared' };
+    },
     async beginPublicActionSubmission(actionId, startedAt, reservationId) {
       events.push('marker-start');
       assert.equal(actionId, intent.id);
@@ -155,7 +162,7 @@ test('durable submission marker is claimed before POST and stores a bounded rece
     reservation: { id: 'usage-marker-1' },
     nowProvider: () => '2026-12-22T00:40:00.000Z'
   });
-  assert.deepEqual(events, ['marker-start', 'POST', 'receipt-save']);
+  assert.deepEqual(events, ['marker-prepare', 'marker-start', 'POST', 'receipt-save']);
   assert.equal(result.transportOutcome, 'accepted');
   assert.equal(result.submissionMarkerStatus, 'started');
   assert.equal(result.receiptSaved, true);
@@ -172,6 +179,10 @@ test('an already-started submission marker forces GET-only recovery without over
     payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public reply.' }
   };
   const storage = {
+    async savePublicActionPreparation() {
+      events.push('prepare-already-started');
+      return { status: 'already-started' };
+    },
     async beginPublicActionSubmission() {
       events.push('marker-already-started');
       return { status: 'already-started', submission: { actionId: intent.id, state: 'started' } };
@@ -191,7 +202,7 @@ test('an already-started submission marker forces GET-only recovery without over
     platform, intent, storage,
     nowProvider: () => '2026-12-22T00:41:00.000Z'
   });
-  assert.deepEqual(events, ['marker-already-started']);
+  assert.deepEqual(events, ['prepare-already-started', 'marker-already-started']);
   assert.equal(result.transportOutcome, 'unknown-before-recovery');
   assert.equal(result.submissionMarkerStatus, 'already-started');
   assert.equal(result.receiptSaved, false);
@@ -207,6 +218,9 @@ test('a saved submission receipt is reused without issuing another POST', async 
     payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public reply.' }
   };
   const storage = {
+    async savePublicActionPreparation() {
+      return { status: 'receipt-saved' };
+    },
     async beginPublicActionSubmission() {
       return {
         status: 'receipt-saved',
