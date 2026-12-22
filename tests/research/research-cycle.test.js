@@ -3700,3 +3700,50 @@ test('a search source deferred in an earlier heartbeat can be atomically retried
   assert.equal(saved.status, 'available');
   assert.equal(saved.requestHeartbeatId, 'heartbeat-new');
 });
+
+
+test('source reads use the persisted plan profile after a heartbeat profile change', async t => {
+  const { repository } = await temporaryRepository(t, 'persisted-source-profile.json');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = { sourceId: 'submolt:philosophy', type: 'submolt', submolt: 'philosophy' };
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  let received = null;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
+      async readDiscussionDiscoverySourceWorkUnit(input) {
+        received = input;
+        return {
+          sourceId: source.sourceId,
+          status: 'available',
+          posts: [],
+          broadDiscovery: false,
+          diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-current-b',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
+  });
+
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(received.source.sourceId, 'submolt:philosophy');
+  assert.equal(received.workProfile, 'a');
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':submolt:philosophy');
+  assert.equal(saved.workProfile, 'a');
+  assert.equal(saved.requestHeartbeatId, 'heartbeat-current-b');
+});
