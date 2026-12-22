@@ -299,29 +299,30 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation status text reports the measured Cron and Workflow-step CPU thresholds', () => {
+test('post-activation status text distinguishes enforced CPU limits from available telemetry', () => {
   assert.ok(releaseWorkflow.includes(
-    'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
+    'Cron launcher CPU p95/max and Workflow failure outcomes are checked.'
   ));
-  assert.equal(
-    releaseWorkflow.includes('Workflow-step p95/p99.9'),
-    false,
-    'the status message must not claim an unavailable p99.9 step metric'
-  );
+  assert.ok(releaseWorkflow.includes(
+    'Cloudflare enforces the 10 ms per-step ceiling; Workflow-level CPU totals are diagnostic only'
+  ));
+  assert.ok(releaseWorkflow.includes(
+    'per-step p95 is reported only if complete unsampled STEP_SUCCESS CPU rows are actually exposed (otherwise NOT AVAILABLE).'
+  ));
 });
 
-test('post-activation release gate reports per-step CPU as unavailable when Cloudflare exposes aggregate events only', () => {
-  assert.ok(releaseWorkflow.includes(
-    'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
-  ));
-  assert.match(d1ReserveCli, /not-exposed-by-cloudflare-workflows-analytics/);
-  assert.match(d1ReserveCli, /instance\.perStepCpuSamples\.length === instance\.expectedStepCount/);
-  assert.match(d1ReserveCli, /perStepCpuTargetMet =/);
-  assert.match(d1ReserveCli, /p95Ms < FREE_PLAN_LIMITS\.workerCronCpuP95WorkingLimitMs/);
-  assert.match(d1ReserveCli, /maxMs < FREE_PLAN_LIMITS\.workerCpuLimitMs/);
-  assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep/,
-    'aggregate average remains diagnostic and is never substituted for per-step CPU');
-  assert.match(d1ReserveCli, /workflowStepCpuTargetMet: workflowStepCpu\?\.perStepCpuTargetMet \?\? null/);
+test('post-activation gate uses natural Workflow outcomes and reports per-step CPU only when genuinely exposed', () => {
+  assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
+  assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
+  assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
+  assert.match(d1ReserveCli, /STEP_FAILURE/);
+  assert.match(d1ReserveCli, /ROLLBACK_FAILED/);
+  assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: aggregateCpuExact/);
+  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
+  assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
+  assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
+  assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
+    'aggregate CPU averages must never be treated as per-step CPU measurements');
 });
 
 test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
