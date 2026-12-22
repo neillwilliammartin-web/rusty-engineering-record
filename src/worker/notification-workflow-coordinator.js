@@ -701,7 +701,14 @@ export async function runNotificationPostSelectionWorkflow({
     });
   }
   let postsProcessed = 0;
+  let replyWorkPendingCount = selected.posts.reduce((sum, post) => {
+    const count = post.pendingNotificationCount ?? post.pendingNotifications?.length ?? 0;
+    return sum + (Number.isInteger(count) && count > 0 ? count : 0);
+  }, 0);
   for (const post of selected.posts) {
+    const knownNotifiedCommentIds = new Set(
+      Array.isArray(post.postNotifiedCommentIds) ? post.postNotifiedCommentIds : []
+    );
     let pageCursor = post.pageCursor ?? null;
     let postComplete = false;
     while (!postComplete) {
@@ -710,6 +717,7 @@ export async function runNotificationPostSelectionWorkflow({
           status: 'step-ceiling',
           envelope: current,
           postsProcessed,
+          replyWorkPendingCount,
           hasMore: true,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
@@ -738,12 +746,19 @@ export async function runNotificationPostSelectionWorkflow({
           runtimeFactory
         });
         current = comment.envelope;
+        const newlyNotifiedCommentId = comment.commentResult?.commentId;
+        if (comment.status === 'processed' && typeof newlyNotifiedCommentId === 'string' &&
+            newlyNotifiedCommentId.trim() && !knownNotifiedCommentIds.has(newlyNotifiedCommentId)) {
+          replyWorkPendingCount += 1;
+          knownNotifiedCommentIds.add(newlyNotifiedCommentId);
+        }
         if (!['processed', 'no-eligible-comment', 'retry-marked'].includes(comment.status)) {
           return Object.freeze({
             status: comment.status,
             reason: comment.reason ?? null,
             envelope: current,
             postsProcessed,
+            replyWorkPendingCount,
             hasMore: true,
             remainingCount: Math.max(1, selected.remainingCount),
             nextScanCursor: selected.nextScanCursor
@@ -758,6 +773,7 @@ export async function runNotificationPostSelectionWorkflow({
           reason: 'notification-comment-cursor-commit-not-ready',
           envelope: current,
           postsProcessed,
+          replyWorkPendingCount,
           hasMore: true,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
@@ -773,6 +789,7 @@ export async function runNotificationPostSelectionWorkflow({
           reason: committed.reason ?? null,
           envelope: current,
           postsProcessed,
+          replyWorkPendingCount,
           hasMore: true,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
@@ -786,6 +803,7 @@ export async function runNotificationPostSelectionWorkflow({
             reason: 'notification-comment-next-page-cursor-missing',
             envelope: current,
             postsProcessed,
+            replyWorkPendingCount,
             hasMore: true,
             remainingCount: Math.max(1, selected.remainingCount),
             nextScanCursor: selected.nextScanCursor
@@ -809,6 +827,7 @@ export async function runNotificationPostSelectionWorkflow({
           status: 'step-ceiling',
           envelope: current,
           postsProcessed,
+          replyWorkPendingCount,
           hasMore: true,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
@@ -859,6 +878,7 @@ export async function runNotificationPostSelectionWorkflow({
           reason: persisted.committed.reason ?? 'notification-post-queue-scan-cursor-commit-failed',
           envelope: held,
           postsProcessed,
+          replyWorkPendingCount,
           hasMore: true,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
@@ -1355,13 +1375,150 @@ function inboxPageWorkUnitId(cursor) {
  * item leaves the source cursor untouched; the next natural Workflow can
  * safely replay earlier deterministic saves.
  */
+/**
+ * Commit the inbox page cursor only after downstream comment and reply work
+ * has completed. The cursor descriptor is durable workflow data; private
+ * message content and reply text never enter this step.
+ */
+export async function runNotificationInboxPageCursorCommitStep({
+  step,
+  envelope,
+  pageCommit,
+  env,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('notification inbox cursor commit requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  if (current.phase !== 'notification-page' || current.workUnit !== null) {
+    throw new TypeError('notification inbox cursor commit requires a clear notification-page envelope');
+  }
+  if (!pageCommit || typeof pageCommit !== 'object' || Array.isArray(pageCommit) ||
+      !Object.hasOwn(pageCommit, 'pageCursorAtStart') ||
+      !Object.hasOwn(pageCommit, 'nextCursor') ||
+      typeof pageCommit.hasMore !== 'boolean' ||
+      typeof pageCommit.pageFullyProcessed !== 'boolean') {
+    throw new TypeError('notification inbox cursor commit descriptor is invalid');
+  }
+  const pageCursorAtStart = pageCommit.pageCursorAtStart;
+  const nextCursor = pageCommit.nextCursor;
+  const validCursor = value => value === null ||
+    (typeof value === 'string' && value.length <= 512 && !/[\u0000-\u001f]/u.test(value));
+  if (!validCursor(pageCursorAtStart) || !validCursor(nextCursor) ||
+      (pageCommit.hasMore && (!nextCursor || nextCursor === pageCursorAtStart))) {
+    throw new TypeError('notification inbox cursor commit descriptor contains an invalid cursor');
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({ status: 'step-ceiling', envelope: current, cursorCommit: null });
+  }
+
+  const active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-cursor-commit',
+    workUnit: {
+      kind: 'notification-page',
+      recordId: 'commit:' + inboxPageWorkUnitId(pageCursorAtStart)
+    }
+  });
+  const persisted = await step.do(
+    getHeartbeatWorkflowStepName(active),
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: current.workProfile,
+        budgetScopeId: current.scopeId,
+        subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+      });
+      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+          typeof runtime.ports?.notifications?.commitInboxPageWorkUnit !== 'function') {
+        throw new TypeError('notification Workflow runtime is missing its cursor commit or budget snapshot');
+      }
+      const committed = await runtime.ports.notifications.commitInboxPageWorkUnit({
+        pageFullyProcessed: pageCommit.pageFullyProcessed,
+        pageCursorAtStart,
+        nextPageCursor: nextCursor,
+        hasMore: pageCommit.hasMore
+      });
+      return {
+        committed,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+  );
+  if (!persisted || typeof persisted !== 'object' ||
+      !persisted.committed || typeof persisted.committed.status !== 'string' ||
+      !persisted.subrequestBudgetSnapshot) {
+    throw new TypeError('durable notification inbox cursor commit returned an invalid checkpoint');
+  }
+
+  if (persisted.committed.status === 'committed') {
+    const persistedPageCursor = persisted.committed.pageCursorHasMore ? nextCursor : null;
+    const completed = advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'notification-page',
+      workUnit: null,
+      completedWorkUnit: true,
+      cursor: { notificationPageCursor: persistedPageCursor },
+      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    });
+    return Object.freeze({
+      status: 'committed',
+      envelope: completed,
+      persistedPageCursor,
+      cursorCommit: persisted.committed
+    });
+  }
+
+  if (persisted.committed.status === 'held') {
+    const cursorPersisted = persisted.committed.pageCursorPersisted === true;
+    const held = advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'notification-page',
+      workUnit: null,
+      completedWorkUnit: true,
+      cursor: {
+        notificationPageCursor: cursorPersisted
+          ? (persisted.committed.pageCursorHasMore ? nextCursor : null)
+          : pageCursorAtStart
+      },
+      subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    });
+    return Object.freeze({
+      status: 'held',
+      reason: persisted.committed.reason ?? null,
+      envelope: held,
+      persistedPageCursor: cursorPersisted
+        ? (persisted.committed.pageCursorHasMore ? nextCursor : null) : pageCursorAtStart,
+      cursorCommit: persisted.committed
+    });
+  }
+
+  const failed = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: 'notification-cursor-commit',
+    workUnit: active.workUnit,
+    completedWorkUnit: false,
+    cursor: current.cursor,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.committed.status,
+    reason: persisted.committed.reason ?? 'notification-inbox-cursor-commit-failed',
+    envelope: failed,
+    persistedPageCursor: pageCursorAtStart,
+    cursorCommit: persisted.committed
+  });
+}
+
 export async function runNotificationInboxPageWorkflow({
   step,
   envelope,
   env,
   now,
   runtimeFactory = createRustyWorkerRuntime,
-  pageLimit = 10
+  pageLimit = 10,
+  deferCursorCommit = false
 } = {}) {
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const observedAt = validTimestamp(now);
@@ -1557,76 +1714,48 @@ export async function runNotificationInboxPageWorkflow({
       active.workUnit.recordId !== commitUnit.recordId) {
     throw new TypeError('notification Workflow page cursor commit is not the active work unit');
   }
-  const commitOutcome = await step.do(
-    getHeartbeatWorkflowStepName(active),
-    getHeartbeatWorkflowStepOptions(),
-    async () => {
-      const runtime = runtimeFactory(env, {
-        workProfile: current.workProfile,
-        budgetScopeId: current.scopeId,
-        subrequestBudgetSnapshot: active.subrequestBudgetSnapshot
-      });
-      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
-          typeof runtime.ports?.notifications?.commitInboxPageWorkUnit !== 'function') {
-        throw new TypeError('notification Workflow runtime is missing its cursor commit or budget snapshot');
-      }
-      const committed = await runtime.ports.notifications.commitInboxPageWorkUnit({
-        pageFullyProcessed,
-        pageCursorAtStart,
-        nextPageCursor: pageOutcome.nextCursor,
-        hasMore: pageOutcome.hasMore
-      });
-      return {
-        committed,
-        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-      };
+  const pageCommit = Object.freeze({
+    pageCursorAtStart,
+    nextCursor: pageOutcome.nextCursor,
+    hasMore: pageOutcome.hasMore,
+    pageFullyProcessed
+  });
+  const pendingEnvelope = createHeartbeatWorkflowEnvelope({
+    ...active,
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: {
+      ...cursorState,
+      itemIndex: items.length,
+      notificationPageFullyProcessed: pageFullyProcessed
     }
-  );
-  if (!commitOutcome || typeof commitOutcome !== 'object' ||
-      !commitOutcome.committed || typeof commitOutcome.committed.status !== 'string' ||
-      !commitOutcome.subrequestBudgetSnapshot) {
-    throw new TypeError('durable notification inbox cursor commit returned an invalid checkpoint');
-  }
-  if (commitOutcome.committed.status !== 'committed') {
-    const cursorPersisted = commitOutcome.committed.pageCursorPersisted === true;
-    const heldEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
-      phase: 'notification-page',
-      workUnit: null,
-      completedWorkUnit: true,
-      cursor: {
-        notificationPageCursor: cursorPersisted
-          ? (commitOutcome.committed.pageCursorHasMore ? pageOutcome.nextCursor : null)
-          : pageCursorAtStart
-      },
-      subrequestBudgetSnapshot: commitOutcome.subrequestBudgetSnapshot
-    });
+  });
+  if (deferCursorCommit) {
     return Object.freeze({
-      status: commitOutcome.committed.status,
-      reason: commitOutcome.committed.reason ?? null,
-      envelope: heldEnvelope,
+      status: 'pending-cursor-commit',
+      envelope: pendingEnvelope,
       processedItems,
       pagePostIds: Object.freeze(pagePostIds),
-      cursorCommit: commitOutcome.committed
+      pageCommit
     });
   }
 
-  const finalEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
-    phase: 'notification-page',
-    workUnit: null,
-    completedWorkUnit: true,
-    cursor: {
-      notificationPageCursor: commitOutcome.committed.pageCursorHasMore
-        ? pageOutcome.nextCursor : null
-    },
-    subrequestBudgetSnapshot: commitOutcome.subrequestBudgetSnapshot
+  const commitOutcome = await runNotificationInboxPageCursorCommitStep({
+    step,
+    envelope: pendingEnvelope,
+    pageCommit,
+    env,
+    runtimeFactory
   });
   return Object.freeze({
-    status: 'completed',
-    envelope: finalEnvelope,
+    status: commitOutcome.status === 'committed' ? 'completed' : commitOutcome.status,
+    reason: commitOutcome.reason ?? null,
+    envelope: commitOutcome.envelope,
     processedItems,
     pagePostIds: Object.freeze(pagePostIds),
-    persistedPageCursor: commitOutcome.committed.pageCursorHasMore
-      ? pageOutcome.nextCursor : null,
-    hasMore: pageOutcome.hasMore
+    pageCommit,
+    persistedPageCursor: commitOutcome.persistedPageCursor ?? null,
+    hasMore: pageOutcome.hasMore,
+    cursorCommit: commitOutcome.cursorCommit ?? null
   });
-}
+
