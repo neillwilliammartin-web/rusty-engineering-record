@@ -346,6 +346,8 @@ function readWorkflowStepCpu(groups, {
     return instance.perStepEvidenceComplete &&
       instance.perStepCpuSamples.length === instance.expectedStepCount;
   });
+  requireCondition(hasCompletePerStepEvidence,
+    'Cloudflare Workflows analytics is missing complete unsampled per-step CPU samples for every completed step of every expected natural instance; Free CPU compliance cannot be verified.');
   let perStepCpuP95Ms = null;
   let perStepCpuMaxMs = null;
   let perStepCpuTargetMet = null;
