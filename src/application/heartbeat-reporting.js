@@ -690,11 +690,13 @@ export function buildHeartbeatReport({
     if (badgeVerified) return event;
     const readbackOnly = event.type === 'public-action-readback-updated';
     const visible = event.details?.publicReadbackVisible === true ||
-      ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus);
+      ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
+      event.details?.visible === true || event.details?.confirmed === true ||
+      event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
     return createHeartbeatEvent({
       ...event,
       type: readbackOnly ? 'public-action-readback-updated'
-        : visible ? 'public-action-held' : 'public-action-attempted',
+        : event.type === 'public-action-held' || visible ? 'public-action-held' : 'public-action-attempted',
       description: visible
         ? 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
           ' is visible, but a rendered green Verified badge is not confirmed.'
