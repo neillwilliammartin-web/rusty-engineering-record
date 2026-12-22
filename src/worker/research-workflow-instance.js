@@ -546,12 +546,24 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   const kind = job?.kind ?? submissionOutcome?.job?.kind ?? null;
   const requiresBadge = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(kind);
+  const evidence = readbackOutcome.publicReadbackEvidence ?? {};
+  const badge = evidence.renderedBadgeEvidence;
+  const badgeConfirmed = readbackOutcome.publicVerificationStatus === 'verified' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    badge?.found === true && badge?.verified === true;
+  const visible = evidence.visible === true ||
+    ['visible', 'visible-unverified'].includes(readbackOutcome.publicReadback);
   if (resolution === 'visible') {
+    if (requiresBadge && !badgeConfirmed) {
+      const status = visible ? 'visible-unverified' : 'readback-pending';
+      return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
+    }
     const confirmed = requiresBadge ? 'verified' : 'confirmed';
     const status = job?.state === 'completed' ? confirmed : confirmed + '-with-hold';
     return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
   }
-  if (readbackOutcome.publicReadback === 'visible-unverified') {
+  if (readbackOutcome.publicReadback === 'visible-unverified' ||
+      (requiresBadge && visible && !badgeConfirmed)) {
     return Object.freeze({
       publicActionStatus: 'visible-unverified',
       publicActionReadbackStatus: 'visible-unverified'
@@ -605,7 +617,8 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     .includes(job.kind);
   const publicReadbackVisible = saved?.visible === true ||
     ['visible', 'visible-unverified'].includes(publicReadbackStatus);
-  const renderedBadgeVerified = renderedBadge?.found === true && renderedBadge?.verified === true;
+  const renderedBadgeVerified = saved?.renderedVerificationStatus === 'verified' &&
+    renderedBadge?.found === true && renderedBadge?.verified === true;
   const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
     saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
   const publicVerificationStatus = badgeRequired
@@ -664,9 +677,16 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
             ? { evidence: saved.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
         }
       : null;
-    const publicActionStatus = resolution === 'visible' ? 'verified'
-      : publicReadbackStatus === 'visible-unverified' ? 'visible-unverified'
+    const badgeConfirmed = publicVerificationStatus === 'verified' &&
+      saved?.renderedVerificationStatus === 'verified' &&
+      renderedBadge?.found === true && renderedBadge?.verified === true;
+    const visible = saved?.visible === true ||
+      ['visible', 'visible-unverified'].includes(publicReadbackStatus);
+    const publicActionStatus = resolution === 'visible' && badgeConfirmed ? 'verified'
+      : visible ? 'visible-unverified'
         : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
+    const normalizedPublicReadbackStatus = visible && publicReadbackStatus === 'visible' &&
+      !badgeConfirmed ? 'visible-unverified' : publicReadbackStatus;
     return Object.freeze({
       actionId: item.jobId,
       jobId: item.jobId,
@@ -674,8 +694,8 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       jobState: typeof item.jobState === 'string' ? item.jobState : 'unknown',
       publicActionStatus,
       publicActionReadbackStatus: publicActionStatus,
-      publicReadbackStatus,
-      publicReadbackVisible: saved?.visible === true ||
+      publicReadbackStatus: normalizedPublicReadbackStatus,
+      publicReadbackVisible: visible ||
         ['visible', 'visible-unverified'].includes(publicReadbackStatus),
       publicVerificationStatus,
       renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
@@ -699,7 +719,9 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
     .includes(evidence.actionKind);
   const visible = evidence.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(evidence.publicReadbackStatus);
-  const renderedBadgeVerified = evidence.renderedBadgeEvidence?.found === true &&
+  const renderedBadgeVerified = evidence.publicVerificationStatus === 'verified' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    evidence.renderedBadgeEvidence?.found === true &&
     evidence.renderedBadgeEvidence?.verified === true;
   const confirmed = visible && (!badgeRequired || renderedBadgeVerified);
   const attempted = evidence.attempted === true;
