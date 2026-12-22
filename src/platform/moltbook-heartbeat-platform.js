@@ -762,11 +762,14 @@ export function createMoltbookHeartbeatPlatform({
         const renderedVerified = kind === 'post' && renderedProfile
           ? renderedCard?.verificationStatus === 'verified' : null;
         const verificationPassed = publiclyListed && status === 'verified' &&
-          kind === 'post' && renderedProfile === true && renderedVerified === true;
+          kind === 'post' && Boolean(renderedProfile) && renderedVerified === true;
+        const effectiveVerificationStatus = verificationPassed ? 'verified'
+          : status === 'pending' ? 'pending'
+            : publiclyListed ? 'unverified' : 'unknown';
         return {
           ...value,
           authorConfirmed,
-          verificationStatus: status,
+          verificationStatus: effectiveVerificationStatus,
           apiVerificationStatus: status,
           publiclyListed,
           renderedListed,
@@ -953,10 +956,12 @@ export function createMoltbookHeartbeatPlatform({
     const corroboratingStatuses = [profileVerificationStatus, renderedVerificationStatus]
       .filter(status => status !== 'unknown');
     const statusEvidence = [...corroboratingStatuses, apiVerificationStatus];
-    const explicitNegativeStatus = statusEvidence.find(status => ['quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status));
-    // Pending is more informative than a profile-list item's generic unverified flag.
+    const hardNegativeStatus = statusEvidence.find(status => ['quarantined', 'rejected', 'failed', 'invalid', 'blocked'].includes(status));
+    // A live pending challenge is more informative than the rendered card's
+    // generic absence of a green badge; preserve it as pending, not unverified.
     const pendingStatus = statusEvidence.includes('pending') ? 'pending' : null;
-    const conflictingStatus = explicitNegativeStatus ?? pendingStatus ??
+    const unverifiedStatus = statusEvidence.includes('unverified') ? 'unverified' : null;
+    const conflictingStatus = hardNegativeStatus ?? pendingStatus ?? unverifiedStatus ??
       corroboratingStatuses.find(status => status !== 'verified');
     // API visibility is not a verified public success. The exact post must be
     // listed on the visitor-rendered Posts tab and its rendered card must show
@@ -968,7 +973,7 @@ export function createMoltbookHeartbeatPlatform({
       renderedVerificationStatus === 'verified' &&
       !conflictingStatus;
     const verified = allVerificationSourcesGreen;
-    const verificationStatus = explicitNegativeStatus ?? pendingStatus ??
+    const verificationStatus = hardNegativeStatus ?? pendingStatus ?? unverifiedStatus ??
       (allVerificationSourcesGreen ? 'verified' : 'unknown');
     return {
       available: true,
