@@ -26,9 +26,32 @@ const PUBLIC_ACTION_KINDS = new Set([
   'post',
   'ordinary-comment',
   'notification-reply',
-  'follow-agent',
   'thread-participation'
 ]);
+
+function consumeWorkflowRequestLane(snapshot, previousSnapshot, laneName, amount = 1) {
+  const lane = snapshot?.lanes?.[laneName];
+  const previousLane = previousSnapshot?.lanes?.[laneName];
+  if (!lane || !previousLane || lane.limit !== previousLane.limit ||
+      !Number.isInteger(amount) || amount < 1) {
+    throw new TypeError('Workflow request-budget lane is unavailable: ' + laneName);
+  }
+  const alreadyConsumed = Math.max(0, lane.used - previousLane.used);
+  const additional = Math.max(0, amount - alreadyConsumed);
+  const baseUsed = Math.max(lane.used, previousLane.used);
+  if (baseUsed + additional > lane.limit) {
+    throw new RangeError('Workflow request-budget lane is exhausted: ' + laneName);
+  }
+  if (additional === 0 && lane.used >= previousLane.used) return snapshot;
+  const used = baseUsed + additional;
+  return Object.freeze({
+    ...snapshot,
+    lanes: Object.freeze({
+      ...snapshot.lanes,
+      [laneName]: Object.freeze({ ...lane, used, remaining: lane.limit - used })
+    })
+  });
+}
 
 function validNow(value) {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -387,6 +410,20 @@ export async function runPublicActionPreparationStep({
     persisted.readbackOnlyRecovery === true ||
     (persisted.publicWrites > 0 && persisted.resolution?.state === 'uncertain')
   );
+  let subrequestBudgetSnapshot = persisted.subrequestBudgetSnapshot;
+  if (persisted.publicWrites > 0) {
+    subrequestBudgetSnapshot = consumeWorkflowRequestLane(
+      subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, 'public-actions',
+      Math.min(1, persisted.publicWrites)
+    );
+  }
+  if (persisted.publicReadback && typeof persisted.publicReadback === 'object') {
+    const readbackLane = persisted.readbackOnlyRecovery === true
+      ? 'readback-recovery' : 'authoritative-readback';
+    subrequestBudgetSnapshot = consumeWorkflowRequestLane(
+      subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, readbackLane
+    );
+  }
   const next = advanceHeartbeatWorkflowEnvelope(active, {
     phase: needsSubmission ? 'public-submit'
       : needsReadback ? 'public-readback' : 'notification-page',
@@ -405,7 +442,7 @@ export async function runPublicActionPreparationStep({
     lastPublicWriteAt: persisted.publicWrites > 0
       ? (persisted.lastPublicWriteAt ?? current.lastPublicWriteAt)
       : current.lastPublicWriteAt,
-    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    subrequestBudgetSnapshot
   });
   return Object.freeze({ ...persisted, envelope: next, stepName });
 }
@@ -768,6 +805,7 @@ export async function runPublicActionReadbackStep({
         resolution,
         publicReadback: existingOutcome.publicReadback,
         readbackOnlyRecovery: true,
+        readbackPerformed: false,
         nextAttemptAt: resolvedJob.nextAttemptAt ?? null
       };
     } else {
@@ -818,6 +856,10 @@ export async function runPublicActionReadbackStep({
         heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
         logicalHeartbeatId: current.heartbeatId
       }, runtime.ports, job, intent, previousOutcome, now, Date.parse(now));
+      outcome = {
+        ...outcome,
+        readbackPerformed: Boolean(outcome?.publicReadback && typeof outcome.publicReadback === 'object')
+      };
     }
     const resolution = outcome?.resolution ?? existingOutcome?.resolution ?? null;
     const completion = recoveredHeartbeatCompletion(current, now, resolution, pendingHeartbeatCompletion);
@@ -827,6 +869,7 @@ export async function runPublicActionReadbackStep({
       resolution,
       publicReadback: outcome?.publicReadback ?? existingOutcome?.publicReadback ?? null,
       readbackOnlyRecovery: outcome?.readbackOnlyRecovery === true,
+      readbackPerformed: outcome?.readbackPerformed === true,
       nextAttemptAt: outcome?.nextAttemptAt ?? job.nextAttemptAt ?? null,
       heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
       pendingHeartbeatCompletion: completion,
@@ -836,12 +879,20 @@ export async function runPublicActionReadbackStep({
   if (!persisted || typeof persisted.status !== 'string' || !persisted.subrequestBudgetSnapshot) {
     throw new TypeError('durable public-action readback checkpoint is invalid');
   }
+  let subrequestBudgetSnapshot = persisted.subrequestBudgetSnapshot;
+  if (persisted.readbackPerformed === true) {
+    const readbackLane = persisted.readbackOnlyRecovery === true
+      ? 'readback-recovery' : 'authoritative-readback';
+    subrequestBudgetSnapshot = consumeWorkflowRequestLane(
+      subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, readbackLane
+    );
+  }
   const next = advanceHeartbeatWorkflowEnvelope(current, {
     phase: 'notification-page',
     workUnit: null,
     cursor: current.cursor,
     completedWorkUnit: true,
-    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+    subrequestBudgetSnapshot
   });
   return Object.freeze({ ...persisted, envelope: next, stepName });
 }
