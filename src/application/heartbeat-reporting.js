@@ -185,7 +185,8 @@ function countHeldItems(events, status) {
     const details = event.details ?? {};
     const publiclyVisible = details.publicReadbackVisible === true ||
       ['visible', 'visible-unverified'].includes(details.publicReadbackStatus);
-    const isHeld = !publiclyVisible && (event.type === 'public-action-held' || event.type === 'work-item-held' ||
+    const isHeld = !publiclyVisible && (event.type === 'public-action-held' ||
+      event.type === 'public-action-readback-updated' || event.type === 'work-item-held' ||
       details.held === true || details.status === 'held' || details.state === 'held' ||
       details.jobState === 'held' || details.job?.state === 'held');
     if (!isHeld) continue;
@@ -429,10 +430,12 @@ function buildScheduledWakeSummaries(events) {
       const evidence = wake.publicActionEvidence.get(actionKey) ?? {
         attempted: false, visible: false, confirmed: false, held: false
       };
-      evidence.attempted ||= details.attempted === true || event.type !== 'public-action-held';
+      evidence.attempted ||= details.attempted === true ||
+        ['public-action-attempted', 'public-action-confirmed'].includes(event.type);
       evidence.visible ||= publicVisible(event);
       evidence.confirmed ||= confirmed(event);
-      evidence.held ||= event.type === 'public-action-held' && !publicVisible(event);
+      evidence.held ||= ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
+        !publicVisible(event);
       wake.publicActionEvidence.set(actionKey, evidence);
     }
     if (event.type === 'error-detected' || event.details?.error === true) wake.errors += 1;
@@ -712,7 +715,8 @@ export function buildHeartbeatReport({
     });
   const actionEvents = [...normalizedEvents, ...workflowPublicActionEvents];
   const isPublicActionEvent = (event) =>
-    ['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type);
+    ['public-action-attempted', 'public-action-confirmed', 'public-action-held',
+      'public-action-readback-updated'].includes(event.type);
   const publicVisible = (event) => isPublicActionEvent(event) && (
     event.details?.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
@@ -875,7 +879,7 @@ export function buildHeartbeatReport({
   counts.initialCommentsFirstPassAcceptancePercent = firstPassAttempts > 0
     ? Math.round((counts.initialCommentsFirstPassAccepted / firstPassAttempts) * 1000) / 10 : null;
   const descriptions = actionEvents
-    .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
+    .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'public-action-readback-updated', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event)
       ? 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.'
       : event.description);
@@ -1140,7 +1144,8 @@ export function buildHeartbeatReport({
       resolution: cleanLine(resolutionState(event))
     }));
   const heldPublicActions = actionEvents
-    .filter(event => event.type === 'public-action-held' && !publicVisible(event))
+    .filter(event => ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
+      !publicVisible(event))
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for public readback.',
