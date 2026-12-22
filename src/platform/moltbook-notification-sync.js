@@ -2432,7 +2432,8 @@ export function createMoltbookNotificationSynchronizer({
         return Object.freeze({
           status: 'available',
           notificationId: notification.id,
-          replyJobId: notification.replyJobId
+          replyJobId: notification.replyJobId,
+          renderedReadbackEvidence: outcome.publicReadbackEvidence
         });
       }
       return Object.freeze({ status: 'empty' });
