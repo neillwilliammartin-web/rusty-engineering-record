@@ -688,15 +688,32 @@ export function createMoltbookCommunityActionClient({
             const verified = pageMatch.verified === true;
             const verificationStatus = verified ? 'verified'
               : (submission?.verificationStatus === 'pending' ? 'pending' : 'unknown');
-            return { available: true, authoritative: true, found: true, visible: true, verified,
-              remoteId: expectedCommentId, commentId: expectedCommentId, verificationStatus,
+            const renderedBadgeEvidence = {
+              source: 'public-post-page-html',
+              commentId: pageMatch.commentId,
+              found: true,
+              verified,
+              evidence: pageMatch.evidence
+            };
+            return {
+              available: true,
+              authoritative: true,
+              found: true,
+              visible: true,
+              verified,
+              remoteId: expectedCommentId,
+              commentId: expectedCommentId,
+              verificationStatus,
+              renderedVerificationStatus: verified ? 'verified' : 'unverified',
+              renderedBadgeEvidence,
               readbackSource: 'public-post-page-html',
               threadListed: false,
               evidence: verified ? 'matching-public-post-page-comment-and-verification-confirmed'
                 : 'matching-public-post-page-comment-visible-but-verification-not-confirmed',
               ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
               ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
-              ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}) };
+              ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
+            };
           }
         } catch (error) {
           if (isHardReadbackBudgetExhaustion(error)) throw error;
