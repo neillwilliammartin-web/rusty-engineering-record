@@ -1,9 +1,9 @@
 # Rusty deployment-readiness checklist
 
-**Last updated:** 2026-12-22T05:01Z
+**Last updated:** 2026-12-22T05:06Z
 **Active candidate:** [PR #963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963)  
 **Branch:** `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`  
-**Latest exact-SHA candidate validated before this documentation refresh:** `ef0991ed9777639d6c4c5977312d85231abe7863`
+**Latest exact-SHA candidate validated before this documentation refresh:** `aea7f3cf3b2b8acd83f8e2a0c5ce101d0c012337`
 
 > **Resume phrase:** “continue with the checklist”. After a disconnect, read the mandatory Rusty instructions and current release-branch records, then this checklist and the top of `WORK-RESUME-STATE.md`. Continue inside this single candidate. Do not open parallel repair PRs or start another workspace.
 
@@ -12,6 +12,22 @@
 The owner authorises deployment **when safe and ready**. This supersedes the temporary no-deployment hold. It does not waive any test, safety, resource, exact-SHA, artifact, provenance, migration, Free-reserve, branch-head or independent live-readback gate. It is not permission to deploy now, bypass the controlled workflow, spend money, run production migrations, create remote test resources or experiment against production.
 
 ## Current verified position
+
+## 2026-12-22T05:06Z — latest exact-SHA candidate gates and reproducible artifact
+
+The latest code-bearing candidate is `aea7f3cf3b2b8acd83f8e2a0c5ce101d0c012337`. PR #963 remains draft/open/unmerged. All five required workflows passed on this exact SHA:
+- Source CI `50977732686`
+- First-pass writing `50977732653`
+- Offline verification `50977732600`
+- Fast PR feedback `50977732510`
+- Offline CPU profile `50977732656`
+
+Source CI artifact `17513326791`; ZIP SHA-256 `497cf9ddddf2888226efc7ce1074e479888a1e78d13886eb5e5fc6292a72603b`. The deployable TAR remains byte-identical at SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`; `index.js` SHA-256 `c52014f1c3983c4c9d1cd327b48e5ca4aab90838c465cba75c9f8518d703556e`; source map SHA-256 `08d3705e7ca8e47bd85856eeeac5ad310a838c26e2fe38e6991f76ab1e0c2539`. The embedded offline proof again passed arithmetic 10/10, comment drafts 100/100, posts 10/10 and notification replies 100/100, with zero external or production operations.
+
+CPU profile artifact `17512989033` contains 37 isolated Node/V8 profiles checked out from the exact candidate SHA (checkout log confirms `aea7f3cf3b2b8acd83f8e2a0c5ce101d0c012337`). Matched writing-quality output remained exactly equal with a 63.5% median CPU-time reduction (0.0557 to 0.0203 ms/call); modern London-time output remained exactly equal with a 59.9% reduction (14.454 to 5.790 ms per 1,825 conversions). This is offline Node/V8 evidence only; it does not measure Cloudflare CPU or resolve the live Cron overrun.
+
+The account-wide Free-reserve snapshot and 04:45 heartbeat/rendered-readback evidence remain as recorded in the immediately preceding 05:01 section. No production change was made. The current release blockers remain live Cron CPU, unresolved `RST-RUN-001`, inactive/unapproved production Workflow resource, and incomplete per-action rendered green Verified/Firecrawl acknowledgement.
+
 
 ## 2026-12-22T05:01Z — current exact-SHA gates, account-wide Free reserve and live readback
 

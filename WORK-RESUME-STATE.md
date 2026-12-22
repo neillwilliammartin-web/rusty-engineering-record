@@ -1,17 +1,17 @@
 # RESUME FIRST — Rusty deployment checklist
 
-**Last updated:** 2026-12-22T05:01Z
+**Last updated:** 2026-12-22T05:06Z
 **Resume phrase:** “Continue with the checklist”
 **Canonical tracker:** [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md)
 **Continuation handover:** [CONTINUE-CHECKLIST-HANDOVER.md](CONTINUE-CHECKLIST-HANDOVER.md)
 **Candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`.
-**Validated candidate SHA:** `ef0991ed9777639d6c4c5977312d85231abe7863`.
+**Validated candidate SHA:** `aea7f3cf3b2b8acd83f8e2a0c5ce101d0c012337`.
 
 The owner authorises deployment **when safe and ready**, conditional on every exact-SHA and controlled release gate. No gate is waived. Keep PR #963 draft/unmerged.
 
-**Exact-SHA evidence:** All five gates passed on `ef0991ed9777639d6c4c5977312d85231abe7863`: Source CI `50976969042`, first-pass writing `50976969137`, offline verification `50976969038`, fast PR feedback `50976969059`, offline CPU profile `50976969063`. Immutable artifact `17513301019`; ZIP SHA-256 `c334fc37c7c4a0ea1f4330077eb8beade56f8942df1b10c2ab4e9c9f30df4a85`; deployable TAR SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`. Embedded offline proof passed 10/10 arithmetic, 100/100 comment drafts, 10/10 posts and 100/100 notification replies with zero external or production operations.
+**Exact-SHA evidence:** All five gates passed on `aea7f3cf3b2b8acd83f8e2a0c5ce101d0c012337`: Source CI `50977732686`, first-pass writing `50977732653`, offline verification `50977732600`, fast PR feedback `50977732510`, offline CPU profile `50977732656`. Immutable artifact `17513326791`; ZIP SHA-256 `497cf9ddddf2888226efc7ce1074e479888a1e78d13886eb5e5fc6292a72603b`; deployable TAR SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`. The offline proof passed 10/10 arithmetic, 100/100 comment drafts, 10/10 posts and 100/100 notification replies, with zero external or production operations.
 
-**Latest production watchdog:** run `50973641929` reports four consecutive successful Cron invocations over the Free 10 ms CPU reference: 612.908, 415.248, 444.261 and 715.853 ms (02:45, 03:15, 03:45, 04:15 UTC), triggering `RST-WDG-006`. `RST-RUN-001` remains unresolved.
+**Latest production CPU evidence:** 96 natural Cron samples over 48 hours: median 653.461 ms, p95 1,200.456 ms, max 2,041.380 ms. The last six-hour invocation window contains 12 Cron invocations with p95/p99.9 1,307.176 ms and zero reported invocation errors; no Workflow/RPC samples exist. The latest 04:45 heartbeat measured 1,307.176 ms. This remains far above the Free 10 ms CPU reference and 5 ms p95 target; `RST-RUN-001` is also unresolved.
 
 **Current blockers:** 48-hour Cron CPU p95 1,200.456 ms / max 2,041.380 ms against Free 10 ms CPU and 5 ms p95 target; 12 recent Cron invocation groups have p95/p99.9 1,307.176 ms and no Workflow samples. `RST-RUN-001` remains unresolved (8 generic events in the last 24 hours). The production Workflow binding/resource is absent and requires separate approval. Per-action rendered green Verified evidence and automatic per-action Firecrawl capture/reservation/ack integration remain incomplete; the latest two public comments are visible-but-unverified.
 
