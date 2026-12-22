@@ -1110,10 +1110,12 @@ export async function submitPublicActionWorkUnit({
     throw new TypeError('public action submission requires a platform, saved intent and clock');
   }
   let markerStatus = 'not-supported';
+  const startedAt = timestamp(nowProvider());
+  let submissionStartedAt = startedAt;
   if (typeof storage?.beginPublicActionSubmission === 'function') {
     const begun = await storage.beginPublicActionSubmission(
       intent.id,
-      timestamp(nowProvider()),
+      startedAt,
       reservation?.id ?? null
     );
     if (!begun || typeof begun.status !== 'string') {
@@ -1127,6 +1129,7 @@ export async function submitPublicActionWorkUnit({
       return Object.freeze({
         ...createPublicActionSubmissionReceipt(begun.submission.receipt),
         submissionMarkerStatus: begun.status,
+        submissionStartedAt: begun.submission?.startedAt ?? null,
         receiptSaved: true
       });
     }
@@ -1140,6 +1143,7 @@ export async function submitPublicActionWorkUnit({
           submissionResult: null
         }),
         submissionMarkerStatus: begun.status,
+        submissionStartedAt: begun.submission?.startedAt ?? null,
         receiptSaved: false
       });
     }
@@ -1186,6 +1190,7 @@ export async function submitPublicActionWorkUnit({
   return Object.freeze({
     ...receipt,
     submissionMarkerStatus: markerStatus,
+    submissionStartedAt,
     receiptSaved
   });
 }
@@ -3105,7 +3110,24 @@ export async function runHeartbeat(input, ports) {
   if (input.deferPublicReadback === true && input.deferResearchToCoordinator !== true) {
     throw new TypeError('public readback may be deferred only to the durable Workflow coordinator');
   }
+  if (input.deferPublicSubmissionToCoordinator === true &&
+      (input.deferPublicReadback !== true || input.deferResearchToCoordinator !== true)) {
+    throw new TypeError('public submission may be deferred only to the durable Workflow coordinator');
+  }
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
+  if (input.deferPublicSubmissionToCoordinator === true) {
+    return finish(input, ports, now, 'public-action-prepared', {
+      job: running,
+      preparedPublicAction: Object.freeze({
+        actionId: intent.id,
+        reservationId: reservation?.id ?? null,
+        kind: job.kind,
+        utcDate: now.slice(0, 10)
+      }),
+      publicWrites: 0,
+      reason: 'public-action-prepared-for-durable-submission'
+    });
+  }
   const submission = await submitPublicActionWorkUnit({
     platform: ports.platform,
     intent,
