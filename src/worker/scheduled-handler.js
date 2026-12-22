@@ -245,11 +245,13 @@ function createScheduledWorkflowPayload(controller, scheduledTime) {
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
   const minute = scheduledDate.getUTCMinutes();
-  if (!Number.isFinite(scheduledDate.getTime()) || scheduledDate.getUTCSeconds() !== 0 ||
-      scheduledDate.getUTCMilliseconds() !== 0 || ![15, 45].includes(minute)) {
+  if (!Number.isFinite(scheduledDate.getTime()) || ![15, 45].includes(minute)) {
     throw new TypeError('Workflow launcher time is outside the approved natural :15/:45 slots');
   }
-  const scheduledAt = scheduledDate.toISOString();
+  // Cloudflare can deliver a scheduled event several seconds after the
+  // nominal Cron minute. Keep the deterministic logical slot, not delivery
+  // jitter, in the Workflow ID and saved heartbeat timestamp.
+  const scheduledAt = new Date(Math.floor(scheduledDate.getTime() / 60_000) * 60_000).toISOString();
   const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
   return Object.freeze({ heartbeatId, scheduledAt, workProfile: minute === 15 ? 'a' : 'b' });
 }

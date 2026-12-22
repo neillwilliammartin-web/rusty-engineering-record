@@ -37,6 +37,31 @@ test('workflow-required Cron wake creates one deterministic durable instance wit
   assert.equal(events[0].workflowInstanceId, expectedId);
 });
 
+test('workflow-required Cron wake normalises second-level delivery delay to the natural :15 and :45 slots', async () => {
+  for (const [scheduledTime, expectedAt, expectedId, profile] of [
+    [Date.parse('2026-12-22T04:15:46.000Z'), '2026-12-22T04:15:00.000Z', 'rusty-online-20261222041500000', 'a'],
+    [Date.parse('2026-12-22T04:45:46.000Z'), '2026-12-22T04:45:00.000Z', 'rusty-online-20261222044500000', 'b']
+  ]) {
+    let created = null;
+    const handler = createScheduledHandler({
+      createRuntime: async () => { throw new Error('legacy runtime must not run'); },
+      preflight: null,
+      logger: null
+    });
+    const result = await handler(tick(scheduledTime), {
+      RUSTY_WORKFLOW_REQUIRED: 'true',
+      RUSTY_RESEARCH_WORKFLOW: {
+        async create(options) { created = options; return { id: options.id }; },
+        async get() { throw new Error('unexpected get'); }
+      }
+    });
+    assert.equal(created.params.scheduledAt, expectedAt);
+    assert.equal(created.params.heartbeatId, expectedId);
+    assert.equal(created.params.workProfile, profile);
+    assert.equal(result.action, 'workflow-started');
+  }
+});
+
 test('workflow-required Cron wake maps the :45 slot to Profile B', async () => {
   let params;
   const scheduledTime = Date.parse('2026-12-22T04:45:00.000Z');
