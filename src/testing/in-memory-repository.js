@@ -600,13 +600,13 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       }
       return clone(reserveUsage(ledger, bucket, estimate, jobId, at));
     },
-    async getPendingUsageReservationForJob(jobId, bucketName, at = clock.now()) {
+    async getPendingUsageReservationForJob(jobId, bucketName) {
       const owner = requiredText(jobId, 'jobId');
       const bucket = requiredText(bucketName, 'bucket');
-      const day = validIso(at, 'now').slice(0, 10);
+      // A public action can outlive its UTC day; preserve the original charge.
       const matches = [...ledger.reservations.values()]
         .filter(record => record.jobId === owner && record.bucket === bucket &&
-          record.dayUtc === day && ['pending', 'unknown'].includes(record.status))
+          ['pending', 'unknown'].includes(record.status))
         .sort((a, b) => b.id.localeCompare(a.id))
         .slice(0, 2);
       if (matches.length > 1) return { status: 'ambiguous', reservation: null };
