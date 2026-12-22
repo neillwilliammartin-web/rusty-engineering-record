@@ -321,13 +321,13 @@ export async function runPublicActionReadbackStep({
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
     const repository = runtime.repository;
-    if (typeof repository.getPublicActionSubmission !== 'function' ||
-        typeof repository.getPublicActionIntent !== 'function' ||
+    if (typeof repository.getPublicActionIntent !== 'function' ||
         typeof repository.getPublicOutcome !== 'function' ||
         typeof repository.getJob !== 'function') {
       throw new TypeError('public-action readback repository methods are unavailable');
     }
-    const marker = await repository.getPublicActionSubmission(actionId);
+    const marker = typeof repository.getPublicActionSubmission === 'function'
+      ? await repository.getPublicActionSubmission(actionId) : null;
     if (marker && typeof repository.completePublicActionSubmissionReadback !== 'function') {
       throw new TypeError('public-action submission marker cannot be closed by this repository');
     }
