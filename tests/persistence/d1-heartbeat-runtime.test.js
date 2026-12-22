@@ -1151,7 +1151,7 @@ test('stale community follow is reconciled and its reserved budget is settled af
   await runtime.repository.reserveCommunityAction({
     idempotencyKey: reservationKey, actionType: 'follow-agent', now: clock.now()
   });
-  await runtime.repository.updateJob({ ...job, state: 'running' });
+  await runtime.repository.updateJob({ ...job, state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed' });
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
@@ -2563,8 +2563,10 @@ test('stale recovery settles an uncertain community reservation when its saved o
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   });
   // Model a crash after the verified outcome was saved but before the
-  // running job and its conversation record were finalised.
-  assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
+  // held job and its conversation record were finalised.
+  assert.equal(await runtime.repository.updateJob({
+    ...job, state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed'
+  }), true);
   await runtime.repository.acquireHeartbeatLease('visible-outcome-uncertain-reservation-run', clock.now(), 60000);
   clock.advanceBy(120000);
 
@@ -2572,6 +2574,7 @@ test('stale recovery settles an uncertain community reservation when its saved o
   assert.equal(recovered.released, true, JSON.stringify(recovered));
   assert.deepEqual(recovered.reconciledActions, [job.id]);
   assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   const conversation = (await runtime.researchRepository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(conversation.ourCommentId, 'saved-rendered-badge-comment-id');
   assert.deepEqual(conversation.lastCommentIds, ['saved-rendered-badge-comment-id']);
