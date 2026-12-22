@@ -3039,14 +3039,16 @@ test('discussion source work units checkpoint one bounded read and reuse it afte
   assert.equal(saved.heartbeatId, heartbeatId);
 });
 
-test('Profile B supplementary-search preflight decision survives between separate source steps', async t => {
+test('Profile B supplementary-search preflight is stable within a heartbeat and refreshes on the next heartbeat', async t => {
   const { repository } = await temporaryRepository(t, 'discussion-search-plan.json');
-  const heartbeatId = 'rusty-online-20261221204500000';
+  const scanId = 'rusty-online-20261221204500000';
+  const firstHeartbeatId = 'heartbeat-profile-b-first';
+  let discoveryRemaining = 3;
   let readerCalls = 0;
   const sources = {
     getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
     getDiscussionDiscoveryBudgetSnapshot: () => ({
-      name: 'research-discovery', limit: 7, used: 3, remaining: 3
+      name: 'research-discovery', limit: 7, used: 4, remaining: discoveryRemaining
     }),
     async readDiscussionDiscoverySourceWorkUnit(input) {
       readerCalls += 1;
@@ -3059,25 +3061,36 @@ test('Profile B supplementary-search preflight decision survives between separat
       };
     }
   };
-  const run = sourceId => runAutonomousResearchCycle({
+  const run = (sourceId, requestHeartbeatId = firstHeartbeatId) => runAutonomousResearchCycle({
     now: '2026-12-21T20:45:00.000Z',
     settings: {},
     sources,
     repository,
     workProfile: 'b',
-    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':' + sourceId }
+    heartbeatId: requestHeartbeatId,
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + sourceId }
   });
-  await run('search:broad');
-  await run('search:agent-improvement');
+  const first = await run('search:broad');
+  const second = await run('search:agent-improvement');
+  assert.equal(first.workUnit.completed, false);
+  assert.equal(second.workUnit.completed, false);
   assert.equal(readerCalls, 0, 'held supplementary searches must not reach transport');
-  const plan = await repository.getResearchRecord('discussion-source-plan:' + heartbeatId);
+  let plan = await repository.getResearchRecord('discussion-source-plan:' + scanId);
   assert.equal(plan.allowSearches, false);
   assert.equal(plan.requiredSupplementaryRequests, 4);
-  assert.equal(plan.searchBudgetDate, '2026-12-21');
-  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:broad')), null);
-  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:agent-improvement')), null);
-});
+  assert.equal(plan.searchBudgetHeartbeatId, firstHeartbeatId);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':search:broad'), null);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':search:agent-improvement'), null);
 
+  discoveryRemaining = 7;
+  const resumed = await run('search:broad', 'heartbeat-profile-b-next');
+  assert.equal(resumed.workUnit.completed, true);
+  assert.equal(readerCalls, 1, 'a fresh heartbeat may use its newly available discovery reserve');
+  plan = await repository.getResearchRecord('discussion-source-plan:' + scanId);
+  assert.equal(plan.allowSearches, true);
+  assert.equal(plan.searchBudgetHeartbeatId, 'heartbeat-profile-b-next');
+  assert.equal((await repository.getResearchRecord('discussion-source:' + scanId + ':search:broad')).status, 'available');
+});
 test('a reserved source read is not repeated if durable result persistence fails after the GET', async () => {
   const heartbeatId = 'rusty-online-20261221201500000';
   const records = new Map();
