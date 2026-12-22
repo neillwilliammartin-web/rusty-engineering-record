@@ -9,7 +9,7 @@ export const MAX_CAPTURE_CHARS = 60_000;
 const POSTS_CAPTURE = String.raw`(() => "__RUSTY_POSTS_VIEW__" + (document.body?.innerText ?? ""))()`;
 const COMMENTS_CLICK = String.raw`(() => {
   const candidates = Array.from(document.querySelectorAll('button,[role="tab"],a,[data-state]'));
-  const target = candidates.find((element) => /^Comments(?:\\s*\\(\\d+\\))?$/i.test((element.innerText || element.textContent || '').trim()));
+  const target = candidates.find((element) => /^Comments(?:\s*\(\d+\))?$/i.test((element.innerText || element.textContent || '').trim()));
   if (!target) return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: false, reason: "Comments tab control not found" });
   target.click();
   return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: true, label: (target.innerText || target.textContent || '').trim() });
@@ -25,7 +25,7 @@ const POSTS_DOM_CAPTURE = String.raw`(() => {
   const links = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
     href: anchor.href,
     text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
-  })).filter(link => /\\/(?:posts?|comments?|threads?|p)\\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
+  })).filter(link => /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
   return "__RUSTY_POSTS_DOM__" + JSON.stringify({ items, links });
 })()`;
 const COMMENTS_DOM_CAPTURE = String.raw`(() => {
@@ -38,7 +38,7 @@ const COMMENTS_DOM_CAPTURE = String.raw`(() => {
   const links = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
     href: anchor.href,
     text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
-  })).filter(link => /\\/(?:posts?|comments?|threads?|p)\\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
+  })).filter(link => /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
   return "__RUSTY_COMMENTS_DOM__" + JSON.stringify({ items, links });
 })()`;
 
@@ -108,8 +108,8 @@ function matchingPermalink(domEvidence, title) {
 }
 
 export function parseCommentItems(text, domEvidence = null) {
-  const lines = text.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
-  const starts = lines.map((line, index) => /^↩\\s*replied to$/iu.test(line) ? index : -1).filter(index => index >= 0);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const starts = lines.map((line, index) => /^↩\s*replied to$/iu.test(line) ? index : -1).filter(index => index >= 0);
   return starts.map((start, index) => {
     const end = starts[index + 1] ?? lines.length;
     const block = lines.slice(start, end);
@@ -121,8 +121,8 @@ export function parseCommentItems(text, domEvidence = null) {
     const commentText = (inIndex >= 0 ? block.slice(inIndex + 2, bodyEnd) : block.slice(2, bodyEnd)).join(' ').trim();
     if (!title || !commentText) return null;
     const tail = arrow >= 0 ? block.slice(arrow + 1) : [];
-    const ageLabel = tail.find(line => /^\\d+(?:s|m|h|d) ago$/iu.test(line) || /^\\d+\\s+(?:seconds?|minutes?|hours?|days?) ago$/iu.test(line)) ?? null;
-    const verifiedLabelText = tail.find(line => /\\bVerified\\b/iu.test(line)) ?? null;
+    const ageLabel = tail.find(line => /^\d+(?:s|m|h|d) ago$/iu.test(line) || /^\d+\s+(?:seconds?|minutes?|hours?|days?) ago$/iu.test(line)) ?? null;
+    const verifiedLabelText = tail.find(line => /\bVerified\b/iu.test(line)) ?? null;
     const domItem = matchingDomItem(domEvidence, title, commentText);
     return {
       kind: 'comment',
@@ -142,8 +142,8 @@ export function parseCommentItems(text, domEvidence = null) {
 }
 
 export function parsePostItems(text, domEvidence = null) {
-  const lines = text.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
-  const starts = lines.map((line, index) => /^m\\/[^\\s·]+\\s*·\\s*.+/u.test(line) ? index : -1).filter(index => index >= 0);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const starts = lines.map((line, index) => /^m\/[^\s·]+\s*·\s*.+/u.test(line) ? index : -1).filter(index => index >= 0);
   return starts.map((start, index) => {
     const end = starts[index + 1] ?? lines.length;
     const block = lines.slice(start, end);
@@ -154,17 +154,17 @@ export function parsePostItems(text, domEvidence = null) {
     const body = block.slice(2, bodyEnd).join(' ').trim();
     if (!title) return null;
     const domItem = matchingDomItem(domEvidence, title, body);
-    const verifiedLabelText = header.match(/(?:✅|✓)?\\s*Verified\\b/iu)?.[0]?.trim() ?? null;
+    const verifiedLabelText = header.match(/(?:✅|✓)?\s*Verified\b/iu)?.[0]?.trim() ?? null;
     return {
       kind: 'post',
       domId: domItem?.id ?? null,
       domIdAttribute: domItem?.idAttribute ?? null,
       permalink: matchingPermalink(domEvidence, title) ?? domItem?.links?.[0] ?? null,
       submolt: header.split('·')[0].trim(),
-      dateLabel: header.split('·').slice(1).join('·').replace(/(?:✅|✓)?\\s*Verified\\b/iu, '').trim(),
+      dateLabel: header.split('·').slice(1).join('·').replace(/(?:✅|✓)?\s*Verified\b/iu, '').trim(),
       title,
       body,
-      textSha256: createHash('sha256').update(title + '\\n' + body).digest('hex'),
+      textSha256: createHash('sha256').update(title + '\n' + body).digest('hex'),
       verifiedLabelVisible: Boolean(verifiedLabelText),
       verifiedLabelText,
       attribution: 'requires_matching_heartbeat_record'
@@ -173,14 +173,14 @@ export function parsePostItems(text, domEvidence = null) {
 }
 
 function summarizeView(text, kind, domEvidence = null) {
-  const lines = text.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const items = kind === 'comments'
     ? parseCommentItems(text, domEvidence)
     : parsePostItems(text, domEvidence);
   return {
     characterCount: text.length,
     sha256: createHash('sha256').update(text).digest('hex'),
-    verifiedLabelCount: (text.match(/\\bVerified\\b/g) ?? []).length,
+    verifiedLabelCount: (text.match(/\bVerified\b/g) ?? []).length,
     itemCount: items.length,
     items,
     domEvidence: {
