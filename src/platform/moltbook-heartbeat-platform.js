@@ -1031,14 +1031,14 @@ export function createMoltbookHeartbeatPlatform({
     }
     return verifyProfilePost(String(remoteId), intent);
   }
-  async function readRenderedCommentEvidence(postId, commentText) {
+  async function readRenderedCommentEvidence(postId, commentId, commentText) {
     if (typeof readbackClient.getPublicPostPage !== 'function' || !canSpendOptionalRead(readbackClient)) {
       return { available: false, found: false, verified: false,
         evidence: 'rendered-public-post-page-read-unavailable' };
     }
     try {
       const page = await readbackClient.getPublicPostPage(postId);
-      const match = findPublicPostComment(page?.html, commentText, expectedAgent);
+      const match = findPublicPostComment(page?.html, commentText, expectedAgent, String(commentId ?? ''));
       return {
         available: true,
         found: Boolean(match),
@@ -1155,7 +1155,7 @@ export function createMoltbookHeartbeatPlatform({
               const status = verificationStatusOf(comment);
               const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
               const parentRelationConfirmed = expectedParent ? String(parentId ?? '') === String(expectedParent) : true;
-              const rendered = await readRenderedCommentEvidence(expectedPostId, expectedText);
+              const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText);
               const statusConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
               const verified = rendered.verified && !statusConflict && parentRelationConfirmed;
               return {
@@ -1197,7 +1197,7 @@ export function createMoltbookHeartbeatPlatform({
     const comment = matches[0];
     const remoteId = idOf(comment);
     const apiVerificationStatus = verificationStatusOf(comment);
-    const rendered = await readRenderedCommentEvidence(expectedPostId, expectedText);
+    const rendered = await readRenderedCommentEvidence(expectedPostId, remoteId, expectedText);
     const statusConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(apiVerificationStatus);
     const verified = rendered.verified && !statusConflict;
     return {
