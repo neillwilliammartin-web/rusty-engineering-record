@@ -134,7 +134,7 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuStart: Time!) {
         limit: 1000,
         filter: { datetime_geq: $start, datetime_lt: $end }
       ) { sum { requests } }
-      rustyCronCpuGroups: workersInvocationsAdaptive(
+      workersInvocationsScheduled(
         limit: 1000,
         filter: {
           scriptName: "rusty-moltbook-live",
@@ -142,9 +142,12 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuStart: Time!) {
           datetime_lt: $end
         }
       ) {
-        quantiles { cpuTimeP50 cpuTimeP99 }
-        dimensions { datetime scriptName status }
-        sum { requests errors }
+        cpuTimeUs
+        datetime
+        scheduledDatetime
+        scriptName
+        status
+        cron
       }
     }
   }
@@ -183,7 +186,7 @@ function readAccountAnalytics(response, { cpuStart, until }) {
     'Cloudflare GraphQL did not return exactly one account for the reserve check.');
   const aiGroups = accounts[0]?.aiInferenceAdaptiveGroups;
   const requestGroups = accounts[0]?.workersInvocationsAdaptive;
-  const cpuGroups = accounts[0]?.rustyCronCpuGroups;
+  const cpuGroups = accounts[0]?.workersInvocationsScheduled;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
   requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
@@ -197,30 +200,24 @@ function readAccountAnalytics(response, { cpuStart, until }) {
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
   const seenCronSlots = new Set();
   const cpuValues = cpuGroups.map((group, index) => {
-    const dimensions = group?.dimensions;
-    requireCondition(dimensions?.scriptName === 'rusty-moltbook-live' &&
-      dimensions?.status === 'success',
-    'A Rusty Worker invocation did not complete successfully in the Free CPU lookback window.');
-    const timestamp = Date.parse(dimensions?.datetime);
-    requireCondition(Number.isFinite(timestamp) &&
-      timestamp >= Date.parse(cpuStart) && timestamp < Date.parse(until),
-    `Rusty Worker CPU sample ${index} falls outside the requested lookback window.`);
-    const date = new Date(timestamp);
+    requireCondition(group?.scriptName === 'rusty-moltbook-live' &&
+      group?.status === 'success' && group?.cron === '15,45 * * * *',
+    'A Rusty Worker scheduled invocation did not complete successfully on the approved Cron.');
+    const timestamp = Date.parse(group?.datetime);
+    const scheduledTimestamp = Date.parse(group?.scheduledDatetime);
+    requireCondition(Number.isFinite(timestamp) && Number.isFinite(scheduledTimestamp) &&
+      timestamp >= Date.parse(cpuStart) && timestamp < Date.parse(until) &&
+      scheduledTimestamp >= Date.parse(cpuStart) && scheduledTimestamp < Date.parse(until),
+    `Rusty scheduled CPU sample ${index} falls outside the requested lookback window.`);
+    const date = new Date(scheduledTimestamp);
     const minute = date.getUTCMinutes();
     requireCondition(minute === 15 || minute === 45,
       'Rusty Worker CPU history contains an invocation outside the approved natural Cron minutes.');
-    const cronSlotMinute = Math.floor(timestamp / 60_000);
+    const cronSlotMinute = Math.floor(scheduledTimestamp / 60_000);
     requireCondition(!seenCronSlots.has(cronSlotMinute),
       'Rusty Worker CPU history contains a duplicate natural Cron slot.');
     seenCronSlots.add(cronSlotMinute);
-    const requests = safeAnalyticsInteger(group?.sum?.requests, 'Rusty scheduled Worker requests per CPU sample');
-    const errors = safeAnalyticsInteger(group?.sum?.errors, 'Rusty scheduled Worker errors per CPU sample');
-    requireCondition(requests === 1 && errors === 0,
-      'Rusty CPU sample must represent exactly one error-free scheduled invocation.');
-    const p50 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP50, 'Rusty Worker CPU p50 microseconds');
-    const p99 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP99, 'Rusty Worker CPU p99 microseconds');
-    requireCondition(p99 >= p50, 'Cloudflare returned inconsistent Rusty Worker CPU quantiles.');
-    return p99;
+    return safeAnalyticsNumber(group?.cpuTimeUs, 'Rusty scheduled Worker CPU microseconds');
   });
   requireCondition(seenCronSlots.size === FREE_PLAN_LIMITS.workerCronCpuExpectedSamples,
     'Rusty Worker CPU history is missing one or more expected natural Cron slots.');
