@@ -13,7 +13,7 @@ function graphqlResponse({
   requests = [95],
   cpuSamples = Array.from({ length: 96 }, () => 1_000),
   cpuStatus = 'success',
-  cpuStart = '2026-12-20T02:30:00.000Z',
+  cpuStart = '2026-12-20T00:00:00.000Z',
   cpuUntil = '2026-12-22T02:30:00.000Z'
 } = {}) {
   const windowMs = Date.parse(cpuUntil) - Date.parse(cpuStart);
@@ -25,8 +25,8 @@ function graphqlResponse({
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
           workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
           rustyCronCpuGroups: cpuSamples.map((cpuTimeUs, index) => {
-            const datetime = new Date(Date.parse(cpuStart) + index * windowMs / cpuSamples.length);
-            datetime.setUTCMinutes(15, 46, 0);
+            const datetime = new Date(Date.parse(cpuStart) + index * 30 * 60 * 1000);
+            datetime.setUTCMinutes(index % 2 === 0 ? 15 : 45, 46, 0);
             return {
               quantiles: { cpuTimeP50: cpuTimeUs, cpuTimeP99: cpuTimeUs },
               dimensions: {
@@ -99,7 +99,7 @@ function evaluate(overrides = {}) {
     workerSettingsResponse: workerSettingsResponse(),
     since,
     until,
-    cpuStart: '2026-12-20T02:30:00.000Z',
+    cpuStart: '2026-12-20T00:00:00.000Z',
     ...overrides
   });
 }
@@ -429,7 +429,7 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(graphBody.variables.accountTag, 'test-account');
   assert.equal(graphBody.variables.start, since);
   assert.equal(graphBody.variables.end, until);
-  assert.equal(graphBody.variables.cpuStart, '2026-12-20T02:30:00.000Z');
+  assert.equal(graphBody.variables.cpuStart, '2026-12-20T00:00:00.000Z');
   assert.equal(calls[1].options.method, 'GET');
   assert.match(calls[1].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
   assert.equal(calls[2].options.method, 'GET');
