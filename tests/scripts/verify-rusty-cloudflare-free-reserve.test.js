@@ -39,7 +39,7 @@ function buildWorkflowStepEvents({
       datetime: new Date(slotMs + (index + 1) * 1000).toISOString(),
       eventType: 'STEP_SUCCESS',
       instanceId,
-      stepCount: index + 1,
+      stepCount: 1,
       sampleInterval,
       workflowName: 'rusty-research-workflow'
     }));
@@ -414,7 +414,7 @@ test('does not mistake Workflow-level success CPU and step totals for per-step C
       workflowCpuRequestsPerGroup: 1,
       workflowStepEvents: workflowLevelEvents
     })
-  }), /successful step CPU samples/);
+  }), /no successful step CPU samples/);
 });
 
 test('fails closed when active Workflow CPU analytics do not include step invocations', () => {
@@ -422,7 +422,7 @@ test('fails closed when active Workflow CPU analytics do not include step invoca
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1, workflowStepEvents: [] })
-  }), /no direct STEP_SUCCESS CPU samples/);
+  }), /does not include Workflow step invocations/);
 });
 
 test('measures Workflow CPU against only the natural slots since activation', () => {
