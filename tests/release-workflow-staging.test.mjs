@@ -268,8 +268,8 @@ test('release preserves the Worker usage_model field without presenting it as ac
   const compatibilityChecks = releaseWorkflow.match(
     /Preserve the live Worker-level usage_model value; this is not an account-plan check/g
   ) ?? [];
-  assert.equal(compatibilityChecks.length, 1,
-    'the account-plan clarification belongs beside the preflight Worker settings check');
+  assert.equal(compatibilityChecks.length, 2,
+    'both staging and final Worker settings checks must be documented as compatibility checks');
   assert.equal(releaseWorkflow.includes('Verified Free usage model'), false);
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
