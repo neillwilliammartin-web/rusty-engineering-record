@@ -92,7 +92,7 @@ function parseItemEvidence(values, marker) {
     items: parsed.items.slice(0, 120).map((item) => ({
       kind: ['post', 'comment', 'thread'].includes(item?.kind) ? item.kind : 'unknown',
       stableId: typeof item?.stableId === 'string' && /^[A-Za-z0-9_-]{6,120}$/u.test(item.stableId) ? item.stableId : null,
-      href: typeof item?.href === 'string' && /^https:\/\/[A-Za-z0-9.-]+\/[^\s]{0,500}$/u.test(item.href) ? item.href : null,
+      href: typeof item?.href === 'string' && /^https:\/\/(?:www\.)?moltbook\.com\/[^\s]{0,500}$/u.test(item.href) ? item.href : null,
       title: typeof item?.title === 'string' ? item.title.slice(0, 240) : '',
       verifiedLabelPresent: item?.containerBoundary === true && typeof item?.verifiedLabelPresent === 'boolean' ? item.verifiedLabelPresent : null,
       containerBoundary: item?.containerBoundary === true,
