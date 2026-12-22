@@ -262,13 +262,30 @@ function countRemainingScheduledHeartbeats(until) {
   return remaining;
 }
 
+function readRustyWorkerUsageModel(response) {
+  requireCondition(response?.success === true && response?.result &&
+    typeof response.result.usage_model === 'string',
+  'Cloudflare did not return the Rusty Worker usage model; £0 plan compatibility cannot be verified.');
+  const usageModel = response.result.usage_model;
+  requireCondition(usageModel === 'bundled',
+    `Rusty Worker usage model "${usageModel}" is not accepted for the Cloudflare Free-only / £0 operating constraint.`);
+  const cpuLimitMs = response.result.user_limits?.cpu_ms ?? null;
+  if (cpuLimitMs !== null) {
+    requireCondition(Number.isSafeInteger(cpuLimitMs) && cpuLimitMs > 0,
+      'Cloudflare returned an invalid Rusty Worker CPU limit.');
+  }
+  return { workerUsageModel: usageModel, workerConfiguredCpuLimitMs: cpuLimitMs };
+}
+
 export function evaluateCloudflareFreeReserve({
-  graphqlResponse, workflowResponse, workflowInstancesResponse = null, since, until
+  graphqlResponse, workflowResponse, workflowInstancesResponse = null,
+  workerSettingsResponse, since, until
 }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
   requireCondition(Number.isFinite(from) && Number.isFinite(to) && to > from,
     'Cloudflare account Free-reserve query window is invalid.');
+  const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
   const { aiNeurons, workerRequests } = readAccountAnalytics(graphqlResponse);
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
@@ -307,7 +324,8 @@ export function evaluateCloudflareFreeReserve({
     plannedRemainingStepsToday,
     projectedWorkflowStepsToday,
     projectedWorkflowStepHeadroom: FREE_PLAN_LIMITS.workflowStepsWorkingLimit - projectedWorkflowStepsToday,
-    ...workflow
+    ...workflow,
+    ...workerUsage
   };
 }
 
@@ -336,6 +354,11 @@ export async function runCloudflareFreeReserveCheck({
       variables: { accountTag: accountId.trim(), start: since, end: until }
     })
   }, 'account analytics');
+  const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
+    CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+      '/workers/scripts/rusty-moltbook-live/settings',
+    { method: 'GET', headers },
+    'Rusty Worker usage model');
   const workflowResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
     { method: 'GET', headers },
@@ -352,7 +375,8 @@ export async function runCloudflareFreeReserveCheck({
       'current-day Workflow instances')
     : null;
   return evaluateCloudflareFreeReserve({
-    graphqlResponse, workflowResponse, workflowInstancesResponse, since, until
+    graphqlResponse, workflowResponse, workflowInstancesResponse,
+    workerSettingsResponse, since, until
   });
 }
 
