@@ -218,6 +218,64 @@ test('preparation step resumes a durable prepared marker into the submit phase w
   assert.deepEqual(calls, [['pending', 1]]);
 });
 
+test('Profile B routes a prepared-but-not-started marker to GET-only recovery', async () => {
+  const step = durableStep();
+  const calls = [];
+  const preparedMarker = {
+    ...marker,
+    state: 'prepared',
+    preparedAt: now,
+    startedAt: null,
+    usageReservationId: 'usage-reservation:one'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: preparedMarker, job, intent, outcome: null }];
+      },
+      async listDueJobs() { throw new Error('Profile B must not reselect or submit prepared work'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(result.envelope.workUnit.recordId, actionId);
+  assert.equal(result.envelope.publicWrites, 0);
+  assert.deepEqual(calls, [['pending', 1]]);
+  assert.equal(step.calls.length, 1);
+});
+
+test('Profile B cannot execute a prepared public-submit envelope', async () => {
+  const step = durableStep();
+  await assert.rejects(() => runPublicActionSubmissionStep({
+    step,
+    envelope: envelope({
+      phase: 'public-submit',
+      workProfile: 'b',
+      workUnit: {
+        kind: 'public-submit',
+        recordId: actionId,
+        reservationId: 'usage-reservation:one'
+      }
+    }),
+    env: {},
+    runtimeFactory: () => { throw new Error('Profile B must be rejected before runtime creation'); }
+  }), /Profile B cannot execute public-action submission/u);
+  assert.equal(step.calls.length, 0);
+});
+
 test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
   const step = durableStep();
   const calls = [];
