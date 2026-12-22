@@ -182,6 +182,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
     const job = jobs.get(intentRecord.jobId);
     if (!job) return { status: 'not-found', submission: null };
+    if (job.kind !== intentRecord.intent.kind) return { status: 'kind-mismatch', submission: null };
     if (job.state !== 'running') return { status: 'job-not-running', submission: null };
     const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
       : job.kind === 'notification-reply' ? 'notificationReplies' : null;
@@ -245,8 +246,21 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         return { status: 'conflict', submission: null };
       }
       if (existing.state === 'prepared') {
+        if ((existing.usageReservationId ?? null) !== reservationId) {
+          return { status: 'conflict', submission: clone(existing) };
+        }
+        if (job.kind !== intentRecord.intent.kind) return { status: 'kind-mismatch', submission: clone(existing) };
         if (outcomes.has(id)) return { status: 'outcome-exists', submission: clone(existing) };
         if (job.state !== 'running') return { status: 'job-not-running', submission: clone(existing) };
+        if (reservationId) {
+          const reservation = ledger.reservations.get(reservationId);
+          const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+            : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+          if (!reservation || reservation.jobId !== job.id ||
+              reservation.bucket !== expectedBucket || reservation.status !== 'pending') {
+            return { status: 'reservation-not-pending', submission: clone(existing) };
+          }
+        }
         const started = { ...existing, state: 'started', startedAt: at };
         publicSubmissions.set(id, started);
         return { status: 'started', submission: clone(started) };
