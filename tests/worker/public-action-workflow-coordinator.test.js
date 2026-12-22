@@ -12,6 +12,7 @@ const now = '2026-12-22T00:31:00.000Z';
 const actionId = 'notification-reply:marker-recovery';
 const job = {
   id: actionId,
+  idempotencyKey: 'moltbook:notification-reply:marker-recovery',
   kind: 'notification-reply',
   state: 'running',
   attempt: 1,
