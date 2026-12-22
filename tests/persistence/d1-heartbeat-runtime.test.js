@@ -2065,10 +2065,14 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   const clock = createFakeClock('2026-12-07T16:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('notification-reply:comment-99');
-  platform.readPublic = async (_actionId, _intent, submission) => ({
+  platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, visible: true, verified: true,
     remoteId: submission.remoteId, verificationStatus: 'verified',
-    evidence: 'public-notification-reply-visible-with-green-verified-badge'
+    threadListed: true,
+    readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+    evidence: 'public-notification-reply-and-rendered-green-verified-badge-confirmed'
   });
   const runtime = createD1HeartbeatRuntime({
     db, limits: limits(), clock, platform,
