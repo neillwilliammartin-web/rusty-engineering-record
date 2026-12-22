@@ -2299,6 +2299,40 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
+    async selectReplyWorkUnit({ checkedAt = clock.now() } = {}) {
+      const at = iso(checkedAt);
+      if (!at) throw new TypeError('notification reply selection requires a valid timestamp');
+      const listPending = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (!listPending) {
+        return Object.freeze({ status: 'unavailable', reason: 'pending-notification-list-unavailable' });
+      }
+      const records = await listPending(500);
+      if (!Array.isArray(records)) throw new TypeError('pending notification reply selection returned an invalid list');
+      const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
+      const candidates = recoverable.filter(item =>
+        item?.source === 'moltbook-post-comment' &&
+        typeof item.id === 'string' && item.id.trim() &&
+        typeof item.postId === 'string' && item.postId.trim() &&
+        typeof item.commentId === 'string' && item.commentId.trim() &&
+        typeof item.authorName === 'string' && item.authorName.trim() &&
+        typeof item.content === 'string' && item.content.trim() &&
+        iso(item.receivedAt) && !isNotificationReplyExpired(item.receivedAt, at) &&
+        !item.acknowledgedAt && !item.expiredAt && !item.retiredAt
+      );
+      candidates.sort((a, b) =>
+        Date.parse(a.receivedAt) - Date.parse(b.receivedAt) ||
+        a.id.localeCompare(b.id)
+      );
+      const selected = candidates[0] ?? null;
+      return Object.freeze({
+        status: selected ? 'available' : 'empty',
+        notificationId: selected?.id ?? null,
+        selectedCount: candidates.length
+      });
+    },
     async draftReplyWorkUnit({ notificationId, checkedAt = clock.now() } = {}) {
       const safeNotificationId = typeof notificationId === 'string' ? notificationId.trim() : '';
       const at = iso(checkedAt);
