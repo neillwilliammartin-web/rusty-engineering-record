@@ -85,7 +85,7 @@ function fakeD1() {
           },
           async first() {
             if (sql.includes("kind = 'joined-conversation'") && sql.includes('LIMIT 1') && sql.includes('follow_up_count < ?')) {
-              const completedKeys = JSON.parse(values[2] ?? '[]');
+              const completedKeys = JSON.parse(values[3] ?? '[]');
               const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('conversation:')).map(key => key.slice('conversation:'.length)));
               const record = [...records.values()]
                 .filter(item => item.kind === 'joined-conversation' && !excluded.has(item.id))
