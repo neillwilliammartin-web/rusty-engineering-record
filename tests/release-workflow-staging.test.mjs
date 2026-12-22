@@ -32,6 +32,22 @@ test('staging workflow expressions and shell variables remain executable', () =>
   assert.equal(releaseWorkflow.includes('\\\\${CANDIDATE_VERSION_ID}'), false, 'candidate version variable must expand in Bash');
 });
 
+test('both staged Worker versions retain existing secret bindings without exposing values', () => {
+  const stage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
+  const workflowRegistration = stepIndex('Create the approved production Workflow resource after deploying its class');
+  const final = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
+  const finalReadback = releaseWorkflow.slice(final, traffic);
+
+  for (const name of ['MOLTBOOK_API_KEY', 'POSTHOG_PROJECT_API_KEY']) {
+    assert.ok(stageReadback.includes(`.type == "secret_text" and .name == "${name}"`));
+    assert.ok(finalReadback.includes(`.type == "secret_text" and .name == "${name}"`));
+  }
+  assert.ok(!releaseWorkflow.includes('MOLTBOOK_API_KEY:'));
+  assert.ok(!releaseWorkflow.includes('POSTHOG_PROJECT_API_KEY:'));
+});
+
 test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workflow resource', () => {
   const capturePrevious = stepIndex('Capture the currently active 100 percent Worker version for rollback');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
@@ -88,7 +104,7 @@ test('the first deployed version contains the class but remains on the existing 
   assert.match(stageVerification, /RUSTY_WORKFLOW_REQUIRED/);
   assert.match(stageVerification, /\.text == "false"/);
   assert.match(stageVerification, /select\(\.type == "workflow" and \.name == "RUSTY_RESEARCH_WORKFLOW"\)\] \| length == 0/);
-  assert.match(stageVerification, /15,45 \\* \\* \\* \\*/);
+  assert.ok(stageVerification.includes('15,45 * * * *'));
 });
 
 test('Workflow API registration occurs only after the deployed class is verified', () => {
@@ -99,7 +115,7 @@ test('Workflow API registration occurs only after the deployed class is verified
 
   assert.ok(promoteStage < register);
   assert.match(registration, /--request PUT/);
-  assert.match(registration, /workflows\\/rusty-research-workflow/);
+  assert.ok(registration.includes('workflows/rusty-research-workflow'));
   assert.match(registration, /RustyResearchWorkflow/);
   assert.match(registration, /WORKFLOW_PREEXISTING/);
   assert.match(registration, /Reusing the already registered Rusty Workflow resource without updating it/);
@@ -154,7 +170,7 @@ test('failed release restores the previous Worker if either staging or final can
   assert.match(rollbackBlock, /wrangler rollback "\$PREVIOUS_VERSION_ID"/);
   assert.doesNotMatch(rollbackBlock, /wrangler versions rollback/);
   assert.match(rollbackBlock, /Previous Worker version restored to 100 percent/);
-  assert.match(rollbackBlock, /15,45 \\* \\* \\* \\*/);
+  assert.ok(rollbackBlock.includes('15,45 * * * *'));
 });
 
 test('rollback deletes only the exact newly-created empty Workflow after Worker rollback', () => {
