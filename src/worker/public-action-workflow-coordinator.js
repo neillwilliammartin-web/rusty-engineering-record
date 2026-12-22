@@ -483,11 +483,14 @@ export async function runPublicActionSubmissionStep({
       throw new Error('prepared public-action reservation does not match its action kind');
     }
     const existingMarker = await runtime.repository.getPublicActionSubmission(actionId);
-    if (existingMarker && (existingMarker.jobId !== job.id ||
-        (existingMarker.usageReservationId ?? null) !== reservationId)) {
-      throw new Error('prepared public-action submission marker conflicts with its reservation');
+    if (!existingMarker || existingMarker.actionId !== actionId ||
+        existingMarker.jobId !== job.id ||
+        existingMarker.idempotencyKey !== intent.idempotencyKey ||
+        (existingMarker.usageReservationId ?? null) !== reservationId ||
+        !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(existingMarker.state)) {
+      throw new Error('prepared public-action submission marker is missing or conflicts with its intent and reservation');
     }
-    if ((!existingMarker || existingMarker.state === 'prepared') && Date.parse(now) >= deadlineAt) {
+    if (existingMarker.state === 'prepared' && Date.parse(now) >= deadlineAt) {
       const resolution = resolvePublicAction(intent, 'not-sent', 'not-visible');
       const readback = {
         publicReadback: 'not-visible',
