@@ -550,7 +550,7 @@ test('deeply nested replies remain unverified when the public profile list omits
 });
 
 
-test('top-level comment readback refuses a profile fallback item with a parent', async () => {
+test('top-level comment readback marks a profile fallback item with a parent visible but unverified', async () => {
   const comment = {
     id: 'unexpected-nested-comment', post_id: 'post-top-level',
     parent_id: 'unexpected-parent',
@@ -584,10 +584,11 @@ test('top-level comment readback refuses a profile fallback item with a parent',
     remoteId: 'unexpected-nested-comment', submittedAt: '2026-12-07T12:02:00.000Z'
   });
   assert.equal(result.available, true);
-  assert.equal(result.visible, false,
-    'a comment with a parent cannot be accepted as the intended top-level comment');
-  assert.equal(result.verified, undefined);
-  assert.equal(result.evidence, 'comment-not-found-in-anonymous-public-thread');
+  assert.equal(result.visible, true,
+    'the exact public comment is visible, but its unexpected parent must prevent verification');
+  assert.equal(result.verified, false);
+  assert.equal(result.parentRelationConfirmed, false);
+  assert.equal(result.evidence, 'anonymous-public-agent-comment-visible-but-rendered-green-badge-or-parent-not-confirmed');
 });
 
 
