@@ -2054,3 +2054,59 @@ test('budget snapshots separate measured public visibility from legacy settled u
   assert.equal(snapshot.unverified, 1);
   assert.equal(snapshot.remaining, 14);
 });
+
+
+test('running jobs are due only while a durable public submission marker needs readback recovery', async () => {
+  const { repository } = fixture();
+  const started = createJob({ ...job('running-submission-started'), state: 'running' });
+  const receiptSaved = createJob({ ...job('running-submission-receipt'), state: 'running' });
+  const readbackSaved = createJob({ ...job('running-submission-complete'), state: 'running' });
+  const noMarker = createJob({ ...job('running-without-submission-marker'), state: 'running' });
+  for (const item of [started, receiptSaved, readbackSaved, noMarker]) await repository.saveJob(item);
+
+  const saveIntent = async item => {
+    const intent = createPublicActionIntent({
+      id: `intent-${item.id}`,
+      idempotencyKey: `key-${item.id}`,
+      kind: item.kind,
+      sourceId: item.sourceId,
+      payload: item.payload,
+      createdAt: item.createdAt
+    });
+    await repository.savePublicActionIntent(intent, item.id, 1);
+    return intent;
+  };
+  const startedIntent = await saveIntent(started);
+  await repository.beginPublicActionSubmission(startedIntent.id, '2026-12-07T11:30:00.000Z');
+
+  const receiptIntent = await saveIntent(receiptSaved);
+  await repository.beginPublicActionSubmission(receiptIntent.id, '2026-12-07T11:31:00.000Z');
+  await repository.savePublicActionSubmissionReceipt(receiptIntent.id, {
+    transportOutcome: 'accepted',
+    submissionResult: { accepted: true, status: 201, remoteId: 'remote-receipt-pending' }
+  }, '2026-12-07T11:31:01.000Z');
+
+  const completedIntent = await saveIntent(readbackSaved);
+  await repository.beginPublicActionSubmission(completedIntent.id, '2026-12-07T11:32:00.000Z');
+  await repository.savePublicActionSubmissionReceipt(completedIntent.id, {
+    transportOutcome: 'accepted',
+    submissionResult: { accepted: true, status: 201, remoteId: 'remote-already-read-back' }
+  }, '2026-12-07T11:32:01.000Z');
+  await repository.recordOutcome({
+    actionId: completedIntent.id,
+    idempotencyKey: completedIntent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false }
+  });
+  assert.equal((await repository.completePublicActionSubmissionReadback(
+    completedIntent.id, { state: 'visible' }, '2026-12-07T11:32:02.000Z'
+  )).status, 'completed');
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 20);
+  assert.deepEqual(
+    due.map(item => item.id).filter(id => [started.id, receiptSaved.id, readbackSaved.id, noMarker.id].includes(id)).sort(),
+    [started.id, receiptSaved.id].sort(),
+    'started and receipt-saved markers must resume as GET-only recovery; completed or unmarked running jobs stay excluded'
+  );
+});
