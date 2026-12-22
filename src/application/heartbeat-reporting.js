@@ -756,10 +756,13 @@ export function buildHeartbeatReport({
     event.details?.publicVerificationStatus === 'verified';
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
-  const confirmed = (event) => publicVisible(event) &&
-    (!requiresPublicVerification(event) || verificationConfirmed(event));
+  const confirmed = (event) => publicVisible(event) && (
+    requiresPublicVerification(event)
+      ? verificationConfirmed(event)
+      : actionKind('follow-agent')(event)
+  );
   const notVerified = (event) => attempted(event) && !definitivelyNotVisible(event) &&
-    !verificationConfirmed(event);
+    requiresPublicVerification(event) && !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
