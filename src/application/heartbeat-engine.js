@@ -1046,6 +1046,60 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
+/**
+ * Select one eligible public action using the same priority and recovery order
+ * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
+ * path and durable Workflow work units can share this ordering without
+ * duplicating their own budget, cooldown or readback gates.
+ */
+export function selectRunnablePublicActionJob({
+  jobs,
+  nowMs,
+  isRunnableNow,
+  isReadbackRecoveryJob
+} = {}) {
+  if (!Array.isArray(jobs) || !Number.isFinite(nowMs) ||
+      typeof isRunnableNow !== 'function' || typeof isReadbackRecoveryJob !== 'function') {
+    throw new TypeError('public action selection requires jobs, a timestamp and eligibility functions');
+  }
+  const runnable = jobs.filter(candidate => isRunnableNow(candidate) === true);
+  // Thread-participation readback recovery is handled in its own reserved
+  // lane and must never fall back into a public submission path.
+  const withoutThreadRecovery = runnable.filter(candidate =>
+    candidate.kind !== 'thread-participation' || !isReadbackRecoveryJob(candidate)
+  );
+  // Other saved-intent recovery remains behind fresh public work.
+  const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
+  const candidates = fresh.length ? fresh : withoutThreadRecovery;
+  const effectivePriority = candidate => {
+    // Preserve priority 1/2 work, but age a waiting notification reply into
+    // the ordinary-comment band after one official :15/:45 interval.
+    if (candidate.kind === 'notification-reply') {
+      const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
+      if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
+        return Math.min(candidate.priority, 2);
+      }
+    }
+    // Joined-thread work is still public commenting, but its continuous
+    // discovery stream must not permanently outrank the saved inbox queue.
+    if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
+    return candidate.priority;
+  };
+  return candidates.map((candidate, index) => ({
+    candidate,
+    index,
+    priority: effectivePriority(candidate),
+    // A fresh inbox reply remains behind joined-thread participation;
+    // once aged into priority 2 it naturally moves ahead of that lane.
+    kindOrder: candidate.kind === 'thread-participation' ? 0 :
+      candidate.kind === 'notification-reply' ? 1 : 0,
+    scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
+  })).sort((a, b) =>
+    a.priority - b.priority || a.kindOrder - b.kindOrder ||
+    a.scheduledAt - b.scheduledAt || a.index - b.index
+  )[0]?.candidate ?? null;
+}
+
 export async function runHeartbeat(input, ports) {
   if (!input || !Array.isArray(input.jobs) || !input.heartbeatState) {
     throw new TypeError('jobs and heartbeatState are required');
@@ -1619,46 +1673,12 @@ export async function runHeartbeat(input, ports) {
   };
 
   const selectRunnableJob = () => {
-    // Keep the shared public-work order: original posts, ordinary comments,
-    // notification replies, then joined-thread participation. If the notification
-    // daily cap is spent, bypass that held lane so it cannot consume every step
-    // while joined discussions wait.
-    const runnable = input.jobs.filter(isRunnableNow);
-    // Thread-participation readback recovery is handled in its own reserved
-    // lane above and must never fall back into a public submission path.
-    const withoutThreadRecovery = runnable.filter(candidate =>
-      candidate.kind !== 'thread-participation' || !isReadbackRecoveryJob(candidate)
-    );
-    // Other saved-intent recovery remains behind fresh public work.
-    const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
-    const candidates = fresh.length ? fresh : withoutThreadRecovery;
-    const effectivePriority = candidate => {
-      // Preserve priority 1/2 work, but age a waiting notification reply into
-      // the ordinary-comment band after one official :15/:45 interval.
-      if (candidate.kind === 'notification-reply') {
-        const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
-        if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
-          return Math.min(candidate.priority, 2);
-        }
-      }
-      // Joined-thread work is still public commenting, but its continuous
-      // discovery stream must not permanently outrank the saved inbox queue.
-      if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
-      return candidate.priority;
-    };
-    const selected = candidates.map((candidate, index) => ({
-      candidate,
-      index,
-      priority: effectivePriority(candidate),
-      // A fresh inbox reply remains behind joined-thread participation;
-      // once aged into priority 2 it naturally moves ahead of that lane.
-      kindOrder: candidate.kind === 'thread-participation' ? 0 :
-        candidate.kind === 'notification-reply' ? 1 : 0,
-      scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
-    })).sort((a, b) =>
-      a.priority - b.priority || a.kindOrder - b.kindOrder ||
-      a.scheduledAt - b.scheduledAt || a.index - b.index
-    )[0]?.candidate ?? null;
+    const selected = selectRunnablePublicActionJob({
+      jobs: input.jobs,
+      nowMs,
+      isRunnableNow,
+      isReadbackRecoveryJob
+    });
     // A persisted notification hold describes only that lane. Do not attach
     // its diagnostics to an unrelated thread-participation or ordinary-comment
     // step; those actions perform their own fresh combined-budget check.
