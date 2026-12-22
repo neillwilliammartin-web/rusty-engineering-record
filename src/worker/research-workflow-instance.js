@@ -197,7 +197,14 @@ export async function runResearchWorkflowInstance({
     }
   }
 
-  const pageCursorOutcome = notificationOutcome.pageCommit
+  const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
+    postQueueOutcome.hasMore === true ||
+    (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
+  const replyWorkRemains = replySelectionOutcome.status === 'available' &&
+    (!Number.isInteger(replySelectionOutcome.selectedCount) ||
+      replySelectionOutcome.selectedCount > 1);
+  const pageCursorOutcome = notificationOutcome.pageCommit &&
+      !postWorkRemains && !replyWorkRemains
     ? await runNotificationInboxPageCursorCommitStep({
         step,
         envelope: replyOutcome.envelope,
@@ -206,7 +213,10 @@ export async function runResearchWorkflowInstance({
         runtimeFactory
       })
     : Object.freeze({
-        status: 'skipped',
+        status: notificationOutcome.pageCommit ? 'held' : 'skipped',
+        reason: postWorkRemains
+          ? 'notification-post-work-remains'
+          : replyWorkRemains ? 'notification-reply-work-remains' : null,
         envelope: replyOutcome.envelope,
         persistedPageCursor: null
       });
