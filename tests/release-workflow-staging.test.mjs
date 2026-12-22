@@ -1,5 +1,6 @@
 // Guard Cloudflare's deployed-class requirement, legacy-safe staging and rollback across both versions.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -19,6 +20,22 @@ const workflowEntrypoint = readFileSync(
   new URL('../src/worker/workflow/index.js', import.meta.url),
   'utf8'
 );
+
+test('Source CI and production release workflow definitions are valid YAML', () => {
+  for (const relativePath of [
+    '../.github/workflows/rusty-source-ci.yml',
+    '../.github/workflows/deploy-live-release.yml'
+  ]) {
+    const filePath = new URL(relativePath, import.meta.url).pathname;
+    const parsed = spawnSync(
+      'ruby',
+      ['-e', 'require "yaml"; YAML.parse_file(ARGV.fetch(0))', filePath],
+      { encoding: 'utf8' }
+    );
+    assert.equal(parsed.error, undefined, `Could not start YAML parser for ${relativePath}: ${parsed.error?.message}`);
+    assert.equal(parsed.status, 0, `${relativePath} failed YAML syntax validation:\n${parsed.stderr}`);
+  }
+});
 
 function stepIndex(name) {
   const index = releaseWorkflow.indexOf(`- name: ${name}`);
