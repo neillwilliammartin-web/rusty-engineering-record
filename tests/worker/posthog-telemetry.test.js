@@ -352,9 +352,9 @@ test('Workflow result maps to a final content-free heartbeat summary', () => {
 
 test('Workflow failure summary records only allow-listed source code and a safe source frame', () => {
   const cause = Object.assign(new Error('private nested D1 failure detail'), { code: 'D1_ERROR' });
-  cause.stack = 'Error: private nested D1 failure detail\\n    at query (file:///worker/src/heartbeat.js:42:7)';
+  cause.stack = 'Error: private nested D1 failure detail\n    at query (file:///worker/src/heartbeat.js:42:7)';
   const error = new Error('private wrapper failure', { cause });
-  error.stack = 'Error: private wrapper failure\\n    at run (file:///worker/index.js:12:34)';
+  error.stack = 'Error: private wrapper failure\n    at run (file:///worker/index.js:12:34)';
 
   const event = buildPostHogHeartbeatEvent({ error });
   assert.equal(event.properties.source_error_code, 'D1_ERROR');
