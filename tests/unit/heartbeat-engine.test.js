@@ -4728,3 +4728,87 @@ test('public action usage settlement preserves visible, not-visible and uncertai
     { type: 'uncertain', id: reservation.id }
   ]);
 });
+
+
+test('readback recovery reuses the saved submission receipt and settles its original usage reservation', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  const h = createHarness({ now });
+  const candidate = job('marker-recovery-job', 'notification-reply', 3, now);
+  const intent = {
+    id: 'marker-recovery-action',
+    idempotencyKey: 'moltbook:marker-recovery-action',
+    kind: 'notification-reply',
+    sourceId: 'post-marker-recovery',
+    payload: {
+      postId: 'post-marker-recovery',
+      parentCommentId: 'parent-marker-recovery',
+      text: 'A saved public reply.'
+    }
+  };
+  const reserved = reserveUsage(h.ledger, 'notificationReplies', 1, candidate.id, now);
+  assert.equal(reserved.ok, true);
+  let readbackSubmission = null;
+  let completedMarker = null;
+  h.storage.getPublicActionSubmission = async actionId => {
+    assert.equal(actionId, intent.id);
+    return {
+      actionId,
+      state: 'receipt-saved',
+      usageReservationId: reserved.reservation.id,
+      receipt: {
+        transportOutcome: 'accepted',
+        submissionResult: {
+          accepted: true,
+          status: 201,
+          remoteId: 'remote-marker-recovery',
+          verificationStatus: 'verified',
+          verified: true
+        }
+      }
+    };
+  };
+  h.storage.completePublicActionSubmissionReadback = async (actionId, resolution) => {
+    completedMarker = { actionId, resolution };
+    return { status: 'completed' };
+  };
+  h.platform.readPublic = async (actionId, savedIntent, submission) => {
+    assert.equal(actionId, intent.id);
+    assert.equal(savedIntent, intent);
+    readbackSubmission = submission;
+    return {
+      available: true,
+      visible: true,
+      verified: true,
+      verificationStatus: 'verified',
+      remoteId: 'remote-marker-recovery',
+      threadListed: true,
+      readbackSource: 'authenticated-thread-comments'
+    };
+  };
+
+  const result = await engine.reconcileUncertainPublicAction({
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    logicalHeartbeatId: 'heartbeat-marker-recovery'
+  }, h.ports, candidate, intent, {
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'unavailable',
+    submissionEvidence: null,
+    resolution: { state: 'uncertain', retryable: false }
+  }, now, Date.parse(now));
+
+  assert.equal(readbackSubmission.remoteId, 'remote-marker-recovery');
+  assert.equal(result.transportOutcome, 'accepted');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.deepEqual(completedMarker, {
+    actionId: intent.id,
+    resolution: { state: 'visible', retryable: false, reason: 'public-action-visible' }
+  });
+  assert.equal(h.storage.outcomes.length, 1);
+  assert.equal(h.storage.outcomes[0].submissionEvidence.usageReservationId, reserved.reservation.id);
+  const budget = await h.storage.getBudgetSnapshot('notificationReplies', now);
+  assert.equal(budget.committed, 1);
+});
