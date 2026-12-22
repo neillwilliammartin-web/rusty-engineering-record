@@ -277,7 +277,11 @@ export async function runPublicActionSubmissionStep({
     cursor: current.cursor,
     completedWorkUnit: true,
     publicWrites: current.publicWrites + Math.min(1, persisted.publicWrites),
-    lastPublicWriteAt: persisted.lastPublicWriteAt ?? current.lastPublicWriteAt,
+    // A recovery/read-only pass may observe an older persisted timestamp,
+    // but only a new public write may advance the Workflow's write clock.
+    lastPublicWriteAt: persisted.publicWrites > 0
+      ? (persisted.lastPublicWriteAt ?? current.lastPublicWriteAt)
+      : current.lastPublicWriteAt,
     subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
   });
   return Object.freeze({ ...persisted, envelope: next, stepName });
