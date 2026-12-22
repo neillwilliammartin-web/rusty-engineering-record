@@ -6,7 +6,7 @@
 - The live CPU incident remains OPEN. Offline Node/V8 benchmarks and Workflow dry-runs do not prove Cloudflare CPU compliance.
 
 ## Engineering candidate
-- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains **open, draft, unmerged and mergeable** on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`.
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains **open, draft and unmerged** on `candidate/rusty-cpu-20261221`; GitHub currently reports `mergeable=false`, so no merge is attempted, based on `rusty-production-release-20261211`.
 - Exact tested head: `30bcef536f94d8fd1abfd483e7fda2db877cb353`. All five exact-SHA gates passed:
   - Rusty source CI `50932117816`: **1,964/1,964 tests passed, zero failures**; offline acceptance proof, production-build dry-run, byte-for-byte reproducibility, and candidate-artifact upload completed. No deployment occurred.
   - Fast PR feedback `50932118012`.
