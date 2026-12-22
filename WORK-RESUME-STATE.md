@@ -1,3 +1,14 @@
+## 2026-12-22T00:38Z — public-action crash-window schema inspection
+
+- Inspected the exact candidate D1 repository and migration `0003_persistent_heartbeat_runtime.sql`. The existing `rusty_runtime_records` table is generic by `record_type`; it already stores `action_intent` and append-only `action_outcome` records. No new table or migration is inherently required for an additional bounded submission-state record.
+- Existing `saveIntent()` is idempotent: an existing intent is reusable only when the owning job is still queued/deferred or when a previous outcome explicitly proves a retryable `not-visible` result. It returns false for a running job with no outcome, preventing a blind second POST.
+- The current due-job selectors do not include ordinary `running` jobs. Therefore the crash case “job marked running / intent saved, process stops before or after POST, no outcome receipt saved” has no explicit bounded GET-only recovery selector in the Workflow candidate. Do not infer whether the POST was sent from that state.
+- Required follow-up: add a durable submission-state record keyed by exact action-intent ID and parent job ID. Acquire it once before POST using insert-if-absent; a replay that finds an existing `started` marker must go to GET-only recovery, never submit. Persist a bounded receipt only through a conditional `started -> receipt-saved` transition; persist readback completion only after the outcome save is confirmed. Add a selector for `started`/receipt-saved records that have no completed readback, bounded by the current heartbeat budget.
+- Tests must cover both crash windows: (a) marker saved, POST never called; (b) POST accepted, process stops before receipt save. Both must resume with GET only and zero second POST. Also test concurrent marker acquisition, receipt conflict, D1 write failure and replay after outcome-save uncertainty. Preserve the exact intent ID/idempotency key/job relationship.
+- This is repository/schema inspection only. No production D1 access or mutation, no migration, no production Workflow resource/binding, no live API call/write and no deployment. PR #963 remains draft; production v331 unchanged.
+
+---
+
 ## 2026-12-22T00:37:14.252Z — public submission/readback contracts extracted
 
 - **Exact tested code-bearing SHA:** `14b03dc18aff8ac3ceb6b5be607e33c2877c9418`. All five exact-SHA gates passed. Source CI `50936573531`: **1,978/1,978 tests, zero failures**; fast feedback `50936573605`, offline verification `50936573567`, first-pass writing `50936573586` and offline CPU profile `50936573558` also passed.
