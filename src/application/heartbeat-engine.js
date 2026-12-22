@@ -1097,13 +1097,20 @@ export async function readPublicActionWorkUnit({
   };
   if (transportOutcome === 'disabled') {
     publicReadback = 'not-visible';
+    const readbackAt = timestamp(nowProvider());
     publicReadbackEvidence = {
       available: false,
       visible: false,
       verificationStatus: 'not-required',
       evidence: 'public-actions-disabled-before-network',
-      readbackAt: timestamp(nowProvider())
+      readbackAt
     };
+    return Object.freeze({
+      publicReadback,
+      publicMetrics,
+      publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+      readbackAt
+    });
   } else {
     let result = null;
     try {
