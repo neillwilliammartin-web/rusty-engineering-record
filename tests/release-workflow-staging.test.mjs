@@ -22,6 +22,7 @@ test('registers the production Workflow while the previous Worker version is sti
   const capturePrevious = stepIndex('Capture the currently active 100 percent Worker version for rollback');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
   const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
+  const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const register = stepIndex('Create the approved production Workflow resource against the staged class');
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const safeGap = stepIndex('Wait for a safe gap between natural Cron heartbeats');
@@ -32,7 +33,8 @@ test('registers the production Workflow while the previous Worker version is sti
 
   assert.ok(capturePrevious < confirmCron);
   assert.ok(confirmCron < upload);
-  assert.ok(upload < register);
+  assert.ok(upload < preflight);
+  assert.ok(preflight < register);
   assert.ok(register < verifyResource);
   assert.ok(verifyResource < safeGap);
   assert.ok(safeGap < promote);
@@ -96,4 +98,27 @@ test('Workflow registration is checked before promotion while Cron and old traff
   assert.match(prePromotion, /15,45 \* \* \* \*/);
   assert.match(releaseWorkflow, /quiet_seconds=600/);
   assert.match(releaseWorkflow, /max_wait_seconds=1800/);
+});
+
+test('failed staged release deletes only a Workflow resource newly created by that attempt', () => {
+  const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
+  const register = stepIndex('Create the approved production Workflow resource against the staged class');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const preflightBlock = releaseWorkflow.slice(preflight, register);
+  const rollbackBlock = releaseWorkflow.slice(rollback);
+
+  assert.match(preflightBlock, /workflows\\/rusty-research-workflow/);
+  assert.match(preflightBlock, /HTTP 404/);
+  assert.match(preflightBlock, /workflows\\.api\\.error\\.workflow\\.not_found/);
+  assert.match(preflightBlock, /preexisting=false/);
+  assert.match(preflightBlock, /preexisting=true/);
+  assert.match(rollbackBlock, /WORKFLOW_PREEXISTING/);
+  assert.match(rollbackBlock, /--request DELETE/);
+  assert.match(rollbackBlock, /Preserved the Workflow resource that existed before this release/);
+  assert.match(rollbackBlock, /Workflow preflight did not complete, so registration was never attempted/);
+  assert.ok(
+    rollbackBlock.indexOf('Previous Worker version restored to 100 percent; production Cron remains unchanged.') <
+    rollbackBlock.indexOf('--request DELETE'),
+    'cleanup must happen only after the previous Worker and Cron have been verified'
+  );
 });
