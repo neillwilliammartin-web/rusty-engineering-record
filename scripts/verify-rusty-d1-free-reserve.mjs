@@ -227,6 +227,21 @@ function readWorkflowInventory(response) {
   };
 }
 
+function countRemainingScheduledHeartbeats(until) {
+  const now = new Date(until);
+  const nowMs = now.getTime();
+  let remaining = 0;
+  for (let hour = now.getUTCHours(); hour < 24; hour += 1) {
+    for (const minute of [15, 45]) {
+      const scheduledAt = Date.UTC(
+        now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute
+      );
+      if (scheduledAt > nowMs) remaining += 1;
+    }
+  }
+  return remaining;
+}
+
 export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowResponse, since, until }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
@@ -238,10 +253,12 @@ export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowRespons
   requireCondition(workerRequests < FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     `Account-wide Workers request usage ${workerRequests} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersRequestsWorkingLimit} requests/day.`);
   const workflow = readWorkflowInventory(workflowResponse);
-  const projectedWorkflowSteps = workflowSteps + workflow.plannedStepsPerDay;
-  requireCondition(projectedWorkflowSteps < FREE_PLAN_LIMITS.workflowStepsWorkingLimit &&
-    projectedWorkflowSteps < FREE_PLAN_LIMITS.workflowStepsPerDay,
-    `Account-wide Workflow steps used today (${workflowSteps}) plus planned Rusty steps (${workflow.plannedStepsPerDay}) reach or exceed the protected Free-plan working limit.`);
+  const remainingHeartbeatsToday = countRemainingScheduledHeartbeats(until);
+  const plannedRemainingStepsToday = remainingHeartbeatsToday * workflow.plannedStepsPerHeartbeat;
+  const projectedWorkflowStepsToday = workflowSteps + plannedRemainingStepsToday;
+  requireCondition(projectedWorkflowStepsToday < FREE_PLAN_LIMITS.workflowStepsWorkingLimit &&
+    projectedWorkflowStepsToday < FREE_PLAN_LIMITS.workflowStepsPerDay,
+    `Account-wide Workflow steps used today (${workflowSteps}) plus remaining scheduled Rusty steps (${plannedRemainingStepsToday}) reach or exceed the protected Free-plan working limit.`);
   return {
     queryWindow: { from: since, to: until },
     analyticsSource: 'Cloudflare GraphQL Analytics estimate; not a billing meter',
@@ -254,8 +271,10 @@ export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowRespons
     protectedWorkersRequestReserve: FREE_PLAN_LIMITS.workersRequestsPerDay - FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     estimatedWorkersRequestsRemaining: Math.max(0, FREE_PLAN_LIMITS.workersRequestsPerDay - workerRequests),
     accountWideWorkflowStepsUsedToday: workflowSteps,
-    projectedWorkflowStepsPerDay: projectedWorkflowSteps,
-    projectedWorkflowStepHeadroom: FREE_PLAN_LIMITS.workflowStepsWorkingLimit - projectedWorkflowSteps,
+    remainingHeartbeatsToday,
+    plannedRemainingStepsToday,
+    projectedWorkflowStepsToday,
+    projectedWorkflowStepHeadroom: FREE_PLAN_LIMITS.workflowStepsWorkingLimit - projectedWorkflowStepsToday,
     ...workflow
   };
 }
