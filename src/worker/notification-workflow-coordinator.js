@@ -817,7 +817,7 @@ export async function runNotificationPostSelectionWorkflow({
     postsProcessed += 1;
 
     // Match the legacy synchroniser: only a completed normal-scan post may
-    // advance the forward cursor. Prioritised home/retry work is independent
+    // advance the forward cursor. Prioritised saved-notification/retry work is independent
     // and must never rewind that cursor. Commit each normal post immediately
     // after its own comment pages are durably complete, so a later retry
     // failure cannot make already-completed normal posts repeat next wake.
@@ -894,8 +894,6 @@ export async function runNotificationPostSelectionWorkflow({
     }
   }
 
-  const replyWorkPendingCount = selected.posts.reduce((count, post) =>
-    count + (Number.isInteger(post.pendingNotificationCount) ? post.pendingNotificationCount : 0), 0);
   return Object.freeze({
     status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending'
       : replyWorkPendingCount > 0 ? 'reply-work-pending' : 'complete',
@@ -1758,4 +1756,4 @@ export async function runNotificationInboxPageWorkflow({
     hasMore: pageOutcome.hasMore,
     cursorCommit: commitOutcome.cursorCommit ?? null
   });
-
+}
