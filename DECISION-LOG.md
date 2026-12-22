@@ -1583,3 +1583,12 @@ This is the authoritative continuation point after the latest network interrupti
 5. Keep historical `RST-RUN-001` unreconstructed/unverified; do not claim it is fixed.
 
 **Next action:** continue the manual diff review and release preflight only. Do not merge or deploy while any release hold remains. If runtime, test or workflow source changes, rerun all five validation lanes on the new exact SHA.
+
+
+## 2026-12-22 20:10 UTC — Workflow CPU evidence and release status
+
+- Decision: never infer per-step CPU from `WORKFLOW_RUNNING` aggregate CPU or average CPU-per-step. If complete unsampled `STEP_SUCCESS` rows are absent, report per-step p95/max as `NOT AVAILABLE`.
+- Cloudflare enforces the 10ms Workflow-step CPU ceiling. Post-activation release gate instead requires genuine natural Workflow instances to complete without failure/termination/rollback errors and checks the Cron launcher CPU p95/max after activation. Any direct per-step rows that are actually exposed are checked against the protected p95/max targets.
+- Default-branch release status wording corrected in PR #1003, merged as `ff85ed5a865ac4309984a30279235c52f747acbf`; candidate workflow is byte-identical to main.
+- Candidate PR #971 exact SHA `3a8ea481bfc525b36dfeb5f80ead23fa2b0eb326` passed all five validation lanes; artifact digest and offline proof independently verified. Production remains unchanged and PR remains draft/open.
+- Do not merge until the full 92-file manual review and final live Free-reserve/resource preflight are complete. Merge to the dedicated production branch is the deployment approval action.
