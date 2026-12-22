@@ -310,16 +310,18 @@ test('post-activation status text reports the measured Cron and Workflow-step CP
   );
 });
 
-test('post-activation release gate never substitutes aggregate CPU for complete per-step evidence', () => {
+test('post-activation release gate reports per-step CPU as unavailable when Cloudflare exposes aggregate events only', () => {
   assert.ok(releaseWorkflow.includes(
     'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
   ));
-  assert.match(d1ReserveCli, /Cloudflare Workflows analytics contains no successful step CPU samples after Rusty Workflow activation/);
-  assert.match(d1ReserveCli, /instance\.cpuSamples\.length === instance\.expectedStepCount/);
-  assert.match(d1ReserveCli, /p95Ms < FREE_PLAN_LIMITS\.workerCronCpuP95WorkingLimitMs/);
-  assert.match(d1ReserveCli, /maxMs < FREE_PLAN_LIMITS\.workerCpuLimitMs/);
-  assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep'), false,
-    'aggregate Workflow CPU must never substitute for per-step acceptance');
+  assert.match(d1ReserveCli, /not-exposed-by-cloudflare-workflows-analytics/);
+  assert.match(d1ReserveCli, /instance\\.perStepCpuSamples\\.length === instance\\.expectedStepCount/);
+  assert.match(d1ReserveCli, /perStepCpuTargetMet =/);
+  assert.match(d1ReserveCli, /p95Ms < FREE_PLAN_LIMITS\\.workerCronCpuP95WorkingLimitMs/);
+  assert.match(d1ReserveCli, /maxMs < FREE_PLAN_LIMITS\\.workerCpuLimitMs/);
+  assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep/,
+    'aggregate average remains diagnostic and is never substituted for per-step CPU');
+  assert.match(d1ReserveCli, /workflowStepCpuTargetMet: workflowStepCpu\\?\\.perStepCpuTargetMet \\?\\? null/);
 });
 
 test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
