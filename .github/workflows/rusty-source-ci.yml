@@ -280,46 +280,37 @@ jobs:
           if "Run the complete offline test suite" in release_step_names:
               raise SystemExit("Production promotion must reuse source CI tests rather than rerun the complete suite.")
           proof_artifact_step = "Verify exact-SHA offline proof embedded in the source-CI candidate artifact"
-          upload_stage_step = "Upload the exact validated candidate as a legacy-safe staging Worker version"
-          upload_final_step = "Upload the exact validated candidate as an undeployed Workflow-enabled Worker version"
+          upload_step = "Upload the exact validated candidate as an undeployed Worker version"
           capture_previous_step = "Capture the currently active 100 percent Worker version for rollback"
           confirm_cron_step = "Confirm the existing production Cron schedule before staging"
-          stage_gap_step = "Wait for a safe gap before activating the legacy-safe staging Worker"
-          promote_stage_step = "Promote the exact legacy-safe staging version to 100 percent"
-          verify_stage_step = "Verify the staging Worker is live with legacy Cron fallback and no Workflow binding"
-          create_workflow_step = "Create the approved production Workflow resource after deploying its class"
-          pre_promotion_workflow_check = "Verify Workflow resource registration while the legacy-safe Worker remains live"
-          safe_gap_step = "Wait for a safe gap before enabling the Workflow launcher"
-          promote_step = "Promote the exact Workflow-enabled candidate version to 100 percent"
+          create_workflow_step = "Create the approved production Workflow resource against the staged class"
+          pre_promotion_workflow_check = "Verify Workflow resource registration while the old Worker remains live"
+          safe_gap_step = "Wait for a safe gap between natural Cron heartbeats"
+          promote_step = "Promote the exact staged candidate version to 100 percent"
           if release_step_names.count(proof_artifact_step) != 1:
               raise SystemExit("Production promotion must validate the offline proof embedded in the exact source-CI artifact.")
-          for upload_step in [upload_stage_step, upload_final_step]:
-              if release_step_names.count(upload_step) != 1:
-                  raise SystemExit(f"Production release must upload exactly one version at stage '{upload_step}'.")
-          if release_step_names.index(proof_artifact_step) >= release_step_names.index(upload_stage_step):
-              raise SystemExit("The embedded exact-SHA offline proof must be verified before the legacy-safe staging version is uploaded.")
+          if release_step_names.count(upload_step) != 1:
+              raise SystemExit("Production release must upload the exact validated candidate as one undeployed version.")
+          if release_step_names.index(proof_artifact_step) >= release_step_names.index(upload_step):
+              raise SystemExit("The embedded exact-SHA offline proof must be verified before the candidate version is uploaded.")
           if release_step_names.count("Recheck current release head immediately before deployment") != 1:
               raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
           if release_step_names.count(capture_previous_step) != 1:
               raise SystemExit("Production release must capture the exact active Worker version for rollback.")
           if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index(capture_previous_step):
               raise SystemExit("Release-head freshness check must immediately precede capture of the rollback version.")
-          for required_step in [confirm_cron_step, stage_gap_step, promote_stage_step, verify_stage_step, create_workflow_step, pre_promotion_workflow_check, safe_gap_step, promote_step]:
+          for required_step in [confirm_cron_step, create_workflow_step, pre_promotion_workflow_check, safe_gap_step, promote_step]:
               if release_step_names.count(required_step) != 1:
                   raise SystemExit(f"Staged production release is missing exactly one required step: {required_step}")
           capture_index = release_step_names.index(capture_previous_step)
           cron_index = release_step_names.index(confirm_cron_step)
-          upload_stage_index = release_step_names.index(upload_stage_step)
-          stage_gap_index = release_step_names.index(stage_gap_step)
-          promote_stage_index = release_step_names.index(promote_stage_step)
-          verify_stage_index = release_step_names.index(verify_stage_step)
+          upload_index = release_step_names.index(upload_step)
           create_workflow_index = release_step_names.index(create_workflow_step)
           pre_promotion_index = release_step_names.index(pre_promotion_workflow_check)
-          upload_final_index = release_step_names.index(upload_final_step)
           safe_gap_index = release_step_names.index(safe_gap_step)
           promote_index = release_step_names.index(promote_step)
-          if not (capture_index < cron_index < upload_stage_index < stage_gap_index < promote_stage_index < verify_stage_index < create_workflow_index < pre_promotion_index < upload_final_index < safe_gap_index < promote_index):
-              raise SystemExit("Staged release order must capture rollback state, confirm Cron, upload and activate legacy-safe staging, verify it, register and verify Workflow, upload Workflow-enabled candidate, wait for safe gap, then promote.")
+          if not (capture_index < cron_index < upload_index < create_workflow_index < pre_promotion_index < safe_gap_index < promote_index):
+              raise SystemExit("Staged release order must capture rollback state, confirm Cron, upload, register and verify Workflow, wait for a safe gap, then promote.")
           create_workflow_script = release_steps[create_workflow_index].get("run", "")
           for required_text in [
               "--request PUT",
@@ -329,11 +320,10 @@ jobs:
           ]:
               if required_text not in create_workflow_script:
                   raise SystemExit(f"Workflow registration is missing required API detail: {required_text}")
-          for gap_index in [stage_gap_index, safe_gap_index]:
-              safe_gap_script = release_steps[gap_index].get("run", "")
-              for required_text in ["quiet_seconds=600", "max_wait_seconds=1800", "seconds_since_previous", "seconds_until_next"]:
-                  if required_text not in safe_gap_script:
-                      raise SystemExit(f"Release safe-gap gate is missing required check: {required_text}")
+          safe_gap_script = release_steps[safe_gap_index].get("run", "")
+          for required_text in ["quiet_seconds=600", "max_wait_seconds=1800", "seconds_since_previous", "seconds_until_next"]:
+              if required_text not in safe_gap_script:
+                  raise SystemExit(f"Release safe-gap gate is missing required check: {required_text}")
           rollback_step = next((step for step in release_steps if step.get("name", "") == "Restore the previous Worker version if any post-upload stage left the candidate active"), None)
           rollback_script = rollback_step.get("run", "") if rollback_step else ""
           rollback_condition = rollback_step.get("if", "") if rollback_step else ""
