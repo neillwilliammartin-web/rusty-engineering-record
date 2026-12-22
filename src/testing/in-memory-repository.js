@@ -174,6 +174,58 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     return clone(record);
   }
 
+  async function savePublicActionPreparation(actionId, preparedAt, usageReservationId = null) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(preparedAt, 'preparedAt');
+    const reservationId = usageReservationId === null ? null : requiredText(usageReservationId, 'usageReservationId');
+    const intentRecord = intents.get(id);
+    if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
+    const job = jobs.get(intentRecord.jobId);
+    if (!job) return { status: 'not-found', submission: null };
+    if (job.state !== 'running') return { status: 'job-not-running', submission: null };
+    const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+      : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+    if ((expectedBucket !== null) !== (reservationId !== null)) {
+      return { status: 'reservation-mismatch', submission: null };
+    }
+    if (reservationId) {
+      const reservation = ledger.reservations.get(reservationId);
+      if (!reservation || reservation.jobId !== job.id || reservation.bucket !== expectedBucket ||
+          reservation.status !== 'pending') {
+        return { status: 'reservation-not-pending', submission: null };
+      }
+    }
+    const existing = publicSubmissions.get(id);
+    if (existing) {
+      if (existing.jobId !== intentRecord.jobId ||
+          existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+          existing.actionId !== id || (existing.usageReservationId ?? null) !== reservationId) {
+        return { status: 'conflict', submission: null };
+      }
+      return {
+        status: existing.state === 'prepared' ? 'already-prepared' :
+          existing.state === 'receipt-saved' ? 'receipt-saved' :
+            existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+        submission: clone(existing)
+      };
+    }
+    const record = {
+      actionId: id,
+      jobId: intentRecord.jobId,
+      idempotencyKey: intentRecord.intent.idempotencyKey,
+      state: 'prepared',
+      preparedAt: at,
+      startedAt: null,
+      receipt: null,
+      receiptSavedAt: null,
+      usageReservationId: reservationId,
+      resolutionState: null,
+      completedAt: null
+    };
+    publicSubmissions.set(id, record);
+    return { status: 'prepared', submission: clone(record) };
+  }
+
   async function beginPublicActionSubmission(actionId, startedAt, usageReservationId = null) {
     const id = requiredText(actionId, 'actionId');
     const at = validIso(startedAt, 'startedAt');
@@ -191,6 +243,11 @@ export function createInMemoryRepository({ clock, limits } = {}) {
           existing.actionId !== id ||
           (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
         return { status: 'conflict', submission: null };
+      }
+      if (existing.state === 'prepared') {
+        const started = { ...existing, state: 'started', startedAt: at };
+        publicSubmissions.set(id, started);
+        return { status: 'started', submission: clone(started) };
       }
       return {
         status: existing.state === 'receipt-saved' ? 'receipt-saved' :
@@ -257,7 +314,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         ? { status: 'already-completed', submission: clone(current) }
         : { status: 'conflict', submission: clone(current) };
     }
-    if (!['started', 'receipt-saved'].includes(current.state)) {
+    if (!['prepared', 'started', 'receipt-saved'].includes(current.state)) {
       return { status: 'conflict', submission: clone(current) };
     }
     const outcome = outcomes.get(id);
@@ -279,8 +336,8 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     const dueAt = Date.parse(validIso(at, 'now'));
     const supportedKinds = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation']);
     return [...publicSubmissions.values()]
-      .filter(submission => ['started', 'receipt-saved'].includes(submission.state))
-      .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt) ||
+      .filter(submission => ['prepared', 'started', 'receipt-saved'].includes(submission.state))
+      .sort((a, b) => Date.parse(a.preparedAt ?? a.startedAt) - Date.parse(b.preparedAt ?? b.startedAt) ||
         a.actionId.localeCompare(b.actionId))
       .map(submission => ({
         submission: clone(submission),
@@ -564,6 +621,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     getPublicOutcomeHistory(actionId) {
       return clone(outcomeHistory.get(actionId) ?? []);
     },
+    savePublicActionPreparation,
     beginPublicActionSubmission,
     savePublicActionSubmissionReceipt,
     completePublicActionSubmissionReadback,
