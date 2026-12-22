@@ -27,7 +27,14 @@ test('public submission checkpoint excludes challenge answers and raw response b
         verificationStatus: 'verified',
         verified: true,
         verificationAnswerSubmitted: secretChallengeAnswer,
-        responseBody: { content: privateResponseBody }
+        responseBody: { content: privateResponseBody },
+        verificationFeedback: {
+          statusCode: 422,
+          error: 'Bearer feedback-token-must-not-leak',
+          hint: 'API key=feedback-key-must-not-leak',
+          message: 'The verification prompt was rejected.',
+          raw: 'unapproved feedback field must be dropped'
+        }
       };
     },
     async readPublic(_actionId, _intent, submissionResult) {
@@ -54,7 +61,13 @@ test('public submission checkpoint excludes challenge answers and raw response b
     submittedAt: '2026-12-22T00:30:00.000Z',
     verificationRequired: true,
     verificationStatus: 'verified',
-    verified: true
+    verified: true,
+    verificationFeedback: {
+      statusCode: 422,
+      error: 'Bearer [redacted]',
+      hint: 'API key [redacted]',
+      message: 'The verification prompt was rejected.'
+    }
   });
   assert.equal(JSON.stringify(submitted).includes(secretChallengeAnswer), false);
   assert.equal(JSON.stringify(submitted).includes(privateResponseBody), false);
