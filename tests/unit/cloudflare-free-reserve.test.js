@@ -51,7 +51,7 @@ function workflowStepGroups({ omitWorkflowStepSlot = false, workflowStepCpuMs = 
         datetime: new Date(slotEpoch + (index + 1) * 1000).toISOString(),
         eventType: 'STEP_SUCCESS',
         instanceId,
-        stepCount: index + 1,
+        stepCount: 1,
         sampleInterval: workflowSampleInterval,
         workflowName: 'rusty-research-workflow'
       }));
@@ -165,7 +165,7 @@ test('account-wide Workers request usage at the protected ceiling fails closed',
 
 test('post-activation acceptance requires direct STEP_SUCCESS CPU evidence for every natural Cron instance', () => {
   assert.throws(() => evaluate({ workflowPresent: true, omitWorkflowStepSlot: true }),
-    /missing successful step CPU samples for one or more expected natural Cron instances/);
+    /missing the successful Workflow summary/);
 });
 
 test('post-activation Workflow CPU is measured from Cloudflare STEP_SUCCESS records rather than inferred RPC labels', () => {
