@@ -398,7 +398,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   if (!usageReservationId && ['ordinary-comment', 'notification-reply'].includes(job.kind) &&
       typeof ports.storage.getPendingUsageReservationForJob === 'function') {
     const bucket = job.kind === 'ordinary-comment' ? 'ordinaryComments' : 'notificationReplies';
-    const pending = await ports.storage.getPendingUsageReservationForJob(job.id, bucket, now);
+    const pending = await ports.storage.getPendingUsageReservationForJob(job.id, bucket);
     if (pending?.status === 'ambiguous') {
       throw new Error('public-action-usage-reservation-ambiguous');
     }
