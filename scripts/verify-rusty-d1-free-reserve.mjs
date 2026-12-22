@@ -182,7 +182,9 @@ function readWorkflowInventory(response) {
   const active = response.result.filter(workflow => workflow?.script_deleted !== true);
   requireCondition(active.every(workflow => workflow?.name === EXPECTED_WORKFLOW_NAME),
     'Another active Cloudflare Workflow exists; account-wide step usage requires review before release.');
-  for (const workflow of active) {
+  // Deleted resources can still have instances finishing from earlier triggers.
+  // Check every listed resource before treating the account as idle.
+  for (const workflow of response.result) {
     const instances = workflow.instances;
     requireCondition(instances && typeof instances === 'object',
       'Cloudflare omitted Workflow instance counts; reserve check fails closed.');
@@ -194,7 +196,7 @@ function readWorkflowInventory(response) {
       }, 0);
     const errored = safeAnalyticsInteger(instances.errored, 'Workflow errored instance');
     requireCondition(activeCount === 0 && errored === 0,
-      'The Rusty Workflow has active or errored instances; wait for clean completion before release.');
+      'A Cloudflare Workflow has active or errored instances; wait for clean completion before release.');
   }
   const plannedStepsPerDay = FREE_PLAN_LIMITS.workflowStepsPerHeartbeat * FREE_PLAN_LIMITS.heartbeatsPerDay;
   requireCondition(plannedStepsPerDay <= FREE_PLAN_LIMITS.workflowStepsWorkingLimit &&
@@ -236,6 +238,9 @@ function readWorkflowInstances(response, since, until) {
     const created = Date.parse(instance.created_on);
     requireCondition(Number.isFinite(created) && created >= from && created <= to,
       'Cloudflare returned a Workflow instance outside the current UTC-day query window.');
+    const createdMinute = new Date(created).getUTCMinutes();
+    requireCondition([15, 16, 45, 46].includes(createdMinute),
+      'A Rusty Workflow instance was not created on the natural :15/:45 UTC Cron schedule.');
     requireCondition(instance.status === 'complete',
       'A current-day Rusty Workflow instance is not complete; release reserve check fails closed.');
   }

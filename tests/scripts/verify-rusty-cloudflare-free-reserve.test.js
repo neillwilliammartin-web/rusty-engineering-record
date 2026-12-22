@@ -167,6 +167,15 @@ test('fails closed on unfinished, errored, terminated or non-binding Workflow in
   }
 });
 
+test('fails closed when a Workflow instance is not created on the natural Cron schedule', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(1, '2026-12-22T00:30:00.000Z')
+    ])
+  }), /natural :15\/:45 UTC Cron schedule/);
+});
+
 test('fails closed when Workflow instance identity or timestamps do not match a natural heartbeat', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
@@ -209,6 +218,16 @@ test('rejects Workflow instance data when the expected Workflow is absent', () =
   assert.throws(() => evaluate({
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /supplied without the expected active Rusty Workflow/);
+});
+
+test('fails closed when a deleted Workflow still has active or errored instances', () => {
+  assert.throws(() => evaluate({
+    workflowResponse: workflowResponse([{
+      name: 'rusty-diagnostics-workflow-20261125',
+      script_deleted: true,
+      instances: { total: 1, queued: 0, running: 1, waiting: 0, errored: 0 }
+    }])
+  }), /active or errored instances/);
 });
 
 test('fails closed when another active Workflow could consume account step allowance', () => {
