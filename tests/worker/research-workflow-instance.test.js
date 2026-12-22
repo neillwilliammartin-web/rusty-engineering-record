@@ -135,6 +135,79 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+test('acknowledges only selected rendered-verified replies before selecting new reply work', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const events = [];
+  const evidence = {
+    source: 'firecrawl-rendered-comments',
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: 'post-verified-existing',
+    parentCommentId: 'comment-verified-existing',
+    replyCommentId: 'reply-verified-existing',
+    verificationBadge: 'Verified',
+    verificationBadgeColor: 'green',
+    capturedAt: '2026-12-22T00:29:00.000Z'
+  };
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.ports.notifications.selectReplyAcknowledgementWorkUnit = async ({ checkedAt }) => {
+      events.push('reply-acknowledgement-selection');
+      assert.equal(checkedAt, scheduledAt);
+      return {
+        status: 'available',
+        notificationId: 'moltbook-notification:verified-existing',
+        replyJobId: 'notification-reply:verified-existing',
+        renderedReadbackEvidence: evidence
+      };
+    };
+    instance.ports.notifications.acknowledgeReplyWorkUnit = async input => {
+      events.push('reply-acknowledgement');
+      assert.deepEqual(input, {
+        notificationId: 'moltbook-notification:verified-existing',
+        replyJobId: 'notification-reply:verified-existing',
+        acknowledgedAt: scheduledAt,
+        renderedReadbackEvidence: evidence
+      });
+      return {
+        status: 'acknowledged',
+        notificationId: input.notificationId,
+        replyJobId: input.replyJobId,
+        acknowledgedAt: input.acknowledgedAt
+      };
+    };
+    instance.ports.notifications.selectReplyWorkUnit = async () => {
+      events.push('new-reply-selection');
+      return { status: 'empty', selectedCount: 0 };
+    };
+    instance.ports.notifications.commitInboxPageWorkUnit = async () => {
+      events.push('inbox-page-cursor-commit');
+      return { status: 'committed', pageCursorHasMore: false };
+    };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.notificationReplyAcknowledgementStatus, 'acknowledged');
+  assert.deepEqual(events, [
+    'reply-acknowledgement-selection',
+    'reply-acknowledgement',
+    'new-reply-selection',
+    'inbox-page-cursor-commit'
+  ]);
+  assert.ok(step.calls.some(call => call.name.includes(':notification-reply:acknowledgement-scan')));
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
 test('processes public notification posts and commits their cursors before research begins', async () => {
   const step = durableStepStore();
   const events = [];
