@@ -889,3 +889,45 @@ test('discovery source selection reuses one schedule-anchored scan ID across hea
   assert.match(observed[0].workUnit.recordId, /^scan-\d+:posts:new$/u);
   assert.equal(records.size, 1, 'the same persisted plan is reused rather than creating a new heartbeat-scoped plan');
 });
+
+
+test('an active discovery scan keeps its saved source rotation when the heartbeat profile changes', async () => {
+  const scanId = 'scan-1797885000000';
+  const savedSource = { sourceId: 'submolt:philosophy', type: 'submolt', submolt: 'philosophy' };
+  const plan = {
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [savedSource]
+  };
+  const repository = {
+    async getSchedule() { return '2026-12-21T20:30:00.000Z'; },
+    async getResearchRecord(id) { return id === plan.id ? plan : null; },
+    async saveResearchRecord() { throw new Error('an existing scan plan must not be replaced'); },
+    async listResearchRecords() { return []; },
+    async listDueJoinedConversations() { return []; }
+  };
+  let observedUnit;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+      };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ heartbeatId: 'heartbeat-profile-b', workProfile: 'b' }),
+    env: {}, now: '2026-12-21T21:15:00.000Z', runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.deepEqual(observedUnit, {
+    kind: 'discussion-source',
+    recordId: scanId + ':submolt:philosophy'
+  });
+});
