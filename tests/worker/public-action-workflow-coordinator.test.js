@@ -13,10 +13,14 @@ const actionId = 'notification-reply:marker-recovery';
 const job = {
   id: actionId,
   idempotencyKey: 'moltbook:notification-reply:marker-recovery',
+  priority: 3,
   kind: 'notification-reply',
+  sourceId: 'post-marker-recovery',
   state: 'running',
   attempt: 1,
-  payload: { notificationId: 'moltbook-notification:one' },
+  payload: { notificationId: 'moltbook-notification:one', postId: 'post-marker-recovery', parentCommentId: 'parent-one', text: 'A public reply.' },
+  scheduledAt,
+  createdAt: scheduledAt,
   reason: 'intent-saved; awaiting public result'
 };
 const intent = {
