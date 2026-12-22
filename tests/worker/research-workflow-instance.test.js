@@ -955,7 +955,18 @@ test('main research Workflow keeps Profile B read-only when public-action reposi
       },
       async listDueJobs() {
         events.push(['due-public-jobs']);
-        throw new Error('Profile B must not select a new public action');
+        return [{
+          id: 'profile-b-follow-job',
+          idempotencyKey: 'moltbook:profile-b-follow-job',
+          priority: 1,
+          state: 'queued',
+          reason: 'test Profile B read-only guard',
+          kind: 'follow-agent',
+          sourceId: 'target-agent',
+          payload: { agentName: 'TargetAgent' },
+          scheduledAt,
+          createdAt: scheduledAt
+        }];
       },
       async getJob() { throw new Error('no due public action should load a job'); },
       async getPublicActionIntent() { throw new Error('no due public action should load an intent'); },
@@ -986,7 +997,7 @@ test('main research Workflow keeps Profile B read-only when public-action reposi
   assert.equal(outcome.publicActionStatus, 'profile-b-read-only');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
-  assert.deepEqual(events, [['pending-submissions', 1]]);
+  assert.deepEqual(events, [['pending-submissions', 1], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
 });
