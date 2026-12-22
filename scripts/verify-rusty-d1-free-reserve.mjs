@@ -672,6 +672,7 @@ export async function runCloudflareFreeReserveCheck({
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
     { method: 'GET', headers },
     'Workflow inventory');
+  // Use Workflow created_on as the cutover: legacy Cron CPU remains a baseline, not post-activation acceptance evidence.
   const expectedWorkflowPresent = workflowResponse?.result?.some(workflow =>
     workflow?.name === EXPECTED_WORKFLOW_NAME && workflow?.script_deleted !== true
   ) === true;
