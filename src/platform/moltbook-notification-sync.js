@@ -1212,27 +1212,17 @@ function sameRenderedNotificationReplyEvidence(left, right) {
 }
 
 async function readNotificationReplyPublicActionState(repository, jobId) {
-  if (typeof repository?.listPublicActionStatesForJobs === 'function') {
-    const states = await repository.listPublicActionStatesForJobs([jobId]);
-    if (!Array.isArray(states)) {
-      throw new TypeError('notification reply public action state lookup returned an invalid list');
-    }
-    const state = states.find(item => item?.jobId === jobId && item?.intent);
-    return state ? {
-      actionId: state.intent.id,
-      intent: state.intent,
-      outcome: state.outcome ?? null
-    } : null;
+  if (typeof repository?.listPublicActionStatesForJobs !== 'function') return null;
+  const states = await repository.listPublicActionStatesForJobs([jobId]);
+  if (!Array.isArray(states)) {
+    throw new TypeError('notification reply public action state lookup returned an invalid list');
   }
-  if (typeof repository?.getPublicOutcome === 'function') {
-    const outcome = await repository.getPublicOutcome(jobId);
-    return outcome ? {
-      actionId: jobId,
-      intent: { id: jobId, kind: 'notification-reply', payload: { notificationId: null } },
-      outcome
-    } : null;
-  }
-  return null;
+  const state = states.find(item => item?.jobId === jobId && item?.intent);
+  return state ? {
+    actionId: state.intent.id,
+    intent: state.intent,
+    outcome: state.outcome ?? null
+  } : null;
 }
 
 function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
@@ -2382,8 +2372,7 @@ export function createMoltbookNotificationSynchronizer({
       }
       if (typeof repository.getJob !== 'function' ||
           typeof repository.getNotification !== 'function' ||
-          (typeof repository.listPublicActionStatesForJobs !== 'function' &&
-           typeof repository.getPublicOutcome !== 'function') ||
+          typeof repository.listPublicActionStatesForJobs !== 'function' ||
           (typeof repository.recordRenderedReadbackEvidence !== 'function' &&
             typeof repository.recordOutcome !== 'function' &&
             typeof repository.setPublicOutcome !== 'function')) {
