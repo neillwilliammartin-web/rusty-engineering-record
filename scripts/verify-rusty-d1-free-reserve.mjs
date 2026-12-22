@@ -134,14 +134,18 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuStart: Time!) {
         limit: 1000,
         filter: { datetime_geq: $start, datetime_lt: $end }
       ) { sum { requests } }
-      workersInvocationsScheduled(
+      rustyCronCpuGroups: workersInvocationsAdaptive(
         limit: 1000,
         filter: {
           scriptName: "rusty-moltbook-live",
           datetime_geq: $cpuStart,
           datetime_lt: $end
         }
-      ) { cpuTimeUs datetime status cron }
+      ) {
+        quantiles { cpuTimeP50 cpuTimeP99 }
+        dimensions { datetime scriptName status }
+        sum { requests errors }
+      }
     }
   }
 }`;
@@ -179,29 +183,35 @@ function readAccountAnalytics(response, { cpuStart, until }) {
     'Cloudflare GraphQL did not return exactly one account for the reserve check.');
   const aiGroups = accounts[0]?.aiInferenceAdaptiveGroups;
   const requestGroups = accounts[0]?.workersInvocationsAdaptive;
-  const scheduledGroups = accounts[0]?.workersInvocationsScheduled;
+  const cpuGroups = accounts[0]?.rustyCronCpuGroups;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
   requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
     'Cloudflare Worker request usage data is missing or may be truncated.');
-  requireCondition(Array.isArray(scheduledGroups) &&
-    scheduledGroups.length >= FREE_PLAN_LIMITS.workerCronCpuMinimumSamples &&
-    scheduledGroups.length < 1000,
-  'Cloudflare scheduled CPU history is missing, too short or may be truncated; Free CPU compliance cannot be verified.');
+  requireCondition(Array.isArray(cpuGroups) &&
+    cpuGroups.length >= FREE_PLAN_LIMITS.workerCronCpuMinimumSamples &&
+    cpuGroups.length < 1000,
+  'Cloudflare Rusty Worker CPU history is missing, too short or may be truncated; Free CPU compliance cannot be verified.');
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
-  const cpuValues = scheduledGroups.map((group, index) => {
-    requireCondition(group?.status === 'success',
-      'A scheduled Rusty Worker invocation did not complete successfully in the Free CPU lookback window.');
-    requireCondition(group?.cron === '15,45 * * * *',
-      'Scheduled Rusty Worker CPU history includes an unexpected Cron expression.');
-    const timestamp = Date.parse(group?.datetime);
+  const cpuValues = cpuGroups.map((group, index) => {
+    const dimensions = group?.dimensions;
+    requireCondition(dimensions?.scriptName === 'rusty-moltbook-live' &&
+      dimensions?.status === 'success',
+    'A Rusty Worker invocation did not complete successfully in the Free CPU lookback window.');
+    const timestamp = Date.parse(dimensions?.datetime);
     requireCondition(Number.isFinite(timestamp) &&
       timestamp >= Date.parse(cpuStart) && timestamp < Date.parse(until),
-    `Scheduled Rusty Worker CPU sample ${index} falls outside the requested lookback window.`);
-    return safeAnalyticsInteger(group?.cpuTimeUs, 'scheduled Rusty Worker CPU microseconds');
+    `Rusty Worker CPU sample ${index} falls outside the requested lookback window.`);
+    const minute = new Date(timestamp).getUTCMinutes();
+    requireCondition(minute === 15 || minute === 45,
+      'Rusty Worker CPU history contains an invocation outside the approved natural Cron minutes.');
+    const p50 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP50, 'Rusty Worker CPU p50 microseconds');
+    const p99 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP99, 'Rusty Worker CPU p99 microseconds');
+    requireCondition(p99 >= p50, 'Cloudflare returned inconsistent Rusty Worker CPU quantiles.');
+    return p99;
   });
   const medianUs = percentile(cpuValues, 0.5);
   const p95Us = percentile(cpuValues, 0.95);
@@ -216,7 +226,7 @@ function readAccountAnalytics(response, { cpuStart, until }) {
   return {
     aiNeurons,
     workerRequests,
-    scheduledCpuSampleCount: scheduledGroups.length,
+    scheduledCpuSampleCount: cpuGroups.length,
     scheduledCpuWindow: { from: cpuStart, to: until },
     scheduledCpuMedianMs: medianMs,
     scheduledCpuP95Ms: p95Ms,
