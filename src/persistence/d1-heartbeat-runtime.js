@@ -334,7 +334,16 @@ export function createD1HeartbeatRuntime({
         let job = jobsById.get(action.jobId);
         if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
-        let confirmedVisible = action.resolution?.state === 'visible';
+        const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+          .includes(action.intent.kind);
+        const savedBadge = action.publicReadbackEvidence?.renderedBadgeEvidence;
+        const savedRenderedBadgeConfirmed = action.publicReadbackEvidence?.renderedVerificationStatus === 'verified' &&
+          savedBadge?.found === true && savedBadge?.verified === true;
+        // A legacy saved "visible" resolution may predate the rendered green-badge
+        // gate. Reuse it only when the exact badge proof was durably saved; otherwise
+        // perform a fresh anonymous GET-only readback before settling reservations.
+        let confirmedVisible = action.resolution?.state === 'visible' &&
+          (!badgeRequired || savedRenderedBadgeConfirmed);
         let publicReadback = null;
         if (!confirmedVisible) {
           let readback = null;
