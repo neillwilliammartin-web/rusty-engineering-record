@@ -320,7 +320,19 @@ test('notification reply acknowledgement selection requires native rendered gree
     }
   });
   const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
-  assert.deepEqual(selected, { status: 'available', notificationId, replyJobId });
+  assert.deepEqual(selected, {
+    status: 'available',
+    notificationId,
+    replyJobId,
+    renderedReadbackEvidence: {
+      ...baseEvidence,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true
+      }
+    }
+  });
   assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
 });
 
