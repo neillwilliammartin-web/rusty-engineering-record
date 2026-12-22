@@ -134,6 +134,17 @@ test('fails closed when another active Workflow could consume account step allow
   }), /Another active Cloudflare Workflow exists/);
 });
 
+test('accepts an idle Rusty Workflow when optional state counters are omitted by Cloudflare', () => {
+  const result = evaluate({
+    workflowResponse: workflowResponse([{
+      name: 'rusty-research-workflow',
+      script_deleted: false,
+      instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0 }
+    }])
+  });
+  assert.equal(result.activeWorkflowCount, 1);
+});
+
 test('fails closed while the Rusty Workflow has active or errored instances', () => {
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
