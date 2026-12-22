@@ -4737,6 +4737,7 @@ test('readback recovery reuses the saved submission receipt and settles its orig
   const intent = {
     id: 'marker-recovery-action',
     idempotencyKey: 'moltbook:marker-recovery-action',
+    state: 'intent-saved',
     kind: 'notification-reply',
     sourceId: 'post-marker-recovery',
     payload: {
@@ -4805,7 +4806,7 @@ test('readback recovery reuses the saved submission receipt and settles its orig
   assert.equal(result.readbackOnlyRecovery, true);
   assert.deepEqual(completedMarker, {
     actionId: intent.id,
-    resolution: { state: 'visible', retryable: false, reason: 'public-action-visible' }
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   });
   assert.equal(h.storage.outcomes.length, 1);
   assert.equal(h.storage.outcomes[0].submissionEvidence.usageReservationId, reserved.reservation.id);
