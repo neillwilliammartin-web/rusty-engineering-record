@@ -26,6 +26,12 @@ function stepIndex(name) {
   return index;
 }
 
+test('staging workflow expressions and shell variables remain executable', () => {
+  assert.equal(releaseWorkflow.includes('\\\\${{'), false, 'GitHub Actions expressions must not be escaped');
+  assert.equal(releaseWorkflow.includes('\\\\${STAGE_VERSION_ID}'), false, 'staging version variable must expand in Bash');
+  assert.equal(releaseWorkflow.includes('\\\\${CANDIDATE_VERSION_ID}'), false, 'candidate version variable must expand in Bash');
+});
+
 test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workflow resource', () => {
   const capturePrevious = stepIndex('Capture the currently active 100 percent Worker version for rollback');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
