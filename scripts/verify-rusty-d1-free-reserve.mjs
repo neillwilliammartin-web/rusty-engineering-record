@@ -488,6 +488,7 @@ function readWorkflowInstanceDetails(response, instancesResponse) {
   }
   const expectedIds = new Set(expectedInstances.map(instance => instance?.id));
   const seenIds = new Set();
+  const stepsByInstance = new Map();
   let stepCount = 0;
   let attemptCount = 0;
   let cpuLimitErrorCount = 0;
@@ -498,9 +499,6 @@ function readWorkflowInstanceDetails(response, instancesResponse) {
       expectedIds.has(instanceId) && !seenIds.has(instanceId),
     'Cloudflare returned Workflow step logs for an unexpected or duplicate instance.');
     seenIds.add(instanceId);
-    requireCondition(detail.status === 'complete' && detail.success === true &&
-      (detail.error ?? null) === null,
-    'A natural Rusty Workflow instance did not complete successfully.');
 
     requireCondition(Array.isArray(detail.steps) && detail.steps.length > 0,
       'Cloudflare omitted the step-attempt list for a completed Rusty Workflow instance.');
@@ -512,12 +510,13 @@ function readWorkflowInstanceDetails(response, instancesResponse) {
     'Cloudflare Workflow step details do not match the expected per-heartbeat step count.');
     requireCondition(detail.steps.every(step => step?.type === 'step'),
       'Rusty Workflow used an unreviewed non-step operation; step-attempt CPU evidence is incomplete.');
+    stepsByInstance.set(instanceId, steps);
 
+    // Scan errors before generic completion checks so CPU-limit breaches are
+    // surfaced as the precise Free CPU gate, even when the step then failed.
     for (const step of steps) {
       requireCondition(Array.isArray(step.attempts) && step.attempts.length > 0,
-        'A Rusty Workflow step omitted its attempts.');
-      const finalAttempt = step.attempts[step.attempts.length - 1];
-
+        'A Rusty Workflow step omitted its attempt records.');
       for (const attempt of step.attempts) {
         attemptCount += 1;
         const start = Date.parse(attempt?.start ?? '');
@@ -532,20 +531,31 @@ function readWorkflowInstanceDetails(response, instancesResponse) {
         ].filter(Boolean).join(' ');
         if (/(?:Worker exceeded CPU time limit|exceeded CPU time limit|exceededResources|Error 1102)/iu.test(errorText)) {
           cpuLimitErrorCount += 1;
-          throw new Error('Cloudflare recorded a Workflow CPU-limit error; Free 10 ms per-step compliance failed.');
         }
       }
-      requireCondition(step.success === true && finalAttempt?.success === true &&
+    }
+  }
+
+  requireCondition(cpuLimitErrorCount === 0,
+    `Cloudflare recorded ${cpuLimitErrorCount} Workflow CPU-limit error(s); Free 10 ms per-step compliance failed.`);
+
+  for (const detail of response.result) {
+    requireCondition(detail.status === 'complete' && detail.success === true &&
+      (detail.error ?? null) === null,
+    'A natural Rusty Workflow instance did not complete successfully.');
+    for (const step of stepsByInstance.get(detail.instanceId)) {
+      requireCondition(step.success === true,
+        'A Rusty Workflow step did not complete successfully.');
+      const finalAttempt = step.attempts[step.attempts.length - 1];
+      requireCondition(finalAttempt?.success === true &&
         (finalAttempt.error ?? null) === null,
-      'A Rusty Workflow step did not complete successfully or has no successful final attempt.');
+      'A Rusty Workflow step has no successful final attempt.');
       stepCount += 1;
     }
   }
 
   requireCondition(seenIds.size === expectedIds.size,
-    'Cloudflare omitted step-attempt logs for one or more current-day natural Rusty Workflow instances.');
-  requireCondition(cpuLimitErrorCount === 0,
-    `Cloudflare recorded ${cpuLimitErrorCount} Workflow CPU-limit error(s); Free 10 ms per-step compliance failed.`);
+    'Cloudflare omitted step-attempt logs for one or more current-day natural Rusty instances.');
   return {
     verified: true,
     stepCount,
