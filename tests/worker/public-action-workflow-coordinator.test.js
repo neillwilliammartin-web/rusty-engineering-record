@@ -220,8 +220,7 @@ test('Profile B fails closed if its recovery runner reports a new public write',
     repository: {
       async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; },
       async listPendingPublicActionSubmissions() { return []; },
-      async listDueJobs() { return [{ id: 'follow-agent:new', kind: 'follow-agent', state: 'queued' }]; },
-      async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; }
+      async listDueJobs() { return [{ id: 'follow-agent:new', kind: 'follow-agent', state: 'queued' }]; }
     },
     ports: { clock: { now: () => now }, storage: {} },
     getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
