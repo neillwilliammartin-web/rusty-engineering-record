@@ -912,7 +912,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
   const logged = [];
   const outer = new Error('Bearer secret-token');
   outer.name = 'Bearer secret-name';
-  outer.stack = 'Error: Bearer secret-token\\n    at scheduledHandler (index.js:123:45)\\n    at process (node:internal/process/task_queues:95:5)';
+  outer.stack = 'Error: Bearer secret-token\n    at scheduledHandler (index.js:123:45)\n    at process (node:internal/process/task_queues:95:5)';
   outer.cause = new Error('intermediate', {
     cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
   });
@@ -932,7 +932,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
 test('heartbeat-step failures retain only the safe bundle source frame and stage', async () => {
   const logged = [];
   const error = Object.assign(new Error('internal failure'), { code: 'RST-RUN-001' });
-  error.stack = 'Error: internal failure\\n    at scheduledHeartbeat (index.js:456:78)\\n    at process (node:internal/process/task_queues:95:5)';
+  error.stack = 'Error: internal failure\n    at scheduledHeartbeat (index.js:456:78)\n    at process (node:internal/process/task_queues:95:5)';
   const handler = createScheduledHandler({
     createRuntime: async () => ({
       async runScheduledStep() { throw error; }
