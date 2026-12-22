@@ -2547,7 +2547,9 @@ test('stale recovery settles an uncertain community reservation when its saved o
     },
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   });
-  assert.equal(await runtime.repository.updateJob({ ...job, state: 'completed' }), true);
+  // Model a crash after the verified outcome was saved but before the
+  // running job and its conversation record were finalised.
+  assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
   await runtime.repository.acquireHeartbeatLease('visible-outcome-uncertain-reservation-run', clock.now(), 60000);
   clock.advanceBy(120000);
 
