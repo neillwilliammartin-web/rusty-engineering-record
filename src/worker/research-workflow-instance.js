@@ -622,8 +622,12 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
   const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
     saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
   const publicVerificationStatus = badgeRequired
-    ? renderedBadgeVerified ? 'verified' : publicReadbackVisible ? 'unverified' : 'unknown'
+    ? renderedBadgeVerified && rawVerificationStatus === 'verified'
+      ? 'verified' : publicReadbackVisible ? 'unverified' : 'unknown'
     : rawVerificationStatus;
+  const normalizedPublicReadbackStatus = badgeRequired && publicReadbackVisible &&
+    publicReadbackStatus === 'visible' && publicVerificationStatus !== 'verified'
+    ? 'visible-unverified' : publicReadbackStatus;
   return Object.freeze({
     actionId,
     jobId: typeof job.id === 'string' ? job.id : actionId,
@@ -636,7 +640,7 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
       ? Math.max(0, Number(submissionOutcome.publicWrites)) : 0,
     publicActionStatus: statuses.publicActionStatus ?? submissionOutcome?.status ?? 'unknown',
     publicActionReadbackStatus: statuses.publicActionReadbackStatus ?? 'unknown',
-    publicReadbackStatus,
+    publicReadbackStatus: normalizedPublicReadbackStatus,
     publicReadbackVisible,
     publicVerificationStatus,
     renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
