@@ -186,10 +186,10 @@ test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule 
   assert.equal(outcome.heartbeatId, 'rusty-cron-20261221204500000');
   assert.equal(outcome.workProfile, 'b');
   assert.equal(outcome.envelope.scopeId, outcome.heartbeatId);
-  assert.equal(outcome.envelope.scheduledAt, '2026-12-22T03:45:00.000Z');
+  assert.equal(outcome.envelope.scheduledAt, '2026-12-21T20:45:00.000Z');
   assert.deepEqual(runtime.calls[0], {
     workProfile: 'b',
-    budgetScopeId: 'rusty-cron-20261222034500000'
+    budgetScopeId: 'rusty-cron-20261221204500000'
   });
 
   const replay = await runResearchWorkflowInstance({
@@ -218,7 +218,7 @@ test('derives Profile A only for the natural Workflow :15 schedule event', async
   assert.equal(outcome.heartbeatId, 'rusty-cron-20261221201500000');
   assert.deepEqual(runtime.calls[0], {
     workProfile: 'a',
-    budgetScopeId: 'rusty-cron-20261222031500000'
+    budgetScopeId: 'rusty-cron-20261221201500000'
   });
 });
 
