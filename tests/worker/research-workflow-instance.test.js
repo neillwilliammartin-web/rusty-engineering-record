@@ -301,6 +301,7 @@ test('multiple saved replies keep the inbox cursor held after one durable reply 
       events.push('inbox-page-cursor-commit');
       return { status: 'committed', pageCursorHasMore: false };
     };
+    instance.ports.research ??= {};
     instance.ports.research.runCycle = async () => {
       events.push('research-cycle');
       return { warnings: [] };
