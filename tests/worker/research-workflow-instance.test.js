@@ -82,6 +82,7 @@ function runtimeFactoryCalls() {
             };
           },
           async commitInboxPageWorkUnit() {
+            events.push('inbox-page-cursor-commit');
             return { status: 'committed', pageCursorHasMore: false };
           },
           async selectPostQueueWorkUnit() {
@@ -242,7 +243,8 @@ test('processes public notification posts and commits their cursors before resea
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
-  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('inbox-page-cursor-commit'));
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
