@@ -96,14 +96,15 @@ function commentEnvelope({
   });
 }
 
-test('notification home activity is read first in its own zero-retry step and carries core-read usage', async () => {
+test('supplementary home activity is read only after the primary inbox is drained', async () => {
   const step = durableStep();
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221224500000',
     scopeId: 'heartbeat-scope',
     scheduledAt: '2026-12-21T22:45:00.000Z',
     workProfile: 'b',
-    phase: 'preflight',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: null },
     subrequestBudgetSnapshot: snapshot()
   });
   const factoryCalls = [];
