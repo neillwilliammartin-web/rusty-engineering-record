@@ -130,11 +130,6 @@ query($accountTag: String!, $start: Time!, $end: Time!) {
         limit: 1000,
         filter: { datetime_geq: $start, datetime_lt: $end }
       ) { sum { requests } }
-      workflowStepGroups: workflowsAdaptiveGroups(
-        limit: 10000,
-        filter: { datetimeHour_geq: $start, datetimeHour_leq: $end },
-        orderBy: [count_DESC]
-      ) { count dimensions { eventType } }
     }
   }
 }`;
@@ -167,27 +162,15 @@ function readAccountAnalytics(response) {
     'Cloudflare GraphQL did not return exactly one account for the reserve check.');
   const aiGroups = accounts[0]?.aiInferenceAdaptiveGroups;
   const requestGroups = accounts[0]?.workersInvocationsAdaptive;
-  const workflowStepGroups = accounts[0]?.workflowStepGroups;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
   requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
     'Cloudflare Worker request usage data is missing or may be truncated.');
-  requireCondition(Array.isArray(workflowStepGroups) && workflowStepGroups.length < 10000,
-    'Cloudflare Workflow step usage data is missing or may be truncated.');
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
-  // Count only first step starts. Workflow lifecycle, completion, retry and
-  // rollback events are separate analytics groups and are not billable steps.
-  requireCondition(workflowStepGroups.every(group =>
-    typeof group?.dimensions?.eventType === 'string'),
-  'Cloudflare omitted Workflow event-type dimensions; account-wide step usage cannot be verified.');
-  const workflowSteps = workflowStepGroups
-    .filter(group => group.dimensions.eventType === 'STEP_START')
-    .reduce((total, group) =>
-      total + safeAnalyticsInteger(group?.count, 'account-wide Workflow steps'), 0);
-  return { aiNeurons, workerRequests, workflowSteps };
+  return { aiNeurons, workerRequests };
 }
 
 function readWorkflowInventory(response) {
@@ -222,6 +205,7 @@ function readWorkflowInventory(response) {
     'Planned Workflow subrequests do not leave a Free-plan per-instance reserve.');
   return {
     activeWorkflowCount: active.length,
+    expectedWorkflowPresent: active.some(workflow => workflow.name === EXPECTED_WORKFLOW_NAME),
     plannedStepsPerHeartbeat: FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
     plannedStepsPerDay,
     freeWorkflowStepsPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay,
@@ -230,6 +214,30 @@ function readWorkflowInventory(response) {
     freeSubrequestsPerInstance: FREE_PLAN_LIMITS.workflowSubrequestsPerInstance,
     subrequestHeadroomPerInstance: FREE_PLAN_LIMITS.workflowSubrequestsPerInstance - plannedSubrequestsPerInstance
   };
+}
+
+function readWorkflowInstances(response, since, until) {
+  requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
+    'Cloudflare did not return a complete current-day Workflow instance list.');
+  const count = safeAnalyticsInteger(response.result_info.count, 'Workflow instance');
+  requireCondition(count === response.result.length,
+    'Cloudflare current-day Workflow instance list is incomplete.');
+  requireCondition(!response.result_info.cursor,
+    'Cloudflare current-day Workflow instance list is paginated; reserve check fails closed.');
+  requireCondition(response.result.length <= FREE_PLAN_LIMITS.heartbeatsPerDay,
+    'Rusty has more Workflow instances today than its natural Cron schedule permits.');
+  const from = Date.parse(since);
+  const to = Date.parse(until);
+  for (const instance of response.result) {
+    requireCondition(typeof instance?.id === 'string' && instance.id.trim(),
+      'Cloudflare omitted a Workflow instance ID.');
+    const created = Date.parse(instance.created_on);
+    requireCondition(Number.isFinite(created) && created >= from && created <= to,
+      'Cloudflare returned a Workflow instance outside the current UTC-day query window.');
+    requireCondition(instance.status === 'complete',
+      'A current-day Rusty Workflow instance is not complete; release reserve check fails closed.');
+  }
+  return response.result.length * FREE_PLAN_LIMITS.workflowStepsPerHeartbeat;
 }
 
 function countRemainingScheduledHeartbeats(until) {
@@ -247,26 +255,37 @@ function countRemainingScheduledHeartbeats(until) {
   return remaining;
 }
 
-export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowResponse, since, until }) {
+export function evaluateCloudflareFreeReserve({
+  graphqlResponse, workflowResponse, workflowInstancesResponse = null, since, until
+}) {
   const from = Date.parse(since);
   const to = Date.parse(until);
   requireCondition(Number.isFinite(from) && Number.isFinite(to) && to > from,
     'Cloudflare account Free-reserve query window is invalid.');
-  const { aiNeurons, workerRequests, workflowSteps } = readAccountAnalytics(graphqlResponse);
+  const { aiNeurons, workerRequests } = readAccountAnalytics(graphqlResponse);
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
   requireCondition(workerRequests < FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     `Account-wide Workers request usage ${workerRequests} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersRequestsWorkingLimit} requests/day.`);
   const workflow = readWorkflowInventory(workflowResponse);
+  if (workflow.expectedWorkflowPresent) {
+    requireCondition(workflowInstancesResponse !== null,
+      'Cloudflare omitted current-day Rusty Workflow instances; reserve check fails closed.');
+  } else {
+    requireCondition(workflowInstancesResponse === null,
+      'Workflow instance data was supplied without the expected active Rusty Workflow.');
+  }
+  const workflowSteps = workflow.expectedWorkflowPresent
+    ? readWorkflowInstances(workflowInstancesResponse, since, until) : 0;
   const remainingHeartbeatsToday = countRemainingScheduledHeartbeats(until);
   const plannedRemainingStepsToday = remainingHeartbeatsToday * workflow.plannedStepsPerHeartbeat;
   const projectedWorkflowStepsToday = workflowSteps + plannedRemainingStepsToday;
   requireCondition(projectedWorkflowStepsToday < FREE_PLAN_LIMITS.workflowStepsWorkingLimit &&
     projectedWorkflowStepsToday < FREE_PLAN_LIMITS.workflowStepsPerDay,
-    `Account-wide Workflow steps used today (${workflowSteps}) plus remaining scheduled Rusty steps (${plannedRemainingStepsToday}) reach or exceed the protected Free-plan working limit.`);
+    `Account-wide Workflow steps estimated today (${workflowSteps}) plus remaining scheduled Rusty steps (${plannedRemainingStepsToday}) reach or exceed the protected Free-plan working limit.`);
   return {
     queryWindow: { from: since, to: until },
-    analyticsSource: 'Cloudflare GraphQL Analytics estimate; not a billing meter',
+    analyticsSource: 'Cloudflare GraphQL Analytics estimate plus worst-case Workflow instance estimate; not a billing meter',
     accountWideWorkersAiNeurons: aiNeurons,
     freeWorkersAiNeuronsPerDay: FREE_PLAN_LIMITS.workersAiNeuronsPerDay,
     protectedWorkersAiNeuronReserve: FREE_PLAN_LIMITS.workersAiNeuronsPerDay - FREE_PLAN_LIMITS.workersAiWorkingLimit,
@@ -275,7 +294,8 @@ export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowRespons
     freeWorkersRequestsPerDay: FREE_PLAN_LIMITS.workersRequestsPerDay,
     protectedWorkersRequestReserve: FREE_PLAN_LIMITS.workersRequestsPerDay - FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     estimatedWorkersRequestsRemaining: Math.max(0, FREE_PLAN_LIMITS.workersRequestsPerDay - workerRequests),
-    accountWideWorkflowStepsUsedToday: workflowSteps,
+    accountWideWorkflowInstancesToday: workflow.expectedWorkflowPresent ? workflowSteps / FREE_PLAN_LIMITS.workflowStepsPerHeartbeat : 0,
+    accountWideWorkflowStepsUsedTodayEstimated: workflowSteps,
     remainingHeartbeatsToday,
     plannedRemainingStepsToday,
     projectedWorkflowStepsToday,
@@ -313,7 +333,20 @@ export async function runCloudflareFreeReserveCheck({
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
     { method: 'GET', headers },
     'Workflow inventory');
-  return evaluateCloudflareFreeReserve({ graphqlResponse, workflowResponse, since, until });
+  const expectedWorkflowPresent = workflowResponse?.result?.some(workflow =>
+    workflow?.name === EXPECTED_WORKFLOW_NAME && workflow?.script_deleted !== true
+  ) === true;
+  const workflowInstancesResponse = expectedWorkflowPresent
+    ? await requestCloudflareJson(fetchImpl,
+      CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+        '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances?per_page=100' +
+        '&date_start=' + encodeURIComponent(since) + '&date_end=' + encodeURIComponent(until),
+      { method: 'GET', headers },
+      'current-day Workflow instances')
+    : null;
+  return evaluateCloudflareFreeReserve({
+    graphqlResponse, workflowResponse, workflowInstancesResponse, since, until
+  });
 }
 
 if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs')) {
