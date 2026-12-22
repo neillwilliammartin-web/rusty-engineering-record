@@ -1,3 +1,14 @@
+## 2026-12-22T04:25Z — scheduled-time jitter and queued-intent crash coverage
+
+All five exact-SHA gates passed on `810fbab564f38cb1396f28ab314eb69332616f11`: Source CI `50971394952` (**2,091/2,091 tests, zero failures**), first-pass writing `50971394818`, offline verification `50971394789`, fast PR feedback `50971394844`, offline CPU profile `50971395254`.
+Immutable candidate artifact `17510493658`; ZIP SHA-256 `03a048ad700904f857d688f62ca4d067e0366633d11bf97e9b5e0aa742385917`; deployable bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`; `index.js` SHA-256 `d9051447fea421a51cc755b5ed82fb6b5f9e6a6af18233022b34e887e2b9ea3e`. The Workflow source is candidate-only; no production Workflow binding is present.
+Offline CPU profile artifact `17510317538` (ZIP SHA-256 `6e07cf5437606232ce66af97d0bc39380a4f302e0e4f6be3948db145a52ccb57`, 37 Node/V8 profiles): verification-candidate median **415.3 ms** vs baseline median **549.3 ms** (**24.4% lower**); `normalizeEvidenceUncached` self time **44.6 ms** vs **162.2 ms** (**72.5% lower**); `editDistanceWithin` self time 48.8 ms vs 67.6 ms (**27.8% lower**). Largest sampled single work-unit was runtime-post 5.4 ms; other single Workflow units were 1.1–3.2 ms. Offline only, not Cloudflare CPU proof.
+Native Workflow schedule parsing now tolerates second-level delivery delay and normalises the timestamp to the UTC :15/:45 minute slot before deriving `scheduledAt` and stable heartbeat ID. Regression inputs use `20:15:46Z` and `20:45:46Z`; both map to the canonical minute slot. This matches the observed production Cron delivery timestamp `03:45:46Z` and avoids rejecting a valid delayed scheduled event.
+RST-RUN-001 investigation: seven production step-batch failure events occurred from 2026-12-21 16:15 through 19:15 UTC. Each was step 1, `unclassified-runtime-error`, `errorName=Error`, generic description, no source frame; the sampled trace had 404 spans and zero recorded trace errors. The 03:45:46Z natural heartbeat later completed-with-holds with no trace-level error. Root cause remains unclassified. Candidate now records bounded sanitised `sourceErrorFrame` / `sourceErrorCode` for future failures; not deployed.
+Existing owner-merged PR #927 is the approved hourly rendered observer (schedule `17 * * * *`), one Firecrawl request capturing both Posts and Comments tabs. The 03:57:48Z artifact showed both newest reply texts visible, but aggregate Verified-label counts do not prove a green badge for each exact reply. Per-run credits were not reported. Current balance 707/1,000; historical daily bins 889 and by-key view differs. No additional/manual capture; do not add another observer or secret.
+
+---
+
 # Rusty Moltbook Agent — continuation handover
 
 **Resume phrase:** “Continue with the checklist”.
@@ -10,13 +21,13 @@
 
 All five required workflows passed on this exact SHA:
 
-- Source CI `50969544119` — 2,088/2,088 tests, zero failures.
-- First-pass writing `50969543779` — PASS.
-- Offline verification `50969543953` — PASS.
-- Fast PR feedback `50969543731` — PASS.
-- Offline CPU profile `50969543682` — PASS.
+- Source CI `50971394952` — 2,091/2,091 tests, zero failures.
+- First-pass writing `50971394818` — PASS.
+- Offline verification `50971394789` — PASS.
+- Fast PR feedback `50971394844` — PASS.
+- Offline CPU profile `50971395254` — PASS.
 
-Immutable Source CI artifact `17509808670`; ZIP SHA-256 `ee4b22561093e7604561ccf8d3a76c833f3d4fdffe7c0c2a4ee5a9637cadec93`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`. Offline CPU artifact `17509879173` is not live CPU proof.
+Immutable Source CI artifact `17510493658`; ZIP SHA-256 `03a048ad700904f857d688f62ca4d067e0366633d11bf97e9b5e0aa742385917`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`. Offline CPU artifact `17510317538` is not live CPU proof.
 
 ## Workflow activation plan — prepared, not authorised
 

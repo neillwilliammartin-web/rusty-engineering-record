@@ -1,3 +1,16 @@
+## 2026-12-22T04:25Z — scheduled Workflow jitter and public-action crash recovery
+
+- Validated candidate SHA `810fbab564f38cb1396f28ab314eb69332616f11`; executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`; all five gates pass, Source CI **2,091/2,091**.
+- Workflow schedule parser now accepts second-level delivery delay and floors to the UTC :15/:45 minute slot, preserving stable heartbeat ID and scope. Live production scheduledTime example was03:45:46Z.
+- Added explicit crash test for queued intent persisted before usage reservation: preparation defers GET to durable readback, writes no outcome and never POSTs.
+- Offline profile: verification candidate median415.3ms vs baseline549.3ms (24.4% lower); normalizer self time44.6ms vs162.2ms (72.5% lower); edit distance self time48.8ms vs67.6ms (27.8% lower). Largest sampled single Workflow unit5.4ms. Offline only.
+- Free Workflow budget: 45 steps ×48/day=2,160/day vs3,000/day; 49/50 subrequests per instance, one spare. Live per-step proof absent.
+- Live legacy Cron p95 1,194.984ms, max2,041.38ms. `RST-RUN-001` investigation found seven step-1 generic Error events, no stack/source frame and no trace errors; candidate now captures sanitised source frame. Root cause remains unclassified.
+- Existing owner-merged PR #927 observer is approved; its latest capture confirms the two newest reply texts visible, but per-item green Verified attribution remains unproven.
+- No production Workflow binding, deployment, migration, secret change, public write, manual capture or paid service.
+
+---
+
 ## 2026-12-22T04:14Z — native scheduled Workflow event path and rendered observer evidence
 
 - Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`; all five gates pass, Source CI **2,088/2,088**.
