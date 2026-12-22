@@ -1119,7 +1119,7 @@ test('heartbeat report retains per-action rendered Verified badge readback evide
           }
         })
       }
-    })]]
+    })]
   });
   assert.equal(report.publicActionReadbacks.length, 1);
   assert.equal(report.publicActionReadbacks[0].actionId, 'action-verified');
