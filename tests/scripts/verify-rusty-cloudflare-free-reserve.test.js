@@ -35,7 +35,7 @@ function workerSettingsResponse(usage_model = 'bundled', user_limits = null) {
 function workflowResponse(workflows = [{
   name: 'rusty-diagnostics-workflow-20261125',
   script_deleted: true,
-  instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0, complete: 0, terminated: 0 }
+  instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
 }]) {
   return {
     success: true,
@@ -66,7 +66,7 @@ function activeRustyWorkflow() {
   return workflowResponse([{
     name: 'rusty-research-workflow',
     script_deleted: false,
-    instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0 }
+    instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
   }]);
 }
 
@@ -82,10 +82,12 @@ function evaluate(overrides = {}) {
   });
 }
 
-test('rejects the Standard usage model under the Free-only operating constraint', () => {
-  assert.throws(() => evaluate({
+test("accepts Cloudflare standard as the owner's Free account usage label", () => {
+  const result = evaluate({
     workerSettingsResponse: workerSettingsResponse('standard')
-  }), /not accepted for the Cloudflare Free-only/);
+  });
+  assert.equal(result.workerUsageModel, 'standard');
+  assert.equal(result.freeWorkerCpuLimitMs, 10);
 });
 
 test('rejects unsupported paid or unknown Worker usage models', () => {
@@ -269,8 +271,8 @@ test('rejects Workflow instance data when the expected Workflow is absent', () =
 test('fails closed when a deleted Workflow still has completed or terminated instances', () => {
   for (const state of ['complete', 'terminated']) {
     const instances = {
-      total: 1, queued: 0, running: 0, waiting: 0, errored: 0,
-      complete: 0, terminated: 0
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 0,
+      complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     };
     instances[state] = 1;
     assert.throws(() => evaluate({
@@ -288,7 +290,7 @@ test('fails closed when a deleted Workflow still has active or errored instances
     workflowResponse: workflowResponse([{
       name: 'rusty-diagnostics-workflow-20261125',
       script_deleted: true,
-      instances: { total: 1, queued: 0, running: 1, waiting: 0, errored: 0 }
+      instances: { queued: 0, running: 1, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }])
   }), /active or errored instances/);
 });
@@ -298,7 +300,7 @@ test('fails closed when another active Workflow could consume account step allow
     workflowResponse: workflowResponse([{
       name: 'unrelated-active-workflow',
       script_deleted: false,
-      instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0 }
+      instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }])
   }), /Another active Cloudflare Workflow exists/);
 });
@@ -308,7 +310,7 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: { total: 1, queued: 0, running: 1, waiting: 0, errored: 0 }
+      instances: { queued: 0, running: 1, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /active or errored instances/);
@@ -316,7 +318,7 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: { total: 1, queued: 0, running: 0, waiting: 0, errored: 1 }
+      instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 1, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /active or errored instances/);
@@ -324,7 +326,7 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
     workflowResponse: workflowResponse([{
       name: 'rusty-research-workflow',
       script_deleted: false,
-      instances: { total: 0, queued: 0, running: 0, waiting: 0 }
+      instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /invalid Workflow errored instance count/);
