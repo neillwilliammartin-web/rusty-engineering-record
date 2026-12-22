@@ -878,7 +878,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
     async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
     async getPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful source-grounded reply with a clear next check.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
     async getPublicPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful source-grounded reply with a clear next check.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
-    async getPublicPostPage(postId) { return { html: '<article data-comment-id="comment-verified"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>A useful source-grounded reply with a clear next check.</p></article>' }; },
+    async getPublicPostPage(postId) { return { html: '<article data-comment-id="comment-verified"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>A useful source-grounded reply with a clear next check.</p></article>' }; },
     async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; }
   };
   const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified', created_at: now } } }) }; } });
