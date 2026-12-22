@@ -246,8 +246,10 @@ test('Workflow public submission checkpoints the transport result before a separ
       verificationStatus: 'verified',
       remoteId: 'workflow-public-comment',
       threadListed: true,
-      readbackSource: 'authenticated-thread-comments',
-      evidence: 'exact public comment found'
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+      evidence: 'exact public comment and rendered green badge found'
     };
   };
   const jobs = [job('workflow-public-comment', 'ordinary-comment', 2, now)];
@@ -516,7 +518,12 @@ test('readback-only recovery returns public verification status separately from 
     };
     return {
       available: true, visible: true, verified: true, verificationStatus: 'verified',
-      remoteId: 'recovered-verified-comment', evidence: 'public-badge-confirmed'
+      remoteId: 'recovered-verified-comment',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+      evidence: 'public-badge-confirmed'
     };
   };
   const jobs = [job('recovered-verified-comment', 'ordinary-comment', 2, now)];
@@ -2406,15 +2413,32 @@ test('a visible but unverified comment stays held without blocking the next hear
     return { accepted: true, status: 201, verificationStatus: 'verified',
       verified: true, remoteId: 'verified-post-1' };
   };
-  h.ports.platform.readPublic = async (_actionId, intent, submission) => ({
-    available: true,
-    authoritative: true,
-    visible: true,
-    verified: intent.kind === 'post',
-    remoteId: submission.remoteId,
-    verificationStatus: intent.kind === 'post' ? 'verified' : 'pending',
-    evidence: intent.kind === 'post' ? 'public-post-visible-and-verified' : 'public-comment-visible-verification-pending'
-  });
+  h.ports.platform.readPublic = async (_actionId, intent, submission) => {
+    const verifiedPost = intent.kind === 'post';
+    return {
+      available: true,
+      authoritative: true,
+      visible: true,
+      verified: verifiedPost,
+      remoteId: submission.remoteId,
+      verificationStatus: verifiedPost ? 'verified' : 'pending',
+      ...(verifiedPost ? {
+        profileListed: true,
+        renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
+      } : {
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
+      }),
+      renderedVerificationStatus: verifiedPost ? 'verified' : 'pending',
+      renderedBadgeEvidence: {
+        source: verifiedPost ? 'public-profile-posts-tab-html' : 'public-post-page-html',
+        found: true,
+        verified: verifiedPost
+      },
+      evidence: verifiedPost ? 'public-post-visible-and-verified' : 'public-comment-visible-verification-pending'
+    };
+  };
 
   const held = await engine.runHeartbeat({
     runId: 'visible-pending-comment-wake',
@@ -2508,7 +2532,7 @@ test('heartbeat timestamps public readback after the exact platform submission',
   assert.equal(outcome.publicReadbackEvidence.remoteId, 'moltbook-post-proof-1');
   assert.equal(outcome.publicReadbackEvidence.publicUrl, 'https://www.moltbook.com/post/moltbook-post-proof-1');
   assert.equal(outcome.publicReadbackEvidence.verificationStatus, 'verified');
-  assert.equal(outcome.publicReadbackEvidence.evidence, 'public-post-id-content-author-time-and-verification-confirmed');
+  assert.equal(outcome.publicReadbackEvidence.evidence, 'public-post-id-content-author-time-and-rendered-verification-confirmed');
   assert.equal(outcome.resolution.state, 'visible');
 });
 
