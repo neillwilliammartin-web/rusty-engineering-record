@@ -39,7 +39,7 @@ function buildWorkflowStepEvents({
       datetime: new Date(slotMs + (index + 1) * 1000).toISOString(),
       eventType: 'STEP_SUCCESS',
       instanceId,
-      stepCount: 1,
+      stepCount: index + 1,
       sampleInterval,
       workflowName: 'rusty-research-workflow'
     }));

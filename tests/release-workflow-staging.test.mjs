@@ -14,6 +14,10 @@ const cloudflareFreeReserveCli = readFileSync(
   new URL('../scripts/verify-rusty-cloudflare-free-reserve.mjs', import.meta.url),
   'utf8'
 );
+const d1ReserveCli = readFileSync(
+  new URL('../scripts/verify-rusty-d1-free-reserve.mjs', import.meta.url),
+  'utf8'
+);
 const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
@@ -315,6 +319,14 @@ test('post-activation status text does not assume every heartbeat uses the maxim
     false,
     'the status message must describe the measured step count, not the configured maximum'
   );
+});
+
+test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
+  const d1Cli = d1ReserveCli.slice(
+    d1ReserveCli.indexOf("if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs')) {")
+  );
+  assert.equal(d1Cli.includes('runCloudflareFreeReserveCheck({'), false);
+  assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck\\(/);
 });
 
 test('Source CI keeps the promotion expression literal inside its Python validator', () => {

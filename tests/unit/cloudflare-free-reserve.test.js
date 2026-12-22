@@ -45,7 +45,7 @@ function workflowStepGroups({ omitWorkflowStepSlot = false, workflowStepCpuMs = 
     .flatMap(slot => {
       const slotEpoch = Date.parse(slot);
       const instanceId = 'rusty-online-' + slot.replace(/[-:.TZ]/gu, '');
-      return Array.from({ length: 45 }, (_, index) => ({
+      const stepEvents = Array.from({ length: 45 }, (_, index) => ({
         cpuTime: workflowStepOutlierMs !== null && index === 44
           ? workflowStepOutlierMs : workflowStepCpuMs,
         datetime: new Date(slotEpoch + (index + 1) * 1000).toISOString(),
@@ -55,6 +55,16 @@ function workflowStepGroups({ omitWorkflowStepSlot = false, workflowStepCpuMs = 
         sampleInterval: workflowSampleInterval,
         workflowName: 'rusty-research-workflow'
       }));
+      const workflowSuccess = {
+        cpuTime: 0,
+        datetime: new Date(slotEpoch + 46_000).toISOString(),
+        eventType: 'WORKFLOW_SUCCESS',
+        instanceId,
+        stepCount: 45,
+        sampleInterval: 1,
+        workflowName: 'rusty-research-workflow'
+      };
+      return [...stepEvents, workflowSuccess];
     });
 }
 
@@ -92,14 +102,12 @@ function fixture({
             aiInferenceAdaptiveGroups: aiNeurons === 0 ? [] : [{ sum: { totalNeurons: aiNeurons } }],
             workersInvocationsAdaptive: workerRequests === 0 ? [] : [{ sum: { requests: workerRequests } }],
             rustyWorkerInvocationsAdaptive: invocationGroups,
-            // Retained historical STEP_SUCCESS samples prove the CPU telemetry source
-            // is available before any new staging or promotion is attempted.
-            rustyWorkflowEvents: workflowStepGroups({
+            rustyWorkflowEvents: workflowPresent ? workflowStepGroups({
               omitWorkflowStepSlot,
               workflowStepCpuMs,
               workflowStepOutlierMs,
               workflowSampleInterval
-            }),
+            }) : [],
             workersInvocationsScheduled: scheduled
           }]
         }
