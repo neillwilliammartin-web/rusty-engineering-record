@@ -11,6 +11,15 @@ function safeErrorName(error) {
   return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(value) ? value : 'Error';
 }
 
+function safeErrorSourceFrameFromError(error) {
+  const stack = typeof error?.stack === 'string' ? error.stack : '';
+  for (const line of stack.split('\\n').slice(1, 9)) {
+    const match = /(?:^|[\\/])([A-Za-z0-9_.-]+\\.js):(\\d+):(\\d+)\\)?\\s*$/u.exec(line.trim());
+    if (match) return `${match[1]}:${match[2]}:${match[3]}`;
+  }
+  return null;
+}
+
 
 function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   const current = new Date(scheduledTime);
@@ -183,9 +192,12 @@ function recordScheduledError(logger, error, stage, context = {}) {
         : stage === 'preflight'
           ? 'Rusty will continue only through the normal safety checks.'
           : 'Rusty will stop this step and try again at the next safe heartbeat.';
+  const sourceErrorFrame = safeErrorSourceFrameFromError(error);
   const details = {
     ...classified,
     affectedTask: context.task ?? stage,
+    ...(sourceErrorFrame ? { sourceErrorFrame } : {}),
+    ...(stage === 'heartbeat-step' ? { failureStage: 'run-heartbeat-step' } : {}),
     nextStep,
     resolutionStatus: 'open'
   };
