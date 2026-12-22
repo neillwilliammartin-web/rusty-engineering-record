@@ -174,12 +174,46 @@ export async function runPublicActionPreparationStep({
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
+    // Profile B is read-only unless it is reconciling a submission that
+    // already crossed the durable POST-start marker. Do not acquire a new
+    // heartbeat lease merely to discover that there is no public work to do.
+    if (pendingSubmissions.length === 0 && current.workProfile !== 'a') {
+      return {
+        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
+        job: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     if (pendingSubmissions.length > 0) {
       const pending = pendingSubmissions[0];
       const marker = pending?.submission;
       const pendingJob = safeJob(pending?.job);
       if (!marker || typeof marker.actionId !== 'string' || !marker.actionId.trim() || !pendingJob) {
         throw new TypeError('pending public-action submission marker is invalid');
+      }
+      if (marker.state === 'prepared' && !pending?.outcome && current.workProfile !== 'a') {
+        // A prepared marker has not started its POST. Leave it untouched for
+        // Profile A without acquiring a lease that this read-only wake cannot
+        // legitimately complete.
+        return {
+          status: current.workProfile === 'b'
+            ? 'profile-b-prepared-marker-deferred' : 'non-profile-a-prepared-marker-deferred',
+          job: pendingJob,
+          actionId: marker.actionId,
+          receipt: null,
+          publicWrites: 0,
+          readbackOnlyRecovery: false,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
       }
       let lease = heartbeatState.activeRun;
       if (!lease) {
@@ -232,25 +266,6 @@ export async function runPublicActionPreparationStep({
         };
       }
       if (marker.state === 'prepared' && !pending?.outcome) {
-        if (current.workProfile !== 'a') {
-          // A prepared marker has not started its POST, so it is not an
-          // existing submission to recover. Leave it untouched for the next
-          // Profile A heartbeat rather than converting it into a GET-only
-          // uncertainty outcome or allowing Profile B to submit it.
-          return {
-            status: current.workProfile === 'b'
-              ? 'profile-b-prepared-marker-deferred' : 'non-profile-a-prepared-marker-deferred',
-            job: pendingJob,
-            actionId: marker.actionId,
-            receipt: null,
-            publicWrites: 0,
-            readbackOnlyRecovery: false,
-            lastPublicWriteAt: current.lastPublicWriteAt,
-            pendingHeartbeatCompletion: null,
-            heartbeatState,
-            subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-          };
-        }
         const preparedAt = typeof marker.preparedAt === 'string' ? marker.preparedAt : now;
         return {
           status: 'prepared',
@@ -298,21 +313,8 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
-    // Profile B may recover an existing submission marker with GET only, but
-    // it must never select a new public write. Profile A owns public posting.
-    if (current.workProfile !== 'a') {
-      return {
-        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
-        job: null,
-        receipt: null,
-        publicWrites: 0,
-        readbackOnlyRecovery: false,
-        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
-        pendingHeartbeatCompletion: null,
-        heartbeatState,
-        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-      };
-    }
+    // Any remaining path is Profile A: non-A profiles returned above unless
+    // they are performing GET-only recovery of an already-started submission.
     if (typeof runtime.repository.listDueJobs !== 'function') {
       throw new TypeError('public-action Workflow due-job selector is unavailable');
     }
