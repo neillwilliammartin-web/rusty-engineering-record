@@ -34,6 +34,7 @@ on:
       - rusty-reliability-current-release-20261211
       - rusty-production-release-20261211
       - rusty-one-release-candidate-*
+      - candidate/rusty-release-clean-20261222
     paths:
       - "src/**"
       - "tests/**"
