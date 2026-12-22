@@ -1,6 +1,6 @@
 ## 2026-12-22T04:14Z — exact candidate gates, native schedule support and rendered readback
 
-- PR #963 remains draft/unmerged; current head `48e666c5d65a6e8a8ad30812754d16b0651879e4` is documentation-only. Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`.
+- PR #963 remains draft/unmerged; PR #963 remains open/draft; intervening commits are documentation-only. Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`.
 - All five exact-SHA gates passed on `7aa9efb382a203ffa4cfe16135631821709133a6`: Source CI `50969544119` (**2,088/2,088 tests, zero failures**), first-pass writing `50969543779`, offline verification `50969543953`, fast PR feedback `50969543731`, offline CPU profile `50969543682`.
 - Source CI artifact `17509808670`; ZIP SHA-256 `ee4b22561093e7604561ccf8d3a76c833f3d4fdffe7c0c2a4ee5a9637cadec93`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`; `index.js` SHA-256 `d9051447fea421a51cc755b5ed82fb6b5f9e6a6af18233022b34e887e2b9ea3e`.
 - Offline CPU profile artifact `17509879173` (ZIP SHA-256 `1f42e5efd28c558bfdf66d987c63cce10e3bf7ec8640b0b72d9753548a82dd8a`, 37 Node/V8 profiles): verification candidate median 410.4 ms vs baseline 557.7 ms (26.4% lower); `normalizeEvidence` self time 59.3 ms vs 203.8 ms (70.9% lower).
