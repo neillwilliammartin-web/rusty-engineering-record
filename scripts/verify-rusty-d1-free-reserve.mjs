@@ -261,6 +261,7 @@ function readWorkflowStepCpu(groups, {
 
     const instance = instances.get(event.instanceId) ?? {
       expectedStepCount: null,
+      stepCountExact: true,
       cpuMs: 0,
       cpuSampleCount: 0,
       cpuSamplesExact: true,
@@ -282,8 +283,15 @@ function readWorkflowStepCpu(groups, {
       requireCondition(instance.expectedStepCount === null,
         `Cloudflare returned duplicate Workflow success events for natural instance ${event.instanceId}.`);
       const totalSteps = safeAnalyticsInteger(event.stepCount, 'completed Workflow step');
-      requireCondition(totalSteps > 0 && totalSteps <= FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
-        `Cloudflare Workflow success event for ${event.instanceId} has an out-of-range total step count.`);
+      requireCondition(totalSteps > 0,
+        `Cloudflare Workflow success event for ${event.instanceId} has an invalid total step count.`);
+      if (sampleInterval === 1) {
+        requireCondition(totalSteps <= FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
+          `Cloudflare Workflow success event for ${event.instanceId} exceeds the protected per-heartbeat step count.`);
+      } else {
+        instance.stepCountExact = false;
+        instance.perStepEvidenceComplete = false;
+      }
       instance.expectedStepCount = totalSteps;
     } else if (event.eventType === 'WORKFLOW_RUNNING') {
       // The live account's raw workflowsAdaptive data reports CPU on
@@ -311,6 +319,7 @@ function readWorkflowStepCpu(groups, {
   const allPerStepSamples = [];
   let totalCpuMs = 0;
   let totalStepCount = 0;
+  let stepCountExact = true;
   let aggregateCpuExact = true;
   let aggregateCpuSampleCount = 0;
   let aggregateCpuSampleIntervalMax = 1;
@@ -319,6 +328,7 @@ function readWorkflowStepCpu(groups, {
     requireCondition(Number.isInteger(instance?.expectedStepCount) && instance.expectedStepCount > 0,
       `Cloudflare Workflows analytics is missing the successful Workflow summary for natural instance ${instanceId}.`);
     totalStepCount += instance.expectedStepCount;
+    if (!instance.stepCountExact) stepCountExact = false;
     totalCpuMs += instance.cpuMs;
     aggregateCpuSampleCount += instance.cpuSampleCount;
     aggregateCpuSampleIntervalMax = Math.max(aggregateCpuSampleIntervalMax, instance.cpuSampleIntervalMax);
@@ -360,8 +370,8 @@ function readWorkflowStepCpu(groups, {
     sampleCount: aggregateCpuSampleCount,
     instanceCount: expectedInstanceIds.size,
     workflowCpuTotalMs: aggregateCpuExact ? totalCpuMs : null,
-    workflowStepCountTotal: totalStepCount,
-    workflowCpuAverageMsPerStep: aggregateCpuExact && totalStepCount > 0
+    workflowStepCountTotal: stepCountExact ? totalStepCount : null,
+    workflowCpuAverageMsPerStep: aggregateCpuExact && stepCountExact && totalStepCount > 0
       ? totalCpuMs / totalStepCount : null,
     workflowCpuAggregateExact: aggregateCpuExact,
     workflowCpuSampleIntervalMax: aggregateCpuSampleIntervalMax,
