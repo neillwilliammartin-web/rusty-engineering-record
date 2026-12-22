@@ -15,6 +15,16 @@ import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-e
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
+function stalePublicReadbackStatus(readback, actionKind) {
+  if (readback?.available !== true || readback?.authoritative !== true ||
+      typeof readback.visible !== 'boolean') return 'unavailable';
+  if (!readback.visible) return 'not-visible';
+  // A following-list match is authoritative follow evidence. Public posts and
+  // comments additionally require the explicit green-badge verification result.
+  return actionKind === 'follow-agent' || readback.verified === true
+    ? 'visible' : 'visible-unverified';
+}
+
 function safeStepBudgetDiagnostic(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const actionKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
@@ -324,27 +334,25 @@ export function createD1HeartbeatRuntime({
         let job = jobsById.get(action.jobId);
         if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
-        let verifiedVisible = action.resolution?.state === 'visible';
+        let confirmedVisible = action.resolution?.state === 'visible';
         let publicReadback = null;
-        if (!verifiedVisible) {
+        if (!confirmedVisible) {
           let readback = null;
           try {
             if (['follow-agent','thread-participation'].includes(action.intent.kind)) {
               if (communityActions?.readback) readback = await communityActions.readback(action.intent, null, { recovery: true });
-              verifiedVisible = readback?.available === true &&
-                readback?.authoritative === true && readback?.visible === true;
             } else if (typeof platform.readPublic === 'function') {
               readback = await platform.readPublic(action.actionId, action.intent);
-              verifiedVisible = readback?.visible === true;
             }
+            confirmedVisible = stalePublicReadbackStatus(readback, action.intent.kind) === 'visible';
           } catch (error) {
             if (isD1DailyResourceLimitError(error)) throw error;
-            verifiedVisible = false;
+            confirmedVisible = false;
           }
           publicReadback = readback;
         }
 
-        if (!verifiedVisible) {
+        if (!confirmedVisible) {
           const uncertain = {
             state:'uncertain',retryable:false,
             reason:'stale-action-public-outcome-could-not-be-confirmed'
@@ -352,7 +360,18 @@ export function createD1HeartbeatRuntime({
           if (action.resolution?.state !== 'uncertain') {
             await repository.recordPublicOutcome(action.actionId,{
               transportOutcome:'unknown-before-recovery',
-              publicReadback:'unavailable',
+              publicReadback:stalePublicReadbackStatus(publicReadback, action.intent.kind),
+              ...(publicReadback ? { publicReadbackEvidence: {
+                available: publicReadback.available === true,
+                authoritative: publicReadback.authoritative === true,
+                visible: publicReadback.visible === true,
+                verified: publicReadback.verified === true,
+                ...(typeof publicReadback.verificationStatus === 'string' ? { verificationStatus: publicReadback.verificationStatus } : {}),
+                ...(typeof publicReadback.readbackSource === 'string' ? { readbackSource: publicReadback.readbackSource } : {}),
+                ...(typeof publicReadback.evidence === 'string' ? { evidence: publicReadback.evidence } : {}),
+                ...(typeof publicReadback.parentRelationConfirmed === 'boolean' ? { parentRelationConfirmed: publicReadback.parentRelationConfirmed } : {}),
+                ...(publicReadback.renderedBadgeEvidence ? { renderedBadgeEvidence: publicReadback.renderedBadgeEvidence } : {})
+              } } : {}),
               resolution:uncertain
             });
           }
