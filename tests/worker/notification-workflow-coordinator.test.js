@@ -1576,6 +1576,85 @@ test('a durably held AI draft failure completes its unit so unrelated research i
   assert.equal(outcome.envelope.phase, 'notification-page');
 });
 
+test('an unconfirmed notification-expiry marker keeps the selected reply ID durable for retry', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const notificationId = 'moltbook-notification:expiry-held';
+  const selected = await runNotificationReplySelectionStep({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: {
+          notifications: {
+            async selectReplyWorkUnit() {
+              return { status: 'available', notificationId, selectedCount: 1 };
+            }
+          }
+        }
+      };
+    }
+  });
+  let draftCalls = 0;
+  const draft = await runNotificationReplyDraftStep({
+    step,
+    envelope: selected.envelope,
+    env: {},
+    now: '2026-12-21T22:45:02.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: {
+          notifications: {
+            async draftReplyWorkUnit() {
+              draftCalls += 1;
+              return {
+                status: 'held',
+                reason: 'notification-expiry-not-confirmed',
+                jobId: null,
+                draftAttempts: 0,
+                draftAccepted: 0
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(draft.status, 'held');
+  assert.equal(draft.envelope.phase, 'notification-reply');
+  assert.equal(draft.envelope.workUnit.kind, 'notification-reply');
+  assert.equal(draft.envelope.cursor.notificationReply.notificationId, notificationId);
+
+  const selectionReplay = await runNotificationReplySelectionStep({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() { throw new Error('replay must reuse the selected notification ID'); }
+  });
+  const draftReplay = await runNotificationReplyDraftStep({
+    step,
+    envelope: selectionReplay.envelope,
+    env: {},
+    now: '2026-12-21T22:45:02.000Z',
+    runtimeFactory() { throw new Error('replay must reuse the held expiry result'); }
+  });
+  assert.deepEqual(draftReplay, draft);
+  assert.equal(draftCalls, 1);
+});
+
 test('post queue selection replay reuses the saved inventory without another repository read', async () => {
   const step = durableStep();
   const initial = createHeartbeatWorkflowEnvelope({
