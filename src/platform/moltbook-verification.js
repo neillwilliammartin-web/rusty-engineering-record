@@ -677,7 +677,10 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
     let rowMinimum = current[0];
     const aCode = a.charCodeAt(sharedPrefix + i - 1);
     for (let j = start; j <= end; j += 1) {
+      // Values above the caller's threshold are equivalent to the
+      // outside-window sentinel. Saturating keeps compact Uint8 rows safe.
       const distance = Math.min(
+        outsideWindow,
         previous[j] + 1,
         current[j - 1] + 1,
         previous[j - 1] + (aCode === b.charCodeAt(sharedPrefix + j - 1) ? 0 : 1)
