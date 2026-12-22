@@ -3202,7 +3202,7 @@ test('completed discovery finalization marker makes Workflow replay idempotent a
   const marker = {
     id: finalizationId,
     heartbeatId,
-    workProfile: 'b',
+    workProfile: 'a',
     discussionCandidatesSaved: 4,
     sourceDiagnostics: [{ source: 'posts:new', status: 'available', itemCount: 2 }],
     subrequestBudgetSnapshot: { version: 1, scopeId: heartbeatId, workProfile: 'b', lanes: {} }
