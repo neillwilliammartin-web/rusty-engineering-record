@@ -82,12 +82,10 @@ function evaluate(overrides = {}) {
   });
 }
 
-test('accepts Cloudflare standard as the owner's Free account usage label', () => {
-  const result = evaluate({
+test('rejects the Standard usage model under the Free-only operating constraint', () => {
+  assert.throws(() => evaluate({
     workerSettingsResponse: workerSettingsResponse('standard')
-  });
-  assert.equal(result.workerUsageModel, 'standard');
-  assert.equal(result.freeWorkerCpuLimitMs, 10);
+  }), /not accepted for the Cloudflare Free-only/);
 });
 
 test('rejects unsupported paid or unknown Worker usage models', () => {
