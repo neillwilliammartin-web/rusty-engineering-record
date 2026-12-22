@@ -877,12 +877,7 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
     const body = url.endsWith('/graphql')
       ? graphqlResponse({
         workflowCpuRequestsPerGroup: 45,
-        workflowCpuEventType: 'worker_rpc',
-        workflowStepEvents: buildWorkflowStepEvents({
-          workflowCpuStart: '2026-12-21T20:30:00.000Z',
-          cpuUntil: '2026-12-22T02:30:00.000Z',
-          activationTimestamp: '2026-12-20T02:30:00.000Z'
-        })
+        workflowCpuEventType: 'worker_rpc'
       })
       : url.endsWith('/settings')
         ? workerSettingsResponse()
