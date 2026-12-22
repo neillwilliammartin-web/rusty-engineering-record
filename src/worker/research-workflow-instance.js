@@ -55,11 +55,23 @@ function validateWorkflowPayload(event) {
       throw new TypeError('research Workflow scheduled time must be a valid timestamp');
     }
     const scheduledDate = new Date(timestamp);
-    if (scheduledDate.getUTCSeconds() !== 0 || scheduledDate.getUTCMilliseconds() !== 0 ||
-        ![15, 45].includes(scheduledDate.getUTCMinutes())) {
+    const scheduledMinute = scheduledDate.getUTCMinutes();
+    if (![15, 45].includes(scheduledMinute)) {
       throw new TypeError('research Workflow scheduled time is outside the approved :15/:45 slots');
     }
-    const scheduledAt = scheduledDate.toISOString();
+    // Cloudflare may deliver a scheduled event several seconds after its Cron
+    // minute. Normalize to the UTC minute slot so a delayed delivery still
+    // maps to the same logical heartbeat ID and replay scope.
+    const slotDate = new Date(Date.UTC(
+      scheduledDate.getUTCFullYear(),
+      scheduledDate.getUTCMonth(),
+      scheduledDate.getUTCDate(),
+      scheduledDate.getUTCHours(),
+      scheduledMinute,
+      0,
+      0
+    ));
+    const scheduledAt = slotDate.toISOString();
     const heartbeatId = 'rusty-cron-' + scheduledAt.replace(/[-:.TZ]/gu, '');
     return Object.freeze({
       heartbeatId,

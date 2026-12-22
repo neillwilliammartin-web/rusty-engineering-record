@@ -175,7 +175,7 @@ test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule 
   const event = {
     schedule: {
       cron: '15,45 * * * *',
-      scheduledTime: Date.parse('2026-12-21T20:45:00.000Z')
+      scheduledTime: Date.parse('2026-12-21T20:45:46.000Z')
     }
   };
   const outcome = await runResearchWorkflowInstance({
@@ -206,7 +206,7 @@ test('derives Profile A only for the natural Workflow :15 schedule event', async
     event: {
       schedule: {
         cron: '15,45 * * * *',
-        scheduledTime: Date.parse('2026-12-21T20:15:00.000Z')
+        scheduledTime: Date.parse('2026-12-21T20:15:46.000Z')
       }
     },
     step,
