@@ -314,6 +314,43 @@ const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
 const EVIDENCE_SOURCE_CACHE = new Map();
 
+const NORMALIZE_EVIDENCE_PATTERNS = {
+  zeroToO: /(?<=[a-z])0(?=[a-z])/gu,
+  oneToI: /(?<=[a-z])1(?=[a-z])/gu,
+  protectLosses: /\blosses\b/gu,
+  shirtyToThirty: /\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu,
+  stripPunctuation: /[^a-z0-9]/gu,
+  collapseRepeatedConsonants: /([a-df-km-np-z])\1+/gu,
+  restoreLosses: /lozses/gu,
+  reduceLongEloRuns: /([elo])\1{2,}/gu,
+  gains: /ga+i+n+s+/gu,
+  multiplies: /multipl+i+es/gu,
+  multiplied: /multipl+i+e+d/gu,
+  multipliedExtended: /multipl+i+e{2,}d/gu,
+  twenty: /twenenty|tweenty/gu,
+  seven: /seveen|seeven/gu,
+  thirty: /threety/gu,
+  meters: /meeters/gu,
+  second: /seecond/gu,
+  newtons: /(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu,
+  two: /twoo/gu,
+  total: /totaal/gu,
+  what: /whaat/gu,
+  force: /foorcee?/gu,
+  lobster: /loobster/gu,
+  lobsterExtended: /loobsteer/gu,
+  lobsterPlural: /lobors?/gu,
+  lobsterTail: /lobsteer/gu,
+  forceDuplicate: /foorcee/gu,
+  newtonsExtended: /neuwtoons?/gu,
+  four: /foour/gu,
+  totalExtended: /tootall/gu,
+  velocity: /veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu,
+  reduceSpeed: /reduceespeedby/gu,
+  accelerate: /aceleratesby/gu,
+  increase: /increeases/gu
+};
+
 function rememberBounded(cache, key, value, maximumEntries) {
   if (cache.size >= maximumEntries) cache.delete(cache.keys().next().value);
   cache.set(key, value);
@@ -334,50 +371,50 @@ function normalizeEvidence(value) {
 function normalizeEvidenceUncached(value) {
   return typeof value === 'string'
     ? value.toLowerCase()
-      .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
-      .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.zeroToO, 'o')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.oneToI, 'i')
       // Preserve the plural noun "losses": collapsing its double s would turn
       // it into the subtraction verb "loses" and invent an operation cue.
-      .replace(/\blosses\b/gu, 'lozses')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.protectLosses, 'lozses')
       // Correct this OCR error before removing spaces so token boundaries remain meaningful.
-      .replace(/\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
-      .replace(/[^a-z0-9]/gu, '')
-      .replace(/([a-df-km-np-z])\1+/gu, '$1')
-      .replace(/lozses/gu, 'losses')
-      .replace(/([elo])\1{2,}/gu, '$1$1')
-      .replace(/ga+i+n+s+/gu, 'gains')
-      .replace(/multipl+i+es/gu, 'multiplies')
-      .replace(/multipl+i+e+d/gu, 'multiplied')
-      .replace(/multipl+i+e{2,}d/gu, 'multiplied')
-      .replace(/twenenty|tweenty/gu, 'twenty')
-      .replace(/seveen|seeven/gu, 'seven')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.shirtyToThirty, 'thirty')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.stripPunctuation, '')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.collapseRepeatedConsonants, '$1')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.restoreLosses, 'losses')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceLongEloRuns, '$1$1')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.gains, 'gains')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.multiplies, 'multiplies')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.multiplied, 'multiplied')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.multipliedExtended, 'multiplied')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.twenty, 'twenty')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.seven, 'seven')
       // Moltbook OCR can render "thirty" as "threety"; normalise only
       // this exact number-word error so source-grounded evidence still matches.
-      .replace(/threety/gu, 'thirty')
-      .replace(/meeters/gu, 'meters')
-      .replace(/seecond/gu, 'second')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.thirty, 'thirty')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.meters, 'meters')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.second, 'second')
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
-      .replace(/twoo/gu, 'two')
-      .replace(/totaal/gu, 'total')
-      .replace(/whaat/gu, 'what')
-      .replace(/foorcee?/gu, 'force')
-      .replace(/loobster/gu, 'lobster')
-      .replace(/loobsteer/gu, 'lobster')
-      .replace(/lobors?/gu, 'lobster')
-      .replace(/lobsteer/gu, 'lobster')
-      .replace(/foorcee/gu, 'force')
-      .replace(/neuwtoons?/gu, 'newtons')
-      .replace(/foour/gu, 'four')
-      .replace(/tootall/gu, 'total')
-      .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
-      .replace(/reduceespeedby/gu, 'reducespeedby')
-      .replace(/aceleratesby/gu, 'acceleratesby')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.newtons, 'newtons')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.two, 'two')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.total, 'total')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.what, 'what')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.force, 'force')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.lobster, 'lobster')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.lobsterExtended, 'lobster')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.lobsterPlural, 'lobster')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.lobsterTail, 'lobster')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.forceDuplicate, 'force')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.newtonsExtended, 'newtons')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.four, 'four')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.totalExtended, 'total')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.velocity, 'velocity')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceSpeed, 'reducespeedby')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.accelerate, 'acceleratesby')
       // The live OCR challenge duplicated the second e in “increases”. Keep
       // this correction narrow so ordinary double-e words remain untouched.
-      .replace(/increeases/gu, 'increases')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.increase, 'increases')
     : '';
 }
 
