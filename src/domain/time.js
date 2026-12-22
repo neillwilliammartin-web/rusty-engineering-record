@@ -1,13 +1,24 @@
-const formatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/London',
-  year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', second: '2-digit',
-  hourCycle: 'h23'
-});
+const MINUTE_MS = 60_000;
+const LEGACY_RULES_START_YEAR = 1996;
+const ARITHMETIC_RULES_END_YEAR = 2035;
+let legacyFormatter = null;
 
 const localPartsPattern = /^(\d{2})\/(\d{2})\/(\d{4}), (\d{2}):(\d{2}):(\d{2})$/u;
 
-function localParts(epoch) {
+function getLegacyFormatter() {
+  if (!legacyFormatter) {
+    legacyFormatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hourCycle: 'h23'
+    });
+  }
+  return legacyFormatter;
+}
+
+function legacyLocalParts(epoch) {
+  const formatter = getLegacyFormatter();
   const match = localPartsPattern.exec(formatter.format(new Date(epoch)));
   if (match) {
     return {
@@ -20,12 +31,47 @@ function localParts(epoch) {
     };
   }
 
-  // Preserve correctness if an Intl implementation formats en-GB differently.
   return Object.fromEntries(
     formatter.formatToParts(new Date(epoch))
       .filter((part) => part.type !== 'literal')
       .map((part) => [part.type, Number(part.value)])
   );
+}
+
+function lastSundayUtc(year, monthIndex) {
+  const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0));
+  const day = lastDay.getUTCDate() - lastDay.getUTCDay();
+  return Date.UTC(year, monthIndex, day, 1, 0, 0, 0);
+}
+
+function londonOffsetMinutes(epoch) {
+  const utcYear = new Date(epoch).getUTCFullYear();
+  if (utcYear < LEGACY_RULES_START_YEAR || utcYear > ARITHMETIC_RULES_END_YEAR) {
+    const parts = legacyLocalParts(epoch);
+    const represented = Date.UTC(
+      parts.year, parts.month - 1, parts.day,
+      parts.hour, parts.minute, parts.second
+    );
+    return (represented - epoch) / MINUTE_MS;
+  }
+
+  // Since 1996, UK summer time starts at 01:00 UTC on the last Sunday
+  // in March and ends at 01:00 UTC on the last Sunday in October.
+  const summerStarts = lastSundayUtc(utcYear, 2);
+  const summerEnds = lastSundayUtc(utcYear, 9);
+  return epoch >= summerStarts && epoch < summerEnds ? 60 : 0;
+}
+
+function localParts(epoch) {
+  const local = new Date(epoch + londonOffsetMinutes(epoch) * MINUTE_MS);
+  return {
+    year: local.getUTCFullYear(),
+    month: local.getUTCMonth() + 1,
+    day: local.getUTCDate(),
+    hour: local.getUTCHours(),
+    minute: local.getUTCMinutes(),
+    second: local.getUTCSeconds()
+  };
 }
 
 function parseDate(value) {
@@ -40,9 +86,7 @@ function parseDate(value) {
 }
 
 function offsetAt(epoch) {
-  const p = localParts(epoch);
-  const represented = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-  return (represented - epoch) / 60_000;
+  return londonOffsetMinutes(epoch);
 }
 
 export function getLondonDate(instant) {
@@ -67,7 +111,7 @@ export function getUtcInstantForLondonSlot(localDate, hour, minute) {
     offsetAt(localAsUtc + sample)
   ]);
   const candidates = [...offsets]
-    .map((offset) => localAsUtc - offset * 60_000)
+    .map((offset) => localAsUtc - offset * MINUTE_MS)
     .filter((epoch) => {
       const p = localParts(epoch);
       return p.year === date.year && p.month === date.month && p.day === date.day &&

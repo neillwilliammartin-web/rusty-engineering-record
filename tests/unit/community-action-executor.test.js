@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
+import { runPublicActionPreparationStep } from '../../src/worker/public-action-workflow-coordinator.js';
+import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createInMemoryRepository } from '../../src/testing/in-memory-repository.js';
@@ -942,3 +944,105 @@ test('reused accepted reservation passes saved submission evidence, not the late
   assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
   assert.equal(calls.submits.length, 0);
 });
+
+function workflowBudgetSnapshot(scopeId) {
+  const limits = {
+    'core-reads': 5,
+    notifications: 10,
+    'research-optional': 4,
+    'research-discovery': 4,
+    'research-thread-reads': 3,
+    'public-actions': 8,
+    'authoritative-readback': 7,
+    'readback-recovery': 8
+  };
+  return {
+    version: 1,
+    scopeId,
+    workProfile: 'a',
+    lanes: Object.fromEntries(Object.entries(limits).map(([name, limit]) => [
+      name, { name, limit, used: 0, remaining: limit }
+    ]))
+  };
+}
+
+test('Workflow public-action preparation executes one thread participation action as a bounded durable step', async () => {
+  const workflowScheduledAt = '2026-12-07T12:15:00.000Z';
+  const workflowNow = '2026-12-07T12:16:00.000Z';
+  const workflowHeartbeatId = 'rusty-online-20261207121500000';
+  const scopeId = 'workflow-community-action-scope';
+  const h = createHarness({ now: workflowNow });
+  const job = makeJob('thread-participation', 'workflow-thread-action', 2, {
+    createdAt: workflowScheduledAt,
+    scheduledAt: workflowScheduledAt
+  });
+  const { ports, repository, calls } = communityPorts(h, { visible: [job.id] });
+  await repository.saveJob(job);
+  const subrequestBudgetSnapshot = workflowBudgetSnapshot(scopeId);
+  const runtimeRepository = {
+    async getHeartbeatState() { return h.heartbeatState; },
+    async listPendingPublicActionSubmissions() { return []; },
+    async listDueJobs() { return [job]; },
+    async listPublicActionStatesForJobs() { return []; }
+  };
+  const step = {
+    calls: [],
+    async do(name, options, callback) {
+      this.calls.push({ name, options });
+      return callback();
+    }
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: createHeartbeatWorkflowEnvelope({
+      heartbeatId: workflowHeartbeatId,
+      scopeId,
+      scheduledAt: workflowScheduledAt,
+      workProfile: 'a',
+      phase: 'notification-page',
+      stepCount: 4,
+      subrequestBudgetSnapshot
+    }),
+    env: {},
+    runtimeFactory(_env, options) {
+      assert.equal(options.workProfile, 'a');
+      assert.equal(options.budgetScopeId, scopeId);
+      return {
+        repository: runtimeRepository,
+        ports: {
+          ...ports,
+          storage: {
+            ...ports.storage,
+            async listDueJobs() { return [job]; }
+          },
+          notifications: { async sync() { return { available: false, pendingWork: [] }; } }
+        },
+        getSubrequestBudgetSnapshot: () => subrequestBudgetSnapshot
+      };
+    }
+  });
+
+  assert.equal(result.publicWrites, 1, JSON.stringify({
+    status: result.status,
+    publicWrites: result.publicWrites,
+    job: result.job,
+    envelope: result.envelope,
+    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion,
+    communitySubmitCalls: calls.submits.length,
+    communityReadbackCalls: calls.readbacks.length,
+    platformWrites: h.platform.writes.length,
+    activeRun: h.heartbeatState.activeRun
+  }));
+  assert.equal(result.envelope.publicWrites, 1);
+  assert.equal(result.envelope.workProfile, 'a');
+  assert.equal(result.job.id, job.id);
+  assert.equal(calls.submits.length, 1);
+  assert.equal(calls.readbacks.length, 1);
+  assert.equal(h.platform.writes.length, 0,
+    'joined-thread comments use the reservation-protected community action client');
+  assert.equal(commentActionsUsed(h.heartbeatState, workflowHeartbeatId), 1);
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0,
+    'the durable step must never automatically retry a public side effect');
+});
+
