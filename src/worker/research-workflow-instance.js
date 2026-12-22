@@ -686,7 +686,7 @@ async function runWorkflowHeartbeatReportStep({
 
     let completionStatus = pendingHeartbeatCompletion ? 'pending-research' : 'not-pending';
     let completionError = null;
-    if (pendingHeartbeatCompletion && researchPhaseCheckpointed) {
+    if (pendingHeartbeatCompletion) {
       try {
         const persistedState = typeof repository.getHeartbeatState === 'function'
           ? await repository.getHeartbeatState()
@@ -699,12 +699,22 @@ async function runWorkflowHeartbeatReportStep({
           if (persistedState?.activeRun?.runId !== current.heartbeatId) {
             throw new Error('heartbeat-completion-lease-unavailable');
           }
+          const completionPending = researchPhaseCheckpointed
+            ? pendingHeartbeatCompletion
+            : Object.freeze({
+              ...pendingHeartbeatCompletion,
+              finalStatus: 'partial',
+              completionReason: 'workflow-research-phase-not-checkpointed',
+              deadlineReached: false
+            });
           await completeHeartbeatAfterResearch({
             runId: current.heartbeatId,
             heartbeatState: persistedState,
-            pendingHeartbeatCompletion,
-            researchPhaseInvokedThisStep: true
-          }, runtime.ports, { pendingHeartbeatCompletion });
+            pendingHeartbeatCompletion: completionPending,
+            researchPhaseInvokedThisStep: researchPhaseCheckpointed,
+            researchPhaseSkippedThisStep: !researchPhaseCheckpointed,
+            researchPhaseSkipReason: 'workflow-research-phase-not-checkpointed'
+          }, runtime.ports, { pendingHeartbeatCompletion: completionPending });
           completionStatus = 'completed';
         }
       } catch (error) {

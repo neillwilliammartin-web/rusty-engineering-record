@@ -5140,3 +5140,37 @@ test('normal confirmed not-sent submission is held for a fresh intent instead of
   assert.equal(h.heartbeatState.lastPublicWriteAt, null);
   assert.deepEqual(h.heartbeatState.postCountByUtcDate, {});
 });
+
+
+test('heartbeat can safely close a deferred lease as partial when the Workflow research phase was not checkpointed', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  const input = {
+    runId: 'held-deferred-research-phase',
+    scheduledSlot: now,
+    leaseMs: 60_000,
+    deferResearchToCoordinator: true,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  };
+  const pending = await engine.runHeartbeat(input, h.ports);
+  assert.equal(pending.status, 'research-pending');
+  const safeHold = Object.freeze({
+    ...pending.pendingHeartbeatCompletion,
+    finalStatus: 'partial',
+    completionReason: 'workflow-research-phase-not-checkpointed',
+    deadlineReached: false
+  });
+  const completed = await engine.completeHeartbeatAfterResearch({
+    runId: input.runId,
+    heartbeatState: h.heartbeatState,
+    pendingHeartbeatCompletion: safeHold,
+    researchPhaseInvokedThisStep: false,
+    researchPhaseSkippedThisStep: true,
+    researchPhaseSkipReason: 'workflow-research-phase-not-checkpointed'
+  }, h.ports, { pendingHeartbeatCompletion: safeHold });
+  assert.equal(completed.status, 'partial');
+  assert.equal(h.heartbeatState.activeRun, null, 'the safe hold releases the lease rather than stranding the next natural heartbeat');
+  assert.equal(h.heartbeatState.lastRun?.status, 'partial');
+  assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
+});
