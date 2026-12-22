@@ -1,3 +1,33 @@
+## 2026-12-22T05:05Z — live 04:45 heartbeat, CPU overrun and exact-SHA recheck
+
+**Candidate:** PR #963 remains draft/open/unmerged. Current head before this handover update: `40c19d13dfecc8d53ecb3b400cbfdf7daad621d2`. The latest docs-only head is on top of the validated executable source `b24b6797be8be6acd9008063bf02c4efe9a325ad`.
+
+**Five required gates passed on exact head `40c19d13dfecc8d53ecb3b400cbfdf7daad621d2`:**
+- Source CI `50974270890`; First-pass writing `50974270902`; Offline verification `50974270917`; Fast PR feedback `50974270899`; Offline CPU profile `50974270885`.
+- Immutable source artifact `17512521175`; artifact ZIP SHA-256 `0e5243b62d10d8eee97d8122aa4cd7250455f6e7560ae9fdbe29d93ebb4a877b`.
+- Deployable bundle TAR SHA-256 remains `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`. CI ran the full offline test suite, matched release workflow definitions to the default branch, built twice byte-for-byte, and performed production/isolated dry-runs only. No deployment occurred.
+
+**Fresh Cloudflare Workers Observability evidence — production service `rusty-moltbook-live`:**
+- Natural 04:45 UTC heartbeat `rusty-online-20261222044500000` completed at 04:48:07.056Z with `completed-with-holds`, two steps and two public writes. The Worker invocation outcome was `ok`, but CPU was **1,307 ms** and wall time **140,610 ms** — 130.7× the Free 10 ms Cron CPU reference.
+- Both comments were recorded as visible but unverified: `717f0643-d375-4936-bcee-8e8a9d517b11` and `375fb6d1-91bf-4e89-8582-a00308bed1cc`. Neither has per-item green Verified-badge evidence. Do not claim verified success or retry either write.
+- Profile B completed with warnings: 176 source posts, 101 eligible discussions, 3 fresh threads checked; 7 discovery requests used; one optional feed deferred by its protected subrequest lane. Editorial score sum 24 across 3 attempts. Two further drafts were rejected/held by editorial/critic safeguards; no relaxation is warranted.
+- Notification readback retained pending work (2 at the end), with durable backlog present, inbox/post scans deferred for budget and page cursor not advanced. This is a hold/backlog state, not proof of a notification failure.
+- Natural 04:15 heartbeat had also recorded 715 ms CPU / 65,501 ms wall time and ended its sampled batch `in-progress`; its two public comments were visible, one visible-unverified. The 04:45 heartbeat then completed independently.
+- Two verification attempts in the 04:45 invocation were quarantined locally (`challenge-solution-failed-local-checks` and `force-direction-ambiguous`); both correctly remained held, with no verification POST status. Do not turn these into public successes.
+- The independent Cron watchdog run `50973641929` failed while querying Cloudflare's scheduled-invocation records. That is an observer/query failure, **not** proof of a missing Cron wake; direct Worker telemetry independently confirms the 04:45 scheduled invocation occurred and completed.
+- The last successful public-activity API observer run `50973756696` was created at 04:38:20Z, before the 04:45 heartbeat. No newer scheduled public readback was present in the Actions history checked at 05:05Z. Therefore 04:45 public rendered/API readback remains pending. The existing hourly Firecrawl observer is left on its approved schedule; no manual capture or credits were used.
+
+**Release blockers remain unchanged and are now more urgent:**
+1. Live Free Cron CPU is repeatedly and severely above 10 ms (latest 1,307 ms); offline Node/V8 improvements are not Cloudflare CPU proof.
+2. `RST-RUN-001` / `unclassified-runtime-error` root cause remains unresolved.
+3. Candidate Workflow resource/binding is not active in production. Creating/activating it is a separate explicit approval gate; standing conditional deployment authority does not cover new production resources.
+4. Exact per-action rendered green Verified badge evidence is still absent.
+5. Latest heartbeat has pending notification work; preserve cursor/backlog and do not advance past failed/held pages.
+
+**Production safety:** no deploy, Worker setting/traffic/Cron change, Workflow resource/binding, D1/KV operation, migration, secret change, manual heartbeat/restart, public test write, Firecrawl capture, or paid resource was used. Keep PR #963 draft/unmerged. Continue the single candidate and re-check exact PR head/gates before every mutation.
+
+---
+
 ## 2026-12-22T04:40Z — Workflow entrypoint canonicalisation and exact-SHA gates
 
 **Current candidate:** PR #963 remains draft and unmerged. Exact head: `b24b6797be8be6acd9008063bf02c4efe9a325ad`.
