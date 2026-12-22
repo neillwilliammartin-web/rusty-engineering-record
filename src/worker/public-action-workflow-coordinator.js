@@ -177,21 +177,6 @@ export async function runPublicActionPreparationStep({
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
-    // Profile B has no new public-write lane. If there is no already-started
-    // submission to reconcile, return before selecting jobs or acquiring a lease.
-    if (pendingSubmissions.length === 0 && current.workProfile !== 'a') {
-      return {
-        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
-        job: null,
-        receipt: null,
-        publicWrites: 0,
-        readbackOnlyRecovery: false,
-        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
-        pendingHeartbeatCompletion: null,
-        heartbeatState,
-        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-      };
-    }
     if (pendingSubmissions.length > 0) {
       const pending = pendingSubmissions[0];
       const marker = pending?.submission;
@@ -315,11 +300,12 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
-    // No pending marker means there is nothing for Profile B to recover.
-    // Return before due-job selection so this profile never selects a new write.
-    if (current.workProfile !== 'a') {
+    // Profile B may enter this selector only to reconcile existing follow or
+    // joined-thread intents. Its job list is narrowed below, and the heartbeat
+    // engine independently requires a saved uncertain outcome before any GET.
+    if (!['a', 'b'].includes(current.workProfile)) {
       return {
-        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
+        status: 'non-profile-a-read-only',
         job: null,
         receipt: null,
         publicWrites: 0,
@@ -330,8 +316,6 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
-    // Any remaining path is Profile A: non-A profiles returned above unless
-    // they are performing GET-only recovery of an already-started submission.
     if (typeof runtime.repository.listDueJobs !== 'function') {
       throw new TypeError('public-action Workflow due-job selector is unavailable');
     }
@@ -339,7 +323,8 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
-    const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind));
+    const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
+      (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
     if (jobs.length === 0) {
       return {
         status: 'no-due-public-action',
@@ -374,6 +359,13 @@ export async function runPublicActionPreparationStep({
       deferPublicReadback: true,
       deferPublicSubmissionToCoordinator: true
     }, runtime.ports);
+    if (current.workProfile === 'b' &&
+        (Number(result?.publicWrites ?? result?.publicActionWrites ?? 0) > 0 ||
+          result?.preparedPublicAction ||
+          (result?.job && (!['follow-agent', 'thread-participation'].includes(result.job.kind) ||
+            result.readbackOnlyRecovery !== true)))) {
+      throw new Error('Profile B attempted work outside GET-only community-action recovery');
+    }
     const job = safeJob(result.job);
     const updatedHeartbeatState = await runtime.repository.getHeartbeatState();
     if (result.preparedPublicAction) {
