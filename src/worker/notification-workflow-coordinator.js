@@ -65,8 +65,9 @@ export async function runNotificationHomeActivityStep({
     throw new TypeError('notification Workflow runtime factory is required');
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
-  if (current.phase !== 'preflight' || current.workUnit !== null) {
-    throw new TypeError('notification Workflow home read must start before inbox work');
+  if (current.phase !== 'notification-page' || current.workUnit !== null ||
+      current.cursor?.notificationPageCursor !== null) {
+    throw new TypeError('notification Workflow home read is deferred until the primary inbox is drained');
   }
   if (current.stepCount >= 45) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, homeActivityRows: [] });
@@ -123,10 +124,10 @@ export async function runNotificationHomeActivityStep({
 
 
 /**
- * Select a bounded post inventory from the durable home/inbox/retry sources.
- * The inventory is stored as this step's result, never copied into the compact
- * Workflow envelope. Each later post/comment step can reload this deterministic
- * result without repeating the repository selection or its expiry handling.
+ * Select a bounded post inventory from saved inbox records and durable retry
+ * markers. Supplementary /home activity is intentionally omitted while the
+ * primary inbox is being drained. The inventory is stored as this step's result,
+ * never copied into the compact Workflow envelope.
  */
 export async function runNotificationPostQueueSelectionStep({
   step,
