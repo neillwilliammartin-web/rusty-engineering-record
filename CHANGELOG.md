@@ -1,3 +1,17 @@
+## RUSTY-20261222-021 — rendered notification reply evidence and acknowledgement groundwork
+
+- Recorded: 2026-12-22T00:31Z. Exact validated code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`. PR #963 remains open, draft, unmerged and mergeable.
+- Added bounded persistence for rendered reply evidence to the existing public-action outcome history; no schema migration. The stored evidence contains only the capture source, post/parent/reply IDs, green Verified badge metadata and capture timestamp.
+- Added strict correlation between the completed notification-reply job, its saved public-action intent, the linked public-comment notification, the API thread readback and the rendered capture. The public-action intent ID is resolved through the batched job/action-state join; it is not assumed to equal the reply job ID.
+- Added a zero-retry durable rendered-readback persistence unit and a separate zero-retry acknowledgement unit. The main notification Workflow checks eligible rendered-verified acknowledgements before selecting new reply work. API-only, missing, stale, mismatched or non-green evidence stays unacknowledged.
+- The acknowledgement selector uses bounded batched D1 state lookup rather than an N+1 public-outcome query. Workflow state carries only IDs/status and never comment or draft text.
+- The rendered-readback persistence unit is exported and tested, but it is not connected to an automatic Firecrawl capture source or invoked by the main scheduled Workflow. No Firecrawl scrape or separate observer job was created. The ack step only succeeds when matching rendered evidence has already been captured and persisted.
+- Exact-head validation passed all five gates on `4b4cc6140607252f93e1b27c75bed537456808c3`: Source CI [50935593160] passed **1,974/1,974 tests, zero failures**, including workflow YAML, exact-SHA offline acceptance proof and reproducible production/isolated dry-runs; fast feedback [50935593107], offline verification [50935593114], first-pass writing [50935593211] and offline CPU profile [50935593134] passed.
+- **Next engineering work:** extract one notification-reply public write per durable Workflow step from the existing heartbeat action path. Preserve intent reservation, uncertain-outcome readback-only recovery, exact job/intent correlation, no automatic public-write retries, the 55/day shared cap, 15/day notification subcap, three public comment actions per heartbeat and 21-second gap.
+- **Production boundary:** no deployment, production Workflow resource/binding, D1/KV operation, migration, secret/Cron change, live Moltbook request/write, challenge replay or manual restart. Worker v331 remains live at 100%; the live CPU incident remains unresolved. Offline Node/V8 profiling is not Cloudflare CPU proof. £0 / Cloudflare Free; Gemma 4 26B unchanged.
+
+---
+
 ## RUSTY-20261222-020 — durable notification reply drafting and deferred inbox cursor commit
 
 - Recorded: 2026-12-22T00:10Z. Exact tested code-bearing SHA: `30bcef536f94d8fd1abfd483e7fda2db877cb353`. PR #963 remains open, draft, unmerged and mergeable.
