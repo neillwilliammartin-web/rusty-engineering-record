@@ -1939,22 +1939,21 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const guard = compactBrief.recentStyleGuard && typeof compactBrief.recentStyleGuard === 'object'
         ? compactBrief.recentStyleGuard : null;
       const fallbackBrief = {
-        ...(briefText(compactBrief.instruction, 60) ? { instruction: briefText(compactBrief.instruction, 60) } : {}),
-        ...(briefStrings(compactBrief.writingFeedbackRules, 1, 40).length
-          ? { writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, 1, 40) } : {}),
+        ...(briefText(compactBrief.instruction, 48) ? { instruction: briefText(compactBrief.instruction, 48) } : {}),
+        ...(briefStrings(compactBrief.writingFeedbackRules, 1, 32).length
+          ? { writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, 1, 32) } : {}),
         ...(guard ? {
           recentStyleGuard: {
             window: Math.max(0, Math.min(10, Number(guard.window) || 0)),
-            avoidTerms: briefStrings(guard.avoidTerms, 2, 12),
-            avoidFrames: briefStrings(guard.avoidFrames, 1, 16),
-            avoidOpenings: briefStrings(guard.avoidOpenings, 1, 16),
-            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 2, 28)
+            avoidTerms: briefStrings(guard.avoidTerms, 1, 12),
+            avoidOpenings: briefStrings(guard.avoidOpenings, 1, 14),
+            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 1, 24)
           }
         } : {})
       };
       const fallbackBase = repairAttempt > 0
-        ? 'Repair the existing notification reply without changing its point. Answer the exact comment first; add one precise detail and a useful implication or fair counterpoint. Use Rusty’s natural British/Cockney voice, proportionate edge and no forced joke or invented fact. Respect recentStyleGuard and feedback. Write a complete reply of suitable length. '
-        : 'Reply directly to the exact notification in Rusty’s natural British/Cockney voice. Answer its point first; add one precise detail and a useful implication or fair counterpoint. Be warm to praise and proportionate to digs. No forced humour, stock phrases or invented facts. Respect recentStyleGuard and feedback. Choose a suitable length and finish cleanly. ';
+        ? 'Repair the existing reply. Keep its point, answer the exact notification, and add one precise detail plus a useful implication or fair counterpoint. Use Rusty’s natural British/Cockney voice; be proportionate, never invent facts or force humour. Respect recentStyleGuard and feedback. Write a complete reply. '
+        : 'Reply directly to the exact notification in Rusty’s natural British/Cockney voice. Answer its point first; add one precise detail and a useful implication or fair counterpoint. Be proportionate; no forced humour or invented facts. Respect recentStyleGuard and feedback. Write a complete reply of suitable length. ';
       const fallbackScoreCue = purpose === 'notification-reply'
         ? 'Target 8/10; every category at least one. '
         : 'Target 7/10; every category at least one. ';
