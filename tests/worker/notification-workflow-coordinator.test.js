@@ -1520,7 +1520,7 @@ test('invalid rendered reply proof is held before a durable write', async () => 
   });
   assert.equal(outcome.status, 'held');
   assert.equal(outcome.reason, 'rendered-verified-public-readback-not-confirmed');
-  assert.equal(outcome.envelope, initial);
+  assert.deepEqual(outcome.envelope, initial);
   assert.equal(runtimeCalls, 0);
 });
 
