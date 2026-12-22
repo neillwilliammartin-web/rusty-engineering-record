@@ -649,7 +649,6 @@ jobs:
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
           max_wait_seconds=3600
-          completed_instances="[]"
           latest_created_on=""
 
           echo "Waiting only for a natural :15/:45 UTC binding invocation after the exact promotion time; no heartbeat or public action is triggered by this release job."
@@ -693,7 +692,6 @@ jobs:
               fi
               pending_count="$(jq '[.[] | select(.status != "complete")] | length' <<< "$matches")"
               if (( pending_count == 0 )); then
-                completed_instances="$matches"
                 latest_created_on="$(jq -r 'max_by(.created_on).created_on' <<< "$matches")"
                 break
               fi
@@ -713,7 +711,7 @@ jobs:
           now_epoch="$(date -u +%s)"
           if (( metrics_ready_at > now_epoch )); then
             wait_seconds=$((metrics_ready_at - now_epoch))
-            echo "Waiting ${wait_seconds}s for Cloudflare's documented CPU analytics ingestion window before checking the Free-plan limits."
+            echo "Waiting ${wait_seconds}s for the configured 10-minute CPU analytics ingestion delay plus a 5-minute buffer before checking the Free-plan limits."
             sleep "$wait_seconds"
           fi
 
