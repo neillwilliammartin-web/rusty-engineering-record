@@ -365,8 +365,14 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     });
     await replaceAndSave(input, ports, job, ready);
   }
-  const running = transitionJob(ready, 'running', { reason: 'public-readback-only-recovery' });
-  await replaceAndSave(input, ports, ready, running);
+  // A started submission marker can outlive the Worker invocation while
+  // its owning job remains running. Reuse that state rather than attempting
+  // the invalid running -> running transition; only reopen terminal/deferred
+  // recovery states above.
+  const running = ready.state === 'running'
+    ? ready
+    : transitionJob(ready, 'running', { reason: 'public-readback-only-recovery' });
+  if (running !== ready) await replaceAndSave(input, ports, ready, running);
 
   let submissionEvidence = previousOutcome.submissionEvidence ?? null;
   let effectiveTransportOutcome = previousOutcome.transportOutcome;
