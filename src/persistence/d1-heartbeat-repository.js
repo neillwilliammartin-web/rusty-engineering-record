@@ -559,7 +559,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             SELECT 1 FROM rusty_runtime_records AS submission
             WHERE submission.record_type='action_submission'
               AND submission.parent_id=job.record_id
-              AND submission.state IN ('started','receipt-saved')
+              AND submission.state IN ('prepared','started','receipt-saved')
           )) OR
           -- A running public job with a saved intent but no submission marker
           -- was interrupted during preparation. Re-enter the selector so the
@@ -662,6 +662,71 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return jobs.map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null) {
+      const id = text(actionId, 'actionId');
+      const at = iso(preparedAt, 'preparedAt');
+      const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const intentRecord = await get('action_intent', id);
+      if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
+      const job = await get('job', intentRecord.jobId);
+      if (!job) return { status: 'not-found', submission: null };
+      if (job.state !== 'running') return { status: 'job-not-running', submission: null };
+      const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+        : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+      if ((expectedBucket !== null) !== (reservationId !== null)) {
+        return { status: 'reservation-mismatch', submission: null };
+      }
+      if (reservationId) {
+        const reservation = await first(
+          'SELECT id,bucket,job_id,status FROM rusty_usage_reservations WHERE id=?', reservationId
+        );
+        if (!reservation || reservation.job_id !== job.id || reservation.bucket !== expectedBucket ||
+            reservation.status !== 'pending') {
+          return { status: 'reservation-not-pending', submission: null };
+        }
+      }
+      const existing = await get('action_submission', id);
+      if (existing) {
+        if (existing.jobId !== intentRecord.jobId ||
+            existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+            existing.actionId !== id ||
+            (existing.usageReservationId ?? null) !== reservationId) {
+          return { status: 'conflict', submission: null };
+        }
+        return {
+          status: existing.state === 'prepared' ? 'already-prepared' :
+            existing.state === 'receipt-saved' ? 'receipt-saved' :
+              existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: clone(existing)
+        };
+      }
+      const record = {
+        actionId: id,
+        jobId: intentRecord.jobId,
+        idempotencyKey: intentRecord.intent.idempotencyKey,
+        state: 'prepared',
+        preparedAt: at,
+        startedAt: null,
+        receipt: null,
+        receiptSavedAt: null,
+        usageReservationId: reservationId,
+        resolutionState: null,
+        completedAt: null
+      };
+      const inserted = await insert('action_submission', id, record, {
+        idempotencyKey: record.idempotencyKey,
+        parentId: record.jobId,
+        state: 'prepared',
+        createdAt: at
+      });
+      if (inserted === 1) return { status: 'prepared', submission: clone(record) };
+      const winner = await get('action_submission', id);
+      if (!winner || winner.jobId !== record.jobId || winner.idempotencyKey !== record.idempotencyKey ||
+          winner.actionId !== id || (winner.usageReservationId ?? null) !== reservationId) {
+        return { status: 'conflict', submission: null };
+      }
+      return { status: winner.state === 'prepared' ? 'already-prepared' : 'already-started', submission: clone(winner) };
+    },
     async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null) {
       const id = text(actionId, 'actionId');
       const at = iso(startedAt, 'startedAt');
@@ -677,6 +742,28 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             existing.actionId !== id ||
             (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
           return { status: 'conflict', submission: null };
+        }
+        if (existing.state === 'prepared') {
+          const started = { ...existing, state: 'started', startedAt: at };
+          const result = await run(
+            'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
+            'started', at, JSON.stringify(started), 'action_submission', id, 'prepared'
+          );
+          const changes = result.meta?.changes ?? result.changes ?? 0;
+          if (changes === 1) return { status: 'started', submission: clone(started) };
+          const latest = await get('action_submission', id);
+          if (!latest || latest.jobId !== intentRecord.jobId ||
+              latest.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+              latest.actionId !== id ||
+              (reservationId && latest.usageReservationId && latest.usageReservationId !== reservationId)) {
+            return { status: 'conflict', submission: null };
+          }
+          return {
+            status: latest.state === 'receipt-saved' ? 'receipt-saved' :
+              latest.state === 'readback-saved' ? 'readback-saved' :
+                latest.state === 'prepared' ? 'already-prepared' : 'already-started',
+            submission: clone(latest)
+          };
         }
         return {
           status: existing.state === 'receipt-saved' ? 'receipt-saved' :
@@ -806,7 +893,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         LEFT JOIN rusty_runtime_records AS outcome
           ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
         WHERE submission.record_type='action_submission'
-          AND submission.state IN ('started','receipt-saved')
+          AND submission.state IN ('prepared','started','receipt-saved')
           AND (
             (job.state IN ('running','deferred') AND
               (job.next_attempt_at IS NULL OR job.next_attempt_at<=?))
