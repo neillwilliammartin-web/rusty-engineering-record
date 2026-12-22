@@ -315,7 +315,7 @@ test('post-activation release gate reports per-step CPU as unavailable when Clou
     'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
   ));
   assert.match(d1ReserveCli, /not-exposed-by-cloudflare-workflows-analytics/);
-  assert.match(d1ReserveCli, /instance\.perStepCpuSamples\\.length === instance\\.expectedStepCount/);
+  assert.match(d1ReserveCli, /instance\.perStepCpuSamples\.length === instance\.expectedStepCount/);
   assert.match(d1ReserveCli, /perStepCpuTargetMet =/);
   assert.match(d1ReserveCli, /p95Ms < FREE_PLAN_LIMITS\.workerCronCpuP95WorkingLimitMs/);
   assert.match(d1ReserveCli, /maxMs < FREE_PLAN_LIMITS\.workerCpuLimitMs/);
