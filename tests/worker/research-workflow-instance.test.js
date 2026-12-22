@@ -598,6 +598,7 @@ test('main research Workflow invokes the durable public-action lane when reposit
       async getPublicActionSubmission() { return null; },
       async updateJob() { return true; }
     };
+    instance.ports.storage ??= {};
     instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
     instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
     instance.ports.storage.getPublicOutcome = async () => null;
