@@ -2394,9 +2394,13 @@ export function createMoltbookNotificationSynchronizer({
         return Object.freeze({ status: 'held', reason: 'notification-is-not-pending-for-this-reply' });
       }
       const publicActionState = await readNotificationReplyPublicActionState(repository, safeReplyJobId);
-      if (!publicActionState || publicActionState.intent?.kind !== 'notification-reply' ||
+      if (!publicActionState || typeof publicActionState.actionId !== 'string' ||
+          !publicActionState.actionId.trim() || publicActionState.actionId.length > 200 ||
+          /[\u0000-\u001f]/u.test(publicActionState.actionId) ||
+          publicActionState.intent?.kind !== 'notification-reply' ||
           publicActionState.intent?.payload?.notificationId !== notification.id ||
-          typeof publicActionState.actionId !== 'string' || !publicActionState.actionId.trim()) {
+          typeof publicActionState.actionId !== 'string' || !publicActionState.actionId.trim() ||
+          publicActionState.actionId.length > 200 || /[\u0000-\u001f]/u.test(publicActionState.actionId)) {
         return Object.freeze({ status: 'held', reason: 'authoritative-public-readback-not-confirmed' });
       }
       const outcome = publicActionState.outcome;
@@ -2489,6 +2493,8 @@ export function createMoltbookNotificationSynchronizer({
         const intent = state?.intent;
         const outcome = state?.outcome;
         if (!state || state.jobId !== notification.replyJobId || !intent ||
+            typeof intent.id !== 'string' || !intent.id.trim() || intent.id.length > 200 ||
+            /[\u0000-\u001f]/u.test(intent.id) ||
             intent.kind !== 'notification-reply' ||
             intent.payload?.notificationId !== notification.id ||
             !isVerifiedRenderedNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
