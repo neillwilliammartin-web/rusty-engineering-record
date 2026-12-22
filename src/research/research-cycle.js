@@ -942,7 +942,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       createdAt: observedAt,
       heartbeatId: prefix,
       requestHeartbeatId,
-      workProfile,
+      workProfile: sourceWorkProfile,
       sourceId: source.sourceId,
       type: source.type,
       broadDiscovery: source.broadDiscovery === true,
