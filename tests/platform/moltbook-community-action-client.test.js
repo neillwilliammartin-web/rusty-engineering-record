@@ -706,6 +706,8 @@ test('only documented community actions are enabled; subscriptions, bulk follows
     replyToComment: true,
     createPost: false,
     vote: true,
+    upvote: true,
+    downvote: false,
     subscribe: false,
     deleteOrUndo: false,
     challengeSolving: true,
