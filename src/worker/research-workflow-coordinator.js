@@ -232,6 +232,7 @@ export async function runResearchWorkflowUnitStep({
     now: observedAt,
     workProfile: current.workProfile,
     workUnit,
+    heartbeatId: current.heartbeatId,
     getSubrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot
   });
   if (!result || typeof result !== 'object' || Array.isArray(result)) {
