@@ -119,6 +119,22 @@ test('running public jobs with an intent but no submission marker re-enter due s
   assert.deepEqual(due.map(item => item.id), [orphaned.id]);
 });
 
+test('in-memory repository recovers one pending usage reservation by exact job and bucket', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const reserved = await repository.reserveUsage('notificationReplies', 1, 'orphaned-reply-job', at);
+  assert.equal(reserved.ok, true);
+  const recovered = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies', at
+  );
+  assert.equal(recovered.status, 'found');
+  assert.equal(recovered.reservation.id, reserved.reservation.id);
+  await repository.markUsageUncertain(reserved.reservation.id);
+  assert.equal((await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies', at
+  )).reservation.status, 'unknown');
+});
+
 test('outstanding job listing includes held and running work but excludes terminal jobs', async () => {
   const { repository } = fixture();
   for (const [id, state] of [
