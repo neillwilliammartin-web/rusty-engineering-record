@@ -89,21 +89,33 @@ function validateWorkflowPayload(event) {
   }
   const { heartbeatId, scheduledAt, workProfile } = payload;
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
-      heartbeatId.length > 120 || /[\u0000-\u001f]/u.test(heartbeatId)) {
+      heartbeatId.length > 120 || /[\\u0000-\\u001f]/u.test(heartbeatId)) {
     throw new TypeError('research Workflow heartbeatId is invalid');
   }
   const timestamp = Date.parse(scheduledAt ?? '');
   if (typeof scheduledAt !== 'string' || !Number.isFinite(timestamp)) {
     throw new TypeError('research Workflow scheduledAt must be a valid timestamp');
   }
-  if (!['a', 'b', 'all'].includes(workProfile)) {
-    throw new TypeError('research Workflow workProfile is invalid');
+  const scheduledDate = new Date(timestamp);
+  const minute = scheduledDate.getUTCMinutes();
+  if (![15, 45].includes(minute) || scheduledDate.getUTCSeconds() !== 0 ||
+      scheduledDate.getUTCMilliseconds() !== 0) {
+    throw new TypeError('research Workflow payload must identify a natural :15/:45 UTC minute slot');
+  }
+  const expectedProfile = minute === 15 ? 'a' : 'b';
+  if (workProfile !== expectedProfile) {
+    throw new TypeError('research Workflow work profile does not match its natural UTC schedule slot');
+  }
+  const normalizedScheduledAt = scheduledDate.toISOString();
+  const expectedHeartbeatId = 'rusty-online-' + normalizedScheduledAt.replace(/[-:.TZ]/gu, '');
+  if (heartbeatId.trim() !== expectedHeartbeatId) {
+    throw new TypeError('research Workflow heartbeat ID does not match its natural UTC schedule slot');
   }
   return Object.freeze({
-    heartbeatId: heartbeatId.trim(),
-    scopeId: heartbeatId.trim(),
-    scheduledAt: new Date(timestamp).toISOString(),
-    workProfile
+    heartbeatId: expectedHeartbeatId,
+    scopeId: expectedHeartbeatId,
+    scheduledAt: normalizedScheduledAt,
+    workProfile: expectedProfile
   });
 }
 
