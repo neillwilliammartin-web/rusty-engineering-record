@@ -459,6 +459,9 @@ async function runResearchWorkflowWork({
   const publicActionEvidence = createWorkflowPublicActionEvidence(
     publicActionOutcome, publicReadbackOutcome, publicActionStatuses
   );
+  const publicActionRecoveryEvidence = createWorkflowPublicActionRecoveryEvidence(
+    publicActionOutcome?.readbackRecoveries
+  );
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
@@ -472,6 +475,7 @@ async function runResearchWorkflowWork({
       publicActionStatus: publicActionStatuses.publicActionStatus,
       publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
       publicActionEvidence,
+      publicActionRecoveryEvidence,
       pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
       heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
       researchPhaseCheckpointed: false,
@@ -512,6 +516,7 @@ async function runResearchWorkflowWork({
     publicActionWrites: publicActionOutcome?.publicWrites ?? 0,
     publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
     publicActionEvidence,
+    publicActionRecoveryEvidence,
     heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
@@ -633,6 +638,55 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
       submissionOutcome?.resolution?.state ?? null,
     verificationRequired: readbackOutcome?.verificationRequired === true ||
       submissionOutcome?.verificationRequired === true
+  });
+}
+
+
+export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
+  if (!Array.isArray(recoveries)) return [];
+  return recoveries.filter(item => item && typeof item.jobId === 'string' &&
+    typeof item.kind === 'string').slice(0, 3).map(item => {
+    const saved = item.publicReadbackEvidence && typeof item.publicReadbackEvidence === 'object'
+      ? item.publicReadbackEvidence : null;
+    const publicReadbackStatus = typeof item.publicReadback === 'string'
+      ? item.publicReadback : 'unavailable';
+    const resolution = item.resolution?.state ?? null;
+    const publicVerificationStatus = item.publicVerificationStatus ??
+      saved?.verificationStatus ?? 'unknown';
+    const renderedBadge = saved?.renderedBadgeEvidence &&
+      typeof saved.renderedBadgeEvidence === 'object'
+      ? {
+          source: typeof saved.renderedBadgeEvidence.source === 'string'
+            ? saved.renderedBadgeEvidence.source.slice(0, 80) : 'unknown',
+          found: saved.renderedBadgeEvidence.found === true,
+          verified: saved.renderedBadgeEvidence.verified === true,
+          ...(typeof saved.renderedBadgeEvidence.evidence === 'string'
+            ? { evidence: saved.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+        }
+      : null;
+    const publicActionStatus = resolution === 'visible' ? 'verified'
+      : publicReadbackStatus === 'visible-unverified' ? 'visible-unverified'
+        : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
+    return Object.freeze({
+      actionId: item.jobId,
+      jobId: item.jobId,
+      actionKind: item.kind,
+      jobState: typeof item.jobState === 'string' ? item.jobState : 'unknown',
+      publicActionStatus,
+      publicActionReadbackStatus: publicActionStatus,
+      publicReadbackStatus,
+      publicReadbackVisible: saved?.visible === true ||
+        ['visible', 'visible-unverified'].includes(publicReadbackStatus),
+      publicVerificationStatus,
+      renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
+        ? saved.renderedVerificationStatus : 'unknown',
+      renderedBadgeEvidence: renderedBadge,
+      readbackSource: typeof saved?.readbackSource === 'string' ? saved.readbackSource : null,
+      remoteId: typeof saved?.remoteId === 'string' ? saved.remoteId : null,
+      readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
+      resolution,
+      verificationRequired: true
+    });
   });
 }
 
@@ -913,9 +967,14 @@ async function runWorkflowHeartbeatReportStep({
     // Use the logical slot timestamp so a partially completed D1 report step
     // can replay idempotently without changing the event ID's timestamp.
     const at = pendingHeartbeatCompletion?.finishedAt ?? current.scheduledAt;
-    const publicActionEvent = createWorkflowPublicActionEvent({
-      heartbeatId: current.heartbeatId, at, evidence: result?.publicActionEvidence
-    });
+    const publicActionEvidenceItems = [
+      ...(result?.publicActionEvidence ? [result.publicActionEvidence] : []),
+      ...(Array.isArray(result?.publicActionRecoveryEvidence)
+        ? result.publicActionRecoveryEvidence : [])
+    ];
+    const publicActionEvents = publicActionEvidenceItems.map(evidence =>
+      createWorkflowPublicActionEvent({ heartbeatId: current.heartbeatId, at, evidence })
+    ).filter(Boolean);
     // Keep per-action evidence inside the existing report event; do not add a second D1 write.
     const resources = await workflowHeartbeatResourceUsage(repository, at);
     let currentHeartbeatState = null;
@@ -959,7 +1018,9 @@ async function runWorkflowHeartbeatReportStep({
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
-        ...(publicActionEvent ? { publicActionEvent } : {}),
+        ...(publicActionEvents.length === 1
+          ? { publicActionEvent: publicActionEvents[0] }
+          : publicActionEvents.length > 1 ? { publicActionEvents } : {}),
         ...(result?.publicActionEvidence ? {
           publicActionId: result.publicActionEvidence.actionId,
           publicActionKind: result.publicActionEvidence.actionKind,
@@ -992,6 +1053,7 @@ async function runWorkflowHeartbeatReportStep({
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
         ...(result?.publicActionEvidence ? { publicActionEvidence: result.publicActionEvidence } : {}),
+        ...(publicActionRecoveryEvidence.length ? { publicActionRecoveryEvidence } : {}),
         heartbeatCompletionStatus: completionStatus,
         resourceUsageCaptured: Object.keys(resources).length > 0
       }
