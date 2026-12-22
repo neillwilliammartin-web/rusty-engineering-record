@@ -838,40 +838,50 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       reservedRequestLane: 'research-discovery',
       subrequestBudgetSnapshot: currentBudgetSnapshot()
     };
-    let reservation = null;
-    if (typeof repository.createResearchRecordIfAbsent === 'function') {
-      const claimed = await repository.createResearchRecordIfAbsent(reservationRecord);
-      if (!claimed?.created) {
-        const raced = claimed?.record ?? await loadRecord(checkpointId);
-        if (!raced) throw new Error('discussion source reservation race lost without a durable record');
-        if (raced.status === 'reserved') {
-          return {
-            observedAt,
-            discussionDiscoveryCompleted: false,
-            discussionSourceDiagnostics: [{
-              source: source.sourceId,
-              status: 'deferred',
-              itemCount: 0,
-              reason: 'source-read-reservation-owned-by-another-execution'
-            }],
-            workUnit: { completed: false },
-            ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
-          };
-        }
-        const current = currentBudgetSnapshot();
-        const sameHeartbeat = raced.requestHeartbeatId === requestHeartbeatId ||
-          (raced.subrequestBudgetSnapshot?.scopeId &&
-            raced.subrequestBudgetSnapshot.scopeId === current?.scopeId);
-        const snapshot = sameHeartbeat && raced.subrequestBudgetSnapshot
-          ? raced.subrequestBudgetSnapshot : current;
+    const resolveLostReservation = async raced => {
+      if (!raced) throw new Error('discussion source reservation race lost without a durable record');
+      if (raced.status === 'reserved') {
         return {
           observedAt,
           discussionDiscoveryCompleted: false,
-          discussionSourceDiagnostics: [raced.diagnostic],
-          workUnit: { completed: true },
-          ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+          discussionSourceDiagnostics: [{
+            source: source.sourceId,
+            status: 'deferred',
+            itemCount: 0,
+            reason: 'source-read-reservation-owned-by-another-execution'
+          }],
+          workUnit: { completed: false },
+          ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
         };
       }
+      const current = currentBudgetSnapshot();
+      const sameHeartbeat = raced.requestHeartbeatId === requestHeartbeatId ||
+        (raced.subrequestBudgetSnapshot?.scopeId &&
+          raced.subrequestBudgetSnapshot.scopeId === current?.scopeId);
+      const snapshot = sameHeartbeat && raced.subrequestBudgetSnapshot
+        ? raced.subrequestBudgetSnapshot : current;
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [raced.diagnostic],
+        workUnit: { completed: true },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
+    };
+    let reservation = null;
+    const retryingDeferredSearch = source.type === 'search' &&
+      existing?.status === 'deferred' &&
+      existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
+      existing.requestHeartbeatId !== requestHeartbeatId;
+    if (retryingDeferredSearch && typeof repository.claimDeferredResearchRecordRetry === 'function') {
+      const claimed = await repository.claimDeferredResearchRecordRetry(reservationRecord);
+      if (!claimed?.claimed) return await resolveLostReservation(claimed?.record ?? await loadRecord(checkpointId));
+      reservation = claimed.record;
+    } else if (retryingDeferredSearch) {
+      reservation = await repository.saveResearchRecord(reservationRecord);
+    } else if (typeof repository.createResearchRecordIfAbsent === 'function') {
+      const claimed = await repository.createResearchRecordIfAbsent(reservationRecord);
+      if (!claimed?.created) return await resolveLostReservation(claimed?.record ?? await loadRecord(checkpointId));
       reservation = claimed.record;
     } else {
       reservation = await repository.saveResearchRecord(reservationRecord);
