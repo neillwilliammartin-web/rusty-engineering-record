@@ -281,4 +281,3 @@ test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling whe
     workflowStepOutlierMs: 10
   }), /per-step CPU p95 .* max/);
 });
-});
