@@ -272,7 +272,7 @@ test('selects one saved discussion candidate without repeating discovery', async
 
   assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
   assert.equal(candidateSelectionCalls.length, 2, 'select one candidate initially and refresh one row after completing it');
-  assert.deepEqual(feedCursorLookups, ['feed-scan-cursor:all'],
+  assert.deepEqual(feedCursorLookups, ['feed-scan-cursor:b'],
     'the next RSS lane should load only its exact cursor record, not scan the research history');
   assert.deepEqual(candidateSelectionCalls[0].completedWorkUnitKeys, []);
   assert.deepEqual(candidateSelectionCalls[1].completedWorkUnitKeys, ['discussion-candidate:' + candidate.id]);
@@ -953,7 +953,11 @@ test('selects one due RSS feed after protected discussion discovery is complete'
       return null;
     },
     async setSchedule() { return '2026-12-21T19:00:00.000Z'; },
-    async getResearchRecord() { return null; },
+    async getResearchRecord(id) {
+      return id === 'feed-scan-cursor:a' ? {
+        id, kind: 'feed-scan-cursor', status: 'active', nextFeedId: 'huggingface-blog'
+      } : null;
+    },
     async saveResearchRecord() { throw new Error('no new discovery plan expected'); }
   };
   let selected;
