@@ -134,7 +134,8 @@ function communityCommentReadbackEvidence(readback) {
     ['publicThread', 'publicReadbackError'],
     ['authenticatedProfile', 'fallbackReadbackError'],
     ['publicProfile', 'publicProfileReadbackError'],
-    ['publicPostPage', 'publicPostPageReadbackError']
+    ['publicPostPage', 'publicPostPageReadbackError'],
+    ['renderedPublicPostPage', 'renderedReadbackError']
   ]) {
     const safe = safeReadbackErrorEvidence(readback[field]);
     if (safe) readbackErrors[key] = safe;
@@ -147,6 +148,17 @@ function communityCommentReadbackEvidence(readback) {
     ...(typeof readback.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
     ...(typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) ? { remoteId } : {}),
     ...(typeof readback.verificationStatus === 'string' ? { verificationStatus: readback.verificationStatus } : {}),
+    ...(typeof readback.renderedVerificationStatus === 'string'
+      ? { renderedVerificationStatus: readback.renderedVerificationStatus } : {}),
+    ...(readback.renderedBadgeEvidence && typeof readback.renderedBadgeEvidence === 'object'
+      ? { renderedBadgeEvidence: {
+          source: typeof readback.renderedBadgeEvidence.source === 'string'
+            ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+          found: readback.renderedBadgeEvidence.found === true,
+          verified: readback.renderedBadgeEvidence.verified === true,
+          ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
+            ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+        } } : {}),
     ...(typeof readback.evidence === 'string' ? { evidence: readback.evidence.slice(0, 240) } : {}),
     ...(Object.keys(readbackErrors).length ? { readbackErrors } : {})
   };
