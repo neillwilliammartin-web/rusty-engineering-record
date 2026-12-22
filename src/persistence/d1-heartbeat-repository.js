@@ -1,4 +1,5 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
+import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
@@ -640,6 +641,159 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return jobs.map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
+    async beginPublicActionSubmission(actionId, startedAt) {
+      const id = text(actionId, 'actionId');
+      const at = iso(startedAt, 'startedAt');
+      const intentRecord = await get('action_intent', id);
+      if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
+      const job = await get('job', intentRecord.jobId);
+      if (!job) return { status: 'not-found', submission: null };
+      const existing = await get('action_submission', id);
+      if (existing) {
+        if (existing.jobId !== intentRecord.jobId ||
+            existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+            existing.actionId !== id) {
+          return { status: 'conflict', submission: null };
+        }
+        return {
+          status: existing.state === 'receipt-saved' ? 'receipt-saved' :
+            existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: clone(existing)
+        };
+      }
+      const previousOutcome = await get('action_outcome', id);
+      if (previousOutcome && previousOutcome.resolution?.state !== 'uncertain') {
+        return { status: 'outcome-exists', submission: null };
+      }
+      const state = previousOutcome ? 'receipt-saved' : 'started';
+      if (!previousOutcome && job.state !== 'running') {
+        return { status: 'job-not-running', submission: null };
+      }
+      const receipt = previousOutcome
+        ? createPublicActionSubmissionReceipt({
+            transportOutcome: previousOutcome.transportOutcome,
+            submissionResult: previousOutcome.submissionEvidence
+          })
+        : null;
+      const record = {
+        actionId: id,
+        jobId: intentRecord.jobId,
+        idempotencyKey: intentRecord.intent.idempotencyKey,
+        state,
+        startedAt: previousOutcome?.submissionEvidence?.submittedAt ?? at,
+        receipt,
+        receiptSavedAt: previousOutcome?.recordedAt ?? null,
+        resolutionState: null,
+        completedAt: null
+      };
+      const inserted = await insert('action_submission', id, record, {
+        idempotencyKey: record.idempotencyKey,
+        parentId: record.jobId,
+        state,
+        createdAt: record.startedAt
+      });
+      if (inserted === 1) return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
+      const winner = await get('action_submission', id);
+      if (!winner || winner.jobId !== record.jobId ||
+          winner.idempotencyKey !== record.idempotencyKey || winner.actionId !== id) {
+        return { status: 'conflict', submission: null };
+      }
+      return {
+        status: winner.state === 'receipt-saved' ? 'receipt-saved' :
+          winner.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+        submission: clone(winner)
+      };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receiptInput, receivedAt) {
+      const id = text(actionId, 'actionId');
+      const at = iso(receivedAt, 'receivedAt');
+      const receipt = createPublicActionSubmissionReceipt(receiptInput);
+      const current = await get('action_submission', id);
+      if (!current) return false;
+      if (current.state === 'receipt-saved' || current.state === 'readback-saved') {
+        return same(current.receipt, receipt);
+      }
+      if (current.state !== 'started') return false;
+      const next = { ...current, state: 'receipt-saved', receipt, receiptSavedAt: at };
+      const result = await run(
+        'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
+        'receipt-saved', at, JSON.stringify(next), 'action_submission', id, 'started'
+      );
+      const changes = result.meta?.changes ?? result.changes ?? 0;
+      if (changes === 1) return true;
+      const latest = await get('action_submission', id);
+      return latest?.state === 'receipt-saved' && same(latest.receipt, receipt);
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution, completedAt) {
+      const id = text(actionId, 'actionId');
+      const at = iso(completedAt, 'completedAt');
+      if (!resolution || typeof resolution !== 'object' ||
+          !['visible', 'not-visible', 'uncertain'].includes(resolution.state)) {
+        throw new TypeError('public action readback completion requires a valid resolution');
+      }
+      const current = await get('action_submission', id);
+      if (!current) return { status: 'not-found' };
+      if (resolution.state === 'uncertain') return { status: 'pending', submission: clone(current) };
+      if (current.state === 'readback-saved') {
+        return current.resolutionState === resolution.state
+          ? { status: 'already-completed', submission: clone(current) }
+          : { status: 'conflict', submission: clone(current) };
+      }
+      if (!['started', 'receipt-saved'].includes(current.state)) {
+        return { status: 'conflict', submission: clone(current) };
+      }
+      const outcome = await get('action_outcome', id);
+      if (!outcome || outcome.resolution?.state !== resolution.state) {
+        return { status: 'outcome-not-confirmed', submission: clone(current) };
+      }
+      const next = {
+        ...current,
+        state: 'readback-saved',
+        resolutionState: resolution.state,
+        completedAt: at
+      };
+      const result = await run(
+        'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
+        'readback-saved', at, JSON.stringify(next), 'action_submission', id, current.state
+      );
+      const changes = result.meta?.changes ?? result.changes ?? 0;
+      if (changes === 1) return { status: 'completed', submission: clone(next) };
+      const latest = await get('action_submission', id);
+      return latest?.state === 'readback-saved' && latest.resolutionState === resolution.state
+        ? { status: 'already-completed', submission: clone(latest) }
+        : { status: 'conflict', submission: clone(latest) };
+    },
+    async getPublicActionSubmission(actionId) {
+      return clone(await get('action_submission', text(actionId, 'actionId')));
+    },
+    async listPendingPublicActionSubmissions(limit = 9) {
+      const bounded = positive(limit, 'limit', 50);
+      const rows = await all(`SELECT submission.payload_json AS submission_json,
+          intent.payload_json AS intent_json,
+          job.payload_json AS job_json,
+          outcome.payload_json AS outcome_json
+        FROM rusty_runtime_records AS submission
+        JOIN rusty_runtime_records AS intent
+          ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
+        JOIN rusty_runtime_records AS job
+          ON job.record_type='job' AND job.record_id=submission.parent_id
+        LEFT JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
+        WHERE submission.record_type='action_submission'
+          AND submission.state IN ('started','receipt-saved')
+        ORDER BY submission.created_at ASC,submission.record_id ASC
+        LIMIT ?`, bounded);
+      return rows.map(row => ({
+        submission: parse({ payload_json: row.submission_json }),
+        intent: parse({ payload_json: row.intent_json })?.intent ?? null,
+        job: parse({ payload_json: row.job_json }),
+        outcome: row.outcome_json ? (() => {
+          const value = parse({ payload_json: row.outcome_json });
+          const { _history, ...latest } = value ?? {};
+          return latest;
+        })() : null
+      })).filter(item => item.submission && item.intent && item.job);
+    },
     async getPublicActionIntent(id) {
       const record=await get('action_intent',text(id,'actionId'));
       return record ? clone(record.intent) : null;
