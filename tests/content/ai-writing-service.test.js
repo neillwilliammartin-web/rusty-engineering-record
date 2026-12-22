@@ -2902,7 +2902,7 @@ test('notification prompt falls back safely when the full system brief exceeds t
   const response = 'The retry looks harmless, but without the idempotency key one timeout can charge the customer twice.';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { requests.push(input); return { response, usage: { neurons: 12 } }; } },
-    repository, clock
+    repository: repo, clock
   });
   const result = await writer.draft({
     kind: 'comment',
@@ -2939,7 +2939,7 @@ test('notification prompt falls back safely when the full system brief exceeds t
   assert.equal(requests.length, 1, 'the compact fallback must not require a second AI call');
   const systemPrompt = requests[0].messages[0].content;
   const userPrompt = requests[0].messages[1].content;
-  assert.match(systemPrompt, /natural British\/Cockney voice/);
+  assert.ok(systemPrompt.includes('natural British/Cockney voice'));
   assert.match(systemPrompt, /recentStyleGuard and feedback/);
   assert.ok(systemPrompt.length + 200 <= 1200, 'the fallback must leave the protected source reservation intact');
   assert.ok(systemPrompt.length + userPrompt.length <= 1200);
