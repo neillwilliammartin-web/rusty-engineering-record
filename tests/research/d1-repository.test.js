@@ -173,6 +173,38 @@ test('D1 discovery plan claims are atomic and do not overwrite the first scan de
   assert.equal(db.calls.filter(call => call.sql.includes('ON CONFLICT(id) DO NOTHING')).length, 2);
 });
 
+test('D1 claims a deferred source retry once for a new heartbeat', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-22T01:15:00.000Z' });
+  const id = 'discussion-source:scan-1797885000000:search:broad';
+  await repo.saveResearchRecord({
+    id,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    status: 'deferred',
+    requestHeartbeatId: 'heartbeat-old',
+    sourceId: 'search:broad'
+  });
+  const retry = {
+    id,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    status: 'reserved',
+    requestHeartbeatId: 'heartbeat-new',
+    sourceId: 'search:broad'
+  };
+  const first = await repo.claimDeferredResearchRecordRetry(retry);
+  const second = await repo.claimDeferredResearchRecordRetry({
+    ...retry, requestHeartbeatId: 'heartbeat-another'
+  });
+  assert.equal(first.claimed, true);
+  assert.equal(first.record.status, 'reserved');
+  assert.equal(first.record.requestHeartbeatId, 'heartbeat-new');
+  assert.equal(second.claimed, false);
+  assert.equal(second.record.requestHeartbeatId, 'heartbeat-new');
+});
 test('D1 adapter loads one selected research record by its primary key', async () => {
   const db = fakeD1();
   const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });
