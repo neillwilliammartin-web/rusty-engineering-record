@@ -1,6 +1,6 @@
 ## 2026-12-22T00:10Z — notification post/reply work units validated
 
-- **Active PR:** [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`. PR is open, draft and unmerged. GitHub currently reports `mergeable=false`; no merge is attempted.
+- **Active PR:** [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`. PR is open, draft and unmerged. GitHub currently reports `mergeable=true`; the PR remains draft and unmerged, and no merge is attempted.
 - **Latest tested code-bearing SHA:** `30bcef536f94d8fd1abfd483e7fda2db877cb353`.
 - **Exact-SHA gates:** all five passed. Source CI [50932117816] passed **1,964/1,964** with zero failures and workflow YAML checks **11/11**; first-pass writing [50932117800], offline verification [50932117783], offline CPU profile [50932117767] and fast PR feedback [50932118012] passed.
 - **Notification implementation:** inbox page classification/persistence, bounded post inventory, per-post comment-page work, one-comment durable units, guarded comment cursor commits, per-normal-post scan cursor commits, and retry-safe failed-read handling are connected. Prioritised retries cannot rewind the normal scan cursor.
