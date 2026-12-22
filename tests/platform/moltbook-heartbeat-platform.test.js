@@ -1451,6 +1451,11 @@ test('delayed comment verification records public visibility separately from the
           created_at: action.createdAt, post_id: 'delayed-comment-post', parent_id: 'parent-comment',
           verification_status: readCount === 1 ? 'pending' : 'verified'
         }] } };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'delayed-comment-post');
+        return { html: '<main><div data-comment-id="delayed-comment-id"><a href="/u/Rusty">Rusty</a>' +
+          '<span title="AI challenge passed">✓ Verified</span><p>The exact delayed comment text.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
