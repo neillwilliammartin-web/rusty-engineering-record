@@ -201,7 +201,7 @@ test('account-wide Free reserve accepts the owner-confirmed Standard-as-Free lab
   assert.equal(result.freeWorkerCpuLimitMs, 10);
   assert.equal(result.accountWideWorkersAiNeurons, 0);
   assert.equal(result.accountWideWorkersRequests, 0);
-  assert.equal(result.plannedStepsPerDay, 2_160);
+  assert.equal(result.plannedStepsPerDay, 2_208);
   assert.equal(result.plannedSubrequestsPerInstance, 49);
   assert.equal(result.scheduledCpuBaselineOnly, true);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
@@ -237,7 +237,8 @@ test('post-activation CPU evidence follows observed WORKFLOW_RUNNING rows withou
   assert.equal(result.workflowStepCpuMaxMs, null);
   assert.equal(result.workflowStepCpuTargetMet, null);
   assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
-  assert.equal(result.workflowStepHeadroomPerDay, 840);
+  assert.equal(result.workflowStepHeadroomPerDay, 792);
+  assert.equal(result.workflowWorkingHeadroomPerDay, 192);
   assert.equal(result.projectedWorkflowStepHeadroom, 240);
 });
 
