@@ -384,10 +384,8 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
     maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
 
-  // Once the Workflow is active, scheduled-Cron samples alone are insufficient:
-  // each Workflow step is a separate Worker invocation. Use Account Analytics
-  // CPU quantiles over a bounded six-hour window and fail closed if the query
-  // contains only the twelve natural Cron launcher invocations.
+  // Keep Workers invocation CPU quantiles as supplementary diagnostics.
+  // Direct Workflow-step acceptance is measured separately from workflowsAdaptive.
   let workerInvocationRequestCount = 0;
   let workerInvocationWorkflowRequestCount = 0;
   let workerInvocationCpuErrorCount = 0;
