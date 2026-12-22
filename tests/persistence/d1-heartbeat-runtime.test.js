@@ -1098,6 +1098,94 @@ test('uncertain community action recovery settles AI usage and preserves its sep
   assert.equal(platform.writes.length, 0);
 });
 
+test('stale recovery reconciles many community reservations with one D1 update and readback', async () => {
+  const clock = createFakeClock('2026-12-08T05:00:00.000Z');
+  const baseDb = createD1();
+  const queryCounts = { communityUpdates: 0, bulkReadbacks: 0 };
+  const db = {
+    prepare(sql) {
+      const statement = baseDb.prepare(sql);
+      return {
+        bind(...values) { statement.bind(...values); return this; },
+        first() { return statement.first(); },
+        async all() {
+          if (sql.includes('SELECT * FROM rusty_community_action_reservations') &&
+              sql.includes('json_each')) queryCounts.bulkReadbacks += 1;
+          return statement.all();
+        },
+        async run() {
+          if (sql.includes('UPDATE rusty_community_action_reservations') &&
+              sql.includes('json_each')) queryCounts.communityUpdates += 1;
+          return statement.run();
+        }
+      };
+    }
+  };
+  const readbacks = [];
+  const communityActions = {
+    async readback(intent) {
+      readbacks.push(intent.id);
+      return intent.kind === 'follow-agent'
+        ? { available: true, authoritative: true, visible: true }
+        : { available: false, authoritative: false, visible: false };
+    },
+    async submit() { throw new Error('stale recovery must never resubmit a public action'); }
+  };
+  const platform = createFakePlatform();
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform, communityActions
+  });
+  await runtime.repository.acquireHeartbeatLease('many-stale-community-actions', clock.now(), 60000);
+  const keys = [];
+  const count = 20;
+  for (let index = 0; index < count; index += 1) {
+    const isVisible = index === 0;
+    const job = createJob({
+      id: `stale-community-job-${index}`,
+      idempotencyKey: `stale-community-key-${index}`,
+      priority: 1,
+      reason: 'interrupted community action',
+      kind: isVisible ? 'follow-agent' : 'thread-participation',
+      sourceId: isVisible ? `agent-${index}` : `thread-${index}`,
+      payload: isVisible
+        ? { agentId: `agent-${index}`, agentName: `agent-${index}`, followingStateObservedAt: clock.now() }
+        : { threadId: `thread-${index}`, commentText: 'A saved reply awaiting recovery.' },
+      createdAt: clock.now(),
+      scheduledAt: clock.now()
+    });
+    await runtime.repository.saveJob(job);
+    await runtime.repository.savePublicActionIntent({
+      id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+      sourceId: job.sourceId, payload: job.payload, createdAt: clock.now(), state: 'intent-saved'
+    }, job.id, 1);
+    const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
+    const reserved = await runtime.repository.reserveCommunityAction({
+      idempotencyKey: key,
+      actionType: isVisible ? 'follow-agent' : 'thread-participation',
+      now: clock.now()
+    });
+    assert.equal(reserved.ok, true);
+    keys.push({ key, jobId: job.id, visible: isVisible });
+    assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
+  }
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.equal(readbacks.length, count);
+  assert.equal(recovered.reconciledActions.length, 1);
+  assert.equal(recovered.heldActions.length, count - 1);
+  assert.equal(queryCounts.communityUpdates, 1);
+  assert.equal(queryCounts.bulkReadbacks, 1);
+  for (const item of keys) {
+    assert.equal((await runtime.repository.getCommunityActionReservation(item.key)).status,
+      item.visible ? 'settled' : 'uncertain');
+    assert.equal((await runtime.repository.getJob(item.jobId)).state,
+      item.visible ? 'completed' : 'held');
+  }
+  assert.equal(platform.writes.length, 0);
+});
+
 test('mixed-resource recovery resumes after a crash between AI settlement and community reservation update', async () => {
   const clock = createFakeClock('2026-12-08T03:00:00.000Z');
   const baseDb = createD1();
@@ -1110,7 +1198,8 @@ test('mixed-resource recovery resumes after a crash between AI settlement and co
         first() { return statement.first(); },
         all() { return statement.all(); },
         async run() {
-          if (failCommunitySettlement && sql.includes("UPDATE rusty_community_action_reservations SET status = 'uncertain'")) {
+          if (failCommunitySettlement && sql.includes('UPDATE rusty_community_action_reservations') &&
+              sql.includes("'uncertain'") && sql.includes('json_each')) {
             throw new Error('simulated crash before community reservation update');
           }
           return statement.run();

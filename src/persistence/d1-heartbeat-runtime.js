@@ -250,6 +250,21 @@ export function createD1HeartbeatRuntime({
 
       const reconciledActions = [];
       const heldActions = [];
+      const communityReservationsByActionKey = new Map();
+      for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
+        const key = typeof reservation?.idempotency_key === 'string' ? reservation.idempotency_key : '';
+        const marker = key.lastIndexOf(':community:');
+        if (marker <= 0) continue;
+        const actionKey = key.slice(0, marker);
+        if (!communityReservationsByActionKey.has(actionKey)) {
+          communityReservationsByActionKey.set(actionKey, []);
+        }
+        communityReservationsByActionKey.get(actionKey).push(key);
+      }
+      const uncertainCommunityReservationKeys = [];
+      const settledCommunityReservationKeys = [];
+      const actionFinalisations = [];
+
       for (const action of inspection.staleRun.actions) {
         if (!action.intent) continue;
         let job = await repository.getJob(action.jobId);
@@ -276,9 +291,6 @@ export function createD1HeartbeatRuntime({
         }
 
         if (!verifiedVisible) {
-          // Do not keep the whole heartbeat stopped for one uncertain send.
-          // Hold only that job, count any possibly-used resource conservatively,
-          // and keep its community budget reserved. It can never be auto-sent again.
           const uncertain = {
             state:'uncertain',retryable:false,
             reason:'stale-action-public-outcome-could-not-be-confirmed'
@@ -296,24 +308,10 @@ export function createD1HeartbeatRuntime({
               await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
             }
           }
-          for (const reservation of inspection.staleRun.pendingCommunityReservations) {
-            if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
-              await repository.markCommunityActionUncertain(reservation.idempotency_key,at);
-            }
-          }
-          if (['queued','deferred'].includes(job.state)) {
-            const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
-            if (await repository.updateJob(running) !== true) {
-              throw new Error('stale-action-job-claim-not-confirmed');
-            }
-            job = running;
-          }
-          if (job.state === 'running') {
-            const held = transitionJob(job,'held',{reason:uncertain.reason,nextAttemptAt:null});
-            if (await repository.updateJob(held) !== true) {
-              throw new Error('stale-action-job-hold-not-confirmed');
-            }
-          }
+          uncertainCommunityReservationKeys.push(
+            ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
+          );
+          actionFinalisations.push({ job, state: 'uncertain', reason: uncertain.reason });
           heldActions.push(action.actionId);
           continue;
         }
@@ -330,23 +328,36 @@ export function createD1HeartbeatRuntime({
           });
         }
 
-        // Settle any still-pending reservations before marking the job
-        // complete. If recovery stops halfway, the running job remains
-        // visible to the next recovery pass and settlement can safely resume.
         for (const reservation of inspection.staleRun.pendingReservations) {
           if (reservation.job_id === job.id) {
             if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
             await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
           }
         }
-        for (const reservation of inspection.staleRun.pendingCommunityReservations) {
-          if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
-            await repository.settleCommunityAction(reservation.idempotency_key,{
-              now:at,verifiedVisible:true
-            });
-          }
-        }
+        settledCommunityReservationKeys.push(
+          ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
+        );
+        actionFinalisations.push({ job, state: 'visible', reason: resolution.reason, publicReadback });
+        reconciledActions.push(action.actionId);
+      }
 
+      // Reconcile every stale community reservation in one set-based D1 update
+      // and one bounded readback. The prior per-row update/readback loop made
+      // recovery cost grow with the number of reservations in the stale run.
+      if (uncertainCommunityReservationKeys.length || settledCommunityReservationKeys.length) {
+        await repository.reconcileCommunityActionReservations({
+          uncertainKeys: [...new Set(uncertainCommunityReservationKeys)],
+          settledKeys: [...new Set(settledCommunityReservationKeys)],
+          now: at,
+          verifiedVisible: settledCommunityReservationKeys.length > 0
+        });
+      }
+
+      // Only close jobs after their resource reservations have been reconciled.
+      // If the bulk D1 update fails, the stale lease and running jobs remain
+      // available for the next natural recovery wake.
+      for (const finalisation of actionFinalisations) {
+        let job = finalisation.job;
         if (['queued','deferred'].includes(job.state)) {
           const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
           if (await repository.updateJob(running) !== true) {
@@ -354,16 +365,26 @@ export function createD1HeartbeatRuntime({
           }
           job = running;
         }
+        if (finalisation.state === 'uncertain') {
+          if (job.state === 'running') {
+            const held = transitionJob(job,'held',{reason:finalisation.reason,nextAttemptAt:null});
+            if (await repository.updateJob(held) !== true) {
+              throw new Error('stale-action-job-hold-not-confirmed');
+            }
+          }
+          continue;
+        }
         if (job.state === 'running') {
           if (job.kind === 'thread-participation') {
-            await saveConfirmedConversationRecord({ job, now: at, readback: publicReadback, storage: repository });
+            await saveConfirmedConversationRecord({
+              job, now: at, readback: finalisation.publicReadback, storage: repository
+            });
           }
-          const completed = transitionJob(job,'completed',{reason:resolution.reason});
+          const completed = transitionJob(job,'completed',{reason:finalisation.reason});
           if (await repository.updateJob(completed) !== true) {
             throw new Error('stale-action-job-completion-not-confirmed');
           }
         }
-        reconciledActions.push(action.actionId);
       }
 
       // A stalled AI draft can reserve Neurons before it creates any public

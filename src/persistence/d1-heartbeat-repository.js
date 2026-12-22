@@ -2092,6 +2092,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     getCommunityActionReservation: community.getCommunityActionReservation,
     reserveCommunityAction: community.reserveCommunityAction,
     markCommunityActionUncertain: community.markCommunityActionUncertain,
+    reconcileCommunityActionReservations: community.reconcileCommunityActionReservations,
     settleCommunityAction: community.settleCommunityAction,
     releaseCommunityAction: community.releaseCommunityAction,
     getCommunityActionBudgetSnapshot: community.getCommunityActionBudgetSnapshot,

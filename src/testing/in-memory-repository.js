@@ -765,6 +765,62 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       communityActionReservations.set(key, updated);
       return clone(updated);
     },
+    async reconcileCommunityActionReservations({
+      uncertainKeys = [], settledKeys = [], now, verifiedVisible = false
+    } = {}) {
+      if (!Array.isArray(uncertainKeys) || !Array.isArray(settledKeys)) {
+        throw new TypeError('community action reservation key lists must be arrays');
+      }
+      const normalise = (values, field) => {
+        const keys = values.map(value => requiredText(value, field));
+        const unique = [...new Set(keys)];
+        if (unique.length > 1_000) throw new RangeError(`${field} is limited to 1000 reservations`);
+        return unique;
+      };
+      const uncertain = normalise(uncertainKeys, 'uncertainKeys');
+      const settled = normalise(settledKeys, 'settledKeys');
+      const settledSet = new Set(settled);
+      if (uncertain.some(key => settledSet.has(key))) {
+        throw new Error('community action reservation cannot be both uncertain and settled');
+      }
+      if (settled.length) validateCommunityActionSettlement(verifiedVisible);
+      const allKeys = [...uncertain, ...settled];
+      const records = new Map();
+      for (const key of allKeys) {
+        const record = communityActionReservations.get(key);
+        if (!record) throw new Error('community action reservation not found');
+        records.set(key, record);
+      }
+      for (const key of uncertain) {
+        if (!['pending', 'uncertain'].includes(records.get(key).status)) {
+          throw new Error('only pending community action reservations can become uncertain');
+        }
+      }
+      for (const key of settled) {
+        if (!['pending', 'uncertain', 'settled'].includes(records.get(key).status)) {
+          throw new Error('community action reservation is not open');
+        }
+      }
+      const updatedAt = validIso(now ?? clock.now(), 'now');
+      for (const key of uncertain) {
+        const record = records.get(key);
+        if (record.status === 'pending') {
+          communityActionReservations.set(key, { ...record, status: 'uncertain', updatedAt });
+        }
+      }
+      for (const key of settled) {
+        const record = records.get(key);
+        if (record.status !== 'settled') {
+          communityActionReservations.set(key, {
+            ...record, status: 'settled', updatedAt, settledAt: updatedAt
+          });
+        }
+      }
+      return {
+        uncertain: uncertain.map(key => clone(communityActionReservations.get(key))),
+        settled: settled.map(key => clone(communityActionReservations.get(key)))
+      };
+    },
     async settleCommunityAction(idempotencyKey, { now, verifiedVisible } = {}) {
       validateCommunityActionSettlement(verifiedVisible);
       const key = requiredText(idempotencyKey, 'idempotencyKey');

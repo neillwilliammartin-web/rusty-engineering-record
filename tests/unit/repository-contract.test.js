@@ -42,6 +42,34 @@ test('repository port rejects incomplete adapters and accepts the complete in-me
   assert.throws(() => assertRepositoryContract({ saveJob() {} }), /missing repository method/i);
 });
 
+test('in-memory community reservation reconciliation is idempotent and visibility-gated', async () => {
+  const { repository, clock } = fixture();
+  const now = clock.now();
+  const keys = ['community-reconcile-visible', 'community-reconcile-uncertain'];
+  for (const key of keys) {
+    const reserved = await repository.reserveCommunityAction({
+      idempotencyKey: key, actionType: 'thread-participation', now
+    });
+    assert.equal(reserved.ok, true);
+  }
+  await assert.rejects(
+    repository.reconcileCommunityActionReservations({
+      uncertainKeys: [], settledKeys: [keys[0]], now, verifiedVisible: false
+    }),
+    /verified|visible/i
+  );
+  const first = await repository.reconcileCommunityActionReservations({
+    uncertainKeys: [keys[1]], settledKeys: [keys[0]], now, verifiedVisible: true
+  });
+  assert.equal(first.uncertain[0].status, 'uncertain');
+  assert.equal(first.settled[0].status, 'settled');
+  const replay = await repository.reconcileCommunityActionReservations({
+    uncertainKeys: [keys[1]], settledKeys: [keys[0]], now, verifiedVisible: true
+  });
+  assert.equal(replay.uncertain[0].status, 'uncertain');
+  assert.equal(replay.settled[0].status, 'settled');
+});
+
 test('in-memory repository stores one durable AI quota lock per UTC day', async () => {
   const { repository } = fixture();
   const lock = {

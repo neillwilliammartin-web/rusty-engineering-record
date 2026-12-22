@@ -24,6 +24,19 @@ function decode(row) {
   };
 }
 
+function normaliseReservationKeys(values, field) {
+  if (!Array.isArray(values)) throw new TypeError(`${field} must be an array`);
+  const keys = values.map(value => {
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new TypeError(`${field} entries must be non-empty strings`);
+    }
+    return value.trim();
+  });
+  const unique = [...new Set(keys)];
+  if (unique.length > 1_000) throw new RangeError(`${field} is limited to 1000 reservations`);
+  return unique;
+}
+
 export function createD1CommunityActionBudgetRepository(db) {
   assertDatabase(db);
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
@@ -130,6 +143,62 @@ export function createD1CommunityActionBudgetRepository(db) {
         throw new Error('only pending community action reservations can become uncertain');
       }
       return record;
+    },
+
+    async reconcileCommunityActionReservations({
+      uncertainKeys = [], settledKeys = [], now = new Date().toISOString(), verifiedVisible = false
+    } = {}) {
+      const uncertain = normaliseReservationKeys(uncertainKeys, 'uncertainKeys');
+      const settled = normaliseReservationKeys(settledKeys, 'settledKeys');
+      const settledSet = new Set(settled);
+      if (uncertain.some(key => settledSet.has(key))) {
+        throw new Error('community action reservation cannot be both uncertain and settled');
+      }
+      if (settled.length) validateCommunityActionSettlement(verifiedVisible);
+      const allKeys = [...uncertain, ...settled];
+      if (!allKeys.length) return { uncertain: [], settled: [] };
+      const milliseconds = Date.parse(now);
+      if (!Number.isFinite(milliseconds)) throw new TypeError('now must be a valid timestamp');
+      const timestamp = new Date(milliseconds).toISOString();
+      const uncertainJson = JSON.stringify(uncertain);
+      const settledJson = JSON.stringify(settled);
+      await run(
+        `UPDATE rusty_community_action_reservations
+         SET status = CASE
+           WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN 'uncertain'
+           WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN 'settled'
+           ELSE status END,
+           updated_at = ?,
+           settled_at = CASE
+             WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN ?
+             ELSE settled_at END
+         WHERE
+           (idempotency_key IN (SELECT value FROM json_each(?)) AND status = 'pending')
+           OR
+           (idempotency_key IN (SELECT value FROM json_each(?)) AND status IN ('pending', 'uncertain'))`,
+        uncertainJson, settledJson, timestamp, settledJson, timestamp, uncertainJson, settledJson
+      );
+      const result = await db.prepare(
+        `SELECT * FROM rusty_community_action_reservations
+         WHERE idempotency_key IN (SELECT value FROM json_each(?))`
+      ).bind(JSON.stringify(allKeys)).all();
+      const rows = result?.results ?? [];
+      const byKey = new Map(rows.map(row => [row.idempotency_key, decode(row)]));
+      const uncertainRecords = uncertain.map(key => {
+        const record = byKey.get(key);
+        if (!record) throw new Error('community action reservation not found');
+        if (record.status !== 'uncertain') {
+          throw new Error('only pending community action reservations can become uncertain');
+        }
+        return record;
+      });
+      const settledRecords = settled.map(key => {
+        const record = byKey.get(key);
+        if (!record) throw new Error('community action reservation not found');
+        if (record.status !== 'settled') throw new Error('community action reservation is not open');
+        return record;
+      });
+      return { uncertain: uncertainRecords, settled: settledRecords };
     },
 
     async settleCommunityAction(idempotencyKey, { now = new Date().toISOString(), verifiedVisible } = {}) {

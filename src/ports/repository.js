@@ -19,6 +19,7 @@ export const REPOSITORY_METHODS = Object.freeze([
   'getBudgetSnapshot',
   'reserveCommunityAction',
   'markCommunityActionUncertain',
+  'reconcileCommunityActionReservations',
   'settleCommunityAction',
   'releaseCommunityAction',
   'getCommunityActionBudgetSnapshot',
