@@ -2316,10 +2316,14 @@ export function createMoltbookNotificationSynchronizer({
       for (const item of recoverable) {
         if (item?.source !== 'moltbook-post-comment' ||
             typeof item.id !== 'string' || !item.id.trim() || item.id.length > 200 ||
+            /[\u0000-\u001f]/u.test(item.id) ||
             typeof item.postId !== 'string' || !item.postId.trim() || item.postId.length > 160 ||
+            /[\u0000-\u001f]/u.test(item.postId) ||
             typeof item.commentId !== 'string' || !item.commentId.trim() || item.commentId.length > 160 ||
+            /[\u0000-\u001f]/u.test(item.commentId) ||
             typeof item.authorName !== 'string' || !item.authorName.trim() ||
-            item.authorName.trim() === agentName || item.authorName.length > 160 ||
+            item.authorName.trim() === agentName.trim() || item.authorName.length > 160 ||
+            /[\u0000-\u001f]/u.test(item.authorName) ||
             typeof item.content !== 'string' || !item.content.trim() || item.content.length > 16_000 ||
             !iso(item.receivedAt) || isNotificationReplyExpired(item.receivedAt, at) ||
             item.acknowledgedAt || item.expiredAt || item.retiredAt) continue;
