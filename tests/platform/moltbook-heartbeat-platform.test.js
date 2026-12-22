@@ -486,7 +486,7 @@ test('comment readback confirms the exact Rusty comment and required parent', as
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post-22');
-        return { html: '<main><div><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact reply.</p></div></main>' };
+        return { html: '<main><div data-comment-id="reply-99"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact reply.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -620,7 +620,7 @@ test('comment readback accepts the recentComments shape from the anonymous publi
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post-recent-auth');
-        return { html: '<main><div><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact recent comment.</p></div></main>' };
+        return { html: '<main><div data-comment-id="comment-recent-auth"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact recent comment.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -721,7 +721,7 @@ test('anonymous public comment readback follows cursors to find a newly publishe
       },
       async getPublicPostPage(postId) {
         assert.equal(postId, 'post-paginated');
-        return { html: '<main><div><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact reply on page two.</p></div></main>' };
+        return { html: '<main><div data-comment-id="comment-page-two"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span><p>The exact reply on page two.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
