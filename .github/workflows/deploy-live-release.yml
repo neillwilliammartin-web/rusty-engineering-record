@@ -524,7 +524,6 @@ jobs:
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           settings="$(curl --fail --silent --show-error -H "$auth" "$root/settings")"
           # Preserve the live Worker-level usage_model value; this is not an account-plan check.
-          # Preserve the live Worker-level usage_model value; this is not an account-plan check.
           jq -e '
             .success == true and
             .result.usage_model == "standard" and
@@ -727,6 +726,7 @@ jobs:
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           settings="$(curl --fail --silent --show-error -H "$auth" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/settings")"
+          # Preserve the live Worker-level usage_model value; this is not an account-plan check.
           jq -e '
             .success == true and
             .result.usage_model == "standard" and
