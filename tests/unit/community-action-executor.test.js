@@ -134,7 +134,17 @@ test('two older thread reservations are read back in their reserved lane without
   }, ports);
 
   assert.equal(result.job.id, 'fresh-comment', 'fresh public work still receives the action slot');
-  assert.equal(result.publicWrites, 1);
+  assert.equal(result.publicWrites, 1, JSON.stringify({
+    status: result.status,
+    publicWrites: result.publicWrites,
+    job: result.job,
+    envelope: result.envelope,
+    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion,
+    communitySubmitCalls: calls.submits.length,
+    communityReadbackCalls: calls.readbacks.length,
+    platformWrites: h.platform.writes.length,
+    activeRun: h.heartbeatState.activeRun
+  }));
   assert.deepEqual(calls.readbacks, ['older-reply-a']);
   assert.deepEqual(calls.readbackOptions, [{ recovery: true }]);
   assert.equal(recoveryJobs[1].state, 'queued', 'the second held reservation waits for a later Worker step');
