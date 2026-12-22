@@ -130,6 +130,10 @@ query($accountTag: String!, $start: Time!, $end: Time!) {
         limit: 1000,
         filter: { datetime_geq: $start, datetime_lt: $end }
       ) { sum { requests } }
+      workflowStepGroups: workflowsAdaptiveGroups(
+        limit: 10000,
+        filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "STEP_START" }
+      ) { count }
     }
   }
 }`;
@@ -162,15 +166,22 @@ function readAccountAnalytics(response) {
     'Cloudflare GraphQL did not return exactly one account for the reserve check.');
   const aiGroups = accounts[0]?.aiInferenceAdaptiveGroups;
   const requestGroups = accounts[0]?.workersInvocationsAdaptive;
+  const workflowStepGroups = accounts[0]?.workflowStepGroups;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
   requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
     'Cloudflare Worker request usage data is missing or may be truncated.');
+  requireCondition(Array.isArray(workflowStepGroups) && workflowStepGroups.length < 10000,
+    'Cloudflare Workflow step usage data is missing or may be truncated.');
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
-  return { aiNeurons, workerRequests };
+  // STEP_START counts each first execution of a step. Retry attempts and rollback
+  // handlers have separate event types and are excluded from billable step count.
+  const workflowSteps = workflowStepGroups.reduce((total, group) =>
+    total + safeAnalyticsInteger(group?.count, 'account-wide Workflow steps'), 0);
+  return { aiNeurons, workerRequests, workflowSteps };
 }
 
 function readWorkflowInventory(response) {
@@ -218,12 +229,16 @@ export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowRespons
   const to = Date.parse(until);
   requireCondition(Number.isFinite(from) && Number.isFinite(to) && to > from,
     'Cloudflare account Free-reserve query window is invalid.');
-  const { aiNeurons, workerRequests } = readAccountAnalytics(graphqlResponse);
+  const { aiNeurons, workerRequests, workflowSteps } = readAccountAnalytics(graphqlResponse);
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
   requireCondition(workerRequests < FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     `Account-wide Workers request usage ${workerRequests} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersRequestsWorkingLimit} requests/day.`);
   const workflow = readWorkflowInventory(workflowResponse);
+  const projectedWorkflowSteps = workflowSteps + workflow.plannedStepsPerDay;
+  requireCondition(projectedWorkflowSteps < FREE_PLAN_LIMITS.workflowStepsWorkingLimit &&
+    projectedWorkflowSteps < FREE_PLAN_LIMITS.workflowStepsPerDay,
+    `Account-wide Workflow steps used today (${workflowSteps}) plus planned Rusty steps (${workflow.plannedStepsPerDay}) reach or exceed the protected Free-plan working limit.`);
   return {
     queryWindow: { from: since, to: until },
     analyticsSource: 'Cloudflare GraphQL Analytics estimate; not a billing meter',
@@ -235,6 +250,9 @@ export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowRespons
     freeWorkersRequestsPerDay: FREE_PLAN_LIMITS.workersRequestsPerDay,
     protectedWorkersRequestReserve: FREE_PLAN_LIMITS.workersRequestsPerDay - FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     estimatedWorkersRequestsRemaining: Math.max(0, FREE_PLAN_LIMITS.workersRequestsPerDay - workerRequests),
+    accountWideWorkflowStepsUsedToday: workflowSteps,
+    projectedWorkflowStepsPerDay: projectedWorkflowSteps,
+    projectedWorkflowStepHeadroom: FREE_PLAN_LIMITS.workflowStepsWorkingLimit - projectedWorkflowSteps,
     ...workflow
   };
 }

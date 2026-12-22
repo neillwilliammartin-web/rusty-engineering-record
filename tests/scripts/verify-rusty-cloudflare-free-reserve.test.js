@@ -8,14 +8,15 @@ import {
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
 
-function graphqlResponse({ neurons = 250.4, requests = [95] } = {}) {
+function graphqlResponse({ neurons = 250.4, requests = [95], workflowSteps = [0] } = {}) {
   return {
     errors: null,
     data: {
       viewer: {
         accounts: [{
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
-          workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } }))
+          workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
+          workflowStepGroups: workflowSteps.map(count => ({ count }))
         }]
       }
     }
@@ -53,6 +54,9 @@ test('accepts account-wide AI, Worker request and Workflow usage with protected 
   assert.equal(result.protectedWorkersAiNeuronReserve, 3_179);
   assert.equal(result.accountWideWorkersRequests, 95);
   assert.equal(result.protectedWorkersRequestReserve, 25_000);
+  assert.equal(result.accountWideWorkflowStepsUsedToday, 0);
+  assert.equal(result.projectedWorkflowStepsPerDay, 2_160);
+  assert.equal(result.projectedWorkflowStepHeadroom, 240);
   assert.equal(result.activeWorkflowCount, 0);
   assert.equal(result.plannedStepsPerDay, 2_160);
   assert.equal(result.workflowStepHeadroomPerDay, 840);
@@ -61,12 +65,16 @@ test('accepts account-wide AI, Worker request and Workflow usage with protected 
   assert.match(result.analyticsSource, /not a billing meter/);
 });
 
-test('sums every account-wide Workers AI and Worker request analytics group', () => {
+test('sums every account-wide Workers AI, Worker request and Workflow step analytics group', () => {
   const result = evaluate({
-    graphqlResponse: graphqlResponse({ neurons: 100.25, requests: [100, 200, 300] })
+    graphqlResponse: graphqlResponse({
+      neurons: 100.25, requests: [100, 200, 300], workflowSteps: [20, 30, 40]
+    })
   });
   assert.equal(result.accountWideWorkersAiNeurons, 100.25);
   assert.equal(result.accountWideWorkersRequests, 600);
+  assert.equal(result.accountWideWorkflowStepsUsedToday, 90);
+  assert.equal(result.projectedWorkflowStepsPerDay, 2_250);
 });
 
 test('fails closed when account-wide Workers AI usage reaches its protected working limit', () => {
@@ -79,6 +87,21 @@ test('fails closed when account-wide Worker requests reach their protected worki
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ requests: [75_000] })
   }), /exceeds the protected working limit/);
+});
+
+test('fails closed when existing Workflow steps leave insufficient account-wide headroom', () => {
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ workflowSteps: [240] })
+  }), /Workflow steps used today/);
+});
+
+test('fails closed when Workflow step analytics are missing or truncated', () => {
+  const missing = graphqlResponse();
+  delete missing.data.viewer.accounts[0].workflowStepGroups;
+  assert.throws(() => evaluate({ graphqlResponse: missing }), /Workflow step usage data is missing/);
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ workflowSteps: Array.from({ length: 10000 }, () => 0) })
+  }), /Workflow step usage data is missing/);
 });
 
 test('fails closed on GraphQL errors, missing account data or truncated analytics', () => {
@@ -203,6 +226,10 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[0].options.method, 'POST');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
   const graphBody = JSON.parse(calls[0].options.body);
+  assert.match(graphBody.query, /workflowsAdaptiveGroups/);
+  assert.match(graphBody.query, /eventType: "STEP_START"/);
+  assert.match(graphBody.query, /datetimeHour_geq: \$start/);
+  assert.match(graphBody.query, /datetimeHour_leq: \$end/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
   assert.equal(graphBody.variables.start, since);
   assert.equal(graphBody.variables.end, until);
