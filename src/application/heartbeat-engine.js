@@ -528,12 +528,19 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
           evidence: 'rendered-public-profile-post-card-green-badge-confirmed'
         }
       : null;
+  // Preserve the rendered badge as a separate fact, but do not promote it
+  // to an overall verified public success when the exact listing/parent proof
+  // required for this action is missing.
+  const publicVerificationStatus = verified
+    ? 'verified'
+    : (commentAction || intent.kind === 'post') && readback?.verificationStatus === 'verified'
+      ? 'unverified'
+      : typeof readback?.verificationStatus === 'string' ? readback.verificationStatus : 'unknown';
   const publicReadbackEvidence = {
     available: readback?.available === true,
     visible: readback?.visible === true,
     remoteId,
-    verificationStatus: typeof readback?.verificationStatus === 'string'
-      ? readback.verificationStatus : 'unknown',
+    verificationStatus: publicVerificationStatus,
     ...(typeof readback?.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
     ...(typeof readback?.renderedListed === 'boolean' ? { renderedListed: readback.renderedListed } : {}),
     ...(typeof readback?.parentRelationConfirmed === 'boolean'
