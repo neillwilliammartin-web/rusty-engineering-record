@@ -1620,7 +1620,7 @@ test('stale recovery resumes safely when the public outcome was saved before the
       available: true, authoritative: true, visible: true, verified: true,
       remoteId: 'saved-rendered-badge-comment-id',
       commentId: 'saved-rendered-badge-comment-id',
-      readbackSource: 'public-thread-comments+rendered-public-post-page',
+      readbackSource: 'public-post-page-html',
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
