@@ -142,6 +142,33 @@ test('follow-agent readback-only recovery reuses its saved reservation and never
     'GET-only recovery must persist the confirmed follow so later discovery cannot follow the same agent again');
 });
 
+test('follow readback recovery propagates D1 daily row-write exhaustion while saving the confirmed follow', async () => {
+  const h = createHarness({ now });
+  const base = makeJob('follow-agent', 'follow-readback-write-limit', 6, {
+    payload: { agentId: 'agent-1', agentName: 'Agent One', followingStateObservedAt: now }
+  });
+  const key = base.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const recovery = createJob({
+    ...base,
+    state: 'queued',
+    payload: { ...base.payload, communityReservationKey: key }
+  });
+  const { ports, repository } = communityPorts(h, { visible: [recovery.id] });
+  await saveOriginalIntent(ports.storage, recovery);
+  await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'follow-agent', now });
+  const writeLimit = new Error("Your account has exceeded D1's free tier daily row write limit.");
+  ports.storage.saveResearchRecord = async () => { throw writeLimit; };
+
+  await assert.rejects(() => executeCommunityActionJob({
+    job: recovery,
+    now,
+    storage: ports.storage,
+    communityActions: ports.communityActions,
+    jobs: [recovery],
+    readbackOnly: true
+  }), error => error === writeLimit);
+});
+
 test('two older thread reservations are read back in their reserved lane without consuming the fresh action slot', async () => {
   const h = createHarness({ now, visibleIds: ['fresh-comment'] });
   const { ports, repository, calls } = communityPorts(h, {
