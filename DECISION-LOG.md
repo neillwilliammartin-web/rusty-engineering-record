@@ -1,3 +1,15 @@
+## RUSTY-20261222-030 — exact candidate gates green; live CPU and Workflow activation remain hard blockers
+
+- **Recorded:** 2026-12-22T03:43Z.
+- Exact executable-source SHA `c03faa3d837f9c8c9445fb3edde60562be95be33` passed all five candidate workflows: Source CI `50964653667` (2,079/2,079 tests), first-pass writing `50964653577`, offline verification `50964653613`, fast PR feedback `50964653618`, offline CPU profile `50964653612`.
+- Immutable source artifact `17507093774`, ZIP SHA-256 `12ec70510694f702893d8272b845e149a504d52aa653ad9f3d2d7a1db2a9ca9f`. No deployment occurred.
+- The candidate's live 48-hour CPU gate remains correctly failing: 96 natural Cron invocations, median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms. Preserve the Free 10 ms maximum and 5 ms p95 working target; never waive it or substitute offline Node/V8 results.
+- The 19:15 trace readback found root span `scheduled`, 361 spans, 84,739 ms duration and no trace-level errors. This does not expose the underlying unclassified exception. Keep `RST-RUN-001` unresolved; do not invent a root cause.
+- The candidate Workflow slices remain offline-only until separate explicit approval for production Workflow resource/binding activation. Automatic Firecrawl capture similarly remains blocked pending separate authorisation for its source/secret/accounting. Do not add either resource or secret under the standing conditional deployment authorisation.
+- Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only action policy, caps, 21-second spacing, no-blind-retry rules, and no production migrations/experiments.
+
+---
+
 ## RUSTY-20261222-029 — live Cron CPU must pass account-wide Free reserve guard
 
 - **Recorded:** 2026-12-22T03:22:14.005Z.
