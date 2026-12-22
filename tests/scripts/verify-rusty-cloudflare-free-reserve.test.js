@@ -26,10 +26,7 @@ function graphqlResponse({ neurons = 250.4, requests = [95], workflowSteps = [0]
 function workflowResponse(workflows = [{
   name: 'rusty-diagnostics-workflow-20261125',
   script_deleted: true,
-  instances: {
-    total: 0, queued: 0, running: 0, waiting: 0, paused: 0,
-    waitingForPause: 0, rollingBack: 0, unknown: 0, errored: 0, complete: 0
-  }
+  instances: { total: 0, queued: 0, running: 0, waiting: 0, errored: 0, complete: 0, terminated: 0 }
 }]) {
   return {
     success: true,
