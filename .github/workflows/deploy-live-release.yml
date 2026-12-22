@@ -553,9 +553,8 @@ jobs:
           ' <<< "$deployments")"
 
           if [[ "$active_candidate" != "0" ]]; then
-            npx wrangler versions rollback "$PREVIOUS_VERSION_ID" \
+            npx wrangler rollback "$PREVIOUS_VERSION_ID" \
               --name rusty-moltbook-live \
-              --yes \
               --message "Automatic rollback after failed Rusty release verification" \
               --config wrangler.production-live.jsonc
           elif [[ "$active_previous" == "100" ]]; then
