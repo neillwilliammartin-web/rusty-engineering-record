@@ -449,6 +449,15 @@ export function createD1HeartbeatRuntime({
             if (await repository.updateJob(held) !== true) {
               throw new Error('stale-action-job-hold-not-confirmed');
             }
+          } else if (job.state === 'completed' &&
+              ['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind)) {
+            // A legacy "completed" comment/post may have been marked visible
+            // before the rendered green-badge gate existed. Downgrade that
+            // terminal read-model state when a fresh GET cannot confirm the badge.
+            const held = { ...job, state: 'held', reason: finalisation.reason, nextAttemptAt: null };
+            if (await repository.updateJob(held) !== true) {
+              throw new Error('stale-action-completed-job-downgrade-not-confirmed');
+            }
           }
           continue;
         }
