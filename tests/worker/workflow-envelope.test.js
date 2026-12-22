@@ -70,6 +70,7 @@ test('creates a versioned heartbeat-scoped envelope with a complete protected bu
   assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
   assert.equal(Object.isFrozen(state.cursor), true);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 45);
+  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat, 43);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxSubrequestsPerHeartbeat, 50);
   assert.equal(Object.values(state.subrequestBudgetSnapshot.lanes).reduce((sum, lane) => sum + lane.limit, 0), 49);
 });

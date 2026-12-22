@@ -4,6 +4,7 @@ import {
   createHeartbeatWorkflowEnvelope,
   getHeartbeatWorkflowStepOptions,
   getHeartbeatWorkflowStepName,
+  HEARTBEAT_WORKFLOW_LIMITS,
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 
@@ -81,7 +82,7 @@ export async function runNotificationHomeActivityStep({
       current.cursor?.notificationPageCursor !== null) {
     throw new TypeError('notification Workflow home read is deferred until the primary inbox is drained');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, homeActivityRows: [] });
   }
   const active = createHeartbeatWorkflowEnvelope({
@@ -171,7 +172,7 @@ export async function runNotificationPostQueueSelectionStep({
   if (!Number.isInteger(limit) || limit < 1 || limit > 9) {
     throw new RangeError('notification post queue limit must be from 1 to 9');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
       status: 'step-ceiling',
       envelope: current,
@@ -440,7 +441,7 @@ export async function runNotificationCommentWorkUnitStep({
           (typeof saved.content !== 'string' || saved.content.length > 16_000)))) {
     throw new TypeError('notification Workflow comment continuation state is invalid');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, commentResult: null });
   }
 
@@ -598,7 +599,7 @@ export async function runNotificationCommentCursorCommitStep({
       )) {
     throw new TypeError('notification Workflow cursor commit envelope does not identify a post checkpoint');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, commitResult: null });
   }
 
@@ -712,7 +713,7 @@ export async function runNotificationPostSelectionWorkflow({
     let pageCursor = post.pageCursor ?? null;
     let postComplete = false;
     while (!postComplete) {
-      if (current.stepCount >= 45) {
+      if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
         return Object.freeze({
           status: 'step-ceiling',
           envelope: current,
@@ -822,7 +823,7 @@ export async function runNotificationPostSelectionWorkflow({
     // after its own comment pages are durably complete, so a later retry
     // failure cannot make already-completed normal posts repeat next wake.
     if (post.isPrioritizedRetry !== true) {
-      if (current.stepCount >= 45) {
+      if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
         return Object.freeze({
           status: 'step-ceiling',
           envelope: current,
@@ -929,7 +930,7 @@ export async function runNotificationReplySelectionStep({
   if (current.phase !== 'notification-page' || current.workUnit !== null) {
     throw new TypeError('notification reply selection must follow completed post processing');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null });
   }
   const active = createHeartbeatWorkflowEnvelope({
@@ -1101,7 +1102,7 @@ export async function runNotificationReplyRenderedReadbackStep({
   if (current.phase !== 'notification-page' || current.workUnit !== null) {
     throw new TypeError('rendered reply readback must follow completed notification post work');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
       status: 'step-ceiling',
       envelope: current,
@@ -1185,7 +1186,7 @@ export async function runNotificationReplyAcknowledgementStep({
   if (current.phase !== 'notification-page' || current.workUnit !== null) {
     throw new TypeError('notification reply acknowledgement must follow completed post processing');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null, replyJobId: null });
   }
   const active = createHeartbeatWorkflowEnvelope({
@@ -1294,7 +1295,7 @@ export async function runNotificationReplyDraftStep({
       current.workUnit.recordId !== notificationReplyWorkUnitId(notificationId)) {
     throw new TypeError('notification reply draft envelope does not identify its selected notification');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, jobId: null });
   }
   const stepName = getHeartbeatWorkflowStepName(current);
@@ -1401,7 +1402,7 @@ export async function runNotificationInboxPageReadStep({
       current.workUnit.recordId !== 'inbox-page') {
     throw new TypeError('notification Workflow page envelope must identify the inbox page');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, page: null });
   }
   const pageCursorAtStart = cursor ?? current.cursor?.pageCursor ?? null;
@@ -1539,7 +1540,7 @@ export async function runNotificationInboxItemStep({
       current.workUnit.recordId !== id) {
     throw new TypeError('notification Workflow envelope must identify the supplied inbox event');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, itemResult: null });
   }
 
@@ -1651,7 +1652,7 @@ export async function runNotificationInboxPageCursorCommitStep({
       (pageCommit.hasMore && (!nextCursor || nextCursor === pageCursorAtStart))) {
     throw new TypeError('notification inbox cursor commit descriptor contains an invalid cursor');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, cursorCommit: null });
   }
 
@@ -1774,7 +1775,7 @@ export async function runNotificationInboxPageWorkflow({
     throw new TypeError('notification Workflow page requires an envelope with no active work unit');
   }
 
-  const remainingSteps = 45 - current.stepCount;
+  const remainingSteps = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - current.stepCount;
   if (remainingSteps < 3) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, processedItems: 0 });
   }

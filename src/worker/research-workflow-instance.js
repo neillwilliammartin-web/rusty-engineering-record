@@ -3,6 +3,7 @@ import {
   advanceHeartbeatWorkflowEnvelope,
   createHeartbeatWorkflowEnvelope,
   getHeartbeatWorkflowStepOptions,
+  HEARTBEAT_WORKFLOW_LIMITS,
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
@@ -377,7 +378,7 @@ export async function runResearchWorkflowInstance({
   // Leave enough durable steps for a public submission, its separate GET-only
   // readback, at least one research unit, and heartbeat completion. When the
   // notification lane has consumed that allowance, defer public work safely.
-  if (workflowEnvelope.stepCount >= 44) {
+  if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
       status: 'step-ceiling',
       notificationStatus: pageCursorOutcome.status,
@@ -394,7 +395,7 @@ export async function runResearchWorkflowInstance({
     });
   }
 
-  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 40) {
+  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 38) {
     publicActionOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
@@ -440,7 +441,7 @@ export async function runResearchWorkflowInstance({
     }
   }
 
-  const researchStepsAvailable = 45 - workflowEnvelope.stepCount;
+  const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
       status: 'step-ceiling',

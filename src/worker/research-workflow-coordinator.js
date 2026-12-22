@@ -210,7 +210,7 @@ export async function runResearchWorkflowUnitStep({
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const observedAt = validNow(now);
 
-  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
       status: 'step-ceiling',
       envelope: current,
@@ -337,17 +337,17 @@ export async function runResearchWorkflowLoop({
   env,
   now,
   runtimeFactory = createRustyWorkerRuntime,
-  maxSteps = HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat
+  maxSteps = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat
 } = {}) {
   let current = validateHeartbeatWorkflowEnvelope(envelope);
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('research Workflow loop requires a durable step.do function');
   }
   if (!Number.isInteger(maxSteps) || maxSteps < 1 ||
-      maxSteps > HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) {
+      maxSteps > HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     throw new RangeError('research Workflow loop maxSteps must be between 1 and the heartbeat step ceiling');
   }
-  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
       status: 'step-ceiling',
       envelope: current,
@@ -359,7 +359,7 @@ export async function runResearchWorkflowLoop({
   const outcomes = [];
   let status = current.phase === 'complete' ? 'complete' : 'step-limit';
   while (current.phase !== 'complete' &&
-      current.stepCount < HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat &&
+      current.stepCount < HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat &&
       outcomes.length < maxSteps) {
     const stepName = getHeartbeatWorkflowStepName(current);
     const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
@@ -397,7 +397,7 @@ export async function runResearchWorkflowLoop({
   }
 
   if (current.phase === 'complete') status = 'complete';
-  else if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat) status = 'step-ceiling';
+  else if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) status = 'step-ceiling';
   else if (outcomes.length >= maxSteps) status = 'step-limit';
 
   return Object.freeze({

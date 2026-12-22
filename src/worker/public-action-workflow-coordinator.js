@@ -16,6 +16,7 @@ import {
   createHeartbeatWorkflowEnvelope,
   getHeartbeatWorkflowStepName,
   getHeartbeatWorkflowStepOptions,
+  HEARTBEAT_WORKFLOW_LIMITS,
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 
@@ -152,7 +153,7 @@ export async function runPublicActionPreparationStep({
       !['notification-page', 'notification-reply', 'public-write'].includes(current.phase)) {
     throw new TypeError('public-action submission must follow completed notification work');
   }
-  if (current.stepCount >= 45 || current.publicWrites >= 3) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat || current.publicWrites >= 3) {
     return Object.freeze({ status: 'step-or-public-write-ceiling', envelope: current, heartbeatState: null,
       pendingHeartbeatCompletion: null, job: null, receipt: null });
   }
@@ -481,7 +482,7 @@ export async function runPublicActionSubmissionStep({
   if (current.phase !== 'public-submit' || current.workUnit?.kind !== 'public-submit') {
     throw new TypeError('public-action submission requires its prepared public-submit work unit');
   }
-  if (current.stepCount >= 45) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
       status: 'step-ceiling',
       envelope: current,

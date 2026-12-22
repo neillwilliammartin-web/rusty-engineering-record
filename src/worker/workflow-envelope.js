@@ -1,5 +1,6 @@
 const ENVELOPE_VERSION = 1;
 const MAX_WORKFLOW_STEPS = 45;
+const MAX_WORK_STEPS = 43;
 const MAX_SUBREQUESTS = 50;
 const MAX_CURSOR_BYTES = 8_192;
 const MAX_PUBLIC_WRITES = 3;
@@ -420,6 +421,7 @@ export function getHeartbeatWorkflowStepOptions() {
 
 export const HEARTBEAT_WORKFLOW_LIMITS = Object.freeze({
   maxStepsPerHeartbeat: MAX_WORKFLOW_STEPS,
+  maxWorkStepsPerHeartbeat: MAX_WORK_STEPS,
   maxSubrequestsPerHeartbeat: MAX_SUBREQUESTS,
   protectedSubrequestHeadroom: 1,
   maxCursorBytes: MAX_CURSOR_BYTES,
