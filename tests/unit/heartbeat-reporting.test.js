@@ -1173,6 +1173,40 @@ test('Workflow readback report never treats API-only verified status as a green 
 });
 
 
+test('legacy direct public-action events cannot claim verified without rendered badge evidence', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-legacy-direct-api-only',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'hb-legacy-direct-api-only:public-action:post-1',
+      heartbeatId: 'hb-legacy-direct-api-only',
+      at: '2026-12-22T20:46:00.000Z',
+      type: 'public-action-confirmed',
+      description: 'A legacy direct event claimed a verified post without badge evidence.',
+      details: {
+        actionId: 'post-1',
+        actionKind: 'post',
+        attempted: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        profileListed: true,
+        renderedListed: null,
+        profileReadbackSource: 'public-profile-api-only-fallback',
+        resolution: 'visible'
+      }
+    })]
+  });
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.postsVerified, 0);
+  assert.equal(report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
+  assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
+});
+
 test('heartbeat report expands up to three per-action readbacks from one durable report event', () => {
   const heartbeatId = 'hb-multiple-public-readbacks';
   const report = buildHeartbeatReport({
