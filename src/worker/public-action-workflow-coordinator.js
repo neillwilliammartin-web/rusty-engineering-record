@@ -1,7 +1,8 @@
 import {
   completeHeartbeatAfterResearch,
   reconcileUncertainPublicAction,
-  runHeartbeat
+  runHeartbeat,
+  settlePublicActionUsageWorkUnit
 } from '../application/heartbeat-engine.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { transitionJob } from '../domain/jobs.js';
@@ -344,6 +345,15 @@ export async function runPublicActionReadbackStep({
     const existingOutcome = await repository.getPublicOutcome(actionId);
     let outcome = null;
     if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain') {
+      const usageReservationId = existingOutcome.submissionEvidence?.usageReservationId ??
+        marker?.usageReservationId ?? null;
+      await settlePublicActionUsageWorkUnit({
+        storage: runtime.ports.storage,
+        ledger: runtime.ports.ledger,
+        reservation: usageReservationId ? { id: usageReservationId } : null,
+        publicReadback: existingOutcome.publicReadback,
+        resolution: existingOutcome.resolution
+      });
       let resolvedJob = job;
       const resolution = existingOutcome.resolution;
       if (!['completed', 'failed'].includes(job.state) &&
