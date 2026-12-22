@@ -233,20 +233,18 @@ export async function runPublicActionPreparationStep({
       }
       if (marker.state === 'prepared' && !pending?.outcome) {
         if (current.workProfile !== 'a') {
+          // A prepared marker has not started its POST, so it is not an
+          // existing submission to recover. Leave it untouched for the next
+          // Profile A heartbeat rather than converting it into a GET-only
+          // uncertainty outcome or allowing Profile B to submit it.
           return {
-            status: 'readback-recovery-pending',
+            status: current.workProfile === 'b'
+              ? 'profile-b-prepared-marker-deferred' : 'non-profile-a-prepared-marker-deferred',
             job: pendingJob,
             actionId: marker.actionId,
             receipt: null,
-            resolution: {
-              state: 'uncertain',
-              retryable: false,
-              reason: 'prepared-public-action-marker-read-only-recovery'
-            },
-            transportOutcome: 'unknown-before-recovery',
-            publicReadback: 'unavailable',
             publicWrites: 0,
-            readbackOnlyRecovery: true,
+            readbackOnlyRecovery: false,
             lastPublicWriteAt: current.lastPublicWriteAt,
             pendingHeartbeatCompletion: null,
             heartbeatState,
