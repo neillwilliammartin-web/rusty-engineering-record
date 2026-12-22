@@ -82,10 +82,20 @@ function evaluate(overrides = {}) {
   });
 }
 
-test('rejects the Standard usage model because it is available only on Workers Paid', () => {
-  assert.throws(() => evaluate({
+test('accepts Cloudflare standard as the owner's Free account usage label', () => {
+  const result = evaluate({
     workerSettingsResponse: workerSettingsResponse('standard')
-  }), /not accepted for the Cloudflare Free-only/);
+  });
+  assert.equal(result.workerUsageModel, 'standard');
+  assert.equal(result.freeWorkerCpuLimitMs, 10);
+});
+
+test('rejects unsupported paid or unknown Worker usage models', () => {
+  for (const usageModel of ['unbound', 'paid', 'unknown']) {
+    assert.throws(() => evaluate({
+      workerSettingsResponse: workerSettingsResponse(usageModel)
+    }), /not accepted for the Cloudflare Free-only/);
+  }
 });
 
 test('fails closed when the Rusty Worker usage model cannot be verified', () => {
