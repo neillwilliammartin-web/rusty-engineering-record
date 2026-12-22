@@ -634,7 +634,7 @@ for (const [word, value] of NUMBER_WORD_VALUES) {
   NUMBER_WORDS_BY_PREFIX.get(prefix).push([word, value]);
 }
 
-function editDistanceWithin(a, b, maximumDistance) {
+export function editDistanceWithin(a, b, maximumDistance) {
   if (a === b) return 0;
   if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
   if (a.length > 64 || b.length > 64) {
@@ -685,30 +685,35 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
     : maximumDistance < 65_534 ? Uint16Array : Array;
   let previous = new Row(bLength + 1);
   let current = new Row(bLength + 1);
-  if (Row !== Array) {
-    previous.fill(outsideWindow);
-    current.fill(outsideWindow);
-  } else {
-    previous = Array(bLength + 1).fill(outsideWindow);
-    current = Array(bLength + 1).fill(outsideWindow);
-  }
-  for (let j = 0; j <= Math.min(bLength, maximumDistance); j += 1) previous[j] = j;
+  const initialEnd = Math.min(bLength, maximumDistance);
+  for (let j = 0; j <= initialEnd; j += 1) previous[j] = j;
+  let previousStart = 0;
+  let previousEnd = initialEnd;
 
   for (let i = 1; i <= aLength; i += 1) {
-    current.fill(outsideWindow);
-    if (i <= maximumDistance) current[0] = i;
     const start = Math.max(1, i - maximumDistance);
     const end = Math.min(bLength, i + maximumDistance);
-    let rowMinimum = current[0];
+    if (start > end) return outsideWindow;
+
+    // Only the active diagonal band is written/read. The left boundary is
+    // reset to the sentinel, and previous-row cells outside its band are
+    // treated as sentinels, so stale cells need no full-width row fill.
+    if (start === 1) current[0] = i <= maximumDistance ? i : outsideWindow;
+    else current[start - 1] = outsideWindow;
+    let rowMinimum = start === 1 ? current[0] : outsideWindow;
     const aCode = a.charCodeAt(sharedPrefix + i - 1);
     for (let j = start; j <= end; j += 1) {
+      const previousAtJ = j >= previousStart && j <= previousEnd
+        ? previous[j] : outsideWindow;
+      const previousAtDiagonal = j - 1 >= previousStart && j - 1 <= previousEnd
+        ? previous[j - 1] : outsideWindow;
       // Values above the caller's threshold are equivalent to the
       // outside-window sentinel. Saturating keeps compact Uint8 rows safe.
       const distance = Math.min(
         outsideWindow,
-        previous[j] + 1,
+        previousAtJ + 1,
         current[j - 1] + 1,
-        previous[j - 1] + (aCode === b.charCodeAt(sharedPrefix + j - 1) ? 0 : 1)
+        previousAtDiagonal + (aCode === b.charCodeAt(sharedPrefix + j - 1) ? 0 : 1)
       );
       current[j] = distance;
       if (distance < rowMinimum) rowMinimum = distance;
@@ -717,8 +722,12 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
     const swap = previous;
     previous = current;
     current = swap;
+    previousStart = start;
+    previousEnd = end;
   }
-  return previous[bLength] <= maximumDistance ? previous[bLength] : outsideWindow;
+  const result = bLength >= previousStart && bLength <= previousEnd
+    ? previous[bLength] : outsideWindow;
+  return result <= maximumDistance ? result : outsideWindow;
 }
 const COLLAPSED_REPEATED_LETTERS_CACHE = new Map();
 
