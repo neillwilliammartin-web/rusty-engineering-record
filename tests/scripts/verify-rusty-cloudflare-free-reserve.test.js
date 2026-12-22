@@ -82,6 +82,9 @@ test('fails closed on GraphQL errors, missing account data or truncated analytic
     graphqlResponse: { errors: [{ message: 'analytics permission denied' }], data: {} }
   }), /GraphQL returned errors/);
   assert.throws(() => evaluate({
+    graphqlResponse: { errors: 'malformed', data: { viewer: { accounts: [] } } }
+  }), /GraphQL returned errors/);
+  assert.throws(() => evaluate({
     graphqlResponse: { data: { viewer: { accounts: [] } } }
   }), /exactly one account/);
   assert.throws(() => evaluate({
@@ -119,6 +122,13 @@ test('fails closed while the Rusty Workflow has active or errored instances', ()
       instances: { total: 1, queued: 0, running: 0, waiting: 0, errored: 1 }
     }])
   }), /active or errored instances/);
+  assert.throws(() => evaluate({
+    workflowResponse: workflowResponse([{
+      name: 'rusty-research-workflow',
+      script_deleted: false,
+      instances: { total: 0, queued: 0, running: 0, waiting: 0 }
+    }])
+  }), /invalid Workflow errored instance count/);
 });
 
 test('fails closed when Workflow inventory is incomplete or malformed', () => {
