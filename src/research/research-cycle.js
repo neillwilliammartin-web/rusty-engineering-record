@@ -1949,7 +1949,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           requestSent: false
         });
       }
-      for (let feedIndex = 0; feedIndex < feedWindow.length; feedIndex += 1) {
+      for (let feedIndex = 0; !feedWorkUnitMismatch && feedIndex < feedWindow.length; feedIndex += 1) {
         const feed = feedWindow[feedIndex];
         try {
           const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
