@@ -90,8 +90,8 @@ test("accepts Cloudflare standard as the owner's Free account usage label", () =
   assert.equal(result.freeWorkerCpuLimitMs, 10);
 });
 
-test('rejects unsupported paid or unknown Worker usage models', () => {
-  for (const usageModel of ['unbound', 'paid', 'unknown']) {
+test('rejects Standard, unbound, paid or unknown Worker usage models under the Free-only policy', () => {
+  for (const usageModel of ['standard', 'unbound', 'paid', 'unknown']) {
     assert.throws(() => evaluate({
       workerSettingsResponse: workerSettingsResponse(usageModel)
     }), /not accepted for the Cloudflare Free-only/);
