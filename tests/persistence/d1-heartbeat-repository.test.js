@@ -671,9 +671,20 @@ test('public submission marker is atomic, receipt-bounded and replay-safe across
   await f.repository.savePublicActionIntent(intent, owner.id, 1);
 
   const startedAt = '2026-12-07T12:00:01.000Z';
+  const reservation = await f.repository.reserveUsage('notificationReplies', 1, owner.id, startedAt);
+  assert.equal(reservation.ok, true);
+  const prepared = await f.repository.savePublicActionPreparation(
+    intent.id, startedAt, reservation.reservation.id
+  );
+  assert.equal(prepared.status, 'prepared');
+  assert.equal(prepared.submission.state, 'prepared');
+  const pendingPrepared = await other.listPendingPublicActionSubmissions(9, startedAt);
+  assert.equal(pendingPrepared.length, 1);
+  assert.equal(pendingPrepared[0].submission.state, 'prepared');
+
   const [first, concurrent] = await Promise.all([
-    f.repository.beginPublicActionSubmission(intent.id, startedAt),
-    other.beginPublicActionSubmission(intent.id, startedAt)
+    f.repository.beginPublicActionSubmission(intent.id, startedAt, reservation.reservation.id),
+    other.beginPublicActionSubmission(intent.id, startedAt, reservation.reservation.id)
   ]);
   assert.deepEqual([first.status, concurrent.status].sort(), ['already-started', 'started']);
   const marker = await other.getPublicActionSubmission(intent.id);
@@ -681,9 +692,10 @@ test('public submission marker is atomic, receipt-bounded and replay-safe across
   assert.equal(marker.jobId, owner.id);
   assert.equal(marker.idempotencyKey, intent.idempotencyKey);
   assert.equal(marker.receipt, null);
+  assert.equal(marker.usageReservationId, reservation.reservation.id);
 
   // A restarted executor sees the marker and must choose GET-only recovery.
-  const replay = await other.beginPublicActionSubmission(intent.id, '2026-12-07T12:00:02.000Z');
+  const replay = await other.beginPublicActionSubmission(intent.id, '2026-12-07T12:00:02.000Z', reservation.reservation.id);
   assert.equal(replay.status, 'already-started');
   assert.equal(replay.submission.state, 'started');
   const pendingBeforeReceipt = await other.listPendingPublicActionSubmissions(9);
