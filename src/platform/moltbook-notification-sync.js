@@ -2433,8 +2433,7 @@ export function createMoltbookNotificationSynchronizer({
         ? repository.listPendingNotificationsWithJobs.bind(repository)
         : typeof repository.listPendingNotifications === 'function'
           ? repository.listPendingNotifications.bind(repository) : null;
-      if (!listPending || typeof repository.getJob !== 'function' ||
-          typeof repository.getPublicOutcome !== 'function') {
+      if (!listPending || typeof repository.listPublicActionStatesForJobs !== 'function') {
         return Object.freeze({
           status: 'unavailable',
           reason: 'verified-notification-acknowledgement-storage-unavailable'
@@ -2444,22 +2443,37 @@ export function createMoltbookNotificationSynchronizer({
       if (!Array.isArray(records)) {
         throw new TypeError('notification reply acknowledgement selector returned an invalid list');
       }
-      for (const notification of records) {
-        if (!notification || notification.source !== 'moltbook-post-comment' ||
-            notification.acknowledgedAt || notification.expiredAt || notification.retiredAt ||
-            typeof notification.id !== 'string' || !notification.id.trim() ||
-            notification.id.length > 200 || /[\u0000-\u001f]/u.test(notification.id)) continue;
-        const jobId = typeof notification.replyJobId === 'string' ? notification.replyJobId.trim() : '';
-        if (!jobId || jobId.length > 200 || /[\u0000-\u001f]/u.test(jobId)) continue;
-        const job = notification.linkedReplyJob ?? await repository.getJob(jobId);
-        if (!job || job.id !== jobId || job.kind !== 'notification-reply' ||
-            job.payload?.notificationId !== notification.id || job.state !== 'completed') continue;
-        const outcome = await repository.getPublicOutcome(jobId);
-        if (!isVerifiedRenderedNotificationReply(notification, job, outcome, at)) continue;
+      const candidates = records.filter(notification =>
+        notification && notification.source === 'moltbook-post-comment' &&
+        !notification.acknowledgedAt && !notification.expiredAt && !notification.retiredAt &&
+        typeof notification.id === 'string' && notification.id.trim() &&
+        notification.id.length <= 200 && !/[\\u0000-\\u001f]/u.test(notification.id) &&
+        typeof notification.replyJobId === 'string' && notification.replyJobId.trim() &&
+        notification.replyJobId.length <= 200 && !/[\\u0000-\\u001f]/u.test(notification.replyJobId) &&
+        notification.linkedReplyJob?.state === 'completed' &&
+        notification.linkedReplyJob?.kind === 'notification-reply' &&
+        notification.linkedReplyJob?.id === notification.replyJobId &&
+        notification.linkedReplyJob?.payload?.notificationId === notification.id
+      );
+      if (!candidates.length) return Object.freeze({ status: 'empty' });
+      const jobIds = [...new Set(candidates.map(item => item.replyJobId))];
+      const states = await repository.listPublicActionStatesForJobs(jobIds);
+      if (!Array.isArray(states)) {
+        throw new TypeError('notification reply acknowledgement outcome lookup returned an invalid list');
+      }
+      const statesByJobId = new Map(states.map(item => [item?.jobId, item]));
+      for (const notification of candidates) {
+        const state = statesByJobId.get(notification.replyJobId);
+        const intent = state?.intent;
+        const outcome = state?.outcome;
+        if (!intent || intent.id !== notification.replyJobId ||
+            intent.kind !== 'notification-reply' ||
+            intent.payload?.notificationId !== notification.id ||
+            !isVerifiedRenderedNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
         return Object.freeze({
           status: 'available',
           notificationId: notification.id,
-          replyJobId: jobId,
+          replyJobId: notification.replyJobId,
           renderedReadbackEvidence: outcome.renderedReadbackEvidence
         });
       }
