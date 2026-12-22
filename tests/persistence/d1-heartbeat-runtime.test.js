@@ -1158,6 +1158,11 @@ test('stale community follow is reconciled and its reserved budget is settled af
   assert.equal(recovered.released, true);
   assert.deepEqual(readbacks, [job.id]);
   assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  const followed = (await runtime.researchRepository.listResearchRecords({ kind: 'followed-agent' }))[0];
+  assert.equal(followed.id, 'followed-agent:agent-42');
+  assert.equal(followed.subjectId, 'agent-42');
+  assert.equal(followed.status, 'confirmed');
+  assert.equal(followed.evidence.source, 'authoritative-following-readback');
   const budget = await runtime.repository.getCommunityActionBudgetSnapshot(clock.now());
   assert.equal(budget.buckets.follow.used, 1);
 });
