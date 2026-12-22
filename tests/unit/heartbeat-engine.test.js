@@ -185,6 +185,47 @@ test('Workflow readback refuses to count an API-only post listing as a verified 
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
 });
 
+test('Workflow readback does not promote a page-only green badge without exact thread listing proof', async () => {
+  const intent = {
+    id: 'workflow-page-only-comment',
+    idempotencyKey: 'moltbook:workflow-page-only-comment',
+    kind: 'ordinary-comment',
+    sourceId: 'post-page-only',
+    payload: { postId: 'post-page-only', parentCommentId: 'parent-page-only', text: 'A visible comment with no exact thread listing.' }
+  };
+  const platform = {
+    async readPublic() {
+      return {
+        available: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        remoteId: 'page-only-comment',
+        readbackSource: 'public-post-page-html',
+        threadListed: false,
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: true, verified: true,
+          evidence: 'exact comment card contains green Verified badge'
+        }
+      };
+    }
+  };
+  const observed = await engine.readPublicActionWorkUnit({
+    platform,
+    intent,
+    submissionResult: { remoteId: 'page-only-comment' },
+    transportOutcome: 'accepted',
+    nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
+    'the rendered badge fact remains recorded');
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'unverified',
+    'overall public verification must not pass without the exact thread listing');
+});
+
 test('Workflow readback preserves the rendered green badge evidence in its durable checkpoint', async () => {
   const intent = {
     id: 'workflow-rendered-post',
