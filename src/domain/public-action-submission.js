@@ -7,9 +7,9 @@ const booleanFields = [
 
 function safeText(value, maximum = 240) {
   return value
-    .replace(/Bearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]')
-    .replace(/(?:moltbook[_ -]?api[_ -]?key|api[_ -]?key)\\s*[:=]\\s*[^\\s,;]+/giu, 'API key [redacted]')
-    .replace(/\\s+/gu, ' ')
+    .replace(/Bearer\s+[^\s,;]+/giu, 'Bearer [redacted]')
+    .replace(/(?:moltbook[_ -]?api[_ -]?key|api[_ -]?key)\s*[:=]\s*[^\s,;]+/giu, 'API key [redacted]')
+    .replace(/\s+/gu, ' ')
     .trim()
     .slice(0, maximum);
 }
