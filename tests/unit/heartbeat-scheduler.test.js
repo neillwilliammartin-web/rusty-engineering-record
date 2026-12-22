@@ -274,6 +274,32 @@ test('captures a safe application frame beyond shallow async stack wrappers', as
   assert.equal(store.events.at(-1).details.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
   assert.doesNotMatch(result.sourceErrorFrame, /private provider failure text/u);
 });
+\n
+test('captures a safe application frame from a nested cause beyond deep async wrappers', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const cause = new Error('private nested provider failure');
+  cause.stack = [
+    'Error: private nested provider failure',
+    ...Array.from({ length: 40 }, (_, index) =>
+      `    at async nestedWrapper${index} (node:internal/process/task_queues:${index + 1}:1)`),
+    '    at async verifyEvidence (src/platform/moltbook-verification.js:222:33)'
+  ].join('\\n');
+  const error = new Error('private outer wrapper failure');
+  error.stack = [
+    'Error: private outer wrapper failure',
+    '    at async scheduled (node:internal/process/task_queues:1:1)'
+  ].join('\\n');
+  error.cause = cause;
+
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw error; }
+  });
+  assert.equal(result.sourceErrorFrame, 'moltbook-verification.js:222:33');
+  assert.equal(store.events.at(-1).details.sourceErrorFrame, 'moltbook-verification.js:222:33');
+  assert.doesNotMatch(result.sourceErrorFrame, /private (?:nested|outer) provider failure|wrapper failure/u);
+});
 
 test('an uncertain public action is held while Rusty remains online for the next slot', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));

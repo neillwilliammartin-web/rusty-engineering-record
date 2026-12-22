@@ -15,13 +15,24 @@ function iso(value, label) {
 }
 
 function safeErrorFrame(error) {
-  const stack = typeof error?.stack === 'string' ? error.stack : '';
-  // Cloudflare/Node async stacks can put the first application frame well
-  // below wrapper and scheduler frames. Scan a bounded window and retain only
-  // a basename plus line/column so no raw paths or error messages are logged.
-  for (const line of stack.split('\n').slice(1, 33)) {
-    const match = line.match(/([^/\\\s()]+\.(?:m?js|cjs)):(\d+):(\d+)\)?$/u);
-    if (match) return `${match[1]}:${match[2]}:${match[3]}`;
+  // Wrapped provider/runtime errors can keep the useful frame on a nested
+  // cause. Walk only a small bounded cause chain and inspect a bounded stack
+  // window; return a basename and coordinates, never a raw path or message.
+  const pending = [error];
+  const seen = new Set();
+  for (let depth = 0; depth < 4 && pending.length > 0; depth += 1) {
+    const current = pending.shift();
+    if (!current || typeof current !== 'object' || seen.has(current)) continue;
+    seen.add(current);
+    const stack = typeof current.stack === 'string' ? current.stack : '';
+    for (const line of stack.split('\n').slice(1, 129)) {
+      const match = line.match(/(?:^|[\\s(])([^/\\\\\\s()]+\\.(?:m?js|cjs)):(\\d+):(\\d+)/u);
+      if (match) return `${match[1]}:${match[2]}:${match[3]}`;
+    }
+    if (current.cause && typeof current.cause === 'object') pending.push(current.cause);
+    if (Array.isArray(current.errors)) {
+      for (const nested of current.errors.slice(0, 3)) pending.push(nested);
+    }
   }
   return null;
 }
