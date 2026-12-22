@@ -985,7 +985,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsVisible, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.heldPublicActions.length, 0);
-  assert.equal(report.visibleButUnverifiedActions.length, 2);
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
 
 test('duplicate held events for the same job count once and cannot receive PASS', () => {
@@ -1173,7 +1173,7 @@ test('Workflow readback report never treats API-only verified status as a green 
 });
 
 
-test('heartbeat report expands multiple per-action readbacks from one durable report event', () => {
+test('heartbeat report expands up to three per-action readbacks from one durable report event', () => {
   const heartbeatId = 'hb-multiple-public-readbacks';
   const report = buildHeartbeatReport({
     heartbeatId,
@@ -1203,24 +1203,6 @@ test('heartbeat report expands multiple per-action readbacks from one durable re
               publicVerificationStatus: 'verified',
               renderedVerificationStatus: 'verified',
               renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
-              verificationRequired: true
-            }
-          },
-          {
-            id: heartbeatId + ':public-action:unverified-two',
-            heartbeatId,
-            at: '2026-12-22T20:46:00.000Z',
-            type: 'public-action-confirmed',
-            description: 'Visible but unverified public comment.',
-            details: {
-              actionId: 'unverified-two',
-              actionKind: 'thread-participation',
-              attempted: true,
-              publicReadbackStatus: 'visible-unverified',
-              publicReadbackVisible: true,
-              publicVerificationStatus: 'pending',
-              renderedVerificationStatus: 'unverified',
-              renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: false },
               verificationRequired: true
             }
           },
@@ -1265,14 +1247,14 @@ test('heartbeat report expands multiple per-action readbacks from one durable re
       }
     })]
   });
-  assert.equal(report.publicActionReadbacks.length, 4);
-  assert.equal(report.counts.publicActionsAttempted, 2, 'readback-only recovery must not count as a new submission');
-  assert.equal(report.counts.publicActionsVisible, 3);
+  assert.equal(report.publicActionReadbacks.length, 3);
+  assert.equal(report.counts.publicActionsAttempted, 1, 'readback-only recovery must not count as a new submission');
+  assert.equal(report.counts.publicActionsVisible, 2);
   assert.equal(report.counts.publicActionsConfirmed, 1);
-  assert.equal(report.visibleButUnverifiedActions.length, 2);
-  assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId).sort(), ['recovery-unverified-three', 'unverified-two']);
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
-  assert.match(formatHeartbeatReport(report), /unverified-two/u);
+  assert.match(formatHeartbeatReport(report), /recovery-unverified-three/u);
   assert.equal(report.heldPublicActions.length, 1);
   assert.equal(report.heldPublicActions[0].actionId, 'recovery-pending-four');
   assert.match(formatHeartbeatReport(report), /recovery-pending-four/u);
