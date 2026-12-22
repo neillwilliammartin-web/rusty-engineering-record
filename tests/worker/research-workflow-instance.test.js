@@ -541,3 +541,43 @@ test('rejects missing, malformed or mismatched Workflow payloads before creating
   assert.equal(runtimeCalls, 0);
   assert.equal(step.calls.length, 0);
 });
+
+
+test('main research Workflow invokes the durable public-action lane when repository markers are available', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const events = [];
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.repository = {
+      async getHeartbeatState() {
+        return { activeRun: null, lastPublicWriteAt: null };
+      },
+      async listPendingPublicActionSubmissions(limit) {
+        events.push(['pending-submissions', limit]);
+        return [];
+      },
+      async listDueJobs() {
+        events.push(['due-public-jobs']);
+        return [];
+      }
+    };
+    instance.ports.clock = { now: () => scheduledAt };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
+  assert.equal(outcome.publicActionWrites, 0);
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
+  assert.deepEqual(events, [['pending-submissions', 1], ['due-public-jobs']]);
+  assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
+  assert.equal(outcome.envelope.phase, 'complete');
+});
