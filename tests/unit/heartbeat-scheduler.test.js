@@ -283,12 +283,12 @@ test('captures a safe application frame from a nested cause beyond deep async wr
     ...Array.from({ length: 40 }, (_, index) =>
       `    at async nestedWrapper${index} (node:internal/process/task_queues:${index + 1}:1)`),
     '    at async verifyEvidence (src/platform/moltbook-verification.js:222:33)'
-  ].join('\\n');
+  ].join('\n');
   const error = new Error('private outer wrapper failure');
   error.stack = [
     'Error: private outer wrapper failure',
     '    at async scheduled (node:internal/process/task_queues:1:1)'
-  ].join('\\n');
+  ].join('\n');
   error.cause = cause;
 
   const result = await runScheduledHeartbeatStep({

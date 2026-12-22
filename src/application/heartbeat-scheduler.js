@@ -26,8 +26,8 @@ function safeErrorFrame(error) {
     seen.add(current);
     const stack = typeof current.stack === 'string' ? current.stack : '';
     for (const line of stack.split('\n').slice(1, 129)) {
-      const match = line.match(/(?:^|[\\s(])([^/\\\\\\s()]+\\.(?:m?js|cjs)):(\\d+):(\\d+)/u);
-      if (match) return `${match[1]}:${match[2]}:${match[3]}`;
+      const match = line.match(/([^/\\\s()]+\.(?:m?js|cjs)):(\d+):(\d+)/u);
+      if (match) return match[1] + ':' + match[2] + ':' + match[3];
     }
     if (current.cause && typeof current.cause === 'object') pending.push(current.cause);
     if (Array.isArray(current.errors)) {

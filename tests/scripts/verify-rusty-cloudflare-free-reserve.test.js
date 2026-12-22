@@ -13,6 +13,8 @@ function graphqlResponse({
   requests = [95],
   cpuSamples = Array.from({ length: 96 }, () => 1_000),
   cpuStatus = 'success',
+  cpuRequests = 1,
+  cpuErrors = 0,
   cpuStart = '2026-12-20T00:00:00.000Z',
   cpuUntil = '2026-12-22T02:30:00.000Z'
 } = {}) {
@@ -34,7 +36,7 @@ function graphqlResponse({
                 scriptName: 'rusty-moltbook-live',
                 status: cpuStatus
               },
-              sum: { requests: 1, errors: 0 }
+              sum: { requests: cpuRequests, errors: cpuErrors }
             };
           })
         }]
@@ -237,6 +239,18 @@ test('fails closed when existing Workflow instances leave insufficient account-w
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse(instances)
   }), /Workflow steps estimated today/);
+});
+
+test('fails closed when a CPU sample aggregates duplicate scheduled requests', () => {
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cpuRequests: 2 })
+  }), /exactly one error-free scheduled invocation/);
+});
+
+test('fails closed when a scheduled CPU sample contains an invocation error', () => {
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cpuErrors: 1 })
+  }), /exactly one error-free scheduled invocation/);
 });
 
 test('projects only the remaining natural Cron steps for the current UTC day', () => {

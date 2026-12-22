@@ -208,6 +208,10 @@ function readAccountAnalytics(response, { cpuStart, until }) {
     const minute = new Date(timestamp).getUTCMinutes();
     requireCondition(minute === 15 || minute === 45,
       'Rusty Worker CPU history contains an invocation outside the approved natural Cron minutes.');
+    const requests = safeAnalyticsInteger(group?.sum?.requests, 'Rusty scheduled Worker requests per CPU sample');
+    const errors = safeAnalyticsInteger(group?.sum?.errors, 'Rusty scheduled Worker errors per CPU sample');
+    requireCondition(requests === 1 && errors === 0,
+      'Rusty CPU sample must represent exactly one error-free scheduled invocation.');
     const p50 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP50, 'Rusty Worker CPU p50 microseconds');
     const p99 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP99, 'Rusty Worker CPU p99 microseconds');
     requireCondition(p99 >= p50, 'Cloudflare returned inconsistent Rusty Worker CPU quantiles.');
