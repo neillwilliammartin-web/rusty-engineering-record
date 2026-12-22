@@ -1,3 +1,15 @@
+## 2026-12-22T00:10Z — notification reply drafting and inbox cursor ownership validated
+
+- Active candidate: PR #963, branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`, exact tested code/test SHA `30bcef536f94d8fd1abfd483e7fda2db877cb353`. PR remains **open / draft / mergeable / unmerged / undeployed**.
+- Exact-SHA gates: Source CI [50932117816] passed **1,964/1,964**; first-pass writing [50932117800], offline verification [50932117783], fast PR feedback [50932118012] and candidate offline CPU profile [50932117767] all passed.
+- Notification path now includes durable inbox page/item processing, bounded post selection, one-comment work units, separate per-post/global scan cursor commits, one due public-comment reply selection, and one reply draft/queue unit. The inbox-page cursor is deferred until the selected post/comment and eligible reply work is durably complete.
+- Reply selection is public-comment-only and cooldown-aware. Drafting reuses the legacy AI attempt marker, deterministic job ID, editorial gate and retry logic. No public write is performed by the new draft unit.
+- Supplementary `/home` reads remain deferred while the primary inbox is drained. Public-write, rendered-readback and final acknowledgement remain outstanding.
+- Evidence is offline only. Source CI's local two-process Workflow persistence proof and build dry-runs do not establish production Workflow activation or live per-step Cloudflare CPU compliance.
+- Production Worker v331 remains at 100% traffic; natural :15/:45 Cron, D1/KV, secrets, Gemma 4 26B and Moltbook activity unchanged. No production Workflow resource/binding, migration, public action, manual trigger/restart or deployment. £0 / Cloudflare Free only.
+
+---
+
 ## 2026-12-21T21:36Z — PR #963 D1 selection and legacy candidate fix checkpoint
 
 - Active candidate: PR #963, branch candidate/rusty-cpu-20261221, exact code/test SHA ce62fe68b8a0fec92f479a61bebb257c85651e6c, open / draft / mergeable / undeployed.
