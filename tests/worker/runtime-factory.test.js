@@ -63,6 +63,14 @@ test('public-action availability does not make a comment mandatory for heartbeat
   assert.equal(Object.hasOwn(live.ports, 'commentRequirementEnabled'), false);
 });
 
+test('daily AI workload stays below the protected Cloudflare Free working ceiling', () => {
+  const budget = calculateAiDailyBudget();
+  assert.ok(budget.workingLimit <= 6_821,
+    `planned AI workload ${budget.workingLimit} must stay within the account-wide protected Free working ceiling`);
+  assert.ok(budget.safetyReserve >= 3_179,
+    `planned AI workload must preserve at least 3,179 of the 10,000 daily Neuron allowance; got ${budget.safetyReserve}`);
+});
+
 test('daily AI budget prices each specialist lane using its own assigned model', () => {
   const specialistMix = {
     ...AI_MODEL_ASSIGNMENTS,
