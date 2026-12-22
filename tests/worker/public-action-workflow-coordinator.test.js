@@ -146,6 +146,47 @@ test('preparation step routes an unfinished marker to readback without selecting
 });
 
 
+test('preparation step resumes a durable prepared marker into the submit phase without readback', async () => {
+  const step = durableStep();
+  const calls = [];
+  const preparedMarker = {
+    ...marker,
+    state: 'prepared',
+    preparedAt: now,
+    startedAt: null,
+    usageReservationId: 'usage-reservation:one'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: preparedMarker, job, intent, outcome: null }];
+      },
+      async listDueJobs() { throw new Error('prepared marker recovery must not reselect or redraft work'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.readbackOnlyRecovery, false);
+  assert.equal(result.preparedPublicAction.actionId, actionId);
+  assert.equal(result.preparedPublicAction.reservationId, 'usage-reservation:one');
+  assert.equal(result.preparedPublicAction.kind, 'notification-reply');
+  assert.equal(result.preparedPublicAction.utcDate, '2026-12-22');
+  assert.equal(result.envelope.phase, 'public-submit');
+  assert.equal(result.envelope.workUnit.recordId, actionId);
+  assert.equal(result.envelope.workUnit.reservationId, 'usage-reservation:one');
+  assert.deepEqual(calls, [['pending', 1]]);
+});
+
 test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
   const step = durableStep();
   const calls = [];
