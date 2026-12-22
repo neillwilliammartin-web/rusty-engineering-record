@@ -30,26 +30,41 @@ const PUBLIC_ACTION_KINDS = new Set([
 ]);
 
 function consumeWorkflowRequestLane(snapshot, previousSnapshot, laneName, amount = 1) {
-  const lane = snapshot?.lanes?.[laneName];
-  const previousLane = previousSnapshot?.lanes?.[laneName];
-  if (!lane || !previousLane || lane.limit !== previousLane.limit ||
+  if (!snapshot?.lanes || !previousSnapshot?.lanes ||
+      snapshot.scopeId !== previousSnapshot.scopeId ||
+      snapshot.workProfile !== previousSnapshot.workProfile ||
       !Number.isInteger(amount) || amount < 1) {
-    throw new TypeError('Workflow request-budget lane is unavailable: ' + laneName);
+    throw new TypeError('Workflow request-budget snapshot is incompatible');
   }
-  const alreadyConsumed = Math.max(0, lane.used - previousLane.used);
+  const lanes = {};
+  for (const [name, lane] of Object.entries(snapshot.lanes)) {
+    const previousLane = previousSnapshot.lanes[name];
+    if (!previousLane || lane.limit !== previousLane.limit) {
+      throw new TypeError('Workflow request-budget lane is unavailable: ' + name);
+    }
+    const used = Math.max(lane.used, previousLane.used);
+    if (used > lane.limit) {
+      throw new RangeError('Workflow request-budget lane is exhausted: ' + name);
+    }
+    lanes[name] = { ...lane, used, remaining: lane.limit - used };
+  }
+  const target = lanes[laneName];
+  if (!target) throw new TypeError('Workflow request-budget lane is unavailable: ' + laneName);
+  const previousUsed = previousSnapshot.lanes[laneName].used;
+  const alreadyConsumed = Math.max(0, target.used - previousUsed);
   const additional = Math.max(0, amount - alreadyConsumed);
-  const baseUsed = Math.max(lane.used, previousLane.used);
-  if (baseUsed + additional > lane.limit) {
+  if (target.used + additional > target.limit) {
     throw new RangeError('Workflow request-budget lane is exhausted: ' + laneName);
   }
-  if (additional === 0 && lane.used >= previousLane.used) return snapshot;
-  const used = baseUsed + additional;
+  if (additional > 0) {
+    const used = target.used + additional;
+    lanes[laneName] = { ...target, used, remaining: target.limit - used };
+  }
   return Object.freeze({
     ...snapshot,
-    lanes: Object.freeze({
-      ...snapshot.lanes,
-      [laneName]: Object.freeze({ ...lane, used, remaining: lane.limit - used })
-    })
+    lanes: Object.freeze(Object.fromEntries(
+      Object.entries(lanes).map(([name, lane]) => [name, Object.freeze(lane)])
+    ))
   });
 }
 
@@ -649,21 +664,10 @@ export async function runPublicActionSubmissionStep({
       }
     }
     let subrequestBudgetSnapshot = runtime.getSubrequestBudgetSnapshot();
-    if (attempted &&
-        subrequestBudgetSnapshot.lanes['public-actions'].used <=
-          current.subrequestBudgetSnapshot.lanes['public-actions'].used) {
-      const lane = subrequestBudgetSnapshot.lanes['public-actions'];
-      if (!Number.isInteger(lane.limit) || lane.used >= lane.limit) {
-        throw new RangeError('recovered public-action request exceeded its protected lane');
-      }
-      const used = lane.used + 1;
-      subrequestBudgetSnapshot = Object.freeze({
-        ...subrequestBudgetSnapshot,
-        lanes: Object.freeze({
-          ...subrequestBudgetSnapshot.lanes,
-          'public-actions': Object.freeze({ ...lane, used, remaining: lane.limit - used })
-        })
-      });
+    if (attempted) {
+      subrequestBudgetSnapshot = consumeWorkflowRequestLane(
+        subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, 'public-actions'
+      );
     }
     return {
       status: submission.submissionMarkerStatus === 'already-started'
