@@ -3622,3 +3622,80 @@ test('a concurrent source reservation owner prevents a second workflow from send
   assert.equal(result.workUnit.completed, false);
   assert.equal(result.discussionSourceDiagnostics[0].reason, 'source-read-reservation-owned-by-another-execution');
 });
+
+
+test('a search source deferred in an earlier heartbeat can be atomically retried when the new heartbeat has budget', async t => {
+  const { repository } = await temporaryRepository(t, 'cross-heartbeat-deferred-search.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'b' })
+    .find(item => item.sourceId === 'search:broad');
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: [source],
+    allowSearches: false,
+    searchBudgetHeartbeatId: 'heartbeat-old'
+  });
+  const checkpointId = 'discussion-source:' + scanId + ':search:broad';
+  await repository.saveResearchRecord({
+    id: checkpointId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'heartbeat-old',
+    workProfile: 'b',
+    sourceId: 'search:broad',
+    type: 'search',
+    status: 'deferred',
+    diagnostic: {
+      source: 'search:broad',
+      status: 'deferred',
+      itemCount: 0,
+      reason: 'supplementary-search-budget-reserved'
+    },
+    posts: []
+  });
+  repository.claimDeferredResearchRecordRetry = async record => {
+    const current = await repository.getResearchRecord(record.id);
+    if (current?.status !== 'deferred' || current.requestHeartbeatId === record.requestHeartbeatId) {
+      return { claimed: false, record: current };
+    }
+    return { claimed: true, record: await repository.saveResearchRecord(record) };
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ limit: 7, used: 3, remaining: 4 }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        return {
+          sourceId: 'search:broad',
+          status: 'available',
+          posts: [],
+          broadDiscovery: true,
+          diagnostic: { source: 'search:broad', status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-new',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':search:broad' }
+  });
+  const saved = await repository.getResearchRecord(checkpointId);
+
+  assert.equal(reads, 1);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(saved.status, 'available');
+  assert.equal(saved.requestHeartbeatId, 'heartbeat-new');
+});
