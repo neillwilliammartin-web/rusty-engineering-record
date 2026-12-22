@@ -3625,7 +3625,8 @@ test('a concurrent source reservation owner prevents a second workflow from send
 
 
 test('a search source deferred in an earlier heartbeat can be atomically retried when the new heartbeat has budget', async t => {
-  const { repository } = await temporaryRepository(t, 'cross-heartbeat-deferred-search.json');
+  const { repository: baseRepository } = await temporaryRepository(t, 'cross-heartbeat-deferred-search.json');
+  const repository = Object.create(baseRepository);
   const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
   const now = '2026-12-22T01:15:00.000Z';
   const scanId = 'scan-1797885000000';
