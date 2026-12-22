@@ -561,6 +561,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
               AND submission.parent_id=job.record_id
               AND submission.state IN ('started','receipt-saved')
           )) OR
+          -- A running public job with a saved intent but no submission marker
+          -- was interrupted during preparation. Re-enter the selector so the
+          -- heartbeat engine can perform GET-only reconciliation; it must not
+          -- be stranded or treated as permission to POST again.
+          (job.state='running' AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS action_intent
+              WHERE action_intent.record_type='action_intent'
+                AND action_intent.parent_id=job.record_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS submission
+              WHERE submission.record_type='action_submission'
+                AND submission.parent_id=job.record_id
+            )) OR
           (job.state='held' AND (
             json_extract(job.payload_json,'$.reason') IN (${readbackReasonPlaceholders})
             OR (
