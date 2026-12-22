@@ -174,22 +174,6 @@ export async function runPublicActionPreparationStep({
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
-    // Profile B is read-only unless it is reconciling a submission that
-    // already crossed the durable POST-start marker. Do not acquire a new
-    // heartbeat lease merely to discover that there is no public work to do.
-    if (pendingSubmissions.length === 0 && current.workProfile !== 'a') {
-      return {
-        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
-        job: null,
-        receipt: null,
-        publicWrites: 0,
-        readbackOnlyRecovery: false,
-        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
-        pendingHeartbeatCompletion: null,
-        heartbeatState,
-        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-      };
-    }
     if (pendingSubmissions.length > 0) {
       const pending = pendingSubmissions[0];
       const marker = pending?.submission;
@@ -201,24 +185,6 @@ export async function runPublicActionPreparationStep({
         // A prepared marker has not started its POST. Leave it untouched for
         // Profile A without acquiring a lease that this read-only wake cannot
         // legitimately complete.
-        return {
-          status: current.workProfile === 'b'
-            ? 'profile-b-prepared-marker-deferred' : 'non-profile-a-prepared-marker-deferred',
-          job: pendingJob,
-          actionId: marker.actionId,
-          receipt: null,
-          publicWrites: 0,
-          readbackOnlyRecovery: false,
-          lastPublicWriteAt: current.lastPublicWriteAt,
-          pendingHeartbeatCompletion: null,
-          heartbeatState,
-          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-        };
-      }
-      if (marker.state === 'prepared' && !pending?.outcome && current.workProfile !== 'a') {
-        // A prepared marker has not started its POST. Profile B must leave it
-        // untouched for the next Profile A heartbeat, without acquiring a
-        // lease or converting it into a readback-recovery outcome.
         return {
           status: current.workProfile === 'b'
             ? 'profile-b-prepared-marker-deferred' : 'non-profile-a-prepared-marker-deferred',
