@@ -391,6 +391,21 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       }
     }
   }
+  // Preparation can stop after the intent or usage reservation is durable but
+  // before the submission marker is created. Recover the one exact outstanding
+  // reservation by job, bucket and UTC day so readback can settle or hold it.
+  // Ambiguous matches fail closed; never guess which allowance to settle.
+  if (!usageReservationId && ['ordinary-comment', 'notification-reply'].includes(job.kind) &&
+      typeof ports.storage.getPendingUsageReservationForJob === 'function') {
+    const bucket = job.kind === 'ordinary-comment' ? 'ordinaryComments' : 'notificationReplies';
+    const pending = await ports.storage.getPendingUsageReservationForJob(job.id, bucket, now);
+    if (pending?.status === 'ambiguous') {
+      throw new Error('public-action-usage-reservation-ambiguous');
+    }
+    if (pending?.status === 'found' && typeof pending.reservation?.id === 'string') {
+      usageReservationId = pending.reservation.id;
+    }
+  }
   if (usageReservationId && !submissionEvidence) {
     submissionEvidence = { usageReservationId };
   } else if (usageReservationId && !submissionEvidence.usageReservationId) {
@@ -493,11 +508,19 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const recoveredUsageActual = ['visible', 'visible-unverified'].includes(publicReadback) ? 1
     : resolution.state === 'not-visible' ? 0 : null;
   if (outcomeSaved && typeof usageReservationId === 'string' &&
-      ['ordinary-comment', 'notification-reply'].includes(job.kind) && recoveredUsageActual !== null) {
-    if (typeof ports.storage.settleUsage === 'function') {
-      await ports.storage.settleUsage(usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
-    } else if (ports.ledger) {
-      settleUsage(ports.ledger, usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
+      ['ordinary-comment', 'notification-reply'].includes(job.kind)) {
+    if (recoveredUsageActual !== null) {
+      if (typeof ports.storage.settleUsage === 'function') {
+        await ports.storage.settleUsage(usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
+      } else if (ports.ledger) {
+        settleUsage(ports.ledger, usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
+      }
+    } else if (resolution.state === 'uncertain') {
+      if (typeof ports.storage.markUsageUncertain === 'function') {
+        await ports.storage.markUsageUncertain(usageReservationId);
+      } else if (ports.ledger) {
+        holdUnknownUsage(ports.ledger, usageReservationId);
+      }
     }
   }
 
