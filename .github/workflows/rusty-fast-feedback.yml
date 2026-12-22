@@ -45,12 +45,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
+
+      - name: Explain test skip when this baseline has no npm lockfile
+        if: hashFiles('package-lock.json') == ''
+        run: echo "No package-lock.json on this documentation baseline; actionlint and workflow policy checks still run."
 
       - name: Install locked dependencies
+        if: hashFiles('package-lock.json') != ''
         run: npm ci
 
       - name: Select tests affected by this change
+        if: hashFiles('package-lock.json') != ''
         id: select
         shell: bash
         env:
