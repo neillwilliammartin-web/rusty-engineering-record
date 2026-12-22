@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   evaluateCloudflareFreeReserve,
   runCloudflareFreeReserveCheck
-} from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
+} from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
