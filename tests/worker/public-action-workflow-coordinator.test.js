@@ -194,8 +194,8 @@ test('readback step recovers a started marker with GET only and checkpoints hear
       clock: { now: () => now },
       storage,
       platform: {
-        async readPublic(input) {
-          calls.push(['GET', input.intent.id]);
+        async readPublic(actionId) {
+          calls.push(['GET', actionId]);
           return {
             available: true,
             visible: false,
