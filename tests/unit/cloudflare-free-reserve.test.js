@@ -108,7 +108,7 @@ function workflowStepGroups({
         datetime: new Date(slotEpoch + 50_000).toISOString(),
         eventType: 'WORKFLOW_SUCCESS',
         instanceId,
-        stepCount: 45,
+        stepCount: 46,
         sampleInterval: workflowSampleInterval,
         workflowName: 'rusty-research-workflow'
       };
