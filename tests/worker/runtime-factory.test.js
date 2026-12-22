@@ -2061,7 +2061,7 @@ test('a held scheduled post can receive one additional safe recovery within six 
 
 
 
-test('profile-specific Worker subrequest lanes fit the Cloudflare Free ceiling with one request of headroom', () => {
+test('profile-specific Worker lanes plus PostHog telemetry fit the Cloudflare Free ceiling exactly', () => {
   const plan = WORKER_SUBREQUEST_BUDGET_PLAN;
   const profileAResearch = plan.researchOptional + plan.researchDiscoveryProfileA + plan.researchThreadReads;
   const profileBResearch = plan.researchOptionalProfileB + plan.researchDiscovery + plan.researchThreadReads;
@@ -2070,7 +2070,9 @@ test('profile-specific Worker subrequest lanes fit the Cloudflare Free ceiling w
   assert.equal(profileAResearch, 11);
   assert.equal(profileBResearch, 11);
   assert.equal(reserved, 49);
-  assert.equal(reserved + plan.headroom, plan.cloudflareFreeLimit);
+  assert.equal(plan.telemetrySubrequests, 1);
+  assert.equal(reserved + plan.telemetrySubrequests, plan.cloudflareFreeLimit);
+  assert.equal(plan.headroom, 0);
   assert.equal(plan.researchOptional, 4);
   assert.equal(plan.researchOptionalProfileB, 1);
   assert.equal(plan.researchDiscoveryProfileA, 4);
