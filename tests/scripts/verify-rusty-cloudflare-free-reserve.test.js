@@ -105,6 +105,7 @@ function evaluate(overrides = {}) {
     since,
     until,
     cpuStart: '2026-12-20T02:30:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
     ...overrides
   });
 }
@@ -484,7 +485,9 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(graphBody.variables.accountTag, 'test-account');
   assert.equal(graphBody.variables.start, since);
   assert.equal(graphBody.variables.end, until);
-  assert.equal(graphBody.variables.cpuStart, '2026-12-20T02:30:00.000Z');
+  assert.equal(graphBody.variables.cpuStart, '2026-12-20T02:20:00.000Z');
+  assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
+  assert.equal(Date.parse(graphBody.variables.cpuUntil) - Date.parse(graphBody.variables.cpuStart), 48 * 60 * 60 * 1000);
   assert.equal(calls[1].options.method, 'GET');
   assert.match(calls[1].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
   assert.equal(calls[2].options.method, 'GET');
