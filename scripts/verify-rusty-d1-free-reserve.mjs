@@ -217,9 +217,9 @@ export function evaluateCloudflareFreeReserve({ graphqlResponse, workflowRespons
   requireCondition(Number.isFinite(from) && Number.isFinite(to) && to > from,
     'Cloudflare account Free-reserve query window is invalid.');
   const { aiNeurons, workerRequests } = readAccountAnalytics(graphqlResponse);
-  requireCondition(aiNeurons <= FREE_PLAN_LIMITS.workersAiWorkingLimit,
+  requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
-  requireCondition(workerRequests <= FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
+  requireCondition(workerRequests < FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     `Account-wide Workers request usage ${workerRequests} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersRequestsWorkingLimit} requests/day.`);
   const workflow = readWorkflowInventory(workflowResponse);
   return {
