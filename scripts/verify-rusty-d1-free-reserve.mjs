@@ -514,13 +514,9 @@ function readWorkflowInstanceDetails(response, instancesResponse) {
       'Rusty Workflow used an unreviewed non-step operation; step-attempt CPU evidence is incomplete.');
 
     for (const step of steps) {
-      requireCondition(step.success === true &&
-        Array.isArray(step.attempts) && step.attempts.length > 0,
-      'A Rusty Workflow step did not complete successfully or omitted its attempts.');
+      requireCondition(Array.isArray(step.attempts) && step.attempts.length > 0,
+        'A Rusty Workflow step omitted its attempts.');
       const finalAttempt = step.attempts[step.attempts.length - 1];
-      requireCondition(finalAttempt?.success === true &&
-        (finalAttempt.error ?? null) === null,
-      'A Rusty Workflow step has no successful final attempt.');
 
       for (const attempt of step.attempts) {
         attemptCount += 1;
@@ -536,8 +532,12 @@ function readWorkflowInstanceDetails(response, instancesResponse) {
         ].filter(Boolean).join(' ');
         if (/(?:Worker exceeded CPU time limit|exceeded CPU time limit|exceededResources|Error 1102)/iu.test(errorText)) {
           cpuLimitErrorCount += 1;
+          throw new Error('Cloudflare recorded a Workflow CPU-limit error; Free 10 ms per-step compliance failed.');
         }
       }
+      requireCondition(step.success === true && finalAttempt?.success === true &&
+        (finalAttempt.error ?? null) === null,
+      'A Rusty Workflow step did not complete successfully or has no successful final attempt.');
       stepCount += 1;
     }
   }
