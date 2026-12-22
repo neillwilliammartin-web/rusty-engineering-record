@@ -479,10 +479,13 @@ function readWorkflowInstanceDetails(response, instancesResponse) {
   requireCondition(response?.success === true && Array.isArray(response.result),
     'Cloudflare did not return per-instance Workflow step logs.');
   const expectedInstances = instancesResponse?.result;
-  requireCondition(Array.isArray(expectedInstances) && expectedInstances.length > 0,
-    'No natural Rusty Workflow instances are available for step-attempt verification.');
+  requireCondition(Array.isArray(expectedInstances),
+    'The current-day Rusty Workflow instance list is unavailable for step-attempt verification.');
   requireCondition(response.result.length === expectedInstances.length,
     'Cloudflare Workflow step logs are incomplete for the current-day natural instances.');
+  if (expectedInstances.length === 0) {
+    return { verified: false, stepCount: 0, instanceCount: 0, attemptCount: 0, cpuLimitErrorCount: 0 };
+  }
   const expectedIds = new Set(expectedInstances.map(instance => instance?.id));
   const seenIds = new Set();
   let stepCount = 0;
@@ -666,8 +669,9 @@ export function evaluateCloudflareFreeReserve({
       workflowInstanceDetailsResponse, workflowInstancesResponse
     );
     if (workflowActivatedOn !== null) {
-      requireCondition(workflowStepExecution.instanceCount > 0,
-        'No completed natural Workflow instance has step-attempt evidence after activation.');
+      requireCondition(workflowStepExecution.verified === true &&
+        workflowStepExecution.instanceCount > 0,
+        'No completed natural Workflow instance has verified step-attempt evidence after activation.');
     }
   } else {
     requireCondition(workflowInstancesResponse === null && workflowInstanceDetailsResponse === null,
