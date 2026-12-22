@@ -299,25 +299,29 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation status text reports the measured Cron and Workflow-step CPU thresholds', () => {
+test('post-activation status text accurately distinguishes enforced limits from available CPU telemetry', () => {
   assert.ok(releaseWorkflow.includes(
-    'Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
+    'Cron launcher CPU p95/max and Workflow failure outcomes are checked.'
+  ));
+  assert.ok(releaseWorkflow.includes(
+    'Cloudflare enforces the 10 ms per-step ceiling; Workflow-level CPU totals are diagnostic only'
+  ));
+  assert.ok(releaseWorkflow.includes(
+    'per-step p95 is reported only if complete unsampled STEP_SUCCESS CPU rows are actually exposed (otherwise NOT AVAILABLE).'
   ));
   assert.equal(
-    releaseWorkflow.includes('Workflow-step p95/p99.9'),
+    releaseWorkflow.includes('all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'),
     false,
-    'the status message must not claim an unavailable p99.9 step metric'
+    'the release status must not claim per-step CPU percentiles when the platform does not expose them'
   );
 });
 
-test('post-activation status text does not assume every heartbeat uses the maximum step count', () => {
-  assert.ok(releaseWorkflow.includes(
-    'all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets.'
-  ));
+test('post-activation status text does not misrepresent aggregate CPU as per-step CPU', () => {
+  assert.ok(releaseWorkflow.includes('Workflow-level CPU totals are diagnostic only'));
   assert.equal(
     releaseWorkflow.includes('all 45 direct Workflow-step CPU samples per heartbeat'),
     false,
-    'the status message must describe the measured step count, not the configured maximum'
+    'the status message must not invent per-step samples or assume every heartbeat uses the maximum'
   );
 });
 
