@@ -1091,7 +1091,8 @@ export async function runNotificationReplyAcknowledgementStep({
       result = await notifications.acknowledgeReplyWorkUnit({
         notificationId: selected.notificationId,
         replyJobId: selected.replyJobId,
-        acknowledgedAt: checkedAt
+        acknowledgedAt: checkedAt,
+        renderedReadbackEvidence: selected.renderedReadbackEvidence ?? null
       });
       if (!result || !['acknowledged', 'already-acknowledged', 'held', 'conflict',
         'terminal', 'not-found', 'not-supported', 'unavailable'].includes(result.status)) {
