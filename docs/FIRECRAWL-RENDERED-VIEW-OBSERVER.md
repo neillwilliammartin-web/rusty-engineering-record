@@ -53,3 +53,6 @@ Each captured tab now includes a bounded items array in addition to its text has
 - The observer still makes one Firecrawl scrape request per run. The extra DOM snapshots are JavaScript actions inside that same scrape, not additional Firecrawl requests.
 - verifiedLabelVisible=false means the badge was not seen in the captured item block. It is not proof of an API failure or a platform rejection.
 - attribution remains requires_matching_heartbeat_record: exact heartbeat/action correlation still requires matching the item fingerprint, text, timestamp and any available public ID against the natural heartbeat evidence. No D1/KV write or acknowledgement is performed by this read-only observer.
+
+
+The structured-item parser change is under offline review; the scheduled rendered observer remains unchanged until this PR is merged.
