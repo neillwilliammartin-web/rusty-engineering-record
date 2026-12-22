@@ -984,7 +984,13 @@ export function createD1HeartbeatRuntime({
             ...(typeof result.verificationRequired === 'boolean'
               ? { verificationRequired: result.verificationRequired || visibleUnverified } : {}),
             ...(typeof result.verificationStatus === 'string' ? { verificationStatus: result.verificationStatus } : {}),
-            ...(typeof result.publicVerificationStatus === 'string' ? { publicVerificationStatus: result.publicVerificationStatus } : {}),
+            ...(typeof (result.publicVerificationStatus ?? result.publicReadbackEvidence?.verificationStatus) === 'string'
+              ? { publicVerificationStatus: result.publicVerificationStatus ?? result.publicReadbackEvidence.verificationStatus } : {}),
+            ...(typeof result.publicReadbackEvidence?.renderedVerificationStatus === 'string'
+              ? { renderedVerificationStatus: result.publicReadbackEvidence.renderedVerificationStatus } : {}),
+            ...(result.publicReadbackEvidence?.renderedBadgeEvidence &&
+              typeof result.publicReadbackEvidence.renderedBadgeEvidence === 'object'
+              ? { renderedBadgeEvidence: result.publicReadbackEvidence.renderedBadgeEvidence } : {}),
             ...(result.publicReadbackEvidence?.visible === true || ['visible', 'visible-unverified'].includes(result.publicReadback)
               ? { publicReadbackVisible: true } : {}),
             ...(typeof result.publicReadback === 'string' ? { publicReadbackStatus: result.publicReadback } : {}),
