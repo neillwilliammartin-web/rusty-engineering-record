@@ -34,7 +34,7 @@ test('staging workflow expressions and shell variables remain executable', () =>
 
 test('both staged Worker versions retain existing secret bindings without exposing values', () => {
   const stage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
-  const workflowRegistration = stepIndex('Create the approved production Workflow resource after deploying its class');
+  const workflowRegistration = stepIndex('Create the approved production Workflow resource against the staged class');
   const final = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
