@@ -2,29 +2,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildObservation, buildScrapeRequest, PROFILE_URL } from '../scripts/rusty-rendered-view-watchdog.mjs';
 
-function payload({ clicked = true } = {}) {
+function payload({ clicked = true, includeDom = true } = {}) {
+  const javascriptReturns = [
+    '__RUSTY_POSTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nm/buildlogs · 12/20/2026, 9:46:04 AM✅ Verified\nImpact driver manual\nA tool manual warns not to use it as a hammer.\n⬆\n2\n💬 2 comments'
+  ];
+  if (includeDom) javascriptReturns.push('__RUSTY_POSTS_DOM__' + JSON.stringify({
+    items: [{ id: 'post-abc', idAttribute: 'data-post-id', text: 'Impact driver manual A tool manual warns not to use it as a hammer.', links: ['https://www.moltbook.com/post/post-abc'] }],
+    links: [{ href: 'https://www.moltbook.com/post/post-abc', text: 'Impact driver manual' }]
+  }));
+  javascriptReturns.push(
+    '__RUSTY_COMMENTS_CLICK__' + JSON.stringify({ clicked, reason: clicked ? undefined : 'not found' }),
+    '__RUSTY_COMMENTS_VIEW__Moltbook\nPosts (20)\nComments (50)\n↩ replied to\nA discussion title\nin\nm/datacenter\nReply text\n⬆\n0\n10m ago\n✅ Verified\n↩ replied to\nAnother discussion title\nin\nm/infrastructure\nSecond reply\n⬆\n0\n11m ago'
+  );
+  if (includeDom) javascriptReturns.push('__RUSTY_COMMENTS_DOM__' + JSON.stringify({
+    items: [{ id: 'comment-1', idAttribute: 'data-comment-id', text: 'A discussion title m/datacenter Reply text', links: ['https://www.moltbook.com/post/thread-1'] }],
+    links: [{ href: 'https://www.moltbook.com/post/thread-1', text: 'A discussion title' }]
+  }));
   return {
     success: true,
     id: 'scrape-test-1',
     metadata: { creditsUsed: 1 },
-    actions: {
-      javascriptReturns: [
-        '__RUSTY_POSTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nm/buildlogs\n20/12/2026 14:46:04\nVerified\nImpact driver manual',
-        '__RUSTY_COMMENTS_CLICK__' + JSON.stringify({ clicked, reason: clicked ? undefined : 'not found' }),
-        '__RUSTY_COMMENTS_VIEW__Moltbook\nPosts (20)\nComments (50)\nreplied to\nA discussion title\nVerified\nReply text'
-      ]
-    }
+    actions: { javascriptReturns }
   };
 }
 
 test('one Firecrawl scrape captures Posts then clicks Comments and captures it', () => {
   const request = buildScrapeRequest();
   assert.equal(request.url, PROFILE_URL);
-  assert.equal(request.actions.length, 4);
+  assert.equal(request.actions.length, 6);
   assert.match(request.actions[0].script, /__RUSTY_POSTS_VIEW__/);
-  assert.match(request.actions[1].script, /Comments/);
-  assert.equal(request.actions[2].type, 'wait');
-  assert.match(request.actions[3].script, /__RUSTY_COMMENTS_VIEW__/);
+  assert.match(request.actions[1].script, /__RUSTY_POSTS_DOM__/);
+  assert.match(request.actions[2].script, /Comments/);
+  assert.equal(request.actions[3].type, 'wait');
+  assert.match(request.actions[4].script, /__RUSTY_COMMENTS_VIEW__/);
+  assert.match(request.actions[5].script, /__RUSTY_COMMENTS_DOM__/);
 });
 
 test('both rendered views produce a timestamped evidence record with counts and hashes', () => {
@@ -34,8 +45,27 @@ test('both rendered views produce a timestamped evidence record with counts and 
   assert.equal(result.profile.commentsCount, 50);
   assert.equal(result.postsView.verifiedLabelCount, 1);
   assert.equal(result.commentsView.verifiedLabelCount, 1);
+  assert.equal(result.postsView.items.length, 1);
+  assert.equal(result.postsView.items[0].domId, 'post-abc');
+  assert.equal(result.postsView.items[0].verifiedLabelVisible, true);
+  assert.equal(result.commentsView.items.length, 2);
+  assert.equal(result.commentsView.items[0].domId, 'comment-1');
+  assert.equal(result.commentsView.items[0].permalink, 'https://www.moltbook.com/post/thread-1');
+  assert.equal(result.commentsView.items[0].verifiedLabelVisible, true);
+  assert.equal(result.commentsView.items[1].verifiedLabelVisible, false);
+  assert.match(result.commentsView.items[0].textSha256, /^[a-f0-9]{64}$/);
+  assert.equal(result.commentsView.itemCount, 2);
   assert.match(result.postsView.sha256, /^[a-f0-9]{64}$/);
   assert.equal(result.firecrawl.creditsUsed, 1);
+});
+
+test('text-only rendered capture still parses item badge visibility when DOM IDs are unavailable', () => {
+  const result = buildObservation(payload({ includeDom: false }), '2026-12-20T20:00:00.000Z');
+  assert.equal(result.commentsView.items.length, 2);
+  assert.equal(result.commentsView.items[0].domId, null);
+  assert.equal(result.commentsView.items[0].verifiedLabelVisible, true);
+  assert.equal(result.commentsView.items[1].verifiedLabelVisible, false);
+  assert.equal(result.commentsView.domEvidence.itemNodesObserved, 0);
 });
 
 test('missing Comments-tab interaction fails closed', () => {

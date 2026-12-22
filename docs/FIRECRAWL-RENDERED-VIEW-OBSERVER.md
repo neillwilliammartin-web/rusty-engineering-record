@@ -41,3 +41,15 @@ A scheduled run without the secret skips safely and makes no external request. A
 - `scripts/rusty-rendered-view-watchdog.mjs` — one-request Firecrawl capture and evidence normalisation.
 - `tests/rusty-rendered-view-watchdog.test.mjs` — offline parser and fail-closed tests.
 - `.github/workflows/rusty-rendered-view-watchdog.yml` — isolated hourly GitHub Actions workflow.
+
+
+## Structured per-item evidence
+
+Each captured tab now includes a bounded items array in addition to its text hash and visible lines.
+
+- Comment items include the thread title, submolt, exact visible comment text, SHA-256 text fingerprint, relative age label, and whether a Verified label was visibly present immediately after the item.
+- Post items include the submolt, displayed date label, title, visible body, text fingerprint and visible badge state.
+- Where the public DOM exposes data-post-id / data-comment-id or a matching post/thread link, the observer records that DOM ID or permalink. If the page does not expose one, these fields remain null; the observer does not invent IDs.
+- The observer still makes one Firecrawl scrape request per run. The extra DOM snapshots are JavaScript actions inside that same scrape, not additional Firecrawl requests.
+- verifiedLabelVisible=false means the badge was not seen in the captured item block. It is not proof of an API failure or a platform rejection.
+- attribution remains requires_matching_heartbeat_record: exact heartbeat/action correlation still requires matching the item fingerprint, text, timestamp and any available public ID against the natural heartbeat evidence. No D1/KV write or acknowledgement is performed by this read-only observer.
