@@ -1,3 +1,21 @@
+## 2026-12-22 — Notification reply drafting is a separate durable work unit; inbox cursor commits last
+
+**Decision ID:** RUSTY-20261222-020  
+**Recorded:** 2026-12-22T00:10Z  
+**Scope:** candidate Workflow notification orchestration only; production remains inactive.
+
+- Reuse the existing synchroniser's reply-drafting rules through one explicit `draftReplyWorkUnit()` operation. Do not duplicate or relax AI attempt reservation, deterministic job identity, editorial quality checks, rejection recovery, retry cooldown or notification/job linkage.
+- Select one due notification reply per heartbeat. Only records sourced from `moltbook-post-comment` may enter this public reply-draft path. Private messages and generic inbox events are not eligible.
+- Selection and drafting are separate zero-automatic-retry Workflow steps. The compact envelope carries the selected notification ID only; comment content, draft text and full records remain outside the envelope. A durable pre-inference attempt marker prevents an uncertain AI result from being blindly repeated.
+- A draft failure is considered handled for this heartbeat only after its retry marker/job state is durably saved. Cooldown-active and daily-quota-held work must not repeatedly occupy the one-draft slot or starve other due notifications.
+- Defer the inbox-page cursor commit until after bounded post/comment work and the one due reply work unit. Do not commit while more selected posts or eligible reply candidates remain. An unfamiliar/unclassified inbox item keeps the page cursor held, while unrelated research may proceed when no active notification unit is blocking it.
+- Keep the existing comment-page cursor and global scan-cursor rules: commit per-post cursor only after selected comments are durably complete; advance the normal scan cursor only after a completed normal post; prioritised retry posts never rewind it. A failed comment read must retain a durable retry marker and original cursor. A budget-deferred read must never be bypassed by saved-notification fallback.
+- Supplementary `/home` reads remain deferred while the primary inbox is drained. Do not expose `getHome()` in the main runtime notification adapter or change request allocation without a separate decision.
+- Public-write, authoritative rendered-readback and final acknowledgement remain separate future units. An API response alone is not public success; only the rendered Moltbook green Verified badge confirms the public item.
+- **Production boundary:** this is candidate-only. Keep PR #963 open/draft/unmerged and Worker v331 live. No production Workflow resource/binding, deployment, D1/KV operation, migration, Cron/secret change, live Moltbook/AI request or public action. £0 / Cloudflare Free only; Gemma 4 26B unchanged.
+
+---
+
 ## 2026-12-21 — Durable source-by-source discovery uses existing D1 records and atomic finalisation
 
 **Decision ID:** RUSTY-20261221-019  
