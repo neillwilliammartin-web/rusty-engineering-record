@@ -320,6 +320,16 @@ jobs:
             "$RUNNER_TEMP/rusty-d1-daily-usage.json" \
             "$since" "$until"
 
+      - name: Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          node scripts/verify-rusty-cloudflare-free-reserve.mjs
+          echo "Account-wide AI/request reserves, Worker usage model, 48-hour natural Cron baseline and projected Workflow step reserve verified. Direct Workflow-step CPU acceptance is deferred until genuine post-activation instances exist."
+
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
         env:
@@ -886,7 +896,8 @@ jobs:
             "$RUNNER_TEMP/rusty-postactivation-d1-database-list.json" \
             "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
             "$since" "$until"
-          echo "Post-activation Free reserve passed on genuine natural Workflow instances; Cron launcher p95/max and direct Workflow-step p95/max are checked against the 5 ms/10 ms targets."
+          node scripts/verify-rusty-cloudflare-free-reserve.mjs
+          echo "Post-activation account-wide Free reserve passed on genuine natural Workflow instances; Cron launcher p95/max and all completed direct Workflow-step CPU samples are checked against the 5 ms p95 / 10 ms maximum targets."
 
       - name: Restore the previous Worker version if any post-upload stage left the candidate active
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
