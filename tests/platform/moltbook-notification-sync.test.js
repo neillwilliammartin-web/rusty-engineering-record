@@ -271,7 +271,7 @@ test('acknowledgement selection skips completed but unverified replies and retur
       id: entry.jobId,
       kind: 'notification-reply',
       state: 'completed',
-      payload: { notificationId: entry.notificationId }
+      payload: { notificationId: entry.notificationId, postId: 'post-' + entry.notificationId, parentCommentId: 'comment-' + entry.notificationId }
     });
     await repository.linkNotificationReplyJob(entry.notificationId, entry.jobId);
     await repository.setPublicOutcome(entry.jobId, {
@@ -282,7 +282,9 @@ test('acknowledgement selection skips completed but unverified replies and retur
         visible: true,
         threadListed: true,
         verificationStatus: entry.verificationStatus,
-        readbackSource: 'authenticated-thread-comments'
+        readbackSource: 'authenticated-thread-comments',
+        remoteId: 'reply-' + entry.notificationId,
+        readbackAt: checkedAt
       }
     });
   }
@@ -296,11 +298,33 @@ test('acknowledgement selection skips completed but unverified replies and retur
     draftReply: async () => ({ accepted: false }),
     clock: { now: () => checkedAt }
   });
+  const withoutRenderedProof = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
+  assert.deepEqual(withoutRenderedProof, { status: 'empty' });
+
+  const renderedReadbackEvidence = {
+    source: 'firecrawl-rendered-comments',
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: 'post-' + entries[1].notificationId,
+    parentCommentId: 'comment-' + entries[1].notificationId,
+    replyCommentId: 'reply-' + entries[1].notificationId,
+    verificationBadge: 'Verified',
+    verificationBadgeColor: 'green',
+    capturedAt: checkedAt
+  };
+  const recorded = await synchronizer.recordRenderedReplyReadbackWorkUnit({
+    replyJobId: entries[1].jobId,
+    renderedReadbackEvidence,
+    recordedAt: checkedAt
+  });
+  assert.equal(recorded.status, 'recorded');
   const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
   assert.deepEqual(selected, {
     status: 'available',
     notificationId: entries[1].notificationId,
-    replyJobId: entries[1].jobId
+    replyJobId: entries[1].jobId,
+    renderedReadbackEvidence
   });
   assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
 });
@@ -325,6 +349,7 @@ test('notification reply acknowledgement requires authoritative verified thread 
     state: 'completed',
     payload: { notificationId, postId: 'post-verified-ack', parentCommentId: 'comment-verified-ack' }
   });
+  await repository.linkNotificationReplyJob(notificationId, replyJobId);
   const synchronizer = createMoltbookNotificationSynchronizer({
     readClient: {
       async getNotifications() { return { notifications: [] }; },
@@ -386,14 +411,22 @@ test('notification reply acknowledgement requires authoritative verified thread 
     verificationBadgeColor: 'green',
     capturedAt: checkedAt
   };
-  const wrongRenderedProof = await synchronizer.acknowledgeReplyWorkUnit({
-    notificationId,
+  const wrongRenderedProof = await synchronizer.recordRenderedReplyReadbackWorkUnit({
     replyJobId,
-    acknowledgedAt: checkedAt,
-    renderedReadbackEvidence: { ...renderedReadbackEvidence, replyCommentId: 'another-reply' }
+    renderedReadbackEvidence: { ...renderedReadbackEvidence, replyCommentId: 'another-reply' },
+    recordedAt: checkedAt
   });
   assert.equal(wrongRenderedProof.status, 'held');
   assert.equal(wrongRenderedProof.reason, 'rendered-verified-public-readback-not-confirmed');
+
+  const recorded = await synchronizer.recordRenderedReplyReadbackWorkUnit({
+    replyJobId,
+    renderedReadbackEvidence,
+    recordedAt: checkedAt
+  });
+  assert.equal(recorded.status, 'recorded');
+  assert.equal(recorded.replyJobId, replyJobId);
+  assert.equal(recorded.renderedReadbackEvidence.verificationBadge, 'Verified');
 
   const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
     notificationId, replyJobId, acknowledgedAt: checkedAt, renderedReadbackEvidence
