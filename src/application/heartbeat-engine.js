@@ -1030,6 +1030,168 @@ async function finishAtHeartbeatDeadline(input, ports) {
   });
 }
 
+/**
+ * Submit one already-reserved public action. This is deliberately separate
+ * from API readback so a durable Workflow can checkpoint the transport result
+ * before starting a GET-only observation step. The caller owns intent
+ * persistence, usage reservation and zero-retry Workflow semantics.
+ */
+export async function submitPublicActionWorkUnit({ platform, intent } = {}) {
+  if (!platform || typeof platform.submit !== 'function' ||
+      !intent || typeof intent !== 'object' || Array.isArray(intent) ||
+      typeof intent.id !== 'string' || !intent.id.trim() ||
+      typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
+      typeof intent.kind !== 'string' || !intent.kind.trim()) {
+    throw new TypeError('public action submission requires a platform and saved intent');
+  }
+  let transportOutcome;
+  let submissionResult = null;
+  try {
+    submissionResult = await platform.submit({
+      id: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      kind: intent.kind,
+      sourceId: intent.sourceId,
+      payload: intent.payload
+    });
+    transportOutcome = submissionResult?.accepted === true ? 'accepted'
+      : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
+      transportOutcome = 'disabled';
+      submissionResult = { notSent: true, reason: 'public-actions-disabled' };
+    } else {
+      transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+    }
+  }
+  return Object.freeze({ transportOutcome, submissionResult });
+}
+
+/**
+ * Perform one API-only public readback for a previously submitted intent.
+ * This function never submits or retries the public action. Its bounded result
+ * is safe to checkpoint independently from the submission step.
+ */
+export async function readPublicActionWorkUnit({
+  platform,
+  intent,
+  submissionResult = null,
+  transportOutcome,
+  nowProvider
+} = {}) {
+  if (!platform || typeof platform.readPublic !== 'function' ||
+      !intent || typeof intent !== 'object' || Array.isArray(intent) ||
+      typeof intent.id !== 'string' || !intent.id.trim() ||
+      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled'].includes(transportOutcome) ||
+      typeof nowProvider !== 'function') {
+    throw new TypeError('public action readback requires a saved intent, transport result and clock');
+  }
+  let publicReadback = 'unavailable';
+  let publicMetrics = {};
+  let publicReadbackEvidence = {
+    available: false,
+    visible: false,
+    verificationStatus: 'unknown',
+    evidence: 'public-readback-not-completed'
+  };
+  if (transportOutcome === 'disabled') {
+    publicReadback = 'not-visible';
+    publicReadbackEvidence = {
+      available: false,
+      visible: false,
+      verificationStatus: 'not-required',
+      evidence: 'public-actions-disabled-before-network',
+      readbackAt: timestamp(nowProvider())
+    };
+  } else {
+    let result = null;
+    try {
+      result = await platform.readPublic(intent.id, intent, submissionResult);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      const readbackAt = timestamp(nowProvider());
+      publicReadbackEvidence = {
+        available: false,
+        visible: false,
+        verificationStatus: 'unknown',
+        evidence: 'public-readback-threw-before-confirmation',
+        errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : 'unknown',
+        readbackAt
+      };
+      return Object.freeze({
+        publicReadback: 'unavailable',
+        publicMetrics,
+        publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+        readbackAt
+      });
+    }
+    const readbackAt = timestamp(nowProvider());
+    const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
+    const verificationConfirmed = commentAction
+      ? result?.verificationStatus === 'verified'
+      : ['verified', 'not-required'].includes(result?.verificationStatus);
+    const verifiedPublicResult = result?.visible === true &&
+      result?.verified === true && verificationConfirmed;
+    publicReadback = verifiedPublicResult ? 'visible'
+      : (result?.available === true && result?.visible === true ? 'visible-unverified'
+        : result?.available === false ? 'unavailable' : 'not-visible');
+    if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
+      publicMetrics = result.metrics;
+    }
+    const remoteId = typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId)
+      ? result.remoteId : null;
+    const threadPostId = intent.kind === 'post' ? remoteId
+      : (intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId);
+    const safeThreadPostId = typeof threadPostId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId)
+      ? threadPostId : null;
+    const publicUrl = intent.kind === 'post' && remoteId
+      ? `https://www.moltbook.com/post/${encodeURIComponent(remoteId)}`
+      : intent.kind === 'thread-participation' && safeThreadPostId
+        ? `https://www.moltbook.com/post/${encodeURIComponent(safeThreadPostId)}`
+        : intent.kind === 'follow-agent' && typeof intent.payload?.agentName === 'string'
+          ? `https://www.moltbook.com/u/${encodeURIComponent(intent.payload.agentName)}`
+          : null;
+    publicReadbackEvidence = {
+      available: result?.available === true,
+      visible: result?.visible === true,
+      remoteId,
+      threadPostId: safeThreadPostId,
+      publicUrl,
+      verificationStatus: typeof result?.verificationStatus === 'string'
+        ? result.verificationStatus : 'unknown',
+      ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
+      ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
+      ...(result?.threadListed === true ? { threadListed: true } : {}),
+      ...(typeof result?.profileVerificationStatus === 'string'
+        ? { profileVerificationStatus: result.profileVerificationStatus } : {}),
+      ...(typeof result?.apiVerificationStatus === 'string'
+        ? { apiVerificationStatus: result.apiVerificationStatus } : {}),
+      ...(typeof result?.renderedVerificationStatus === 'string'
+        ? { renderedVerificationStatus: result.renderedVerificationStatus } : {}),
+      ...(typeof result?.profileReadbackSource === 'string'
+        ? { profileReadbackSource: result.profileReadbackSource } : {}),
+      ...(typeof result?.readbackSource === 'string' ? { readbackSource: result.readbackSource } : {}),
+      evidence: typeof result?.evidence === 'string'
+        ? result.evidence.slice(0, 240) : 'readback-evidence-not-provided',
+      readbackAt
+    };
+    return Object.freeze({
+      publicReadback,
+      publicMetrics,
+      publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+      readbackAt
+    });
+  }
+  const readbackAt = timestamp(nowProvider());
+  return Object.freeze({
+    publicReadback,
+    publicMetrics,
+    publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+    readbackAt
+  });
+}
+
 function safePlatformRejectionReason(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   return value
@@ -2664,115 +2826,22 @@ export async function runHeartbeat(input, ports) {
   const running = transitionJob(job, 'running', { reason: 'intent-saved; awaiting public result' });
   await replaceAndSave(input, ports, job, running);
 
-  let transportOutcome;
-  let submissionResult = null;
-  try {
-    if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
-    submissionResult = await ports.platform.submit({
-      id: intent.id,
-      idempotencyKey: intent.idempotencyKey,
-      kind: intent.kind,
-      sourceId: intent.sourceId,
-      payload: intent.payload
-    });
-    transportOutcome = submissionResult?.accepted === true ? 'accepted'
-      : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
-      transportOutcome = 'disabled';
-      submissionResult = { notSent: true, reason: 'public-actions-disabled' };
-    } else {
-      transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
-    }
-  }
-
-  let publicReadback = 'unavailable';
-  let publicMetrics = {};
-  let publicReadbackEvidence = {
-    available: false,
-    visible: false,
-    verificationStatus: 'unknown',
-    evidence: 'public-readback-not-completed'
-  };
-  if (transportOutcome === 'disabled') {
-    // The environment gate proves the action was never sent. Do not perform a
-    // readback (which is also blocked in the isolated Worker) or classify a
-    // known no-send as an uncertain public outcome.
-    publicReadback = 'not-visible';
-    publicReadbackEvidence = {
-      available: false,
-      visible: false,
-      verificationStatus: 'not-required',
-      evidence: 'public-actions-disabled-before-network',
-      readbackAt: now
-    };
-  } else {
-    try {
-      const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
-      refreshClock();
-      const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
-      const verificationConfirmed = commentAction
-        ? result?.verificationStatus === 'verified'
-        : ['verified', 'not-required'].includes(result?.verificationStatus);
-      const verifiedPublicResult = result?.visible === true &&
-        result?.verified === true && verificationConfirmed;
-      publicReadback = verifiedPublicResult ? 'visible'
-        : (result?.available === true && result?.visible === true ? 'visible-unverified'
-          : result?.available === false ? 'unavailable' : 'not-visible');
-      if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
-        publicMetrics = result.metrics;
-      }
-      const remoteId = typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId)
-        ? result.remoteId : null;
-      const threadPostId = intent.kind === 'post' ? remoteId
-        : (intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId);
-      const safeThreadPostId = typeof threadPostId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId)
-        ? threadPostId : null;
-      const publicUrl = intent.kind === 'post' && remoteId
-        ? `https://www.moltbook.com/post/${encodeURIComponent(remoteId)}`
-        : intent.kind === 'thread-participation' && safeThreadPostId
-          ? `https://www.moltbook.com/post/${encodeURIComponent(safeThreadPostId)}`
-          : intent.kind === 'follow-agent' && typeof intent.payload?.agentName === 'string'
-            ? `https://www.moltbook.com/u/${encodeURIComponent(intent.payload.agentName)}`
-            : null;
-      publicReadbackEvidence = {
-        available: result?.available === true,
-        visible: result?.visible === true,
-        remoteId,
-        threadPostId: safeThreadPostId,
-        publicUrl,
-        verificationStatus: typeof result?.verificationStatus === 'string'
-          ? result.verificationStatus : 'unknown',
-        ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
-        ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
-        ...(result?.threadListed === true ? { threadListed: true } : {}),
-        ...(typeof result?.profileVerificationStatus === 'string'
-          ? { profileVerificationStatus: result.profileVerificationStatus } : {}),
-        ...(typeof result?.apiVerificationStatus === 'string'
-          ? { apiVerificationStatus: result.apiVerificationStatus } : {}),
-        ...(typeof result?.renderedVerificationStatus === 'string'
-          ? { renderedVerificationStatus: result.renderedVerificationStatus } : {}),
-        ...(typeof result?.profileReadbackSource === 'string'
-          ? { profileReadbackSource: result.profileReadbackSource } : {}),
-        ...(typeof result?.readbackSource === 'string' ? { readbackSource: result.readbackSource } : {}),
-        evidence: typeof result?.evidence === 'string' ? result.evidence.slice(0, 240) : 'readback-evidence-not-provided',
-        readbackAt: now
-      };
-    } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-      refreshClock();
-      publicReadback = 'unavailable';
-      publicReadbackEvidence = {
-        available: false,
-        visible: false,
-        verificationStatus: 'unknown',
-        evidence: 'public-readback-threw-before-confirmation',
-        errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : 'unknown',
-        readbackAt: now
-      };
-    }
-  }
+  if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
+  const submission = await submitPublicActionWorkUnit({ platform: ports.platform, intent });
+  const transportOutcome = submission.transportOutcome;
+  const submissionResult = submission.submissionResult;
+  const readback = await readPublicActionWorkUnit({
+    platform: ports.platform,
+    intent,
+    submissionResult,
+    transportOutcome,
+    nowProvider: refreshClock
+  });
+  now = readback.readbackAt;
+  nowMs = Date.parse(now);
+  const publicReadback = readback.publicReadback;
+  const publicMetrics = readback.publicMetrics;
+  const publicReadbackEvidence = readback.publicReadbackEvidence;
 
   const acceptedAndVerified = transportOutcome === 'accepted' &&
     submissionResult?.accepted === true &&
