@@ -193,7 +193,7 @@ export function parsePostItems(text, domEvidence = null) {
       kind: 'post',
       domId: domItem?.id ?? null,
       domIdAttribute: domItem?.idAttribute ?? null,
-      permalink: matchingPermalink(domEvidence, title) ?? domItem?.links?.[0] ?? null,
+      permalink: domItem?.links?.[0] ?? matchingPermalink(domEvidence, title) ?? null,
       submolt: header.split('·')[0].trim(),
       dateLabel: header.split('·').slice(1).join('·').replace(/(?:✅|✓)?\s*Verified\b/iu, '').trim(),
       title,
