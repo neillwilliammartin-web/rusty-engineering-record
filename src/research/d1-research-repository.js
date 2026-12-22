@@ -592,7 +592,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const updatedAt = clock();
       const saved = { ...record, updatedAt };
       const result = await run(
-        "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND json_extract(payload_json, '$.status') = 'deferred' AND json_extract(payload_json, '$.requestHeartbeatId') <> ?",
+        "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND json_extract(payload_json, '$.status') = 'deferred' AND COALESCE(json_extract(payload_json, '$.requestHeartbeatId'), '') <> ?",
         updatedAt, JSON.stringify(saved), record.id, record.requestHeartbeatId
       );
       const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
