@@ -362,7 +362,7 @@ test('allows legacy Cron CPU over-target only as a predeployment baseline before
   assert.equal(result.scheduledCpuP95Ms, 650);
   assert.equal(result.scheduledCpuMaxMs, 650);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
-  assert.equal(result.workflowStepCpuTargetMet, false);
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('separates pre-activation Cron baseline from post-activation launcher CPU acceptance', () => {
@@ -435,7 +435,7 @@ test('keeps legacy Worker invocation CPU as a baseline before Workflow activatio
     })
   });
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
-  assert.equal(result.workflowStepCpuTargetMet, false);
+  assert.equal(result.workflowStepCpuTargetMet, null);
   assert.equal(result.workerInvocationCpuP95Ms, 650);
   assert.equal(result.workerInvocationCpuP999MaxMs, 650);
 });
@@ -671,7 +671,7 @@ test('retains Worker invocation CPU p99.9 as supplementary diagnostics when per-
     })
   });
   assert.equal(result.workerInvocationCpuP999MaxMs, 10);
-  assert.equal(result.workflowStepCpuTargetMet, true);
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('reports Worker invocation errors separately without substituting them for per-step CPU evidence', () => {
@@ -684,7 +684,7 @@ test('reports Worker invocation errors separately without substituting them for 
     })
   });
   assert.equal(result.workerInvocationCpuErrorCount, 12);
-  assert.equal(result.workflowStepCpuTargetMet, true);
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('fails closed when active Workflow Worker invocation CPU quantiles are incomplete', () => {
