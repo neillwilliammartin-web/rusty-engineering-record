@@ -293,6 +293,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
   if (job.kind === 'thread-participation') {
     requiredMethods.push('getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
+  } else if (readbackOnly && job.kind === 'follow-agent') {
+    requiredMethods.push('getCommunityActionReservation');
   }
   const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
   if (!storage || missingStorageMethods.length) {
@@ -312,7 +314,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     createdAt: job.createdAt ?? observedAt
   });
 
-  if (job.kind === 'follow-agent') {
+  if (!readbackOnly && job.kind === 'follow-agent') {
     const eligibilityAt = Date.parse(intent.payload?.eligibilityObservedAt ?? intent.payload?.followingStateObservedAt ?? '');
     const eligibilityAge = Date.parse(observedAt) - eligibilityAt;
     if (!Number.isFinite(eligibilityAt) || eligibilityAge < 0 || eligibilityAge > 6 * 60 * 60 * 1000) {
@@ -323,17 +325,19 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   let existingCommunityReservation = null;
-  if (readbackOnly && job.kind === 'thread-participation' && job.state === 'held') {
+  if (readbackOnly && ['follow-agent', 'thread-participation'].includes(job.kind) &&
+      ['held', 'deferred'].includes(job.state)) {
     job = transitionJob(job, 'queued', { reason: 'readback-only-recovery-requeued' });
     await saveJob(job, storage, jobs);
-  } else if (readbackOnly && job.kind === 'thread-participation' && job.state === 'completed') {
+  } else if (readbackOnly && ['follow-agent', 'thread-participation'].includes(job.kind) &&
+      job.state === 'completed') {
     // A completed queue record can still have an uncertain public outcome.
     // Reopen it only inside this explicit GET-only recovery path; the submit
     // method is never called while readbackOnly is true.
     job = createJob({ ...job, state: 'running', reason: 'readback-only-recovery-requeued', nextAttemptAt: null });
     await saveJob(job, storage, jobs);
   }
-  if (job.kind === 'thread-participation') {
+  if (job.kind === 'thread-participation' || (readbackOnly && job.kind === 'follow-agent')) {
     const proposedReservationKey = reservationKey(job, observedAt);
     try {
       existingCommunityReservation = await storage.getCommunityActionReservation(proposedReservationKey);
@@ -342,7 +346,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
     }
   }
-  if (readbackOnly && job.kind === 'thread-participation' &&
+  if (readbackOnly && ['follow-agent', 'thread-participation'].includes(job.kind) &&
       (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
     const reason = existingCommunityReservation
       ? 'readback-recovery-reservation-released'

@@ -32,6 +32,20 @@ const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
   'public-readback-unavailable'
 ]);
 
+function resolveEffectiveWorkProfile(input) {
+  const explicitProfile = ['a', 'b', 'all'].includes(input?.workProfile) ? input.workProfile : null;
+  const scheduledAt = Number.isFinite(input?.scheduledTime)
+    ? input.scheduledTime
+    : Date.parse(input?.scheduledAt ?? input?.wakeSlot ?? '');
+  const minute = Number.isFinite(scheduledAt) ? new Date(scheduledAt).getUTCMinutes() : null;
+  const scheduledProfile = minute === 15 ? 'a' : minute === 45 ? 'b' : null;
+  if (scheduledProfile && explicitProfile && explicitProfile !== 'all' &&
+      explicitProfile !== scheduledProfile) {
+    throw new TypeError('heartbeat work profile does not match its natural UTC schedule slot');
+  }
+  return scheduledProfile ?? explicitProfile ?? 'all';
+}
+
 function isNotificationOnlyBudgetDiagnostics(diagnostics) {
   if (diagnostics?.actionKind !== 'notification-reply' || diagnostics.sharedBudget) return false;
   const buckets = Array.isArray(diagnostics.limitingBuckets) ? diagnostics.limitingBuckets : [];
@@ -1585,6 +1599,12 @@ export async function runHeartbeat(input, ports) {
     throw new TypeError('heartbeat ports are incomplete');
   }
 
+  // The Workflow supplies an explicit profile. The legacy scheduled fallback
+  // supplies only the natural Cron timestamp, so derive the same A/B split
+  // here before selecting any public action.
+  const effectiveWorkProfile = resolveEffectiveWorkProfile(input);
+  input.workProfile = effectiveWorkProfile;
+
   let now = timestamp(ports.clock.now());
   let nowMs = Date.parse(now);
   const refreshClock = () => {
@@ -1837,7 +1857,11 @@ export async function runHeartbeat(input, ports) {
   };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
+    // Existing uncertain submissions retain their GET-only reconciliation
+    // path on Profile B. No new public action kind may enter the legacy
+    // scheduled fallback on that profile.
     if (isReadbackRecoveryJob(candidate)) return true;
+    if (effectiveWorkProfile === 'b' && PUBLIC_ACTION_KINDS.has(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
       canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind) &&
@@ -2314,7 +2338,10 @@ export async function runHeartbeat(input, ports) {
 
   if (job.kind === 'follow-agent' || job.kind === 'thread-participation') {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
-    const communityResult = await executeCommunityActionJob({ job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs });
+    const communityResult = await executeCommunityActionJob({
+      job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs,
+      readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job)
+    });
     if (communityResult.conservativeWriteGapStartedAt) input.heartbeatState.lastPublicWriteAt = communityResult.conservativeWriteGapStartedAt;
     else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
     if (job.kind === 'thread-participation' &&

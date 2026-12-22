@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
+import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
 import { runPublicActionPreparationStep } from '../../src/worker/public-action-workflow-coordinator.js';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 import { createJob } from '../../src/domain/jobs.js';
@@ -75,6 +76,67 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   };
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
 }
+
+test('legacy :45 Profile B blocks new follow and joined-thread public actions', async () => {
+  const scheduledAt = '2026-12-22T00:45:00.000Z';
+  for (const kind of ['follow-agent', 'thread-participation']) {
+    const h = createHarness({ now: scheduledAt });
+    const { ports, calls } = communityPorts(h);
+    const payload = kind === 'follow-agent'
+      ? { agentId: 'agent-1', agentName: 'Agent One', followingStateObservedAt: scheduledAt }
+      : makeJob('thread-participation', 'profile-b-thread-payload').payload;
+    const candidate = makeJob(kind, 'profile-b-new-' + kind, 2, { scheduledAt, payload });
+    const result = await runHeartbeat({
+      runId: 'profile-b-new-' + kind,
+      logicalHeartbeatId: 'profile-b-new-' + kind,
+      scheduledTime: Date.parse(scheduledAt),
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, ports);
+    assert.equal(result.publicWrites, 0, kind + ' must not create a new public write on Profile B');
+    assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
+    assert.equal(calls.submits.length, 0, kind + ' must not reach the community submit adapter');
+  }
+});
+
+test('follow-agent readback-only recovery reuses its saved reservation and never submits', async () => {
+  const h = createHarness({ now });
+  const base = makeJob('follow-agent', 'follow-readback-only', 6, {
+    payload: {
+      agentId: 'agent-1',
+      agentName: 'Agent One',
+      followingStateObservedAt: now
+    }
+  });
+  const key = base.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const recovery = createJob({
+    ...base,
+    state: 'queued',
+    payload: { ...base.payload, communityReservationKey: key }
+  });
+  const { ports, repository, calls } = communityPorts(h, { visible: [recovery.id] });
+  await saveOriginalIntent(ports.storage, recovery);
+  await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'follow-agent', now });
+
+  const result = await executeCommunityActionJob({
+    job: recovery,
+    now,
+    storage: ports.storage,
+    communityActions: ports.communityActions,
+    jobs: [recovery],
+    readbackOnly: true
+  });
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls.submits, []);
+  assert.deepEqual(calls.readbacks, [recovery.id]);
+  assert.deepEqual(calls.readbackOptions, [{ recovery: true }]);
+});
 
 test('two older thread reservations are read back in their reserved lane without consuming the fresh action slot', async () => {
   const h = createHarness({ now, visibleIds: ['fresh-comment'] });

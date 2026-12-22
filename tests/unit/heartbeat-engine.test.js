@@ -16,6 +16,72 @@ function job(id, kind, priority, now, scheduledAt = null) {
   });
 }
 
+test('legacy :45 Profile B blocks new posts, ordinary comments and notification replies', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  for (const kind of ['post', 'ordinary-comment', 'notification-reply']) {
+    const h = createHarness({ now });
+    const candidate = job('profile-b-new-' + kind, kind, 2, now, now);
+    const result = await engine.runHeartbeat({
+      runId: 'profile-b-new-' + kind,
+      logicalHeartbeatId: 'profile-b-new-' + kind,
+      scheduledTime: Date.parse(now),
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, h.ports);
+    assert.equal(result.publicWrites, 0, kind + ' must not create a new public write on Profile B');
+    assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
+    assert.equal(h.platform.writes.length, 0, kind + ' must not reach the platform submit adapter');
+  }
+});
+
+test('Profile B preserves GET-only recovery for an existing uncertain public comment', async () => {
+  const firstAt = '2026-12-22T00:15:00.000Z';
+  const secondAt = '2026-12-22T00:45:00.000Z';
+  const h = createHarness({ now: firstAt });
+  const candidate = job('profile-b-existing-uncertain-comment', 'ordinary-comment', 2, firstAt, firstAt);
+  const first = await engine.runHeartbeat({
+    runId: 'profile-a-start-uncertain-comment',
+    logicalHeartbeatId: 'profile-a-start-uncertain-comment',
+    scheduledTime: Date.parse(firstAt),
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+  assert.equal(first.resolution.state, 'uncertain');
+  assert.equal(first.publicWrites, 1);
+
+  h.clock.set(secondAt);
+  const recoveryJob = createJob({
+    ...first.job,
+    state: 'queued',
+    reason: 'retrying-readback-only-recovery',
+    nextAttemptAt: null
+  });
+  h.platform.readbacks.push(recoveryJob.id);
+  const second = await engine.runHeartbeat({
+    runId: 'profile-b-readback-only-comment',
+    logicalHeartbeatId: 'profile-b-readback-only-comment',
+    scheduledTime: Date.parse(secondAt),
+    leaseMs: 60_000,
+    jobs: [recoveryJob],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 1, 'Profile B must not resubmit the uncertain comment');
+});
+
 test('public submission and API readback are independent bounded work units', async () => {
   const intent = {
     id: 'workflow-public-action-1',
