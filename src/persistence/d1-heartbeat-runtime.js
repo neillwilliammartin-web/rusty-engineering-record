@@ -436,6 +436,52 @@ export function createD1HeartbeatRuntime({
           });
         }
 
+        // Persist the durable side-effect record before settling reservations.
+        // If this D1 write fails, the reservation remains open and the next
+        // natural recovery wake can safely retry the same GET-only reconciliation.
+        if (job.state === 'held') {
+          const queued = transitionJob(job, 'queued', {
+            reason: 'stale-action-recovery-confirmed',
+            nextAttemptAt: null
+          });
+          if (await repository.updateJob(queued) !== true) {
+            throw new Error('stale-action-job-requeue-not-confirmed');
+          }
+          job = queued;
+        } else if (job.state === 'failed') {
+          const running = createJob({
+            ...job,
+            state: 'running',
+            reason: 'stale-action-recovery-readback',
+            nextAttemptAt: null
+          });
+          if (await repository.updateJob(running) !== true) {
+            throw new Error('stale-action-failed-job-reopen-not-confirmed');
+          }
+          job = running;
+        }
+        if (job.kind === 'thread-participation') {
+          await saveConfirmedConversationRecord({
+            job, now: at, readback: publicReadback, storage: repository
+          });
+        } else if (job.kind === 'follow-agent') {
+          const agentId = String(job.payload?.agentId ?? '');
+          const agentName = String(job.payload?.agentName ?? '');
+          if (!agentId || !agentName || typeof repository.saveResearchRecord !== 'function') {
+            throw new Error('stale-followed-agent-record-identity-or-storage-unavailable');
+          }
+          await repository.saveResearchRecord({
+            id: 'followed-agent:' + agentId,
+            kind: 'followed-agent',
+            lane: 'moltbook',
+            subjectId: agentId,
+            title: agentName,
+            status: 'confirmed',
+            createdAt: at,
+            evidence: { source: 'authoritative-following-readback', jobId: job.id }
+          });
+        }
+
         for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
           if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
           await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
@@ -490,31 +536,6 @@ export function createD1HeartbeatRuntime({
           continue;
         }
         if (job.state === 'running') {
-          if (job.kind === 'thread-participation') {
-            await saveConfirmedConversationRecord({
-              job, now: at, readback: finalisation.publicReadback, storage: repository
-            });
-          } else if (job.kind === 'follow-agent') {
-            const agentId = String(job.payload?.agentId ?? '');
-            const agentName = String(job.payload?.agentName ?? '');
-            if (!agentId || !agentName || typeof repository.saveResearchRecord !== 'function') {
-              throw new Error('stale-followed-agent-record-identity-or-storage-unavailable');
-            }
-            // A stale follow can be confirmed by the authoritative following
-            // list just like the normal executor path. Persist the durable
-            // followed-agent marker before completing the job, or later scans
-            // could rediscover and follow the same account again.
-            await repository.saveResearchRecord({
-              id: 'followed-agent:' + agentId,
-              kind: 'followed-agent',
-              lane: 'moltbook',
-              subjectId: agentId,
-              title: agentName,
-              status: 'confirmed',
-              createdAt: at,
-              evidence: { source: 'authoritative-following-readback', jobId: job.id }
-            });
-          }
           const completed = transitionJob(job,'completed',{reason:finalisation.reason});
           if (await repository.updateJob(completed) !== true) {
             throw new Error('stale-action-job-completion-not-confirmed');
