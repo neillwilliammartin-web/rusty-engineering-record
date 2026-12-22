@@ -110,6 +110,7 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workersAiWorkingLimit: 6_821,
   workersRequestsPerDay: 100_000,
   workersRequestsWorkingLimit: 75_000,
+  workerCpuLimitMs: 10,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
   workflowStepsPerHeartbeat: 45,
@@ -197,6 +198,13 @@ function readWorkflowInventory(response) {
     const errored = safeAnalyticsInteger(instances.errored, 'Workflow errored instance');
     requireCondition(activeCount === 0 && errored === 0,
       'A Cloudflare Workflow has active or errored instances; wait for clean completion before release.');
+    if (workflow.script_deleted === true) {
+      const totalInstances = safeAnalyticsInteger(instances.total, 'deleted Workflow total instance');
+      const completedInstances = safeAnalyticsInteger(instances.complete, 'deleted Workflow completed instance');
+      const terminatedInstances = safeAnalyticsInteger(instances.terminated, 'deleted Workflow terminated instance');
+      requireCondition(totalInstances === 0 && completedInstances === 0 && terminatedInstances === 0,
+        'A deleted Cloudflare Workflow still has completed or terminated instances; account-wide step usage cannot be verified.');
+    }
   }
   const plannedStepsPerDay = FREE_PLAN_LIMITS.workflowStepsPerHeartbeat * FREE_PLAN_LIMITS.heartbeatsPerDay;
   requireCondition(plannedStepsPerDay <= FREE_PLAN_LIMITS.workflowStepsWorkingLimit &&
@@ -273,8 +281,14 @@ function readRustyWorkerUsageModel(response) {
   if (cpuLimitMs !== null) {
     requireCondition(Number.isSafeInteger(cpuLimitMs) && cpuLimitMs > 0,
       'Cloudflare returned an invalid Rusty Worker CPU limit.');
+    requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.workerCpuLimitMs,
+      'Rusty Worker configured CPU limit exceeds the Cloudflare Free-plan 10 ms allowance.');
   }
-  return { workerUsageModel: usageModel, workerConfiguredCpuLimitMs: cpuLimitMs };
+  return {
+    workerUsageModel: usageModel,
+    workerConfiguredCpuLimitMs: cpuLimitMs,
+    freeWorkerCpuLimitMs: FREE_PLAN_LIMITS.workerCpuLimitMs
+  };
 }
 
 export function evaluateCloudflareFreeReserve({

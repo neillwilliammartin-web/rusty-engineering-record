@@ -95,6 +95,20 @@ test('fails closed when the Rusty Worker usage model cannot be verified', () => 
   }), /usage model/);
 });
 
+test('rejects a Worker CPU override above the Cloudflare Free allowance', () => {
+  assert.throws(() => evaluate({
+    workerSettingsResponse: workerSettingsResponse('bundled', { cpu_ms: 30 })
+  }), /exceeds the Cloudflare Free-plan 10 ms allowance/);
+});
+
+test('reports the Free-compatible Worker CPU setting when Cloudflare returns one', () => {
+  const result = evaluate({
+    workerSettingsResponse: workerSettingsResponse('bundled', { cpu_ms: 10 })
+  });
+  assert.equal(result.workerConfiguredCpuLimitMs, 10);
+  assert.equal(result.freeWorkerCpuLimitMs, 10);
+});
+
 test('accepts account-wide AI, Worker request and Workflow usage with protected Free reserves', () => {
   const result = evaluate();
   assert.equal(result.accountWideWorkersAiNeurons, 250.4);
@@ -242,6 +256,23 @@ test('rejects Workflow instance data when the expected Workflow is absent', () =
   assert.throws(() => evaluate({
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /supplied without the expected active Rusty Workflow/);
+});
+
+test('fails closed when a deleted Workflow still has completed or terminated instances', () => {
+  for (const state of ['complete', 'terminated']) {
+    const instances = {
+      total: 1, queued: 0, running: 0, waiting: 0, errored: 0,
+      complete: 0, terminated: 0
+    };
+    instances[state] = 1;
+    assert.throws(() => evaluate({
+      workflowResponse: workflowResponse([{
+        name: 'rusty-diagnostics-workflow-20261125',
+        script_deleted: true,
+        instances
+      }])
+    }), /deleted Cloudflare Workflow still has completed or terminated instances/);
+  }
 });
 
 test('fails closed when a deleted Workflow still has active or errored instances', () => {
