@@ -317,7 +317,6 @@ jobs:
             "$RUNNER_TEMP/rusty-d1-daily-usage.json" \
             "$since" "$until"
 
-
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
         env:
