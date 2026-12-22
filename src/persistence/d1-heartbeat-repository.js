@@ -555,6 +555,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         FROM rusty_runtime_records AS job
         WHERE job.record_type='job'
         AND (job.state IN ('queued','deferred') OR
+          (job.state='running' AND EXISTS (
+            SELECT 1 FROM rusty_runtime_records AS submission
+            WHERE submission.record_type='action_submission'
+              AND submission.parent_id=job.record_id
+              AND submission.state IN ('started','receipt-saved')
+          )) OR
           (job.state='held' AND (
             json_extract(job.payload_json,'$.reason') IN (${readbackReasonPlaceholders})
             OR (
