@@ -80,11 +80,11 @@ test('rollback deletes only the exact newly-created empty Workflow resource afte
   assert.match(releaseWorkflow.slice(registration, rollback), /echo "workflow_id=/);
   assert.match(block, /WORKFLOW_PREEXISTING/);
   assert.match(block, /CREATED_WORKFLOW_ID/);
-  assert.match(block, /result\\.id == \\$id/);
-  assert.match(block, /instances\\.queued/);
-  assert.match(block, /instances\\.complete/);
-  assert.match(block, /instances\\.terminated/);
-  assert.match(block, /all\\(\\. == 0\\)/);
+  assert.match(block, /result\.id == \$id/);
+  assert.match(block, /instances\.queued/);
+  assert.match(block, /instances\.complete/);
+  assert.match(block, /instances\.terminated/);
+  assert.match(block, /all\(\. == 0\)/);
   assert.match(block, /--request DELETE/);
   assert.match(block, /Preserved the Workflow resource because it has existing or unverified instances/);
   assert.ok(block.indexOf('Previous Worker version restored to 100 percent') <
