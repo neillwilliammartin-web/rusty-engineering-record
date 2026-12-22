@@ -471,7 +471,11 @@ test('fails closed when another active Workflow could consume account step allow
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
+      id: 'rusty-workflow-resource-id',
       name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      schedules: [],
       script_deleted: false,
       instances: { queued: 0, running: 1, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
@@ -479,7 +483,11 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
   }), /active or errored instances/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
+      id: 'rusty-workflow-resource-id',
       name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      schedules: [],
       script_deleted: false,
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 1, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
@@ -487,7 +495,11 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
   }), /active or errored instances/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
+      id: 'rusty-workflow-resource-id',
       name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      schedules: [],
       script_deleted: false,
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
