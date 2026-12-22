@@ -1130,7 +1130,7 @@ test('a no-challenge submission hint cannot override pending public comment veri
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 test('post readback confirms owner visibility while retaining a pending challenge status', async () => {
@@ -1256,7 +1256,7 @@ test('pending individual comment is visible but not verified', async () => {
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.remoteId, 'reply-pending');
-  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 
@@ -1572,7 +1572,7 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(health.available, true);
   assert.equal(health.publicFeed.source, 'anonymous-public-profile-api-posts-and-comments');
   assert.equal(health.publicFeed.posts[0].publiclyListed, true);
-  assert.equal(health.publicFeed.posts[0].profileListedAndVerified, true);
+  assert.equal(health.publicFeed.posts[0].profileListedAndVerified, false);
   assert.equal(health.publicFeed.postsReturnedByRenderedProfile, null);
 
   const action = intent('post', 'post-slot', {
@@ -1583,8 +1583,8 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   });
   assert.equal(readback.available, true);
   assert.equal(readback.visible, true);
-  assert.equal(readback.verified, true);
-  assert.equal(readback.evidence, 'individual-post-and-public-profile-api-list-confirmed');
+  assert.equal(readback.verified, false);
+  assert.equal(readback.evidence, 'individual-post-visible-but-rendered-profile-badge-not-confirmed');
   assert.equal(readback.profileListed, true);
   assert.equal(readback.renderedListed, null);
   assert.equal(readback.profileReadbackSource, 'anonymous-public-profile-api-only');
@@ -1680,7 +1680,7 @@ test('comment readback uses accepted submission time rather than the stale origi
   assert.equal(result.verified, false);
   assert.equal(result.remoteId, 'comment-current-submission');
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 
