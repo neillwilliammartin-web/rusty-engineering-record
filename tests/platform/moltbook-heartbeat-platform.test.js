@@ -1005,6 +1005,12 @@ test('rendered public Posts tab requires the exact card and the visible green ve
   assert.equal(parsed.posts.length, 2);
   assert.equal(parsed.posts[0].id, 'verified-one');
   assert.equal(parsed.posts[0].verificationStatus, 'verified');
+  const nonGreenHtml = renderProfilePage('rustybollocks', [
+    { id: 'gray-badge', title: 'Gray badge', created_at: '12/9/2026, 5:00:00 PM', verification_status: 'verified' }
+  ]).replace('text-green-400', 'text-gray-400');
+  const nonGreenParsed = parseMoltbookPublicProfilePosts(nonGreenHtml, 'rustybollocks');
+  assert.equal(nonGreenParsed.posts[0].verificationStatus, 'unverified',
+    'a tooltip and Verified label without green styling are not a green Verified badge');
   assert.equal(parsed.posts[1].id, 'pending-two');
   assert.equal(parsed.posts[1].verificationStatus, 'unverified');
 });
