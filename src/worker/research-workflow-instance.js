@@ -550,9 +550,12 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   if (resolution === 'uncertain') {
     return Object.freeze({ publicActionStatus: 'readback-pending', publicActionReadbackStatus: 'readback-pending' });
   }
-  const fallback = readbackOutcome.status ?? submissionOutcome?.status ?? 'not-run';
-  const status = fallback === 'processed' ? 'readback-unresolved' : fallback;
-  return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
+  const readbackStatus = readbackOutcome.status ?? 'not-required';
+  const publicActionStatus = submissionOutcome?.status ??
+    (readbackStatus === 'processed' ? 'readback-unresolved' : readbackStatus);
+  const publicActionReadbackStatus = readbackStatus === 'processed'
+    ? 'readback-unresolved' : readbackStatus;
+  return Object.freeze({ publicActionStatus, publicActionReadbackStatus });
 }
 
 function workflowStatusNeedsHold(value) {
