@@ -16,6 +16,76 @@ function job(id, kind, priority, now, scheduledAt = null) {
   });
 }
 
+test('shared public action selector preserves notification fairness and cross-lane priority', () => {
+  const now = Date.parse('2026-12-22T00:30:00.000Z');
+  const freshNotification = job(
+    'fresh-notification', 'notification-reply', 3, '2026-12-22T00:15:00.000Z'
+  );
+  const thread = job(
+    'joined-thread', 'thread-participation', 2, '2026-12-22T00:10:00.000Z'
+  );
+  const ordinary = job(
+    'ordinary-comment', 'ordinary-comment', 2, '2026-12-22T00:05:00.000Z'
+  );
+  const eligible = () => true;
+  const noRecovery = () => false;
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [freshNotification, thread],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: noRecovery
+  }).id, 'joined-thread');
+
+  const agedNotification = job(
+    'aged-notification', 'notification-reply', 3, '2026-12-21T23:59:00.000Z'
+  );
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [agedNotification, thread],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: noRecovery
+  }).id, 'aged-notification');
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [agedNotification, ordinary],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: noRecovery
+  }).id, 'ordinary-comment');
+});
+
+test('shared public action selector keeps fresh work ahead of readback recovery and excludes thread recovery', () => {
+  const now = Date.parse('2026-12-22T00:30:00.000Z');
+  const fresh = job('fresh-comment', 'ordinary-comment', 3, '2026-12-22T00:20:00.000Z');
+  const recovery = job('reply-recovery', 'notification-reply', 1, '2026-12-21T20:00:00.000Z');
+  const threadRecovery = job('thread-recovery', 'thread-participation', 1, '2026-12-21T20:00:00.000Z');
+  const recoveryIds = new Set([recovery.id, threadRecovery.id]);
+  const isRecovery = candidate => recoveryIds.has(candidate.id);
+  const eligible = () => true;
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [recovery, fresh],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: isRecovery
+  }).id, 'fresh-comment');
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [recovery],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: isRecovery
+  }).id, 'reply-recovery');
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [threadRecovery],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: isRecovery
+  }), null);
+});
+
 test('accepted and challenge-verified public writes are not held by unavailable readback', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
