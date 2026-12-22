@@ -1,3 +1,17 @@
+## 2026-12-22T04:25Z — candidate validation and root-cause evidence
+
+- PR #963 remains draft/unmerged; validated candidate SHA `810fbab564f38cb1396f28ab314eb69332616f11`; executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`.
+- All five exact-SHA gates passed on `810fbab564f38cb1396f28ab314eb69332616f11`: Source CI `50971394952` (**2,091/2,091 tests, zero failures**), first-pass writing `50971394818`, offline verification `50971394789`, fast PR feedback `50971394844`, offline CPU profile `50971395254`.
+- Source artifact `17510493658`; ZIP SHA-256 `03a048ad700904f857d688f62ca4d067e0366633d11bf97e9b5e0aa742385917`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`. Offline CPU profile artifact `17510317538`, ZIP SHA-256 `6e07cf5437606232ce66af97d0bc39380a4f302e0e4f6be3948db145a52ccb57`: verification candidate median415.3ms vs baseline549.3ms (24.4% lower); `normalizeEvidenceUncached` self time44.6ms vs162.2ms (72.5% lower); `editDistanceWithin` self time48.8ms vs67.6ms (27.8% lower). Largest sampled single Workflow unit5.4ms.
+- Candidate Workflow schedule parsing accepts second-level delivery delay and normalises to the UTC :15/:45 minute slot before deriving `scheduledAt` and stable heartbeat ID. Regression tests use :15:46Z and :45:46Z, matching observed production scheduledTime03:45:46Z.
+- The 48-hour legacy-Cron query at 2026-12-22T04:14:06.594Z covered 96 unique invocations (2026-12-20T04:04:06.594Z to 2026-12-22T04:04:06.594Z): 96 unique natural Cron invocations; p95 1,194.984 ms, max 2,041.38 ms (minimum 217.171 ms, average 694.948 ms, median 649.495 ms). The legacy Cron fails the Free CPU reference; Workflow per-step CPU has offline evidence only.
+- Seven production `RST-RUN-001` failures occurred 2026-12-21 16:15–19:15 UTC, all step1 with generic `Error` / `unclassified-runtime-error`, no source frame and zero trace errors in the sampled 404-span trace. The 03:45:46Z natural heartbeat later completed-with-holds without a trace-level error. Root cause remains unclassified; candidate adds bounded sanitised source-frame diagnostics.
+- The 03:45:46Z natural heartbeat completed-with-holds with two public writes; both replies were visible in the rendered Comments tab after HTTP201 responses, but exact per-item Verified attribution remains unproven.
+- Owner-merged PR #927 hourly rendered observer remains approved; one Firecrawl request captures Posts and Comments tabs. Latest capture showed both newest reply texts visible, but aggregate Verified-label counts do not prove per-item green badges. Current balance707/1,000; historical daily bins889 and by-key view differs; no additional/manual capture.
+- No production Workflow resource/binding, deployment, migration, secret change, public test action, manual capture or paid resource.
+
+---
+
 ## 2026-12-22T04:14Z — exact candidate gates, native schedule support and rendered readback
 
 - PR #963 remains draft/unmerged; PR #963 remains open/draft; intervening commits are documentation-only. Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`.

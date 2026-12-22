@@ -1,3 +1,15 @@
+## RUSTY-20261222-034 — delayed Workflow schedule and queued-intent crash fix
+
+- Validated candidate SHA `810fbab564f38cb1396f28ab314eb69332616f11`; executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`; all five workflows passed, Source CI **2,091/2,091**. Source artifact `17510493658`, ZIP SHA-256 `03a048ad700904f857d688f62ca4d067e0366633d11bf97e9b5e0aa742385917`, bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`.
+- Workflow schedule parser tolerates second-level delivery delay and normalises to UTC :15/:45 minute slot; tests cover :15:46 and :45:46, grounded in observed production scheduledTime03:45:46Z.
+- Added queued-intent-before-reservation crash test; no POST, no speculative outcome, GET remains in durable readback step.
+- Offline CPU profile shows verification median24.4% lower and normalizer self time72.5% lower; largest sampled single Workflow unit5.4ms. Offline only.
+- Seven historical RST-RUN-001 failures were step1 generic Errors with no source frame; candidate captures sanitised frames. Root cause remains open.
+- Existing owner-merged PR #927 observer remains approved; both newest reply texts visible, but per-item green Verified attribution is not proven. Firecrawl balance/history views disagree; no extra manual capture.
+- No production Workflow resource/binding, deployment, migration, secret change or paid service.
+
+---
+
 ## RUSTY-20261222-033 — native Workflow schedules and rendered public evidence
 
 - Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`; all five candidate workflows passed, Source CI **2,088/2,088**. Artifact `17509808670`, ZIP SHA-256 `ee4b22561093e7604561ccf8d3a76c833f3d4fdffe7c0c2a4ee5a9637cadec93`.

@@ -1,3 +1,16 @@
+## RUSTY-20261222-032 — normalise delayed Workflow schedules to the logical Cron slot
+
+- **Recorded:** 2026-12-22T04:25Z. Candidate PR #963, validated SHA `810fbab564f38cb1396f28ab314eb69332616f11`, executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`.
+- Production scheduled Worker telemetry shows a natural :45 Cron event delivered with `scheduledTime=03:45:46Z`. A parser requiring seconds=0 would reject a valid delayed scheduled Workflow event.
+- Candidate now accepts second-level delivery delay but floors to the UTC :15/:45 minute slot before deriving `scheduledAt` and stable heartbeat ID. Regression tests cover :15:46 and :45:46, preserving stable slot identity.
+- All five exact-SHA gates pass; Source CI **2,091/2,091**. Offline CPU profile artifact `17510317538`, ZIP SHA-256 `6e07cf5437606232ce66af97d0bc39380a4f302e0e4f6be3948db145a52ccb57`: verification candidate median415.3ms vs baseline549.3ms (24.4% lower); `normalizeEvidenceUncached` self time44.6ms vs162.2ms (72.5% lower); `editDistanceWithin` self time48.8ms vs67.6ms (27.8% lower). Largest sampled single Workflow unit5.4ms.
+- Separate crash regression covers a queued public-action intent persisted before usage reservation: preparation defers GET to durable readback, writes no speculative outcome and never POSTs.
+- Seven production `RST-RUN-001` failures occurred 2026-12-21 16:15–19:15 UTC, all step1 with generic `Error` / `unclassified-runtime-error`, no source frame and zero trace errors in the sampled 404-span trace. The 03:45:46Z natural heartbeat later completed-with-holds without a trace-level error. Root cause remains unclassified; candidate adds bounded sanitised source-frame diagnostics.
+- Owner-merged PR #927 hourly rendered observer remains approved; one Firecrawl request captures Posts and Comments tabs. Latest capture showed both newest reply texts visible, but aggregate Verified-label counts do not prove per-item green badges. Current balance707/1,000; historical daily bins889 and by-key view differs; no additional/manual capture.
+- No production Workflow binding/resource, deployment, synthetic heartbeat, manual capture or paid resource.
+
+---
+
 ## RUSTY-20261222-031 — existing rendered observer is approved; per-item verification remains strict
 
 - **Recorded:** 2026-12-22T04:14Z. PR #963 candidate `7aa9efb382a203ffa4cfe16135631821709133a6`, executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`.
