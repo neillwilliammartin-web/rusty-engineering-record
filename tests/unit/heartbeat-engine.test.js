@@ -4538,3 +4538,79 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
   assert.equal(jobs[0].state, 'completed');
   assert.equal(researchRecords.length, 1, 'the confirmed joined conversation is persisted once');
 });
+
+
+test('public action outcome persistence is an independent replayable storage work unit', async () => {
+  const writes = [];
+  const intent = {
+    id: 'workflow-outcome-1',
+    idempotencyKey: 'moltbook:workflow-outcome-1',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', text: 'A reply.' }
+  };
+  const result = await engine.persistPublicActionOutcomeWorkUnit({
+    storage: { async recordOutcome(value) { writes.push(value); } },
+    intent,
+    transportOutcome: 'accepted',
+    submissionResult: {
+      accepted: true,
+      status: 201,
+      remoteId: 'remote-1',
+      submittedAt: '2026-12-22T00:30:00.000Z',
+      verificationStatus: 'verified',
+      verified: true,
+      verificationReason: '  exact badge confirmed  ',
+      verificationAttemptCount: 2
+    },
+    readback: {
+      publicReadback: 'visible',
+      publicMetrics: { likes: 3 },
+      publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'verified' }
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'verified-public-result' },
+    reservation: { id: 'usage-public-1' }
+  });
+  assert.deepEqual(result, {
+    saved: true, actionId: intent.id, resolutionState: 'visible'
+  });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].submissionEvidence.usageReservationId, 'usage-public-1');
+  assert.equal(writes[0].submissionEvidence.remoteId, 'remote-1');
+  assert.equal(writes[0].submissionEvidence.verificationReason, 'exact badge confirmed');
+  assert.equal(writes[0].publicReadback, 'visible');
+});
+
+test('public action usage settlement preserves visible, not-visible and uncertain accounting', async () => {
+  const calls = [];
+  const storage = {
+    async settleUsage(id, actual, options) { calls.push({ type: 'settle', id, actual, options }); },
+    async markUsageUncertain(id) { calls.push({ type: 'uncertain', id }); }
+  };
+  const reservation = { id: 'usage-public-2' };
+  const visible = await engine.settlePublicActionUsageWorkUnit({
+    storage, reservation, publicReadback: 'visible-unverified',
+    resolution: { state: 'uncertain', retryable: false }
+  });
+  const absent = await engine.settlePublicActionUsageWorkUnit({
+    storage, reservation, publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: true }
+  });
+  const uncertain = await engine.settlePublicActionUsageWorkUnit({
+    storage, reservation, publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false }
+  });
+  const notRequired = await engine.settlePublicActionUsageWorkUnit({
+    storage, publicReadback: 'not-visible',
+    resolution: { state: 'not-visible' }
+  });
+  assert.equal(visible.status, 'settled-visible');
+  assert.equal(absent.status, 'settled-not-visible');
+  assert.equal(uncertain.status, 'uncertain');
+  assert.equal(notRequired.status, 'not-required');
+  assert.deepEqual(calls, [
+    { type: 'settle', id: reservation.id, actual: 1, options: { usageSource: 'measured' } },
+    { type: 'settle', id: reservation.id, actual: 0, options: undefined },
+    { type: 'uncertain', id: reservation.id }
+  ]);
+});
