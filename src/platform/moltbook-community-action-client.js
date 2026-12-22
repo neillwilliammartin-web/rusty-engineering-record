@@ -84,7 +84,8 @@ function publicPageText(html) {
     .replace(/\s+/gu, ' ').trim();
 }
 
-export function findPublicPostComment(html, content, ownName) {
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\export function findPublicPostComment(html, content, ownName) {
   if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim()) return null;
   const flattened = publicPageText(html);
   const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
@@ -101,6 +102,59 @@ export function findPublicPostComment(html, content, ownName) {
   if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) return null;
   const header = prefix.slice(authorAnchor.index);
   return { verified: /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header) };
+}');
+}
+
+export function findPublicPostComment(html, content, ownName, expectedCommentId) {
+  if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim() ||
+      typeof expectedCommentId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedCommentId)) return null;
+  const flattened = publicPageText(html);
+  const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
+  if (!flattened.includes(expected)) return null;
+  const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
+  const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
+    .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
+  const positions = [];
+  for (const needle of new Set([firstParagraph, escaped])) {
+    if (!needle) continue;
+    let cursor = 0;
+    while (cursor < html.length) {
+      const found = html.indexOf(needle, cursor);
+      if (found < 0) break;
+      positions.push(found);
+      cursor = found + needle.length;
+    }
+  }
+  positions.sort((a, b) => a - b);
+  const id = escapeRegExp(expectedCommentId);
+  const idAttribute = new RegExp(
+    '(?:data-comment-id|data-commentid|data-id|id)\\s*=\\s*["\\'](?:comment[-_:])?' + id + '["\\']',
+    'iu'
+  );
+  const idHref = new RegExp(
+    'href\\s*=\\s*["\\'][^"\\']*(?:comments?|replies?)/' + id + '(?:[?#"\\'])',
+    'iu'
+  );
+  for (const contentIndex of positions) {
+    // The comment ID must be present in the same small rendered-card window as
+    // the exact content. A badge on another comment with identical text is not
+    // evidence for this submission.
+    const card = html.slice(Math.max(0, contentIndex - 2500), Math.min(html.length, contentIndex + 1500));
+    if (!idAttribute.test(card) && !idHref.test(card)) continue;
+    const prefix = html.slice(Math.max(0, contentIndex - 6000), contentIndex);
+    const anchors = [...prefix.matchAll(/<a\\b[^>]*href=["']\\/u\\/([^"'/?#]+)["'][^>]*>/giu)];
+    const authorAnchor = anchors.at(-1);
+    if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) continue;
+    const header = prefix.slice(authorAnchor.index);
+    return {
+      commentId: expectedCommentId,
+      verified: /AI challenge passed|(?:✓|✅)\\s*Verified/iu.test(header),
+      evidence: /AI challenge passed|(?:✓|✅)\\s*Verified/iu.test(header)
+        ? 'exact-comment-id-author-content-and-rendered-green-badge-confirmed'
+        : 'exact-comment-id-author-and-content-rendered-badge-not-confirmed'
+    };
+  }
+  return null;
 }
 
 function isHardReadbackBudgetExhaustion(error) {
@@ -618,7 +672,7 @@ export function createMoltbookCommunityActionClient({
       if (!recovery && !inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getPublicPostPage === 'function') {
         try {
           const publicPage = await activeReadClient.getPublicPostPage(postId);
-          const pageMatch = findPublicPostComment(publicPage?.html, content, ownName);
+          const pageMatch = findPublicPostComment(publicPage?.html, content, ownName, expectedCommentId);
           if (pageMatch) {
             const verified = pageMatch.verified === true;
             const verificationStatus = verified ? 'verified'
@@ -685,7 +739,7 @@ export function createMoltbookCommunityActionClient({
           if (renderedReadAvailable) {
             try {
               const publicPage = await activeReadClient.getPublicPostPage(postId);
-              renderedPageMatch = findPublicPostComment(publicPage?.html, content, ownName);
+              renderedPageMatch = findPublicPostComment(publicPage?.html, content, ownName, match.id);
             } catch (error) {
               if (isHardReadbackBudgetExhaustion(error)) throw error;
               publicPostPageReadbackError = error;
@@ -697,7 +751,7 @@ export function createMoltbookCommunityActionClient({
           .includes(apiVerificationStatus);
         // API visibility or challenge status alone is never a verified public
         // success. The exact rendered comment must carry Moltbook's green badge.
-        const verified = renderedBadgeConfirmed && !apiVerificationConflict;
+        const verified = renderedBadgeConfirmed && renderedPageMatch?.commentId === String(match.id) && !apiVerificationConflict;
         const verificationStatus = verified ? 'verified'
           : apiVerificationConflict ? apiVerificationStatus : 'unknown';
         const renderedBadgeEvidence = {
