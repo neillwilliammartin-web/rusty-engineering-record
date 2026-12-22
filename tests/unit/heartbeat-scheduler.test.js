@@ -264,7 +264,7 @@ test('captures a safe application frame beyond shallow async stack wrappers', as
       `    at async wrapper${index} (node:internal/process/task_queues:${index + 1}:1)`),
     '    at async runHeartbeat (src/application/heartbeat-engine.mjs:123:45)',
     '    at async scheduled (src/worker/scheduled-handler.js:67:89)'
-  ].join('\\n');
+  ].join('\n');
   const result = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-07T16:00:00.000Z',
