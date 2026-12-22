@@ -6,6 +6,10 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+const sourceCiWorkflow = readFileSync(
+  new URL('../.github/workflows/rusty-source-ci.yml', import.meta.url),
+  'utf8'
+);
 const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
@@ -258,4 +262,14 @@ test('the release waits for the natural Workflow instance and checks the post-ac
   assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
   assert.ok(block.includes('15|16|45|46'));
   assert.ok(!block.includes('wrangler workflows trigger'));
+});
+
+test('Source CI keeps the promotion expression literal inside its Python validator', () => {
+  const expected = 'promoted_at_expression = "$" + "{{ steps.promote_candidate.outputs.promoted_at }}"';
+  assert.ok(sourceCiWorkflow.includes(expected));
+  assert.equal(
+    sourceCiWorkflow.includes('promoted_at_expression = "${{ steps.promote_candidate.outputs.promoted_at }}"'),
+    false,
+    'GitHub Actions must not interpolate the expression inside the Python heredoc'
+  );
 });
