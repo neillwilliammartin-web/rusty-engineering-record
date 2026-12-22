@@ -1223,3 +1223,22 @@ An orphaned running intent with no submission marker is uncertain because produc
 The resulting exact executable-source SHA `15ed341a52a06475e5866e3ffc9fd5dc4ec649c9` passed all five candidate workflows: Source CI `50954500921` (2,029/2,029), writing `50954500889`, verification `50954500892`, fast feedback `50954500967`, and offline CPU profile `50954501071`. Artifact `17503578547` ZIP SHA-256 is `67959a2d94282e5beb54aeaa910a3d9a7729b47feec79a26030521d98ac681bd`; bundle TAR SHA-256 is `b407cf0369736931c7155e864015936e2f13bdcb239fc6024874cda5fbb3cf88`.
 
 **The release boundary remains unchanged.** Live Observability still shows p95/max scheduled CPU 1,113 ms, average 669.8 ms, and eight RST-RUN-001 failures in the 48-hour sample. The underlying caught exception remains unclassified. Production has no Workflow binding and no Firecrawl API secret; automatic rendered capture and a complete account-wide Free reserve check are absent. No paid service, Workflow resource/binding, Firecrawl secret, observer job, migration, public write or deployment is authorised by this decision. Keep PR #963 draft/unmerged until the owner approvals and remaining gates are resolved.
+
+
+## Decision 032 — Owner approval to register the production Research Workflow resource and binding (2026-12-22)
+
+The owner explicitly approved creating the missing production Cloudflare Workflow resource and Worker binding required by PR #963.
+
+**Approved resource and binding:**
+- Workflow name: `rusty-research-workflow`
+- Worker script: `rusty-moltbook-live`
+- Entrypoint class: `RustyResearchWorkflow`
+- Worker binding: `RUSTY_RESEARCH_WORKFLOW`
+
+**Required creation order:** upload/deploy the Worker script containing the exported Workflow class first, then allow the controlled Wrangler production deployment to register the Workflow resource and binding. Verify the exact resource, script, class and binding independently after deployment. Do not create a disconnected Workflow resource before the script exists.
+
+This approval supersedes the earlier separate-approval hold in Decisions 030 and 031 **only for this Workflow resource and binding**. It does not waive exact-SHA CI, release reserve, CPU acceptance design, historical `RST-RUN-001` investigation, public rendered readback, the £0 / Cloudflare Free boundary or the standing controlled-release checks. It does not approve a separate observer job, a new Firecrawl secret, a migration, a paid service, an overage or an unvalidated production deployment.
+
+At the 06:30 UTC check on 22 December, the production resource and binding were still absent; Worker v331 remained at 100% traffic with Cron `15,45 * * * *`. PR #963 remained draft and unmerged. No production mutation was made.
+
+The same checkpoint corrected the CPU reserve verifier to use the Workflow resource's `created_on` timestamp to distinguish the old 48-hour Cron baseline from post-activation launcher samples. The exact candidate head `c0879bf7829cc05268e68a327319a64c1c4d1bc2` passed all five required CI workflows, including the full offline suite (2,121/2,121). This is offline proof only, not live Cloudflare CPU acceptance.
