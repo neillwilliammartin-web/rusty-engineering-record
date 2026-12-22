@@ -820,6 +820,17 @@ function makeRepository() {
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
     async getPublicOutcome(id) { return structuredClone(publicOutcomes.get(id) ?? null); },
     async setPublicOutcome(id, value) { publicOutcomes.set(id, structuredClone(value)); return true; },
+    async recordRenderedReadbackEvidence(actionId, evidence) {
+      const jobId = typeof actionId === 'string' && actionId.startsWith('public-action-intent:')
+        ? actionId.slice('public-action-intent:'.length) : actionId;
+      const current = publicOutcomes.get(jobId);
+      if (!current) return false;
+      publicOutcomes.set(jobId, {
+        ...structuredClone(current),
+        renderedReadbackEvidence: structuredClone(evidence)
+      });
+      return true;
+    },
     async acknowledgeNotification(notificationId, replyJobId, at) {
       const current = notifications.get(notificationId);
       if (!current) throw new Error('notification not found');
