@@ -6126,3 +6126,16 @@ This is the authoritative continuation point after the latest network interrupti
 5. Keep historical `RST-RUN-001` unreconstructed/unverified; do not claim it is fixed.
 
 **Next action:** continue the manual diff review and release preflight only. Do not merge or deploy while any release hold remains. If runtime, test or workflow source changes, rerun all five validation lanes on the new exact SHA.
+
+
+## 2026-12-22 20:10 UTC — candidate validation and live baseline
+
+**Candidate:** PR #971, draft/open/unmerged/not deployed; source SHA `3a8ea481bfc525b36dfeb5f80ead23fa2b0eb326`.
+
+**Validation:** all five lanes PASS on that exact SHA. Source CI `51157287907`; fast feedback `51157287876`; offline CPU profile `51157287975`; offline verification `51157288127`; first-pass writing `51157288555`.
+
+**Artifact:** production candidate artifact `17589482614`, 2,356,518 bytes, SHA-256 `1ad5be61979ab5650376f848354ed56b0c6daec2bda339e0efbd27446451db31`; source SHA embedded and matched. Offline proof: 10/10 arithmetic challenge, 100/100 comment drafts, 10/10 post drafts, 100/100 notification reply drafts; zero remote calls/writes/deployments.
+
+**Production unchanged at 20:09Z:** Worker version `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100%; Cron `15,45 * * * *`; no Workflow binding/resource. Free reserve snapshot: AI 2,133.7/6,821 neurons; requests 89/75,000; D1 reads 1,864,259/3,750,000; writes 19,425/75,000; DB count 10/10; live D1 100,917,248 bytes. All 96 expected Cron slots succeeded in the 48-hour window; legacy CPU p95/max 1,362.125/2,041.38ms are diagnostics only.
+
+**Outstanding:** complete full 92-file review; keep per-step CPU telemetry marked NOT AVAILABLE unless complete unsampled rows appear; perform final live Free-reserve and resource preflight immediately before release. PR merge triggers production release; no merge/deploy yet.
