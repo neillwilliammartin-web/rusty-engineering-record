@@ -2,7 +2,7 @@ import { runHeartbeat } from '../application/heartbeat-engine.js';
 import { ensureDailyPostJobs } from '../application/post-scheduling.js';
 import { planRecovery } from '../application/recovery.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
-import { transitionJob } from '../domain/jobs.js';
+import { createJob, transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
 import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
