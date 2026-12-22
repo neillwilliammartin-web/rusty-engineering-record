@@ -10,6 +10,10 @@ const sourceCiWorkflow = readFileSync(
   new URL('../.github/workflows/rusty-source-ci.yml', import.meta.url),
   'utf8'
 );
+const cloudflareFreeReserveCli = readFileSync(
+  new URL('../scripts/verify-rusty-cloudflare-free-reserve.mjs', import.meta.url),
+  'utf8'
+);
 const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
@@ -104,6 +108,21 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   assert.ok(verifyBundle < verifyBindings);
   assert.ok(verifyBindings < verifyTraffic);
   assert.ok(verifyTraffic < postActivation);
+});
+
+test('account-wide Cloudflare Free reserve is checked before staging and again after activation', () => {
+  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
+  const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+
+  assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
+  assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.match(releaseWorkflow.slice(postActivation, rollback), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck/);
+  assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
+  assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
+  assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
 });
 
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
@@ -243,6 +262,7 @@ test('post-activation CPU evidence must come from a Workflow instance created af
   assert.match(block, /metrics_ready_at/);
   assert.match(block, /d1\/insights\/databases/);
   assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
+  assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
   assert.match(block, /no heartbeat or public action is triggered/);
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
@@ -260,6 +280,7 @@ test('the release waits for the natural Workflow instance and checks the post-ac
   assert.match(block, /max_wait_seconds=3600/);
   assert.match(block, /metrics_ready_at/);
   assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
+  assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
   assert.ok(block.includes('15|16|45|46'));
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
