@@ -80,6 +80,8 @@ test('rollback deletes only the exact newly-created empty Workflow resource afte
   assert.match(releaseWorkflow.slice(registration, rollback), /echo "workflow_id=/);
   assert.match(block, /WORKFLOW_PREEXISTING/);
   assert.match(block, /CREATED_WORKFLOW_ID/);
+  assert.ok(block.includes('WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}'));
+  assert.ok(block.includes('CREATED_WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}'));
   assert.match(block, /result\.id == \$id/);
   assert.match(block, /instances\.queued/);
   assert.match(block, /instances\.complete/);
@@ -118,6 +120,7 @@ test('release waits for a completed natural Workflow heartbeat and verifies post
   assert.match(releaseWorkflow, /timeout-minutes: 120/);
   assert.match(releaseWorkflow, /promoted_at=/);
   assert.match(block, /PROMOTED_AT/);
+  assert.ok(block.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}'));
   assert.match(block, /max_wait_seconds=3600/);
   assert.match(block, /trigger_source == "binding"/);
   assert.match(block, /status != "complete"/);
