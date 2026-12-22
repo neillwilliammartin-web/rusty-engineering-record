@@ -1,0 +1,246 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  runPublicActionReadbackStep,
+  runPublicActionSubmissionStep
+} from '../../src/worker/public-action-workflow-coordinator.js';
+import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
+
+const heartbeatId = 'rusty-online-20261222003000000';
+const scheduledAt = '2026-12-22T00:30:00.000Z';
+const now = '2026-12-22T00:31:00.000Z';
+const actionId = 'notification-reply:marker-recovery';
+const job = {
+  id: actionId,
+  kind: 'notification-reply',
+  state: 'running',
+  attempt: 1,
+  payload: { notificationId: 'moltbook-notification:one' },
+  reason: 'intent-saved; awaiting public result'
+};
+const intent = {
+  id: actionId,
+  idempotencyKey: 'moltbook:notification-reply:marker-recovery',
+  state: 'intent-saved',
+  kind: 'notification-reply',
+  sourceId: 'post-marker-recovery',
+  payload: { postId: 'post-marker-recovery', parentCommentId: 'parent-one', text: 'A public reply.' }
+};
+const marker = {
+  actionId,
+  jobId: actionId,
+  idempotencyKey: intent.idempotencyKey,
+  state: 'started',
+  startedAt: now,
+  receipt: null,
+  usageReservationId: null
+};
+
+function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', used = {} } = {}) {
+  const limits = {
+    'core-reads': 5,
+    notifications: 10,
+    'research-optional': 1,
+    'research-discovery': 7,
+    'research-thread-reads': 3,
+    'public-actions': 8,
+    'authoritative-readback': 7,
+    'readback-recovery': 8
+  };
+  const lanes = Object.fromEntries(Object.entries(limits).map(([name, limit]) => {
+    const value = used[name] ?? 0;
+    return [name, { name, limit, used: value, remaining: limit - value }];
+  }));
+  return { version: 1, scopeId, workProfile, lanes };
+}
+
+function envelope({ phase = 'notification-page', workUnit = null, stepCount = 0 } = {}) {
+  return createHeartbeatWorkflowEnvelope({
+    heartbeatId,
+    scopeId: 'heartbeat-scope',
+    scheduledAt,
+    workProfile: 'b',
+    phase,
+    workUnit,
+    stepCount,
+    subrequestBudgetSnapshot: snapshot()
+  });
+}
+
+function durableStep() {
+  const saved = new Map();
+  const calls = [];
+  return {
+    calls,
+    async do(name, options, callback) {
+      calls.push({ name, options });
+      if (!saved.has(name)) saved.set(name, await callback());
+      return saved.get(name);
+    }
+  };
+}
+
+function heartbeatState() {
+  return {
+    activeRun: {
+      runId: heartbeatId,
+      startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    },
+    nextHeartbeatAt: '2026-12-22T01:15:00.000Z',
+    lastPublicWriteAt: '2026-12-22T00:30:30.000Z'
+  };
+}
+
+test('submission step routes an unfinished marker to readback without selecting or submitting another action', async () => {
+  const step = durableStep();
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: marker, job, intent, outcome: null }];
+      },
+      async listDueJobs() {
+        calls.push(['due-jobs']);
+        throw new Error('pending marker recovery must not select a new public action');
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {},
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('a pending marker must never submit again');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.actionId, actionId);
+  assert.equal(result.receipt, null);
+  assert.equal(result.publicWrites, 1, 'uncertain submission counts conservatively against the heartbeat cap');
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(result.envelope.workUnit.recordId, actionId);
+  assert.equal(result.envelope.publicWrites, 1);
+  assert.deepEqual(calls, [['pending', 1]]);
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+});
+
+test('readback step recovers a started marker with GET only and checkpoints heartbeat completion', async () => {
+  const step = durableStep();
+  const calls = [];
+  let savedOutcome = null;
+  let savedJob = job;
+  const repository = {
+    async getPublicActionSubmission(id) {
+      assert.equal(id, actionId);
+      return marker;
+    },
+    async getPublicActionIntent(id) {
+      assert.equal(id, actionId);
+      return intent;
+    },
+    async getPublicOutcome(id) {
+      assert.equal(id, actionId);
+      return savedOutcome;
+    },
+    async getJob(id) {
+      assert.equal(id, actionId);
+      return savedJob;
+    },
+    async getHeartbeatState() { return heartbeatState(); },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: resolution.state === 'uncertain' ? 'pending' : 'completed' };
+    }
+  };
+  const storage = {
+    async getPublicActionSubmission() { return marker; },
+    async recordOutcome(outcome) {
+      calls.push(['record-outcome', outcome.transportOutcome, outcome.resolution.state]);
+      savedOutcome = { ...outcome, recordedAt: now };
+      return true;
+    },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: resolution.state === 'uncertain' ? 'pending' : 'completed' };
+    },
+    async updateJob(updated) {
+      savedJob = updated;
+      return true;
+    }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      storage,
+      platform: {
+        async readPublic(input) {
+          calls.push(['GET', input.intent.id]);
+          return {
+            available: true,
+            visible: false,
+            threadListed: true,
+            verificationStatus: 'unknown',
+            evidence: 'thread-readback-did-not-find-the-comment',
+            readbackAt: now
+          };
+        },
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('readback recovery must never submit');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 1 } })
+  };
+
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 2
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.pendingHeartbeatCompletion.finalStatus, 'deferred');
+  assert.equal(result.heartbeatState.activeRun.runId, heartbeatId);
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+  assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
+  assert.ok(calls.some(call => call[0] === 'record-outcome' &&
+    call[1] === 'unknown-before-recovery' && call[2] === 'uncertain'));
+  assert.equal(step.calls[0].options.retries.limit, 0);
+
+  const replay = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 2
+    }),
+    env: {},
+    runtimeFactory() { throw new Error('durable readback replay must reuse the saved GET result'); }
+  });
+  assert.deepEqual(replay, result);
+  assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
+});
