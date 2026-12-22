@@ -2353,13 +2353,14 @@ export function createMoltbookNotificationSynchronizer({
       const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
       const at = iso(recordedAt);
       if (!safeReplyJobId || safeReplyJobId.length > 200 ||
-          /[\\u0000-\\u001f]/u.test(safeReplyJobId) || !at) {
+          /[\u0000-\u001f]/u.test(safeReplyJobId) || !at) {
         throw new TypeError('rendered notification reply readback requires a valid job ID and timestamp');
       }
       if (typeof repository.getJob !== 'function' ||
           typeof repository.getNotification !== 'function' ||
           typeof repository.getPublicOutcome !== 'function' ||
-          (typeof repository.recordPublicOutcome !== 'function' &&
+          (typeof repository.recordRenderedReadbackEvidence !== 'function' &&
+            typeof repository.recordOutcome !== 'function' &&
             typeof repository.setPublicOutcome !== 'function')) {
         return Object.freeze({
           status: 'unavailable',
@@ -2403,8 +2404,11 @@ export function createMoltbookNotificationSynchronizer({
           reason: 'rendered-verified-public-readback-not-confirmed'
         });
       }
-      if (typeof repository.recordPublicOutcome === 'function') {
-        await repository.recordPublicOutcome(safeReplyJobId, candidateOutcome);
+      if (typeof repository.recordRenderedReadbackEvidence === 'function') {
+        const saved = await repository.recordRenderedReadbackEvidence(safeReplyJobId, normalizedEvidence);
+        if (saved === false) throw new Error('rendered-notification-reply-readback-save-not-confirmed');
+      } else if (typeof repository.recordOutcome === 'function') {
+        await repository.recordOutcome({ actionId: safeReplyJobId, ...candidateOutcome });
       } else {
         const saved = await repository.setPublicOutcome(safeReplyJobId, candidateOutcome);
         if (saved === false) throw new Error('rendered-notification-reply-readback-save-not-confirmed');
