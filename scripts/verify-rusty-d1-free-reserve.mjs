@@ -236,7 +236,7 @@ function countRemainingScheduledHeartbeats(until) {
       const scheduledAt = Date.UTC(
         now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute
       );
-      if (scheduledAt > nowMs) remaining += 1;
+      if (scheduledAt >= nowMs) remaining += 1;
     }
   }
   return remaining;
