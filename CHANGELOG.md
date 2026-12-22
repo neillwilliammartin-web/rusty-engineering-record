@@ -1327,3 +1327,10 @@ All timestamps are UTC ISO 8601. Entries are newest first. Git commit metadata s
 - Read-only dry-run query targeted the exact historical heartbeat `rusty-online-20261221154500000` for 15:40–16:05Z on 21 Dec. It returned one `rusty-worker-step-batch-finished` info event with `errorName=Error`, `errorCode=RST-RUN-001`, `reasonCode=unclassified-runtime-error`, `ran=false`, `finished=false`, one failed step and zero public writes. No stack, source frame or underlying exception text was present; the earlier focused error-level query returned zero events.
 - Query scanned 3,995,452 rows / 101,823,551 bytes. Stop historical telemetry queries here; do not repeat or widen. Request ID `1d7036149981089e548ed662cd7290b9`; trace ID `25a63b2a99bba96f3ce58eb36ccc69d0`; event ID `01MACMFSHR00000000000000C4`. This establishes that the historic cause is not recoverable from retained evidence; candidate source-frame persistence is for future failures only.
 - No D1/KV/Worker configuration, public action, Workflow resource, deployment, Cron, secret or production state changed.
+
+
+## 2026-12-22 12:48Z — exact-head validation and single reserve-query gate
+
+- Candidate PR #963 exact source SHA `ccb79a1e982c712f5a84ab8e6bd35adabbfabb16` passed all five required workflows: Source CI #51061084571 (2,131/2,131), fast feedback #51061084596, first-pass writing #51061084603, offline CPU profile #51061084593, offline verification #51061084587. Immutable artifact #17548595576, ZIP SHA-256 `ac0305949c63a400738a72a341b487bf513ff5ac0b679861c049370c05b8b04d`. Offline acceptance benchmarks all met their exact targets with zero external/resource use.
+- Restored exact parity with `main` for the controlled release workflow. The single existing combined reserve verifier remains; no duplicate account-wide GraphQL query. Added safe Workflow error code/frame to the existing PostHog event, without raw error text or another request.
+- Rechecked Cloudflare Free usage and the 48-hour legacy CPU baseline. Production remains unchanged; public rendered observer acknowledgement bridge and post-activation natural CPU acceptance remain open.
