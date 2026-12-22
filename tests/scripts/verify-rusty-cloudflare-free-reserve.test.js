@@ -1,3 +1,4 @@
+// Source CI validation branch: no test behavior changes in this commit.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
