@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectNextResearchWorkUnit } from '../../src/research/research-work-unit-selector.js';
 import { INITIAL_DISCUSSION_PROMPT_VERSION } from '../../src/research/discussion-candidate-policy.js';
+import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
 
 const now = '2026-12-21T22:00:00.000Z';
 const heartbeatId = 'rusty-online-20261221214500000';
@@ -244,4 +245,17 @@ test('RSS work-unit selection rejects unsafe and oversized feed identifiers', ()
     rssFeedIds: ['../unsafe', 'feed id', 'x'.repeat(81), 'safe-feed_1'],
     rssFeedDue: true
   }), { kind: 'rss-feed', recordId: 'a:safe-feed_1' });
+});
+
+
+test('selects a conversation at its follow-up cap for closure even when its next check is in the future', () => {
+  const capped = {
+    id: 'conversation:at-follow-up-cap',
+    status: 'active',
+    followUpCount: MAX_CONVERSATION_FOLLOW_UPS,
+    nextCheckAt: '2026-12-22T23:00:00.000Z'
+  };
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, conversations: [capped]
+  }), { kind: 'conversation', recordId: capped.id });
 });
