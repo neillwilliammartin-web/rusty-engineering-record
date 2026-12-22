@@ -124,7 +124,7 @@ test('public profile snapshot never treats missing verification or a foreign aut
     readClient: client, fetchImpl: async () => { throw new Error('not used'); }
   });
   const result = await platform.checkPublicProfile();
-  assert.equal(result.publicFeed.posts[0].verificationStatus, 'unknown');
+  assert.equal(result.publicFeed.posts[0].verificationStatus, 'unverified');
   assert.equal(result.publicFeed.posts[0].profileListedAndVerified, false);
   assert.equal(result.publicFeed.posts[1].authorConfirmed, false);
   assert.equal(result.publicFeed.posts[1].profileListedAndVerified, false);
@@ -225,7 +225,8 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
   });
   assert.equal(publicCheck.publicFeed.comments[0].text, 'An older public reply.');
   assert.equal(publicCheck.publicFeed.comments[0].publicUrl, 'https://www.moltbook.com/post/post-parent-1');
-  assert.equal(publicCheck.publicFeed.comments[0].profileListedAndVerified, true);
+  assert.equal(publicCheck.publicFeed.comments[0].profileListedAndVerified, false,
+    'profile API comments are visible, but the Posts-tab badge cannot verify the Comments tab');
   assert.equal(publicCheck.publicFeed.comments[1].parentCommentId, 'parent-comment');
   assert.equal(publicCheck.publicFeed.comments[1].verificationStatus, 'pending');
   assert.equal(publicCheck.publicFeed.comments[1].profileListedAndVerified, false);
@@ -1104,7 +1105,7 @@ test('a no-challenge post remains unverified unless its rendered card shows the 
   });
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.verificationStatus, 'unverified');
   assert.equal(result.evidence, 'individual-post-visible-but-rendered-green-badge-not-confirmed');
 });
 
@@ -1517,7 +1518,8 @@ test('public profile snapshots bound repeated feed content without losing identi
   assert.equal(result.publicFeed.comments[0].id, 'comment-0');
   assert.equal(result.publicFeed.comments[0].text.length, 4_000);
   assert.equal(result.publicFeed.comments[0].textTruncated, true);
-  assert.equal(result.publicFeed.comments[0].profileListedAndVerified, true);
+  assert.equal(result.publicFeed.comments[0].profileListedAndVerified, false,
+    'the profile Posts-tab badge parser does not infer verification for comments');
 });
 
 
