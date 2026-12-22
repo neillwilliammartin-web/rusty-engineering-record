@@ -762,7 +762,7 @@ export function createMoltbookHeartbeatPlatform({
         const renderedVerified = kind === 'post' && renderedProfile
           ? renderedCard?.verificationStatus === 'verified' : null;
         const verificationPassed = publiclyListed && status === 'verified' &&
-          (kind !== 'post' || !renderedProfile || renderedVerified);
+          kind === 'post' && renderedProfile === true && renderedVerified === true;
         return {
           ...value,
           authorConfirmed,
@@ -814,7 +814,7 @@ export function createMoltbookHeartbeatPlatform({
           posts,
           comments,
           postsWithVerifiedStatus: posts.filter(item => item.publiclyListed && item.verificationPassed).length,
-          commentsWithVerifiedStatus: comments.filter(item => item.publiclyListed && item.verificationStatus === 'verified').length,
+          commentsWithVerifiedStatus: comments.filter(item => item.profileListedAndVerified).length,
           postsVerifiedForRusty: posts.filter(item => item.profileListedAndVerified).length,
           commentsVerifiedForRusty: comments.filter(item => item.profileListedAndVerified).length,
           latestPostId: latestPost?.id ?? null,
@@ -953,7 +953,7 @@ export function createMoltbookHeartbeatPlatform({
     const corroboratingStatuses = [profileVerificationStatus, renderedVerificationStatus]
       .filter(status => status !== 'unknown');
     const statusEvidence = [...corroboratingStatuses, apiVerificationStatus];
-    const explicitNegativeStatus = statusEvidence.find(status => ['rejected', 'failed', 'invalid', 'blocked'].includes(status));
+    const explicitNegativeStatus = statusEvidence.find(status => ['quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status));
     // Pending is more informative than a profile-list item's generic unverified flag.
     const pendingStatus = statusEvidence.includes('pending') ? 'pending' : null;
     const conflictingStatus = explicitNegativeStatus ?? pendingStatus ??
@@ -1157,7 +1157,7 @@ export function createMoltbookHeartbeatPlatform({
               const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
               const parentRelationConfirmed = expectedParent ? String(parentId ?? '') === String(expectedParent) : true;
               const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText);
-              const statusConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
+              const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
               const verified = rendered.verified && rendered.commentId === String(idOf(comment)) && !statusConflict && parentRelationConfirmed;
               return {
                 available: true, authoritative: true, visible: true,
@@ -1199,7 +1199,7 @@ export function createMoltbookHeartbeatPlatform({
     const remoteId = idOf(comment);
     const apiVerificationStatus = verificationStatusOf(comment);
     const rendered = await readRenderedCommentEvidence(expectedPostId, remoteId, expectedText);
-    const statusConflict = ['pending', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(apiVerificationStatus);
+    const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(apiVerificationStatus);
     const verified = rendered.verified && rendered.commentId === String(remoteId) && !statusConflict;
     return {
       available: true, visible: true, verified, remoteId: String(remoteId),
