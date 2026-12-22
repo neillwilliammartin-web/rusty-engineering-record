@@ -15,95 +15,48 @@ const COMMENTS_CLICK = String.raw`(() => {
   return "__RUSTY_COMMENTS_CLICK__" + JSON.stringify({ clicked: true, label: (target.innerText || target.textContent || '').trim() });
 })()`;
 const COMMENTS_CAPTURE = String.raw`(() => "__RUSTY_COMMENTS_VIEW__" + (document.body?.innerText ?? ""))()`;
-
-const ITEM_EVIDENCE_CAPTURE = String.raw`(() => {
-  const marker = "__RUSTY_ITEM_MARKER__";
-  const candidates = Array.from(document.querySelectorAll('a[href]'));
-  const contentLinks = candidates.filter((anchor) => {
+const POSTS_DOM_CAPTURE = String.raw`(() => {
+  const safeHref = (value) => {
     try {
-      const url = new URL(anchor.getAttribute('href') || '', location.href);
-      if (url.origin !== location.origin) return false;
-      return /\/(?:posts?|comments?|threads?|p)\/[A-Za-z0-9_-]{6,}(?:\/|$)/i.test(url.pathname) ||
-        /[?&](?:post|comment|thread)(?:_id)?=/i.test(url.search) ||
-        /#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}/i.test(url.hash);
-    } catch { return false; }
-  });
-  const items = contentLinks.slice(0, 120).map((anchor) => {
-    let url;
-    try { url = new URL(anchor.getAttribute('href') || '', location.href); }
-    catch { return null; }
-    const pathMatch = url.pathname.match(/\/(?:posts?|comments?|threads?|p)\/([A-Za-z0-9_-]{6,})(?:\/|$)/i);
-    const hashMatch = url.hash.match(/#(?:comment|post)[-_]?([A-Za-z0-9_-]{6,})/i);
-    const queryId = url.searchParams.get('post_id') || url.searchParams.get('comment_id') || url.searchParams.get('id');
-    const stableId = pathMatch?.[1] || hashMatch?.[1] || (queryId && /^[A-Za-z0-9_-]{6,}$/u.test(queryId) ? queryId : null);
-    let node = anchor;
-    let chosen = null;
-    let fallback = null;
-    for (let depth = 0; depth <= 7 && node; depth += 1, node = node.parentElement) {
-      const text = String(node.innerText || node.textContent || '').replace(/\s+/gu, ' ').trim();
-      const tooBroad = text.length > 2400 ||
-        (/Posts\s*\(\s*\d+\s*\)/i.test(text) && /Comments\s*\(\s*\d+\s*\)/i.test(text)) ||
-        (text.match(/↩ replied to/g) || []).length > 1;
-      if (text.length < 24 || tooBroad) continue;
-      const boundary = node.matches?.('article,[role="article"],[data-post-id],[data-comment-id],[data-testid*="post"],[data-testid*="comment"]') === true;
-      const candidate = {
-        text, depth, boundary,
-        tag: String(node.tagName || '').toLowerCase(),
-        role: node.getAttribute?.('role') || null,
-        testId: node.getAttribute?.('data-testid') || null
-      };
-      if (!fallback) fallback = candidate;
-      if (boundary) { chosen = candidate; break; }
-    }
-    chosen ??= fallback;
-    const cardText = chosen?.text || '';
-    const kind = /\/comments?\//i.test(url.pathname) ? 'comment'
-      : /\/threads?\//i.test(url.pathname) ? 'thread' : 'post';
-    return {
-      kind,
-      stableId,
-      href: url.origin + url.pathname + (/^#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}$/i.test(url.hash) ? url.hash : ''),
-      title: String(anchor.innerText || anchor.textContent || '').replace(/\s+/gu, ' ').trim().slice(0, 240),
-      verifiedLabelPresent: chosen?.boundary ? /\bVerified\b/u.test(cardText) : null,
-      containerBoundary: chosen?.boundary === true,
-      containerTag: chosen?.tag ?? null,
-      containerRole: chosen?.role ?? null,
-      containerTestId: chosen?.testId ?? null,
-      containerDepth: chosen?.depth ?? null,
-      cardText: cardText.slice(0, 1200)
-    };
-  }).filter(Boolean);
-  return marker + JSON.stringify({ linkCount: candidates.length, contentLinkCount: contentLinks.length, items });
-})()`;
-
-function parseItemEvidence(values, marker) {
-  const raw = captureAfterMarker(values, marker);
-  if (!raw) return null;
-  let parsed;
-  try { parsed = JSON.parse(raw); }
-  catch { throw new Error('FIRECRAWL_ITEM_EVIDENCE_INVALID: Could not parse rendered item evidence.'); }
-  if (!parsed || !Array.isArray(parsed.items) ||
-      !Number.isSafeInteger(parsed.linkCount) || !Number.isSafeInteger(parsed.contentLinkCount)) {
-    throw new Error('FIRECRAWL_ITEM_EVIDENCE_INVALID: Rendered item evidence has an unexpected shape.');
-  }
-  return {
-    linkCount: Math.max(0, parsed.linkCount),
-    contentLinkCount: Math.max(0, parsed.contentLinkCount),
-    items: parsed.items.slice(0, 120).map((item) => ({
-      kind: ['post', 'comment', 'thread'].includes(item?.kind) ? item.kind : 'unknown',
-      stableId: typeof item?.stableId === 'string' && /^[A-Za-z0-9_-]{6,120}$/u.test(item.stableId) ? item.stableId : null,
-      href: typeof item?.href === 'string' && /^https:\/\/(?:www\.)?moltbook\.com\/[^\s]{0,500}$/u.test(item.href) ? item.href : null,
-      title: typeof item?.title === 'string' ? item.title.slice(0, 240) : '',
-      verifiedLabelPresent: item?.containerBoundary === true && typeof item?.verifiedLabelPresent === 'boolean' ? item.verifiedLabelPresent : null,
-      containerBoundary: item?.containerBoundary === true,
-      containerTag: typeof item?.containerTag === 'string' ? item.containerTag.slice(0, 32) : null,
-      containerRole: typeof item?.containerRole === 'string' ? item.containerRole.slice(0, 32) : null,
-      containerTestId: typeof item?.containerTestId === 'string' ? item.containerTestId.slice(0, 80) : null,
-      containerDepth: Number.isSafeInteger(item?.containerDepth) ? item.containerDepth : null,
-      cardText: typeof item?.cardText === 'string' ? item.cardText.slice(0, 1200) : ''
-    }))
+      const url = new URL(value, location.href);
+      if (url.origin !== location.origin) return null;
+      const hash = /^#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}$/i.test(url.hash) ? url.hash : '';
+      return url.origin + url.pathname + hash;
+    } catch { return null; }
   };
-}
+  const items = Array.from(document.querySelectorAll('[data-post-id],[data-comment-id]')).map(element => ({
+    id: element.getAttribute('data-post-id') || element.getAttribute('data-comment-id'),
+    idAttribute: element.hasAttribute('data-post-id') ? 'data-post-id' : 'data-comment-id',
+    text: (element.innerText || element.textContent || '').trim().slice(0, 1200),
+    links: Array.from(element.querySelectorAll('a[href]')).map(link => safeHref(link.href)).filter(Boolean).slice(0, 6)
+  })).filter(item => item.id && item.text).slice(0, 30);
+  const links = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
+    href: safeHref(anchor.href),
+    text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
+  })).filter(link => /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
+  return "__RUSTY_POSTS_DOM__" + JSON.stringify({ items, links });
+})()`;
+const COMMENTS_DOM_CAPTURE = String.raw`(() => {
+  const safeHref = (value) => {
+    try {
+      const url = new URL(value, location.href);
+      if (url.origin !== location.origin) return null;
+      const hash = /^#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}$/i.test(url.hash) ? url.hash : '';
+      return url.origin + url.pathname + hash;
+    } catch { return null; }
+  };
+  const items = Array.from(document.querySelectorAll('[data-post-id],[data-comment-id]')).map(element => ({
+    id: element.getAttribute('data-comment-id') || element.getAttribute('data-post-id'),
+    idAttribute: element.hasAttribute('data-comment-id') ? 'data-comment-id' : 'data-post-id',
+    text: (element.innerText || element.textContent || '').trim().slice(0, 1200),
+    links: Array.from(element.querySelectorAll('a[href]')).map(link => link.href).slice(0, 6)
+  })).filter(item => item.id && item.text).slice(0, 30);
+  const links = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
+    href: anchor.href,
+    text: (anchor.innerText || anchor.textContent || '').trim().slice(0, 180)
+  })).filter(link => /\/(?:posts?|comments?|threads?|p)\//i.test(new URL(link.href, location.href).pathname)).slice(0, 60);
+  return "__RUSTY_COMMENTS_DOM__" + JSON.stringify({ items, links });
+})()`;
 
 export function buildScrapeRequest() {
   return {
@@ -114,11 +67,11 @@ export function buildScrapeRequest() {
     timeout: REQUEST_TIMEOUT_MS,
     actions: [
       { type: 'executeJavascript', script: POSTS_CAPTURE },
-      { type: 'executeJavascript', script: ITEM_EVIDENCE_CAPTURE.replace('__RUSTY_ITEM_MARKER__', '__RUSTY_POST_ITEMS__') },
+      { type: 'executeJavascript', script: POSTS_DOM_CAPTURE },
       { type: 'executeJavascript', script: COMMENTS_CLICK },
       { type: 'wait', milliseconds: 1200 },
       { type: 'executeJavascript', script: COMMENTS_CAPTURE },
-      { type: 'executeJavascript', script: ITEM_EVIDENCE_CAPTURE.replace('__RUSTY_ITEM_MARKER__', '__RUSTY_COMMENT_ITEMS__') }
+      { type: 'executeJavascript', script: COMMENTS_DOM_CAPTURE }
     ]
   };
 }
@@ -143,12 +96,113 @@ function countLabel(text, label) {
   return match ? Number(match[1]) : null;
 }
 
-function summarizeView(text) {
+function parseDomCapture(values, marker) {
+  const captured = captureAfterMarker(values, marker);
+  if (!captured) return null;
+  try {
+    const value = JSON.parse(captured);
+    return {
+      items: Array.isArray(value.items) ? value.items.filter(item => item && typeof item.id === 'string' && typeof item.text === 'string').slice(0, 30) : [],
+      links: Array.isArray(value.links) ? value.links.filter(link => link && typeof link.href === 'string').slice(0, 60) : []
+    };
+  } catch {
+    return null;
+  }
+}
+
+function matchingDomItem(domEvidence, title, body) {
+  const needle = typeof body === 'string' ? body.slice(0, Math.min(80, body.length)) : '';
+  return domEvidence?.items?.find(item =>
+    typeof item.text === 'string' && item.text.includes(title) && (!needle || item.text.includes(needle))
+  ) ?? null;
+}
+
+function matchingPermalink(domEvidence, title) {
+  return domEvidence?.links?.find(link =>
+    typeof link.text === 'string' && (link.text === title || link.text.includes(title))
+  )?.href ?? null;
+}
+
+export function parseCommentItems(text, domEvidence = null) {
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const starts = lines.map((line, index) => /^↩\s*replied to$/iu.test(line) ? index : -1).filter(index => index >= 0);
+  return starts.map((start, index) => {
+    const end = starts[index + 1] ?? lines.length;
+    const block = lines.slice(start, end);
+    const arrow = block.indexOf('⬆');
+    const bodyEnd = arrow >= 0 ? arrow : block.length;
+    const inIndex = block.findIndex((line, lineIndex) => lineIndex > 1 && line === 'in');
+    const title = block[1] ?? null;
+    const submolt = inIndex >= 0 ? block[inIndex + 1] ?? null : null;
+    const commentText = (inIndex >= 0 ? block.slice(inIndex + 2, bodyEnd) : block.slice(2, bodyEnd)).join(' ').trim();
+    if (!title || !commentText) return null;
+    const tail = arrow >= 0 ? block.slice(arrow + 1) : [];
+    const ageLabel = tail.find(line => /^\d+(?:s|m|h|d) ago$/iu.test(line) || /^\d+\s+(?:seconds?|minutes?|hours?|days?) ago$/iu.test(line)) ?? null;
+    const verifiedLabelText = tail.find(line => /\bVerified\b/iu.test(line)) ?? null;
+    const domItem = matchingDomItem(domEvidence, title, commentText);
+    return {
+      kind: 'comment',
+      domId: domItem?.id ?? null,
+      domIdAttribute: domItem?.idAttribute ?? null,
+      permalink: matchingPermalink(domEvidence, title) ?? domItem?.links?.[0] ?? null,
+      threadTitle: title,
+      submolt,
+      commentText,
+      textSha256: createHash('sha256').update(commentText).digest('hex'),
+      ageLabel,
+      verifiedLabelVisible: Boolean(verifiedLabelText),
+      verifiedLabelText,
+      attribution: 'requires_matching_heartbeat_record'
+    };
+  }).filter(Boolean);
+}
+
+export function parsePostItems(text, domEvidence = null) {
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const starts = lines.map((line, index) => /^m\/[^\s·]+\s*·\s*.+/u.test(line) ? index : -1).filter(index => index >= 0);
+  return starts.map((start, index) => {
+    const end = starts[index + 1] ?? lines.length;
+    const block = lines.slice(start, end);
+    const arrow = block.indexOf('⬆');
+    const bodyEnd = arrow >= 0 ? arrow : block.length;
+    const header = block[0] ?? '';
+    const title = block[1] ?? null;
+    const body = block.slice(2, bodyEnd).join(' ').trim();
+    if (!title) return null;
+    const domItem = matchingDomItem(domEvidence, title, body);
+    const verifiedLabelText = header.match(/(?:✅|✓)?\s*Verified\b/iu)?.[0]?.trim() ?? null;
+    return {
+      kind: 'post',
+      domId: domItem?.id ?? null,
+      domIdAttribute: domItem?.idAttribute ?? null,
+      permalink: matchingPermalink(domEvidence, title) ?? domItem?.links?.[0] ?? null,
+      submolt: header.split('·')[0].trim(),
+      dateLabel: header.split('·').slice(1).join('·').replace(/(?:✅|✓)?\s*Verified\b/iu, '').trim(),
+      title,
+      body,
+      textSha256: createHash('sha256').update(title + '\n' + body).digest('hex'),
+      verifiedLabelVisible: Boolean(verifiedLabelText),
+      verifiedLabelText,
+      attribution: 'requires_matching_heartbeat_record'
+    };
+  }).filter(Boolean);
+}
+
+function summarizeView(text, kind, domEvidence = null) {
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const items = kind === 'comments'
+    ? parseCommentItems(text, domEvidence)
+    : parsePostItems(text, domEvidence);
   return {
     characterCount: text.length,
     sha256: createHash('sha256').update(text).digest('hex'),
     verifiedLabelCount: (text.match(/\bVerified\b/g) ?? []).length,
+    itemCount: items.length,
+    items,
+    domEvidence: {
+      itemNodesObserved: domEvidence?.items?.length ?? 0,
+      linksObserved: domEvidence?.links?.length ?? 0
+    },
     visibleLines: lines.slice(0, 160)
   };
 }
@@ -165,8 +219,8 @@ export function buildObservation(payload, observedAt = new Date().toISOString())
   const postsText = captureAfterMarker(values, '__RUSTY_POSTS_VIEW__');
   const clickText = captureAfterMarker(values, '__RUSTY_COMMENTS_CLICK__');
   const commentsText = captureAfterMarker(values, '__RUSTY_COMMENTS_VIEW__');
-  const postsItemEvidence = parseItemEvidence(values, '__RUSTY_POST_ITEMS__');
-  const commentsItemEvidence = parseItemEvidence(values, '__RUSTY_COMMENT_ITEMS__');
+  const postsDom = parseDomCapture(values, '__RUSTY_POSTS_DOM__');
+  const commentsDom = parseDomCapture(values, '__RUSTY_COMMENTS_DOM__');
   if (!postsText || !clickText || !commentsText) {
     throw new Error('FIRECRAWL_CAPTURE_INCOMPLETE: Firecrawl did not return both rendered tabs and the tab-click result.');
   }
@@ -179,7 +233,7 @@ export function buildObservation(payload, observedAt = new Date().toISOString())
   const postCount = countLabel(postsText, 'Posts');
   const commentCount = countLabel(commentsText, 'Comments');
   return {
-    schemaVersion: 2,
+    schemaVersion: 1,
     source: 'firecrawl_rendered_public_profile',
     observedAt,
     profileUrl: PROFILE_URL,
@@ -189,14 +243,8 @@ export function buildObservation(payload, observedAt = new Date().toISOString())
       postsCount: postCount,
       commentsCount: commentCount
     },
-    postsView: summarizeView(postsText),
-    commentsView: summarizeView(commentsText),
-    itemEvidence: {
-      status: postsItemEvidence && commentsItemEvidence ? 'CAPTURED' : 'NOT AVAILABLE',
-      posts: postsItemEvidence,
-      comments: commentsItemEvidence,
-      interpretation: 'A badge is associated only when it appears in a bounded ancestor card for a same-site content link. Missing IDs or card boundaries remain unverified; this does not by itself prove heartbeat attribution.'
-    },
+    postsView: summarizeView(postsText, 'posts', postsDom),
+    commentsView: summarizeView(commentsText, 'comments', commentsDom),
     firecrawl: {
       scrapeId: payload.id ?? payload.metadata?.scrapeId ?? null,
       creditsUsed: payload.metadata?.creditsUsed ?? payload.creditsUsed ?? payload.creditsCost ?? null,
@@ -240,8 +288,6 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
   try {
     const observation = await runRenderedViewWatchdog();
     const path = writeObservation(observation);
-    const stableItems = (tab) => tab?.items?.filter(item => item.stableId) ?? [];
-    const verifiedStableItems = (tab) => stableItems(tab).filter(item => item.verifiedLabelPresent === true);
     const summary = [
       '## Rusty rendered public-view readback',
       '',
@@ -251,9 +297,9 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
       '- Comments tab count: ' + (observation.profile.commentsCount ?? 'NOT AVAILABLE'),
       '- Verified labels visible — Posts: ' + observation.postsView.verifiedLabelCount,
       '- Verified labels visible — Comments: ' + observation.commentsView.verifiedLabelCount,
-      '- Item evidence status: ' + observation.itemEvidence.status,
-      '- Stable item IDs captured — Posts: ' + stableItems(observation.itemEvidence.posts).length + '; Comments: ' + stableItems(observation.itemEvidence.comments).length,
-      '- Verified identified cards — Posts: ' + verifiedStableItems(observation.itemEvidence.posts).length + '; Comments: ' + verifiedStableItems(observation.itemEvidence.comments).length,
+      '- Comment items parsed: ' + observation.commentsView.items.length,
+      '- Comment items with a visible Verified label: ' + observation.commentsView.items.filter(item => item.verifiedLabelVisible).length,
+      '- Comment items without a visible Verified label: ' + observation.commentsView.items.filter(item => !item.verifiedLabelVisible).length,
       '- Firecrawl credits used: ' + (observation.firecrawl.creditsUsed ?? 'NOT REPORTED'),
       '- Evidence: ' + path,
       '',
