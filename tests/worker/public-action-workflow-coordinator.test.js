@@ -364,11 +364,18 @@ test('definitive GET recovery closes its durable submission marker in the same W
       stepCount: 2
     }),
     env: {},
+    pendingHeartbeatCompletion: {
+      finishedAt: now,
+      finalStatus: 'deferred',
+      completionReason: 'public-readback-pending',
+      deadlineReached: false
+    },
     runtimeFactory: () => runtime
   });
 
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
+  assert.equal(result.pendingHeartbeatCompletion.finalStatus, 'processed');
   assert.deepEqual(calls, [
     ['GET', actionId],
     ['record-outcome', 'visible'],
