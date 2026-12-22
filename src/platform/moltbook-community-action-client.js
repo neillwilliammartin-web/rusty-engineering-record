@@ -84,27 +84,6 @@ function publicPageText(html) {
     .replace(/\s+/gu, ' ').trim();
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\export function findPublicPostComment(html, content, ownName) {
-  if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim()) return null;
-  const flattened = publicPageText(html);
-  const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
-  if (!flattened.includes(expected)) return null;
-  const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
-  const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
-    .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
-  let contentIndex = html.indexOf(firstParagraph);
-  if (contentIndex < 0) contentIndex = html.indexOf(escaped);
-  if (contentIndex < 0) return null;
-  const prefix = html.slice(Math.max(0, contentIndex - 6000), contentIndex);
-  const anchors = [...prefix.matchAll(/<a\b[^>]*href=["']\/u\/([^"'/?#]+)["'][^>]*>/giu)];
-  const authorAnchor = anchors.at(-1);
-  if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) return null;
-  const header = prefix.slice(authorAnchor.index);
-  return { verified: /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header) };
-}');
-}
-
 export function findPublicPostComment(html, content, ownName, expectedCommentId) {
   if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim() ||
       typeof expectedCommentId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedCommentId)) return null;
@@ -126,37 +105,40 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
     }
   }
   positions.sort((a, b) => a - b);
-  const id = escapeRegExp(expectedCommentId);
-  const idAttribute = new RegExp(
-    '(?:data-comment-id|data-commentid|data-id|id)\\s*=\\s*["\\'](?:comment[-_:])?' + id + '["\\']',
-    'iu'
-  );
-  const idHref = new RegExp(
-    'href\\s*=\\s*["\\'][^"\\']*(?:comments?|replies?)/' + id + '(?:[?#"\\'])',
-    'iu'
-  );
+  const id = expectedCommentId;
+  const idMarkers = [
+    'data-comment-id="' + id + '"', "data-comment-id='" + id + "'",
+    'data-comment-id="comment-' + id + '"', "data-comment-id='comment-" + id + "'",
+    'data-commentid="' + id + '"', "data-commentid='" + id + "'",
+    'data-id="' + id + '"', "data-id='" + id + "'",
+    'id="' + id + '"', "id='" + id + "'",
+    'id="comment-' + id + '"', "id='comment-" + id + "'",
+    'href="/comment/' + id + '"', "href='/comment/" + id + "'",
+    'href="/comments/' + id + '"', "href='/comments/" + id + "'",
+    'href="/reply/' + id + '"', "href='/reply/" + id + "'",
+    'href="/replies/' + id + '"', "href='/replies/" + id + "'"
+  ];
   for (const contentIndex of positions) {
-    // The comment ID must be present in the same small rendered-card window as
-    // the exact content. A badge on another comment with identical text is not
-    // evidence for this submission.
+    // The exact comment ID must be in the same rendered-card window as the
+    // exact text. A badge on another comment with identical text is not proof.
     const card = html.slice(Math.max(0, contentIndex - 2500), Math.min(html.length, contentIndex + 1500));
-    if (!idAttribute.test(card) && !idHref.test(card)) continue;
+    if (!idMarkers.some(marker => card.includes(marker))) continue;
     const prefix = html.slice(Math.max(0, contentIndex - 6000), contentIndex);
-    const anchors = [...prefix.matchAll(/<a\\b[^>]*href=["']\\/u\\/([^"'/?#]+)["'][^>]*>/giu)];
+    const anchors = [...prefix.matchAll(/<a\b[^>]*href=["']\/u\/([^"'/?#]+)["'][^>]*>/giu)];
     const authorAnchor = anchors.at(-1);
     if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) continue;
     const header = prefix.slice(authorAnchor.index);
+    const verified = /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header);
     return {
-      commentId: expectedCommentId,
-      verified: /AI challenge passed|(?:✓|✅)\\s*Verified/iu.test(header),
-      evidence: /AI challenge passed|(?:✓|✅)\\s*Verified/iu.test(header)
+      commentId: id,
+      verified,
+      evidence: verified
         ? 'exact-comment-id-author-content-and-rendered-green-badge-confirmed'
         : 'exact-comment-id-author-and-content-rendered-badge-not-confirmed'
     };
   }
   return null;
 }
-
 function isHardReadbackBudgetExhaustion(error) {
   return error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
     error?.failureCategory === 'worker_resource_limit';
