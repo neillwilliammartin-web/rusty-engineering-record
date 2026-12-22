@@ -347,7 +347,8 @@ export async function runPublicActionReadbackStep({
       let resolvedJob = job;
       const resolution = existingOutcome.resolution;
       if (!['completed', 'failed'].includes(job.state) &&
-          !(resolution.state === 'visible' && job.reason === 'writing-example-capture-pending')) {
+          !(resolution.state === 'visible' && job.reason === 'writing-example-capture-pending') &&
+          !(resolution.state === 'not-visible' && job.state === 'held')) {
         if (resolution.state === 'visible') {
           resolvedJob = transitionJob(job, 'completed', {
             reason: 'public-readback-confirmed-during-recovery'
