@@ -250,6 +250,118 @@ test('reply selection skips self-authored and malformed public comment records',
   assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
+test('notification reply acknowledgement requires authoritative verified thread readback and is replay-safe', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-22T00:20:00.000Z';
+  const notificationId = 'moltbook-notification:verified-ack';
+  const replyJobId = 'notification-reply:verified-ack';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-verified-ack',
+    commentId: 'comment-verified-ack',
+    authorName: 'Ada',
+    content: 'A public comment that must not be returned by acknowledgement.',
+    receivedAt: '2026-12-22T00:10:00.000Z'
+  });
+  await repository.saveJob({
+    id: replyJobId,
+    kind: 'notification-reply',
+    state: 'completed',
+    payload: { notificationId }
+  });
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'uncertain' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      threadListed: true,
+      verificationStatus: 'pending',
+      readbackSource: 'authenticated-thread-comments'
+    }
+  });
+  const held = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(held.status, 'held');
+  assert.equal(held.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      threadListed: true,
+      verificationStatus: 'verified',
+      readbackSource: 'authenticated-thread-comments'
+    }
+  });
+  const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(acknowledged.status, 'acknowledged');
+  assert.equal(acknowledged.notificationId, notificationId);
+  assert.equal(acknowledged.replyJobId, replyJobId);
+  assert.equal(acknowledged.acknowledgedAt, checkedAt);
+  assert.equal(JSON.stringify(acknowledged).includes('A public comment'), false);
+
+  const replay = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: '2026-12-22T00:21:00.000Z'
+  });
+  assert.equal(replay.status, 'already-acknowledged');
+  assert.equal(replay.acknowledgedAt, checkedAt);
+});
+
+test('notification reply acknowledgement rejects a job linked to a different notification', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-22T00:20:00.000Z';
+  const notificationId = 'moltbook-notification:ack-mismatch';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-ack-mismatch',
+    commentId: 'comment-ack-mismatch',
+    authorName: 'Ada',
+    content: 'A public comment.',
+    receivedAt: '2026-12-22T00:10:00.000Z'
+  });
+  await repository.saveJob({
+    id: 'notification-reply:wrong-notification',
+    kind: 'notification-reply',
+    state: 'completed',
+    payload: { notificationId: 'another-notification' }
+  });
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: { async getNotifications() { return { notifications: [] }; }, async getPostComments() { return { comments: [] }; } },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const result = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId,
+    replyJobId: 'notification-reply:wrong-notification',
+    acknowledgedAt: checkedAt
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'reply-job-is-not-confirmed-complete');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+});
+
 test('one saved public-comment reply work unit holds a failed draft with the existing cooldown policy', async () => {
   const repository = makeRepository();
   const notificationId = 'moltbook-notification:comment-draft-failure';
@@ -373,6 +485,7 @@ function makeRepository() {
   const notifications = new Map();
   let notificationDraftPacing = null;
   const jobs = new Map();
+  const publicOutcomes = new Map();
   let pageCursor = null;
   let scanCursor = null;
   const commentPageStates = new Map();
@@ -447,6 +560,19 @@ function makeRepository() {
       return [...jobs.values()].filter(item => ['queued', 'deferred', 'running', 'held'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
     },
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
+    async getPublicOutcome(id) { return structuredClone(publicOutcomes.get(id) ?? null); },
+    async setPublicOutcome(id, value) { publicOutcomes.set(id, structuredClone(value)); return true; },
+    async acknowledgeNotification(notificationId, replyJobId, at) {
+      const current = notifications.get(notificationId);
+      if (!current) throw new Error('notification not found');
+      if (current.acknowledgedAt) {
+        if (current.replyJobId === replyJobId) return structuredClone(current);
+        throw new Error('notification already acknowledged by a different reply');
+      }
+      const updated = { ...current, acknowledgedAt: at, replyJobId, state: 'acknowledged' };
+      notifications.set(notificationId, updated);
+      return structuredClone(updated);
+    },
     async updateJob(item) { jobs.set(item.id, structuredClone(item)); return true; },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const current = notifications.get(notificationId);
