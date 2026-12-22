@@ -16,7 +16,7 @@ const PHASE_BY_WORK_UNIT = Object.freeze({
   'discussion-discovery': 'discussion-discovery',
   'discussion-source': 'discussion-discovery',
   'discussion-candidate': 'discussion-candidate',
-  'rss-feed': 'feed-scan'
+  'rss-feed': 'feed'
 });
 
 function validNow(value) {
