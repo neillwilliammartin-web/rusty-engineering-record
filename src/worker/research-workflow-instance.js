@@ -571,9 +571,11 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
   const job = readbackOutcome?.job ?? submissionOutcome?.job ?? null;
   const actionId = readbackOutcome?.actionId ?? submissionOutcome?.actionId ?? job?.id ?? null;
   const attempted = Number(submissionOutcome?.publicWrites ?? 0) > 0 ||
-    Boolean(readbackOutcome) ||
-    ['submitted', 'readback-recovery-pending', 'sent'].includes(submissionOutcome?.status);
-  if (!attempted || typeof actionId !== 'string' || !actionId.trim() ||
+    ['submitted', 'sent'].includes(submissionOutcome?.status);
+  const hasReadbackState = Boolean(readbackOutcome) ||
+    submissionOutcome?.readbackOnlyRecovery === true ||
+    ['readback-recovery-pending', 'readback-pending', 'readback-unresolved'].includes(submissionOutcome?.status);
+  if ((!attempted && !hasReadbackState) || typeof actionId !== 'string' || !actionId.trim() ||
       typeof job?.kind !== 'string') return null;
 
   const saved = readbackOutcome?.publicReadbackEvidence ??
@@ -594,18 +596,31 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
           ? { evidence: saved.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
       }
     : null;
+  const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(job.kind);
+  const publicReadbackVisible = saved?.visible === true ||
+    ['visible', 'visible-unverified'].includes(publicReadbackStatus);
+  const renderedBadgeVerified = renderedBadge?.found === true && renderedBadge?.verified === true;
+  const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
+    saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
+  const publicVerificationStatus = badgeRequired
+    ? renderedBadgeVerified ? 'verified' : publicReadbackVisible ? 'unverified' : 'unknown'
+    : rawVerificationStatus;
   return Object.freeze({
     actionId,
     jobId: typeof job.id === 'string' ? job.id : actionId,
     actionKind: job.kind,
     jobState: typeof job.state === 'string' ? job.state : 'unknown',
+    attempted,
+    readbackOnlyRecovery: readbackOutcome?.readbackOnlyRecovery === true ||
+      submissionOutcome?.readbackOnlyRecovery === true,
+    publicWrites: Number.isFinite(Number(submissionOutcome?.publicWrites))
+      ? Math.max(0, Number(submissionOutcome.publicWrites)) : 0,
     publicActionStatus: statuses.publicActionStatus ?? submissionOutcome?.status ?? 'unknown',
     publicActionReadbackStatus: statuses.publicActionReadbackStatus ?? 'unknown',
     publicReadbackStatus,
-    publicReadbackVisible: saved?.visible === true ||
-      ['visible', 'visible-unverified'].includes(publicReadbackStatus),
-    publicVerificationStatus: readbackOutcome?.publicVerificationStatus ??
-      saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown',
+    publicReadbackVisible,
+    publicVerificationStatus,
     renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
       ? saved.renderedVerificationStatus : 'unknown',
     renderedBadgeEvidence: renderedBadge,
@@ -630,20 +645,26 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
     .includes(evidence.actionKind);
   const visible = evidence.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(evidence.publicReadbackStatus);
-  const verified = evidence.publicVerificationStatus === 'verified';
-  const confirmed = visible && (!badgeRequired || verified);
-  const type = confirmed ? 'public-action-confirmed'
-    : visible ? 'public-action-held'
-      : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
-          'evidence-unavailable', 'readback-recovery-lease-unavailable']
-        .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
-  const description = confirmed
-    ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' was confirmed by readback.'
-    : visible
-      ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-        ' is visible, but its rendered green Verified badge is not confirmed.'
-      : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-        ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
+  const renderedBadgeVerified = evidence.renderedBadgeEvidence?.found === true &&
+    evidence.renderedBadgeEvidence?.verified === true;
+  const confirmed = visible && (!badgeRequired || renderedBadgeVerified);
+  const attempted = evidence.attempted === true;
+  const type = !attempted ? 'public-action-readback-updated'
+    : confirmed ? 'public-action-confirmed'
+      : visible ? 'public-action-held'
+        : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
+            'evidence-unavailable', 'readback-recovery-lease-unavailable']
+          .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
+  const description = !attempted
+    ? 'Readback-only evidence was updated for public ' + evidence.actionKind + ' action ' +
+      evidence.actionId + '; no new public submission was made in this heartbeat.'
+    : confirmed
+      ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' was confirmed by readback.'
+      : visible
+        ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ' is visible, but its rendered green Verified badge is not confirmed.'
+        : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
   return {
     id: heartbeatId + ':public-action:' + evidence.actionId,
     heartbeatId,
@@ -655,7 +676,8 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
       jobId: evidence.jobId,
       actionKind: evidence.actionKind,
       jobState: evidence.jobState,
-      attempted: true,
+      attempted,
+      readbackOnlyRecovery: evidence.readbackOnlyRecovery === true,
       publicReadbackStatus: evidence.publicReadbackStatus,
       publicReadbackVisible: visible,
       publicVerificationStatus: evidence.publicVerificationStatus,
@@ -894,12 +916,7 @@ async function runWorkflowHeartbeatReportStep({
     const publicActionEvent = createWorkflowPublicActionEvent({
       heartbeatId: current.heartbeatId, at, evidence: result?.publicActionEvidence
     });
-    if (publicActionEvent) {
-      const actionEventSave = await repository.recordHeartbeatEvent(publicActionEvent);
-      if (actionEventSave?.saved !== true) {
-        throw new Error('public-action readback evidence was not confirmed in the heartbeat event log');
-      }
-    }
+    // Keep per-action evidence inside the existing report event; do not add a second D1 write.
     const resources = await workflowHeartbeatResourceUsage(repository, at);
     let currentHeartbeatState = null;
     if (typeof repository.getHeartbeatState === 'function') {
@@ -942,6 +959,7 @@ async function runWorkflowHeartbeatReportStep({
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        ...(publicActionEvent ? { publicActionEvent } : {}),
         ...(result?.publicActionEvidence ? {
           publicActionId: result.publicActionEvidence.actionId,
           publicActionKind: result.publicActionEvidence.actionKind,

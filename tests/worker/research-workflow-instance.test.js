@@ -1051,6 +1051,10 @@ test('a public-action readback lease outage does not starve independent research
     runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
     publicActionPreparationStep: async ({ envelope }) => ({
       status: 'readback-recovery-pending',
+      actionId: 'held-thread-action',
+      job: { id: 'held-thread-action', kind: 'thread-participation', state: 'deferred' },
+      readbackOnlyRecovery: true,
+      publicReadback: 'unavailable',
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'public-readback',
         workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
@@ -1062,6 +1066,17 @@ test('a public-action readback lease outage does not starve independent research
     }),
     publicActionReadbackStep: async ({ envelope }) => ({
       status: 'readback-recovery-lease-unavailable',
+      actionId: 'held-thread-action',
+      job: { id: 'held-thread-action', kind: 'thread-participation', state: 'held' },
+      publicReadback: 'unavailable',
+      publicVerificationStatus: 'unknown',
+      publicReadbackEvidence: {
+        available: false,
+        visible: false,
+        verificationStatus: 'unknown',
+        evidence: 'readback-recovery-lease-unavailable'
+      },
+      readbackOnlyRecovery: true,
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'research-discovery',
         workUnit: null,
@@ -1078,4 +1093,11 @@ test('a public-action readback lease outage does not starve independent research
   assert.equal(outcome.publicActionReadbackStatus, 'readback-recovery-lease-unavailable');
   assert.ok(researchCalls.count > 0, 'research selection must still run after a readback lease outage');
   assert.equal(outcome.envelope.phase, 'complete');
+  const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.publicActionEvent.type, 'public-action-readback-updated');
+  assert.equal(reportEvent.details.publicActionEvent.details.attempted, false);
+  assert.equal(runtime.repository.events.some(event => event.type === 'public-action-readback-updated'), false,
+    'readback evidence must be folded into the existing report write, not a second D1 event write');
+  assert.equal(runtime.repository.reports[0].publicActionReadbacks.length, 1);
+  assert.equal(runtime.repository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
 });

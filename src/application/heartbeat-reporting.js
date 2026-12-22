@@ -673,6 +673,34 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
+  const workflowPublicActionEvents = normalizedEvents
+    .filter(event => event.type === 'heartbeat-report-updated' &&
+      event.details?.publicActionEvent && typeof event.details.publicActionEvent === 'object' &&
+      !Array.isArray(event.details.publicActionEvent))
+    .map(event => {
+      const nested = createHeartbeatEvent(event.details.publicActionEvent);
+      const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+        .includes(nested.details?.actionKind);
+      const badge = nested.details?.renderedBadgeEvidence;
+      const badgeVerified = badge?.found === true && badge?.verified === true;
+      if (!badgeRequired || badgeVerified || nested.details?.publicVerificationStatus !== 'verified') {
+        return nested;
+      }
+      const readbackOnly = nested.type === 'public-action-readback-updated';
+      const visible = nested.details?.publicReadbackVisible === true;
+      return createHeartbeatEvent({
+        ...nested,
+        type: readbackOnly ? 'public-action-readback-updated'
+          : visible ? 'public-action-held' : 'public-action-attempted',
+        description: visible
+          ? 'Public ' + nested.details.actionKind + ' action ' + nested.details.actionId +
+            ' is visible, but a rendered green Verified badge is not confirmed.'
+          : 'Public ' + nested.details.actionKind + ' action ' + nested.details.actionId +
+            ' has no confirmed rendered green Verified badge; public success is not claimed.',
+        details: { ...nested.details, publicVerificationStatus: 'unverified', verificationRequired: true }
+      });
+    });
+  const actionEvents = [...normalizedEvents, ...workflowPublicActionEvents];
   const isPublicActionEvent = (event) =>
     ['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type);
   const publicVisible = (event) => isPublicActionEvent(event) && (
@@ -756,31 +784,31 @@ export function buildHeartbeatReport({
     scheduledPostFailedCategories: sumWorkerStepMap('scheduledPostFailedCategories'),
     scheduledPostModels,
     scheduledPostEditorialScores,
-    publicActionsAttempted: countUniqueActions(normalizedEvents, attempted),
-    publicActionsVisible: countUniqueActions(normalizedEvents, publicVisible),
-    publicActionsConfirmed: countUniqueActions(normalizedEvents, confirmed),
-    commentActionsAttempted: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && attempted(event)),
-    commentActionsVisible: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
-    commentsVisible: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && publicVisible(event)),
-    commentActionsUnconfirmed: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
-    commentActionsNotVisible: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
-    commentActionsNotVerified: countUniqueActions(normalizedEvents, (event) =>
+    publicActionsAttempted: countUniqueActions(actionEvents, attempted),
+    publicActionsVisible: countUniqueActions(actionEvents, publicVisible),
+    publicActionsConfirmed: countUniqueActions(actionEvents, confirmed),
+    commentActionsAttempted: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event)),
+    commentActionsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && publicVisible(event)),
+    commentsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && publicVisible(event)),
+    commentActionsUnconfirmed: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
+    commentActionsNotVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
+    commentActionsNotVerified: countUniqueActions(actionEvents, (event) =>
       isCommentAction(event) && attempted(event) && !verificationConfirmed(event)),
-    verificationChallengeFailures: countUniqueActions(normalizedEvents, (event) =>
+    verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
       event.details?.verificationRequired === true &&
       ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
-    postsVisible: countUniqueActions(normalizedEvents, (event) => publicVisible(event) && actionKind('post')(event)),
-    postsVerified: countUniqueActions(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
-    postsVisibleButUnverified: countUniqueActions(normalizedEvents, (event) =>
+    postsVisible: countUniqueActions(actionEvents, (event) => publicVisible(event) && actionKind('post')(event)),
+    postsVerified: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    postsVisibleButUnverified: countUniqueActions(actionEvents, (event) =>
       publicVisible(event) && actionKind('post')(event) && !verificationConfirmed(event)),
-    postsConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
-    commentsConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) &&
+    postsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    commentsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
-    commentsVerified: countUniqueActions(normalizedEvents, (event) => isCommentAction(event) &&
+    commentsVerified: countUniqueActions(actionEvents, (event) => isCommentAction(event) &&
       confirmed(event) && verificationConfirmed(event)),
-    notificationRepliesConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) &&
+    notificationRepliesConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'notification-reply'),
-    followsConfirmed: countUniqueActions(normalizedEvents, (event) => confirmed(event) &&
+    followsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'follow-agent'),
     profileChecks: countEvents(normalizedEvents, (event) => ['profile-check-completed', 'profile-check-unavailable'].includes(event.type)),
     profileChecksVerified: countEvents(normalizedEvents, (event) => event.type === 'profile-check-completed'),
@@ -826,7 +854,7 @@ export function buildHeartbeatReport({
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
-    heldItems: countHeldItems(normalizedEvents, status),
+    heldItems: countHeldItems(actionEvents, status),
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
   };
@@ -836,7 +864,7 @@ export function buildHeartbeatReport({
     ? counts.initialCommentsFirstPassAccepted + counts.initialCommentsFirstPassFailures : null;
   counts.initialCommentsFirstPassAcceptancePercent = firstPassAttempts > 0
     ? Math.round((counts.initialCommentsFirstPassAccepted / firstPassAttempts) * 1000) / 10 : null;
-  const descriptions = normalizedEvents
+  const descriptions = actionEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event)
       ? 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.'
@@ -1060,7 +1088,7 @@ export function buildHeartbeatReport({
     scheduledWakes: structuredClone(scheduledWakes),
     dailyActivity: activitySnapshot ? structuredClone(activitySnapshot) : null,
     workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
-    actionIds: normalizedEvents.map((event) => event.details?.actionId).filter(Boolean),
+    actionIds: actionEvents.map((event) => event.details?.actionId).filter(Boolean),
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
@@ -1079,8 +1107,8 @@ export function buildHeartbeatReport({
       description: describeDeferredReason(cleanLine(event.details?.reason)),
       jobId: cleanLine(event.details?.jobId)
     }));
-  const publicActionReadbacks = normalizedEvents
-    .filter(isPublicActionEvent)
+  const publicActionReadbacks = actionEvents
+    .filter(event => isPublicActionEvent(event) || event.type === 'public-action-readback-updated')
     .filter(event => typeof event.details?.actionId === 'string')
     .map(event => ({
       at: event.at,
@@ -1089,7 +1117,8 @@ export function buildHeartbeatReport({
       actionKind: cleanLine(event.details?.actionKind ?? event.details?.jobKind),
       jobState: cleanLine(event.details?.jobState),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
-      publicReadbackVisible: publicVisible(event),
+      publicReadbackVisible: event.details?.publicReadbackVisible === true ||
+        ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus),
       publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus) ?? 'unknown',
       renderedVerificationStatus: cleanLine(event.details?.renderedVerificationStatus) ?? 'unknown',
       renderedBadgeEvidence: event.details?.renderedBadgeEvidence &&
@@ -1097,9 +1126,10 @@ export function buildHeartbeatReport({
         ? structuredClone(event.details.renderedBadgeEvidence) : null,
       readbackSource: cleanLine(event.details?.readbackSource),
       remoteId: cleanLine(event.details?.remoteId),
+      readbackAt: cleanLine(event.details?.readbackAt),
       resolution: cleanLine(resolutionState(event))
     }));
-  const heldPublicActions = normalizedEvents
+  const heldPublicActions = actionEvents
     .filter(event => event.type === 'public-action-held' && !publicVisible(event))
     .map(event => ({
       at: event.at,
@@ -1109,7 +1139,7 @@ export function buildHeartbeatReport({
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
       publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
     }));
-  const visibleButUnverifiedActions = normalizedEvents
+  const visibleButUnverifiedActions = actionEvents
     .filter(event => isPublicActionEvent(event) && publicVisible(event) &&
       requiresPublicVerification(event) && !verificationConfirmed(event))
     .map(event => ({
@@ -1262,11 +1292,15 @@ export function formatHeartbeatReport(report) {
   const publicActionReadbacks = Array.isArray(report.publicActionReadbacks) ? report.publicActionReadbacks : [];
   lines.push(...(publicActionReadbacks.length
     ? publicActionReadbacks.map(item => {
-        const badge = item.renderedBadgeEvidence
-          ? (item.renderedBadgeEvidence.verified === true ? 'green Verified badge confirmed'
-            : item.renderedBadgeEvidence.found === true ? 'rendered item found; green badge not confirmed'
-              : 'rendered badge not found')
-          : 'rendered badge evidence not available';
+        const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+          .includes(item.actionKind);
+        const badge = !badgeRequired ? 'rendered badge not required for this action'
+          : item.renderedBadgeEvidence
+            ? (item.renderedBadgeEvidence.found === true && item.renderedBadgeEvidence.verified === true
+              ? 'green Verified badge confirmed'
+              : item.renderedBadgeEvidence.found === true ? 'rendered item found; green badge not confirmed'
+                : 'rendered badge not found')
+            : 'rendered badge evidence not available';
         return '- ' + item.actionKind + ' ' + item.actionId +
           '; public readback: ' + (item.publicReadbackStatus ?? 'unknown') +
           '; visible: ' + (item.publicReadbackVisible ? 'yes' : 'no') +
