@@ -178,22 +178,11 @@ async function main() {
   };
   const actual = await verifyWorkerBundle(options);
   const workflow = await verifyWorkflowBinding(options);
-  process.stdout.write(`Verified deployed Worker index.js SHA-256: ${actual}\\n`);
-  process.stdout.write(`Verified deployed Workflow ${workflow.workflowName} (${workflow.className}) through ${workflow.workflowBinding}.\\n`);
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  await main();
-}
-
-    accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-    apiToken: process.env.CLOUDFLARE_API_TOKEN,
-    workerName: process.env.RUSTY_WORKER_NAME,
-    expectedSha256: process.env.EXPECTED_WORKER_SHA256
-  });
   process.stdout.write(`Verified deployed Worker index.js SHA-256: ${actual}\n`);
+  process.stdout.write(`Verified deployed Workflow ${workflow.workflowName} (${workflow.className}) through ${workflow.workflowBinding}.\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   await main();
 }
+
