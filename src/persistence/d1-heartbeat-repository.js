@@ -1538,6 +1538,27 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource};
     },
+    async getPendingUsageReservationForJob(jobId, bucketName, at = now()) {
+      const owner = text(jobId, 'jobId');
+      const bucket = text(bucketName, 'bucket');
+      const timestamp = iso(at, 'now');
+      const day = timestamp.slice(0, 10);
+      const matches = await all(
+        `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+         FROM rusty_usage_reservations
+         WHERE job_id=? AND bucket=? AND day_utc=? AND status IN ('pending','unknown')
+         ORDER BY created_at DESC,id DESC LIMIT 2`, owner, bucket, day
+      );
+      if (matches.length > 1) return { status: 'ambiguous', reservation: null };
+      if (!matches.length) return { status: 'not-found', reservation: null };
+      const row = matches[0];
+      return { status: 'found', reservation: {
+        id: row.id, bucket: row.bucket, estimate: Number(row.estimate),
+        actual: row.actual === null ? null : Number(row.actual),
+        jobId: row.job_id, dayUtc: row.day_utc, status: row.status,
+        createdAt: row.created_at, updatedAt: row.updated_at
+      } };
+    },
     async markUsageUncertain(reservationId) {
       const id=text(reservationId,'reservationId');
       const row=await first('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
