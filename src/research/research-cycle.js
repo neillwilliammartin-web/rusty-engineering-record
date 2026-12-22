@@ -699,48 +699,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       return { ...snapshot, lanes };
     };
-    const existing = await loadRecord(checkpointId);
-    if (existing?.status === 'reserved') {
-      // A prior attempt durably reserved this read but did not durably record
-      // its result. Never repeat the GET: charge one request conservatively and
-      // keep the source unavailable for this heartbeat.
-      const snapshot = chargeReservedDiscoveryRequest(
-        existing.subrequestBudgetSnapshot ?? currentBudgetSnapshot()
-      );
-      const uncertain = await repository.saveResearchRecord({
-        ...existing,
-        status: 'unavailable',
-        diagnostic: {
-          source: source.sourceId,
-          status: 'unavailable',
-          itemCount: 0,
-          errorCode: 'source-read-outcome-uncertain',
-          reason: 'durable-reservation-existed-without-result; source was not reread'
-        },
-        posts: [],
-        subrequestBudgetSnapshot: snapshot
-      });
-      return {
-        observedAt,
-        discussionDiscoveryCompleted: false,
-        discussionSourceDiagnostics: [uncertain.diagnostic],
-        workUnit: { completed: true },
-        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
-      };
-    }
-    if (existing) {
-      return {
-        observedAt,
-        discussionDiscoveryCompleted: false,
-        discussionSourceDiagnostics: [existing.diagnostic],
-        workUnit: { completed: true },
-        ...(existing.subrequestBudgetSnapshot ? {
-          subrequestBudgetSnapshot: existing.subrequestBudgetSnapshot
-        } : currentBudgetSnapshot() ? {
-          subrequestBudgetSnapshot: currentBudgetSnapshot()
-        } : {})
-      };
-    }
     let allowSearches = true;
     if (source.type === 'search') {
       const searchBudgetDate = observedAt.slice(0, 10);
@@ -783,63 +741,103 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const canSendRequest = source.type !== 'search' || allowSearches;
     const requestCanBeReserved = canSendRequest &&
       (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
-    let reservation = null;
-    if (requestCanBeReserved) {
-      reservation = await repository.saveResearchRecord({
-        id: checkpointId,
-        kind: 'discussion-discovery-source',
-        lane: 'owner_other',
-        subjectId: source.sourceId,
-        createdAt: observedAt,
-        heartbeatId: prefix,
-        workProfile,
-        sourceId: source.sourceId,
-        type: source.type,
-        broadDiscovery: source.broadDiscovery === true,
-        status: 'reserved',
+    const existing = await loadRecord(checkpointId);
+    if (existing?.status === 'reserved') {
+      // The reservation may belong to an earlier heartbeat. Reuse its request
+      // charge only when its saved budget scope matches this runtime; otherwise
+      // the old GET is already paid for and must not consume today's allowance.
+      const current = currentBudgetSnapshot();
+      const sameHeartbeat = existing.requestHeartbeatId === requestHeartbeatId ||
+        (existing.subrequestBudgetSnapshot?.scopeId &&
+          existing.subrequestBudgetSnapshot.scopeId === current?.scopeId);
+      const snapshot = sameHeartbeat
+        ? chargeReservedDiscoveryRequest(existing.subrequestBudgetSnapshot ?? current)
+        : current;
+      const uncertain = await repository.saveResearchRecord({
+        ...existing,
+        status: 'unavailable',
         diagnostic: {
           source: source.sourceId,
-          status: 'pending',
+          status: 'unavailable',
           itemCount: 0,
-          reason: 'source-read-reserved-before-network-request'
+          errorCode: 'source-read-outcome-uncertain',
+          reason: 'durable-reservation-existed-without-result; source was not reread'
         },
         posts: [],
-        reservedRequestLane: 'research-discovery',
-        subrequestBudgetSnapshot: currentBudgetSnapshot()
+        subrequestBudgetSnapshot: snapshot
       });
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [uncertain.diagnostic],
+        workUnit: { completed: true },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
     }
-    const sourceResult = !canSendRequest
-      ? {
-          sourceId: source.sourceId,
-          status: 'deferred',
-          posts: [],
-          broadDiscovery: source.broadDiscovery === true,
-          diagnostic: {
-            source: source.sourceId,
-            status: 'deferred',
-            itemCount: 0,
-            reason: 'supplementary-search-budget-reserved'
-          }
-        }
-      : !requestCanBeReserved
-        ? {
-            sourceId: source.sourceId,
-            status: 'deferred',
-            posts: [],
-            broadDiscovery: source.broadDiscovery === true,
-            diagnostic: {
-              source: source.sourceId,
-              status: 'deferred',
-              itemCount: 0,
-              reason: 'discovery-request-budget-exhausted'
-            }
-          }
-        : await sources.readDiscussionDiscoverySourceWorkUnit({
-            source,
-            limit: settings.discussionScanLimit ?? 50,
-            workProfile,
-            allowSearches
-          });
+    if (existing && !(source.type === 'search' &&
+        existing.status === 'deferred' &&
+        existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
+        planCheckpoint?.searchBudgetDate !== observedAt.slice(0, 10))) {
+      const current = currentBudgetSnapshot();
+      const sameHeartbeat = existing.requestHeartbeatId === requestHeartbeatId ||
+        (existing.subrequestBudgetSnapshot?.scopeId &&
+          existing.subrequestBudgetSnapshot.scopeId === current?.scopeId);
+      const snapshot = sameHeartbeat && existing.subrequestBudgetSnapshot
+        ? existing.subrequestBudgetSnapshot : current;
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [existing.diagnostic],
+        workUnit: { completed: true },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
+    }
+    if (!canSendRequest || !requestCanBeReserved) {
+      const diagnostic = {
+        source: source.sourceId,
+        status: 'deferred',
+        itemCount: 0,
+        reason: !canSendRequest
+          ? 'supplementary-search-budget-reserved'
+          : 'discovery-request-budget-exhausted'
+      };
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [diagnostic],
+        workUnit: { completed: false },
+        ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
+      };
+    }
+    const reservation = await repository.saveResearchRecord({
+      id: checkpointId,
+      kind: 'discussion-discovery-source',
+      lane: 'owner_other',
+      subjectId: source.sourceId,
+      createdAt: existing?.createdAt ?? observedAt,
+      heartbeatId: prefix,
+      requestHeartbeatId,
+      workProfile,
+      sourceId: source.sourceId,
+      type: source.type,
+      broadDiscovery: source.broadDiscovery === true,
+      status: 'reserved',
+      diagnostic: {
+        source: source.sourceId,
+        status: 'pending',
+        itemCount: 0,
+        reason: 'source-read-reserved-before-network-request'
+      },
+      posts: [],
+      reservedRequestLane: 'research-discovery',
+      subrequestBudgetSnapshot: currentBudgetSnapshot()
+    });
+    const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
+      source,
+      limit: settings.discussionScanLimit ?? 50,
+      workProfile,
+      allowSearches
+    });
     const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
       .slice(0, source.type === 'submolt' ? 12 : source.type === 'search' ? 10 : 50)
       .flatMap(post => {
@@ -881,6 +879,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       subjectId: source.sourceId,
       createdAt: observedAt,
       heartbeatId: prefix,
+      requestHeartbeatId,
       workProfile,
       sourceId: source.sourceId,
       type: source.type,
