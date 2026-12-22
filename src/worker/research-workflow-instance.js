@@ -107,7 +107,13 @@ export async function runResearchWorkflowInstance({
         }),
         publicActionWorkflowAvailable: typeof runtime.repository?.getHeartbeatState === 'function' &&
           typeof runtime.repository?.listPendingPublicActionSubmissions === 'function' &&
-          typeof runtime.repository?.listDueJobs === 'function'
+          typeof runtime.repository?.listDueJobs === 'function' &&
+          typeof runtime.repository?.getJob === 'function' &&
+          typeof runtime.repository?.getPublicActionIntent === 'function' &&
+          typeof runtime.repository?.getPublicActionSubmission === 'function' &&
+          typeof runtime.repository?.updateJob === 'function' &&
+          typeof runtime.ports?.storage?.beginPublicActionSubmission === 'function' &&
+          typeof runtime.ports?.storage?.savePublicActionSubmissionReceipt === 'function'
       };
     }
   );
@@ -347,6 +353,7 @@ export async function runResearchWorkflowInstance({
         step,
         envelope: workflowEnvelope,
         env,
+        pendingHeartbeatCompletion: publicActionOutcome.pendingHeartbeatCompletion ?? null,
         runtimeFactory
       });
       workflowEnvelope = publicActionOutcome.envelope;
@@ -440,6 +447,8 @@ export async function runResearchWorkflowInstance({
       step,
       envelope: outcome.envelope,
       env,
+      heartbeatState: publicReadbackOutcome?.heartbeatState ??
+        publicActionOutcome?.heartbeatState ?? null,
       pendingHeartbeatCompletion,
       runtimeFactory
     });

@@ -123,7 +123,7 @@ test('preparation step routes an unfinished marker to readback without selecting
         }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot()
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'public-actions': 1 } })
   };
   const result = await runPublicActionPreparationStep({
     step,
@@ -149,6 +149,7 @@ test('preparation step routes an unfinished marker to readback without selecting
 test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
   const step = durableStep();
   const calls = [];
+  let markerAfter = null;
   const preparedEnvelope = envelope({
     phase: 'public-submit',
     workUnit: {
@@ -168,6 +169,10 @@ test('public-submit step reloads the exact prepared intent and reservation, then
       async getPublicActionIntent(id) {
         calls.push(['get-intent', id]);
         return intent;
+      },
+      async getPublicActionSubmission(id) {
+        assert.equal(id, actionId);
+        return markerAfter;
       }
     },
     ports: {
@@ -175,10 +180,15 @@ test('public-submit step reloads the exact prepared intent and reservation, then
       storage: {
         async beginPublicActionSubmission(id, startedAt, reservationId) {
           calls.push(['begin-marker', id, reservationId]);
-          return { status: 'started' };
+          markerAfter = {
+            ...marker, state: 'started', startedAt,
+            usageReservationId: reservationId, receipt: null
+          };
+          return { status: 'started', submission: markerAfter };
         },
         async savePublicActionSubmissionReceipt(id, receipt, savedAt) {
           calls.push(['save-receipt', id, receipt.transportOutcome, savedAt]);
+          markerAfter = { ...markerAfter, state: 'receipt-saved', receipt };
           return true;
         }
       },
@@ -214,6 +224,8 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.publicWrites, 1);
   assert.equal(result.envelope.lastPublicWriteAt, now);
+  assert.equal(result.heartbeatState.lastPublicWriteAt, now);
+  assert.equal(result.heartbeatState.notificationReplyActionsByHeartbeat.count, 1);
   assert.equal(JSON.stringify(result.envelope).includes('A public reply.'), false);
   assert.ok(calls.some(call => call[0] === 'begin-marker' &&
     call[1] === actionId && call[2] === 'usage-reservation:one'));
@@ -239,14 +251,19 @@ test('public-submit step treats an existing started marker as GET-only recovery'
     repository: {
       async getHeartbeatState() { return heartbeatState(); },
       async getJob() { return job; },
-      async getPublicActionIntent() { return intent; }
+      async getPublicActionIntent() { return intent; },
+      async getPublicActionSubmission() {
+        return { ...marker, usageReservationId: 'usage-reservation:one' };
+      }
     },
     ports: {
       clock: { now: () => now },
       storage: {
         async beginPublicActionSubmission(id, startedAt, reservationId) {
           calls.push(['begin-marker', id, reservationId]);
-          return { status: 'already-started', submission: { startedAt: scheduledAt } };
+          return { status: 'already-started', submission: {
+            ...marker, startedAt: scheduledAt, usageReservationId: reservationId
+          } };
         },
         async savePublicActionSubmissionReceipt() {
           calls.push(['save-receipt']);
@@ -276,6 +293,7 @@ test('public-submit step treats an existing started marker as GET-only recovery'
   assert.equal(result.submissionMarkerStatus, 'already-started');
   assert.equal(result.transportOutcome, 'unknown-before-recovery');
   assert.equal(result.publicWrites, 1, 'an uncertain prior attempt must consume the write allowance conservatively');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 1);
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.equal(calls.some(call => call[0] === 'save-receipt'), false);

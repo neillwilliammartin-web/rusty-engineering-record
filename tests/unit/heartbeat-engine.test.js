@@ -157,6 +157,36 @@ test('Workflow public submission checkpoints the transport result before a separ
   assert.equal(budget.uncertain, 0);
 });
 
+test('Workflow preparation persists intent and allowance without issuing the public POST', async () => {
+  const now = '2026-12-22T01:00:00.000Z';
+  const h = createHarness({ now });
+  const candidate = job('prepared-comment-before-submit', 'ordinary-comment', 2, now);
+  const result = await engine.runHeartbeat({
+    runId: 'prepared-comment-heartbeat',
+    logicalHeartbeatId: 'prepared-comment-heartbeat',
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true,
+    deferPublicReadback: true,
+    deferPublicSubmissionToCoordinator: true
+  }, h.ports);
+
+  assert.equal(result.status, 'research-pending');
+  assert.equal(result.preparedPublicAction.actionId, candidate.id);
+  assert.equal(typeof result.preparedPublicAction.reservationId, 'string');
+  assert.equal(result.preparedPublicAction.kind, 'ordinary-comment');
+  assert.equal(result.job.state, 'running');
+  assert.equal(h.storage.intents.length, 1);
+  assert.equal(h.storage.jobs.find(item => item.id === candidate.id)?.state, 'running');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
+  const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
+  assert.equal(budget.pending, 1);
+});
+
 test('disabled public action readback is a no-network terminal observation', async () => {
   const intent = {
     id: 'workflow-public-action-disabled',
