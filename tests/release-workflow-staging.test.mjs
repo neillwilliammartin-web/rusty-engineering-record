@@ -104,7 +104,7 @@ test('the first deployed version contains the class but remains on the existing 
   assert.match(stageVerification, /RUSTY_WORKFLOW_REQUIRED/);
   assert.match(stageVerification, /\.text == "false"/);
   assert.match(stageVerification, /select\(\.type == "workflow" and \.name == "RUSTY_RESEARCH_WORKFLOW"\)\] \| length == 0/);
-  assert.match(stageVerification, /15,45 \\* \\* \\* \\*/);
+  assert.ok(stageVerification.includes('15,45 * * * *'));
 });
 
 test('Workflow API registration occurs only after the deployed class is verified', () => {
@@ -115,7 +115,7 @@ test('Workflow API registration occurs only after the deployed class is verified
 
   assert.ok(promoteStage < register);
   assert.match(registration, /--request PUT/);
-  assert.match(registration, /workflows\\/rusty-research-workflow/);
+  assert.ok(registration.includes('workflows/rusty-research-workflow'));
   assert.match(registration, /RustyResearchWorkflow/);
   assert.match(registration, /WORKFLOW_PREEXISTING/);
   assert.match(registration, /Reusing the already registered Rusty Workflow resource without updating it/);
@@ -170,7 +170,7 @@ test('failed release restores the previous Worker if either staging or final can
   assert.match(rollbackBlock, /wrangler rollback "\$PREVIOUS_VERSION_ID"/);
   assert.doesNotMatch(rollbackBlock, /wrangler versions rollback/);
   assert.match(rollbackBlock, /Previous Worker version restored to 100 percent/);
-  assert.match(rollbackBlock, /15,45 \\* \\* \\* \\*/);
+  assert.ok(rollbackBlock.includes('15,45 * * * *'));
 });
 
 test('rollback deletes only the exact newly-created empty Workflow after Worker rollback', () => {
