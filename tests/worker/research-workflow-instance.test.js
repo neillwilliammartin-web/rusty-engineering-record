@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createWorkflowNotificationSyncSummary,
+  createWorkflowPublicActionEvidence,
+  createWorkflowPublicActionEvent,
   derivePublicActionWorkflowStatuses,
   runResearchWorkflowInstance,
   workflowHeartbeatReportStatus
@@ -152,6 +154,71 @@ function runtimeFactoryCalls() {
   return { calls, factory, repository };
 }
 
+
+test('a new public submission remains pending until authoritative rendered readback', () => {
+  const statuses = derivePublicActionWorkflowStatuses({
+    status: 'submitted',
+    actionId: 'action-pending',
+    publicWrites: 1,
+    job: { id: 'action-pending', kind: 'ordinary-comment', state: 'running' }
+  }, null);
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'submitted',
+    publicActionReadbackStatus: 'readback-pending'
+  });
+  const evidence = createWorkflowPublicActionEvidence({
+    status: 'submitted',
+    actionId: 'action-pending',
+    publicWrites: 1,
+    job: { id: 'action-pending', kind: 'ordinary-comment', state: 'running' }
+  }, null, statuses);
+  assert.equal(evidence.publicReadbackStatus, 'readback-pending');
+  const event = createWorkflowPublicActionEvent({
+    heartbeatId,
+    at: scheduledAt,
+    evidence
+  });
+  assert.equal(event.type, 'public-action-held');
+  assert.equal(event.details.publicReadbackStatus, 'readback-pending');
+  assert.equal(event.details.publicVerificationStatus, 'unknown');
+});
+
+test('a verified public readback produces a per-action green badge evidence event', () => {
+  const submission = {
+    status: 'submitted',
+    actionId: 'action-verified',
+    publicWrites: 1,
+    job: { id: 'action-verified', kind: 'ordinary-comment', state: 'running' }
+  };
+  const readback = {
+    status: 'processed',
+    actionId: 'action-verified',
+    job: { id: 'action-verified', kind: 'ordinary-comment', state: 'completed' },
+    resolution: { state: 'visible', retryable: false },
+    publicReadback: 'visible',
+    publicVerificationStatus: 'verified',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      remoteId: 'comment-remote-1',
+      verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true,
+        evidence: 'green-verified-badge-confirmed'
+      },
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackAt: scheduledAt
+    }
+  };
+  const statuses = derivePublicActionWorkflowStatuses(submission, readback);
+  const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence });
+  assert.equal(event.type, 'public-action-confirmed');
+  assert.equal(event.details.publicVerificationStatus, 'verified');
+  assert.equal(event.details.renderedBadgeEvidence.verified, true);
+  assert.equal(event.details.remoteId, 'comment-remote-1');
+});
 
 test('a fully Verified public action readback clears the earlier submitted hold', () => {
   const statuses = derivePublicActionWorkflowStatuses(
