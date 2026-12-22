@@ -37,19 +37,19 @@ function readClient(overrides = {}) {
 
 function renderedPublicPostPage(content, commentId, author = 'Rusty') {
   return {
-    html: `<main><div data-comment-id="${commentId}"><a href="/u/${author}">${author}</a><span title="AI challenge passed">✓ Verified</span><p>${content}</p></div></main>`
+    html: `<main><div data-comment-id="${commentId}"><a href="/u/${author}">${author}</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>${content}</p></div></main>`
   };
 }
 
 test('rendered comment verification requires the exact comment ID inside the matching card', () => {
   const positive = '<main><div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
-    '<span title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
+    '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
   const verified = findPublicPostComment(positive, 'Same rendered text.', 'Rusty', 'target-comment');
   assert.equal(verified?.commentId, 'target-comment');
   assert.equal(verified?.verified, true);
 
   const duplicate = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
-    '<span title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div>' +
+    '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div>' +
     '<div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
     '<p>Same rendered text.</p></div></main>';
   const exactButUnverified = findPublicPostComment(duplicate, 'Same rendered text.', 'Rusty', 'target-comment');
@@ -62,7 +62,7 @@ test('rendered comment verification requires the exact comment ID inside the mat
   assert.equal(titleWithoutVisibleBadge?.verified, false);
 
   const wrongCardOnly = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
-    '<span title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
+    '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
   assert.equal(findPublicPostComment(wrongCardOnly, 'Same rendered text.', 'Rusty', 'target-comment'), null);
 });
 
@@ -1022,7 +1022,7 @@ test('a challenge tooltip without the visible green Verified badge is not verifi
 
 test('comment readback confirms a matching public post-page comment when all comment APIs are unavailable', async () => {
   const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>Someone else wrote this.</p></div>' +
-    '<div data-comment-id="comment-html"><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span>' +
+    '<div data-comment-id="comment-html"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span>' +
     '<p>That is a proper public readback, mate.</p></div></main>';
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
     readClient: readClient({
