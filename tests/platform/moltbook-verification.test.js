@@ -725,6 +725,39 @@ test('keeps directionless net-force questions held even when two claw magnitudes
   assert.equal(submissions, 0);
 });
 
+test('normalises the doubled-e OCR form of multiplied-by before source-grounded force verification', async () => {
+  const challengeText = 'A lobster claw force is thirty two newtons and is multiplieed by two. What is the total force?';
+  const interpretation = {
+    operandA: 32, operandB: 2, operator: '*', confidence: 1,
+    aE: 'thirty two newtons', bE: 'two',
+    opE: 'multiplieed by', qE: 'what is the total force?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-multiplieed-normalization',
+    clock: () => Date.parse('2026-12-14T03:00:00.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return { ...interpretation };
+    },
+    fetchImpl: async (url, init) => {
+      submissions += 1;
+      assert.match(url, /\\/api\\/v1\\/verify$/u);
+      assert.equal(JSON.parse(init.body).answer, '64.00');
+      return response({ success: true, content_type: 'post', content_id: 'multiplieed-force-product' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_multiplieed_normalization',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions, 1);
+});
+
 test('accepts an explicit arithmetic multiplication product of force and velocity without inferring power', async () => {
   const challengeText = String.raw`A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIr.]tY TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}`;
   const interpretation = {
