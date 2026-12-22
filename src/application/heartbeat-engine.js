@@ -1578,6 +1578,11 @@ export async function runHeartbeat(input, ports) {
 
   let now = timestamp(ports.clock.now());
   let nowMs = Date.parse(now);
+  const scheduledSlot = input.scheduledSlot ?? input.wakeSlot ?? null;
+  const scheduledMinute = typeof scheduledSlot === 'string' && Number.isFinite(Date.parse(scheduledSlot))
+    ? new Date(scheduledSlot).getUTCMinutes() : null;
+  const workProfile = ['a', 'b', 'all'].includes(input.workProfile)
+    ? input.workProfile : scheduledMinute === 15 ? 'a' : scheduledMinute === 45 ? 'b' : 'all';
   const refreshClock = () => {
     const observed = timestamp(ports.clock.now());
     if (Date.parse(observed) > nowMs) { now = observed; nowMs = Date.parse(observed); }
@@ -1828,7 +1833,12 @@ export async function runHeartbeat(input, ports) {
   };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
+    // Profile B is the read-only joined-conversation/owner-RSS lane. Preserve
+    // GET-only recovery above, but keep new posts/comments/replies in Profile A.
+    // Follow/vote research remains governed by its shared cross-profile ledger.
     if (isReadbackRecoveryJob(candidate)) return true;
+    if (workProfile === 'b' &&
+        ['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
       canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind) &&
