@@ -4665,7 +4665,7 @@ test('public action outcome persistence is an independent replayable storage wor
     reservation: { id: 'usage-public-1' }
   });
   assert.deepEqual(result, {
-    saved: true, actionId: intent.id, resolutionState: 'visible'
+    saved: true, reused: false, actionId: intent.id, resolutionState: 'visible'
   });
   assert.equal(writes.length, 1);
   assert.equal(writes[0].submissionEvidence.usageReservationId, 'usage-public-1');
