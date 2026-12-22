@@ -14,6 +14,21 @@ function safeText(value, maximum = 240) {
     .slice(0, maximum);
 }
 
+function safeFeedback(value) {
+  if (typeof value === 'string') return safeText(value);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const feedback = {};
+  if (Number.isInteger(value.statusCode) && value.statusCode >= 100 && value.statusCode <= 599) {
+    feedback.statusCode = value.statusCode;
+  }
+  for (const key of ['error', 'hint', 'message']) {
+    if (typeof value[key] === 'string' && value[key].trim()) {
+      feedback[key] = safeText(value[key], key === 'hint' ? 240 : 160);
+    }
+  }
+  return Object.keys(feedback).length ? Object.freeze(feedback) : null;
+}
+
 export function safePublicSubmissionResult(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const safe = {};
@@ -41,11 +56,13 @@ export function safePublicSubmissionResult(value) {
   if (typeof value.verificationStatus === 'string') {
     safe.verificationStatus = value.verificationStatus.slice(0, 48);
   }
-  for (const key of ['reason', 'verificationReason', 'verificationFeedback']) {
+  for (const key of ['reason', 'verificationReason']) {
     if (typeof value[key] === 'string' && value[key].trim()) {
       safe[key] = safeText(value[key]);
     }
   }
+  const feedback = safeFeedback(value.verificationFeedback);
+  if (feedback) safe.verificationFeedback = feedback;
   return Object.freeze(safe);
 }
 
