@@ -433,6 +433,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   let readback = null;
   let readbackAt = now;
+  let readbackPerformed = false;
   const definitiveNoPublicResult = ['not-sent', 'rejected', 'disabled'].includes(effectiveTransportOutcome);
   if (definitiveNoPublicResult) {
     // The saved transport receipt is authoritative: no accepted public item
@@ -446,6 +447,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       evidence: `submission-receipt-confirms-${effectiveTransportOutcome}`
     };
   } else {
+    readbackPerformed = true;
     try {
       const savedSubmission = submissionEvidence;
       const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
@@ -633,6 +635,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     readbackOnlyRecovery: true,
+    readbackPerformed,
     ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved }),
     ...(updated.nextAttemptAt ? { nextAttemptAt: updated.nextAttemptAt } : {})
   };
