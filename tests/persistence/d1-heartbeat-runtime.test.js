@@ -2540,6 +2540,8 @@ test('stale recovery settles an uncertain community reservation when its saved o
     publicReadbackEvidence: {
       available: true, authoritative: true, visible: true, verified: true,
       verificationStatus: 'verified',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', found: true, verified: true
