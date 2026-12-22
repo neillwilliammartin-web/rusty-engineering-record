@@ -1238,8 +1238,9 @@ export async function readPublicActionWorkUnit({
 
 /**
  * Persist the bounded transport and API-readback outcome after their separate
- * durable steps. This operation performs no platform request and is safe to
- * replay when the repository's action-outcome write is idempotent.
+ * durable steps. This operation performs no platform request and checks the
+ * current D1 outcome before appending, so a save/checkpoint crash cannot add
+ * duplicate history on replay.
  */
 export async function persistPublicActionOutcomeWorkUnit({
   storage,
