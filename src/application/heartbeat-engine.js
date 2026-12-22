@@ -368,10 +368,33 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const running = transitionJob(ready, 'running', { reason: 'public-readback-only-recovery' });
   await replaceAndSave(input, ports, ready, running);
 
+  let submissionEvidence = previousOutcome.submissionEvidence ?? null;
+  let effectiveTransportOutcome = previousOutcome.transportOutcome;
+  let usageReservationId = submissionEvidence?.usageReservationId ?? null;
+  if (typeof ports.storage.getPublicActionSubmission === 'function') {
+    const marker = await ports.storage.getPublicActionSubmission(intent.id);
+    if (marker) {
+      usageReservationId ??= marker.usageReservationId ?? null;
+      if (!submissionEvidence && marker.receipt?.submissionResult &&
+          typeof marker.receipt.submissionResult === 'object') {
+        submissionEvidence = marker.receipt.submissionResult;
+      }
+      if (effectiveTransportOutcome === 'unknown-before-recovery' &&
+          ['accepted', 'not-sent', 'rejected', 'timeout', 'disabled'].includes(marker.receipt?.transportOutcome)) {
+        effectiveTransportOutcome = marker.receipt.transportOutcome;
+      }
+    }
+  }
+  if (usageReservationId && !submissionEvidence) {
+    submissionEvidence = { usageReservationId };
+  } else if (usageReservationId && !submissionEvidence.usageReservationId) {
+    submissionEvidence = { ...submissionEvidence, usageReservationId };
+  }
+
   let readback = null;
   let readbackAt = now;
   try {
-    const savedSubmission = previousOutcome.submissionEvidence ?? null;
+    const savedSubmission = submissionEvidence;
     const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
       ? {
           ...savedSubmission,
@@ -399,9 +422,9 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const publicReadback = verified ? 'visible'
     : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
       : readback?.available === false ? 'unavailable' : 'not-visible');
-  const resolution = resolvePublicAction(intent, previousOutcome.transportOutcome, publicReadback);
+  const resolution = resolvePublicAction(intent, effectiveTransportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
-    ? readback.remoteId : previousOutcome.submissionEvidence?.remoteId ?? null;
+    ? readback.remoteId : submissionEvidence?.remoteId ?? null;
   const publicReadbackEvidence = {
     available: readback?.available === true,
     visible: readback?.visible === true,
@@ -427,36 +450,25 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   let outcomeSaved = false;
   try {
-    outcomeSaved = await ports.storage.recordOutcome({
-      actionId: intent.id,
-      idempotencyKey: intent.idempotencyKey,
-      transportOutcome: previousOutcome.transportOutcome,
-      publicReadback,
-      publicReadbackEvidence,
-      publicMetrics: readback?.metrics ?? previousOutcome.publicMetrics ?? {},
-      submissionEvidence: previousOutcome.submissionEvidence ?? null,
-      resolution
-    }) === true;
+    const persisted = await persistPublicActionOutcomeWorkUnit({
+      storage: ports.storage,
+      intent,
+      transportOutcome: effectiveTransportOutcome,
+      submissionResult: submissionEvidence,
+      readback: {
+        publicReadback,
+        publicMetrics: readback?.metrics ?? previousOutcome.publicMetrics ?? {},
+        publicReadbackEvidence,
+        readbackAt
+      },
+      resolution,
+      reservation: usageReservationId ? { id: usageReservationId } : null
+    });
+    outcomeSaved = persisted.saved === true || persisted.reused === true;
   } catch (error) {
     if (isD1DailyResourceLimitError(error)) throw error;
     outcomeSaved = false;
   }
-
-  if (outcomeSaved) {
-    try {
-      const marker = await completePublicSubmissionMarker(
-        ports.storage, intent, resolution, readbackAt
-      );
-      if (marker.status === 'not-found') {
-        // Legacy actions created before Workflow submission markers remain valid.
-      }
-    } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-      outcomeSaved = false;
-    }
-  }
-
-  const usageReservationId = previousOutcome.submissionEvidence?.usageReservationId;
   const recoveredUsageActual = ['visible', 'visible-unverified'].includes(publicReadback) ? 1
     : resolution.state === 'not-visible' ? 0 : null;
   if (outcomeSaved && typeof usageReservationId === 'string' &&
@@ -480,8 +492,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     ? new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString()
     : null;
 
-  const submissionWasVerified = previousOutcome.submissionEvidence?.verified === true &&
-    previousOutcome.submissionEvidence?.verificationStatus === 'verified';
+  const submissionWasVerified = submissionEvidence?.verified === true &&
+    submissionEvidence?.verificationStatus === 'verified';
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
@@ -527,15 +539,15 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     resolution: outcomeSaved ? resolution : {
       state: 'uncertain', retryable: false, reason: 'public-readback-outcome-save-not-confirmed'
     },
-    transportOutcome: previousOutcome.transportOutcome,
+    transportOutcome: effectiveTransportOutcome,
     publicReadback,
-    verificationRequired: previousOutcome.submissionEvidence?.verificationRequired === true,
-    verificationStatus: typeof previousOutcome.submissionEvidence?.verificationStatus === 'string'
-      ? previousOutcome.submissionEvidence.verificationStatus : 'unknown',
+    verificationRequired: submissionEvidence?.verificationRequired === true,
+    verificationStatus: typeof submissionEvidence?.verificationStatus === 'string'
+      ? submissionEvidence.verificationStatus : 'unknown',
     publicVerificationStatus: typeof readback?.verificationStatus === 'string'
       ? readback.verificationStatus : 'unknown',
-    verificationReason: typeof previousOutcome.submissionEvidence?.verificationReason === 'string'
-      ? previousOutcome.submissionEvidence.verificationReason : null,
+    verificationReason: typeof submissionEvidence?.verificationReason === 'string'
+      ? submissionEvidence.verificationReason : null,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     readbackOnlyRecovery: true,
