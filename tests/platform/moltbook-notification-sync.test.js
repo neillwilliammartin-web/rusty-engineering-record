@@ -109,6 +109,142 @@ test('synchronizer post selection derives a bounded queue from saved notificatio
   assert.equal(result.posts.find(item => item.postId === 'post-retry').pageCursor, 'cursor-next');
 });
 
+test('one saved public-comment reply work unit reserves its attempt, queues once and is replay-safe', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-work-unit';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-work-unit',
+    commentId: 'comment-work-unit',
+    parentCommentId: 'parent-work-unit',
+    authorName: 'Ada',
+    content: 'What is your take on the point?',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  let drafts = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => {
+      drafts += 1;
+      return {
+        text: 'The useful answer is to check the actual evidence before deciding.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/openai/gpt-oss-120b',
+          neurons: 12,
+          reservationId: 'notification-work-unit-reservation',
+          usageVerified: true
+        }
+      };
+    },
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+
+  const result = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-21T22:45:00.000Z'
+  });
+  assert.equal(result.status, 'queued');
+  assert.equal(result.draftAttempts, 1);
+  assert.equal(result.draftAccepted, 1);
+  assert.equal(drafts, 1);
+  assert.equal(repository.jobs.size, 1);
+  const job = [...repository.jobs.values()][0];
+  assert.equal(job.state, 'queued');
+  assert.equal(job.payload.text, 'The useful answer is to check the actual evidence before deciding.');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, job.id);
+
+  const replay = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-21T22:45:01.000Z'
+  });
+  assert.equal(replay.status, 'already-handled');
+  assert.equal(drafts, 1, 'a saved queued reply must never be drafted again');
+  assert.equal(repository.jobs.size, 1);
+});
+
+test('one saved notification reply work unit never drafts inbox or private-message event records', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-inbox-notification:private';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-inbox-event',
+    eventType: 'private_message',
+    postId: 'post-private',
+    commentId: 'comment-private',
+    authorName: 'Ada',
+    content: 'This content must not enter public reply drafting.',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  let drafts = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => { drafts += 1; throw new Error('must not draft'); },
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-21T22:45:00.000Z'
+  });
+  assert.equal(result.status, 'not-supported');
+  assert.equal(drafts, 0);
+  assert.equal(repository.jobs.size, 0);
+});
+
+test('one saved public-comment reply work unit holds a failed draft with the existing cooldown policy', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-draft-failure';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-draft-failure',
+    commentId: 'comment-draft-failure',
+    parentCommentId: null,
+    authorName: 'Ada',
+    content: 'Can you explain the claim?',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  let drafts = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => {
+      drafts += 1;
+      throw Object.assign(new Error('temporary AI provider failure'), { code: 'ai-provider-timeout' });
+    },
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-21T22:45:00.000Z'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.draftAttempts, 1);
+  assert.equal(result.draftAccepted, 0);
+  assert.equal(drafts, 1);
+  const job = [...repository.jobs.values()][0];
+  assert.equal(job.state, 'held');
+  assert.equal(job.reason, 'notification-draft-rejected-retryable');
+  assert.equal(job.payload.draftAttemptCount, 1);
+  assert.equal(job.payload.draftFailureReason, 'ai-provider-timeout');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, job.id);
+});
+
 test('post queue scan cursor commit reports an unconfirmed repository write as failure', async () => {
   const repository = makeRepository();
   repository.setNotificationScanCursor = async () => false;
