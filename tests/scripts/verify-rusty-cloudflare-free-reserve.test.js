@@ -26,7 +26,7 @@ function naturalCronSlots(from, until) {
 
 function buildWorkflowStepEvents({
   workflowCpuStart, cpuUntil, activationTimestamp,
-  cpuMs = 45, stepCpuMs = 1, sampleInterval = 1, omitLastSlot = false, stepsPerInstance = 45,
+  cpuMs = 45, stepCpuMs = 1, sampleInterval = 1, omitLastSlot = false, stepsPerInstance = 46,
   includePerStepCpu = false
 } = {}) {
   const startMs = Math.max(Date.parse(workflowCpuStart ?? ''), Date.parse(activationTimestamp ?? ''));
@@ -457,7 +457,7 @@ test('Workflow success step totals are never presented as per-step CPU measureme
       workflowStepEvents: workflowLevelEvents
     })
   });
-  assert.equal(result.workflowStepCountTotal, 12 * 45);
+  assert.equal(result.workflowStepCountTotal, 12 * 46);
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuP95Ms, null);
   assert.equal(result.workflowStepCpuTargetMet, null);
@@ -502,7 +502,7 @@ test('measures Workflow CPU against only the natural slots since activation', ()
   assert.equal(result.workflowCpuAggregateSampleCount, 1);
   assert.equal(result.workflowCpuInstanceCount, 1);
   assert.equal(result.workflowCpuAggregateTotalMs, 45);
-  assert.equal(result.workflowStepCountTotal, 45);
+  assert.equal(result.workflowStepCountTotal, 46);
   assert.equal(result.workflowCpuAverageMsPerStep, 1);
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuP95Ms, null);
@@ -803,7 +803,7 @@ test('projects only the remaining natural Cron steps for the current UTC day', (
   assert.equal(result.remainingHeartbeatsToday, 23);
   assert.equal(result.plannedRemainingStepsToday, 1_058);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 1_012);
-  assert.equal(result.projectedWorkflowStepsToday, 2_025);
+  assert.equal(result.projectedWorkflowStepsToday, 2_070);
 });
 
 test('fails closed when Workflow instances exceed the natural daily Cron schedule', () => {
