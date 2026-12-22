@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runResearchWorkflowInstance } from '../../src/worker/research-workflow-instance.js';
+import {
+  createWorkflowNotificationSyncSummary,
+  runResearchWorkflowInstance
+} from '../../src/worker/research-workflow-instance.js';
 
 const scheduledAt = '2026-12-21T20:45:00.000Z';
 const heartbeatId = 'rusty-online-20261221204500000';
@@ -109,6 +112,35 @@ function runtimeFactoryCalls() {
   };
   return { calls, factory };
 }
+
+test('public-action selection trusts a completed inbox page or an explicitly saved reply backlog', () => {
+  assert.deepEqual(createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'pending-cursor-commit' },
+    postQueueOutcome: { replyWorkPendingCount: 0 },
+    replyOutcome: { jobId: null }
+  }), {
+    available: true,
+    durableBacklogAvailable: false
+  });
+
+  assert.deepEqual(createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'unavailable' },
+    postQueueOutcome: { replyWorkPendingCount: 0 },
+    replyOutcome: { jobId: 'notification-reply:saved-job' }
+  }), {
+    available: false,
+    durableBacklogAvailable: true
+  });
+
+  assert.deepEqual(createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'unavailable' },
+    postQueueOutcome: { replyWorkPendingCount: 0 },
+    replyOutcome: { jobId: null }
+  }), {
+    available: false,
+    durableBacklogAvailable: false
+  });
+});
 
 test('initializes one heartbeat-scoped budget snapshot and completes through durable steps', async () => {
   const step = durableStepStore();
