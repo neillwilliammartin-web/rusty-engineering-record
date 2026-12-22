@@ -1,3 +1,14 @@
+## 2026-12-22T19:20:34.898Z — release checkpoint (supersedes earlier candidate SHA)
+
+- Candidate PR #971 remains draft/open/unmerged. Exact code/test SHA `e7dfc6c94ad610842606f1c1df80dee35747a181` passed all five required exact-SHA workflows: Source CI 51146782182 (2,170 tests, zero failures), Fast feedback 51146782194, Offline verification 51146782207, First-pass writing 51146782198 (104/104), Offline CPU profile 51146782224 (38 profiles).
+- Source artifact 17583119461; ZIP SHA-256 `4dede892028a6e87ee0c745873f3ee10a9dd97fd4558528c648da25624bd86fc`; bundle TAR SHA-256 `6c27734dac8d8a50a1d365baaa3d930e7c69ac731d9ca033438a553ea354a523`.
+- Offline benchmarks: writing scorer 67.6% lower; London-time conversion 60.0% lower across 1,825 conversions; exact output equality. Offline only.
+- Current source confirms :15 Profile A / :45 Profile B mapping, deterministic Workflow IDs, bounded one-unit steps, durable D1 checkpoints and the follow-up-cap close path. Profile B's new Workflow lane does not initiate new public posts/comments/replies; existing uncertain public submissions remain GET-only.
+- Fresh read-only Cloudflare snapshot 2026-12-22T19:20:34.898Z: Worker v331 at 100%, Cron unchanged; no active Rusty Workflow/binding. AI 2,133.7009/6,821; requests 87/75,000; D1 rows read 1,688,394/3,750,000; writes 18,969/75,000; 10/10 DBs; total storage 113,967,104 bytes. No production mutation.
+- Release remains held for full 93-file manual review and final pre-deploy reserve refresh. After controlled activation, genuine natural Workflow instances must supply complete per-step CPU evidence and meet <5 ms p95 / <10 ms max, or the exact previous Worker version is restored. Rendered green Verified proof remains required for public success; the separate observer acknowledgement bridge is not included. `RST-RUN-001` historical root cause remains unproven.
+
+---
+
 ## 2026-12-22T05:25Z — owner-approved Workflow activation; CPU baseline corrected
 
 - **Owner approval:** At 05:23Z the owner explicitly approved creating the production Rusty Workflow resource and binding. This clears the separate approval gate; it does not authorise a disconnected resource or bypass the controlled release.
