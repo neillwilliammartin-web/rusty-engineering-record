@@ -144,6 +144,32 @@ test('D1 discovery context can omit candidate inventory for a selected candidate
   assert.deepEqual(query.values, [2000, 2000, 2000]);
 });
 
+test('D1 discovery plan claims are atomic and do not overwrite the first scan descriptor set', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-22T01:00:00.000Z' });
+  const plan = {
+    id: 'discussion-source-plan:scan-1797901200000',
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    subjectId: 'scan-1797901200000',
+    createdAt: '2026-12-22T01:00:00.000Z',
+    scanId: 'scan-1797901200000',
+    workProfile: 'b',
+    sources: [{ sourceId: 'posts:new', type: 'posts' }]
+  };
+  const first = await repo.createResearchRecordIfAbsent(plan);
+  const second = await repo.createResearchRecordIfAbsent({
+    ...plan,
+    workProfile: 'a',
+    sources: [{ sourceId: 'posts:hot', type: 'posts' }]
+  });
+  assert.equal(first.created, true);
+  assert.equal(second.created, false);
+  assert.equal(second.record.workProfile, 'b');
+  assert.deepEqual(second.record.sources, plan.sources);
+  assert.equal(db.calls.filter(call => call.sql.includes('ON CONFLICT(id) DO NOTHING')).length, 2);
+});
+
 test('D1 adapter loads one selected research record by its primary key', async () => {
   const db = fakeD1();
   const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });
@@ -500,7 +526,18 @@ test('discussion discovery cleanup deletes only source and plan checkpoints for 
 test('discussion discovery finalization atomically stores its marker and next scan schedule', async () => {
   const db = fakeD1();
   const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T23:05:00.000Z' });
-  const heartbeatId = 'rusty-online-20261221214500000';
+  const heartbeatId = 'scan-1797901200000';
+  await repo.saveResearchRecord({
+    id: 'discussion-source:' + heartbeatId + ':posts:new',
+    kind: 'discussion-discovery-source', lane: 'owner_other',
+    createdAt: '2026-12-22T01:00:00.000Z', heartbeatId, sourceId: 'posts:new', posts: []
+  });
+  await repo.saveResearchRecord({
+    id: 'discussion-source-plan:' + heartbeatId,
+    kind: 'discussion-discovery-plan', lane: 'owner_other',
+    createdAt: '2026-12-22T01:00:00.000Z', heartbeatId, scanId: heartbeatId,
+    workProfile: 'b', sources: [{ sourceId: 'posts:new', type: 'posts' }]
+  });
   const saved = await repo.completeDiscussionDiscovery({
     heartbeatId,
     workProfile: 'b',
@@ -516,6 +553,8 @@ test('discussion discovery finalization atomically stores its marker and next sc
   assert.equal(saved.heartbeatId, heartbeatId);
   assert.equal(await repo.getSchedule('discussions'), '2026-12-21T22:00:00.000Z');
   assert.equal((await repo.getResearchRecord(saved.id)).discussionCandidatesSaved, 4);
+  assert.equal(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
+  assert.equal(await repo.getResearchRecord('discussion-source-plan:' + heartbeatId), null);
   assert.equal(db.calls.filter(call =>
     call.sql.includes('INSERT INTO rusty_research_records') ||
     call.sql.includes('INSERT INTO rusty_research_schedules')
