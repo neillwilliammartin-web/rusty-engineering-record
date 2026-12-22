@@ -237,3 +237,11 @@ test('does not select RSS feeds before their schedule or active scan is due', ()
     now, heartbeatId, rssFeedIds: ['arxiv-cs-ai'], rssFeedDue: false
   }), null);
 });
+
+test('RSS work-unit selection rejects unsafe and oversized feed identifiers', () => {
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'a',
+    rssFeedIds: ['../unsafe', 'feed id', 'x'.repeat(81), 'safe-feed_1'],
+    rssFeedDue: true
+  }), { kind: 'rss-feed', recordId: 'a:safe-feed_1' });
+});
