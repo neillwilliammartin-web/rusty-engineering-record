@@ -83,21 +83,10 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
 
   const feedScheduleKey = envelope.workProfile === 'all'
     ? 'feeds' : 'feeds:' + envelope.workProfile;
-  const nextFeedScan = await repository.getSchedule(feedScheduleKey);
-  const feedCursorRecords = await repository.listResearchRecords({
-    kind: 'feed-scan-cursor', limit: 50
-  });
-  const feedCursorId = 'feed-scan-cursor:' + envelope.workProfile;
-  const feedCursor = feedCursorRecords.find(record => record.id === feedCursorId) ?? null;
   const rssFeedIds = DEFAULT_RESEARCH_FEEDS
     .filter(feed => envelope.workProfile === 'a' ? feed.lane === 'rusty_self'
       : envelope.workProfile === 'b' ? feed.lane !== 'rusty_self' : true)
     .map(feed => feed.id);
-  const rssFeedDue = feedCursor?.status === 'active' ||
-    !Number.isFinite(Date.parse(nextFeedScan ?? '')) ||
-    Date.parse(nextFeedScan) <= Date.parse(now);
-  const nextRssFeedId = typeof feedCursor?.nextFeedId === 'string'
-    ? feedCursor.nextFeedId : rssFeedIds[0] ?? null;
 
   let nextDiscussionScan = await repository.getSchedule('discussions');
   let nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
@@ -155,6 +144,25 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
         now, workProfile: envelope.workProfile, hasSearch: true
       });
     }
+  }
+
+  // RSS is the lowest-priority research lane. Do not load its cursor or feed
+  // schedule while a conversation, saved discussion candidate, or protected
+  // discussion-discovery scan is still due.
+  let rssFeedDue = false;
+  let nextRssFeedId = null;
+  if (!conversation && candidates.length === 0 && !discoveryDue && rssFeedIds.length > 0) {
+    const nextFeedScan = await repository.getSchedule(feedScheduleKey);
+    const feedCursorRecords = await repository.listResearchRecords({
+      kind: 'feed-scan-cursor', limit: 50
+    });
+    const feedCursorId = 'feed-scan-cursor:' + envelope.workProfile;
+    const feedCursor = feedCursorRecords.find(record => record.id === feedCursorId) ?? null;
+    rssFeedDue = feedCursor?.status === 'active' ||
+      !Number.isFinite(Date.parse(nextFeedScan ?? '')) ||
+      Date.parse(nextFeedScan) <= Date.parse(now);
+    nextRssFeedId = typeof feedCursor?.nextFeedId === 'string'
+      ? feedCursor.nextFeedId : rssFeedIds[0] ?? null;
   }
   return {
     conversations,
