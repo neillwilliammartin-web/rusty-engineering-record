@@ -660,7 +660,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
     const loadRecord = async id => {
       if (typeof repository.getResearchRecord === 'function') return repository.getResearchRecord(id);
-      const records = await repository.listResearchRecords({ kind: 'discussion-discovery-plan', limit: 2000 });
+      const records = await repository.listResearchRecords({ limit: 2000 });
       return records.find(item => item.id === id) ?? null;
     };
     let planCheckpoint = await loadRecord(planCheckpointId);
@@ -743,28 +743,35 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
     let allowSearches = true;
     if (source.type === 'search') {
-      let planCheckpoint = await loadRecord(planCheckpointId);
-      if (!planCheckpoint) {
+      const searchBudgetDate = observedAt.slice(0, 10);
+      if (!planCheckpoint || planCheckpoint.scanId !== prefix ||
+          planCheckpoint.searchBudgetDate !== searchBudgetDate ||
+          typeof planCheckpoint.allowSearches !== 'boolean') {
         const budget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
           ? sources.getDiscussionDiscoveryBudgetSnapshot()
           : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-        const required = workProfile === 'b' ? 4 : 1;
+        const planProfile = planCheckpoint?.workProfile ?? workProfile;
+        const required = planProfile === 'b' ? 4 : 1;
         allowSearches = !budget || !Number.isFinite(budget.remaining) || budget.remaining >= required;
         planCheckpoint = await repository.saveResearchRecord({
+          ...(planCheckpoint ?? {}),
           id: planCheckpointId,
           kind: 'discussion-discovery-plan',
           lane: 'owner_other',
           subjectId: prefix,
-          createdAt: observedAt,
+          createdAt: planCheckpoint?.createdAt ?? observedAt,
+          scanId: prefix,
           heartbeatId: prefix,
-          workProfile,
+          workProfile: planProfile,
+          sources: descriptors,
           allowSearches,
+          searchBudgetDate,
           requiredSupplementaryRequests: required,
           remainingAtDecision: Number.isFinite(budget?.remaining) ? budget.remaining : null
         });
       } else {
-        if (planCheckpoint.heartbeatId !== prefix || planCheckpoint.workProfile !== workProfile ||
-            typeof planCheckpoint.allowSearches !== 'boolean') {
+        if (planCheckpoint.heartbeatId !== prefix ||
+            !['a', 'b', 'all'].includes(planCheckpoint.workProfile)) {
           throw new Error('discussion source search preflight checkpoint is incompatible');
         }
         allowSearches = planCheckpoint.allowSearches;
