@@ -722,7 +722,7 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
     const swap = previous;
     previous = current;
     current = swap;
-    previousStart = start;
+    previousStart = start === 1 && i <= maximumDistance ? 0 : start;
     previousEnd = end;
   }
   const result = bLength >= previousStart && bLength <= previousEnd
