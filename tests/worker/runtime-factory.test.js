@@ -122,8 +122,6 @@ test('runtime builder requires the Moltbook key and account identity', () => {
 test('production runtime research adapter forwards the shared public-action throttle state', async () => {
   const calls = [];
   const runtime = createTestRuntime(env(), {
-    workProfile: 'b',
-    budgetScopeId: 'test-heartbeat-scope',
     researchCycle: async input => {
       calls.push(input);
       return { warnings: [], votesAttempted: 0 };
@@ -139,69 +137,12 @@ test('production runtime research adapter forwards the shared public-action thro
   assert.equal(calls.length, 1);
   assert.equal(calls[0].workProfile, 'b');
   assert.equal(calls[0].now, '2026-12-15T18:34:10.000Z');
-  assert.equal(calls[0].heartbeatId, 'test-heartbeat-scope',
-    'source checkpoint ownership must use the same ID as the restored request-budget scope');
   assert.strictEqual(calls[0].publicActionState, publicActionState,
     'the research vote path must share the same persisted 21-second public-action throttle state');
   assert.ok(calls[0].sources);
   assert.ok(calls[0].repository);
   assert.equal(typeof calls[0].repository.listOutstandingJobs, 'function',
     'follow planning must receive held jobs as well as queued and deferred jobs');
-
-  const workUnit = { kind: 'conversation', recordId: 'conversation:resume-me' };
-  const unitResult = await runtime.ports.research.runCycle({
-    now: '2026-12-15T18:34:20.000Z',
-    workProfile: 'b',
-    workUnit
-  });
-  assert.strictEqual(calls[1].workUnit, workUnit,
-    'the runtime research adapter must forward the durable unit identity');
-  assert.equal(calls[1].heartbeatId, 'test-heartbeat-scope');
-  assert.equal(unitResult.subrequestBudgetSnapshot.version, 1);
-  assert.equal(unitResult.subrequestBudgetSnapshot.workProfile, 'b');
-  assert.equal(typeof unitResult.subrequestBudgetSnapshot.scopeId, 'string');
-  assert.ok(unitResult.subrequestBudgetSnapshot.lanes['research-discovery'],
-    'the continuation result must expose the consumed protected request lanes');
-  assert.deepEqual(unitResult.warnings, []);
-  await assert.rejects(
-    runtime.ports.research.runCycle({
-      now: '2026-12-15T18:34:30.000Z',
-      workProfile: 'a',
-      workUnit
-    }),
-    /research work profile must match the runtime subrequest budget profile/u
-  );
-  await assert.rejects(
-    runtime.ports.research.runCycle({
-      now: '2026-12-15T18:34:40.000Z',
-      workProfile: 'b',
-      heartbeatId: 'different-heartbeat-scope',
-      workUnit
-    }),
-    /research source checkpoint heartbeat must match its request-budget scope/u
-  );
-  assert.equal(calls.length, 2, 'a mismatched profile or heartbeat must be rejected before the research adapter runs');
-});
-
-test('resumable research refuses to run before a stable heartbeat budget scope is available', async () => {
-  let researchCalls = 0;
-  const runtime = createTestRuntime(env(), {
-    workProfile: 'b',
-    researchCycle: async () => {
-      researchCalls += 1;
-      return { warnings: [] };
-    }
-  });
-  await assert.rejects(
-    runtime.ports.research.runCycle({
-      now: '2026-12-15T18:34:20.000Z',
-      workProfile: 'b',
-      workUnit: { kind: 'conversation', recordId: 'conversation:resume-me' }
-    }),
-    /resumable research work requires a stable heartbeat budget scope/u
-  );
-  assert.equal(researchCalls, 0,
-    'the runtime must fail before any research request or durable work is attempted');
 });
 
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
@@ -1228,7 +1169,6 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
 test('notification reply writing uses the shared current research and Rusty creative context', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
-  const readOrder = [];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
@@ -1241,9 +1181,8 @@ test('notification reply writing uses the shared current research and Rusty crea
     clock: { now: () => now },
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
-      readOrder.push(target.pathname);
       assert.equal(options.method ?? 'GET', 'GET', 'notification checks must remain read-only');
-      assert.notEqual(target.pathname, '/api/v1/agents/dm');
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1278,11 +1217,6 @@ test('notification reply writing uses the shared current research and Rusty crea
   });
 
   const result = await runtime.ports.notifications.sync({ now });
-  assert.equal(readOrder[0], '/api/v1/notifications');
-  assert.equal(readOrder.includes('/api/v1/home'), false);
-  const homeActivity = await runtime.ports.notifications.readHomeActivityWorkUnit();
-  assert.equal(homeActivity.status, 'not-supported');
-  assert.equal(readOrder.includes('/api/v1/home'), false);
   assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
@@ -1424,8 +1358,7 @@ test('notification writer preserves the real reason when a generated draft is in
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
-
-      assert.notEqual(target.pathname, '/api/v1/agents/dm');
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -1478,8 +1411,7 @@ test('notification output-limit repair stays within the same concise token cap a
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
-
-      assert.notEqual(target.pathname, '/api/v1/agents/dm');
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
@@ -2161,17 +2093,15 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   const fetchImpl = async input => {
     const url = new URL(String(input));
     calls.push(url.pathname);
-    const payload = url.pathname === '/api/v1/home'
-      ? { success: true, posts_from_accounts_you_follow: { posts: [] } }
-      : url.pathname === '/api/v1/notifications'
-        ? { success: true, notifications: Array.from({ length: 9 }, (_, index) => ({
-            id: 'notification-budget-' + index,
-            post_id: 'post-budget-' + index,
-            comment_id: 'comment-budget-' + index
-          })), has_more: false }
-        : url.pathname.endsWith('/comments')
-          ? { success: true, comments: [] }
-          : null;
+    const payload = url.pathname === '/api/v1/notifications'
+      ? { success: true, notifications: Array.from({ length: 9 }, (_, index) => ({
+          id: 'notification-budget-' + index,
+          post_id: 'post-budget-' + index,
+          comment_id: 'comment-budget-' + index
+        })), has_more: false }
+      : url.pathname.endsWith('/comments')
+        ? { success: true, comments: [] }
+        : null;
     if (!payload) throw new Error('Unexpected notification request: ' + url.pathname);
     return new Response(JSON.stringify(payload), {
       status: 200, headers: { 'content-type': 'application/json' }
@@ -2185,19 +2115,14 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   const first = await runtime.ports.notifications.sync({ now: '2026-12-18T14:45:00.000Z' });
   assert.equal(first.notificationPagesRead, 1);
   assert.equal(first.postsChecked, 9);
-  const notificationCalls = () => calls.filter(path =>
-    path === '/api/v1/notifications' || path.endsWith('/comments'));
-  const homeCalls = () => calls.filter(path => path === '/api/v1/home');
-  assert.equal(notificationCalls().length, 10, 'one inbox page and nine comment pages consume the protected notification lane');
-  assert.equal(homeCalls().length, 0, 'supplementary /home is deferred while the inbox is being drained');
+  assert.equal(calls.length, 10, 'one inbox page and nine comment pages consume the protected lane');
 
   const second = await runtime.ports.notifications.sync({ now: '2026-12-18T14:48:00.000Z' });
   assert.equal(second.notificationInboxReadFailed, false);
   assert.equal(second.notificationInboxReadDeferredForBudget, true);
   assert.equal(second.postsChecked, 0);
   assert.equal(second.warnings.some(item => /WORKER_SUBREQUEST_BUDGET_EXHAUSTED/u.test(item)), false);
-  assert.equal(notificationCalls().length, 10, 'the next heartbeat step must defer before another notification-lane fetch is attempted');
-  assert.equal(homeCalls().length, 0, 'the second heartbeat step must not add a supplementary /home request');
+  assert.equal(calls.length, 10, 'the next heartbeat step must defer before another fetch is attempted');
 });
 
 test('runtime outcome telemetry records the single corrective comment repair', async () => {
@@ -2270,7 +2195,6 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
-    workProfile: 'a',
     fetchImpl: async input => {
       const url = typeof input === 'string' ? input : input.url;
       requests.push(new URL(url).pathname);
@@ -2287,7 +2211,7 @@ test('optional conversation reads cannot consume the protected three fresh-threa
 
   await runtime.ports.research.runCycle({
     now: '2026-12-20T21:30:00.000Z',
-    workProfile: 'a'
+    workProfile: 'b'
   });
 
   assert.ok(capturedSources);
@@ -2309,164 +2233,4 @@ test('optional conversation reads cannot consume the protected three fresh-threa
     '/api/v1/posts/optional-thread/comments',
     '/api/v1/posts/fresh-thread/comments'
   ]);
-});
-
-
-test('subrequest budget counters restore across Workflow step runtime recreation without resetting lane allowance', async () => {
-  const firstStepCalls = [];
-  const first = createResearchSubrequestBudgetPools(async url => {
-    firstStepCalls.push(url);
-    return { ok: true };
-  }, { workProfile: 'b' });
-  await first.discoveryFetch('https://example.com/discovery-1');
-  await first.discoveryFetch('https://example.com/discovery-2');
-  await first.optionalFetch('https://example.com/optional-1');
-
-  const snapshot = {
-    version: 1,
-    workProfile: 'b',
-    lanes: {
-      'research-optional': first.optionalFetch.getBudgetSnapshot(),
-      'research-discovery': first.discoveryFetch.getBudgetSnapshot(),
-      'research-thread-reads': {
-        name: 'research-thread-reads', limit: 3, used: 0, remaining: 3
-      },
-      'core-reads': { name: 'core-reads', limit: 5, used: 0, remaining: 5 },
-      notifications: { name: 'notifications', limit: 10, used: 0, remaining: 10 },
-      'public-actions': { name: 'public-actions', limit: 8, used: 0, remaining: 8 },
-      'authoritative-readback': { name: 'authoritative-readback', limit: 7, used: 0, remaining: 7 },
-      'readback-recovery': { name: 'readback-recovery', limit: 8, used: 0, remaining: 8 }
-    }
-  };
-  const secondStepCalls = [];
-  const second = createResearchSubrequestBudgetPools(async url => {
-    secondStepCalls.push(url);
-    return { ok: true };
-  }, { workProfile: 'b', budgetSnapshot: snapshot });
-
-  assert.equal(second.discoveryFetch.getBudgetSnapshot().used, 2);
-  assert.equal(second.discoveryFetch.getBudgetSnapshot().remaining, 5);
-  assert.equal(second.optionalFetch.getBudgetSnapshot().used, 1);
-  for (let index = 0; index < 5; index += 1) {
-    await second.discoveryFetch('https://example.com/discovery-resume-' + index);
-  }
-  await assert.rejects(second.discoveryFetch('https://example.com/discovery-over-budget'), error => {
-    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.notSent, true);
-    assert.equal(error.budgetUsed, 7);
-    return true;
-  });
-  await assert.rejects(second.optionalFetch('https://example.com/optional-over-budget'), error => {
-    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-    assert.equal(error.budgetUsed, 1);
-    return true;
-  });
-  assert.equal(firstStepCalls.length, 3);
-  assert.equal(secondStepCalls.length, 5);
-});
-
-test('subrequest budget restoration rejects mismatched profiles, limits and malformed counters instead of granting fresh allowance', async () => {
-  const fetchImpl = async () => ({ ok: true });
-  const valid = {
-    version: 1,
-    workProfile: 'b',
-    lanes: {
-      'research-optional': { name: 'research-optional', limit: 1, used: 0 },
-      'research-discovery': { name: 'research-discovery', limit: 7, used: 2 },
-      'research-thread-reads': { name: 'research-thread-reads', limit: 3, used: 0 }
-    }
-  };
-  assert.throws(() => createResearchSubrequestBudgetPools(fetchImpl, {
-    workProfile: 'a', budgetSnapshot: valid
-  }), /different work profile/u);
-  assert.throws(() => createResearchSubrequestBudgetPools(fetchImpl, {
-    workProfile: 'b',
-    budgetSnapshot: { ...valid, lanes: { ...valid.lanes, 'research-discovery': { name: 'research-discovery', limit: 4, used: 2 } } }
-  }), /missing or incompatible/u);
-  assert.throws(() => createResearchSubrequestBudgetPools(fetchImpl, {
-    workProfile: 'b',
-    budgetSnapshot: { ...valid, lanes: { ...valid.lanes, 'research-discovery': { name: 'research-discovery', limit: 7, used: 8 } } }
-  }), /missing or incompatible/u);
-  assert.throws(() => createSubrequestBudgetFetch(fetchImpl, {
-    limit: 3, name: 'invalid-seed', initialUsed: 4
-  }), /within the lane limit/u);
-});
-
-
-test('runtime rejects a request-budget snapshot from a different heartbeat scope before creating adapters', () => {
-  const env = { DB: { prepare() { throw new Error('adapter construction must not begin'); } } };
-  assert.throws(() => createRustyWorkerRuntime(env, {
-    workProfile: 'b',
-    budgetScopeId: 'heartbeat-current',
-    subrequestBudgetSnapshot: {
-      version: 1,
-      scopeId: 'heartbeat-previous',
-      workProfile: 'b',
-      lanes: {}
-    }
-  }), /active heartbeat scope and work profile/u);
-});
-
-
-test('discussion source Workflow units spend the protected discovery lane, not optional research', async () => {
-  const heartbeatId = 'rusty-online-20261221201500000';
-  const calls = [];
-  const runtime = createTestRuntime(env(), {
-    workProfile: 'a',
-    budgetScopeId: heartbeatId,
-    fetchImpl: async (url, init) => {
-      calls.push({ url: String(url), method: init?.method ?? 'GET' });
-      return new Response(JSON.stringify({ posts: [] }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
-    }
-  });
-  const result = await runtime.ports.research.runCycle({
-    now: '2026-12-21T20:15:00.000Z',
-    workProfile: 'a',
-    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' },
-    getSubrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot
-  });
-  const budget = result.subrequestBudgetSnapshot;
-  assert.equal(result.workUnit.completed, true);
-  assert.equal(calls.length, 1);
-  assert.equal(budget.lanes['research-discovery'].used, 1);
-  assert.equal(budget.lanes['research-optional'].used, 0);
-  const checkpoint = await runtime.researchRepository.getResearchRecord(
-    'discussion-source:' + heartbeatId + ':posts:new'
-  );
-  assert.deepEqual(checkpoint.subrequestBudgetSnapshot, budget);
-});
-
-test('runtime wrapper preserves a persisted request snapshot returned by a replayed work unit', async () => {
-  const heartbeatId = 'rusty-online-20261221201500000';
-  const baseline = createTestRuntime(env(), {
-    workProfile: 'a',
-    budgetScopeId: heartbeatId
-  }).getSubrequestBudgetSnapshot();
-  const persisted = structuredClone(baseline);
-  persisted.lanes['research-discovery'].used = 2;
-  persisted.lanes['research-discovery'].remaining =
-    persisted.lanes['research-discovery'].limit - 2;
-  let suppliedSnapshotCallback = null;
-  const runtime = createTestRuntime(env(), {
-    workProfile: 'a',
-    budgetScopeId: heartbeatId,
-    researchCycle: async input => {
-      suppliedSnapshotCallback = input.getSubrequestBudgetSnapshot;
-      return {
-        workUnit: { completed: true },
-        subrequestBudgetSnapshot: persisted
-      };
-    }
-  });
-  const result = await runtime.ports.research.runCycle({
-    now: '2026-12-21T20:15:00.000Z',
-    workProfile: 'a',
-    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' }
-  });
-  assert.equal(typeof suppliedSnapshotCallback, 'function');
-  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 2);
-  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 2);
 });

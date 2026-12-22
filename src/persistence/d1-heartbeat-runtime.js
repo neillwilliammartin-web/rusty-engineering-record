@@ -8,12 +8,11 @@ import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_H
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
-import { classifyErrorDetails, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
+import { classifyErrorDetails, safeErrorSourceCodeFromError, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
-const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
 function safeStepBudgetDiagnostic(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -66,13 +65,11 @@ function safeErrorName(error) {
 
 function safeHeartbeatFailureDetails(error) {
   const sourceErrorCode = safeErrorSourceCodeFromError(error);
-  const sourceErrorFrame = safeErrorSourceFrameFromError(error);
   return classifyErrorDetails('error-detected', {
     error: true,
     errorName: safeErrorName(error),
     affectedTask: 'heartbeat-step',
-    ...(sourceErrorCode ? { sourceErrorCode } : {}),
-    ...(sourceErrorFrame ? { sourceErrorFrame } : {})
+    ...(sourceErrorCode ? { sourceErrorCode } : {})
   });
 }
 
@@ -216,8 +213,8 @@ export function createD1HeartbeatRuntime({
   });
   const researchAdapter = research ?? (
     researchSettings && researchSources
-      ? { runCycle: ({ now, workProfile = 'all', publicActionState = null, workUnit = null, getSubrequestBudgetSnapshot = null }) => runAutonomousResearchCycle({
-          now, workProfile, publicActionState, workUnit, getSubrequestBudgetSnapshot,
+      ? { runCycle: ({ now, workProfile = 'all', publicActionState = null }) => runAutonomousResearchCycle({
+          now, workProfile, publicActionState,
           settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchCycleRepository
         }) }
       : null
@@ -253,75 +250,9 @@ export function createD1HeartbeatRuntime({
 
       const reconciledActions = [];
       const heldActions = [];
-      const terminalJobStates = new Set(['held','completed','failed']);
-      const pendingUsageJobIds = new Set(
-        (inspection.staleRun.pendingReservations ?? [])
-          .map(reservation => reservation?.job_id)
-          .filter(jobId => typeof jobId === 'string' && jobId)
-      );
-      const pendingCommunityActionKeys = new Set();
-      const uncertainCommunityActionKeys = new Set();
-      for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
-        if (!['pending','uncertain'].includes(reservation?.status)) continue;
-        const key = typeof reservation.idempotency_key === 'string' ? reservation.idempotency_key : '';
-        const marker = key.lastIndexOf(':community:');
-        if (marker <= 0) continue;
-        const actionKey = key.slice(0, marker);
-        if (reservation.status === 'pending') pendingCommunityActionKeys.add(actionKey);
-        else uncertainCommunityActionKeys.add(actionKey);
-      }
-      // Only process a small number of unresolved actions per natural wake.
-      // Terminal uncertain jobs with already-uncertain reservations need no
-      // repeated GET; visible outcomes and any still-open reservations remain
-      // eligible for settlement. Unprocessed actions keep the stale lease held
-      // and are picked up on the next scheduled wake.
-      const actionsToRecover = inspection.staleRun.actions
-        .filter(action => action.intent &&
-          ['queued','deferred','running','held','completed','failed'].includes(action.jobState) &&
-          (!terminalJobStates.has(action.jobState) ||
-            !action.outcomeRecorded ||
-            pendingUsageJobIds.has(action.jobId) ||
-            pendingCommunityActionKeys.has(action.intent.idempotencyKey) ||
-            (action.resolution?.state === 'visible' &&
-              uncertainCommunityActionKeys.has(action.intent.idempotencyKey))))
-        .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
-      const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
-      const jobsById = new Map();
-      if (typeof repository.listJobsByIds === 'function') {
-        // The D1 adapter bounds this lookup to 100 IDs and chunks SQL binds
-        // internally. Reuse it instead of issuing one SELECT for every stale action.
-        for (let offset = 0; offset < actionJobIds.length; offset += 100) {
-          const jobs = await repository.listJobsByIds(actionJobIds.slice(offset, offset + 100));
-          for (const job of jobs ?? []) jobsById.set(job.id, job);
-        }
-      } else {
-        const jobs = await Promise.all(actionJobIds.map(id => repository.getJob(id)));
-        for (const job of jobs) if (job) jobsById.set(job.id, job);
-      }
-      const usageReservationsByJobId = new Map();
-      for (const reservation of inspection.staleRun.pendingReservations ?? []) {
-        const jobId = reservation?.job_id;
-        if (typeof jobId !== 'string' || !jobId) continue;
-        if (!usageReservationsByJobId.has(jobId)) usageReservationsByJobId.set(jobId, []);
-        usageReservationsByJobId.get(jobId).push(reservation);
-      }
-      const communityReservationsByActionKey = new Map();
-      for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
-        const key = typeof reservation?.idempotency_key === 'string' ? reservation.idempotency_key : '';
-        const marker = key.lastIndexOf(':community:');
-        if (marker <= 0) continue;
-        const actionKey = key.slice(0, marker);
-        if (!communityReservationsByActionKey.has(actionKey)) {
-          communityReservationsByActionKey.set(actionKey, []);
-        }
-        communityReservationsByActionKey.get(actionKey).push(key);
-      }
-      const uncertainCommunityReservationKeys = [];
-      const settledCommunityReservationKeys = [];
-      const actionFinalisations = [];
-
-      for (const action of actionsToRecover) {
-        let job = jobsById.get(action.jobId);
+      for (const action of inspection.staleRun.actions) {
+        if (!action.intent) continue;
+        let job = await repository.getJob(action.jobId);
         if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
         let verifiedVisible = action.resolution?.state === 'visible';
@@ -345,6 +276,9 @@ export function createD1HeartbeatRuntime({
         }
 
         if (!verifiedVisible) {
+          // Do not keep the whole heartbeat stopped for one uncertain send.
+          // Hold only that job, count any possibly-used resource conservatively,
+          // and keep its community budget reserved. It can never be auto-sent again.
           const uncertain = {
             state:'uncertain',retryable:false,
             reason:'stale-action-public-outcome-could-not-be-confirmed'
@@ -356,14 +290,30 @@ export function createD1HeartbeatRuntime({
               resolution:uncertain
             });
           }
-          for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
-            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+          for (const reservation of inspection.staleRun.pendingReservations) {
+            if (reservation.job_id === job.id) {
+              if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+              await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+            }
           }
-          uncertainCommunityReservationKeys.push(
-            ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
-          );
-          actionFinalisations.push({ job, state: 'uncertain', reason: uncertain.reason });
+          for (const reservation of inspection.staleRun.pendingCommunityReservations) {
+            if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
+              await repository.markCommunityActionUncertain(reservation.idempotency_key,at);
+            }
+          }
+          if (['queued','deferred'].includes(job.state)) {
+            const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
+            if (await repository.updateJob(running) !== true) {
+              throw new Error('stale-action-job-claim-not-confirmed');
+            }
+            job = running;
+          }
+          if (job.state === 'running') {
+            const held = transitionJob(job,'held',{reason:uncertain.reason,nextAttemptAt:null});
+            if (await repository.updateJob(held) !== true) {
+              throw new Error('stale-action-job-hold-not-confirmed');
+            }
+          }
           heldActions.push(action.actionId);
           continue;
         }
@@ -380,34 +330,23 @@ export function createD1HeartbeatRuntime({
           });
         }
 
-        for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
-          if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-          await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+        // Settle any still-pending reservations before marking the job
+        // complete. If recovery stops halfway, the running job remains
+        // visible to the next recovery pass and settlement can safely resume.
+        for (const reservation of inspection.staleRun.pendingReservations) {
+          if (reservation.job_id === job.id) {
+            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+          }
         }
-        settledCommunityReservationKeys.push(
-          ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
-        );
-        actionFinalisations.push({ job, state: 'visible', reason: resolution.reason, publicReadback });
-        reconciledActions.push(action.actionId);
-      }
+        for (const reservation of inspection.staleRun.pendingCommunityReservations) {
+          if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
+            await repository.settleCommunityAction(reservation.idempotency_key,{
+              now:at,verifiedVisible:true
+            });
+          }
+        }
 
-      // Reconcile every stale community reservation in one set-based D1 update
-      // and one bounded readback. The prior per-row update/readback loop made
-      // recovery cost grow with the number of reservations in the stale run.
-      if (uncertainCommunityReservationKeys.length || settledCommunityReservationKeys.length) {
-        await repository.reconcileCommunityActionReservations({
-          uncertainKeys: [...new Set(uncertainCommunityReservationKeys)],
-          settledKeys: [...new Set(settledCommunityReservationKeys)],
-          now: at,
-          verifiedVisible: settledCommunityReservationKeys.length > 0
-        });
-      }
-
-      // Only close jobs after their resource reservations have been reconciled.
-      // If the bulk D1 update fails, the stale lease and running jobs remain
-      // available for the next natural recovery wake.
-      for (const finalisation of actionFinalisations) {
-        let job = finalisation.job;
         if (['queued','deferred'].includes(job.state)) {
           const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
           if (await repository.updateJob(running) !== true) {
@@ -415,40 +354,30 @@ export function createD1HeartbeatRuntime({
           }
           job = running;
         }
-        if (finalisation.state === 'uncertain') {
-          if (job.state === 'running') {
-            const held = transitionJob(job,'held',{reason:finalisation.reason,nextAttemptAt:null});
-            if (await repository.updateJob(held) !== true) {
-              throw new Error('stale-action-job-hold-not-confirmed');
-            }
-          }
-          continue;
-        }
         if (job.state === 'running') {
           if (job.kind === 'thread-participation') {
-            await saveConfirmedConversationRecord({
-              job, now: at, readback: finalisation.publicReadback, storage: repository
-            });
+            await saveConfirmedConversationRecord({ job, now: at, readback: publicReadback, storage: repository });
           }
-          const completed = transitionJob(job,'completed',{reason:finalisation.reason});
+          const completed = transitionJob(job,'completed',{reason:resolution.reason});
           if (await repository.updateJob(completed) !== true) {
             throw new Error('stale-action-job-completion-not-confirmed');
           }
         }
+        reconciledActions.push(action.actionId);
       }
 
       // A stalled AI draft can reserve Neurons before it creates any public
       // action intent. Once the Worker lease is stale, conservatively settle
       // those orphaned reservations so they cannot block every later Cron wake.
       // Reservations belonging to action intents were already reconciled above.
-      const actionIntentJobIdSet = new Set(
+      const actionJobIds = new Set(
         inspection.staleRun.actions.filter(action => action.intent).map(action => action.jobId)
       );
       for (const reservation of inspection.staleRun.pendingReservations) {
         const ownerId = String(reservation.job_id ?? '');
         // Only accounted AI calls can be orphaned without a public action
         // intent. Other resource reservations remain a hard release blocker.
-        if (actionIntentJobIdSet.has(ownerId) || !ownerId.startsWith('ai-')) continue;
+        if (actionJobIds.has(ownerId) || !ownerId.startsWith('ai-')) continue;
         if (!Number.isFinite(reservation.estimate)) {
           throw new Error('stale-run-usage-estimate-unavailable');
         }
@@ -1112,23 +1041,6 @@ export function createD1HeartbeatRuntime({
           released: false,
           reason: 'stale-run-recovery-failed',
           errorName: error?.name ?? 'Error'
-        };
-      }
-      // Never try to acquire a new heartbeat lease while the previous stale
-      // run still has unresolved actions or recovery itself failed. The next
-      // natural Cron wake continues the bounded readback batch; attempting a
-      // new logical heartbeat here only collides with the still-active lease.
-      if (staleRunRecovery?.released === false &&
-          staleRunRecovery.reason !== 'stale-run-not-ready-for-inspection') {
-        return {
-          status: 'safe-work-pending',
-          ran: false,
-          finished: false,
-          reason: 'stale-run-recovery-incomplete',
-          detail: 'The prior heartbeat still has unresolved work; no new heartbeat was started.',
-          staleRunRecovery,
-          publicWrites: 0,
-          ordinaryCommentsSent: 0
         };
       }
       // Save the first-run marker before the schedule controller writes its

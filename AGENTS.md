@@ -1,10 +1,5 @@
 # Mandatory instructions for all Rusty work
 
-
-## Owner-confirmed Cloudflare account label — binding
-
-The owner explicitly confirmed that Cloudflare's `standard` account / Worker `usage_model` label is a mislabel for this account's **Free** plan. For this account, `standard = Free`. Treat it as Free in all code, release gates and reports; **never ask the owner to clarify this again** and never classify this account as paid based on that label. Accept `standard` and legacy `bundled` as Free-compatible; continue rejecting `unbound`, `paid` and unknown models. This clarification does not waive any Free quota, the 10 ms Cron CPU ceiling, the 5 ms p95 working target or any release gate.
-
 These instructions apply to every Rusty-related action, without exception: heartbeat reports, research, investigation, coding, data checks, tests, deployments, documentation and recovery.
 
 ## First action — mandatory reading

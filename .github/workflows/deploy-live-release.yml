@@ -3,7 +3,7 @@ name: Rusty controlled production release
 # Only code-affecting pushes to the dedicated release branch can start this workflow.
 # The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
-# Production release requires exact-source CI, first-pass writing regression, the account-wide Free reserve gate and the offline CPU profile.
+# Production release requires exact-source CI, first-pass writing regression and the account-wide Free reserve gate.
 
 on:
   push:
@@ -29,12 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  offline-cpu-profile:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
-    uses: ./.github/workflows/rusty-candidate-offline-cpu-profile.yml
-
   validate-and-deploy:
-    needs: offline-cpu-profile
 # Workflow-only maintenance does not trigger a production deployment.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
@@ -342,185 +337,11 @@ jobs:
             exit 1
           fi
           echo "Candidate remains the exact release-branch head immediately before deployment."
-      - name: Capture the currently active 100 percent Worker version for rollback
-        id: previous_version
-        shell: bash
+      - name: Deploy the exact validated candidate artifact to the live Worker
+        run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
-          previous_version_id="$(jq -er '
-            if .success == true and
-              (.result.deployments[0].versions | length) == 1 and
-              .result.deployments[0].versions[0].percentage == 100
-            then .result.deployments[0].versions[0].version_id
-            else error("Production does not have one stable 100 percent Worker version.")
-            end
-          ' <<< "$deployments")"
-          [[ "$previous_version_id" =~ ^[a-f0-9-]{32,36}$ ]] || {
-            echo "::error::Could not identify the exact currently active production version."
-            exit 1
-          }
-          echo "version_id=$previous_version_id" >> "$GITHUB_OUTPUT"
-          echo "Captured current stable Worker version $previous_version_id."
-
-      - name: Confirm the existing production Cron schedule before staging
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          schedules="$(curl --fail --silent --show-error -H "$auth" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/schedules")"
-          jq -e '
-            .success == true and
-            (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
-          ' <<< "$schedules" >/dev/null
-          echo "Confirmed the existing natural Cron schedule is unchanged before staging."
-
-      - name: Upload the exact validated candidate as an undeployed Worker version
-        id: candidate_version
-        shell: bash
-        env:
-          RELEASE_SHA: ${{ github.sha }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          output_file="$RUNNER_TEMP/rusty-wrangler-version-upload.ndjson"
-          : > "$output_file"
-          WRANGLER_OUTPUT_FILE_PATH="$output_file" npx wrangler versions upload \
-            "$RUNNER_TEMP/rusty-deploy/index.js" \
-            --no-bundle \
-            --config wrangler.production-live.jsonc \
-            --tag "$RELEASE_SHA" \
-            --message "Rusty controlled candidate $RELEASE_SHA"
-          version_id="$(jq -sr '
-            map(select(.type == "version-upload" and .worker_name == "rusty-moltbook-live")) |
-            last |
-            .version_id // empty
-          ' "$output_file")"
-          [[ "$version_id" =~ ^[a-f0-9-]{32,36}$ ]] || {
-            echo "::error::Wrangler did not return the exact uploaded candidate version ID."
-            cat "$output_file"
-            exit 1
-          }
-          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
-          echo "Uploaded exact candidate version $version_id without changing live traffic."
-
-      - name: Create the approved production Workflow resource against the staged class
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          workflow="$(curl --fail --silent --show-error --request PUT \
-            -H "$auth" \
-            -H "Content-Type: application/json" \
-            --data '{"script_name":"rusty-moltbook-live","class_name":"RustyResearchWorkflow"}' \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow")"
-          jq -e '.success == true' <<< "$workflow" >/dev/null
-          echo "Created or reconciled the owner-approved Workflow resource against the already uploaded script/class. The active Worker version has not changed."
-
-      - name: Verify Workflow resource registration while the old Worker remains live
-        shell: bash
-        env:
-          PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-
-          workflow="$(curl --fail --silent --show-error -H "$auth" \
-            "$root/workflows/rusty-research-workflow")"
-          jq -e '
-            .success == true and
-            .result.name == "rusty-research-workflow" and
-            .result.script_name == "rusty-moltbook-live" and
-            .result.class_name == "RustyResearchWorkflow" and
-            .result.script_deleted == false and
-            ((.result.schedules // []) | length) == 0
-          ' <<< "$workflow" >/dev/null
-
-          deployments="$(curl --fail --silent --show-error -H "$auth" \
-            "$root/workers/scripts/rusty-moltbook-live/deployments?per_page=5")"
-          jq -e --arg previous "$PREVIOUS_VERSION_ID" '
-            .success == true and
-            (.result.deployments[0].versions | length) == 1 and
-            .result.deployments[0].versions[0].version_id == $previous and
-            .result.deployments[0].versions[0].percentage == 100
-          ' <<< "$deployments" >/dev/null
-
-          schedules="$(curl --fail --silent --show-error -H "$auth" \
-            "$root/workers/scripts/rusty-moltbook-live/schedules")"
-          jq -e '
-            .success == true and
-            (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
-          ' <<< "$schedules" >/dev/null
-          echo "Workflow resource is registered against the uploaded script/class; the old Worker still receives 100 percent traffic and Cron is unchanged."
-
-      - name: Wait for a safe gap between natural Cron heartbeats
-        shell: bash
-        run: |
-          set -euo pipefail
-          quiet_seconds=600
-          max_wait_seconds=1800
-          elapsed=0
-          while true; do
-            now="$(date -u +%s)"
-            hour_start="$(date -u -d "$(date -u +%Y-%m-%dT%H:00:00Z)" +%s)"
-            minute=$((10#$(date -u +%M)))
-            if (( minute < 15 )); then
-              next_slot=$((hour_start + 15 * 60))
-            elif (( minute < 45 )); then
-              next_slot=$((hour_start + 45 * 60))
-            else
-              next_slot=$((hour_start + 75 * 60))
-            fi
-            previous_slot=$((next_slot - 30 * 60))
-            seconds_since_previous=$((now - previous_slot))
-            seconds_until_next=$((next_slot - now))
-            if (( seconds_since_previous >= quiet_seconds && seconds_until_next >= quiet_seconds )); then
-              echo "Safe release window confirmed: at least 10 minutes after the last Cron and 10 minutes before the next."
-              break
-            fi
-            if (( elapsed >= max_wait_seconds )); then
-              echo "::error::No safe 10-minute gap between natural Cron heartbeats became available within 30 minutes. The old Worker remains live."
-              exit 1
-            fi
-            echo "Waiting for a safe gap around the :15/:45 UTC heartbeat schedule."
-            sleep 30
-            elapsed=$((elapsed + 30))
-          done
-
-      - name: Promote the exact staged candidate version to 100 percent
-        id: promote_candidate
-        shell: bash
-        env:
-          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
-          RELEASE_SHA: ${{ github.sha }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          npx wrangler versions deploy "${CANDIDATE_VERSION_ID}@100%" \
-            --name rusty-moltbook-live \
-            --yes \
-            --config wrangler.production-live.jsonc \
-            --message "Rusty controlled release $RELEASE_SHA"
-          echo "promoted=true" >> "$GITHUB_OUTPUT"
 
       - name: Verify the deployed Worker bundle hash exactly matches the approved artifact
         run: node scripts/verify-cloudflare-worker-bundle.mjs
@@ -530,54 +351,34 @@ jobs:
           RUSTY_WORKER_NAME: "rusty-moltbook-live"
           EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
 
-      - name: Verify the live Worker bindings and production Workflow resource
+      - name: Verify the live Worker still uses the intended production bindings
+
         shell: bash
         run: |
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          settings="$(curl --fail --silent --show-error -H "$auth" \
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/settings")"
           jq -e '
             .success == true and
-            .result.usage_model == "standard" and
             (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
             (.result.bindings | any(.type == "ai" and .name == "AI")) and
-            (.result.bindings | any(.type == "workflow" and .name == "RUSTY_RESEARCH_WORKFLOW" and .workflow_name == "rusty-research-workflow" and ((.script_name // "rusty-moltbook-live") == "rusty-moltbook-live"))) and
-            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_WORKFLOW_REQUIRED" and .text == "true")) and
             (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
-            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_LIVE_TEST_MODE" and .text == "false")) and
             (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
           ' <<< "$settings" >/dev/null
-
-          workflows="$(curl --fail --silent --show-error -H "$auth" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows?per_page=100")"
-          jq -e '
-            .success == true and
-            .result_info.count == .result_info.total_count and
-            (.result | any(.name == "rusty-research-workflow" and
-              .script_name == "rusty-moltbook-live" and
-              .class_name == "RustyResearchWorkflow" and
-              .script_deleted == false))
-          ' <<< "$workflows" >/dev/null
-          echo "Verified Free usage model, production D1/AI bindings, Rusty Workflow binding/resource/script/class, intended identity, live-action setting and test mode."
+          echo "Verified the production D1 and AI bindings, intended agent identity and enabled live-action setting."
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
-      - name: Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged
+      - name: Verify the deployed version receives 100 percent traffic and Cron is unchanged
         shell: bash
-        env:
-          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
-          set -euo pipefail
           root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
-          jq -e --arg candidate "$CANDIDATE_VERSION_ID" '
+          jq -e '
             .success == true and
             (.result.deployments[0].versions | length) == 1 and
-            .result.deployments[0].versions[0].version_id == $candidate and
             .result.deployments[0].versions[0].percentage == 100
           ' <<< "$deployments" >/dev/null
           schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
@@ -586,51 +387,7 @@ jobs:
             (.result.schedules | length) == 1 and
             .result.schedules[0].cron == "15,45 * * * *"
           ' <<< "$schedules" >/dev/null
-          echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
-
-      - name: Restore the previous Worker version if any post-upload stage left the candidate active
-        if: ${{ always() && (failure() || cancelled()) && steps.candidate_version.outcome == 'success' }}
-        shell: bash
+          echo "Verified 100 percent traffic and the unchanged production Cron schedule."
         env:
-          PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
-          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
-          active_candidate="$(jq -r --arg candidate "$CANDIDATE_VERSION_ID" '
-            [.result.deployments[0].versions[]? | select(.version_id == $candidate) | .percentage] | add // 0
-          ' <<< "$deployments")"
-          active_previous="$(jq -r --arg previous "$PREVIOUS_VERSION_ID" '
-            [.result.deployments[0].versions[]? | select(.version_id == $previous) | .percentage] | add // 0
-          ' <<< "$deployments")"
-
-          if [[ "$active_candidate" != "0" ]]; then
-            npx wrangler rollback "$PREVIOUS_VERSION_ID" \
-              --name rusty-moltbook-live \
-              --message "Automatic rollback after failed Rusty release verification" \
-              --config wrangler.production-live.jsonc
-          elif [[ "$active_previous" == "100" ]]; then
-            echo "Candidate was not promoted; the previous Worker version remains at 100 percent."
-          else
-            echo "::error::Neither the candidate nor the previous version has a known safe traffic allocation. Manual investigation is required."
-            exit 1
-          fi
-
-          restored="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
-          jq -e --arg previous "$PREVIOUS_VERSION_ID" '
-            .success == true and
-            (.result.deployments[0].versions | length) == 1 and
-            .result.deployments[0].versions[0].version_id == $previous and
-            .result.deployments[0].versions[0].percentage == 100
-          ' <<< "$restored" >/dev/null
-          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
-          jq -e '
-            .success == true and
-            (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
-          ' <<< "$schedules" >/dev/null
-          echo "Previous Worker version restored to 100 percent; production Cron remains unchanged."

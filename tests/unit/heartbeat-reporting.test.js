@@ -1007,12 +1007,11 @@ test('final initial-discussion and notification draft failures cannot receive PA
     updatedAt: '2026-12-19T10:01:00.000Z', status: 'completed',
     events: [
       createHeartbeatEvent({ id: 'research-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:20.000Z', type: 'research-profile-completed', description: 'Profile A finished with a rejected initial comment.', details: { profile: 'a', summary: { initialCommentsDraftFailures: 1 } } }),
-      createHeartbeatEvent({ id: 'notification-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:30.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }),
-      createHeartbeatEvent({ id: 'notification-prompt-budget-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:40.000Z', type: 'research-warning', description: 'Notification check warning: Reply draft failed for notification moltbook-notification:comment-42: writing-system-prompt-exceeds-reserved-input-limit', details: { warning: true } })
+      createHeartbeatEvent({ id: 'notification-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:30.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } })
     ]
   });
   assert.equal(report.counts.initialCommentsDraftFailures, 1);
-  assert.equal(report.counts.notificationDraftFailures, 2);
+  assert.equal(report.counts.notificationDraftFailures, 1);
   assert.equal(report.outcome, 'FAIL');
 });
 

@@ -37,7 +37,7 @@ test('the live release runtime always enables independent editorial review', asy
 
 test('production Worker config uses the V1 entry point and production D1 database', () => {
   assert.equal(liveConfig.name, 'rusty-moltbook-live');
-  assert.equal(liveConfig.main, 'src/worker/workflow/index.js');
+  assert.equal(liveConfig.main, 'src/worker/index.js');
   assert.equal(liveConfig.compatibility_date, '2026-12-08');
   assert.deepEqual(liveConfig.d1_databases, [{
     binding: 'DB',
@@ -46,12 +46,6 @@ test('production Worker config uses the V1 entry point and production D1 databas
     migrations_dir: 'migrations'
   }]);
   assert.deepEqual(liveConfig.ai, { binding: 'AI' });
-  assert.deepEqual(liveConfig.workflows, [{
-    name: 'rusty-research-workflow',
-    binding: 'RUSTY_RESEARCH_WORKFLOW',
-    class_name: 'RustyResearchWorkflow'
-  }]);
-  assert.equal(liveConfig.vars.RUSTY_WORKFLOW_REQUIRED, 'true');
 });
 
 test('default Wrangler config is inert and cannot touch production resources', () => {
@@ -84,14 +78,8 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
 
 test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.equal(liveConfig.name, 'rusty-moltbook-live');
-  assert.equal(liveConfig.main, 'src/worker/workflow/index.js');
+  assert.equal(liveConfig.main, 'src/worker/index.js');
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
-  assert.deepEqual(liveConfig.workflows, [{
-    name: 'rusty-research-workflow',
-    binding: 'RUSTY_RESEARCH_WORKFLOW',
-    class_name: 'RustyResearchWorkflow'
-  }]);
-  assert.equal(liveConfig.vars.RUSTY_WORKFLOW_REQUIRED, 'true');
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(liveConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
   assert.equal(liveConfig.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, undefined, 'comment publication is not a mandatory per-heartbeat deployment switch');

@@ -577,21 +577,6 @@ export function safeErrorSourceCodeFromError(error) {
   }
   return null;
 }
-
-export function safeErrorSourceFrameFromError(error) {
-  const seen = new Set();
-  let current = error;
-  for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
-    seen.add(current);
-    const stack = typeof current.stack === 'string' ? current.stack : '';
-    for (const line of stack.split('\n').slice(1, 9)) {
-      const match = /(?:^|[\\/(\s])([A-Za-z0-9_.-]+\.js):(\d+):(\d+)\)?\s*$/u.exec(line.trim());
-      if (match) return match[1] + ':' + match[2] + ':' + match[3];
-    }
-    current = current.cause;
-  }
-  return null;
-}
 export function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
   const sourceCode = safeErrorSourceCode(details.errorCode);
@@ -807,7 +792,7 @@ export function buildHeartbeatReport({
     notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
-    notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected|reply draft failed/iu.test(event.description ?? '')),
+    notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected/iu.test(event.description ?? '')),
     initialCommentsDraftFailures: sumResearchProfileDetail('initialCommentsDraftFailures'),
     initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }),
     initialCommentsFirstPassFailures: sumResearchProfileDetail('initialCommentsFirstPassFailures', { missingAsNull: true }),
@@ -1155,10 +1140,7 @@ export function buildHeartbeatReport({
         affectedTask: event.details?.affectedTask ?? affectedTaskForError(event.type, event.details ?? {}),
         nextStep: event.details?.nextStep ?? nextStepForErrorCategory(event.details?.errorCategory ?? 'unknown'),
         resolutionStatus: event.details?.resolutionStatus ?? 'open',
-        ...(event.details?.sourceErrorCode ? { sourceErrorCode: event.details.sourceErrorCode } : {}),
-        ...(typeof event.details?.sourceErrorFrame === 'string' &&
-          /^[A-Za-z0-9_.-]+\.js:\d+:\d+$/u.test(event.details.sourceErrorFrame)
-          ? { sourceErrorFrame: event.details.sourceErrorFrame } : {})
+        ...(event.details?.sourceErrorCode ? { sourceErrorCode: event.details.sourceErrorCode } : {})
       })),
     resourceUsage: resourceSnapshot,
     dailyActivity: activitySnapshot,
