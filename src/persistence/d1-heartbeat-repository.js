@@ -650,6 +650,22 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const { _history, ...latest } = value;
       return clone(latest);
     },
+    async recordRenderedReadbackEvidence(actionId, evidence) {
+      const id = text(actionId, 'actionId');
+      if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
+        throw new TypeError('rendered readback evidence must be an object');
+      }
+      const current = await get('action_outcome', id);
+      if (!current) return false;
+      const { _history, ...latest } = current;
+      await recordPublicOutcome(id, {
+        ...latest,
+        renderedReadbackEvidence: clone(evidence)
+      });
+      const saved = await get('action_outcome', id);
+      return saved?.renderedReadbackEvidence?.source === 'firecrawl-rendered-comments' &&
+        saved.renderedReadbackEvidence.replyCommentId === evidence.replyCommentId;
+    },
     async listPublicActionStatesForJobs(jobIds) {
       if (!Array.isArray(jobIds)) throw new TypeError('jobIds must be an array');
       const ids = [...new Set(jobIds.map(id => text(id, 'jobId')))];
