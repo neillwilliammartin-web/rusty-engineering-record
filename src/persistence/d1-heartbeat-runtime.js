@@ -17,7 +17,8 @@ const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
 function hasCompleteRenderedPublicProof(evidence, actionKind) {
   const badge = evidence?.renderedBadgeEvidence;
-  const badgeVerified = evidence?.verificationStatus === 'verified' &&
+  const badgeVerified = evidence?.available === true && evidence?.visible === true &&
+    evidence?.verificationStatus === 'verified' &&
     evidence?.renderedVerificationStatus === 'verified' &&
     badge?.found === true && badge?.verified === true;
   if (!badgeVerified) return false;
@@ -27,8 +28,12 @@ function hasCompleteRenderedPublicProof(evidence, actionKind) {
         'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
   }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
+    const pageOnlyExactComment = evidence.readbackSource === 'public-post-page-html' &&
+      badge?.source === 'public-post-page-html' &&
+      typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
     return evidence.threadListed === true ||
-      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true) ||
+      pageOnlyExactComment;
   }
   return false;
 }
