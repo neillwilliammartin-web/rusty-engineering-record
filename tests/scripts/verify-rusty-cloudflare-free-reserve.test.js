@@ -8,49 +8,6 @@ import {
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
 
-function naturalCronSlots(from, until) {
-  const fromMs = Date.parse(from);
-  const untilMs = Date.parse(until);
-  if (!Number.isFinite(fromMs) || !Number.isFinite(untilMs) || fromMs >= untilMs) return [];
-  let cursor = Math.floor(fromMs / 60_000) * 60_000;
-  while (cursor < fromMs || ![15, 45].includes(new Date(cursor).getUTCMinutes())) {
-    cursor += 60_000;
-  }
-  const slots = [];
-  while (cursor < untilMs) {
-    slots.push(new Date(cursor).toISOString());
-    cursor += 30 * 60_000;
-  }
-  return slots;
-}
-
-function buildWorkflowStepEvents({
-  workflowCpuStart,
-  cpuUntil,
-  activationTimestamp,
-  cpuMs = 1,
-  sampleInterval = 1,
-  omitLastSlot = false
-} = {}) {
-  const activationMs = Date.parse(activationTimestamp ?? '');
-  const startMs = Math.max(Date.parse(workflowCpuStart ?? ''), activationMs);
-  if (!Number.isFinite(startMs) || !Number.isFinite(Date.parse(cpuUntil))) return [];
-  const slots = naturalCronSlots(new Date(startMs).toISOString(), cpuUntil);
-  const selectedSlots = omitLastSlot ? slots.slice(0, -1) : slots;
-  return selectedSlots.flatMap(slot => {
-    const slotMs = Date.parse(slot);
-    const instanceId = 'rusty-online-' + slot.replace(/[-:.TZ]/gu, '');
-    return Array.from({ length: 45 }, (_, index) => ({
-      cpuTime: cpuMs,
-      datetime: new Date(slotMs + (index + 1) * 1000).toISOString(),
-      eventType: 'STEP_SUCCESS',
-      instanceId,
-      stepCount: index + 1,
-      sampleInterval,
-      workflowName: 'rusty-research-workflow'
-    }));
-  });
-}
 
 function graphqlResponse({
   neurons = 250.4,
@@ -67,8 +24,7 @@ function graphqlResponse({
   workflowCpuRequestsPerGroup = 1,
   workflowCpuEventType = 'cron',
   workflowCpuStatus = 'success',
-  workflowCpuErrors = 0,
-  workflowStepEvents = []
+  workflowCpuErrors = 0
 } = {}) {
   let firstSlot = Date.parse(cpuStart);
   while (firstSlot < Date.parse(cpuStart) ||
@@ -107,7 +63,6 @@ function graphqlResponse({
         accounts: [{
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
           workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
-          rustyWorkflowEvents: workflowStepEvents,
           rustyWorkerInvocationsAdaptive: workflowCpuSamples.map((sample, index) => ({
             sum: { requests: workflowCpuRequestsPerGroup, errors: workflowCpuErrors },
             quantiles: {
@@ -201,25 +156,11 @@ function evaluate(overrides = {}) {
   const cpuUntil = overrides.cpuUntil ?? '2026-12-22T02:30:00.000Z';
   const workflowCpuStart = overrides.workflowCpuStart ??
     new Date(Date.parse(cpuUntil) - 6 * 60 * 60 * 1000).toISOString();
-  const activationTimestamp = overrides.workflowActivatedOn ??
-    workflowResponseValue?.result?.find(workflow =>
-      workflow?.name === 'rusty-research-workflow' && workflow?.script_deleted !== true
-    )?.created_on;
-  const workflowStepEvents = overrides.workflowStepEvents ??
-    (workflowActive ? buildWorkflowStepEvents({
-      workflowCpuStart,
-      cpuUntil,
-      activationTimestamp
-    }) : []);
   const graphResponse = overrides.graphqlResponse ?? graphqlResponse({
     workflowCpuStart,
     workflowCpuRequestsPerGroup: workflowActive ? 45 : 1,
-    workflowCpuEventType: workflowActive ? 'worker_rpc' : 'cron',
-    workflowStepEvents
+    workflowCpuEventType: workflowActive ? 'worker_rpc' : 'cron'
   });
-  if (workflowActive) {
-    graphResponse.data.viewer.accounts[0].rustyWorkflowEvents = workflowStepEvents;
-  }
   return evaluateCloudflareFreeReserve({
     graphqlResponse: graphResponse,
     workflowResponse: workflowResponseValue,
@@ -420,8 +361,7 @@ test('fails closed when active Workflow CPU analytics do not include step invoca
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
-    workflowStepEvents: [],
-    graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1 })
+    graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1, workflowStepCpuSamples: [] })
   }), /does not include Workflow step invocations/);
 });
 
@@ -532,9 +472,9 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
     workflowInstancesResponse: workflowInstancesResponse([
       completeInstance(0)
     ]),
-    workflowStepEvents: [],
     graphqlResponse: graphqlResponse({
       workflowCpuRequestsPerGroup: 45,
+      workflowStepCpuSamples: [],
       workflowCpuEventType: 'fetch'
     })
   }), /does not include Workflow step invocations/);
