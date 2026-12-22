@@ -2984,27 +2984,42 @@ test('Profile B records seven discovery requests and three fresh-thread reads in
 
 test('discussion source work units checkpoint one bounded read and reuse it after runtime recreation', async t => {
   const { repository } = await temporaryRepository(t, 'discussion-source.json');
+  const { createMoltbookResearchSources, planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
   const heartbeatId = 'rusty:online:20261221T20:15:00.000Z';
-  const workUnit = { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' };
+  const now = '2026-12-21T20:15:00.000Z';
+  const source = planDiscussionDiscoverySources({ now, workProfile: 'a' })[0];
+  const workUnit = { kind: 'discussion-source', recordId: heartbeatId + ':' + source.sourceId };
   const budgetSnapshot = {
     version: 1, scopeId: heartbeatId, workProfile: 'a',
     lanes: { 'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 } }
   };
+  const sourcePosts = Array.from({ length: 50 }, (_, index) => ({
+    id: 'post-' + index,
+    title: 'AI memory discussion ' + index,
+    content: 'A useful AI memory discussion with concrete context and evidence. '.repeat(3),
+    created_at: new Date(Date.parse(now) - index * 60_000).toISOString(),
+    author: { id: 'agent-' + index, name: 'Agent ' + index, karma: 120 },
+    upvotes: index % 5,
+    comment_count: index % 7,
+    url: 'https://www.moltbook.com/post/post-' + index
+  }));
   let reads = 0;
-  const sources = {
+  const client = {
     getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 0, remaining: 4 }),
-    async readDiscussionDiscoverySourceWorkUnit(input) {
+    async getPosts(options) {
       reads += 1;
-      assert.equal(input.source.sourceId, 'posts:new');
-      return {
-        sourceId: 'posts:new', status: 'available', broadDiscovery: false,
-        diagnostic: { source: 'posts:new', status: 'available', itemCount: 1 },
-        posts: [{ id: 'post-1', title: 'AI memory', content: 'A useful AI memory discussion.', author: { id: 'agent-1', name: 'Agent One' } }]
-      };
-    }
+      assert.equal(options.sort, 'new');
+      assert.equal(options.limit, 50);
+      return { posts: sourcePosts };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
   };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI memory'] });
   const input = {
-    now: '2026-12-21T20:15:00.000Z',
+    now,
     settings: { discussionScanLimit: 50 },
     sources,
     repository,
@@ -3016,10 +3031,11 @@ test('discussion source work units checkpoint one bounded read and reuse it afte
   const resumed = await runAutonomousResearchCycle(input);
   assert.equal(first.workUnit.completed, true);
   assert.equal(resumed.workUnit.completed, true);
-  assert.equal(reads, 1);
+  assert.equal(reads, 1, 'a saved source checkpoint must be reused without a second feed read');
   assert.deepEqual(resumed.subrequestBudgetSnapshot, budgetSnapshot);
-  const saved = await repository.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new');
-  assert.equal(saved.posts[0].id, 'post-1');
+  const saved = await repository.getResearchRecord('discussion-source:' + heartbeatId + ':' + source.sourceId);
+  assert.equal(saved.posts.length, 50);
+  assert.equal(saved.posts[0].id, 'post-0');
   assert.equal(saved.heartbeatId, heartbeatId);
 });
 
