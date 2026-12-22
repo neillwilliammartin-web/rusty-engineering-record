@@ -535,7 +535,10 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       return [...jobs.values()]
         .filter((job) => ['queued', 'deferred'].includes(job.state) ||
           (job.state === 'running' && [...publicSubmissions.values()].some(submission =>
-            submission.jobId === job.id && ['started', 'receipt-saved'].includes(submission.state))))
+            submission.jobId === job.id && ['started', 'receipt-saved'].includes(submission.state))) ||
+          (job.state === 'running' && ['post', 'ordinary-comment', 'notification-reply'].includes(job.kind) &&
+            [...intents.values()].some(record => record.jobId === job.id) &&
+            ![...publicSubmissions.values()].some(submission => submission.jobId === job.id)))
         .filter((job) => !job.scheduledAt || Date.parse(job.scheduledAt) <= at)
         .filter((job) => !job.nextAttemptAt || Date.parse(job.nextAttemptAt) <= at)
         .sort(sortByPriorityAndTime)
