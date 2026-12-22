@@ -581,7 +581,7 @@ test('fails closed when any successful Workflow step reaches the Free CPU limit'
         includePerStepCpu: true
       })
     })
-  }), /Workflow step CPU p95|Workflow step CPU max/);
+  }), /Cloudflare per-step CPU p95|Cloudflare per-step CPU max/);
 });
 
 test('fails closed when Workflow step CPU analytics omit an expected natural heartbeat', () => {
