@@ -2894,6 +2894,7 @@ test('full notification writing brief cannot consume the 1,800-character source 
   assert.ok(userData.sourceText.length > 40, 'the exact notification comment must survive compaction');
 });
 
+// This regression must exercise the notification-only short-prompt fallback.
 test('notification prompt falls back safely when the full system brief exceeds the reserved input', async () => {
   const repo = repository();
   const requests = [];
