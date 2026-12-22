@@ -1618,10 +1618,14 @@ test('stale recovery resumes safely when the public outcome was saved before the
     publicReadback: 'visible',
     publicReadbackEvidence: {
       available: true, authoritative: true, visible: true, verified: true,
+      remoteId: 'saved-rendered-badge-comment-id',
+      commentId: 'saved-rendered-badge-comment-id',
+      readbackSource: 'public-thread-comments+rendered-public-post-page',
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true
+        source: 'public-post-page-html', commentId: 'saved-rendered-badge-comment-id',
+        found: true, verified: true
       }
     },
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
@@ -2551,6 +2555,9 @@ test('stale recovery settles an uncertain community reservation when its saved o
   assert.equal(recovered.released, true, JSON.stringify(recovered));
   assert.deepEqual(recovered.reconciledActions, [job.id]);
   assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  const conversation = (await runtime.researchRepository.listResearchRecords({ kind: 'joined-conversation' }))[0];
+  assert.equal(conversation.ourCommentId, 'saved-rendered-badge-comment-id');
+  assert.deepEqual(conversation.lastCommentIds, ['saved-rendered-badge-comment-id']);
   assert.equal(readbackCalls, 0);
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
