@@ -132,7 +132,8 @@ query($accountTag: String!, $start: Time!, $end: Time!) {
       ) { sum { requests } }
       workflowStepGroups: workflowsAdaptiveGroups(
         limit: 10000,
-        filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "STEP_START" }
+        filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "STEP_START" },
+        orderBy: [count_DESC]
       ) { count }
     }
   }
