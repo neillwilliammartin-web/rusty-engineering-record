@@ -527,6 +527,19 @@ test('acknowledges only selected rendered-verified replies before selecting new 
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const events = [];
+  const renderedReadbackEvidence = {
+    available: true,
+    visible: true,
+    threadListed: true,
+    verificationStatus: 'verified',
+    remoteId: 'reply-verified-existing',
+    readbackAt: scheduledAt,
+    readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html', found: true, verified: true
+    }
+  };
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.ports.notifications.selectReplyAcknowledgementWorkUnit = async ({ checkedAt }) => {
@@ -535,7 +548,8 @@ test('acknowledges only selected rendered-verified replies before selecting new 
       return {
         status: 'available',
         notificationId: 'moltbook-notification:verified-existing',
-        replyJobId: 'notification-reply:verified-existing'
+        replyJobId: 'notification-reply:verified-existing',
+        renderedReadbackEvidence
       };
     };
     instance.ports.notifications.acknowledgeReplyWorkUnit = async input => {
@@ -543,7 +557,8 @@ test('acknowledges only selected rendered-verified replies before selecting new 
       assert.deepEqual(input, {
         notificationId: 'moltbook-notification:verified-existing',
         replyJobId: 'notification-reply:verified-existing',
-        acknowledgedAt: scheduledAt
+        acknowledgedAt: scheduledAt,
+        renderedReadbackEvidence
       });
       return {
         status: 'acknowledged',
