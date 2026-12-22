@@ -15,13 +15,33 @@ import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-e
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
+function hasCompleteRenderedPublicProof(evidence, actionKind) {
+  const badge = evidence?.renderedBadgeEvidence;
+  const badgeVerified = evidence?.verificationStatus === 'verified' &&
+    evidence?.renderedVerificationStatus === 'verified' &&
+    badge?.found === true && badge?.verified === true;
+  if (!badgeVerified) return false;
+  if (actionKind === 'post') {
+    return evidence.profileListed === true && evidence.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+  }
+  if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
+    return evidence.threadListed === true ||
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  }
+  return false;
+}
+
 function stalePublicReadbackStatus(readback, actionKind) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
-  // A following-list match is authoritative follow evidence. Public posts and
-  // comments additionally require the explicit green-badge verification result.
-  return actionKind === 'follow-agent' || readback.verified === true
+  // A following-list match is authoritative follow evidence. Posts and
+  // comments require the same complete listing + rendered-badge proof as
+  // normal action finalisation; a page-only card is visible, not verified.
+  if (actionKind === 'follow-agent') return 'visible';
+  return hasCompleteRenderedPublicProof(readback, actionKind)
     ? 'visible' : 'visible-unverified';
 }
 
@@ -336,14 +356,13 @@ export function createD1HeartbeatRuntime({
 
         const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
           .includes(action.intent.kind);
-        const savedBadge = action.publicReadbackEvidence?.renderedBadgeEvidence;
-        const savedRenderedBadgeConfirmed = action.publicReadbackEvidence?.renderedVerificationStatus === 'verified' &&
-          savedBadge?.found === true && savedBadge?.verified === true;
-        // A legacy saved "visible" resolution may predate the rendered green-badge
-        // gate. Reuse it only when the exact badge proof was durably saved; otherwise
-        // perform a fresh anonymous GET-only readback before settling reservations.
+        const savedProofConfirmed = hasCompleteRenderedPublicProof(
+          action.publicReadbackEvidence, action.intent.kind
+        );
+        // A legacy saved "visible" resolution may predate the complete listing
+        // + rendered green-badge gate. Reuse it only when all proof was saved.
         let confirmedVisible = action.resolution?.state === 'visible' &&
-          (!badgeRequired || savedRenderedBadgeConfirmed);
+          (!badgeRequired || savedProofConfirmed);
         // Preserve the exact saved public evidence (including the remote comment ID)
         // when a prior green-badge proof is sufficient to settle stale recovery.
         let publicReadback = confirmedVisible
