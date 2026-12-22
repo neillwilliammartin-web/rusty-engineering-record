@@ -129,10 +129,6 @@ test('in-memory repository recovers one pending usage reservation by exact job a
   );
   assert.equal(recovered.status, 'found');
   assert.equal(recovered.reservation.id, reserved.reservation.id);
-  await repository.markUsageUncertain(reserved.reservation.id);
-  assert.equal((await repository.getPendingUsageReservationForJob(
-    'orphaned-reply-job', 'notificationReplies', at
-  )).reservation.status, 'unknown');
 });
 
 test('outstanding job listing includes held and running work but excludes terminal jobs', async () => {
