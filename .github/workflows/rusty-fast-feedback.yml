@@ -1,0 +1,122 @@
+name: Rusty fast PR feedback
+
+on:
+  pull_request:
+    branches: [main, rusty-production-release-20261211]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "migrations/**"
+      - "staging/**"
+      - "wrangler*.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/**"
+      - "RELEASE-MARKER.txt"
+      - "recovery-artifacts/v98/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-fast-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fast-feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out exact PR source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Validate Source CI workflow with actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/rusty-source-ci.yml
+
+      - name: Set up Node.js with npm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Select tests affected by this change
+        id: select
+        shell: bash
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF" --depth=1
+          mapfile -t changed < <(git diff --name-only "origin/$BASE_REF...HEAD")
+          printf 'Changed files:\n'
+          printf '%s\n' "${changed[@]}"
+
+          selected=()
+          broad=false
+          for file in "${changed[@]}"; do
+            case "$file" in
+              src/platform/*)
+                selected+=(tests/platform)
+                ;;
+              src/worker/*)
+                selected+=(tests/worker tests/platform)
+                ;;
+              src/*)
+                selected+=(tests)
+                ;;
+              tests/*.test.js|tests/*/*.test.js|tests/*/*/*.test.js)
+                selected+=("$file")
+                ;;
+              scripts/*|migrations/*|staging/*|wrangler*.jsonc|package.json|package-lock.json|.github/workflows/*|RELEASE-MARKER.txt|recovery-artifacts/v98/*)
+                broad=true
+                ;;
+            esac
+          done
+
+          if [[ "$broad" == true || ${#selected[@]} -eq 0 ]]; then
+            echo "scope=full" >> "$GITHUB_OUTPUT"
+            echo "No safe narrow mapping; run the complete suite in this fast-feedback lane."
+            npm test
+            exit 0
+          fi
+
+          mapfile -t unique < <(printf '%s\n' "${selected[@]}" | sort -u)
+          files=()
+          for item in "${unique[@]}"; do
+            if [[ -d "$item" ]]; then
+              while IFS= read -r -d '' testfile; do
+              # Never replay simulated 24-hour heartbeat traffic in PR feedback.
+              # The full offline source suite already excludes this live-runtime replay.
+              [[ "$testfile" == "tests/replay/actual-runtime-24-hour.test.js" ]] && continue
+              [[ "$testfile" == "tests/replay/integrated-24-hour-workload.test.js" ]] && continue
+              files+=("$testfile")
+            done < <(find "$item" -type f -name '*.test.js' -print0)
+            elif [[ -f "$item" ]]; then
+              files+=("$item")
+            fi
+          done
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "scope=full" >> "$GITHUB_OUTPUT"
+            echo "No matching test files; use full suite rather than silently skipping coverage."
+            npm test
+          else
+            printf 'Running %s targeted test files.\n' "${#files[@]}"
+            printf '%s\n' "${files[@]}"
+            node --test "${files[@]}"
+            echo "scope=targeted" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Record fast-lane scope
+        if: always()
+        run: echo "Fast PR feedback is an early failure detector only; release CI still runs the complete offline suite and all release proofs."
