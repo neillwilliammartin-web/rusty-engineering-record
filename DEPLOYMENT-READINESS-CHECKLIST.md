@@ -638,3 +638,19 @@ This is the authoritative continuation point after the latest network interrupti
 5. Keep historical `RST-RUN-001` unreconstructed/unverified; do not claim it is fixed.
 
 **Next action:** continue the manual diff review and release preflight only. Do not merge or deploy while any release hold remains. If runtime, test or workflow source changes, rerun all five validation lanes on the new exact SHA.
+
+
+## 2026-12-22 20:10 UTC — exact-SHA evidence checkpoint
+
+- [x] Five validation lanes passed on `3a8ea481bfc525b36dfeb5f80ead23fa2b0eb326` (Source CI `51157287907`, fast feedback `51157287876`, CPU profile `51157287975`, offline verification `51157288127`, first-pass writing `51157288555`).
+- [x] Exact candidate artifact downloaded and SHA-256 independently verified: `1ad5be61979ab5650376f848354ed56b0c6daec2bda339e0efbd27446451db31` (2,356,518 bytes); embedded source SHA matches.
+- [x] Offline proof confirms no AI/API calls, deployments, D1/KV operations, public writes or external fetches.
+- [x] Account-wide Free reserves re-read at 20:09Z: AI 2,133.7/6,821; Worker requests 89/75,000; D1 reads 1,864,259/3,750,000; writes 19,425/75,000; DB inventory 10/10; live D1 100,917,248 bytes.
+- [x] Production remains on version `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100%; Cron unchanged `15,45 * * * *`; Workflow resource/binding absent. Read-only inspection only.
+- [x] Two-stage rollout and rollback reviewed: stage legacy-safe version, create/reuse exact Workflow resource, stage Workflow-enabled version, promote in natural Cron quiet gap, verify exact bundle/bindings/traffic, wait for natural Workflow completion and metrics, restore previous 100% version on failure; delete only a newly-created, identity-matched, instance-free Workflow resource.
+- [x] Profile B seven-source discovery lane and read-only public-action guards checked. Notification workflow does not draft or submit public replies.
+- [x] Public verification path requires exact rendered comment ID/author/content plus Moltbook green Verified badge; API-only/visible-unbadged remains unverified.
+- [ ] Complete manual review of all 92 changed files and final runbook/readback check.
+- [ ] Recheck account-wide Free reserves and exact production state immediately before release. Do not merge PR #971 until all remaining gates are green; its merge triggers production deployment.
+
+CPU interpretation: legacy Cron p95/max 1,362.125/2,041.38ms are diagnostic only; post-activation checks launcher CPU and Workflow failure outcomes. Per-step p95 is NOT AVAILABLE unless complete unsampled `STEP_SUCCESS` CPU rows are exposed; Cloudflare enforces 10ms per step.
