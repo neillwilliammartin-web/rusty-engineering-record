@@ -9,9 +9,11 @@ function itemEvidence({ kind = 'post', id = 'post_12345678', verified = true } =
     items: [{
       kind,
       stableId: id,
-      href: 'https://www.moltbook.com/posts/' + id,
+      href: 'https://www.moltbook.com/' + (kind === 'comment' ? 'comments/' : 'posts/') + id,
       title: 'Impact driver manual',
       verifiedLabelPresent: verified,
+      containerBoundary: true,
+      containerTag: 'article',
       containerDepth: 3,
       cardText: 'Impact driver manual Verified'
     }]
@@ -60,6 +62,8 @@ test('both rendered views produce a timestamped evidence record with counts and 
   assert.equal(result.itemEvidence.posts.items[0].verifiedLabelPresent, true);
   assert.equal(result.itemEvidence.comments.items[0].stableId, 'comment_12345678');
   assert.equal(result.itemEvidence.comments.items[0].verifiedLabelPresent, false);
+  assert.equal(result.itemEvidence.posts.items[0].containerBoundary, true);
+  assert.equal(result.itemEvidence.posts.items[0].containerTag, 'article');
   assert.match(result.postsView.sha256, /^[a-f0-9]{64}$/);
   assert.equal(result.firecrawl.creditsUsed, 1);
 });
@@ -70,6 +74,16 @@ test('missing item-level DOM evidence is reported as unavailable without inflati
   assert.equal(result.itemEvidence.status, 'NOT AVAILABLE');
   assert.equal(result.itemEvidence.posts, null);
   assert.equal(result.itemEvidence.comments, null);
+});
+
+test('badge association is withheld when a stable item has no structural card boundary', () => {
+  const broken = payload();
+  const raw = JSON.parse(broken.actions.javascriptReturns[1].slice('__RUSTY_POST_ITEMS__'.length));
+  raw.items[0].containerBoundary = false;
+  broken.actions.javascriptReturns[1] = '__RUSTY_POST_ITEMS__' + JSON.stringify(raw);
+  const result = buildObservation(broken);
+  assert.equal(result.itemEvidence.posts.items[0].stableId, 'post_12345678');
+  assert.equal(result.itemEvidence.posts.items[0].verifiedLabelPresent, null);
 });
 
 test('malformed item evidence fails closed instead of claiming per-item verification', () => {
