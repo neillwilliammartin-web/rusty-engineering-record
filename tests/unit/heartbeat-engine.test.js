@@ -883,7 +883,7 @@ test('defers a write until 21 seconds after the last public attempt', async () =
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('a saved intent without an outcome is treated as unknown and read back before any resubmission', async () => {
+test('an orphaned running intent without an outcome is read back before any resubmission', async () => {
   const now = '2026-12-07T12:30:00.000Z';
   const originalCreatedAt = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
@@ -895,8 +895,8 @@ test('a saved intent without an outcome is treated as unknown and read back befo
     payload, createdAt: originalCreatedAt
   }));
   const jobs = [createJob({
-    id, idempotencyKey, priority: 3, state: 'queued',
-    reason: 'recovering-intent-without-outcome', kind: 'ordinary-comment',
+    id, idempotencyKey, priority: 3, state: 'running',
+    reason: 'interrupted-public-action-preparation', kind: 'ordinary-comment',
     sourceId: 'post-43', payload, createdAt: originalCreatedAt
   })];
   let readbackCalls = 0;
