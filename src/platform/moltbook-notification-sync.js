@@ -53,7 +53,7 @@ function isPrivateMessageNotification(item) {
     item.activityType, item.action
   ].filter((value) => typeof value === 'string');
   if (typeValues.some((value) =>
-    /(?:direct[ _-]?message|private[ _-]?message|message[ _-]?request|conversation|\bdm\b)/iu.test(value)
+    /(?:message|conversation|\bdm\b)/iu.test(value)
   )) return true;
   if (item.is_private === true || item.isPrivate === true || item.direct_message === true ||
       item.directMessage === true || item.private === true) return true;
@@ -95,6 +95,39 @@ function stableNotificationEventId(item) {
   const value = item?.id ?? item?.event_id ?? item?.eventId ??
     item?.notification_id ?? item?.notificationId ?? null;
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function safePublicInboxWorkflowItem(item) {
+  const id = stableNotificationEventId(item);
+  if (!id) throw new TypeError('public inbox Workflow item requires a stable event ID');
+  const type = normalizedNotificationType(item);
+  const postId = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
+  const commentId = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
+  const safe = { id };
+  if (type) safe.type = type;
+  if (typeof postId === 'string' && postId.trim() && postId.length <= 160) safe.post_id = postId.trim();
+  if (typeof commentId === 'string' && commentId.trim() && commentId.length <= 160) safe.comment_id = commentId.trim();
+  const receivedAt = item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt;
+  if (typeof receivedAt === 'string' && Number.isFinite(Date.parse(receivedAt))) {
+    safe.created_at = new Date(Date.parse(receivedAt)).toISOString();
+  }
+  const actor = object(item?.author) ?? object(item?.actor) ?? object(item?.agent) ?? null;
+  const name = typeof actor?.name === 'string' ? actor.name.slice(0, 120) : null;
+  const actorId = actor?.id ?? item?.author_id ?? item?.actor_id ?? null;
+  if (name || (typeof actorId === 'string' && actorId.length <= 160)) {
+    safe.author = {
+      ...(name ? { name } : {}),
+      ...(typeof actorId === 'string' && actorId.trim() && actorId.length <= 160 ? { id: actorId } : {})
+    };
+  }
+  // Only an explicitly recognised public reply event with both public target
+  // IDs may carry comment text into a durable Workflow snapshot. Unknown event
+  // payloads are held for classification, but their text is never retained.
+  const publicReply = Boolean(type && REPLY_NOTIFICATION_TYPES.has(type) &&
+    safe.post_id && safe.comment_id);
+  const content = item?.content ?? item?.comment?.content ?? item?.target?.comment?.content;
+  if (publicReply && typeof content === 'string') safe.content = content.slice(0, 16_000);
+  return Object.freeze(safe);
 }
 
 function isUnclassifiedTypedNotification(item) {
@@ -522,7 +555,9 @@ export async function readNotificationInboxPageWorkUnit({
       page: Object.freeze({
         items: page.items,
         // Workflow snapshots retain only deduplicated public events, never private-message content.
-        publicItems: Object.freeze(classified.notifications.filter(item => !isPrivateMessageNotification(item))),
+        publicItems: Object.freeze(classified.notifications
+          .filter(item => !isPrivateMessageNotification(item))
+          .map(safePublicInboxWorkflowItem)),
         nextCursor: page.nextCursor,
         hasMore: page.hasMore
       }),
@@ -754,7 +789,8 @@ export async function persistNotificationInboxItemWorkUnit({
   }
   const actorName = authorName(item) ?? item.actor?.name ?? item.agent?.name ?? null;
   const actorId = item.actor?.id ?? item.agent?.id ?? item.author?.id ?? item.author_id ?? null;
-  const content = typeof item.content === 'string' ? item.content : null;
+  const content = type && REPLY_NOTIFICATION_TYPES.has(type) && rawPostId && rawCommentId &&
+    typeof item.content === 'string' ? item.content.slice(0, 16_000) : null;
   const record = {
     id: recordId,
     receivedAt,
