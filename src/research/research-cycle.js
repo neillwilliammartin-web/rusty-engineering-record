@@ -1926,12 +1926,26 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const feedWindow = rssFeedWorkUnit
         ? orderedProfileFeeds.filter(feed => feed.id === requestedFeedId).slice(0, 1)
         : orderedProfileFeeds.slice(0, 30);
-      if (rssFeedWorkUnit && (!requestedFeedId || feedWindow.length !== 1 ||
-          feedWindow[0].id !== (cursorRecord?.nextFeedId ?? orderedProfileFeeds[0]?.id))) {
-        summary.warnings.push('rss-work-unit-cursor-mismatch');
-      }
-      let nextFeedId = feedWindow[0]?.id ?? orderedProfileFeeds[0]?.id ?? null;
+      const cursorFeedIsKnown = cursorIndex >= 0;
+      const expectedFeedId = cursorFeedIsKnown
+        ? cursorRecord.nextFeedId : orderedProfileFeeds[0]?.id;
+      const feedWorkUnitMismatch = rssFeedWorkUnit &&
+        (!requestedFeedId || feedWindow.length !== 1 || feedWindow[0].id !== expectedFeedId);
+      let nextFeedId = feedWindow[0]?.id ?? expectedFeedId ?? orderedProfileFeeds[0]?.id ?? null;
       let lastScannedFeedId = cursorRecord?.lastScannedFeedId ?? null;
+      if (feedWorkUnitMismatch) {
+        feedBudgetExhausted = true;
+        nextFeedId = expectedFeedId ?? orderedProfileFeeds[0]?.id ?? null;
+        summary.warnings.push('rss-work-unit-cursor-mismatch');
+        summary.feedScans.push({
+          feedId: requestedFeedId ?? nextFeedId,
+          lane: orderedProfileFeeds[0]?.lane ?? 'owner_other',
+          itemCount: 0,
+          status: 'deferred',
+          errorCode: 'RSS_WORK_UNIT_CURSOR_MISMATCH',
+          requestSent: false
+        });
+      }
       for (let feedIndex = 0; feedIndex < feedWindow.length; feedIndex += 1) {
         const feed = feedWindow[feedIndex];
         try {
