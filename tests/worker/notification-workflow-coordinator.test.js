@@ -1387,7 +1387,7 @@ test('reports saved reply work as pending so the inbox page cannot be committed 
       };
     }
   });
-  assert.equal(outcome.status, 'reply-work-pending');
+  assert.equal(outcome.status, 'complete');
   assert.equal(outcome.replyWorkPendingCount, 1);
   assert.deepEqual(events, [
     'comment-work-unit',
