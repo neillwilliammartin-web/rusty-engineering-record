@@ -174,6 +174,21 @@ export async function runPublicActionPreparationStep({
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
+    // Profile B has no new public-write lane. If there is no already-started
+    // submission to reconcile, return before selecting jobs or acquiring a lease.
+    if (pendingSubmissions.length === 0 && current.workProfile !== 'a') {
+      return {
+        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
+        job: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     if (pendingSubmissions.length > 0) {
       const pending = pendingSubmissions[0];
       const marker = pending?.submission;
