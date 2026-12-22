@@ -391,17 +391,23 @@ test('a terminal saved outcome repairs a running job before its marker is closed
   const step = durableStep();
   const calls = [];
   let savedJob = { ...job, state: 'running' };
+  const markerWithUsage = { ...marker, usageReservationId: 'usage-terminal-one' };
   const existingOutcome = {
     actionId,
     idempotencyKey: intent.idempotencyKey,
     transportOutcome: 'accepted',
     publicReadback: 'visible',
     publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'verified' },
-    submissionEvidence: { remoteId: 'remote-terminal-one', verified: true, verificationStatus: 'verified' },
+    submissionEvidence: {
+      remoteId: 'remote-terminal-one',
+      verified: true,
+      verificationStatus: 'verified',
+      usageReservationId: 'usage-terminal-one'
+    },
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   };
   const repository = {
-    async getPublicActionSubmission(id) { assert.equal(id, actionId); return marker; },
+    async getPublicActionSubmission(id) { assert.equal(id, actionId); return markerWithUsage; },
     async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
     async getPublicOutcome(id) { assert.equal(id, actionId); return existingOutcome; },
     async getJob(id) { assert.equal(id, actionId); return savedJob; },
@@ -420,6 +426,12 @@ test('a terminal saved outcome repairs a running job before its marker is closed
     repository,
     ports: {
       clock: { now: () => now },
+      storage: {
+        async settleUsage(id, actual, options) {
+          calls.push(['settle-usage', id, actual, options.usageSource]);
+          return true;
+        }
+      },
       platform: {
         async readPublic() { calls.push(['GET']); throw new Error('terminal outcome needs no GET'); },
         async submit() { calls.push(['POST']); throw new Error('terminal outcome must never POST'); }
@@ -441,6 +453,7 @@ test('a terminal saved outcome repairs a running job before its marker is closed
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
   assert.deepEqual(calls, [
+    ['settle-usage', 'usage-terminal-one', 1, 'measured'],
     ['update-job', 'completed'],
     ['complete-marker', actionId, 'visible']
   ]);
