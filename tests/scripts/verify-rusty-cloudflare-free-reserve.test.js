@@ -23,7 +23,7 @@ function graphqlResponse({
   workflowCpuEventType = 'cron',
   workflowCpuStatus = 'success',
   workflowCpuErrors = 0
-} = {})
+} = {}) {
   let firstSlot = Date.parse(cpuStart);
   while (firstSlot < Date.parse(cpuStart) ||
     ![15, 45].includes(new Date(firstSlot).getUTCMinutes()) ||
