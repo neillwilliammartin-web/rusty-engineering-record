@@ -2314,11 +2314,12 @@ export function createMoltbookNotificationSynchronizer({
       const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
       const candidates = recoverable.filter(item =>
         item?.source === 'moltbook-post-comment' &&
-        typeof item.id === 'string' && item.id.trim() &&
-        typeof item.postId === 'string' && item.postId.trim() &&
-        typeof item.commentId === 'string' && item.commentId.trim() &&
+        typeof item.id === 'string' && item.id.trim() && item.id.length <= 200 &&
+        typeof item.postId === 'string' && item.postId.trim() && item.postId.length <= 160 &&
+        typeof item.commentId === 'string' && item.commentId.trim() && item.commentId.length <= 160 &&
         typeof item.authorName === 'string' && item.authorName.trim() &&
-        typeof item.content === 'string' && item.content.trim() &&
+        item.authorName.trim() !== agentName && item.authorName.length <= 160 &&
+        typeof item.content === 'string' && item.content.trim() && item.content.length <= 16_000 &&
         iso(item.receivedAt) && !isNotificationReplyExpired(item.receivedAt, at) &&
         !item.acknowledgedAt && !item.expiredAt && !item.retiredAt
       );
@@ -2452,7 +2453,8 @@ export function createMoltbookNotificationSynchronizer({
       const status = summary.replyJobsCreated > 0 ? 'queued'
         : summary.draftFailures > 0 || summary.draftAttempts > 0 ? 'held'
           : summary.alreadyHandled > 0 ? 'already-handled'
-            : result?.status ?? 'no-action';
+            : result?.status === 'handled' ? 'held'
+              : result?.status ?? 'no-action';
       return Object.freeze({
         status,
         notificationId: safeNotificationId,
