@@ -559,7 +559,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         throw new TypeError('research record id, kind and createdAt are required');
       }
       if (typeof record.id !== 'string' || record.id.length > 160 ||
-          /[\\u0000-\\u001f]/u.test(record.id)) {
+          /[\u0000-\u001f]/u.test(record.id)) {
         throw new TypeError('research record id must be a bounded safe string');
       }
       const updatedAt = clock();
