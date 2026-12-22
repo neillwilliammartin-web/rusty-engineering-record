@@ -245,6 +245,8 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         return { status: 'conflict', submission: null };
       }
       if (existing.state === 'prepared') {
+        if (outcomes.has(id)) return { status: 'outcome-exists', submission: clone(existing) };
+        if (job.state !== 'running') return { status: 'job-not-running', submission: clone(existing) };
         const started = { ...existing, state: 'started', startedAt: at };
         publicSubmissions.set(id, started);
         return { status: 'started', submission: clone(started) };
