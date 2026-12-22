@@ -9,6 +9,43 @@ const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
 
 
+function naturalCronSlots(from, until) {
+  const fromMs = Date.parse(from);
+  const untilMs = Date.parse(until);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(untilMs) || fromMs >= untilMs) return [];
+  let cursor = Math.floor(fromMs / 60_000) * 60_000;
+  while (cursor < fromMs || ![15, 45].includes(new Date(cursor).getUTCMinutes()) ||
+    new Date(cursor).getUTCSeconds() !== 0) cursor += 60_000;
+  const slots = [];
+  while (cursor < untilMs) {
+    slots.push(new Date(cursor).toISOString());
+    cursor += 30 * 60_000;
+  }
+  return slots;
+}
+
+function buildWorkflowStepEvents({
+  workflowCpuStart, cpuUntil, activationTimestamp,
+  cpuMs = 1, sampleInterval = 1, omitLastSlot = false
+} = {}) {
+  const startMs = Math.max(Date.parse(workflowCpuStart ?? ''), Date.parse(activationTimestamp ?? ''));
+  if (!Number.isFinite(startMs) || !Number.isFinite(Date.parse(cpuUntil))) return [];
+  const slots = naturalCronSlots(new Date(startMs).toISOString(), cpuUntil);
+  return (omitLastSlot ? slots.slice(0, -1) : slots).flatMap(slot => {
+    const slotMs = Date.parse(slot);
+    const instanceId = 'rusty-online-' + slot.replace(/[-:.TZ]/gu, '');
+    return Array.from({ length: 45 }, (_, index) => ({
+      cpuTime: cpuMs,
+      datetime: new Date(slotMs + (index + 1) * 1000).toISOString(),
+      eventType: 'STEP_SUCCESS',
+      instanceId,
+      stepCount: index + 1,
+      sampleInterval,
+      workflowName: 'rusty-research-workflow'
+    }));
+  });
+}
+
 function graphqlResponse({
   neurons = 250.4,
   requests = [95],
@@ -20,7 +57,7 @@ function graphqlResponse({
   cpuUntil = '2026-12-22T02:30:00.000Z',
   workflowCpuStart = new Date(Date.parse(cpuUntil) - 6 * 60 * 60 * 1000).toISOString(),
   workflowCpuSamples = Array.from({ length: 12 }, () => ({ p95: 1_000, p999: 1_000 })),
-  workflowStepCpuSamples = null,
+  workflowStepEvents = null,
   workflowCpuRequestsPerGroup = 1,
   workflowCpuEventType = 'cron',
   workflowCpuStatus = 'success',
@@ -32,20 +69,12 @@ function graphqlResponse({
     new Date(firstSlot).getUTCSeconds() !== 0) {
     firstSlot += 60 * 1000;
   }
-  let firstWorkflowSlot = Date.parse(workflowCpuStart);
-  while (firstWorkflowSlot < Date.parse(workflowCpuStart) ||
-    ![15, 45].includes(new Date(firstWorkflowSlot).getUTCMinutes()) ||
-    new Date(firstWorkflowSlot).getUTCSeconds() !== 0) {
-    firstWorkflowSlot += 60 * 1000;
-  }
-  const stepSamples = workflowStepCpuSamples ?? Array.from(
-    { length: workflowCpuSamples.length },
-    () => ({ cpuTime: 1, stepCount: 45, sampleInterval: 1 })
-  );
-  const workflowEvents = stepSamples.map((sample, index) => {
-    const scheduled = firstWorkflowSlot + index * 30 * 60 * 1000;
-    const instanceTimestamp = new Date(scheduled);
-    return {
+  const directWorkflowEvents = workflowStepEvents ?? buildWorkflowStepEvents({
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: workflowCpuStart
+  });
+  return {
       cpuTime: sample.cpuTime ?? 1,
       datetime: new Date(scheduled + 1000).toISOString(),
       eventType: sample.eventType ?? 'STEP_SUCCESS',
@@ -76,7 +105,7 @@ function graphqlResponse({
               eventType: sample.eventType ?? workflowCpuEventType
             }
           })),
-          rustyWorkflowEvents: workflowEvents,
+          rustyWorkflowEvents: directWorkflowEvents,
           workersInvocationsScheduled: cpuSamples.map((cpuTimeUs, index) => {
             const datetime = new Date(firstSlot + index * 30 * 60 * 1000);
             return {
@@ -361,7 +390,7 @@ test('fails closed when active Workflow CPU analytics do not include step invoca
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
-    graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1, workflowStepCpuSamples: [] })
+    graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1, workflowStepEvents: [] })
   }), /does not include Workflow step invocations/);
 });
 
@@ -388,7 +417,7 @@ test('measures Workflow CPU against only the natural slots since activation', ()
   assert.equal(result.workerInvocationCpuTargetMet, true);
   assert.equal(result.scheduledCpuTargetMet, true);
   assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
-  assert.equal(result.workflowStepCpuSampleCount, 1);
+  assert.equal(result.workflowStepCpuSampleCount, 45);
   assert.equal(result.workflowStepCpuInstanceCount, 1);
   assert.equal(result.workflowStepCpuP95Ms, 1);
   assert.equal(result.workflowStepCpuMaxMs, 1);
@@ -400,9 +429,12 @@ test('fails closed when Workflow step CPU analytics are adaptively sampled', () 
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      workflowStepCpuSamples: Array.from({ length: 12 }, () => ({
-        cpuTime: 1, stepCount: 45, sampleInterval: 2
-      }))
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z',
+        sampleInterval: 2
+      })
     })
   }), /adaptively sampled/);
 });
@@ -412,10 +444,12 @@ test('fails closed when any successful Workflow step reaches the Free CPU limit'
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      workflowStepCpuSamples: [
-        ...Array.from({ length: 11 }, () => ({ cpuTime: 1, stepCount: 45, sampleInterval: 1 })),
-        { cpuTime: 10, stepCount: 45, sampleInterval: 1 }
-      ]
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z',
+        cpuMs: 10
+      })
     })
   }), /Workflow step CPU p95|Workflow step CPU max/);
 });
@@ -425,9 +459,12 @@ test('fails closed when Workflow step CPU analytics omit an expected natural hea
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      workflowStepCpuSamples: Array.from({ length: 11 }, () => ({
-        cpuTime: 1, stepCount: 45, sampleInterval: 1
-      }))
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z',
+        omitLastSlot: true
+      })
     })
   }), /missing successful step CPU samples/);
 });
@@ -474,7 +511,7 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
     ]),
     graphqlResponse: graphqlResponse({
       workflowCpuRequestsPerGroup: 45,
-      workflowStepCpuSamples: [],
+      workflowStepEvents: [],
       workflowCpuEventType: 'fetch'
     })
   }), /does not include Workflow step invocations/);
