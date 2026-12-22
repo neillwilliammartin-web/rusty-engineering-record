@@ -1049,15 +1049,25 @@ export async function runNotificationReplyDraftStep({
       notificationId,
       checkedAt
     });
-    if (!result || typeof result.status !== 'string') {
+    const allowedStatuses = [
+      'queued', 'already-handled', 'held', 'expired', 'not-supported', 'invalid',
+      'not-found', 'unavailable', 'no-action'
+    ];
+    const draftAttempts = result?.draftAttempts ?? 0;
+    const draftAccepted = result?.draftAccepted ?? 0;
+    const jobId = result?.jobId ?? null;
+    if (!result || !allowedStatuses.includes(result.status) ||
+        !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > 1 ||
+        !Number.isInteger(draftAccepted) || draftAccepted < 0 || draftAccepted > draftAttempts ||
+        (jobId !== null && (typeof jobId !== 'string' || !jobId.trim() || jobId.length > 200))) {
       throw new TypeError('notification reply draft operation returned an invalid result');
     }
     return {
       status: result.status,
       reason: result.reason ?? null,
-      jobId: result.jobId ?? null,
-      draftAttempts: result.draftAttempts ?? 0,
-      draftAccepted: result.draftAccepted ?? 0,
+      jobId,
+      draftAttempts,
+      draftAccepted,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });
@@ -1077,10 +1087,12 @@ export async function runNotificationReplyDraftStep({
   const next = advanceHeartbeatWorkflowEnvelope(current, {
     phase: mustHold ? 'notification-reply' : 'notification-page',
     workUnit: mustHold ? current.workUnit : null,
-    cursor: {
-      ...(current.cursor ?? {}),
-      notificationReply: null
-    },
+    cursor: mustHold
+      ? current.cursor
+      : {
+          ...(current.cursor ?? {}),
+          notificationReply: null
+        },
     completedWorkUnit: !mustHold,
     subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
   });
