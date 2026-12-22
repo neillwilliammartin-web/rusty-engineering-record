@@ -29,10 +29,19 @@
 
 - [ ] Select one due public reply job as a durable work unit without changing action caps or ordering.
 - [ ] Persist an idempotent pre-write reservation and never automatically retry a public write or challenge.
-- [ ] Separate the authoritative rendered Posts/Comments readback from the write step; retain exact job/content correlation.
-- [ ] Acknowledge the notification only after the rendered item has the Moltbook green Verified badge. Visible-but-unverified and API-only success remain distinct.
-- [ ] Add replay, uncertain-write, no-duplicate, budget, 21-second gap and daily-cap tests; run all five exact-SHA gates.
-- [ ] Keep production activation and Cloudflare CPU claims out of scope until separately authorised and evidenced.
+- [ ] Split the existing public-write and API-readback path into separate durable steps with exact job/action-intent correlation.
+- [x] Add a durable rendered-evidence ingestion step and D1 action-outcome persistence. It validates the exact post, parent comment, reply ID, fresh Firecrawl capture and green Verified badge; it does not perform the scrape.
+- [x] Integrate a zero-retry acknowledgement scan/step that acknowledges only after the exact completed reply has both API thread evidence and stored Firecrawl rendered green Verified proof. API-only verification remains insufficient.
+- [ ] Integrate the actual Firecrawl capture into the same public-action Workflow sequence. Reserve before scraping, account for the 1,000 free credits/month, and never repeat an uncertain capture or create a separate observer job.
+- [ ] Add public-write/readback replay, uncertain-write, no-duplicate, budget, Firecrawl-credit, 21-second gap and daily-cap tests; run all five exact-SHA gates.
+- [x] Keep production activation and Cloudflare CPU claims out of scope until separately authorised and evidenced.
+
+## Implementation checkpoint — 2026-12-22T00:31Z
+
+- Exact tested code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`; all five exact-SHA gates passed, including Source CI **1,974/1,974**.
+- Notification inbox, post/comment, reply draft/queue, deferred page-cursor commit, rendered-evidence ingestion and fail-closed acknowledgement units are implemented as candidate-only Workflow work.
+- The rendered-evidence step accepts and persists supplied Firecrawl proof; it does not scrape. No Firecrawl credits were spent. Public write, API readback and actual Firecrawl capture remain the next extraction.
+- No production activation, deployment, D1/KV operation, migration, secret/Cron change or live Moltbook action. Worker v331 remains untouched; live CPU incident unresolved.
 
 ## Global Constraints
 
