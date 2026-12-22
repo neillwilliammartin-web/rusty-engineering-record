@@ -2019,11 +2019,11 @@ test('report exposes notification warning text and exact deferred worker reasons
     'visible actions must not be described as invisible or awaiting public readback');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
+    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is visible, but a rendered green Verified badge is not confirmed.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
-    publicVerificationStatus: 'unknown'
+    publicVerificationStatus: 'unverified'
   }]);
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
