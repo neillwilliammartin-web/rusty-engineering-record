@@ -65,5 +65,5 @@ test('Workflow registration is checked before promotion while Cron and old traff
   assert.match(prePromotion, /rusty-research-workflow/);
   assert.match(prePromotion, /RustyResearchWorkflow/);
   assert.match(prePromotion, /PREVIOUS_VERSION_ID/);
-  assert.match(prePromotion, /15,45 \\* \\* \\* \\*/);
+  assert.match(prePromotion, /15,45 \* \* \* \*/);
 });
