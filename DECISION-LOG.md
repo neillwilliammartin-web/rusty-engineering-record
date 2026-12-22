@@ -1,3 +1,18 @@
+## RUSTY-20261222-023 — persist discovery plans across heartbeats; public-action preparation next
+
+- **Recorded:** 2026-12-22T01:47:13.251Z.
+- **Scope:** candidate Workflow engineering only; no production activation or deployment.
+- Discovery scan identity is anchored to the persisted discussion schedule, not to an individual heartbeat. A D1 plan records the source descriptors and original work profile. Source result records use the stable scan ID; the current heartbeat ID is stored separately as request ownership and must match the restored request-budget scope.
+- A source GET is preceded by an exclusive D1 reservation. A saved result is reused on replay; an uncertain reservation is never repeated; a deferred supplementary search can be atomically claimed only by a later heartbeat with available daily search allowance. Concurrent reservation tests prove that two Workflow executions cannot both issue the same GET.
+- Aggregation reads the saved plan, requires every planned source checkpoint, and finalises the scan and next schedule atomically. The local two-process restart proof persists its schedule anchor in a durable step so replay after process restart retains the same scan ID.
+- Exact candidate head `2c95ab16cc3a7f3e87de6e95f78d3f16051b6366` passed all five gates: Source CI `50947618399` (2,016/2,016), fast feedback `50947618459`, first-pass writing `50947618506`, offline verification `50947618513`, offline CPU profile `50947618451`.
+- The next extraction is the public-action preparation boundary: save/validate the exact action intent, reserve the existing usage allowance, and persist the running job state in one bounded zero-retry durable step before the separate submission step. Submission must load that exact intent/reservation, claim the existing marker, and POST only when it owns a new `started` marker.
+- Preserve active lease, 55/day shared comment/reply cap, 15/day notification subcap, three public actions per heartbeat, 21-second spacing, daily counters, last-write timestamp, 45-step/50-subrequest bounds and no automatic retries for side effects. Keep Workflow state free of drafts, credentials and raw platform bodies.
+- Firecrawl capture remains unimplemented. No secret or observer job is authorised. Future capture requires a durable reservation, duplicate prevention and accounting under the 1,000 free credits/month.
+- No production D1/KV, migration, Workflow resource/binding, secret, Cron, live Moltbook/AI call, public action, Firecrawl scrape or deployment is authorised by this decision.
+
+---
+
 ## 2026-12-22T01:18Z — public-action marker recovery hardening validated
 
 - **Exact tested candidate SHA:** `5e6e79a8b6074edcb2dccfb06c71d5ac7324f3ab`. PR #963 remains open, draft and unmerged. Production Worker v331 remains live and untouched.

@@ -1,3 +1,13 @@
+## 2026-12-22T01:47:13.251Z — PR #963 exact-head validation
+
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains open, draft, unmerged and mergeable.
+- Candidate branch `candidate/rusty-cpu-20261221` passed all five gates on `2c95ab16cc3a7f3e87de6e95f78d3f16051b6366`: Source CI [50947618399] (2,016/2,016 tests, zero failures), fast PR feedback [50947618459], first-pass writing [50947618506], offline verification [50947618513], and offline CPU profile [50947618451].
+- Schedule-anchored discovery source plans, cross-heartbeat result replay, original profile preservation, exclusive source reservations, deferred search retry and local two-process restart are included in the validated candidate.
+- Offline CPU profile contains 37 units; writing scorer 64.4% lower and London-time conversion 59.6% lower with exact output equality. No claim of live Cloudflare CPU compliance.
+- Next candidate task is a separate durable public-action preparation step for exact intent persistence, usage reservation and running-state save before submission.
+- No production deployment or live resource operation occurred. Last recorded production Worker v331 and natural :15/:45 Cron were not changed or freshly read back here.
+
+---
 ## 2026-12-22T00:31Z — rendered Verified acknowledgement gate validated
 
 - Active candidate PR: [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), `candidate/rusty-cpu-20261221` → `rusty-production-release-20261211`.

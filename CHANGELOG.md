@@ -1,3 +1,14 @@
+## RUSTY-20261222-023 — schedule-anchored discovery scan recovery validated
+
+- Recorded: 2026-12-22T01:47:13.251Z. Exact candidate head `2c95ab16cc3a7f3e87de6e95f78d3f16051b6366`.
+- All five exact-head gates passed: Source CI `50947618399` (**2,016/2,016 tests, zero failures**), fast PR feedback `50947618459`, first-pass writing `50947618506`, offline verification `50947618513`, offline CPU profile `50947618451`.
+- Discovery plans now persist across natural heartbeats under a schedule-anchored scan ID and retain their original source descriptors/profile. Source reads use exclusive D1 reservations, saved-result replay, no-repeat handling for uncertain reads, atomic retry of deferred supplementary searches and current-heartbeat request-budget ownership.
+- Aggregation consumes the persisted plan and requires all planned source checkpoints before atomic finalisation. The local two-process Workflow proof persists the schedule anchor and resumes the exact scan after restart.
+- Offline profiling covers 37 isolated units. Writing scoring improved 64.4% and London-time conversion 59.6%, with exact output equality. These results do not prove Cloudflare production CPU compliance.
+- Next candidate task: separate public-action intent/usage preparation into a zero-retry durable step before submission. Preserve existing marker, limits, lease and GET-only recovery.
+- No Firecrawl request/credit, production operation, deployment, live Moltbook/AI call, public action, migration, secret change or paid service was used.
+
+---
 ## RUSTY-20261222-022 — separate public submission and API readback work units
 
 - Recorded: 2026-12-22T00:37:14.252Z. Exact tested code-bearing SHA: `14b03dc18aff8ac3ceb6b5be607e33c2877c9418`.
