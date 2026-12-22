@@ -3838,3 +3838,56 @@ test('a mismatched RSS work-unit identity cannot complete or advance the durable
   assert.equal(cursor.nextFeedId, 'feed-one');
   assert.equal(cursor.status, 'active');
 });
+
+
+test('Workflow conversation work unit closes a follow-up-capped conversation without fetching its thread', async () => {
+  const conversation = {
+    id: 'conversation:workflow-limit',
+    kind: 'joined-conversation',
+    lane: 'moltbook',
+    subjectId: 'workflow-limit',
+    threadId: 'workflow-limit',
+    title: 'A capped conversation',
+    joinedAt: '2026-12-07T09:00:00Z',
+    createdAt: '2026-12-07T09:00:00Z',
+    lastCommentCount: 1,
+    lastCommentIds: ['c1'],
+    followUpCount: MAX_CONVERSATION_FOLLOW_UPS,
+    status: 'active',
+    nextCheckAt: '2026-12-08T23:00:00Z'
+  };
+  const records = new Map([[conversation.id, structuredClone(conversation)]]);
+  const repository = {
+    async getResearchRecord(id) { return records.has(id) ? structuredClone(records.get(id)) : null; },
+    async saveResearchRecord(record) {
+      records.set(record.id, structuredClone(record));
+      return record;
+    },
+    async listResearchRecords({ kind } = {}) {
+      return [...records.values()].filter(record => !kind || record.kind === kind);
+    },
+    async setSchedule() {},
+    async getSchedule() { return null; }
+  };
+  let threadReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T10:00:00Z',
+    settings: {},
+    ownAgentName: 'Rusty',
+    workProfile: 'b',
+    workUnit: { kind: 'conversation', recordId: conversation.id },
+    repository,
+    sources: {
+      async getDiscussionThread() {
+        threadReads += 1;
+        return { available: true, comments: [] };
+      }
+    }
+  });
+  const saved = records.get(conversation.id);
+  assert.equal(threadReads, 0);
+  assert.equal(result.conversationsClosedAtLimit, 1);
+  assert.equal(saved.status, 'closed');
+  assert.equal(saved.closeReason, 'follow-up-limit-reached');
+  assert.equal(result.workUnit.completed, true);
+});
