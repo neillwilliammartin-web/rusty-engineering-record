@@ -1,3 +1,45 @@
+# Current candidate checkpoint — 2026-12-22T00:31Z
+
+This checkpoint supersedes the earlier candidate SHA and gate summary below.
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains live at 100% traffic; natural Cron remains :15 and :45 UTC.
+- The latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. It failed logically before work began (`RST-RUN-001 / unclassified-runtime-error`, `ran=false`, `finished=false`, `stepCount=1`); observed Worker CPU was 822 ms. Root cause and live CPU compliance remain unresolved.
+
+## Candidate validation
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`, base `rusty-production-release-20261211`.
+- Exact tested head: `4b4cc6140607252f93e1b27c75bed537456808c3`.
+- All five exact-SHA gates passed:
+  - Rusty source CI [50935593160]: **1,974/1,974 tests passed, zero failures**.
+  - Fast PR feedback [50935593107].
+  - Offline verification [50935593114].
+  - First-pass writing regression [50935593211].
+  - Candidate offline CPU profile [50935593134].
+- Source CI also completed production Worker build dry-runs, byte-for-byte reproducibility checks, exact-SHA offline proof attachment and candidate artifact upload. These were local/CI artefacts only; no deployment occurred.
+- PR #963 remains **open, draft, unmerged and mergeable**.
+
+## Durable notification workflow
+- Inbox page read/classification, per-item persistence, bounded post selection, individual comment work units, per-post comment cursor commits and normal-post scan-cursor commits are separate durable steps with zero automatic retries.
+- Failed thread reads retain the original comment cursor and a durable retry marker. Saved public notification comments may be used as fallback only after an actual read failure; a budget-deferred read is never bypassed. Prioritised retries do not advance or rewind the normal scan cursor.
+- The main Workflow defers inbox-page cursor commit until post/comment work and eligible reply work are complete. It keeps the cursor held while more selected posts or eligible replies remain; research can continue where no active notification work unit is blocking it.
+- One due public-comment notification reply is selected and drafted/queued per heartbeat. The legacy AI attempt marker, deterministic job identity, editorial checks, retry classification and cooldowns are preserved. Private messages and generic inbox events are excluded.
+- A separate acknowledgement scan is now integrated. It correlates notification ID, reply job ID and the saved public-action intent; API-visible/verified status alone is insufficient.
+- A durable rendered-evidence ingestion step and D1 persistence method now require the exact reply in the exact post/thread, a fresh Firecrawl rendered capture, and the green `Verified` badge. The acknowledgement step consumes only that stored proof.
+- **Important limitation:** the rendered-evidence step accepts validated Firecrawl evidence; it does not itself scrape Moltbook. No Firecrawl request or credit was used. The actual public-write, API-readback and Firecrawl-capture sequence is not yet integrated into this Workflow. The legacy scheduled `runHeartbeat` public-action path remains unchanged.
+
+## Next engineering work
+- Extract one public-write job as its own durable step, then a separate authoritative API readback step.
+- Add the in-sequence Firecrawl rendered capture with a durable pre-capture reservation and monthly credit accounting; avoid duplicate captures and keep within the 1,000 free-credit monthly ceiling. Do not add or change secrets without explicit authorisation.
+- Feed the validated rendered evidence into the existing rendered-evidence step, then acknowledge only after the green Verified badge is confirmed.
+- Preserve max three public writes per heartbeat, 55/day shared comment/reply cap, 15/day notification subcap, 21-second gap, public-only engagement and no automatic write retries.
+- Offline CPU profile success is not live Cloudflare CPU proof. Keep the live incident open.
+
+## Safety boundary
+- No production Workflow resource/binding, deployment, D1/KV operation, migration, secret change, Cron change, live Moltbook request/write, synthetic activity, manual heartbeat/restart or challenge replay.
+- £0 / Cloudflare Free only. Gemma 4 26B remains the default AI brain. Barry Onions and retired Floot Rusty remain untouched.
+
+---
+
 # Current production and candidate status — 2026-12-22T00:10Z
 
 ## Live production
