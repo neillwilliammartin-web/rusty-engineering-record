@@ -93,7 +93,7 @@ test('captured item URLs reject non-Moltbook hosts and never retain query string
   sample.actions.javascriptReturns[1] = '__RUSTY_POST_ITEMS__' + JSON.stringify(raw);
   const result = buildObservation(sample);
   assert.equal(result.itemEvidence.posts.items[0].href, null);
-  assert.doesNotMatch(JSON.stringify(result.itemEvidence), /evil\\.example|secret/u);
+  assert.doesNotMatch(JSON.stringify(result.itemEvidence), /evil\.example|secret/u);
 });
 
 test('malformed item evidence fails closed instead of claiming per-item verification', () => {
