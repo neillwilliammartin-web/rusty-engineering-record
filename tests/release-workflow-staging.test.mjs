@@ -69,24 +69,26 @@ test('failed post-upload release stages restore the previous version if the cand
   assert.match(releaseWorkflow, /Previous Worker version restored to 100 percent/);
 });
 
-test('rollback deletes only a newly-created empty Workflow resource after restoring the old Worker', () => {
-  const baseline = stepIndex('Record whether the approved Workflow resource pre-existed this release');
+test('rollback deletes only the exact newly-created empty Workflow resource after restoring the old Worker', () => {
+  const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const registration = stepIndex('Create the approved production Workflow resource against the staged class');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
   const block = releaseWorkflow.slice(rollback);
-  assert.ok(baseline < registration);
-  assert.match(releaseWorkflow.slice(baseline, registration), /existed=true/);
-  assert.match(releaseWorkflow.slice(baseline, registration), /existed=false/);
-  assert.match(releaseWorkflow.slice(registration, rollback), /id: workflow_registration/);
-  assert.match(block, /steps\\.workflow_baseline\\.outputs\\.existed/);
-  assert.match(block, /steps\\.workflow_registration\\.outcome/);
-  assert.match(block, /workflow_registration\\.outcome.*!=.*skipped/);
-  assert.match(block, /has\\("complete"\\).*has\\("terminated"\\)/);
-  assert.match(block, /instances/);
-  assert.match(block, /RUSTY_RESEARCH_WORKFLOW/);
+  assert.ok(preflight < registration);
+  assert.match(releaseWorkflow.slice(preflight, registration), /preexisting=false/);
+  assert.match(releaseWorkflow.slice(registration, rollback), /workflow_id=/);
+  assert.match(releaseWorkflow.slice(registration, rollback), /echo "workflow_id=/);
+  assert.match(block, /WORKFLOW_PREEXISTING/);
+  assert.match(block, /CREATED_WORKFLOW_ID/);
+  assert.match(block, /result\\.id == \\$id/);
+  assert.match(block, /instances\\.queued/);
+  assert.match(block, /instances\\.complete/);
+  assert.match(block, /instances\\.terminated/);
+  assert.match(block, /all\\(\\. == 0\\)/);
   assert.match(block, /--request DELETE/);
-  assert.match(block, /verify_status/);
-  assert.ok(block.indexOf('Previous Worker version restored to 100 percent') < block.indexOf('--request DELETE'));
+  assert.match(block, /Preserved the Workflow resource because it has existing or unverified instances/);
+  assert.ok(block.indexOf('Previous Worker version restored to 100 percent') <
+    block.indexOf('--request DELETE'));
 });
 
 test('the staged Workflow API registration matches the production binding and fail-closed config', () => {
