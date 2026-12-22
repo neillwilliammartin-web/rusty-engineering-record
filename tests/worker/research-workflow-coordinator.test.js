@@ -557,7 +557,10 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
           async runCycle({ workUnit }) {
             if (workUnit.kind === 'discussion-source') {
               sourceRuns += 1;
-              const sourceId = workUnit.recordId.slice(heartbeatId.length + 1);
+              const scanId = workUnit.recordId.slice(0, workUnit.recordId.indexOf(':'));
+              const sourceId = workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1);
+              const expectedScanId = 'scan-' + Date.parse(now);
+              assert.equal(scanId, expectedScanId, 'source unit retains the schedule-anchored scan identity');
               const source = sourcePlan.find(item => item.sourceId === sourceId);
               assert.ok(source, 'Workflow resumes the exact planned source descriptor');
               const used = currentSnapshot.lanes['research-discovery'].used + 1;
@@ -566,7 +569,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
                 used: { 'research-discovery': used }
               });
               const record = {
-                id: 'discussion-source:' + heartbeatId + ':' + sourceId,
+                id: 'discussion-source:' + scanId + ':' + sourceId,
                 kind: 'discussion-discovery-source',
                 heartbeatId,
                 sourceId,
@@ -620,7 +623,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(first.envelope.stepCount, 1);
   assert.deepEqual(first.envelope.workUnit, {
     kind: 'discussion-source',
-    recordId: heartbeatId + ':posts:hot'
+    recordId: 'scan-' + Date.parse(now) + ':posts:hot'
   });
   assert.equal(first.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
 
@@ -655,8 +658,8 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
   assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
-    ...sourcePlan.map(source => 'discussion-source:' + heartbeatId + ':' + source.sourceId),
-    'discussion-discovery:discussion-discovery:' + heartbeatId,
+    ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + ':' + source.sourceId),
+    'discussion-discovery:discussion-discovery:scan-' + Date.parse(now),
     'discussion-candidate:' + candidate.id
   ]);
   assert.equal(sourceRuns, 7);
