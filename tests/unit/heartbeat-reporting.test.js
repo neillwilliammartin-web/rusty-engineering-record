@@ -1173,6 +1173,71 @@ test('Workflow readback report never treats API-only verified status as a green 
 });
 
 
+test('heartbeat report expands multiple per-action readbacks from one durable report event', () => {
+  const heartbeatId = 'hb-multiple-public-readbacks';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':workflow-report-updated',
+      heartbeatId,
+      at: '2026-12-22T20:46:00.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'Durable report updated.',
+      details: {
+        publicActionEvents: [
+          {
+            id: heartbeatId + ':public-action:verified-one',
+            heartbeatId,
+            at: '2026-12-22T20:46:00.000Z',
+            type: 'public-action-confirmed',
+            description: 'Verified public comment.',
+            details: {
+              actionId: 'verified-one',
+              actionKind: 'ordinary-comment',
+              attempted: true,
+              publicReadbackStatus: 'visible',
+              publicReadbackVisible: true,
+              publicVerificationStatus: 'verified',
+              renderedVerificationStatus: 'verified',
+              renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+              verificationRequired: true
+            }
+          },
+          {
+            id: heartbeatId + ':public-action:unverified-two',
+            heartbeatId,
+            at: '2026-12-22T20:46:00.000Z',
+            type: 'public-action-confirmed',
+            description: 'Visible but unverified public comment.',
+            details: {
+              actionId: 'unverified-two',
+              actionKind: 'thread-participation',
+              attempted: true,
+              publicReadbackStatus: 'visible-unverified',
+              publicReadbackVisible: true,
+              publicVerificationStatus: 'pending',
+              renderedVerificationStatus: 'unverified',
+              renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: false },
+              verificationRequired: true
+            }
+          }
+        ]
+      }
+    })]
+  });
+  assert.equal(report.publicActionReadbacks.length, 2);
+  assert.equal(report.counts.publicActionsAttempted, 2);
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.equal(report.visibleButUnverifiedActions[0].actionId, 'unverified-two');
+  assert.match(formatHeartbeatReport(report), /verified-one/u);
+  assert.match(formatHeartbeatReport(report), /unverified-two/u);
+});
+
 test('a visible comment with an unresolved challenge is visible but not verified and fails the heartbeat', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-visible-unverified-comment',
