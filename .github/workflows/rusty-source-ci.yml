@@ -250,6 +250,27 @@ jobs:
           if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
               raise SystemExit("Release-head freshness check must be the final gate immediately before deployment.")
 
+          workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
+          if release_step_names.count(workflow_verification_step) != 1:
+              raise SystemExit("Production release must verify the Rusty Workflow resource and binding exactly once.")
+          workflow_verification_index = release_step_names.index(workflow_verification_step)
+          deploy_index = release_step_names.index("Deploy the exact validated candidate artifact to the live Worker")
+          traffic_index = release_step_names.index("Verify the deployed version receives 100 percent traffic and Cron is unchanged")
+          if not (deploy_index < workflow_verification_index < traffic_index):
+              raise SystemExit("Workflow resource/binding read-back must run after deployment and before final traffic/Cron acceptance.")
+          workflow_verification_script = release_steps[workflow_verification_index].get("run", "")
+          for required_text in [
+              "RUSTY_RESEARCH_WORKFLOW",
+              "rusty-research-workflow",
+              "RustyResearchWorkflow",
+              "script_deleted == false",
+              "workflows?per_page=100",
+              'usage_model == "standard"',
+              "RUSTY_LIVE_TEST_MODE"
+          ]:
+              if required_text not in workflow_verification_script:
+                  raise SystemExit(f"Workflow deployment read-back is missing required assertion: {required_text}")
+
           provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
           provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
           if provenance.get("originalSource", {}).get("commitSha") != "ee2262315d860d401932d92d9d2ab43258eaf85c":
