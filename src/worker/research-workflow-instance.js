@@ -528,9 +528,12 @@ async function runResearchWorkflowWork({
 
 export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOutcome) {
   if (!readbackOutcome) {
+    const submissionStatus = submissionOutcome?.status ?? 'not-run';
+    const awaitingReadback = ['submitted', 'readback-recovery-pending', 'sent']
+      .includes(submissionStatus);
     return Object.freeze({
-      publicActionStatus: submissionOutcome?.status ?? 'not-run',
-      publicActionReadbackStatus: 'not-required'
+      publicActionStatus: submissionStatus,
+      publicActionReadbackStatus: awaitingReadback ? 'readback-pending' : 'not-required'
     });
   }
   const resolution = readbackOutcome.resolution?.state ?? null;
