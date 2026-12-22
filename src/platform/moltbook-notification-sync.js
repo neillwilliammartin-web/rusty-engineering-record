@@ -1201,6 +1201,37 @@ function isNotificationReplyExpired(receivedAt, checkedAt) {
     checkedMs - receivedMs > MAX_NOTIFICATION_REPLY_AGE_MS;
 }
 
+function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  const rendered = outcome?.renderedReadbackEvidence ?? {};
+  const replyId = evidence.remoteId ?? outcome?.submissionEvidence?.remoteId ?? null;
+  const expectedParentId = job?.payload?.parentCommentId ?? job?.payload?.parent_id ??
+    notification?.commentId ?? null;
+  const capturedAt = iso(rendered.capturedAt);
+  const readbackAt = iso(evidence.readbackAt);
+  return outcome?.resolution?.state === 'visible' &&
+    outcome?.publicReadback === 'visible' &&
+    evidence.available === true &&
+    evidence.visible === true &&
+    evidence.threadListed === true &&
+    evidence.verificationStatus === 'verified' &&
+    ['anonymous-public-thread-comments', 'authenticated-thread-comments', 'public-thread-comments-fallback']
+      .includes(evidence.readbackSource) &&
+    typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
+    rendered.source === 'firecrawl-rendered-comments' &&
+    rendered.available === true &&
+    rendered.visible === true &&
+    rendered.threadListed === true &&
+    rendered.postId === notification?.postId &&
+    rendered.parentCommentId === expectedParentId &&
+    rendered.replyCommentId === replyId &&
+    rendered.verificationBadge === 'Verified' &&
+    rendered.verificationBadgeColor === 'green' &&
+    Boolean(capturedAt) && Boolean(readbackAt) &&
+    Date.parse(capturedAt) >= Date.parse(readbackAt) &&
+    Date.parse(capturedAt) <= Date.parse(checkedAt);
+}
+
 async function expireNotificationReplyWork(repository, notification, checkedAt, expiryReason = 'notification-older-than-72-hours') {
   if (!notification || notification.acknowledgedAt || notification.expiredAt) {
     return { expired: false, replyJobExpired: false, replyJobId: null };
@@ -2328,16 +2359,7 @@ export function createMoltbookNotificationSynchronizer({
         if (!job || job.id !== jobId || job.kind !== 'notification-reply' ||
             job.payload?.notificationId !== notification.id || job.state !== 'completed') continue;
         const outcome = await repository.getPublicOutcome(jobId);
-        const evidence = outcome?.publicReadbackEvidence ?? {};
-        const verified = outcome?.resolution?.state === 'visible' &&
-          outcome?.publicReadback === 'visible' &&
-          evidence.available === true &&
-          evidence.visible === true &&
-          evidence.threadListed === true &&
-          evidence.verificationStatus === 'verified' &&
-          ['authenticated-thread-comments', 'public-thread-comments-fallback']
-            .includes(evidence.readbackSource);
-        if (!verified) continue;
+        if (!isVerifiedRenderedNotificationReply(notification, job, outcome, at)) continue;
         return Object.freeze({
           status: 'available',
           notificationId: notification.id,
@@ -2558,6 +2580,9 @@ export function createMoltbookNotificationSynchronizer({
       if (notification.retiredAt || notification.expiredAt) {
         return Object.freeze({ status: 'terminal', reason: 'terminal-notification-cannot-be-acknowledged-by-reply' });
       }
+      if (notification.replyJobId && notification.replyJobId !== safeReplyJobId) {
+        return Object.freeze({ status: 'conflict', reason: 'notification-is-linked-to-another-reply-job' });
+      }
       if (notification.acknowledgedAt) {
         if (notification.replyJobId === safeReplyJobId) {
           return Object.freeze({
@@ -2577,16 +2602,7 @@ export function createMoltbookNotificationSynchronizer({
         return Object.freeze({ status: 'held', reason: 'reply-job-is-not-confirmed-complete' });
       }
       const outcome = await repository.getPublicOutcome(safeReplyJobId);
-      const evidence = outcome?.publicReadbackEvidence ?? {};
-      const verified = outcome?.resolution?.state === 'visible' &&
-        outcome?.publicReadback === 'visible' &&
-        evidence.available === true &&
-        evidence.visible === true &&
-        evidence.threadListed === true &&
-        evidence.verificationStatus === 'verified' &&
-        ['authenticated-thread-comments', 'public-thread-comments-fallback']
-          .includes(evidence.readbackSource);
-      if (!verified) {
+      if (!isVerifiedRenderedNotificationReply(notification, job, outcome, at)) {
         return Object.freeze({ status: 'held', reason: 'rendered-verified-public-readback-not-confirmed' });
       }
 
