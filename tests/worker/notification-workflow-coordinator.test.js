@@ -10,6 +10,7 @@ import {
   runNotificationCommentCursorCommitStep,
   runNotificationPostQueueSelectionStep,
   runNotificationPostSelectionWorkflow,
+  runNotificationReplyAcknowledgementStep,
   runNotificationReplySelectionStep,
   runNotificationReplyDraftStep,
   notificationCommentWorkUnitId
@@ -1395,6 +1396,75 @@ test('reports saved reply work as pending so the inbox page cannot be committed 
     'comment-cursor-commit',
     'post-scan-cursor-commit'
   ]);
+});
+
+test('verified reply acknowledgement is one zero-retry durable step and persists IDs only', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261222003000000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-22T00:30:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: 'page-2' },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const calls = [];
+  const result = await runNotificationReplyAcknowledgementStep({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-22T00:30:01.000Z',
+    runtimeFactory(_env, options) {
+      calls.push(options);
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 2 }),
+        ports: {
+          notifications: {
+            async selectReplyAcknowledgementWorkUnit(input) {
+              assert.equal(input.checkedAt, '2026-12-22T00:30:01.000Z');
+              return {
+                status: 'available',
+                notificationId: 'moltbook-notification:verified',
+                replyJobId: 'notification-reply:verified'
+              };
+            },
+            async acknowledgeReplyWorkUnit(input) {
+              assert.deepEqual(input, {
+                notificationId: 'moltbook-notification:verified',
+                replyJobId: 'notification-reply:verified',
+                acknowledgedAt: '2026-12-22T00:30:01.000Z'
+              });
+              return {
+                status: 'acknowledged',
+                notificationId: input.notificationId,
+                replyJobId: input.replyJobId,
+                acknowledgedAt: input.acknowledgedAt
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(result.status, 'acknowledged');
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(result.envelope.workUnit, null);
+  assert.equal(result.envelope.cursor.notificationPageCursor, 'page-2');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 2);
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+  assert.equal(JSON.stringify(result).includes('comment text'), false);
+
+  const replay = await runNotificationReplyAcknowledgementStep({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-22T00:30:01.000Z',
+    runtimeFactory() { throw new Error('durable acknowledgement replay must not repeat selection or D1 writes'); }
+  });
+  assert.deepEqual(replay, result);
+  assert.equal(calls.length, 1);
 });
 
 test('reply selection is one zero-retry durable step and keeps only the selected notification ID in the envelope', async () => {
