@@ -174,6 +174,10 @@ test('readback step recovers a started marker with GET only and checkpoints hear
   };
   const storage = {
     async getPublicActionSubmission() { return marker; },
+    async getPublicOutcome(id) {
+      assert.equal(id, actionId);
+      return savedOutcome;
+    },
     async recordOutcome(outcome) {
       calls.push(['record-outcome', outcome.transportOutcome, outcome.resolution.state]);
       savedOutcome = { ...outcome, recordedAt: now };
