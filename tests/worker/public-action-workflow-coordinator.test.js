@@ -218,7 +218,7 @@ test('preparation step resumes a durable prepared marker into the submit phase w
   assert.deepEqual(calls, [['pending', 1]]);
 });
 
-test('Profile B routes a prepared-but-not-started marker to GET-only recovery', async () => {
+test('Profile B defers a prepared-but-not-started marker untouched for Profile A', async () => {
   const step = durableStep();
   const calls = [];
   const preparedMarker = {
@@ -247,14 +247,15 @@ test('Profile B routes a prepared-but-not-started marker to GET-only recovery', 
     runtimeFactory: () => runtime
   });
 
-  assert.equal(result.status, 'readback-recovery-pending');
-  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.status, 'profile-b-prepared-marker-deferred');
+  assert.equal(result.readbackOnlyRecovery, false);
   assert.equal(result.publicWrites, 0);
-  assert.equal(result.envelope.phase, 'public-readback');
-  assert.equal(result.envelope.workUnit.recordId, actionId);
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(result.envelope.workUnit, null);
   assert.equal(result.envelope.publicWrites, 0);
   assert.deepEqual(calls, [['pending', 1]]);
-  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls.length, 1,
+    'Profile B leaves the prepared marker untouched for the next Profile A heartbeat');
 });
 
 test('Profile B cannot execute a prepared public-submit envelope', async () => {
