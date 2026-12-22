@@ -197,10 +197,12 @@ function readWorkflowInventory(response) {
     const instances = workflow.instances;
     requireCondition(instances && typeof instances === 'object',
       'Cloudflare omitted Workflow instance counts; reserve check fails closed.');
-    const activeCount = [
-      'queued', 'running', 'waiting', 'paused', 'waitingForPause', 'rollingBack', 'unknown'
-    ].reduce((sum, key) =>
-      sum + safeAnalyticsInteger(instances[key], `Workflow ${key} instance`), 0);
+    const activeCount = ['queued', 'running', 'waiting'].reduce((sum, key) =>
+      sum + safeAnalyticsInteger(instances[key], `Workflow ${key} instance`), 0) +
+      ['paused', 'waitingForPause', 'rollingBack', 'unknown'].reduce((sum, key) => {
+        if (!Object.hasOwn(instances, key)) return sum;
+        return sum + safeAnalyticsInteger(instances[key], `Workflow ${key} instance`);
+      }, 0);
     const errored = safeAnalyticsInteger(instances.errored, 'Workflow errored instance');
     requireCondition(activeCount === 0 && errored === 0,
       'The Rusty Workflow has active or errored instances; wait for clean completion before release.');
