@@ -7,6 +7,7 @@ import {
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
 import {
   runNotificationInboxPageWorkflow,
+  runNotificationInboxPageCursorCommitStep,
   runNotificationPostSelectionWorkflow,
   runNotificationReplySelectionStep,
   runNotificationReplyDraftStep
@@ -94,7 +95,8 @@ export async function runResearchWorkflowInstance({
     env,
     now: payload.scheduledAt,
     runtimeFactory,
-    pageLimit: 10
+    pageLimit: 10,
+    deferCursorCommit: true
   });
 
   // An unfinished notification unit (for example, an unclassified event whose
@@ -195,9 +197,45 @@ export async function runResearchWorkflowInstance({
     }
   }
 
+  const pageCursorOutcome = notificationOutcome.pageCommit
+    ? await runNotificationInboxPageCursorCommitStep({
+        step,
+        envelope: replyOutcome.envelope,
+        pageCommit: notificationOutcome.pageCommit,
+        env,
+        runtimeFactory
+      })
+    : Object.freeze({
+        status: 'skipped',
+        envelope: replyOutcome.envelope,
+        persistedPageCursor: null
+      });
+
+  if (pageCursorOutcome.envelope.workUnit !== null ||
+      pageCursorOutcome.status === 'step-ceiling' ||
+      pageCursorOutcome.status === 'failed') {
+    return Object.freeze({
+      status: pageCursorOutcome.status,
+      notificationStatus: pageCursorOutcome.status,
+      postQueueStatus: postQueueOutcome.status,
+      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+      replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
+      notificationReplyStatus: replyOutcome.status,
+      notificationReplyJobId: replyOutcome.jobId ?? null,
+      notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
+      notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
+      homeActivityStatus: 'deferred',
+      homeActivityPostsAvailable: 0,
+      heartbeatId: payload.heartbeatId,
+      workProfile: payload.workProfile,
+      executedSteps: pageCursorOutcome.envelope.stepCount - envelope.stepCount,
+      envelope: pageCursorOutcome.envelope
+    });
+  }
+
   const outcome = await runResearchWorkflowLoop({
     step,
-    envelope: replyOutcome.envelope,
+    envelope: pageCursorOutcome.envelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory
@@ -205,18 +243,21 @@ export async function runResearchWorkflowInstance({
 
   return Object.freeze({
     status: outcome.status,
-    notificationStatus: notificationOutcome.status,
+    notificationStatus: pageCursorOutcome.status === 'skipped'
+      ? notificationOutcome.status : pageCursorOutcome.status,
     postQueueStatus: postQueueOutcome.status,
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+    replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
     notificationReplyStatus: replyOutcome.status,
     notificationReplyJobId: replyOutcome.jobId ?? null,
     notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
     notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
+    notificationPageCursorStatus: pageCursorOutcome.status,
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: replyOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
+    executedSteps: pageCursorOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
     envelope: outcome.envelope
   });
 }
