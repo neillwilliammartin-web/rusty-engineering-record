@@ -13,6 +13,11 @@ import {
   runNotificationReplySelectionStep,
   runNotificationReplyDraftStep
 } from './notification-workflow-coordinator.js';
+import {
+  runPublicActionSubmissionStep,
+  runPublicActionReadbackStep,
+  runPublicActionHeartbeatCompletionStep
+} from './public-action-workflow-coordinator.js';
 
 function validateWorkflowPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -71,18 +76,26 @@ export async function runResearchWorkflowInstance({
       if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function') {
         throw new TypeError('research Workflow runtime cannot provide its initial budget snapshot');
       }
-      return createHeartbeatWorkflowEnvelope({
-        heartbeatId: payload.heartbeatId,
-        scopeId: payload.scopeId,
-        scheduledAt: payload.scheduledAt,
-        workProfile: payload.workProfile,
-        phase: 'preflight',
-        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-      });
+      return {
+        envelope: createHeartbeatWorkflowEnvelope({
+          heartbeatId: payload.heartbeatId,
+          scopeId: payload.scopeId,
+          scheduledAt: payload.scheduledAt,
+          workProfile: payload.workProfile,
+          phase: 'preflight',
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        }),
+        publicActionWorkflowAvailable: typeof runtime.repository?.getHeartbeatState === 'function' &&
+          typeof runtime.repository?.listPendingPublicActionSubmissions === 'function' &&
+          typeof runtime.repository?.listDueJobs === 'function'
+      };
     }
   );
 
-  const envelope = validateHeartbeatWorkflowEnvelope(initial, {
+  // Older durable instances may replay the original bare envelope output.
+  const initialEnvelope = initial?.envelope ?? initial;
+  const publicActionWorkflowAvailable = initial?.publicActionWorkflowAvailable === true;
+  const envelope = validateHeartbeatWorkflowEnvelope(initialEnvelope, {
     heartbeatId: payload.heartbeatId,
     scopeId: payload.scopeId,
     workProfile: payload.workProfile
@@ -270,13 +283,128 @@ export async function runResearchWorkflowInstance({
     });
   }
 
+  let workflowEnvelope = pageCursorOutcome.envelope;
+  let publicActionOutcome = null;
+  let publicReadbackOutcome = null;
+  let heartbeatCompletionOutcome = null;
+
+  // Leave enough durable steps for a public submission, its separate GET-only
+  // readback, at least one research unit, and heartbeat completion. When the
+  // notification lane has consumed that allowance, defer public work safely.
+  if (workflowEnvelope.stepCount >= 44) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      notificationStatus: pageCursorOutcome.status,
+      postQueueStatus: postQueueOutcome.status,
+      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+      notificationReplyStatus: replyOutcome.status,
+      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+      notificationPageCursorStatus: pageCursorOutcome.status,
+      publicActionStatus: 'deferred-step-ceiling',
+      heartbeatId: payload.heartbeatId,
+      workProfile: payload.workProfile,
+      executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+      envelope: workflowEnvelope
+    });
+  }
+
+  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 41) {
+    publicActionOutcome = await runPublicActionSubmissionStep({
+      step,
+      envelope: workflowEnvelope,
+      env,
+      runtimeFactory
+    });
+    workflowEnvelope = publicActionOutcome.envelope;
+
+    if (['skipped', 'readback-recovery-lease-unavailable', 'safe-work-pending'].includes(publicActionOutcome.status)) {
+      return Object.freeze({
+        status: publicActionOutcome.status,
+        notificationStatus: pageCursorOutcome.status,
+        postQueueStatus: postQueueOutcome.status,
+        postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+        notificationReplyStatus: replyOutcome.status,
+        notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+        notificationPageCursorStatus: pageCursorOutcome.status,
+        publicActionStatus: publicActionOutcome.status,
+        publicActionJobId: publicActionOutcome.job?.id ?? null,
+        heartbeatId: payload.heartbeatId,
+        workProfile: payload.workProfile,
+        executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+        envelope: workflowEnvelope
+      });
+    }
+
+    if (workflowEnvelope.phase === 'public-readback') {
+      publicReadbackOutcome = await runPublicActionReadbackStep({
+        step,
+        envelope: workflowEnvelope,
+        env,
+        heartbeatState: publicActionOutcome.heartbeatState ?? null,
+        pendingHeartbeatCompletion: publicActionOutcome.pendingHeartbeatCompletion ?? null,
+        runtimeFactory
+      });
+      workflowEnvelope = publicReadbackOutcome.envelope;
+      if (publicReadbackOutcome.status === 'readback-recovery-lease-unavailable') {
+        return Object.freeze({
+          status: publicReadbackOutcome.status,
+          notificationStatus: pageCursorOutcome.status,
+          postQueueStatus: postQueueOutcome.status,
+          postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+          notificationReplyStatus: replyOutcome.status,
+          notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+          notificationPageCursorStatus: pageCursorOutcome.status,
+          publicActionStatus: publicActionOutcome.status,
+          publicActionReadbackStatus: publicReadbackOutcome.status,
+          heartbeatId: payload.heartbeatId,
+          workProfile: payload.workProfile,
+          executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+          envelope: workflowEnvelope
+        });
+      }
+    }
+  }
+
+  const researchStepsAvailable = 45 - workflowEnvelope.stepCount;
+  if (researchStepsAvailable <= 1) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      notificationStatus: pageCursorOutcome.status,
+      postQueueStatus: postQueueOutcome.status,
+      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+      notificationReplyStatus: replyOutcome.status,
+      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+      notificationPageCursorStatus: pageCursorOutcome.status,
+      publicActionStatus: publicActionOutcome?.status ?? 'deferred-step-ceiling',
+      publicActionReadbackStatus: publicReadbackOutcome?.status ?? 'not-required',
+      heartbeatId: payload.heartbeatId,
+      workProfile: payload.workProfile,
+      executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+      envelope: workflowEnvelope
+    });
+  }
+
   const outcome = await runResearchWorkflowLoop({
     step,
-    envelope: pageCursorOutcome.envelope,
+    envelope: workflowEnvelope,
     env,
     now: payload.scheduledAt,
-    runtimeFactory
+    runtimeFactory,
+    maxSteps: researchStepsAvailable - 1
   });
+
+  const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
+    publicActionOutcome?.pendingHeartbeatCompletion ?? null;
+  if (pendingHeartbeatCompletion) {
+    heartbeatCompletionOutcome = await runPublicActionHeartbeatCompletionStep({
+      step,
+      envelope: outcome.envelope,
+      env,
+      pendingHeartbeatCompletion,
+      runtimeFactory
+    });
+  }
+  const finalEnvelope = heartbeatCompletionOutcome?.envelope ?? outcome.envelope;
 
   return Object.freeze({
     status: outcome.status,
@@ -291,11 +419,16 @@ export async function runResearchWorkflowInstance({
     notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
     notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
     notificationPageCursorStatus: pageCursorOutcome.status,
+    publicActionStatus: publicActionOutcome?.status ?? 'not-run',
+    publicActionJobId: publicActionOutcome?.job?.id ?? null,
+    publicActionWrites: publicActionOutcome?.publicWrites ?? 0,
+    publicActionReadbackStatus: publicReadbackOutcome?.status ?? 'not-required',
+    heartbeatCompletionStatus: heartbeatCompletionOutcome?.status ?? 'not-pending',
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: pageCursorOutcome.envelope.stepCount - envelope.stepCount + outcome.executedSteps,
-    envelope: outcome.envelope
+    executedSteps: finalEnvelope.stepCount - envelope.stepCount,
+    envelope: finalEnvelope
   });
 }
