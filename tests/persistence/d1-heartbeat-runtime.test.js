@@ -1003,7 +1003,7 @@ test('stale public action is completed only after positive public readback', asy
     createdAt: clock.now(), scheduledAt: clock.now()
   });
   await runtime.repository.saveJob(job);
-  await runtime.repository.reserveUsage('ordinaryComments', 1, job.id, clock.now());
+  const commentUsage = await runtime.repository.reserveUsage('ordinaryComments', 1, job.id, clock.now());
   await runtime.repository.reserveUsage('aiNeurons', 123.4, job.id, clock.now());
   await runtime.repository.acquireHeartbeatLease('stale-recovery-positive', clock.now(), 60000);
   await runtime.repository.savePublicActionIntent({
@@ -1012,6 +1012,12 @@ test('stale public action is completed only after positive public readback', asy
     createdAt: clock.now(), state: 'intent-saved'
   }, job.id, 1);
   await runtime.repository.updateJob({ ...job, state: 'running' });
+  assert.equal((await runtime.repository.savePublicActionPreparation(
+    job.id, clock.now(), commentUsage.reservation.id
+  )).status, 'prepared');
+  assert.equal((await runtime.repository.beginPublicActionSubmission(
+    job.id, clock.now(), commentUsage.reservation.id
+  )).status, 'started');
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
@@ -2406,6 +2412,8 @@ test('stale interrupted conversation reply saves its joined-conversation record 
     actionType: 'thread-participation', now: clock.now()
   });
   await runtime.repository.updateJob({ ...job, state: 'running' });
+  assert.equal((await runtime.repository.savePublicActionPreparation(job.id, clock.now())).status, 'prepared');
+  assert.equal((await runtime.repository.beginPublicActionSubmission(job.id, clock.now())).status, 'started');
   clock.advanceBy(120_000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
