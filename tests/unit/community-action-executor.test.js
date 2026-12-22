@@ -1011,6 +1011,10 @@ test('Workflow public-action preparation executes one thread participation actio
         repository: runtimeRepository,
         ports: {
           ...ports,
+          storage: {
+            ...ports.storage,
+            async listDueJobs() { return [job]; }
+          },
           notifications: { async sync() { return { available: false, pendingWork: [] }; } }
         },
         getSubrequestBudgetSnapshot: () => subrequestBudgetSnapshot
