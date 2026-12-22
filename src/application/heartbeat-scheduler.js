@@ -16,8 +16,11 @@ function iso(value, label) {
 
 function safeErrorFrame(error) {
   const stack = typeof error?.stack === 'string' ? error.stack : '';
-  for (const line of stack.split('\n').slice(1, 9)) {
-    const match = line.match(/([^/\\\s()]+\.js):(\d+):(\d+)\)?$/u);
+  // Cloudflare/Node async stacks can put the first application frame well
+  // below wrapper and scheduler frames. Scan a bounded window and retain only
+  // a basename plus line/column so no raw paths or error messages are logged.
+  for (const line of stack.split('\n').slice(1, 33)) {
+    const match = line.match(/([^/\\\s()]+\.(?:m?js|cjs)):(\d+):(\d+)\)?$/u);
     if (match) return `${match[1]}:${match[2]}:${match[3]}`;
   }
   return null;
