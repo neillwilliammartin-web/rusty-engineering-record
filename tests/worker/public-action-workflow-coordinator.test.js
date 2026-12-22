@@ -344,8 +344,10 @@ test('definitive GET recovery closes its durable submission marker in the same W
             visible: true,
             verified: true,
             verificationStatus: 'verified',
-            remoteId: 'remote-follow-one',
-            evidence: 'public-follow-readback-confirmed'
+            threadListed: true,
+            readbackSource: 'authenticated-thread-comments',
+            remoteId: 'remote-comment-one',
+            evidence: 'public-thread-comment-readback-confirmed'
           };
         },
         async submit() { throw new Error('readback recovery must never POST'); }
@@ -370,8 +372,8 @@ test('definitive GET recovery closes its durable submission marker in the same W
   assert.deepEqual(calls, [
     ['GET', actionId],
     ['record-outcome', 'visible'],
-    ['complete-marker', actionId, 'visible'],
-    ['update-job', 'completed']
+    ['update-job', 'completed'],
+    ['complete-marker', actionId, 'visible']
   ]);
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(step.calls[0].options.retries.limit, 0);
