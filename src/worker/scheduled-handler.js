@@ -1,5 +1,5 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
-import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError } from '../application/heartbeat-reporting.js';
+import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -9,15 +9,6 @@ const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
 function safeErrorName(error) {
   const value = String(error?.name ?? 'Error');
   return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(value) ? value : 'Error';
-}
-
-function safeErrorSourceFrameFromError(error) {
-  const stack = typeof error?.stack === 'string' ? error.stack : '';
-  for (const line of stack.split('\n').slice(1, 9)) {
-    const match = /(?:^|[\\/(\s])([A-Za-z0-9_.-]+\.js):(\d+):(\d+)\)?\s*$/u.exec(line.trim());
-    if (match) return match[1] + ':' + match[2] + ':' + match[3];
-  }
-  return null;
 }
 
 function d1DailyResourceLimitResult(scheduledTime, resourceType) {

@@ -3297,6 +3297,10 @@ test('unexpected heartbeat failures persist safe classified evidence without raw
   const platform = createFakePlatform();
   const secretMessage = 'Bearer moltbook_private_token_123456';
   const failure = new Error(secretMessage);
+  failure.stack = [
+    'Error: ' + secretMessage,
+    '    at runHeartbeat (/private/worker/heartbeat-engine.js:123:45)'
+  ].join('\n');
   failure.cause = Object.assign(new Error('socket reset with internal details'), { code: 'ECONNRESET' });
   platform.checkPublicProfile = async () => new Proxy({}, {
     get(target, property) {
@@ -3317,10 +3321,12 @@ test('unexpected heartbeat failures persist safe classified evidence without raw
   assert.equal(errorEvent.details.sourceErrorCode, 'ECONNRESET');
   assert.equal(errorEvent.details.errorCode, 'RST-NET-005');
   assert.equal(errorEvent.details.errorCategory, 'network');
+  assert.equal(errorEvent.details.sourceErrorFrame, 'heartbeat-engine.js:123:45');
   assert.equal(errorEvent.description, 'Moltbook stopped answering before Rusty was finished.');
-  assert.doesNotMatch(JSON.stringify(errorEvent), /Bearer|moltbook_private_token|socket reset/u);
-  assert.doesNotMatch(readback.text, /Bearer|moltbook_private_token|socket reset/u);
+  assert.doesNotMatch(JSON.stringify(errorEvent), /Bearer|moltbook_private_token|socket reset|private\/worker/u);
+  assert.doesNotMatch(readback.text, /Bearer|moltbook_private_token|socket reset|private\/worker/u);
   assert.equal(readback.report.errorDetails[0].errorCode, 'RST-NET-005');
+  assert.equal(readback.report.errorDetails[0].sourceErrorFrame, 'heartbeat-engine.js:123:45');
 });
 
 test('heartbeat queue loads completed uncertain joined-discussion jobs for public readback only', async () => {
