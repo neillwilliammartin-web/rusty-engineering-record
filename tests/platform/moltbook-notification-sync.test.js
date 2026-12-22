@@ -250,7 +250,7 @@ test('reply selection skips self-authored and malformed public comment records',
   assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
-test('acknowledgement selection skips completed but unverified replies and returns only verified IDs', async () => {
+test('acknowledgement selection requires both API and rendered green Verified evidence', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:25:00.000Z';
   const entries = [
@@ -313,12 +313,20 @@ test('acknowledgement selection skips completed but unverified replies and retur
     verificationBadgeColor: 'green',
     capturedAt: checkedAt
   };
-  const recorded = await synchronizer.recordRenderedReplyReadbackWorkUnit({
-    replyJobId: entries[1].jobId,
-    renderedReadbackEvidence,
-    recordedAt: checkedAt
+  await repository.setPublicOutcome(entries[1].jobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      threadListed: true,
+      verificationStatus: 'verified',
+      readbackSource: 'authenticated-thread-comments',
+      remoteId: 'reply-' + entries[1].notificationId,
+      readbackAt: checkedAt
+    },
+    renderedReadbackEvidence
   });
-  assert.equal(recorded.status, 'recorded');
   const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
   assert.deepEqual(selected, {
     status: 'available',
@@ -329,7 +337,7 @@ test('acknowledgement selection skips completed but unverified replies and retur
   assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
 });
 
-test('notification reply acknowledgement requires authoritative verified thread readback and is replay-safe', async () => {
+test('notification reply acknowledgement requires rendered green Verified proof and is replay-safe', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:20:00.000Z';
   const notificationId = 'moltbook-notification:verified-ack';
@@ -411,25 +419,42 @@ test('notification reply acknowledgement requires authoritative verified thread 
     verificationBadgeColor: 'green',
     capturedAt: checkedAt
   };
-  const wrongRenderedProof = await synchronizer.recordRenderedReplyReadbackWorkUnit({
-    replyJobId,
-    renderedReadbackEvidence: { ...renderedReadbackEvidence, replyCommentId: 'another-reply' },
-    recordedAt: checkedAt
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      threadListed: true,
+      verificationStatus: 'verified',
+      readbackSource: 'authenticated-thread-comments',
+      remoteId: 'reply-verified-ack',
+      readbackAt: checkedAt
+    },
+    renderedReadbackEvidence: { ...renderedReadbackEvidence, replyCommentId: 'another-reply' }
+  });
+  const wrongRenderedProof = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
   });
   assert.equal(wrongRenderedProof.status, 'held');
   assert.equal(wrongRenderedProof.reason, 'rendered-verified-public-readback-not-confirmed');
 
-  const recorded = await synchronizer.recordRenderedReplyReadbackWorkUnit({
-    replyJobId,
-    renderedReadbackEvidence,
-    recordedAt: checkedAt
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      threadListed: true,
+      verificationStatus: 'verified',
+      readbackSource: 'authenticated-thread-comments',
+      remoteId: 'reply-verified-ack',
+      readbackAt: checkedAt
+    },
+    renderedReadbackEvidence
   });
-  assert.equal(recorded.status, 'recorded');
-  assert.equal(recorded.replyJobId, replyJobId);
-  assert.equal(recorded.renderedReadbackEvidence.verificationBadge, 'Verified');
-
   const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
-    notificationId, replyJobId, acknowledgedAt: checkedAt, renderedReadbackEvidence
+    notificationId, replyJobId, acknowledgedAt: checkedAt
   });
   assert.equal(acknowledged.status, 'acknowledged');
   assert.equal(acknowledged.notificationId, notificationId);
