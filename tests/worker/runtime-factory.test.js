@@ -84,12 +84,17 @@ test('daily AI budget prices each specialist lane using its own assigned model',
     /no verified Neuron rates/u);
 });
 
-test('Gemma is the first-pass writing and Challenge Check solver with GLM as the independent reader', () => {
+test('Gemma is the primary public-writing and Challenge Check model with GLM as independent reader and critic', () => {
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPosts, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.scheduledPostRepairs, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.communityCommentRepairs, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.conversationFollowUps, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.conversationFollowUpRepairs, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.notificationReplies, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(AI_MODEL_ASSIGNMENTS.notificationReplyRepairs, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionComments, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.initialDiscussionCommentRepairs, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(AI_MODEL_ASSIGNMENTS.communityComments, '@cf/zai-org/glm-4.7-flash');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationReader, '@cf/zai-org/glm-4.7-flash');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationSolver, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(AI_MODEL_ASSIGNMENTS.verificationFallbackReader, '@cf/zai-org/glm-4.7-flash');
@@ -817,11 +822,11 @@ test('runtime wires due conversation returns through live thread reads and the N
     total + (typeof message.content === 'string' ? message.content.length : 0), 0) <= 2_048),
   'each accounted writing call must fit its reserved input-character ceiling');
   assert.deepEqual(aiCalls.map(call => call.model), [
-    '@cf/zai-org/glm-4.7-flash',
+    '@cf/google/gemma-4-26b-a4b-it',
     '@cf/zai-org/glm-4.7-flash',
     '@cf/google/gemma-4-26b-a4b-it',
     '@cf/google/gemma-4-26b-a4b-it'
-  ], 'the research council uses GLM scouting and Gemma sceptical review and synthesis');
+  ], 'the conversation writer uses Gemma; the research council uses GLM scouting and Gemma sceptical review and synthesis');
   const prompts = aiCalls.map((call) => call.input.messages.map((message) => message.content).join('\n'));
   const followUpPrompt = prompts.find((prompt) => prompt.includes('return exactly [SKIP]'));
   assert.ok(followUpPrompt, 'conversation follow-up route was used');
@@ -1734,7 +1739,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
-  assert.ok(reservationEstimate > 0, 'a full-size GLM conversation follow-up uses a model-priced reservation');
+  assert.ok(reservationEstimate > 0, 'a full-size Gemma conversation follow-up uses a model-priced reservation');
   assert.ok(reservationEstimate * 2 <= calculateAiDailyBudget().aiCommunityWriting,
     'full-size follow-ups must fit the shared ordinary community-writing pool');
   const budget = await runtime.repository.getBudgetSnapshot('aiCommunityWriting', now);
