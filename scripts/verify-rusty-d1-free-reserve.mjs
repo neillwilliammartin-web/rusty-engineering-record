@@ -207,7 +207,7 @@ function expectedNaturalCronSlots(from, until) {
   return slots;
 }
 
-function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false, workflowCreatedOn = null }) {
+function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false, workflowActivatedOn = null }) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
     'Cloudflare GraphQL returned errors; account-wide usage cannot be verified.');
@@ -226,7 +226,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     rustyInvocationGroups.length > 0 && rustyInvocationGroups.length < 1000,
     'Cloudflare Rusty Worker invocation CPU data is missing or may be truncated.');
   const expectedCronSlots = expectedNaturalCronSlots(cpuStart, cpuUntil);
-  const activationTimestamp = allowLegacyCpuOverTarget ? null : Date.parse(workflowCreatedOn ?? '');
+  const activationTimestamp = allowLegacyCpuOverTarget ? null : Date.parse(workflowActivatedOn ?? '');
   if (!allowLegacyCpuOverTarget) {
     requireCondition(Number.isFinite(activationTimestamp),
       'The active Rusty Workflow has no trustworthy activation timestamp.');
@@ -539,7 +539,8 @@ function readRustyWorkerUsageModel(response) {
 
 export function evaluateCloudflareFreeReserve({
   graphqlResponse, workflowResponse, workflowInstancesResponse = null,
-  workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart
+  workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
+  workflowActivatedOn = null
 }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
@@ -556,6 +557,22 @@ export function evaluateCloudflareFreeReserve({
     'Cloudflare Workflow invocation CPU lookback window is invalid.');
   const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
   const workflow = readWorkflowInventory(workflowResponse);
+  if (workflowActivatedOn !== null) {
+    requireCondition(workflow.expectedWorkflowPresent,
+      'A Workflow activation timestamp was supplied without an active Rusty Workflow resource.');
+    requireCondition(typeof workflowActivatedOn === 'string',
+      'The supplied Rusty Workflow activation timestamp is invalid.');
+    const activationTimestamp = Date.parse(workflowActivatedOn);
+    const resourceCreatedTimestamp = Date.parse(workflow.expectedWorkflowCreatedOn ?? '');
+    requireCondition(Number.isFinite(activationTimestamp) &&
+      Number.isFinite(resourceCreatedTimestamp) &&
+      activationTimestamp >= resourceCreatedTimestamp &&
+      activationTimestamp <= to,
+    'The supplied Workflow activation timestamp must be after resource creation and no later than the reserve check.');
+  }
+  const workflowActivationCutover = workflow.expectedWorkflowPresent
+    ? (workflowActivatedOn ?? workflow.expectedWorkflowCreatedOn)
+    : null;
   const {
     aiNeurons, workerRequests, scheduledCpuSampleCount,
     scheduledCpuWindow, scheduledCpuMedianMs, scheduledCpuP95Ms, scheduledCpuMaxMs,
@@ -571,7 +588,7 @@ export function evaluateCloudflareFreeReserve({
     cpuUntil,
     workflowCpuStart,
     allowLegacyCpuOverTarget: !workflow.expectedWorkflowPresent,
-    workflowCreatedOn: workflow.expectedWorkflowCreatedOn
+    workflowActivatedOn: workflowActivationCutover
   });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
@@ -640,7 +657,8 @@ export async function runCloudflareFreeReserveCheck({
   token,
   accountId,
   fetchImpl = fetch,
-  now = new Date()
+  now = new Date(),
+  workflowActivatedOn = null
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
   requireCondition(typeof accountId === 'string' && accountId.trim(), 'CLOUDFLARE_ACCOUNT_ID is required.');
@@ -680,7 +698,7 @@ export async function runCloudflareFreeReserveCheck({
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
     { method: 'GET', headers },
     'Workflow inventory');
-  // Use Workflow created_on as the cutover: legacy Cron CPU remains a baseline, not post-activation acceptance evidence.
+  // Use the exact promotion timestamp when supplied; otherwise fall back to Workflow created_on.
   const expectedWorkflowPresent = workflowResponse?.result?.some(workflow =>
     workflow?.name === EXPECTED_WORKFLOW_NAME && workflow?.script_deleted !== true
   ) === true;
@@ -694,7 +712,8 @@ export async function runCloudflareFreeReserveCheck({
     : null;
   return evaluateCloudflareFreeReserve({
     graphqlResponse, workflowResponse, workflowInstancesResponse,
-    workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart
+    workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
+    workflowActivatedOn
   });
 }
 
@@ -708,7 +727,8 @@ if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs')) {
   const d1 = evaluateD1FreeReserve({ databaseList, usage, since, until });
   const cloudflare = await runCloudflareFreeReserveCheck({
     token: process.env.CLOUDFLARE_API_TOKEN,
-    accountId: process.env.CLOUDFLARE_ACCOUNT_ID
+    accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
+    workflowActivatedOn: process.env.RUSTY_WORKFLOW_ACTIVATED_AT || null
   });
   process.stdout.write(JSON.stringify({ d1, cloudflare }) + '\\n');
 }
