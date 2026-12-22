@@ -18,7 +18,7 @@ const LANE_LIMITS = Object.freeze({
 });
 
 const WORK_UNIT_KINDS = new Set([
-  'conversation', 'discussion-discovery', 'discussion-source', 'discussion-candidate', 'feed',
+  'conversation', 'discussion-discovery', 'discussion-source', 'discussion-candidate', 'feed', 'rss-feed',
   'agent-profile', 'follow-planning', 'recommendation',
   'notification-home', 'notification-page', 'notification-item', 'notification-comment', 'notification-reply',
   'scheduled-post', 'public-action', 'public-submit', 'public-readback'
