@@ -73,6 +73,90 @@ test('public submission and API readback are independent bounded work units', as
   assert.equal(readbacks, 1);
 });
 
+test('Workflow public submission checkpoints the transport result before a separate GET-only readback', async () => {
+  const now = '2026-12-22T00:30:00.000Z';
+  const h = createHarness({ now });
+  let submissions = 0;
+  let readbacks = 0;
+  h.ports.platform.submit = async intent => {
+    submissions += 1;
+    return {
+      accepted: true,
+      status: 201,
+      remoteId: 'workflow-public-comment',
+      verificationRequired: true,
+      verificationStatus: 'verified',
+      verified: true,
+      submittedAt: now,
+      actionId: intent.id
+    };
+  };
+  h.ports.platform.readPublic = async () => {
+    readbacks += 1;
+    return {
+      available: true,
+      visible: true,
+      verified: true,
+      verificationStatus: 'verified',
+      remoteId: 'workflow-public-comment',
+      threadListed: true,
+      readbackSource: 'authenticated-thread-comments',
+      evidence: 'exact public comment found'
+    };
+  };
+  const jobs = [job('workflow-public-comment', 'ordinary-comment', 2, now)];
+  const write = await engine.runHeartbeat({
+    runId: 'workflow-public-comment-heartbeat',
+    logicalHeartbeatId: 'workflow-public-comment-heartbeat',
+    leaseMs: 60 * 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true,
+    deferPublicReadback: true
+  }, h.ports);
+
+  assert.equal(write.status, 'research-pending');
+  assert.equal(write.pendingHeartbeatCompletion?.finalStatus, 'processed');
+  assert.equal(write.publicWrites, 1);
+  assert.equal(write.transportOutcome, 'accepted');
+  assert.equal(write.publicReadback, 'unavailable');
+  assert.equal(write.resolution.state, 'uncertain');
+  assert.equal(write.job.state, 'deferred');
+  assert.equal(h.storage.outcomes.at(-1).publicReadbackEvidence.evidence,
+    'public-readback-deferred-to-durable-workflow-step');
+  assert.equal(h.heartbeatState.activeRun.runId, 'workflow-public-comment-heartbeat');
+  assert.equal(submissions, 1);
+  assert.equal(readbacks, 0, 'the public-write step must not also perform the API GET');
+
+  h.clock.set('2026-12-22T00:30:02.000Z');
+  const recovered = await engine.reconcileUncertainPublicAction(
+    {
+      jobs: [write.job],
+      heartbeatState: h.heartbeatState,
+      logicalHeartbeatId: 'workflow-public-comment-heartbeat'
+    },
+    h.ports,
+    write.job,
+    h.storage.intents.at(-1),
+    h.storage.outcomes.at(-1),
+    h.clock.now(),
+    Date.parse(h.clock.now())
+  );
+
+  assert.equal(recovered.readbackOnlyRecovery, true);
+  assert.equal(recovered.publicReadback, 'visible');
+  assert.equal(recovered.resolution.state, 'visible');
+  assert.equal(recovered.job.state, 'completed');
+  assert.equal(recovered.publicWrites, 0);
+  assert.equal(submissions, 1, 'the readback step must never submit again');
+  assert.equal(readbacks, 1);
+  const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
+  assert.equal(budget.used, 1);
+  assert.equal(budget.uncertain, 0);
+});
+
 test('disabled public action readback is a no-network terminal observation', async () => {
   const intent = {
     id: 'workflow-public-action-disabled',
