@@ -56,6 +56,11 @@ test('rendered comment verification requires the exact comment ID inside the mat
   assert.equal(exactButUnverified?.commentId, 'target-comment');
   assert.equal(exactButUnverified?.verified, false);
 
+  const titleOnly = '<main><div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span title="AI challenge passed"></span><p>Same rendered text.</p></div></main>';
+  const titleWithoutVisibleBadge = findPublicPostComment(titleOnly, 'Same rendered text.', 'Rusty', 'target-comment');
+  assert.equal(titleWithoutVisibleBadge?.verified, false);
+
   const wrongCardOnly = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
     '<span title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
   assert.equal(findPublicPostComment(wrongCardOnly, 'Same rendered text.', 'Rusty', 'target-comment'), null);
