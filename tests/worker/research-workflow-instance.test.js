@@ -169,6 +169,78 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule event', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const event = {
+    schedule: {
+      cron: '15,45 * * * *',
+      scheduledTime: Date.parse('2026-12-22T03:45:00.000Z')
+    }
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event, step, env: {}, runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.heartbeatId, 'rusty-cron-20261222034500000');
+  assert.equal(outcome.workProfile, 'b');
+  assert.equal(outcome.envelope.scopeId, outcome.heartbeatId);
+  assert.equal(outcome.envelope.scheduledAt, '2026-12-22T03:45:00.000Z');
+  assert.deepEqual(runtime.calls[0], {
+    workProfile: 'b',
+    budgetScopeId: 'rusty-cron-20261222034500000'
+  });
+
+  const replay = await runResearchWorkflowInstance({
+    event, step, env: {}, runtimeFactory: runtime.factory
+  });
+  assert.equal(replay.heartbeatId, outcome.heartbeatId);
+  assert.equal(replay.envelope.scopeId, outcome.envelope.scopeId);
+});
+
+test('derives Profile A only for the natural Workflow :15 schedule event', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const outcome = await runResearchWorkflowInstance({
+    event: {
+      schedule: {
+        cron: '15,45 * * * *',
+        scheduledTime: Date.parse('2026-12-22T03:15:00.000Z')
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.workProfile, 'a');
+  assert.equal(outcome.heartbeatId, 'rusty-cron-20261222031500000');
+  assert.deepEqual(runtime.calls[0], {
+    workProfile: 'a',
+    budgetScopeId: 'rusty-cron-20261222031500000'
+  });
+});
+
+test('rejects Workflow schedule events outside the approved Cron and UTC minute slots', async () => {
+  for (const schedule of [
+    { cron: '0 * * * *', scheduledTime: Date.parse('2026-12-22T03:45:00.000Z') },
+    { cron: '15,45 * * * *', scheduledTime: Date.parse('2026-12-22T03:44:00.000Z') },
+    { cron: '15,45 * * * *', scheduledTime: 'not-a-date' }
+  ]) {
+    const step = durableStepStore();
+    const runtime = runtimeFactoryCalls();
+    await assert.rejects(
+      runResearchWorkflowInstance({
+        event: { schedule }, step, env: {}, runtimeFactory: runtime.factory
+      }),
+      /research Workflow schedule|research Workflow scheduled time/u
+    );
+    assert.equal(step.calls.length, 0);
+    assert.equal(runtime.calls.length, 0);
+  }
+});
+
 test('acknowledges only selected rendered-verified replies before selecting new reply work', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();

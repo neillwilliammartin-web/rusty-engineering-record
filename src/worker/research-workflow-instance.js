@@ -40,9 +40,36 @@ export function createWorkflowNotificationSyncSummary({
   return Object.freeze({ available, durableBacklogAvailable });
 }
 
-function validateWorkflowPayload(payload) {
+function validateWorkflowPayload(event) {
+  const schedule = event?.schedule;
+  let payload = event?.payload;
+  if (schedule !== null && typeof schedule === 'object' && !Array.isArray(schedule)) {
+    if (schedule.cron !== '15,45 * * * *') {
+      throw new TypeError('research Workflow schedule does not match the approved natural Cron');
+    }
+    const rawScheduledTime = schedule.scheduledTime;
+    const timestamp = typeof rawScheduledTime === 'number'
+      ? rawScheduledTime
+      : typeof rawScheduledTime === 'string' ? Date.parse(rawScheduledTime) : Number.NaN;
+    if (!Number.isFinite(timestamp)) {
+      throw new TypeError('research Workflow scheduled time must be a valid timestamp');
+    }
+    const scheduledDate = new Date(timestamp);
+    if (scheduledDate.getUTCSeconds() !== 0 || scheduledDate.getUTCMilliseconds() !== 0 ||
+        ![15, 45].includes(scheduledDate.getUTCMinutes())) {
+      throw new TypeError('research Workflow scheduled time is outside the approved :15/:45 slots');
+    }
+    const scheduledAt = scheduledDate.toISOString();
+    const heartbeatId = 'rusty-cron-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+    return Object.freeze({
+      heartbeatId,
+      scopeId: heartbeatId,
+      scheduledAt,
+      workProfile: scheduledDate.getUTCMinutes() === 15 ? 'a' : 'b'
+    });
+  }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    throw new TypeError('research Workflow payload must be an object');
+    throw new TypeError('research Workflow payload or scheduled event is required');
   }
   const { heartbeatId, scheduledAt, workProfile } = payload;
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
@@ -85,7 +112,7 @@ export async function runResearchWorkflowInstance({
     throw new TypeError('research Workflow runtime factory is required');
   }
 
-  const payload = validateWorkflowPayload(event?.payload);
+  const payload = validateWorkflowPayload(event);
   const initial = await step.do(
     'rusty-research:' + encodeURIComponent(payload.heartbeatId) + ':initialize',
     getHeartbeatWorkflowStepOptions(),
