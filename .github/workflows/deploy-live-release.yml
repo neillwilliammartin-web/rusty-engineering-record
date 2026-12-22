@@ -431,7 +431,7 @@ jobs:
             exit 1
           fi
 
-      - name: Upload the exact validated candidate as a legacy-safe staging Worker version
+      - name: Upload the exact validated candidate as an undeployed Worker version
         id: stage_version
         shell: bash
         env:
@@ -551,7 +551,7 @@ jobs:
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact staging version is live at 100 percent, uses the existing natural Cron and legacy handler, and has no Workflow binding."
 
-      - name: Create the approved production Workflow resource after deploying its class
+      - name: Create the approved production Workflow resource against the staged class
         id: workflow_registration
         shell: bash
         env:
@@ -589,7 +589,7 @@ jobs:
           echo "workflow_id=$workflow_id" >> "$GITHUB_OUTPUT"
           echo "Created the owner-approved Workflow resource $workflow_id after the class was deployed. The staging Worker remains live on the legacy Cron path."
 
-      - name: Verify Workflow resource registration while the legacy-safe Worker remains live
+      - name: Verify Workflow resource registration while the old Worker remains live
         shell: bash
         env:
           STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
@@ -659,7 +659,7 @@ jobs:
           echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
           echo "Uploaded the exact Workflow-enabled candidate version $version_id without changing live traffic."
 
-      - name: Wait for a safe gap before enabling the Workflow launcher
+      - name: Wait for a safe gap between natural Cron heartbeats
         shell: bash
         run: |
           set -euo pipefail
@@ -693,7 +693,7 @@ jobs:
             elapsed=$((elapsed + 30))
           done
 
-      - name: Promote the exact Workflow-enabled candidate version to 100 percent
+      - name: Promote the exact staged candidate version to 100 percent
         id: promote_candidate
         shell: bash
         env:
