@@ -2,15 +2,16 @@ name: Rusty candidate offline CPU profile
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'rusty-one-release-candidate-*'
+  workflow_call:
   pull_request:
     branches:
       - rusty-production-release-20261211
     paths:
       - 'src/research/**'
       - 'tests/research/**'
+      - 'src/domain/time.js'
+      - 'tests/unit/time.test.js'
+      - 'scripts/benchmark-london-time.mjs'
       - 'src/content/**'
       - 'tests/content/**'
       - 'src/platform/moltbook-notification-sync.js'
@@ -20,6 +21,18 @@ on:
       - 'src/platform/moltbook-research-sources.js'
       - 'tests/platform/moltbook-research-sources.test.js'
       - 'tests/worker/runtime-factory.test.js'
+      - 'src/worker/research-workflow-entrypoint.js'
+      - 'src/worker/research-workflow-instance.js'
+      - 'src/worker/research-workflow-worker.js'
+      - 'src/worker/public-action-workflow-coordinator.js'
+      - 'src/application/community-action-executor.js'
+      - 'tests/unit/community-action-executor.test.js'
+      - 'src/worker/notification-workflow-coordinator.js'
+      - 'src/application/heartbeat-engine.js'
+      - 'tests/worker/public-action-workflow-coordinator.test.js'
+      - 'tests/worker/research-workflow-entrypoint.test.js'
+      - 'tests/worker/research-workflow-instance.test.js'
+      - 'wrangler.research-workflow-offline.jsonc'
       - 'tests/unit/heartbeat-engine.test.js'
       - 'src/application/heartbeat-reporting.js'
       - 'src/worker/scheduled-handler.js'
@@ -29,6 +42,7 @@ on:
       - 'tests/worker/posthog-telemetry.test.js'
       - 'scripts/summarize-cpu-profiles.mjs'
       - 'scripts/benchmark-writing-quality.mjs'
+      - 'scripts/benchmark-london-time.mjs'
       - 'scripts/benchmark-idea-bank-normalisation.mjs'
       - 'tests/summarize-cpu-profiles.test.mjs'
       - 'tests/rusty-observability-social-pulse-watchdog.test.mjs'
@@ -42,7 +56,7 @@ permissions:
 jobs:
   profile-isolated-components:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       CLOUDFLARE_API_TOKEN: ""
       CLOUDFLARE_ACCOUNT_ID: ""
@@ -59,54 +73,166 @@ jobs:
           node-version: 24
       - name: Install locked dependencies
         run: npm ci
+      - name: Dry-run research Workflow entrypoint bundle (no resource creation)
+        run: npx wrangler deploy --config wrangler.research-workflow-offline.jsonc --dry-run
       - name: Confirm no live credentials are available
         run: |
           test -z "$CLOUDFLARE_API_TOKEN"
           test -z "$CLOUDFLARE_ACCOUNT_ID"
           test -z "$MOLTBOOK_API_KEY"
           test -z "$MOLTBOOK_API_TOKEN"
-      - name: Profile isolated scheduled and reporting units (no heartbeat replay)
+      - name: Fetch exact release baseline
         if: github.event_name == 'pull_request'
+        run: git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
+      - name: Profile isolated scheduled and reporting units (no heartbeat replay)
         run: |
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
           node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs tests/summarize-cpu-profiles.test.mjs
-      - name: Profile writing, notification and Challenge Check units (offline only)
+      - name: Profile writing and notification units (offline only)
+        run: |
+          set -euo pipefail
+          mkdir -p profile/writing profile/notifications
+          node --cpu-prof --cpu-prof-dir=profile/writing --test --test-concurrency=1 tests/content/ai-writing-service.test.js tests/content/writing-quality-spec.test.js
+          node --cpu-prof --cpu-prof-dir=profile/notifications --test --test-concurrency=1 tests/platform/moltbook-notification-sync.test.js
+      - name: Compare exact release baseline and candidate Challenge Check profiles (offline only)
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          mkdir -p profile/writing profile/notifications profile/verification
-          node --cpu-prof --cpu-prof-dir=profile/writing --test --test-concurrency=1 tests/content/ai-writing-service.test.js tests/content/writing-quality-spec.test.js
-          node --cpu-prof --cpu-prof-dir=profile/notifications --test --test-concurrency=1 tests/platform/moltbook-notification-sync.test.js
-          node --cpu-prof --cpu-prof-dir=profile/verification --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
+          candidate_file="$RUNNER_TEMP/moltbook-verification-candidate.js"
+          candidate_test_file="$RUNNER_TEMP/moltbook-verification-candidate.test.js"
+          cp src/platform/moltbook-verification.js "$candidate_file"
+          cp tests/platform/moltbook-verification.test.js "$candidate_test_file"
+          restore_candidate() {
+            cp "$candidate_file" src/platform/moltbook-verification.js
+            cp "$candidate_test_file" tests/platform/moltbook-verification.test.js
+          }
+          trap restore_candidate EXIT
+          mkdir -p profile/verification-baseline profile/verification-candidate
+          # Run the exact release test suite against both implementations so
+          # newly-added candidate-only receipt assertions do not invalidate
+          # the historical baseline comparison. The full candidate suite runs
+          # independently in the offline verification regression workflow.
+          git show "FETCH_HEAD:src/platform/moltbook-verification.js" > src/platform/moltbook-verification.js
+          git show "FETCH_HEAD:tests/platform/moltbook-verification.test.js" > tests/platform/moltbook-verification.test.js
+          for run in 1 2 3; do
+            mkdir -p "profile/verification-baseline/run-$run"
+            node --cpu-prof --cpu-prof-dir="profile/verification-baseline/run-$run" --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
+          done
+          cp "$candidate_file" src/platform/moltbook-verification.js
+          for run in 1 2 3; do
+            mkdir -p "profile/verification-candidate/run-$run"
+            node --cpu-prof --cpu-prof-dir="profile/verification-candidate/run-$run" --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
+          done
+      - name: Profile candidate Challenge Check on manual dispatch (offline only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          mkdir -p profile/verification-candidate
+          node --cpu-prof --cpu-prof-dir=profile/verification-candidate --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
       - name: Profile full offline heartbeat path and fake-D1 regressions
         run: |
           set -euo pipefail
           mkdir -p profile/discovery
-          node --cpu-prof --cpu-prof-dir=profile/discovery --test --test-concurrency=1 tests/research/discussion-discovery-performance.test.js tests/research/d1-repository.test.js tests/research/due-joined-conversations.test.js tests/research/discussion-discovery-context.test.js tests/unit/heartbeat-engine.test.js tests/worker/runtime-factory.test.js
+          for test_file in \
+          tests/research/research-cycle.test.js \
+          tests/research/autonomy.test.js \
+          tests/research/discussion-discovery-performance.test.js \
+          tests/research/d1-repository.test.js \
+          tests/research/due-joined-conversations.test.js \
+          tests/research/discussion-discovery-context.test.js \
+          tests/unit/heartbeat-engine.test.js \
+          tests/worker/runtime-factory.test.js
+          do
+          test_name="${test_file##*/}"
+          test_name="${test_name%.test.js}"
+          mkdir -p "profile/${test_name}"
+          node --cpu-prof --cpu-prof-dir="profile/${test_name}" --test --test-concurrency=1 "$test_file"
+          done
+      - name: Profile representative single-heartbeat paths (offline fakes only)
+        run: |
+          set -euo pipefail
+          mkdir -p profile/one-heartbeat profile/one-runtime-post profile/one-research-cycle
+          node --cpu-prof --cpu-prof-dir=profile/one-heartbeat --test --test-concurrency=1 --test-name-pattern='runs bounded autonomous research after the required public profile check without blocking posting' tests/unit/heartbeat-engine.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-runtime-post --test --test-concurrency=1 --test-name-pattern='real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation' tests/worker/runtime-factory.test.js
+          mkdir -p profile/one-notification-sync
+          node --cpu-prof --cpu-prof-dir=profile/one-notification-sync --test --test-concurrency=1 --test-name-pattern='bounded notification page scan checks /home first, then the inbox and available comment pages' tests/platform/moltbook-notification-sync.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-research-cycle --test --test-concurrency=1 --test-name-pattern='research cycle saves relevant agents, discussions and RSS items once' tests/research/research-cycle.test.js
+          mkdir -p profile/profile-a-research profile/profile-b-research
+          node --cpu-prof --cpu-prof-dir=profile/profile-a-research --test --test-concurrency=1 --test-name-pattern='Profile A checks three fresh discussions and still spends its fourth optional read on due RSS' tests/research/research-cycle.test.js
+          node --cpu-prof --cpu-prof-dir=profile/profile-b-research --test --test-concurrency=1 --test-name-pattern='Profile B records seven discovery requests and three fresh-thread reads independently' tests/research/research-cycle.test.js
+          mkdir -p profile/one-conversation-work-unit profile/one-discussion-candidate-work-unit profile/one-discussion-source-work-unit
+          node --cpu-prof --cpu-prof-dir=profile/one-conversation-work-unit --test --test-concurrency=1 --test-name-pattern='conversation research work units process one durable record and skip unrelated research phases' tests/research/research-cycle.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-discussion-candidate-work-unit --test --test-concurrency=1 --test-name-pattern='discussion-candidate work units resume one saved candidate without repeating discovery' tests/research/research-cycle.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-discussion-source-work-unit --test --test-concurrency=1 --test-name-pattern='discussion source work units checkpoint one bounded read and reuse it after runtime recreation' tests/research/research-cycle.test.js
+          mkdir -p profile/one-discussion-discovery-aggregation profile/one-discussion-discovery-finalization
+          node --cpu-prof --cpu-prof-dir=profile/one-discussion-discovery-aggregation --test --test-concurrency=1 --test-name-pattern='durable discussion aggregation ranks the full 161-post source set and finalises without external reads' tests/research/research-cycle.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-discussion-discovery-finalization --test --test-concurrency=1 --test-name-pattern='discussion discovery finalization atomically stores its marker and next scan schedule' tests/research/d1-repository.test.js
+          mkdir -p profile/one-public-action-work-unit profile/one-public-action-readback-workflow profile/one-notification-acknowledgement
+          node --cpu-prof --cpu-prof-dir=profile/one-public-action-work-unit --test --test-concurrency=1 --test-name-pattern='Workflow public submission checkpoints the transport result before a separate GET-only readback' tests/unit/heartbeat-engine.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
+          node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
+      - name: Profile one thread participation work unit
+        run: |
+          set -euo pipefail
+          mkdir -p profile/one-thread-participation-work-unit
+          profile_log="$RUNNER_TEMP/thread-participation-profile-test.log"
+          node --cpu-prof --cpu-prof-dir=profile/one-thread-participation-work-unit --test --test-reporter=spec --test-concurrency=1 --test-name-pattern='Workflow public-action preparation executes one thread participation action as a bounded durable step' tests/unit/community-action-executor.test.js | tee "$profile_log"
+          grep -Fq '✔ Workflow public-action preparation executes one thread participation action as a bounded durable step' "$profile_log"
       - name: Write plain-English CPU profile summary
         run: node scripts/summarize-cpu-profiles.mjs profile profile/CPU-PROFILE-SUMMARY.md
-      - name: Compare draft scoring with the exact release baseline
+      - name: Determine matched benchmark scopes
+        id: benchmark-scope
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          git fetch origin "$GITHUB_BASE_REF" --depth=1
+          changed_files="$(git diff --name-only FETCH_HEAD HEAD)"
+          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/writing-quality-spec\.js|tests/content/writing-quality-spec\.test\.js|scripts/benchmark-writing-quality\.mjs)$'; then
+            echo "writing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "writing=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Changed files for benchmark scope:" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$changed_files" | tee -a "$GITHUB_STEP_SUMMARY"
+          if printf '%s\n' "$changed_files" | grep -Fxq 'src/domain/time.js' ||
+             printf '%s\n' "$changed_files" | grep -Fxq 'tests/unit/time.test.js' ||
+             printf '%s\n' "$changed_files" | grep -Fxq 'scripts/benchmark-london-time.mjs'; then
+            echo "london_time=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "london_time=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$changed_files" | grep -Eq '^(src/content/idea-bank\.js|tests/content/idea-bank\.test\.js|scripts/benchmark-idea-bank-normalisation\.mjs)$'; then
+            echo "idea_bank=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "idea_bank=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compare writing quality with the exact release baseline
+        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.writing == 'true'
+        run: |
+          set -euo pipefail
           git show "FETCH_HEAD:src/content/writing-quality-spec.js" > src/content/writing-quality-baseline.mjs
           trap 'rm -f src/content/writing-quality-baseline.mjs' EXIT
           node scripts/benchmark-writing-quality.mjs src/content/writing-quality-baseline.mjs profile/WRITING-QUALITY-BENCHMARK.md
-      - name: Compare idea-bank selection with the exact release baseline
-        if: github.event_name == 'pull_request'
+      - name: Compare modern London-time CPU with the exact release baseline
+        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.london_time == 'true'
         run: |
           set -euo pipefail
-          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
+          git show "FETCH_HEAD:src/domain/time.js" > src/domain/time-baseline.mjs
+          trap 'rm -f src/domain/time-baseline.mjs' EXIT
+          node scripts/benchmark-london-time.mjs src/domain/time-baseline.mjs profile/LONDON-TIME-BENCHMARK.md
+      - name: Compare idea-bank selection with the exact release baseline
+        if: github.event_name == 'pull_request' && steps.benchmark-scope.outputs.idea_bank == 'true'
+        run: |
+          set -euo pipefail
           git show "FETCH_HEAD:src/content/idea-bank.js" > src/content/idea-bank-baseline.mjs
           trap 'rm -f src/content/idea-bank-baseline.mjs' EXIT
           node scripts/benchmark-idea-bank-normalisation.mjs src/content/idea-bank-baseline.mjs profile/IDEA-BANK-NORMALISATION-BENCHMARK.md
-      - name: Upload local CPU profiles
+      - name: Upload local CPU profiles even when a benchmark fails
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rusty-comparative-cpu-profiles-${{ github.sha }}
           path: profile/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 3

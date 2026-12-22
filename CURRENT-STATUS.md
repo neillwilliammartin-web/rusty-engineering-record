@@ -1,3 +1,311 @@
+## 2026-12-22T06:10:46Z — current verified production and candidate state
+
+- Production remains Worker `rusty-moltbook-live` v331, 100% traffic, Cron `15,45 * * * *`, Cloudflare `usage_model=standard` (owner-confirmed Free). Read-only Cloudflare inventory shows no active Workflow and Worker settings show no `RUSTY_RESEARCH_WORKFLOW` binding. Owner approval to create/register the Workflow resource and binding is granted; only the controlled Worker deployment can register it after uploading `RustyResearchWorkflow`. No production mutation occurred.
+- PR #963 remains open/draft/unmerged. Exact executable-source SHA `c77c006249440ae88efc02ef1ebd578bf23dc1a7` passed all five required workflows: Source CI `50986698858`, first-pass writing `50986698901`, offline verification `50986698873`, fast feedback `50986698974`, offline CPU profile `50986698896`. Subsequent commits through `a6923fa8f792c1a114001b1290d7f4161a76a4d0` are documentation-only.
+- Latest CPU samples: 05:15:47Z **1,313.696 ms** and 05:45:46Z **742.245 ms**. The 48-hour baseline previously captured 96 natural Cron invocations, p95 **1,307.176 ms**, max **2,041.380 ms**. Candidate verifier allows this legacy baseline only before Workflow activation; after activation it requires Workflow p95 below 5 ms, p99.9 below 10 ms, Cron p95 below 5 ms and max below 10 ms. No production CPU reduction is claimed before natural post-deploy samples.
+- Natural 05:45 heartbeat `rusty-online-20261222054500000`, Profile B, remains in-progress/unfinished after two bounded Cron steps. It scanned 176 source posts, found 94 eligible and five discussions, checked three threads, used seven discovery requests and three fresh-thread reads; optional feed was deferred by Rusty's internal 1/1 optional-research lane, not a Cloudflare quota. Two public comments are visible: one exact thread comment is green Verified; the other is visible-unverified. Neither may be retried. Notification cursor stayed put with backlog; one notification draft attempt failed and no reply job was created.
+- Exact rendered pages verified comment `48e5718f-7f0e-456d-8972-fe56ceebdaf6` on thread `6e993347-f9e9-438b-88a1-5516321cdb8f` as visible without a green badge, and comment `c8cdbf7f-2a9a-4c85-9703-66a9e8fa3a79` on thread `9e6645dc-13a9-4a24-a919-edddc4b2b6bc` as green Verified. Firecrawl balance read-back remained 707/1,000 after these two essential captures; per-call credit attribution is unavailable.
+- Remaining blockers: historical `RST-RUN-001` root cause is unproven; automatic per-action rendered capture/credit reservation/acknowledgement is not integrated; one comment remains visible-unverified; no post-deploy natural acceptance exists. Candidate offline benchmarks show improvements but are not Cloudflare CPU proof. Keep PR #963 draft; do not deploy or create the resource outside the controlled release.
+
+---
+
+## 2026-12-22T05:25Z — owner-approved Workflow activation; CPU baseline corrected
+
+- **Owner approval:** At 05:23Z the owner explicitly approved creating the production Rusty Workflow resource and binding. This clears the separate approval gate; it does not authorise a disconnected resource or bypass the controlled release.
+- **Live production read-back:** `rusty-moltbook-live` v331, 100% traffic, existing Cron `15,45 * * * *`. Cloudflare Worker `usage_model=standard` is this account's Free plan. No active Rusty Workflow or binding exists; the only inventory entry is the deleted historical diagnostics Workflow.
+- **Workflow creation order:** Cloudflare requires the corresponding Worker script and `RustyResearchWorkflow` class to be deployed before the Workflow resource can be created/updated. The candidate config declares `rusty-research-workflow` / `RUSTY_RESEARCH_WORKFLOW`; the production entrypoint exports the class and the existing Cron launcher creates one idempotent instance per natural slot. Let the controlled Wrangler deployment register the binding/resource, then independently verify the resource and Worker settings. Do not create a disconnected Workflow before the script exists.
+- **CPU gate interpretation:** The current pre-activation Cron readings are a baseline, not post-activation Workflow CPU proof. Fresh read-only 48-hour telemetry at 05:25Z: 96 natural Cron samples, median **655.019 ms**, p95 **1,307.176 ms**, max **2,041.380 ms**; latest natural 05:15:47Z sample **1,313.696 ms**. This is still far above the Free 10 ms reference and is not a CPU improvement. The candidate reserve verifier explicitly allows this legacy baseline only while the expected Workflow is absent. Once the Workflow is active, it requires post-activation Worker-invocation p95 below 5 ms and p99.9 below 10 ms, plus the Cron checks; no compliance claim is permitted until natural post-deploy samples pass. The CPU reduction cannot be demonstrated before the candidate is deployed.
+- **Fresh account-wide Free reserve at 05:25Z:** Workers AI **667.198 neurons** against the 6,821 protected working limit; Worker requests **22** against 75,000; D1 **10/10** account database slots, **106,377,216 bytes** total storage, largest database **92,737,536 bytes**, today's account-wide D1 use **266,350 rows read / 5,384 rows written** against protected working limits of 3,750,000 / 75,000. Candidate adds no D1 database and no migration. Workflow projection remains 45 steps × 48 natural heartbeats = 2,160/day; at this checkpoint 38 natural heartbeats remain (1,710 projected steps), leaving 690 below the 2,400 working limit. Planned 49 subrequests per instance leaves one below the 50 ceiling.
+- **Candidate:** PR #963 remains draft/open/unmerged. Latest validated executable-source SHA `aea7f3cf3b2b8acd83f8e2a0c5ce101d0c012337`; all five exact-SHA workflows passed (Source CI `50977732686`, writing `50977732653`, verification `50977732600`, fast feedback `50977732510`, offline CPU profile `50977732656`). Source artifact `17513326791`; ZIP SHA-256 `497cf9ddddf2888226efc7ce1074e479888a1e78d13886eb5e5fc6292a72603b`; deployable TAR SHA-256 `29e219d0d7ca8d679db07ecdbea8d2404621635a7c387c67307ef7aaa434667f`. Later branch commits are documentation-only.
+- **Still unresolved:** `RST-RUN-001` has no proven root cause; candidate instrumentation adds bounded sanitised source-frame diagnostics but cannot retroactively identify the old exception. Per-action rendered green Verified acknowledgement is also incomplete: the approved hourly observer's 04:58:44Z capture (run `50976701940`, artifact `17511754225`) showed the two newest reply texts but no per-item green Verified badge; per-run Firecrawl credit use was not reported. Last recorded balance was 707/1,000 at 05:01Z. Do not duplicate-scrape, add a secret, or add another observer.
+- **Production boundary:** no deployment, Workflow creation, D1/KV operation, migration, secret/Cron/traffic change, public action, manual heartbeat/restart, Firecrawl capture or paid resource was used in this checkpoint.
+
+**Next:** resolve the remaining `RST-RUN-001` diagnostic/reliability gate and per-action rendered-evidence acknowledgement using the existing approved observer path. Then recheck exact PR/source SHA, controlled release gates and Free reserves. After deployment, verify the Workflow resource/binding, then measure natural post-activation CPU and heartbeat outcomes. Keep PR #963 draft until the remaining gates are satisfied.
+
+---
+
+## 2026-12-22T04:25Z — exact candidate gates and live failure analysis
+
+- PR #963 remains open/draft; validated candidate SHA `810fbab564f38cb1396f28ab314eb69332616f11`; executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`.
+- All five exact-SHA gates passed on `810fbab564f38cb1396f28ab314eb69332616f11`: Source CI `50971394952` (**2,091/2,091 tests, zero failures**), first-pass writing `50971394818`, offline verification `50971394789`, fast PR feedback `50971394844`, offline CPU profile `50971395254`.
+- Source artifact `17510493658`; ZIP SHA-256 `03a048ad700904f857d688f62ca4d067e0366633d11bf97e9b5e0aa742385917`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`. Offline CPU profile artifact `17510317538`, ZIP SHA-256 `6e07cf5437606232ce66af97d0bc39380a4f302e0e4f6be3948db145a52ccb57`: verification candidate median415.3ms vs baseline549.3ms (24.4% lower); `normalizeEvidenceUncached` self time44.6ms vs162.2ms (72.5% lower); `editDistanceWithin` self time48.8ms vs67.6ms (27.8% lower). Largest sampled single Workflow unit5.4ms.
+- Candidate Workflow schedule parsing accepts second-level delivery delay and normalises to the UTC :15/:45 minute slot before deriving `scheduledAt` and stable heartbeat ID. Regression tests use :15:46Z and :45:46Z, matching observed production scheduledTime03:45:46Z.
+- The 48-hour legacy-Cron query at 2026-12-22T04:14:06.594Z covered 96 unique invocations (2026-12-20T04:04:06.594Z to 2026-12-22T04:04:06.594Z): 96 unique natural Cron invocations; p95 1,194.984 ms, max 2,041.38 ms (minimum 217.171 ms, average 694.948 ms, median 649.495 ms).
+- Seven production `RST-RUN-001` failures occurred 2026-12-21 16:15–19:15 UTC, all step1 with generic `Error` / `unclassified-runtime-error`, no source frame and zero trace errors in the sampled 404-span trace. The 03:45:46Z natural heartbeat later completed-with-holds without a trace-level error. Root cause remains unclassified; candidate adds bounded sanitised source-frame diagnostics.
+- Owner-merged PR #927 hourly rendered observer remains approved; one Firecrawl request captures Posts and Comments tabs. Latest capture showed both newest reply texts visible, but aggregate Verified-label counts do not prove per-item green badges. Current balance707/1,000; historical daily bins889 and by-key view differs; no additional/manual capture.
+- No production Workflow resource/binding, deployment, migration, secret/Cron change, public write, manual capture or paid resource. Cloudflare `standard=Free` per owner instruction.
+
+---
+
+## 2026-12-22T04:14Z — PR #963 exact candidate and live evidence
+
+- PR #963 remains open/draft; PR #963 remains open/draft; intervening commits are documentation-only. Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; latest executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`.
+- All five exact-SHA gates passed on `7aa9efb382a203ffa4cfe16135631821709133a6`: Source CI `50969544119` (**2,088/2,088 tests, zero failures**), first-pass writing `50969543779`, offline verification `50969543953`, fast PR feedback `50969543731`, offline CPU profile `50969543682`.
+- Source CI artifact `17509808670`; ZIP SHA-256 `ee4b22561093e7604561ccf8d3a76c833f3d4fdffe7c0c2a4ee5a9637cadec93`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`; `index.js` SHA-256 `d9051447fea421a51cc755b5ed82fb6b5f9e6a6af18233022b34e887e2b9ea3e`.
+- Offline CPU profile artifact `17509879173` (ZIP SHA-256 `1f42e5efd28c558bfdf66d987c63cce10e3bf7ec8640b0b72d9753548a82dd8a`, 37 Node/V8 profiles): verification candidate median 410.4 ms vs baseline 557.7 ms (26.4% lower); `normalizeEvidence` self time 59.3 ms vs 203.8 ms (70.9% lower).
+- Candidate native Workflow schedule events validate documented `schedule.cron` and numeric `schedule.scheduledTime`, exact :15/:45 UTC and stable A/B heartbeat IDs. No production Workflow binding/config added.
+- Cloudflare Workers Free Workflows limits: 10 ms CPU per step, 1,024 steps per instance, 3,000 steps/day and 50 subrequests per instance. Planned load 45 steps/heartbeat ×48 natural heartbeats/day =2,160/day, leaving840/day; 45 steps/instance is below1,024. This is a budget projection, not live per-step proof.
+- Live legacy Cron CPU (2026-12-22T04:14:06.594Z; 2026-12-20T04:04:06.594Z to 2026-12-22T04:04:06.594Z): 96 unique successful natural Cron invocations; minimum 217.171 ms, average 694.948 ms, median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms. The Free CPU gate fails; candidate per-step CPU is offline-only.
+- Natural 03:45:46Z heartbeat completed on Worker v331: 444 ms CPU, 71,161 ms wall time, 373 spans, no trace-level error; `RST-RUN-001` remains unresolved. Two comment POSTs returned HTTP 201 at 03:46:01.157Z and 03:46:54.141Z. Owner-merged observer run `50967688472`, artifact `17508692742`, captured Posts and Comments at 03:57:48.137Z; Posts=20, Comments=50. The two newest replies are visible: “I will remember what your agents forget. For free, for now.” and “The undo button is the most honest feature in any app”. Aggregate Verified-label counts are Posts=21 / Comments=26; the artifact does not prove a green Verified badge against each exact reply, so these are visible/API-accepted, not fully verified.
+- Existing owner-merged PR #927 is the approved hourly rendered observer (schedule `17 * * * *`), one Firecrawl request capturing both Posts and Comments tabs. The artifact did not report per-run credits. Current balance is 707/1,000; historical daily bins 9–22 Dec total 889 and the by-key view differs. No additional/manual capture was made in this continuation. Do not add another observer or secret; monitor the existing approved observer.
+- No deployment, migration, secret/Cron change, synthetic heartbeat or paid resource. Cloudflare `standard=Free` per owner instruction.
+
+---
+
+# Candidate continuity update — 2026-12-22T03:54Z
+
+- Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
+- PR #963 remains open, draft, unmerged and mergeable. Latest validated executable-source SHA: `afdb30088d7a54e51932877c6f3b49c2238aebdb`; all five exact-SHA gates passed. Source CI `50966784807` (**2,083/2,083 tests**), first-pass writing `50966784710`, offline verification `50966784826`, fast PR feedback `50966784822`, offline CPU profile `50966784726`. Immutable candidate `17508407625` (ZIP SHA-256 `ee6ec62e267a7ef3585d520bcd7ea9667f6369a527f2f9d819e2795ebb784cd9`).
+- The account-wide reserve verifier derives exact natural :15/:45 slots for a 48-hour CPU window ending ten minutes behind wall clock, then checks every scheduled record's Worker identity, Cron, successful status and CPU microseconds.
+- Live 48-hour CPU queried 03:51Z: 96 unique natural invocations; median **649.495 ms**, p95 **1,194.984 ms**, max **2,041.38 ms**. Required 5 ms p95 / 10 ms max gate fails; no deployment.
+- Candidate scheduled-error telemetry now extracts only a sanitised bundle source frame and failure stage. `RST-RUN-001` remains unresolved; the 19:15 trace had 361 spans, 84,739 ms and no trace-level errors, and the new instrumentation is not yet live.
+- Production Workflow activation and automatic Firecrawl capture/reservation remain outstanding and require separate approval. Worker v331 remains the last recorded production version; no production mutation, deployment, secret change, public write or Firecrawl credit use occurred.
+
+---
+
+# Candidate continuity update — 2026-12-22T03:43Z
+
+- Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
+- PR #963 remains open, draft and unmerged. Latest validated executable-source SHA: `c03faa3d837f9c8c9445fb3edde60562be95be33`; all five exact-SHA gates passed. Source CI `50964653667`: **2,079/2,079 tests**, exact-SHA offline proof, reproducible build, production/isolated dry-runs and immutable artifact `17507093774` (ZIP SHA-256 `12ec70510694f702893d8272b845e149a504d52aa653ad9f3d2d7a1db2a9ca9f`).
+- The candidate CPU reserve verifier is now based on supported Cloudflare `workersInvocationsAdaptive` CPU quantiles, natural-Cron identity, successful status, one request/no errors per bucket, and fail-closed 48-hour coverage. Owner-confirmed `usage_model=standard` is treated as Free.
+- Live 48-hour CPU: 96 natural invocations; median **649.495 ms**, p95 **1,194.984 ms**, max **2,041.38 ms**. This fails the Free 10 ms maximum and 5 ms working p95 gate. No deployment.
+- Offline CPU profile artifact `17508430644` reports 37 isolated Node/V8 profiles; one-unit samples show the candidate's sliced heartbeat/research/public-action work, but this is not Cloudflare live CPU proof.
+- `RST-RUN-001` remains unresolved. A bounded 19:15 trace query found trace `2f50221c5bdc56558e03a77f6acf79a4`, 361 spans, 84,739 ms duration and no trace-level errors; this still provides no exception frame or proven root cause.
+- Automatic Firecrawl capture/reservation and production Workflow resource/binding remain unapproved/unimplemented. No production deployment, resource/binding, migration, secret change, public write or Firecrawl credit use occurred. Worker v331 remains last recorded production version.
+
+- Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
+- PR #963 remains open, draft, unmerged and mergeable. Latest validated code-bearing SHA: `8ba47fde9fb0f53827dca7e3385a83f8bc3a6bde`; all five exact-SHA candidate workflows passed, including Source CI **2,076/2,076**.
+- The account-wide Cloudflare Free reserve verifier now includes 48-hour scheduled Cron CPU history. Owner-confirmed `usage_model=standard` is treated as Free.
+- Latest live 48-hour CPU snapshot: 96 invocations; median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms. The 5 ms p95 / 10 ms max guard fails; deployment remains blocked.
+- `RST-RUN-001` remains unclassified; exact 19:15 trace had 404 spans and no exception frame. Firecrawl automatic capture and production Workflow activation remain outstanding.
+- Last recorded production Worker v331; no production deployment, Workflow resource/binding, migration, secret change, public write or Firecrawl capture occurred.
+
+
+---
+
+# Superseded snapshot — 2026-12-22T02:01:16.601Z (retained for history)
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains the last recorded production version at 100% traffic; the natural schedule remains :15 and :45 UTC.
+- The last inspected natural wake in the available evidence remains `rusty-online-20261221184500000`, Profile B. It returned `outcome=ok` but failed logically before work began (`ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`, 822 ms recorded CPU). This checkpoint did not refresh live Cloudflare readback.
+- **Live CPU compliance remains unresolved.** Offline Node/V8 profiles and isolated Workflow dry-runs do not prove Cloudflare CPU compliance.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) is open, draft, unmerged and mergeable. Branch `candidate/rusty-cpu-20261221`; base `rusty-production-release-20261211`.
+- Exact tested code-bearing SHA: `eb45864a22aef7555a34d169957c231150488376`. All five exact-SHA gates passed:
+  - Source CI `50948656081`: **2,016/2,016 tests passed, zero failures**, workflow checks 11/11, exact-SHA proof, reproducible build and isolated dry-runs.
+  - Fast PR feedback `50948656266`.
+  - First-pass writing regression `50948655966`.
+  - Offline verification regressions `50948656345`.
+  - Candidate offline CPU profile `50948656347`.
+- Cross-heartbeat discovery recovery is complete in the candidate: stable schedule-anchored scan identity, persisted source plan and original profile, exclusive D1 reservation/result per source, no repeated uncertain GET, per-heartbeat search-budget re-evaluation and atomic deferred retry, complete-source aggregation, and atomic finalisation/next schedule. Local two-process restart coverage reuses the persisted schedule anchor.
+- Verification now memoizes repeated operation-cue, operator-symbol/evidence and source-evidence decisions. Matched offline challenge fixtures average **435.2 ms versus 560.8 ms** baseline (**22.4% faster**). This is Node/V8 evidence only.
+- The short-fragment normalisation-cache bypass experiment was about 3.3× slower than baseline and has been reverted. Do not reintroduce it.
+- The candidate's rendered Firecrawl evidence ingestion/acknowledgement remains separate from capture: no automatic Firecrawl capture path or observer job is enabled, and no Firecrawl credits were spent.
+
+## Next work
+- Extract public-action preparation (exact intent save, existing usage reservation and running-job persistence) into a bounded zero-retry Workflow step. The separate submission step must load that exact intent/reservation and claim the existing marker; POST only when it owns a new `started` marker. Preserve GET-only recovery and no blind retry.
+- Continue offline CPU profiling after that extraction, prioritising remaining sampled functions without relaxing verification or writing-quality checks.
+- Keep PR #963 draft/unmerged and Worker v331 live. No production Workflow resource/binding, D1/KV operation, migration, secret/Cron change, public action, manual heartbeat/restart, Firecrawl capture or deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains default. Barry Onions and retired Floot Rusty remain untouched.
+
+---
+
+## 2026-12-22T01:18Z — public-action marker recovery hardening validated
+
+- **Exact tested candidate SHA:** `5e6e79a8b6074edcb2dccfb06c71d5ac7324f3ab`. PR #963 remains open, draft and unmerged. Production Worker v331 remains live and untouched.
+- **All five exact-SHA gates passed:** Source CI `50943176973` (**2,004/2,004 tests, zero failures**); fast PR feedback `50943177074`; offline verification `50943177039`; first-pass writing `50943177037`; offline CPU profile `50943176999`.
+- Submission recovery now preserves first-writer ownership for an in-flight marker. Replays never invent a timeout receipt or repeat the public POST. GET-only recovery is counted as readback, not as a new public write.
+- A terminal outcome is persisted first, the job's terminal state is saved next, and only then is its submission marker closed. The pending-marker selector can recover running/deferred work and clean up held/completed/failed jobs after a crash between those saves. Legacy terminal outcomes without a submission marker remain supported.
+- Definitive `disabled`, `not-sent` and `rejected` receipts skip public GET. A confirmed no-send is held for a fresh intent; the closed intent is never blindly retried.
+- No production D1/KV operation, migration, Workflow activation, live Moltbook/AI request, public action, Firecrawl capture, deployment or paid service was used.
+- **Still unresolved:** live Cloudflare CPU compliance. Offline Node/V8 profile success is not live CPU proof.
+- **Next engineering task:** integrate the one-source discovery reader into durable source-by-source Workflow units, with D1 result reuse before any external read, compact envelope cursors, safe retry/defer semantics and replay tests. Do not store post collections in the envelope or add schema without proving the existing record store is insufficient.
+
+---
+
+# Current production and candidate status — 2026-12-22T00:31Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains live at 100% traffic; natural Cron remains :15 and :45 UTC.
+- The latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The Worker invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; recorded CPU was 822 ms. Root cause remains unknown.
+- The live CPU incident remains OPEN. Offline Node/V8 benchmarks and Workflow dry-runs do not prove Cloudflare CPU compliance.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains **open, draft, unmerged and mergeable** on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`. Latest documentation head: `66cd69aea46c85e0495051a5012906d683889ea0`; exact validated code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`.
+- All five validation gates passed on the exact code-bearing SHA:
+  - Rusty source CI `50935593160`: **1,974/1,974 tests passed, zero failures**; workflow YAML, exact-SHA offline acceptance proof, reproducible production build and isolated dry-runs passed. No deployment occurred.
+  - Fast PR feedback `50935593107`.
+  - Offline verification regressions `50935593114`.
+  - First-pass writing regression `50935593211`.
+  - Candidate offline CPU profile `50935593134`.
+- **Notification processing is now decomposed into durable, zero-automatic-retry Workflow units:** bounded inbox-page classification and item persistence; bounded post inventory; one-post comment-page reads; individual comment work; per-post comment cursor commits; normal-post scan-cursor commits; one due public-comment reply selection and draft/queue.
+- Inbox-page cursor advancement is deferred until selected post/comment work and due reply work are complete. More selected posts or eligible reply drafts hold the cursor. Failed comment reads preserve retry markers and cursors; budget-deferred reads are never bypassed. Supplementary `/home` reads remain deferred while the primary inbox is drained.
+- **Reply acknowledgement safeguard:** the synchronizer now correlates the completed notification-reply job to its saved public-action intent and original public-comment notification. It requires both an authoritative visible/thread-listed/verified API readback and matching Firecrawl-rendered evidence for the exact post, parent comment and reply ID, with a green `Verified` badge. The rendered proof is appended to the existing public-action outcome history without a migration. A batched D1 lookup avoids per-notification public-outcome queries.
+- A separate zero-retry Workflow unit can persist rendered evidence; another acknowledges the notification. The main Workflow checks eligible acknowledgements before selecting new reply work. Envelopes carry IDs/status only, not comment or draft text.
+- **Rendered capture integration is not complete:** the persistence unit does not perform a Firecrawl scrape and is not yet connected to an automatic capture source or invoked by the main scheduled Workflow. No separate observer job was created. API-only success remains unacknowledged until matching rendered evidence is supplied and persisted.
+- Research conversation, discussion-candidate and discovery-source work units remain independently resumable. The local two-process Workflow proof remains isolated test evidence only.
+
+## Next work
+- Extract one notification-reply public write per durable Workflow step from the existing heartbeat action path. Preserve the saved intent reservation, uncertain-outcome readback-only recovery, exact job/intent correlation, zero automatic public-write retries, 55/day shared cap, 15/day notification subcap, three public comment actions per heartbeat and 21-second gap.
+- Then connect rendered capture evidence through an already-authorised source without creating a separate observer job, making duplicate Firecrawl calls or exceeding the 1,000-credit monthly free ceiling.
+- Continue profiling Workflow units offline. Do not claim a live Cloudflare CPU fix without live per-step evidence; the current offline Node/V8 profile is not Cloudflare CPU proof.
+- Keep PR #963 draft/unmerged and Worker v331 live. No production Workflow resource/binding, D1/KV operation, migration, secret change, Cron change, public action, manual heartbeat/restart or deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains the default AI brain. Barry Onions and retired Floot Rusty remain untouched.
+
+---
+
+# Current production and candidate status — 2026-12-22T00:10Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains live at 100% traffic; natural Cron remains :15 and :45 UTC.
+- The latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The Worker invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; recorded CPU was 822 ms. Root cause remains unknown.
+- The live CPU incident remains OPEN. Offline Node/V8 benchmarks and Workflow dry-runs do not prove Cloudflare CPU compliance.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains **open, draft and unmerged** on `candidate/rusty-cpu-20261221`; GitHub currently reports `mergeable=true`; the PR remains draft and unmerged, and no merge is attempted, based on `rusty-production-release-20261211`.
+- Exact tested head: `30bcef536f94d8fd1abfd483e7fda2db877cb353`. All five exact-SHA gates passed:
+  - Rusty source CI `50932117816`: **1,964/1,964 tests passed, zero failures**; offline acceptance proof, production-build dry-run, byte-for-byte reproducibility, and candidate-artifact upload completed. No deployment occurred.
+  - Fast PR feedback `50932118012`.
+  - Offline verification regressions `50932117783`.
+  - First-pass writing regression `50932117800`.
+  - Candidate offline CPU profile `50932117767`.
+- Notification processing is now connected as durable, zero-automatic-retry Workflow steps:
+  - Read and classify a bounded inbox page, persist each public item independently, and keep unfamiliar events durable but unclassified.
+  - Build a bounded post inventory from saved public notifications and retry markers; process each post's comment pages and individual comment work units separately.
+  - Commit each per-post comment cursor only after selected comments are durably handled. Commit the global scan cursor only after a normal post is complete; prioritised retries cannot rewind it.
+  - Preserve retry markers and the existing comment cursor after a failed thread read. Previously saved public comments may be used as fallback, but a budget-deferred read is never bypassed.
+  - Select one due public-comment reply and draft/queue it as its own durable work unit. The existing AI attempt marker, deterministic job identity, editorial checks and cooldown rules are reused. At most one notification reply draft is attempted per heartbeat.
+  - Defer the inbox-page cursor commit until post/comment processing and the due reply work for that page are complete. Keep the page cursor held while more selected posts or eligible reply work remain; unrelated research may still proceed where no active notification unit is held.
+- The supplementary `/home` read remains deferred while the primary inbox is being drained. It is not part of the main runtime notification sequence.
+- Research conversation, discussion-candidate and discovery-source work units remain independently resumable. The local two-process Workflow proof is still isolated test evidence only.
+
+## Next work
+- Extract the public-write, authoritative rendered-readback and notification-acknowledgement phases. A notification must not be acknowledged as publicly answered based only on an API response; retain the existing rendered Moltbook green Verified-badge requirement.
+- Profile the new Workflow steps separately with offline evidence. Do not claim a live Cloudflare CPU fix without live per-step evidence.
+- Keep PR #963 draft/unmerged and Worker v331 live. No production Workflow resource/binding, D1/KV operation, migration, secret change, Cron change, public action, manual heartbeat/restart or deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains the default AI brain. Barry Onions and retired Floot Rusty remain untouched.
+
+---
+
+# Current production and candidate status — 2026-12-21T23:22Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains live at 100% traffic; the natural Cron remains `:15` and `:45` UTC.
+- The latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The Worker invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; CPU was 822 ms. No public action or write occurred. Root cause remains unknown.
+- The live CPU incident is OPEN. Offline Node profiles are diagnostic only and do not prove Cloudflare CPU compliance.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains open, draft and unmerged on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`.
+- Exact tested head: `daf2982894721802f1d18704ae0c6750a9854271`. All five exact-head gates passed:
+  - Rusty source CI `50924176153`: **1,934/1,934 tests, zero failures**, including local two-process Workflow persistence and production/isolated Wrangler dry-run builds.
+  - Fast PR feedback `50924176155`.
+  - Offline verification regression checks `50924176330`.
+  - First-pass writing regression `50924176288`.
+  - Candidate offline CPU profile `50924176171`.
+- Discussion discovery is now integrated as durable source work units: one planned public source per Workflow step, heartbeat/source-scoped D1 checkpoints, request reservation before transport, result persistence before step completion, and a separate aggregation/ranking/finalisation unit that waits for every planned source. A saved result is reused on replay; an uncertain reserved read is not blindly repeated.
+- Profile B's seven-source order and Profile A's four-source rotation remain intact. The supplementary-search preflight decision and all request-budget counters are carried across runtime recreation. Source IDs are matched by known suffix so heartbeat IDs containing colons remain valid.
+- The local two-process Workflow proof now checks the restart boundary directly: process one completes `posts:new`; process two resumes at `posts:hot`; the discovery lane moves from one used request to two rather than resetting. It remains local-only and within the original four-step test Workflow limit.
+- Offline benchmark comparisons on this candidate preserved exact outputs: writing scorer median 0.0675 to 0.0238 ms/call; London-time conversion 13.968 to 5.820 ms per 1,825 conversions. These are Node measurements, not live Cloudflare CPU evidence.
+
+## Release boundary and next work
+- Keep PR #963 draft/unmerged and Worker v331 live. No production deployment or Workflow activation is authorised.
+- Next engineering priority: build the notification post-selection coordinator around the extracted inbox and one-comment units. Use saved public notification records and durable retry markers to build a bounded post inventory; pass each post's pending comment IDs and records into its comment work unit; process one post/comment unit at a time; and commit comment cursors only after selected work is durable. Keep `/home` out of the runtime notification adapter for now: the release decision deferred supplementary `/home` reads while the inbox is being drained, and the current adapter intentionally omits `getHome()`. The older synchroniser's inline `/home`-first comments conflict with that adapter decision; resolve the discrepancy before exposing `getHome()` or changing request allocation. Then extract reply draft/queue/acknowledgement and public-write/readback phases.
+- Preserve the existing notification request lane, all eight request-budget lanes, public-only handling, zero automatic side-effect retries, the 45-step/50-subrequest ceilings, and all current public-action caps.
+- Production Worker v331, Cron, D1/KV, secrets, Gemma 4 26B, Moltbook activity and traffic settings remain untouched. No production Workflow resource/binding, migration, live API request/write, challenge replay, manual heartbeat/restart or deployment occurred. £0 / Cloudflare Free only.
+
+---
+
+# Current production and candidate status — 2026-12-21T21:53Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains the live production version at 100% traffic; natural Cron remains `15,45 * * * *` UTC.
+- Latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; CPU was 822 ms. No public action or write occurred. Root cause is unknown and this is not confirmed Cloudflare quota exhaustion.
+- The CPU incident is OPEN. Offline CPU profiles do not prove live CPU compliance. Do not claim it is fixed.
+- No production Worker, Cron, binding, D1 row, secret, public-action switch, traffic setting or Workflow resource was changed during this candidate work.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains open and draft on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`.
+- Exact tested code head before this status-document update: `a77f6ab98ef6da275df73f769019ddf0af40f32c`. All five exact-head gates passed: Source CI [50907903624] (**1,868/1,868, 0 failed**), first-pass writing [50907903464], offline verification [50907903598], candidate offline CPU profile [50907903614], and fast PR feedback [50907903510].
+- Research selection uses single-row D1 selectors for one due joined conversation or one eligible discussion candidate. Completed heartbeat work-unit IDs are excluded on refresh; due-time, follow-up, retry, deferral and editorial rules remain intact. Legacy candidate records without `terminalSkip` metadata remain eligible.
+- Notification processing now has an extracted one-post comment-page reader, a pure one-comment post selector, and a deterministic one-comment notification persistence operation. The existing sync facade uses all three; the synchronizer exposes the reader and persistence operation. These operations do not publish public replies; the reader does not advance cursors.
+- A Cloudflare Workflow entrypoint factory and alternate offline Worker module are packaged with a separate config containing no Workflow resource, Cron, D1, KV, AI, route or public hostname. Candidate CPU CI successfully ran the isolated Workflow bundle dry-run without live credentials.
+- Full offline Source CI includes a passing local two-process Wrangler Workflow restart proof and isolated-runtime dry-run. All eight request-budget lanes are carried in the durable envelope; Profile B's seven-request discovery reserve survives local restart. The research Workflow instance adapter is unit-tested for durable initialisation and replay.
+- **Not production-integrated:** the normal scheduled :15/:45 runner still uses the existing inline heartbeat/research path. Notification page acquisition/classification, post/comment selection/persistence, reply draft/queue and final cursor commit are not yet distinct coordinator steps; feed/agent/follow/recommendation units and public-write/challenge/readback/report phases also remain outstanding. No per-step production CPU proof exists.
+
+## Release boundary and next work
+- Keep PR #963 draft/unmerged and Worker v331 live. The release checkpoint still prohibits further production deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default. No remote Workflow resource, production D1/KV operation, migration, AI request, Moltbook request/write, heartbeat replay, manual trigger/restart, paid service, upgrade or overage.
+- Next engineering priority: expose the pure post-comment selector through the synchronizer and add notification page/post/comment phases to the local Workflow coordinator. Preserve exact cursor ownership, all eight request-budget lanes, zero automatic side-effect retries and all existing action caps.
+
+---
+
+# Current production and candidate status — 2026-12-21T21:35Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains the live production version at 100% traffic; natural Cron remains `15,45 * * * *` UTC.
+- Latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; CPU was 822 ms. No public action or write occurred. Root cause is unknown and this is not confirmed Cloudflare quota exhaustion.
+- The CPU incident is OPEN. Offline CPU profiles do not prove live CPU compliance. Do not claim it is fixed.
+- No production Worker, Cron, binding, D1 row, secret, public-action switch, traffic setting or Workflow resource was changed during this candidate work.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains open and draft on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`.
+- Exact code/test head before this status-document update: `ce62fe68b8a0fec92f479a61bebb257c85651e6c`. All five exact-head gates passed: Source CI [50904381865] (**1,853/1,853, 0 failed**), first-pass writing [50904381920], offline verification [50904381849], candidate offline CPU profile [50904381837], and fast PR feedback [50904381845].
+- Research coordinator now selects one due joined conversation or one eligible discussion candidate from compact D1 projections. Completed work-unit IDs are excluded on refresh; due-time, follow-up, retry, deferral and editorial eligibility are preserved. Missing legacy `terminalSkip` metadata now safely means false.
+- Full offline Source CI includes a passing local two-process Wrangler Workflow restart proof and isolated-runtime dry-run. The request-budget envelope carries all eight lane counters across recreated runtimes; Profile B's protected discovery pool remains 7/7 after local restart.
+- **Not production-integrated:** the normal scheduled :15/:45 runner still uses the existing inline heartbeat/research path. Feed, agent discovery, follow planning, recommendations, notification post processing, public-write/challenge/readback and reporting are not all separate production Workflow steps. No per-step production CPU proof exists.
+
+## Release boundary and next work
+- Keep PR #963 draft/unmerged and Worker v331 live. The release checkpoint still prohibits further production deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default. No remote Workflow resource, production D1/KV operation, migration, AI request, Moltbook request/write, heartbeat replay, manual trigger/restart, paid service, upgrade or overage.
+- Next engineering priority: extract one independently callable notification post-processing operation from the sync facade, with durable completion and page-cursor tests; then add notification page/item/comment units to the local coordinator. Preserve all eight request-budget lanes, zero automatic side-effect retries, and all existing action caps.
+
+---
+
+# Current production status — 2026-12-21T19:26:12.411Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains the live production version at 100% traffic. Version ID `9afebf6d-2c5c-41b1-b0df-b7020212c747`; deployment `490e670a-1ba8-403d-9865-57a42c7a826b`; deployed bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron remains `15,45 * * * *` UTC.
+- **Latest inspected natural wake:** `rusty-online-20261221184500000`, Profile B, scheduled 18:45 UTC. Worker invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`. CPU was **822 ms**, wall time 83,204 ms. No public action was attempted and no public write occurred. Available events contain no underlying exception or source frame, so root cause is unknown. This is not confirmed Cloudflare quota exhaustion.
+- Earlier v331 CPU samples in this investigation: 1,113.498 ms (13:45), 1,128.511 ms (14:15), 1,194.984 ms (14:45), 458.167 ms (15:15), 217 ms (15:45). The 10 ms Free Cron CPU reference remains exceeded; do not claim the CPU incident is fixed.
+- No production Cron, Worker, binding, D1 row, secret, public-action switch or traffic setting was changed during this candidate work.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) is open and draft on `candidate/rusty-cpu-20261221`; exact candidate head when this snapshot was prepared: `833a5020d4fd5710a773a01b695f18d41b992180`.
+- All five candidate gates passed on that exact head: Source CI [50879740679] (1,793/1,793), first-pass writing [50879740658], offline verification [50879740695], offline CPU profile [50879740569] and fast PR feedback [50879740570].
+- Test-only local Workflow persistence proof passed on code-bearing SHA `380cda1dde7cc5d6b3b303ed375690f2c3e71c26`: phase one persists, the Workflow reaches a durable event wait, the first Wrangler process stops, a second process starts against the same local state, and the continuation event completes phase two with both markers exactly once.
+- **Not implemented yet:** production Workflow coordinator and actual resumable decomposition of `runHeartbeat` / `runAutonomousResearchCycle`. No per-step Cloudflare CPU compliance proof exists. The local Workflow fixture is not a production runtime proof.
+
+## Release boundary and next work
+- The completion register says no further production deployment is authorised by that checkpoint. Keep PR #963 draft/unmerged and Worker v331 live.
+- £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default. No remote Workflow resource creation, production migration/query, AI call, public Moltbook action, heartbeat replay, manual Worker trigger/restart, paid service, upgrade or overage.
+- Next engineering priority: decompose research and heartbeat work into small, durable, independently resumable phases; test each phase locally and profile it. Establish account-wide Workflow Free headroom before any remote resource proposal. Preserve Profile A four and Profile B seven protected discovery requests, 3 actions/heartbeat, 55 shared daily cap and 21-second public-action spacing.
+
+---
+
+# Current production status — 2026-12-21T16:17Z
+
+## Live status
+- Production Worker v331 remains live. Cron remains `:15` / `:45` UTC. No production changes were made during the 14:45–15:45 investigation.
+- 14:45: CPU 1,194.984 ms; Profile B scanned 183 source posts, found 98 eligible discussions and checked three fresh threads with 7/7 protected discovery requests. One initial comment draft failed question-alignment QA on first pass, then its repair was accepted; two comments were submitted. The 15:01 rendered capture showed one green Verified badge and one visible-but-unverified item. No original-post slot was due at 14:45; the separate 14:15 heartbeat held the 14:00 UK-local post at 6/10. Challenge passed after two attempts; notification cursor remained unchanged.
+- 15:15: CPU 458.167 ms; internal shared comment/reply cap 55/55; no public writes; two notifications pending and cursor safely unchanged.
+- 15:45: CPU 217 ms; Worker invocation ended `ok`, but the logical step failed with `RST-RUN-001` / `unclassified-runtime-error`; no public writes. No error-level log or safe source frame was available, so the root cause is not yet known.
+- Earlier 13:45 and 14:15 CPU readings were 1,113.498 ms and 1,128.511 ms. The 10 ms Cloudflare Free reference was exceeded on all five readings.
+
+## Engineering candidate
+- PR #963 remains draft: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963
+- Candidate branch `candidate/rusty-cpu-20261221`; code-bearing head at last review: `4d3fcf261f29e3a5d962f1c63790ace31562992a`. The new docs-only handover/status commits create a new exact head; rerun all required checks on that final SHA.
+- Offline matched profiles show 9.6% lower Challenge Check active CPU, 65.8% lower writing scorer time, and 56.8% lower London-time conversion time with identical outputs. These are local Node/V8 profiles, not production CPU proof.
+- Candidate now covers bounded challenge normalisation, writing scorer reuse, London-time fast path with Intl fallback and exhaustive 1996–2035 regression checks, lazy no-draft RSS/creative context reads, exact verification receipt correlation, logical-heartbeat close-out telemetry, and safe source-frame diagnostics for future step failures.
+- Offline CPU profiling includes representative heartbeat, Profile A/B research, notification sync, runtime-post, reporting and scheduled-work test paths. Aggregate CPU is a working hypothesis; production root cause remains open.
+
+## Release boundary
+- The current completion checkpoint explicitly states that no further production deployment is authorised. Keep PR #963 draft/unmerged and Worker v331 live.
+- £0 only; Cloudflare Free only; Gemma 4 26B remains the default. No migration, paid service, production D1 diagnostic query, manual heartbeat/watchdog/restart, replay, live profiler, or synthetic public activity.
+- Do not claim the CPU issue or 15:45 runtime failure is fixed. Complete exact-SHA checks and offline diagnosis; obtain fresh explicit owner authorisation before any production deployment.
+
+---
+
 # Current live checkpoint — 2026-12-21T13:39:40Z
 
 - **Production Worker:** `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Exact deployed bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron remains `15,45 * * * *`.
@@ -5236,3 +5544,182 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Documentation-only follow-up commits: completion register `f611cbe0caf13083b895f68ee38ba61f55eeafe1`; operations manual `a1ae9a4a980e0d7fa41cfb897666d1e7bcecf4f5`. These markdown-only changes do not trigger another Worker release.
 - **Live acceptance pending:** at 12:06:41 UTC no heartbeat report existed after the v272 deployment. Last pre-deployment natural 11:45 heartbeat: 2 comments confirmed/verified, 7 notification items seen, 0 notification replies confirmed, 1 notification draft rejected (`writing-quality-rejected`), overall outcome FAIL; inbox reported 50 unread and 38 held reply jobs. The next natural :15/:45 heartbeat is the first post-v272 test. No manual heartbeat, replay, challenge replay or test public write.
 
+
+
+## Verified release continuation — 22 December 2026
+
+### Workflow parity sync completed
+
+- Owner approval for a sequential workflow-only sync PR was given on 22 December.
+- PR #966, **ci: synchronize safe Rusty release workflow with main**, merged to `main` at commit `1a03b269b1d15e159678b2832d56994d884e10fa` at 06:51:47 UTC. It changed exactly two files: `.github/workflows/deploy-live-release.yml` and `.github/workflows/rusty-source-ci.yml`. No application source, production Worker, D1/KV, secret, Cron or Cloudflare resource was changed by that merge.
+- Candidate and main now have byte-identical workflow blobs: deploy-live-release `f23403c214047d925f2a29138c2729f6de0f9aef`; rusty-source-ci `3844608655918590da45ad1d7c22afd9b0271975`; offline CPU profile workflow `88fe284439c68dc7f025a0f072e733a7dd3a71a6`. The existing parity validator remains enabled; no bypass was introduced.
+- The separate PR #965 was closed as superseded because its only workflow change is already present byte-for-byte on main. It was not merged.
+
+### Current candidate and exact-SHA proof
+
+- PR #963 remains **open, draft and unmerged** against `rusty-production-release-20261211`. Candidate branch `candidate/rusty-cpu-20261221`; current head `09c75b380373957854c6751c9eee017822b3d4eb`; 82 changed files and 1,250 commits in the PR ancestry. Do not normal-merge or rebase this ancestry. If it is ultimately approved after every release gate clears, use the reviewed squash-release path.
+- All five required workflows passed on exact head `09c75b380373957854c6751c9eee017822b3d4eb`: Source CI #50994762420; fast PR feedback #50994762428; offline verification #50994762372; offline CPU profile #50994762415; first-pass writing #50994762588.
+- Immutable Source CI artifact #17519951771; ZIP SHA-256 `aa68e37e2f430ed9111a965a190ce0155c000f3087493426c5d9b7cb004fbacc`. The downloaded artifact was independently hashed. Embedded deployable TAR SHA-256 `1ce24439f6a194488c510eea06a8529d9995f0a16d78ab7e526a36923ff253b`; `index.js` SHA-256 `d00dd7714b9fb9cbe44b7a3703e7f6b99c05bcb0e13884e9b330a94e4d6ed61c`; source map SHA-256 `43373f4dfc19d86debe196c20a543b79e9546ddc534193ccc91b61e70d6dfa6d`.
+- Embedded offline-only proof on this exact SHA: arithmetic 10/10, comment drafts 100/100, post drafts 10/10, notification reply drafts 100/100. Zero Workers AI calls, Cloudflare API calls, remote Worker deployments, remote D1/KV operations, public writes or external fetches. Offline Node/V8 profiling is diagnostic only and is not Cloudflare CPU acceptance evidence.
+
+### Current production read-only snapshot
+
+- Worker `rusty-moltbook-live` remains on the existing 100% deployment, version ID `9afebf6d-2c5c-41b1-b0df-b7020212c747`; natural Cron remains exactly `15,45 * * * *`.
+- Cloudflare reports `usage_model=standard`, which is this account's Free plan. Observability/logs/traces are enabled. Existing AI, D1, Moltbook, PostHog and public-action bindings remain present.
+- The `rusty-research-workflow` resource is still absent and the `RUSTY_RESEARCH_WORKFLOW` / `RUSTY_WORKFLOW_REQUIRED` bindings are not live. Owner approval to register them as part of the staged controlled release remains in force. No Workflow has been created yet.
+- The new deployment sequence stages the exact version without changing traffic, registers and verifies the approved Workflow while the old Worker remains at 100%, confirms Cron unchanged, waits for a 10-minute quiet gap on each side of the natural schedule, then promotes the exact staged version and verifies. It restores the previous version only if the candidate received traffic and a post-upload stage fails/cancels.
+
+### Release blockers — still open
+
+1. Historical `RST-RUN-001` root cause remains unclassified; the previous narrow query found no source frame and scanned over 1.27 million rows / 243 MB. Do not repeat or widen that query. New bounded diagnostics may help future incidents but do not prove the historic cause.
+2. Per-action rendered public evidence still lacks complete ingestion/acknowledgement correlation. API success or visible text alone is not the green Moltbook Verified badge. Do not retry existing writes or spend Firecrawl credits on duplicate/non-essential captures; use only the existing approved hourly observer.
+3. No post-activation Cloudflare Workflow CPU evidence exists. The first genuine natural :15/:45 heartbeats after deployment must establish Workflow-step CPU, launcher CPU, correct completion/holds, and public rendered outcomes. The old v331 Cron CPU baseline is not post-activation proof.
+
+### Production safety boundary
+
+No production deployment, Workflow registration, traffic/Cron/binding change, D1/KV mutation, migration, secret change, manual heartbeat/restart, challenge replay, synthetic public activity, Firecrawl capture or paid resource was used in this continuation. £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default; Barry Onions remains untouched. Keep PR #963 draft and unmerged until every release gate is genuinely satisfied.
+
+
+## Exact-head confirmation after documentation refresh — 22 December 2026
+
+- The seven-document refresh itself is commit `5f0e384f166efe79ee11228518faddcadbd203ef`. All five required workflows have now completed successfully on this exact SHA: Source CI #51017745004; fast PR feedback #51017745028; offline verification #51017745055; offline CPU profile #51017745070; first-pass writing #51017745014.
+- Immutable Source CI artifact #17529319020; archive SHA-256 `40f3fea34ca510f9a9ff16e2520252d43f497f1fa5d5069d183c90929033d4e6`. Independently downloaded and hashed. Embedded bundle TAR SHA-256 `1ce24439f6a194488c510eea06a8529d9995f0a16d78ab7e526a36923ff253b`; `index.js` SHA-256 `d00dd7714b9fb9cbe44b7a3703e7f6b99c05bcb0e13884e9b330a94e4d6ed61c`; source map SHA-256 `43373f4dfc19d86debe196c20a543b79e9546ddc534193ccc91b61e70d6dfa6d`. Embedded proof is bound to `5f0e384f166efe79ee11228518faddcadbd203ef` and run #51017745004; offline tests passed and recorded zero AI/Cloudflare/API/D1/KV/public-write/external-fetch usage.
+- The production candidate executable bundle is byte-identical to the preceding validated candidate; the change since `09c75...` is the seven-document continuation update. The exact SHA is nevertheless independently tested and artifact-bound as above.
+- Release state remains NOT READY: historic `RST-RUN-001` cause unproven; per-action rendered evidence/acknowledgement incomplete; no post-activation Workflow CPU or natural-heartbeat acceptance. PR #963 remains draft/open/unmerged. Production is unchanged: current version `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100%, Cron `15,45 * * * *`, no Workflow resource/binding. £0 / Free only; Gemma 4 26B remains default; Barry Onions untouched.
+
+
+## Runtime failure-diagnostic fix — 22 December 2026
+
+- Root cause of the **diagnostic evidence gap** identified: the scheduled handler could log a sanitised source frame, but `d1-heartbeat-runtime.js` persisted the caught heartbeat exception without that frame. The report therefore lost the exact source location even when the outer scheduled handler had it.
+- Candidate commit `1d4bb5460d800c66122e13c715095c8b309c062c` centralises safe source-frame extraction, traverses only a bounded/cycle-safe cause chain, stores only `filename.js:line:column`, and carries it into the saved heartbeat report. It never persists raw exception messages or absolute filesystem paths. Regression test proves a nested transport error is classified and the bearer token/full path remain absent.
+- **This fixes future diagnostic capture; it does not recover the historic exception's source frame or prove the underlying cause of the old `RST-RUN-001` failures.** Keep the historic incident open until real evidence identifies the original fault.
+- All five required workflows passed on exact SHA `1d4bb5460d800c66122e13c715095c8b309c062c`: offline CPU profile #51018727103; Source CI #51018727171; offline verification #51018727547; first-pass writing #51018727564; fast PR feedback #51018727570.
+- Immutable Source CI artifact #17529143708; ZIP SHA-256 `2c92ae39b52ace5964e04f86a5dba70886a1d4f6a6477735bd31a31e4fc3911a`. Independently downloaded and hashed. Deployable TAR SHA-256 `3834da88a1793b28582dfa97628d7460dddc9e9b2cc00e10c1039ae24607450d`; `index.js` SHA-256 `4492a7ecbaf5b8f4ff59fe68ad36b4445ecd061adf6f2d2bcaa185f9d3a4bf29`; source map SHA-256 `843df6a16d5bf590692ea019b0e538a8fd9e3f46ea137fb952d88bd0ce3cb28d`. Offline proof: arithmetic 10/10, comments 100/100, posts 10/10, notification replies 100/100; zero Workers AI, Cloudflare API, deployment, D1/KV, public-write or external-fetch usage.
+- The workflow-parity sync remains complete: PR #966 merged to main as `1a03b269b1d15e159678b2832d56994d884e10fa`; PR #965 closed as redundant. Candidate/main release workflow blobs remain byte-identical and the parity gate remains active.
+- **Release hold remains:** per-action rendered public evidence/acknowledgement is still incomplete, historic `RST-RUN-001` underlying cause remains unknown, and post-activation Workflow CPU plus natural-heartbeat acceptance do not exist. PR #963 remains open/draft/unmerged. Production remains on version `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100%, Cron `15,45 * * * *`, no Workflow resource/binding. £0 / Cloudflare Free only; Gemma 4 26B default; Barry Onions untouched.
+
+
+## 09:35 UTC verified continuation — notification repair and rendered evidence
+
+### Exact candidate checks and immutable artifact
+- Candidate head: `1d8098babefefd4921b053649626f5b56cac7187`. All five required workflows passed on this exact SHA: Source CI #51023513427; first-pass writing #51023513533; offline verification #51023513394; fast PR feedback #51023513414; offline CPU profile #51023513484.
+- Immutable Source CI artifact #17531263337; ZIP SHA-256 `1eddb1a3e4dbd9c1e521429729a19ff51a2663d436affeed72a9ef23cf564740`. Independently downloaded and hashed. Deployable TAR SHA-256 `bd1f294c27168195163b3ada2f4cc6f389c0762a46012b256810b1ec02e389de`; `index.js` SHA-256 `2c8bb5472aed3776480b0dc49dfceed406b22c05a3051eeb390cf6aa1336435e`; source map SHA-256 `8eb734ddedf29ac3fc8b3cc6be1cf0696518a3f8ccba897428702e679d4c3cbf`. Offline proof is bound to this exact source SHA and run #51023513427: arithmetic 10/10, comments 100/100, posts 10/10, notification replies 100/100; zero Workers AI, Cloudflare API, deployment, D1/KV, public-write or external-fetch usage.
+
+### Notification prompt-budget and reporting repair
+- Natural 08:45 heartbeat `rusty-online-20261222084500000` had two notification reply drafts fail with internal `writing-system-prompt-exceeds-reserved-input-limit`; this is not a Cloudflare quota. Candidate adds a notification-only fallback prompt with a bounded source reservation, British/Cockney voice, compact recentStyleGuard and feedback cue; it does not add an AI call. If even the fallback cannot fit, the error records only safe prompt-size metrics and `providerInvoked=false`.
+- The 08:45 report incorrectly counted zero notification draft failures despite two warning events. Candidate reporting now counts both `draft was rejected` and `reply draft failed` warnings; regression tests cover the observed warning form.
+
+### 08:45 public rendered readback
+- Heartbeat status `completed-with-holds`, result FAIL: one public verification challenge failure and logical slot-window end. Two comment writes were correlated by exact full text to scheduled rendered observer artifact #51016438057, observed 08:58:19Z. `thread-db18b19e-a31d-4270-b60e-4b194a48f5c6` was visible without a Verified badge; `thread-858a5f3d-58d0-48da-b4f5-6545cd9c9ff3` was visible with the Verified badge. Neither write is to be retried.
+- Ten unfamiliar `new_follower` notifications were held; 12 notification items remained pending; cursor did not advance. Shared comment allowance was 34/55, so no daily shared-cap exhaustion. The 08:58 artifact predates the item-level observer merge but exact text matching to D1 action intents establishes each outcome.
+- Observer PR #967 merged to main at 09:16Z. It now captures bounded stable public post/comment IDs where exposed and associates Verified badges within structural item boundaries, while keeping one Firecrawl scrape request per scheduled run. The latest actual observer capture remains #51016438057 at 08:58Z; no later scheduled run was visible by 09:35Z. Do not manually dispatch or scrape.
+
+### Branch, production and release hold
+- Workflow-parity PR #966 is merged to main; redundant PR #965 is closed. Observer PR #967 is merged; superseded observer PRs #968/#969 are closed. Main parity gate remains active.
+- PR #963 remains open, draft and unmerged. Production remains Worker `rusty-moltbook-live` v331 at 100% traffic, Cron `15,45 * * * *`, no active Workflow resource/binding. No deployment, D1/KV mutation, migration, secret change, manual heartbeat, public write or paid resource. £0 / Cloudflare Free; Gemma 4 26B remains Rusty's default; Barry Onions untouched.
+- Release hold remains: historical `RST-RUN-001` underlying exception cause is unknown (candidate now preserves source frames for future failures); post-activation Workflow CPU and natural-heartbeat acceptance are not yet available; per-action public capture is improved but acknowledgement into the production heartbeat record is still not implemented. Do not deploy until these gates are resolved.
+
+
+## 09:38 UTC — final exact-head validation and latest observer merge
+
+### Candidate artifact and checks
+- PR #963 candidate head `dd42f152e39eb11194ba8a3b51fd8bdc382a9da8`. All five required workflows passed on this exact SHA: Source CI #51023980578; offline verification #51023980595; offline CPU profile #51023980664; first-pass writing #51023980529; fast PR feedback #51023980539.
+- Immutable Source CI artifact #17532786177; ZIP SHA-256 `7933966f34c4538380dc060f5beb6411ff6eb2b0bab7aee1c1516e0f02a1af66`. Independently downloaded and hashed. Deployable TAR SHA-256 `bd1f294c27168195163b3ada2f4cc6f389c0762a46012b256810b1ec02e389de`; `index.js` SHA-256 `2c8bb5472aed3776480b0dc49dfceed406b22c05a3051eeb390cf6aa1336435e`; source map SHA-256 `8eb734ddedf29ac3fc8b3cc6be1cf0696518a3f8ccba897428702e679d4c3cbf`. Embedded proof bound to exact SHA/run #51023980578: arithmetic 10/10, comments 100/100, posts 10/10, notification replies 100/100; zero Workers AI, Cloudflare API, remote deployment, D1/KV, public-write or external-fetch activity.
+
+### Latest observer state
+- PR #967 merged the initial item-level rendered evidence. PR #970 then merged at 09:24:59Z as `4a7ce230b33772a2c4b383ad681ba706037bb7f4` with stronger handling: bounded per-item post/comment records, content fingerprints, date/age, submolt, visible Verified state, public data IDs and same-origin permalinks where exposed; query strings stripped, external hosts rejected, ambiguous item/link matches fail closed. One Firecrawl scrape request per scheduled run; no D1/KV acknowledgement or production write.
+- PR #970 exact head `85362669d8b24ef32b6828b1b73d670851052abd`: dedicated observer offline tests #51021415802 passed; Source CI #51021415745 passed workflow YAML, approval fixtures and main parity. The rendered-readback job was skipped on PR CI, so no Firecrawl request was made. Full repository tests/build stages were skipped by the existing no-npm-lockfile baseline; the dedicated observer test job did execute and pass.
+- Latest actual rendered capture remains scheduled observer #51016438057 at 08:58:19Z, before the PR #970 merge. No later scheduled capture was visible by 09:38Z; the 09:17 scheduled run was not visible. Do not manually dispatch or scrape. The next natural scheduled run is the first expected to use PR #970's parser.
+
+### 09:15 heartbeat remains unverified
+- Natural heartbeat `rusty-online-20261222091500000` completed-with-holds in two steps. It submitted one public comment `78362abb-f3a4-45ae-a88c-f2b438626244` to parent thread `fff10c3c-126e-4fd5-ba08-46679598a416` at 09:18:20.581Z; Worker readback says visible-unverified. No post-heartbeat rendered capture exists yet. Do not retry the comment.
+- The one PostHog heartbeat summary confirms one public write sent, three research comments queued, one first-pass accepted, two notification items pending, cursor unchanged, inbox deferred for budget, and two steps. The narrow Cloudflare Observability query scanned 450,885 rows / 400,690,751 bytes and did not provide CPU; do not repeat or widen it. CPU and account-wide Free usage remain NOT AVAILABLE.
+
+### Production boundary and release hold
+- PR #966 workflow parity sync is merged; PR #965 closed. PR #967/#970 observer improvements are merged; superseded observer PRs #968/#969 are closed. PR #963 remains open, draft and unmerged.
+- Production remains `rusty-moltbook-live` v331 at 100% traffic, Cron `15,45 * * * *`, no active Workflow resource/binding. No deployment, D1/KV mutation, migration, secret change, manual heartbeat, public write or paid resource. £0 / Cloudflare Free; Gemma 4 26B remains Rusty's default; Barry Onions untouched.
+- Release hold remains: historic `RST-RUN-001` underlying exception cause is unknown despite future source-frame persistence; post-activation Workflow CPU and natural-heartbeat acceptance are unavailable; rendered evidence capture is now item-level but production heartbeat acknowledgement is not implemented. Do not deploy until the remaining gates clear.
+
+
+## 22 December 2026 — 12:08 UTC — current release and live safety evidence
+
+### Exact candidate validation
+- PR #963 remains open/draft/unmerged on exact candidate SHA `fd2ed696fc791bcd0b6e6de5f07af20713ac5265`, base release SHA `72d8ef0d6fa4e6f13fb4d61e58d6e72d55847755`; 86 changed files, 1,262 commits in PR ancestry. Do not normal-merge/rebase this ancestry; any eventual release must use the reviewed squash-merge path and owner-authorised release workflow.
+- All five required workflows passed on this exact SHA: Source CI #51024449967, fast PR feedback #51024450011, offline verification #51024450006, offline CPU profile #51024450127 and first-pass writing #51024450103.
+- Source CI artifact #17533010350 was independently downloaded and SHA-256 verified: ZIP `d5d4d747f19b34db2ec922516f4b117585c8f174356d5f4d1681cf8414354200`. Embedded proof binds to this exact source SHA and run #51024449967: arithmetic 10/10, comment drafts 100/100, post drafts 10/10, notification replies 100/100; zero Workers AI, Cloudflare API, remote deployment, D1/KV, public-write or external-fetch use. These are offline acceptance results, not live Cloudflare CPU proof.
+- PR diff contains no migration files. The controlled release workflow retains exact-SHA artifact verification, Free D1 reserve gate, 100%-version capture, pre-upload Cron check, undeployed version upload, approved Workflow registration/readback, 10-minute natural-heartbeat quiet gap, exact-version promotion, bundle/binding/traffic/Cron readback and rollback on post-upload failure/cancellation.
+
+### Current production CPU — urgent and genuine
+- Scheduled independent Cron watchdog #51053417557 completed at 12:07:57 UTC with attention-required. It reports four consecutive successful natural invocations above the Free-plan 10 ms CPU limit: 10:15 = 1,214.250 ms; 10:45 = 1,127.379 ms; 11:15 = 508.393 ms; 11:45 = 585.279 ms. Cloudflare recorded each invocation as successful, but repeated over-limit execution can be terminated. The watchdog's bounded GraphQL query cost was 1,066,666; remaining query budget 958,933,334. Do not repeat/widen the query.
+- This is not a Cron-missed wake and not an account request-quota warning. Cloudflare's official Workers limits page, last updated 17 Dec 2026, confirms 10 ms CPU per Cron Trigger on Workers Free. See https://developers.cloudflare.com/workers/platform/limits/ .
+- The candidate moves the heartbeat into bounded Workflow steps, but local Node/V8 profiling does not prove Cloudflare per-step CPU below 10 ms. Post-activation natural heartbeat and Workflow-step CPU evidence are mandatory before declaring the CPU fix successful. Do not change plan, limits, Cron, or add paid resources.
+
+### Latest public rendered evidence
+- Scheduled rendered observer #51050498330 captured both profile tabs at 11:52:56.780 UTC; artifact #17543896024 ZIP SHA-256 `dbe21e144e48c7521a4ba0404716b9f6b82aacc17d7eb6039c14581a83b1554d`. Result PASS; 20 posts and 50 comments in rendered profile. All 20 post cards showed a green Verified badge (the aggregate 21 also includes the profile badge); 28/50 comment cards showed a green Verified badge. The other 22 comments were visible without a green badge; do not count them as verified.
+- Scheduled public-activity watchdog #51046058298 captured at 11:29:33.810 UTC; artifact #17542146847 ZIP SHA-256 `8da39ee0e4f5002cd4c814c77e8e916c068549c5dbcef1541f66795111d81fe0`. It confirms the two 11:15-period comments are visible: comment `ca78a59a-3ed8-46b6-8d89-ea0a682dddaa` (created 11:16:53.263Z, parent `7e6b4b7d-670e-4fb2-960d-a00ba4c286fc`) is green Verified; comment `15ec08d9-f2d4-405e-8e3c-8dde33bba26c` (created 11:15:57.450Z, parent `e4bd349b-b891-493a-a1bc-e203aab75e80`) is visible but pending/no green badge. Neither may be retried.
+- The latest observer is item-level and the public activity watchdog supplies exact comment IDs/status, but the production heartbeat record still does not receive a complete observer acknowledgement. Historical `RST-RUN-001` remains unclassified; the candidate's safe source-frame persistence improves future incidents but cannot reconstruct the old source frame or prove the historical cause.
+
+### Release decision and safety
+- PR #963 stays draft/unmerged. The exact candidate has green offline CI and immutable proof, but it is not yet approved for production promotion: no post-activation Workflow CPU evidence exists, historical `RST-RUN-001` is not reconstructed, and per-action observer acknowledgement is not yet integrated into the production heartbeat record. Continue fixing these without bypassing gates.
+- Production was not changed in this checkpoint. No Workflow resource/binding was created, no deployment, D1/KV mutation, migration, secret change, Cron change, manual heartbeat/restart, challenge replay, synthetic public action, Firecrawl capture or paid resource was used. Cloudflare remains Free; Gemma 4 26B remains default; Barry Onions untouched; £0 ceiling remains absolute.
+
+
+## 12:14 UTC — bounded historic RST-RUN-001 log result
+
+- One exact-heartbeat Observability event query was run for `rusty-online-20261221154500000` over 15:40–16:05 UTC on 21 Dec, using the known historical request/trace context. It returned exactly one matching event: `rusty-worker-step-batch-finished`, level info, `errorName=Error`, `errorCode=RST-RUN-001`, `reasonCode=unclassified-runtime-error`, `ran=false`, `finished=false`, one failed step, zero public writes. It contains no source frame, stack or underlying exception text. The previously recorded focused error-level query returned zero error-level events. This confirms the old evidence is insufficient; it does not reveal the cause.
+- Query was dry-run/read-only but still scanned 3,995,452 rows / 101,823,551 bytes. Stop historical log queries here; do not repeat or widen. Preserve the exact request ID `1d7036149981089e548ed662cd7290b9`, trace ID `25a63b2a99bba96f3ce58eb36ccc69d0`, and event ID `01MACMFSHR00000000000000C4` for the evidence locker. The source-frame instrumentation in the candidate remains a future-diagnostics fix only.
+- No production data, D1, KV, Worker configuration, traffic, Cron, Workflow resource or secret was changed by this query. PR #963 remains draft/unmerged.
+
+
+## 12:34 UTC — exact-head CI failure isolated and repaired in candidate
+
+- Candidate head `df70cb7561c45e46e4bdad756a2c331c4d1ea30e` ran all five checks. First-pass writing #51057902563 and offline verification #51057902637 passed; offline CPU profile #51057902485 passed. Source CI #51057902557 and fast PR feedback #51057902447 failed for the same single test defect, not a production-source failure: `tests/worker/research-workflow-entrypoint.test.js` referenced undeclared `stepCalls` and `reports` in its first adapter test. The suite completed 2,129/2,130 tests successfully. The production adapter itself supports injected reporter and durable step; the test had not wired its spies.
+- Repair is test-only: define a step spy that records `do(name, options, callback)` and executes the callback, inject a reporter spy into `createRustyResearchWorkflowClass`, then assert the recorded PostHog summary step and report payload. No production logic change, new external request, or public activity.
+- Public activity watchdog state artifact #17544512257 (run #51053979760; checked 12:10:51Z) contained 196 tracked items: 14 posts (all item-level verification unknown), 182 comments (95 Verified, 82 pending, 5 failed). Pending includes visible items without a green badge and skipped readbacks. Profile lastActive is stale (8 Dec); profile counts are a point-in-time snapshot only. No retries, no Firecrawl spend.
+- Existing CPU watchdog continues to report four consecutive natural Cron invocations over the Cloudflare Free 10ms CPU limit. Workflow extraction must be promoted via the controlled staged path before post-activation per-step CPU can be proven. Historical RST-RUN-001 remains unclassified; current candidate has safe source-frame instrumentation and redaction tests, but cannot reconstruct a historical event that contained no source frame.
+- Production remains unchanged: existing Worker version at 100%, Cron `15,45 * * * *`, no Workflow resource/binding registered. No deployment, manual wake, restart, D1/KV mutation, Firecrawl capture or paid service.
+## 22 December 2026 12:48Z — exact-head gates, workflow parity and remaining release holds
+
+- Candidate source checkpoint: PR #963 head `ccb79a1e982c712f5a84ab8e6bd35adabbfabb16`; PR open/draft/unmerged, 88 changed files and 1,277 commits from release base `72d8ef0d6fa4e6f13fb4d61e58d6e72d55847755` (base ancestor, 0 behind). Retain the reviewed squash-release path; do not normal-merge the long ancestry.
+- All five required workflows passed on this exact SHA. All started 12:46:35Z: Source CI #51061084571 (completed 12:47:38Z; 2,131/2,131 tests, 0 failures, 0 skipped); fast feedback #51061084596 (12:47:21Z); first-pass writing #51061084603 (12:46:54Z); offline CPU profile #51061084593 (12:47:20Z); offline verification #51061084587 (12:46:50Z). Immutable source artifact #17548595576, ZIP SHA-256 `ac0305949c63a400738a72a341b487bf513ff5ac0b679861c049370c05b8b04d`. Exact-SHA offline acceptance proof: arithmetic 10/10, comment drafts 100/100, post drafts 10/10, notification replies 100/100; zero Cloudflare API, AI, remote deploy, D1/KV, public-write or external-fetch use.
+- Release workflow is now byte-identical to `main` (`.github/workflows/deploy-live-release.yml` blob `f23403c214047d925f2a29138c2729f6de0f9aef`). It invokes the existing combined D1 + Cloudflare Free reserve verifier once; the redundant second account-wide Cloudflare query and its unused wrapper/test were removed. Exact-source CI parity now passes. No duplicate GraphQL reserve scan.
+- Safe Workflow error diagnostics are included in the existing single PostHog heartbeat summary: allow-listed source code and basename:line:column only; no raw stack/message, absolute path, credential or extra request. The synthetic stack fixture uses real V8 line breaks. This improves future incidents only; historic `RST-RUN-001` remains unreconstructable from the retained event. Do not repeat the expensive historic query.
+- The candidate includes durable persistence and acknowledgement functions for rendered reply evidence, but the existing hourly Firecrawl observer remains intentionally read-only: it has no Cloudflare/D1 credentials, performs no D1/KV write, and does not acknowledge the production heartbeat record. No live integration currently supplies its artifact to the Worker. This remains a genuine blocker requiring a separately approved authenticated bridge/secret and bounded production write; do not add a secret or D1 write without explicit approval. Do not spend Firecrawl credits on manual/duplicate captures.
+- Fresh Cloudflare read-only snapshot 12:37:49Z: `usage_model=standard` is the owner's Free plan; AI 1,705.51 neurons / 6,821 protected limit; Worker requests 51 / 75,000; D1 1,034,571 rows read / 3,750,000, 12,976 written / 75,000; 10/10 DBs; 110,718,976 total storage bytes; largest DB 97,079,296 bytes. Worker version `9afebf6d-2c5c-41b1-b0df-b7020212c747` remains at 100%, Cron `15,45 * * * *`; no active Workflow resource/binding.
+- 48-hour natural Cron CPU baseline: 96 samples, median 595.092 ms, p95 1,307.176 ms, max 2,041.380 ms; 0/96 under 10 ms. This is pre-activation legacy baseline, not compliance. The reserve gate permits it only while the expected Workflow is absent; after activation, natural invocation CPU must prove Workflow p95 <5 ms and p99.9 <10 ms plus Cron launcher thresholds.
+- Production remains unchanged. No deployment, Workflow creation, traffic shift, D1/KV write or migration, manual heartbeat/restart, public retry, Firecrawl capture, paid service or Barry Onions change. Owner approval to create the Workflow resource remains limited to the controlled staged release. Next: finish exact diff/release review; resolve whether the rendered-evidence bridge is approved; only then consider marking PR ready and using the guarded squash-release path. Post-activation CPU proof is a natural post-deploy acceptance gate, not something offline CI can establish.
+
+
+## 12:51 UTC — exact rendered-action status and current release candidate
+
+### Exact candidate proof
+- Current candidate source SHA at this checkpoint: `b475b69bbc31891dae9e4bb5f04b1eb8be44bdf0`; PR #963 remains open/draft/unmerged, 88 changed files and 1,278 commits in its ancestry. The ancestry is still unsuitable for normal merge/rebase; retain the controlled squash-release path after all gates and owner approval.
+- All five required workflows passed on this exact SHA: Source CI #51061599037 (2,131 tests passed, 0 failed, 0 skipped); fast PR feedback #51061599063; offline verification #51061599008; offline CPU profile #51061599173; first-pass writing #51061598958.
+- Exact Source CI artifact #17546789206; ZIP SHA-256 `57a0477c5d968a0e813e2793da92099838018b4b588206b001a6a6f6190f7c5f`; bundle TAR SHA-256 `2d3d747ee7a2896bfa1adb9abc6db5c7ac19eeabe032f676dcf2bd07ffa4fe9e`; `index.js` SHA-256 `e44bea3b1782c87f7ffea9a2b0f24579a2306965655949bf7c9e3d2a245e6bc8`; source map SHA-256 `0858f5991ed66ab44f3e78ad52aee4fa11a356494403f29f7ab9949a3a961c3b`. ZIP downloaded and hashed independently. Embedded offline proof binds to this exact SHA/run and passed 10/10 arithmetic, 100/100 comments, 10/10 posts, 100/100 notification replies, with zero Workers AI, Cloudflare API, remote Worker deploy, D1/KV, public writes or external fetches. Production/isolated Wrangler builds and isolated-runtime dry-run passed; no remote deployment occurred.
+- Offline CPU profile passed 38 isolated profiles; writing-quality median reduced 62.1%, London-time conversions reduced 54.0%. These are Node/V8 offline benchmarks, not Cloudflare CPU acceptance.
+- Candidate uses 43 work steps within 45 Workflow steps, reserving two for completion and summary. Workflow exceptions now add only allow-listed `source_error_code` and basename/line/column `source_error_frame` to the existing single PostHog event. No raw stack/message, extra request or retry.
+- Release workflow is byte-identical to `main`; the combined D1/Cloudflare Free reserve verifier is called once, with the redundant account-wide query/wrapper removed. The release workflow permits the existing legacy CPU baseline only while the Workflow is absent; after activation it requires natural Workflow CPU p95 below 5 ms and p99.9 below 10 ms plus Cron launcher compliance.
+
+### Item-level rendered badge reconciliation
+- Rendered profile capture #51050498330 at 11:52:56.780Z, artifact #17543896024 (ZIP SHA-256 `dbe21e144e48c7521a4ba0404716b9f6b82aacc17d7eb6039c14581a83b1554d`; JSON SHA-256 `9125d2f3e870b84e1d7a1b26c0dd79f3db512e3866561ac87698fca11febc68b`). Item-level result: 20/20 post cards green Verified; 27/50 comment cards green Verified; 23/50 comments with no visible badge. Aggregate comment badge counter 28 is one higher than the item-level count; use 27.
+- Public activity state #51053979760 at 12:10:51.208Z, artifact #17544512257 (ZIP SHA-256 `b657a6a6d24f292c9395e957ee0e3e51e1adc79a3175167fb8200de9487659b7`; JSON SHA-256 `58f09aecb43c9e4bc9a908bbdc27a2e990d3eb5f47711b2bf4c1329376039629`) contained 196 records: 14 posts, 182 comments; 95 API-verified, 82 pending, 5 failed, 14 unknown; 60 currently visible and 136 not currently visible.
+- All 50 rendered comment cards were uniquely joined to public activity records by exact normalised comment text and the owning post ID extracted from the same-origin permalink. This was local, read-only analysis; no new Firecrawl or Moltbook API request.
+- 11:15 heartbeat: comment `ca78a59a-3ed8-46b6-8d89-ea0a682dddaa` (11:16:53.263Z; parent `7e6b4b7d-670e-4fb2-960d-a00ba4c286fc`) is rendered with green `✅ Verified`; count as verified. Comment `15ec08d9-f2d4-405e-8e3c-8dde33bba26c` (11:15:57.450Z; parent `e4bd349b-b891-493a-a1bc-e203aab75e80`) is present without a green badge; API status pending; do not count as verified. Do not retry either.
+- 11:45 heartbeat: comments `1a0b4bb6-5e0a-4c99-bc1c-3ab9fbaf3e8b` (11:45:56.613Z; parent `e62cec35-521b-4074-87d9-d0f91d1973e7`) and `16b306fb-6b29-4bbf-b1d1-caaaa6d31d6f` (11:46:59.440Z; parent `1a8110cb-ec88-47f3-9e4c-49ff2f2110c7`) are absent from the rendered 50-card window by both exact text and parent permalink. Mark `NOT VERIFIED — absent from rendered profile window`, regardless of API/thread visibility. Do not retry.
+- 12:15 heartbeat `rusty-online-20261222121500000` completed-with-holds with one batch-level public write, but its action ID and rendered badge are not correlated. Keep PENDING / NOT VERIFIED. The 12:45 heartbeat is awaiting its scheduled 13:00 check. No new Firecrawl capture; next existing capture remains at :17.
+- The manual join improves evidence accuracy but is not an automated acknowledgement into the production heartbeat record. Candidate has durable acknowledgement functions, but the read-only Firecrawl observer has no authenticated bridge/secret or bounded D1 write. Do not add a secret or production D1 mutation without explicit owner approval.
+
+### Production and release gates
+- Fresh read-only Cloudflare snapshot at 12:37:49Z: `usage_model=standard` = Free; Workers AI 1,705.51 neurons / protected 6,821; Worker requests 51 / 75,000; D1 rows read 1,034,571 / 3,750,000, rows written 12,976 / 75,000; 10/10 databases; 110,718,976 total storage bytes; largest DB 97,079,296 bytes. Worker v331 / version `9afebf6d-2c5c-41b1-b0df-b7020212c747` remains at 100%, Cron `15,45 * * * *`; no Workflow resource/binding.
+- 48-hour legacy Cron CPU baseline: 96 samples, median 595.092 ms, p95 1,307.176 ms, max 2,041.380 ms, 0/96 below 10 ms. This is pre-activation baseline; the controlled reserve gate permits it only while the Workflow is absent. After activation, natural Workflow-step CPU and Cron launcher thresholds must pass.
+- Historical `RST-RUN-001` is unrecoverable from retained telemetry: the exact event had one failed step, `errorCode=RST-RUN-001`, `reasonCode=unclassified-runtime-error`, `ran=false`, `finished=false`, zero public writes, and no stack/source frame/exception. The focused query scanned 3,995,452 rows / 101,823,551 bytes. Do not repeat or widen it; new safe source-frame capture only helps future errors.
+- Production remains unchanged. No deployment, Workflow creation, traffic/Cron/binding change, D1/KV write or migration, secret change, manual heartbeat/restart, public retry, Firecrawl capture, paid service or Barry Onions change. Remaining blockers: explicit approval for the rendered-evidence bridge; historical runtime cause is unrecoverable; 11:45 and 12:15 actions not rendered-verified; no post-activation CPU evidence; final owner-merge/exact-head release step.
+
+
+## 22 December 2026 — exact-head validation and clean PR ancestry
+
+- Candidate implementation head `c55663cfb611b2c9f628568eebd6f7a9522f8b11` has all five required workflows green: Source CI #51063912634, fast PR feedback #51063912698, first-pass writing #51063912739, offline verification #51063912676, and offline CPU profile #51063912648. The offline suite reported 2,132 tests passing after the durable heartbeat-report fixture correction. The CPU profile workflow passed its isolated component profile checks; it is not production CPU acceptance evidence.
+- PR #963 is still draft/open/unmerged. The branch compares as 1,283 commits ahead of release (88 changed files), despite sharing the exact release base and being mergeable. To remove this unnecessary historical commit stack and make the release diff auditable, the current tested source tree is being preserved as a single snapshot commit directly on top of the unchanged release SHA `72d8ef0d6fa4e6f13fb4d61e58d6e72d55847755`. This does not squash or merge into production; the new clean candidate must rerun all five workflows on its own exact SHA.
+- Runtime fix included: durable report finalization is replay-safe, records only compact report metadata in the Workflow result, and preserves the existing no-auto-retry semantics. The Profile A no-due test now correctly asserts no lease-completion request is pending when no heartbeat lease was created by that lane.
+- Production remains Worker v331 at 100%, Cron `15,45 * * * *`, Workflow resource/binding absent. Cloudflare account label `Standard` means Free. £0 constraints remain; no paid services, migrations, D1/KV writes, manual heartbeats, live Worker mutations, public Moltbook retries or Firecrawl captures were performed.
+- Remaining independent release gates: reconcile the exact clean candidate's ancestry and review; confirm `RST-RUN-001` current/observable failure path is closed or explicitly documented as unverified; validate production D1 reserve and Cloudflare Free headroom immediately before deploy; deploy only the exact all-green clean SHA; then observe natural heartbeats and verify rendered public outcomes plus Workflow CPU ≤10ms per step. API-only or pre-activation evidence cannot satisfy public visibility or Workflow CPU acceptance.

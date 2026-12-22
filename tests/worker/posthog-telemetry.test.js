@@ -308,3 +308,58 @@ test('missing exact heartbeat identifiers remain missing instead of being invent
   assert.equal(event.properties.ordinary_comments_sent, null);
   assert.equal(event.properties.research_discovery_sources, null);
 });
+
+
+test('workflow launch defers the single summary until the durable Workflow finishes', async () => {
+  const reports = [];
+  const pending = [];
+  const scheduled = withPostHogHeartbeatReporting(
+    async () => ({ action: 'workflow-started', workflowInstanceId: 'rusty-online-1', status: 'workflow-started' }),
+    async input => { reports.push(input); return true; }
+  );
+  const result = await scheduled({ scheduledTime: 1_797_803_100_000 }, {}, { waitUntil(promise) { pending.push(promise); } });
+  await Promise.all(pending);
+  assert.equal(result.workflowInstanceId, 'rusty-online-1');
+  assert.equal(reports.length, 0);
+});
+
+test('Workflow result maps to a final content-free heartbeat summary', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-22T12:15:00.000Z'),
+    result: {
+      workflowResult: true,
+      heartbeatId: 'rusty-online-20261222121500000',
+      heartbeatStatus: 'complete',
+      workProfile: 'a',
+      operationMode: 'online',
+      envelope: { stepCount: 12 },
+      publicActionWrites: 1,
+      notificationSummary: { pendingWorkCount: 9, draftAttempts: 1, draftAccepted: 0, draftFailures: 1, notificationPageCursorAdvanced: false, notificationPageCursorHasMore: true }
+    }
+  });
+  assert.equal(event.properties.heartbeat_id, 'rusty-online-20261222121500000');
+  assert.equal(event.properties.status, 'completed');
+  assert.equal(event.properties.step_count, 12);
+  assert.equal(event.properties.public_writes, 1);
+  assert.equal(event.properties.profile_a_attempted, true);
+  assert.equal(event.properties.profile_b_attempted, false);
+  assert.equal(event.properties.notification_pending_work, 9);
+  assert.equal(event.properties.notification_draft_attempts, 1);
+  assert.equal(event.properties.notification_cursor_advanced, false);
+  assert.equal(JSON.stringify(event).includes('content'), false);
+});
+
+
+test('Workflow failure summary records only allow-listed source code and a safe source frame', () => {
+  const cause = Object.assign(new Error('private nested D1 failure detail'), { code: 'D1_ERROR' });
+  cause.stack = 'Error: private nested D1 failure detail\n    at query (file:///worker/src/heartbeat.js:42:7)';
+  const error = new Error('private wrapper failure', { cause });
+  error.stack = 'Error: private wrapper failure\n    at run (file:///worker/index.js:12:34)';
+
+  const event = buildPostHogHeartbeatEvent({ error });
+  assert.equal(event.properties.source_error_code, 'D1_ERROR');
+  assert.equal(event.properties.source_error_frame, 'index.js:12:34');
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /private|file:\/\/|heartbeat\.js/u);
+  assert.ok(serialized.length < 16_384);
+});

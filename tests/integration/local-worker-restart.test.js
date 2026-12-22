@@ -7,6 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { planDiscussionDiscoverySources } from '../../src/platform/moltbook-research-sources.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const phaseOneConfig = resolve(root, 'wrangler.local-test.phase-one.jsonc');
@@ -157,6 +158,164 @@ test('local Wrangler Worker persists isolated D1 proof across a full process res
     assert.equal(concurrencyProof.winningLeaseReleased, true);
     assert.equal(concurrencyProof.publicWritesEnabled, false);
     assert.equal(concurrencyProof.externalFetchAttempts, 0);
+  } finally {
+    await stopWorker(phaseOne);
+    await stopWorker(phaseTwo);
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+
+// Separate from the D1 marker proof above: this exercises Workflow instance state and durable event-wait recovery.
+test('local Wrangler Workflow state survives a two-process restart and resumes from its saved step', { timeout: 150_000 }, async () => {
+  const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-workflow-restart-'));
+  const persistDir = resolve(temp, 'wrangler-state');
+  const port = await unusedPort();
+  const instanceId = 'local_workflow_' + process.pid + '_' + Date.now();
+  const markerId = instanceId;
+  let phaseOne;
+  let phaseTwo;
+
+  async function readWorkflowStatus(child) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error('Local Wrangler Worker exited during Workflow persistence proof.');
+    }
+    const url = 'http://127.0.0.1:' + port + '/workflow-status?instance_id=' +
+      encodeURIComponent(instanceId) + '&marker_id=' + encodeURIComponent(markerId);
+    const response = await fetch(url, {
+      headers: { 'x-rusty-isolated-test-token': token },
+      signal: AbortSignal.timeout(2_000)
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error('Workflow status returned HTTP ' + response.status + ': ' + JSON.stringify(body));
+    return body;
+  }
+
+  async function waitForStatus(child, predicate, label, timeoutMs = 30_000) {
+    const deadline = Date.now() + timeoutMs;
+    let last = null;
+    while (Date.now() < deadline) {
+      last = await readWorkflowStatus(child);
+      if (predicate(last)) return last;
+      await new Promise(resolveWait => setTimeout(resolveWait, 200));
+    }
+    throw new Error('Workflow did not reach ' + label + ': ' + JSON.stringify(last));
+  }
+
+  try {
+    applyLocalMigrations(persistDir);
+
+    phaseOne = startWorker(phaseOneConfig, persistDir, port);
+    await waitForHealth(port, phaseOne);
+    const firstHealth = await (await fetch('http://127.0.0.1:' + port + '/health')).json();
+
+    const startResponse = await fetch('http://127.0.0.1:' + port + '/workflow-start', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-rusty-isolated-test-token': token
+      },
+      body: JSON.stringify({ instanceId, markerId }),
+      signal: AbortSignal.timeout(10_000)
+    });
+    const startProof = await startResponse.json();
+    assert.equal(startResponse.status, 200, JSON.stringify(startProof));
+    assert.equal(startProof.ok, true, JSON.stringify(startProof));
+    assert.equal(startProof.instanceId, instanceId);
+
+    const waiting = await waitForStatus(
+      phaseOne,
+      status => status.workflowStatus === 'running' &&
+        status.phaseOneMarkerCount === 1 && status.waitMarkerCount === 1,
+      'durable event wait',
+      35_000
+    );
+    assert.equal(waiting.ok, true, JSON.stringify(waiting));
+    assert.equal(waiting.waitMarkerCount, 1);
+    assert.equal(waiting.phaseOneMarkerCount, 1);
+    assert.equal(waiting.phaseOneEnvelope.heartbeatId, markerId);
+    assert.equal(waiting.phaseOneEnvelope.scopeId, markerId);
+    assert.equal(waiting.phaseOneEnvelope.workProfile, 'b');
+    assert.equal(waiting.phaseOneEnvelope.phase, 'discussion-discovery');
+    assert.equal(waiting.phaseOneEnvelope.stepCount, 1);
+    const scanId = 'scan-' + Date.parse(waiting.phaseOneEnvelope.scheduledAt);
+    assert.deepEqual(waiting.phaseOneEnvelope.workUnit, {
+      kind: 'discussion-source',
+      recordId: scanId + ':posts:hot'
+    });
+    assert.deepEqual(waiting.phaseOneEnvelope.completedWorkUnitKeys, [
+      'discussion-source:' + scanId + ':posts:new'
+    ]);
+    const sourcePlan = planDiscussionDiscoverySources({
+      now: waiting.phaseOneEnvelope.scheduledAt,
+      workProfile: 'b',
+      hasSearch: true
+    });
+    assert.equal(sourcePlan.length, 7);
+    assert.equal(waiting.phaseOneEnvelope.publicWrites, 0);
+    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 6);
+    assert.equal(waiting.phaseOneEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 0);
+    assert.ok(waiting.phaseOneStubbedReadRequests >= 1);
+    assert.equal(waiting.phaseOnePublicWritesEnabled, false);
+    assert.equal(waiting.publicWritesEnabled, false);
+    assert.equal(waiting.externalFetchAttempts, 0);
+
+    await stopWorker(phaseOne);
+    phaseOne = null;
+
+    phaseTwo = startWorker(phaseTwoConfig, persistDir, port);
+    await waitForHealth(port, phaseTwo);
+    const secondHealth = await (await fetch('http://127.0.0.1:' + port + '/health')).json();
+    assert.notEqual(secondHealth.isolateInstanceId, firstHealth.isolateInstanceId);
+
+    const continueResponse = await fetch('http://127.0.0.1:' + port + '/workflow-continue', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-rusty-isolated-test-token': token
+      },
+      body: JSON.stringify({ instanceId }),
+      signal: AbortSignal.timeout(10_000)
+    });
+    const continueProof = await continueResponse.json();
+    assert.equal(continueResponse.status, 200, JSON.stringify(continueProof));
+    assert.equal(continueProof.ok, true, JSON.stringify(continueProof));
+
+    const completed = await waitForStatus(
+      phaseTwo,
+      status => status.workflowStatus === 'errored' ||
+        (status.workflowStatus === 'complete' &&
+          status.phaseOneMarkerCount === 1 && status.phaseTwoMarkerCount === 1),
+      'completion after the second process starts',
+      60_000
+    );
+    assert.equal(completed.ok, true, JSON.stringify(completed));
+    assert.equal(completed.phaseOneMarkerCount, 1);
+    assert.equal(completed.phaseTwoMarkerCount, 1, JSON.stringify(completed));
+    assert.equal(completed.phaseTwoEnvelope.heartbeatId, markerId);
+    assert.equal(completed.phaseTwoEnvelope.scopeId, markerId);
+    assert.equal(completed.phaseTwoEnvelope.workProfile, 'b');
+    assert.equal(completed.phaseTwoEnvelope.phase, 'discussion-discovery');
+    assert.equal(completed.phaseTwoEnvelope.stepCount, 2);
+    assert.deepEqual(completed.phaseTwoEnvelope.workUnit, {
+      kind: 'discussion-source',
+      recordId: scanId + ':posts:rising'
+    });
+    assert.equal(completed.phaseTwoEnvelope.cursor, null);
+    assert.deepEqual(completed.phaseTwoEnvelope.completedWorkUnitKeys, [
+      ...sourcePlan.slice(0, 2).map(source => 'discussion-source:' + scanId + ':' + source.sourceId)
+    ]);
+    assert.equal(completed.phaseTwoEnvelope.publicWrites, 0);
+    assert.equal(completed.phaseTwoEnvelope.sideEffectRetries, 0);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 2);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 5);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 0);
+    assert.equal(completed.phaseTwoEnvelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
+    assert.ok(completed.phaseTwoStubbedReadRequests >= 1);
+    assert.equal(completed.phaseTwoPublicWritesEnabled, false);
+    assert.equal(completed.publicWritesEnabled, false);
+    assert.equal(completed.externalFetchAttempts, 0);
   } finally {
     await stopWorker(phaseOne);
     await stopWorker(phaseTwo);

@@ -18,6 +18,8 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
+**Resume after disconnect:** [Deployment-readiness checklist](DEPLOYMENT-READINESS-CHECKLIST.md) — say “continue with the checklist” to resume from the recorded next action.
+
 **Change trail:** [CHANGELOG.md](CHANGELOG.md) — the single chronological record for repairs, tests, releases and operational updates.
 
 1. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — authoritative live completion register, current release checkpoint and outstanding evidence.

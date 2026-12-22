@@ -14,6 +14,28 @@ function iso(value, label) {
   return new Date(ms).toISOString();
 }
 
+function safeErrorFrame(error) {
+  // Wrapped provider/runtime errors can keep the useful frame on a nested
+  // cause. Walk only a small bounded cause chain and inspect a bounded stack
+  // window; return a basename and coordinates, never a raw path or message.
+  const pending = [error];
+  const seen = new Set();
+  for (let depth = 0; depth < 4 && pending.length > 0; depth += 1) {
+    const current = pending.shift();
+    if (!current || typeof current !== 'object' || seen.has(current)) continue;
+    seen.add(current);
+    const stack = typeof current.stack === 'string' ? current.stack : '';
+    for (const line of stack.split('\n').slice(1, 129)) {
+      const match = line.match(/([^/\\\s()]+\.(?:m?js|cjs)):(\d+):(\d+)/u);
+      if (match) return match[1] + ':' + match[2] + ':' + match[3];
+    }
+    if (current.cause && typeof current.cause === 'object') pending.push(current.cause);
+    if (Array.isArray(current.errors)) {
+      for (const nested of current.errors.slice(0, 3)) pending.push(nested);
+    }
+  }
+  return null;
+}
 function logicalId(mode, slot) {
   return `rusty-${mode}-${slot.replace(/[^0-9]/g, '')}`;
 }
@@ -197,6 +219,7 @@ export async function runScheduledHeartbeatStep({
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
   let logicalHeartbeatCloseReason = null;
+  let closedLogicalHeartbeatId = null;
   if (active) {
     // The scheduled slot is immutable across Worker restarts and continuations.
     // A refreshed step-start time must not extend one heartbeat indefinitely.
@@ -208,6 +231,7 @@ export async function runScheduledHeartbeatStep({
       : ageMs >= ageLimitMs ? logicalHeartbeatDeadlineReason() : null;
     if (closeReason) {
       logicalHeartbeatCloseReason = closeReason;
+      closedLogicalHeartbeatId = active.id;
       original = await closeAgedLogicalHeartbeat(
         repository, original, active, now, closeReason, ageMs
       );
@@ -254,7 +278,7 @@ export async function runScheduledHeartbeatStep({
   }
   if (!['start-normal-heartbeat', 'continue-logical-heartbeat'].includes(decision.action)) {
     if (decision.state !== original) await persist(repository, original, decision.state);
-    return { ...decision, ran: false, operationMode: decision.state?.mode ?? original.mode, logicalHeartbeatClosed };
+    return { ...decision, ran: false, operationMode: decision.state?.mode ?? original.mode, logicalHeartbeatClosed, logicalHeartbeatCloseReason, closedLogicalHeartbeatId };
   }
 
   let nextState = decision.state;
@@ -404,6 +428,7 @@ export async function runScheduledHeartbeatStep({
       ? String(error.message)
       : 'unclassified-runtime-error';
     const classifiedSourceCode = safeErrorSourceCodeFromError(error);
+    const sourceErrorFrame = safeErrorFrame(error);
     const classified = classifyErrorDetails('worker-step-failed', {
       error: true,
       reason: safeReason,
@@ -422,6 +447,7 @@ export async function runScheduledHeartbeatStep({
           details: {
             workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
             errorName, operationMode: heartbeat.mode,
+            failureStage: 'run-heartbeat-step', sourceErrorFrame,
             ...classified,
             reason: safeReason
           }
@@ -440,6 +466,8 @@ export async function runScheduledHeartbeatStep({
       status: 'failed',
       reason: safeReason,
       errorName,
+      failureStage: 'run-heartbeat-step',
+      sourceErrorFrame,
       ...classified
     };
   }
@@ -671,6 +699,8 @@ export async function runScheduledHeartbeatStep({
     operationMode: savedState.mode,
     firstOfficialHeartbeatAt: savedState.firstOfficialHeartbeatAt ?? null,
     logicalHeartbeatClosed,
+    logicalHeartbeatCloseReason,
+    closedLogicalHeartbeatId,
     // The Cron wrapper needs these values at the top level to enforce the
     // 21-second wait before a second step and avoid retrying uncertain writes.
     publicWrites: Math.max(0, Number(result?.publicWrites ?? 0)),

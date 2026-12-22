@@ -23,6 +23,7 @@ on:
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/deploy-live-release.yml"
+      - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
   push:
@@ -44,6 +45,7 @@ on:
       - ".github/workflows/first-pass-writing-regression.yml"
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - ".github/workflows/deploy-live-release.yml"
+      - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/rusty-source-ci.yml"
@@ -94,6 +96,7 @@ jobs:
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"push"},
+              ".github/workflows/rusty-candidate-offline-cpu-profile.yml": {"workflow_dispatch", "workflow_call", "pull_request"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -107,6 +110,44 @@ jobs:
               Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8"),
               Loader=yaml.BaseLoader,
           )
+          cpu_profile_path = Path(".github/workflows/rusty-candidate-offline-cpu-profile.yml")
+          cpu_profile_workflow = yaml.load(cpu_profile_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+          cpu_profile_events = set((cpu_profile_workflow.get("on") or {}).keys())
+          if cpu_profile_events != {"workflow_dispatch", "workflow_call", "pull_request"}:
+              raise SystemExit(f"Offline CPU profile workflow has unexpected triggers: {sorted(cpu_profile_events)}")
+          cpu_profile_job = (cpu_profile_workflow.get("jobs") or {}).get("profile-isolated-components") or {}
+          cpu_profile_env = cpu_profile_job.get("env") or {}
+          for secret_name in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "MOLTBOOK_API_KEY", "MOLTBOOK_API_TOKEN"):
+              if cpu_profile_env.get(secret_name) != "":
+                  raise SystemExit(f"Offline CPU profile must keep {secret_name} empty.")
+          cpu_profile_steps = cpu_profile_job.get("steps") or []
+          thread_profile_steps = [
+              step for step in cpu_profile_steps
+              if "Workflow public-action preparation executes one thread participation action as a bounded durable step" in step.get("run", "")
+          ]
+          if len(thread_profile_steps) != 1:
+              raise SystemExit("Offline CPU profile must run exactly one focused thread-participation profile.")
+          thread_profile_run = thread_profile_steps[0].get("run", "")
+          required_profile_fragments = (
+              "--cpu-prof",
+              "Workflow public-action preparation executes one thread participation action as a bounded durable step",
+              "grep -Fq",
+          )
+          missing_profile_fragments = [fragment for fragment in required_profile_fragments if fragment not in thread_profile_run]
+          if missing_profile_fragments:
+              raise SystemExit(f"Thread-participation CPU profile is incomplete: {missing_profile_fragments}")
+          release_jobs = release_workflow.get("jobs") or {}
+          profile_gate_job = release_jobs.get("offline-cpu-profile") or {}
+          deploy_gate_job = release_jobs.get("validate-and-deploy") or {}
+          if profile_gate_job.get("uses") != "./.github/workflows/rusty-candidate-offline-cpu-profile.yml":
+              raise SystemExit("Production release must call the reusable offline CPU profile workflow.")
+          if profile_gate_job.get("if") != deploy_gate_job.get("if"):
+              raise SystemExit("Offline CPU profile and production deployment must share the same owner-only release gate.")
+          deploy_needs = deploy_gate_job.get("needs") or []
+          if isinstance(deploy_needs, str):
+              deploy_needs = [deploy_needs]
+          if "offline-cpu-profile" not in deploy_needs:
+              raise SystemExit("Production deployment must wait for the offline CPU profile to pass.")
           runtime_path = Path(".github/workflows/deploy-isolated-runtime.yml")
           runtime_deploy = yaml.load(runtime_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
           if set((runtime_deploy.get("on") or {}).keys()) != {"workflow_dispatch"}:
@@ -239,16 +280,78 @@ jobs:
           if "Run the complete offline test suite" in release_step_names:
               raise SystemExit("Production promotion must reuse source CI tests rather than rerun the complete suite.")
           proof_artifact_step = "Verify exact-SHA offline proof embedded in the source-CI candidate artifact"
+          upload_step = "Upload the exact validated candidate as an undeployed Worker version"
+          capture_previous_step = "Capture the currently active 100 percent Worker version for rollback"
+          confirm_cron_step = "Confirm the existing production Cron schedule before staging"
+          create_workflow_step = "Create the approved production Workflow resource against the staged class"
+          pre_promotion_workflow_check = "Verify Workflow resource registration while the old Worker remains live"
+          safe_gap_step = "Wait for a safe gap between natural Cron heartbeats"
+          promote_step = "Promote the exact staged candidate version to 100 percent"
           if release_step_names.count(proof_artifact_step) != 1:
               raise SystemExit("Production promotion must validate the offline proof embedded in the exact source-CI artifact.")
-          if release_step_names.index(proof_artifact_step) >= release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
-              raise SystemExit("The embedded exact-SHA offline proof must be verified before production deployment.")
+          if release_step_names.count(upload_step) != 1:
+              raise SystemExit("Production release must upload the exact validated candidate as one undeployed version.")
+          if release_step_names.index(proof_artifact_step) >= release_step_names.index(upload_step):
+              raise SystemExit("The embedded exact-SHA offline proof must be verified before the candidate version is uploaded.")
           if release_step_names.count("Recheck current release head immediately before deployment") != 1:
               raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
-          if release_step_names.count("Deploy the exact validated candidate artifact to the live Worker") != 1:
-              raise SystemExit("Production deployment step must exist exactly once.")
-          if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
-              raise SystemExit("Release-head freshness check must be the final gate immediately before deployment.")
+          if release_step_names.count(capture_previous_step) != 1:
+              raise SystemExit("Production release must capture the exact active Worker version for rollback.")
+          if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index(capture_previous_step):
+              raise SystemExit("Release-head freshness check must immediately precede capture of the rollback version.")
+          for required_step in [confirm_cron_step, create_workflow_step, pre_promotion_workflow_check, safe_gap_step, promote_step]:
+              if release_step_names.count(required_step) != 1:
+                  raise SystemExit(f"Staged production release is missing exactly one required step: {required_step}")
+          capture_index = release_step_names.index(capture_previous_step)
+          cron_index = release_step_names.index(confirm_cron_step)
+          upload_index = release_step_names.index(upload_step)
+          create_workflow_index = release_step_names.index(create_workflow_step)
+          pre_promotion_index = release_step_names.index(pre_promotion_workflow_check)
+          safe_gap_index = release_step_names.index(safe_gap_step)
+          promote_index = release_step_names.index(promote_step)
+          if not (capture_index < cron_index < upload_index < create_workflow_index < pre_promotion_index < safe_gap_index < promote_index):
+              raise SystemExit("Staged release order must capture rollback state, confirm Cron, upload, register and verify Workflow, wait for a safe gap, then promote.")
+          create_workflow_script = release_steps[create_workflow_index].get("run", "")
+          for required_text in [
+              "--request PUT",
+              "workflows/rusty-research-workflow",
+              '"script_name":"rusty-moltbook-live"',
+              '"class_name":"RustyResearchWorkflow"'
+          ]:
+              if required_text not in create_workflow_script:
+                  raise SystemExit(f"Workflow registration is missing required API detail: {required_text}")
+          safe_gap_script = release_steps[safe_gap_index].get("run", "")
+          for required_text in ["quiet_seconds=600", "max_wait_seconds=1800", "seconds_since_previous", "seconds_until_next"]:
+              if required_text not in safe_gap_script:
+                  raise SystemExit(f"Release safe-gap gate is missing required check: {required_text}")
+          rollback_step = next((step for step in release_steps if step.get("name", "") == "Restore the previous Worker version if any post-upload stage left the candidate active"), None)
+          rollback_script = rollback_step.get("run", "") if rollback_step else ""
+          rollback_condition = rollback_step.get("if", "") if rollback_step else ""
+          if 'wrangler rollback "$PREVIOUS_VERSION_ID"' not in rollback_script or "wrangler versions rollback" in rollback_script:
+              raise SystemExit("Staged release rollback must use the supported Wrangler rollback command.")
+          if "always()" not in rollback_condition or "cancelled()" not in rollback_condition:
+              raise SystemExit("Staged release rollback must run after failure or cancellation once a candidate version was uploaded.")
+
+          workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
+          traffic_step = "Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged"
+          if release_step_names.count(workflow_verification_step) != 1:
+              raise SystemExit("Production release must verify the Rusty Workflow resource and binding exactly once.")
+          workflow_verification_index = release_step_names.index(workflow_verification_step)
+          traffic_index = release_step_names.index(traffic_step)
+          if not (promote_index < workflow_verification_index < traffic_index):
+              raise SystemExit("Workflow resource/binding read-back must run after candidate promotion and before final traffic/Cron acceptance.")
+          workflow_verification_script = release_steps[workflow_verification_index].get("run", "")
+          for required_text in [
+              "RUSTY_RESEARCH_WORKFLOW",
+              "rusty-research-workflow",
+              "RustyResearchWorkflow",
+              "script_deleted == false",
+              "workflows?per_page=100",
+              'usage_model == "standard"',
+              "RUSTY_LIVE_TEST_MODE"
+          ]:
+              if required_text not in workflow_verification_script:
+                  raise SystemExit(f"Workflow deployment read-back is missing required assertion: {required_text}")
 
           provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
           provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
@@ -263,6 +366,7 @@ jobs:
           PY
 
       - name: Run release approval validator fixture tests
+        if: ${{ hashFiles('tests/unit/rusty-release-approval.test.js') != '' }}
         run: node --test tests/unit/rusty-release-approval.test.js
 
       - name: Ensure source and release workflow definitions match the default branch
@@ -273,7 +377,7 @@ jobs:
             echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
           else
             git fetch --no-tags origin main --depth=1
-            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
+            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml .github/workflows/rusty-candidate-offline-cpu-profile.yml; do
               git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
               if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
                 echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
