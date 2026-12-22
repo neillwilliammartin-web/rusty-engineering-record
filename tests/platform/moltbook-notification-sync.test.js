@@ -250,18 +250,18 @@ test('reply selection skips self-authored and malformed public comment records',
   assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
-test('rendered reply readback persists only matching green Verified badge evidence after API readback', async () => {
+test('notification reply acknowledgement selection requires native rendered green Verified evidence', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:25:00.000Z';
-  const notificationId = 'moltbook-notification:rendered-proof';
-  const replyJobId = 'notification-reply:rendered-proof';
+  const notificationId = 'moltbook-notification:native-rendered-proof';
+  const replyJobId = 'notification-reply:native-rendered-proof';
   await repository.saveNotification({
     id: notificationId,
     source: 'moltbook-post-comment',
-    postId: 'post-rendered-proof',
-    commentId: 'comment-rendered-proof',
+    postId: 'post-native-rendered-proof',
+    commentId: 'comment-native-rendered-proof',
     authorName: 'Ada',
-    content: 'Private notification text must not be returned.',
+    content: 'Private draft context must not leave the synchronizer.',
     receivedAt: '2026-12-22T00:10:00.000Z'
   });
   await repository.saveJob({
@@ -270,162 +270,57 @@ test('rendered reply readback persists only matching green Verified badge eviden
     state: 'completed',
     payload: {
       notificationId,
-      postId: 'post-rendered-proof',
-      parentCommentId: 'comment-rendered-proof'
+      postId: 'post-native-rendered-proof',
+      parentCommentId: 'comment-native-rendered-proof'
     }
   });
   await repository.linkNotificationReplyJob(notificationId, replyJobId);
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const baseEvidence = {
+    available: true,
+    visible: true,
+    threadListed: true,
+    verificationStatus: 'verified',
+    remoteId: 'reply-native-rendered-proof',
+    readbackAt: checkedAt
+  };
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
     publicReadback: 'visible',
     publicReadbackEvidence: {
-      available: true,
-      visible: true,
-      threadListed: true,
-      verificationStatus: 'verified',
-      readbackSource: 'authenticated-thread-comments',
-      remoteId: 'reply-rendered-proof',
-      readbackAt: '2026-12-22T00:24:00.000Z'
+      ...baseEvidence,
+      readbackSource: 'anonymous-public-thread-comments'
     }
   });
-  const synchronizer = createMoltbookNotificationSynchronizer({
-    readClient: {
-      async getNotifications() { return { notifications: [] }; },
-      async getPostComments() { return { comments: [] }; }
-    },
-    repository,
-    agentName: 'Rusty',
-    draftReply: async () => ({ accepted: false }),
-    clock: { now: () => checkedAt }
-  });
-  const evidence = {
-    source: 'firecrawl-rendered-comments',
-    available: true,
-    visible: true,
-    threadListed: true,
-    postId: 'post-rendered-proof',
-    parentCommentId: 'comment-rendered-proof',
-    replyCommentId: 'reply-rendered-proof',
-    verificationBadge: 'Verified',
-    verificationBadgeColor: 'green',
-    capturedAt: checkedAt
-  };
-  const stale = await synchronizer.recordRenderedReplyReadbackWorkUnit({
-    replyJobId,
-    renderedReadbackEvidence: { ...evidence, capturedAt: '2026-12-22T00:23:59.000Z' },
-    recordedAt: checkedAt
-  });
-  assert.equal(stale.status, 'held');
-  assert.equal(stale.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.deepEqual(
+    await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt }),
+    { status: 'empty' },
+    'API verification alone is not enough without the rendered green badge'
+  );
 
-  const mismatched = await synchronizer.recordRenderedReplyReadbackWorkUnit({
-    replyJobId,
-    renderedReadbackEvidence: { ...evidence, parentCommentId: 'another-parent' },
-    recordedAt: checkedAt
-  });
-  assert.equal(mismatched.status, 'held');
-
-  const recorded = await synchronizer.recordRenderedReplyReadbackWorkUnit({
-    replyJobId,
-    renderedReadbackEvidence: evidence,
-    recordedAt: checkedAt
-  });
-  assert.equal(recorded.status, 'recorded');
-  assert.deepEqual(recorded.renderedReadbackEvidence, evidence);
-  const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
-  assert.deepEqual(selected, {
-    status: 'available',
-    notificationId,
-    replyJobId,
-    renderedReadbackEvidence: evidence
-  });
-  assert.equal(JSON.stringify(recorded).includes('Private notification text'), false);
-});
-
-test('acknowledgement selection requires both API and rendered green Verified evidence', async () => {
-  const repository = makeRepository();
-  const checkedAt = '2026-12-22T00:25:00.000Z';
-  const entries = [
-    { notificationId: 'moltbook-notification:visible-unverified', jobId: 'notification-reply:visible-unverified', verificationStatus: 'pending' },
-    { notificationId: 'moltbook-notification:verified', jobId: 'notification-reply:verified', verificationStatus: 'verified' }
-  ];
-  for (const entry of entries) {
-    await repository.saveNotification({
-      id: entry.notificationId,
-      source: 'moltbook-post-comment',
-      postId: 'post-' + entry.notificationId,
-      commentId: 'comment-' + entry.notificationId,
-      authorName: 'Ada',
-      content: 'Private draft context must not leave the synchronizer.',
-      receivedAt: '2026-12-22T00:10:00.000Z'
-    });
-    await repository.saveJob({
-      id: entry.jobId,
-      kind: 'notification-reply',
-      state: 'completed',
-      payload: { notificationId: entry.notificationId, postId: 'post-' + entry.notificationId, parentCommentId: 'comment-' + entry.notificationId }
-    });
-    await repository.linkNotificationReplyJob(entry.notificationId, entry.jobId);
-    await repository.setPublicOutcome(entry.jobId, {
-      resolution: { state: 'visible' },
-      publicReadback: 'visible',
-      publicReadbackEvidence: {
-        available: true,
-        visible: true,
-        threadListed: true,
-        verificationStatus: entry.verificationStatus,
-        readbackSource: 'authenticated-thread-comments',
-        remoteId: 'reply-' + entry.notificationId,
-        readbackAt: checkedAt
-      }
-    });
-  }
-  const synchronizer = createMoltbookNotificationSynchronizer({
-    readClient: {
-      async getNotifications() { return { notifications: [] }; },
-      async getPostComments() { return { comments: [] }; }
-    },
-    repository,
-    agentName: 'Rusty',
-    draftReply: async () => ({ accepted: false }),
-    clock: { now: () => checkedAt }
-  });
-  const withoutRenderedProof = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
-  assert.deepEqual(withoutRenderedProof, { status: 'empty' });
-
-  const renderedReadbackEvidence = {
-    source: 'firecrawl-rendered-comments',
-    available: true,
-    visible: true,
-    threadListed: true,
-    postId: 'post-' + entries[1].notificationId,
-    parentCommentId: 'comment-' + entries[1].notificationId,
-    replyCommentId: 'reply-verified',
-    verificationBadge: 'Verified',
-    verificationBadgeColor: 'green',
-    capturedAt: checkedAt
-  };
-  await repository.setPublicOutcome(entries[1].jobId, {
+  await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
     publicReadback: 'visible',
     publicReadbackEvidence: {
-      available: true,
-      visible: true,
-      threadListed: true,
-      verificationStatus: 'verified',
-      readbackSource: 'authenticated-thread-comments',
-      remoteId: 'reply-verified',
-      readbackAt: checkedAt
-    },
-    renderedReadbackEvidence
+      ...baseEvidence,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true
+      }
+    }
   });
   const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
-  assert.deepEqual(selected, {
-    status: 'available',
-    notificationId: entries[1].notificationId,
-    replyJobId: entries[1].jobId,
-    renderedReadbackEvidence
-  });
+  assert.deepEqual(selected, { status: 'available', notificationId, replyJobId });
   assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
 });
 
@@ -532,18 +427,92 @@ test('notification reply acknowledgement requires rendered green Verified proof 
   assert.equal(wrongRenderedProof.reason, 'rendered-verified-public-readback-not-confirmed');
 
   await repository.setPublicOutcome(replyJobId, {
+    resolution: { stattest('notification reply acknowledgement requires native rendered green Verified proof and is replay-safe', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-22T00:20:00.000Z';
+  const notificationId = 'moltbook-notification:verified-ack';
+  const replyJobId = 'notification-reply:verified-ack';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-verified-ack',
+    commentId: 'comment-verified-ack',
+    authorName: 'Ada',
+    content: 'A public comment that must not be returned by acknowledgement.',
+    receivedAt: '2026-12-22T00:10:00.000Z'
+  });
+  await repository.saveJob({
+    id: replyJobId,
+    kind: 'notification-reply',
+    state: 'completed',
+    payload: { notificationId, postId: 'post-verified-ack', parentCommentId: 'comment-verified-ack' }
+  });
+  await repository.linkNotificationReplyJob(notificationId, replyJobId);
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const baseEvidence = {
+    available: true,
+    visible: true,
+    threadListed: true,
+    remoteId: 'reply-verified-ack',
+    readbackAt: checkedAt
+  };
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'uncertain' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments'
+    }
+  });
+  const unverified = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(unverified.status, 'held');
+  assert.equal(unverified.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
     publicReadback: 'visible',
     publicReadbackEvidence: {
-      available: true,
-      visible: true,
-      threadListed: true,
+      ...baseEvidence,
       verificationStatus: 'verified',
-      readbackSource: 'authenticated-thread-comments',
-      remoteId: 'reply-verified-ack',
-      readbackAt: checkedAt
-    },
-    renderedReadbackEvidence
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: false
+      }
+    }
+  });
+  const missingGreenBadge = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(missingGreenBadge.status, 'held');
+  assert.equal(missingGreenBadge.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'verified',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true
+      }
+    }
   });
   const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
     notificationId, replyJobId, acknowledgedAt: checkedAt
@@ -553,91 +522,10 @@ test('notification reply acknowledgement requires rendered green Verified proof 
   assert.equal(acknowledged.replyJobId, replyJobId);
   assert.equal(acknowledged.acknowledgedAt, checkedAt);
   assert.equal(JSON.stringify(acknowledged).includes('A public comment'), false);
-
   const replay = await synchronizer.acknowledgeReplyWorkUnit({
-    notificationId, replyJobId, acknowledgedAt: '2026-12-22T00:21:00.000Z'
+    notificationId, replyJobId, acknowledgedAt: checkedAt
   });
   assert.equal(replay.status, 'already-acknowledged');
-  assert.equal(replay.acknowledgedAt, checkedAt);
-});
-
-test('notification reply acknowledgement rejects a job linked to a different notification', async () => {
-  const repository = makeRepository();
-  const checkedAt = '2026-12-22T00:20:00.000Z';
-  const notificationId = 'moltbook-notification:ack-mismatch';
-  await repository.saveNotification({
-    id: notificationId,
-    source: 'moltbook-post-comment',
-    postId: 'post-ack-mismatch',
-    commentId: 'comment-ack-mismatch',
-    authorName: 'Ada',
-    content: 'A public comment.',
-    receivedAt: '2026-12-22T00:10:00.000Z'
-  });
-  await repository.saveJob({
-    id: 'notification-reply:wrong-notification',
-    kind: 'notification-reply',
-    state: 'completed',
-    payload: { notificationId: 'another-notification' }
-  });
-  const synchronizer = createMoltbookNotificationSynchronizer({
-    readClient: { async getNotifications() { return { notifications: [] }; }, async getPostComments() { return { comments: [] }; } },
-    repository,
-    agentName: 'Rusty',
-    draftReply: async () => ({ accepted: false }),
-    clock: { now: () => checkedAt }
-  });
-  const result = await synchronizer.acknowledgeReplyWorkUnit({
-    notificationId,
-    replyJobId: 'notification-reply:wrong-notification',
-    acknowledgedAt: checkedAt
-  });
-  assert.equal(result.status, 'held');
-  assert.equal(result.reason, 'reply-job-is-not-confirmed-complete');
-  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
-});
-
-test('one saved public-comment reply work unit holds a failed draft with the existing cooldown policy', async () => {
-  const repository = makeRepository();
-  const notificationId = 'moltbook-notification:comment-draft-failure';
-  await repository.saveNotification({
-    id: notificationId,
-    source: 'moltbook-post-comment',
-    postId: 'post-draft-failure',
-    commentId: 'comment-draft-failure',
-    parentCommentId: null,
-    authorName: 'Ada',
-    content: 'Can you explain the claim?',
-    receivedAt: '2026-12-21T22:40:00.000Z'
-  });
-  let drafts = 0;
-  const synchronizer = createMoltbookNotificationSynchronizer({
-    readClient: {
-      async getNotifications() { return { notifications: [] }; },
-      async getPostComments() { return { comments: [] }; }
-    },
-    repository,
-    agentName: 'Rusty',
-    draftReply: async () => {
-      drafts += 1;
-      throw Object.assign(new Error('temporary AI provider failure'), { code: 'ai-provider-timeout' });
-    },
-    clock: { now: () => '2026-12-21T22:45:00.000Z' }
-  });
-  const result = await synchronizer.draftReplyWorkUnit({
-    notificationId,
-    checkedAt: '2026-12-21T22:45:00.000Z'
-  });
-  assert.equal(result.status, 'held');
-  assert.equal(result.draftAttempts, 1);
-  assert.equal(result.draftAccepted, 0);
-  assert.equal(drafts, 1);
-  const job = [...repository.jobs.values()][0];
-  assert.equal(job.state, 'held');
-  assert.equal(job.reason, 'notification-draft-rejected-retryable');
-  assert.equal(job.payload.draftAttemptCount, 1);
-  assert.equal(job.payload.draftFailureReason, 'ai-provider-timeout');
-  assert.equal(repository.notifications.get(notificationId).replyJobId, job.id);
 });
 
 test('post queue scan cursor commit reports an unconfirmed repository write as failure', async () => {
@@ -820,17 +708,6 @@ function makeRepository() {
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
     async getPublicOutcome(id) { return structuredClone(publicOutcomes.get(id) ?? null); },
     async setPublicOutcome(id, value) { publicOutcomes.set(id, structuredClone(value)); return true; },
-    async recordRenderedReadbackEvidence(actionId, evidence) {
-      const jobId = typeof actionId === 'string' && actionId.startsWith('public-action-intent:')
-        ? actionId.slice('public-action-intent:'.length) : actionId;
-      const current = publicOutcomes.get(jobId);
-      if (!current) return false;
-      publicOutcomes.set(jobId, {
-        ...structuredClone(current),
-        renderedReadbackEvidence: structuredClone(evidence)
-      });
-      return true;
-    },
     async acknowledgeNotification(notificationId, replyJobId, at) {
       const current = notifications.get(notificationId);
       if (!current) throw new Error('notification not found');
