@@ -9,6 +9,7 @@ import {
   runNotificationInboxPageWorkflow,
   runNotificationInboxPageCursorCommitStep,
   runNotificationPostSelectionWorkflow,
+  runNotificationReplyAcknowledgementStep,
   runNotificationReplySelectionStep,
   runNotificationReplyDraftStep
 } from './notification-workflow-coordinator.js';
@@ -142,9 +143,32 @@ export async function runResearchWorkflowInstance({
     });
   }
 
-  const replySelectionOutcome = await runNotificationReplySelectionStep({
+  const replyAcknowledgementOutcome = await runNotificationReplyAcknowledgementStep({
     step,
     envelope: postQueueOutcome.envelope,
+    env,
+    now: payload.scheduledAt,
+    runtimeFactory
+  });
+  if (replyAcknowledgementOutcome.status === 'step-ceiling') {
+    return Object.freeze({
+      status: replyAcknowledgementOutcome.status,
+      notificationStatus: notificationOutcome.status,
+      postQueueStatus: postQueueOutcome.status,
+      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+      homeActivityStatus: 'deferred',
+      homeActivityPostsAvailable: 0,
+      heartbeatId: payload.heartbeatId,
+      workProfile: payload.workProfile,
+      executedSteps: replyAcknowledgementOutcome.envelope.stepCount - envelope.stepCount,
+      envelope: replyAcknowledgementOutcome.envelope
+    });
+  }
+
+  const replySelectionOutcome = await runNotificationReplySelectionStep({
+    step,
+    envelope: replyAcknowledgementOutcome.envelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory
@@ -184,6 +208,8 @@ export async function runResearchWorkflowInstance({
         postQueueStatus: postQueueOutcome.status,
         postQueuePostsProcessed: postQueueOutcome.postsProcessed,
         notificationReplyStatus: replyOutcome.status,
+    notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
         notificationReplyJobId: replyOutcome.jobId ?? null,
         notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
         notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
