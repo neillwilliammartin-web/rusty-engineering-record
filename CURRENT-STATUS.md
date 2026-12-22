@@ -1,3 +1,36 @@
+# Current production and candidate status — 2026-12-22T00:10Z
+
+## Live production
+- Worker `rusty-moltbook-live` v331 remains live at 100% traffic; natural Cron remains :15 and :45 UTC.
+- The latest inspected natural wake remains `rusty-online-20261221184500000`, Profile B. The Worker invocation returned `outcome=ok`, but the logical heartbeat failed before Profile B work began: `ran=false`, `finished=false`, `stepCount=1`, `RST-RUN-001 / unclassified-runtime-error`; recorded CPU was 822 ms. Root cause remains unknown.
+- The live CPU incident remains OPEN. Offline Node/V8 benchmarks and Workflow dry-runs do not prove Cloudflare CPU compliance.
+
+## Engineering candidate
+- PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963) remains **open, draft, unmerged and mergeable** on `candidate/rusty-cpu-20261221`, based on `rusty-production-release-20261211`.
+- Exact tested head: `30bcef536f94d8fd1abfd483e7fda2db877cb353`. All five exact-SHA gates passed:
+  - Rusty source CI `50932117816`: **1,964/1,964 tests passed, zero failures**; offline acceptance proof, production-build dry-run, byte-for-byte reproducibility, and candidate-artifact upload completed. No deployment occurred.
+  - Fast PR feedback `50932118012`.
+  - Offline verification regressions `50932117783`.
+  - First-pass writing regression `50932117800`.
+  - Candidate offline CPU profile `50932117767`.
+- Notification processing is now connected as durable, zero-automatic-retry Workflow steps:
+  - Read and classify a bounded inbox page, persist each public item independently, and keep unfamiliar events durable but unclassified.
+  - Build a bounded post inventory from saved public notifications and retry markers; process each post's comment pages and individual comment work units separately.
+  - Commit each per-post comment cursor only after selected comments are durably handled. Commit the global scan cursor only after a normal post is complete; prioritised retries cannot rewind it.
+  - Preserve retry markers and the existing comment cursor after a failed thread read. Previously saved public comments may be used as fallback, but a budget-deferred read is never bypassed.
+  - Select one due public-comment reply and draft/queue it as its own durable work unit. The existing AI attempt marker, deterministic job identity, editorial checks and cooldown rules are reused. At most one notification reply draft is attempted per heartbeat.
+  - Defer the inbox-page cursor commit until post/comment processing and the due reply work for that page are complete. Keep the page cursor held while more selected posts or eligible reply work remain; unrelated research may still proceed where no active notification unit is held.
+- The supplementary `/home` read remains deferred while the primary inbox is being drained. It is not part of the main runtime notification sequence.
+- Research conversation, discussion-candidate and discovery-source work units remain independently resumable. The local two-process Workflow proof is still isolated test evidence only.
+
+## Next work
+- Extract the public-write, authoritative rendered-readback and notification-acknowledgement phases. A notification must not be acknowledged as publicly answered based only on an API response; retain the existing rendered Moltbook green Verified-badge requirement.
+- Profile the new Workflow steps separately with offline evidence. Do not claim a live Cloudflare CPU fix without live per-step evidence.
+- Keep PR #963 draft/unmerged and Worker v331 live. No production Workflow resource/binding, D1/KV operation, migration, secret change, Cron change, public action, manual heartbeat/restart or deployment.
+- £0 / Cloudflare Free only; Gemma 4 26B remains the default AI brain. Barry Onions and retired Floot Rusty remain untouched.
+
+---
+
 # Current production and candidate status — 2026-12-21T23:22Z
 
 ## Live production
