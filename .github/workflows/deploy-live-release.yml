@@ -392,7 +392,7 @@ jobs:
         id: workflow_preflight
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
@@ -435,8 +435,8 @@ jobs:
         id: stage_version
         shell: bash
         env:
-          RELEASE_SHA: \${{ github.sha }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
@@ -499,13 +499,13 @@ jobs:
         id: promote_stage
         shell: bash
         env:
-          STAGE_VERSION_ID: \${{ steps.stage_version.outputs.version_id }}
-          RELEASE_SHA: \${{ github.sha }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          npx wrangler versions deploy "\${STAGE_VERSION_ID}@100%" \
+          npx wrangler versions deploy "${STAGE_VERSION_ID}@100%" \
             --name rusty-moltbook-live \
             --yes \
             --config wrangler.production-stage.jsonc \
@@ -515,8 +515,8 @@ jobs:
       - name: Verify the staging Worker is live with legacy Cron fallback and no Workflow binding
         shell: bash
         env:
-          STAGE_VERSION_ID: \${{ steps.stage_version.outputs.version_id }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
@@ -553,9 +553,9 @@ jobs:
         id: workflow_registration
         shell: bash
         env:
-          WORKFLOW_PREEXISTING: \${{ steps.workflow_preflight.outputs.preexisting }}
-          EXISTING_WORKFLOW_ID: \${{ steps.workflow_preflight.outputs.workflow_id }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}
+          EXISTING_WORKFLOW_ID: ${{ steps.workflow_preflight.outputs.workflow_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
@@ -590,9 +590,9 @@ jobs:
       - name: Verify Workflow resource registration while the old Worker remains live
         shell: bash
         env:
-          STAGE_VERSION_ID: \${{ steps.stage_version.outputs.version_id }}
-          WORKFLOW_ID: \${{ steps.workflow_registration.outputs.workflow_id }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
@@ -631,8 +631,8 @@ jobs:
         id: candidate_version
         shell: bash
         env:
-          RELEASE_SHA: \${{ github.sha }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
@@ -695,13 +695,13 @@ jobs:
         id: promote_candidate
         shell: bash
         env:
-          CANDIDATE_VERSION_ID: \${{ steps.candidate_version.outputs.version_id }}
-          RELEASE_SHA: \${{ github.sha }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          npx wrangler versions deploy "\${CANDIDATE_VERSION_ID}@100%" \
+          npx wrangler versions deploy "${CANDIDATE_VERSION_ID}@100%" \
             --name rusty-moltbook-live \
             --yes \
             --config wrangler.production-live.jsonc \
