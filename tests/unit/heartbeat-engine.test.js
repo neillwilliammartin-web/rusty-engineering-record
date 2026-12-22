@@ -3963,7 +3963,14 @@ test('a saved scheduled post recovers by its immutable public payload when creat
       available: true, visible: true, verified: true,
       remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f',
       verificationStatus: 'verified',
-      evidence: 'exact post ID, content, author and verified mark found on public profile'
+      profileListed: true,
+      renderedListed: true,
+      profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-profile-posts-tab-html', found: true, verified: true
+      },
+      evidence: 'exact post ID, content, author and rendered green Verified badge found on public profile'
     };
   };
 
@@ -5103,7 +5110,11 @@ test('readback recovery reuses the saved submission receipt and settles its orig
       verificationStatus: 'verified',
       remoteId: 'remote-marker-recovery',
       threadListed: true,
-      readbackSource: 'authenticated-thread-comments'
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true
+      }
     };
   };
 
