@@ -46,6 +46,26 @@ function runtimeFor(runtimeFactory, env, envelope) {
   return runtime;
 }
 
+function ownsActiveHeartbeatLease(state, heartbeatId, now) {
+  const active = state?.activeRun;
+  const expiry = Date.parse(active?.leaseExpiresAt ?? '');
+  return active?.runId === heartbeatId && Number.isFinite(expiry) && expiry > Date.parse(now);
+}
+
+function recoveredHeartbeatCompletion(current, now, resolution, existing = null) {
+  if (existing && typeof existing === 'object') return existing;
+  const deadlineAt = Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS;
+  const deadlineReached = Date.parse(now) >= deadlineAt;
+  return Object.freeze({
+    finishedAt: now,
+    finalStatus: deadlineReached ? 'safe-work-pending'
+      : resolution?.state === 'visible' ? 'processed' : 'deferred',
+    completionReason: deadlineReached ? 'logical-heartbeat-time-limit-reached'
+      : resolution?.reason ?? 'public-action-readback-recovered',
+    deadlineReached
+  });
+}
+
 /**
  * Run the existing policy-controlled heartbeat selector and one public write.
  * Intent persistence, usage reservation, action ordering, challenge handling
@@ -80,13 +100,101 @@ export async function runPublicActionSubmissionStep({
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
-    const heartbeatState = await runtime.repository.getHeartbeatState();
+    let heartbeatState = await runtime.repository.getHeartbeatState();
+    if (typeof runtime.repository.listPendingPublicActionSubmissions !== 'function') {
+      throw new TypeError('public-action Workflow submission recovery selector is unavailable');
+    }
+    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(1);
+    if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
+      throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
+    }
+    if (pendingSubmissions.length > 0) {
+      const pending = pendingSubmissions[0];
+      const marker = pending?.submission;
+      const pendingJob = safeJob(pending?.job);
+      if (!marker || typeof marker.actionId !== 'string' || !marker.actionId.trim() || !pendingJob) {
+        throw new TypeError('pending public-action submission marker is invalid');
+      }
+      let lease = heartbeatState.activeRun;
+      if (!lease) {
+        if (typeof runtime.ports.storage?.acquireHeartbeatLease !== 'function') {
+          return {
+            status: 'readback-recovery-lease-unavailable',
+            job: pendingJob,
+            actionId: marker.actionId,
+            receipt: marker.receipt ?? null,
+            publicWrites: 0,
+            readbackOnlyRecovery: false,
+            lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+            pendingHeartbeatCompletion: null,
+            heartbeatState,
+            subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+          };
+        }
+        const acquired = await runtime.ports.storage.acquireHeartbeatLease(
+          current.heartbeatId, now, MAX_HEARTBEAT_MS
+        );
+        if (acquired?.acquired !== true) {
+          return {
+            status: acquired?.reason ?? 'readback-recovery-lease-unavailable',
+            job: pendingJob,
+            actionId: marker.actionId,
+            receipt: marker.receipt ?? null,
+            publicWrites: 0,
+            readbackOnlyRecovery: false,
+            lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+            pendingHeartbeatCompletion: null,
+            heartbeatState,
+            subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+          };
+        }
+        heartbeatState = await runtime.repository.getHeartbeatState();
+        lease = heartbeatState?.activeRun;
+      }
+      if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
+        return {
+          status: 'readback-recovery-lease-unavailable',
+          job: pendingJob,
+          actionId: marker.actionId,
+          receipt: marker.receipt ?? null,
+          publicWrites: 0,
+          readbackOnlyRecovery: false,
+          lastPublicWriteAt: heartbeatState?.lastPublicWriteAt ?? null,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+      const receipt = marker.receipt
+        ? createPublicActionSubmissionReceipt(marker.receipt) : null;
+      const definitelyNotSent = receipt?.transportOutcome === 'not-sent' ||
+        receipt?.transportOutcome === 'disabled' || receipt?.submissionResult?.notSent === true;
+      return {
+        status: 'readback-recovery-pending',
+        job: pendingJob,
+        actionId: marker.actionId,
+        receipt,
+        resolution: pending?.outcome?.resolution ?? {
+          state: 'uncertain', retryable: false, reason: 'public-submission-marker-pending-readback'
+        },
+        transportOutcome: pending?.outcome?.transportOutcome ?? receipt?.transportOutcome ??
+          'unknown-before-recovery',
+        publicReadback: pending?.outcome?.publicReadback ?? 'unavailable',
+        publicWrites: definitelyNotSent ? 0 : 1,
+        readbackOnlyRecovery: true,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ??
+          receipt?.submissionResult?.submittedAt ?? marker.startedAt ?? null,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     if (typeof runtime.repository.listDueJobs !== 'function') {
       throw new TypeError('public-action Workflow due-job selector is unavailable');
     }
     const jobs = await runtime.repository.listDueJobs(now, 500);
-    if (!heartbeatState || !Array.isArray(jobs)) {
-      throw new TypeError('public-action Workflow could not load durable heartbeat state and due jobs');
+    if (!Array.isArray(jobs)) {
+      throw new TypeError('public-action Workflow could not load due jobs');
     }
     const deadlineAt = new Date(Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS).toISOString();
     const result = await runHeartbeat({
@@ -140,11 +248,13 @@ export async function runPublicActionSubmissionStep({
         typeof persisted.pendingHeartbeatCompletion !== 'object')) {
     throw new TypeError('durable public-action submission checkpoint is invalid');
   }
-  const needsReadback = persisted.publicWrites > 0 && persisted.resolution?.state === 'uncertain' &&
-    persisted.job?.id;
+  const needsReadback = persisted.job?.id && (
+    persisted.readbackOnlyRecovery === true ||
+    (persisted.publicWrites > 0 && persisted.resolution?.state === 'uncertain')
+  );
   const next = advanceHeartbeatWorkflowEnvelope(active, {
     phase: needsReadback ? 'public-readback' : 'notification-page',
-    workUnit: needsReadback ? { kind: 'public-readback', recordId: persisted.job.id } : null,
+    workUnit: needsReadback ? { kind: 'public-readback', recordId: persisted.actionId ?? persisted.job.id } : null,
     cursor: current.cursor,
     completedWorkUnit: true,
     publicWrites: current.publicWrites + Math.min(1, persisted.publicWrites),
@@ -160,6 +270,7 @@ export async function runPublicActionReadbackStep({
   envelope,
   env,
   heartbeatState,
+  pendingHeartbeatCompletion = null,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
   if (!step || typeof step.do !== 'function' || typeof runtimeFactory !== 'function') {
@@ -169,34 +280,105 @@ export async function runPublicActionReadbackStep({
   if (current.phase !== 'public-readback' || current.workUnit?.kind !== 'public-readback') {
     throw new TypeError('public-action readback requires its selected durable work unit');
   }
-  const jobId = current.workUnit.recordId;
+  const actionId = current.workUnit.recordId;
   const stepName = getHeartbeatWorkflowStepName(current);
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
-    if (typeof runtime.repository.getJob !== 'function' ||
-        typeof runtime.repository.listPublicActionStatesForJobs !== 'function') {
-      throw new TypeError('public-action readback repository methods are unavailable');
+    const repository = runtime.repository;
+    if (typeof repository.getPublicActionSubmission !== 'function' ||
+        typeof repository.getPublicActionIntent !== 'function' ||
+        typeof repository.getPublicOutcome !== 'function' ||
+        typeof repository.getJob !== 'function' ||
+        typeof repository.completePublicActionSubmissionReadback !== 'function') {
+      throw new TypeError('public-action readback marker repository methods are unavailable');
     }
-    const job = await runtime.repository.getJob(jobId);
-    const states = await runtime.repository.listPublicActionStatesForJobs([jobId]);
-    const state = Array.isArray(states) ? states.find(item => item.jobId === jobId) : null;
-    if (!job || !state?.intent || !state?.outcome) {
-      return { status: 'evidence-unavailable', job: safeJob(job), subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
+    const marker = await repository.getPublicActionSubmission(actionId);
+    const jobId = marker?.jobId ?? actionId;
+    const job = await repository.getJob(jobId);
+    const intent = await repository.getPublicActionIntent(actionId);
+    if (!job || !intent) {
+      return {
+        status: 'evidence-unavailable',
+        job: safeJob(job),
+        heartbeatState: await repository.getHeartbeatState(),
+        pendingHeartbeatCompletion: null,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
     }
     const now = validNow(runtime.ports.clock.now());
-    const currentHeartbeatState = await runtime.repository.getHeartbeatState();
-    const outcome = await reconcileUncertainPublicAction({
-      jobs: [job],
-      heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
-      logicalHeartbeatId: current.heartbeatId
-    }, runtime.ports, job, state.intent, state.outcome, now, Date.parse(now));
+    const currentHeartbeatState = await repository.getHeartbeatState();
+    if (!ownsActiveHeartbeatLease(currentHeartbeatState ?? heartbeatState, current.heartbeatId, now)) {
+      return {
+        status: 'readback-recovery-lease-unavailable',
+        job: safeJob(job),
+        heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
+        pendingHeartbeatCompletion: null,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+    const existingOutcome = await repository.getPublicOutcome(actionId);
+    let outcome = null;
+    if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain') {
+      const completed = await repository.completePublicActionSubmissionReadback(
+        actionId, existingOutcome.resolution, now
+      );
+      outcome = {
+        status: completed?.status ?? 'not-required',
+        job,
+        resolution: existingOutcome.resolution,
+        publicReadback: existingOutcome.publicReadback,
+        readbackOnlyRecovery: true,
+        nextAttemptAt: job.nextAttemptAt ?? null
+      };
+    } else {
+      if (!marker && !existingOutcome) {
+        return {
+          status: 'evidence-unavailable',
+          job: safeJob(job),
+          heartbeatState: currentHeartbeatState,
+          pendingHeartbeatCompletion: null,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+      const savedReceipt = marker?.receipt ?? null;
+      const previousOutcome = existingOutcome ?? {
+        actionId,
+        idempotencyKey: intent.idempotencyKey,
+        transportOutcome: savedReceipt?.transportOutcome ?? 'unknown-before-recovery',
+        publicReadback: 'unavailable',
+        publicReadbackEvidence: {
+          available: false,
+          visible: false,
+          verificationStatus: 'unknown',
+          evidence: 'public-action-submission-marker-recovery'
+        },
+        submissionEvidence: {
+          ...(savedReceipt?.submissionResult ?? {}),
+          ...(marker?.usageReservationId ? { usageReservationId: marker.usageReservationId } : {})
+        },
+        resolution: {
+          state: 'uncertain',
+          retryable: false,
+          reason: 'public-action-submission-marker-recovery'
+        }
+      };
+      outcome = await reconcileUncertainPublicAction({
+        jobs: [job],
+        heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
+        logicalHeartbeatId: current.heartbeatId
+      }, runtime.ports, job, intent, previousOutcome, now, Date.parse(now));
+    }
+    const resolution = outcome?.resolution ?? existingOutcome?.resolution ?? null;
+    const completion = recoveredHeartbeatCompletion(current, now, resolution, pendingHeartbeatCompletion);
     return {
       status: outcome?.status ?? 'not-required',
       job: safeJob(outcome?.job ?? job),
-      resolution: outcome?.resolution ?? null,
-      publicReadback: outcome?.publicReadback ?? null,
+      resolution,
+      publicReadback: outcome?.publicReadback ?? existingOutcome?.publicReadback ?? null,
       readbackOnlyRecovery: outcome?.readbackOnlyRecovery === true,
-      nextAttemptAt: outcome?.nextAttemptAt ?? null,
+      nextAttemptAt: outcome?.nextAttemptAt ?? job.nextAttemptAt ?? null,
+      heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
+      pendingHeartbeatCompletion: completion,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });
