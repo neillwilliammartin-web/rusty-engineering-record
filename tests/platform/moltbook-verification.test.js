@@ -136,7 +136,7 @@ test('D1 daily row-write exhaustion while saving a challenge capture propagates 
   );
 });
 
-test('D1 daily row-write exhaustion while clearing a challenge capture propagates to the worker', async () => {
+test('D1 daily row-write exhaustion while saving challenge submit state propagates to the worker', async () => {
   const d1Error = Object.assign(
     new Error("Your account has exceeded D1's free tier daily row write limit."),
     { code: 7500 }
@@ -151,6 +151,35 @@ test('D1 daily row-write exhaustion while clearing a challenge capture propagate
     saveChallenge: async () => {
       challengeWrites += 1;
       if (challengeWrites === 2) throw d1Error;
+      return true;
+    },
+    fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'd1-capture-cleanup-write-lock-test' })
+  });
+  await assert.rejects(
+    () => handler({ success: true, data: { verification: {
+      verification_code: 'moltbook_verify_d1_capture_cleanup_write_lock',
+      challenge_text: c.challenge_text,
+      expires_at: '2026-12-14T09:00:00.000Z'
+    } } }),
+    error => error === d1Error
+  );
+});
+
+test('D1 daily row-write exhaustion while clearing a challenge capture propagates to the worker', async () => {
+  const d1Error = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row write limit."),
+    { code: 7500 }
+  );
+  let challengeWrites = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00.000Z'),
+    solveChallenge: async () => s,
+    loadLearning: async () => [],
+    saveAttempt: async () => true,
+    saveChallenge: async () => {
+      challengeWrites += 1;
+      if (challengeWrites === 3) throw d1Error;
       return true;
     },
     fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'd1-capture-cleanup-write-lock-test' })
