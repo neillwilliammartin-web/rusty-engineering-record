@@ -24,13 +24,29 @@ export function evaluateD1FreeReserve({
   until,
   requiredDatabaseIds = DEFAULT_REQUIRED_DATABASE_IDS,
   readLimit = 3_750_000,
-  writeLimit = 75_000
+  writeLimit = 75_000,
+  databaseCountLimit = 10,
+  freeAccountStorageLimitBytes = 5_000_000_000,
+  accountStorageWorkingLimitBytes = 3_750_000_000,
+  freeDatabaseSizeLimitBytes = 500_000_000,
+  databaseSizeWorkingLimitBytes = 375_000_000
 }) {
   requireCondition(databaseList?.success === true && Array.isArray(databaseList.result) && databaseList.result_info,
     'Cloudflare did not return a complete D1 database list.');
   const totalDatabases = count(databaseList.result_info.total_count, 'database count', 'the account database list');
   requireCondition(totalDatabases === databaseList.result.length,
     'The account D1 database list is incomplete; refusing to guess the resource allowance.');
+  requireCondition(totalDatabases <= databaseCountLimit,
+    'The account D1 database count exceeds the Free-plan allowance.');
+  const databaseSizes = databaseList.result.map(database =>
+    count(database?.file_size, 'database file size', database?.uuid ?? 'an unknown database')
+  );
+  const accountStorageBytes = databaseSizes.reduce((total, size) => total + size, 0);
+  const largestDatabaseBytes = databaseSizes.length ? Math.max(...databaseSizes) : 0;
+  requireCondition(accountStorageBytes < accountStorageWorkingLimitBytes,
+    'Account-wide D1 storage exceeds the protected Free-plan working reserve.');
+  requireCondition(largestDatabaseBytes < databaseSizeWorkingLimitBytes,
+    'A D1 database exceeds the protected per-database working reserve.');
   const knownIds = new Set(databaseList.result.map(database => database?.uuid).filter(Boolean));
   for (const id of requiredDatabaseIds) {
     requireCondition(knownIds.has(id),
@@ -73,6 +89,11 @@ export function evaluateD1FreeReserve({
   return {
     queryWindow: usage.result_info.query_window,
     accountDatabaseCount: totalDatabases,
+    accountDatabaseCountReserve: databaseCountLimit - totalDatabases,
+    accountStorageBytes,
+    protectedAccountStorageReserveBytes: freeAccountStorageLimitBytes - accountStorageBytes,
+    largestDatabaseBytes,
+    protectedDatabaseStorageReserveBytes: freeDatabaseSizeLimitBytes - largestDatabaseBytes,
     databasesWithUsage: usage.result.length,
     accountWideTotals: totals,
     requiredDatabaseUsage: requiredUsage,
