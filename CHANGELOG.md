@@ -1,3 +1,16 @@
+## RUSTY-20261222-021 — rendered Verified reply acknowledgement
+
+- Recorded: 2026-12-22T00:31Z. Exact tested code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`. All five exact-SHA gates passed; Source CI [50935593160] passed **1,974/1,974, zero failures**.
+- Added a batched public-action-state lookup by reply job ID, resolving the actual saved action intent ID rather than assuming it equals the job ID.
+- Added a durable rendered-evidence ingestion step and D1 action-outcome persistence that preserves the existing outcome history without a schema migration.
+- Added a fail-closed notification acknowledgement selector/step. It requires the exact completed notification-reply job, exact saved intent/notification link, API readback in the expected thread, and a fresh Firecrawl rendered capture for the exact post, parent comment and reply ID with a green `Verified` badge.
+- API-only verified status, stale captures, visible-but-unverified content, wrong thread/parent/reply IDs and mismatched intent/job identity cannot acknowledge a notification.
+- The rendered-evidence step accepts validated Firecrawl evidence; it does **not** perform the Firecrawl scrape. No Firecrawl credits were spent and no Firecrawl secret was added. The public-write, API-readback and actual Firecrawl-capture sequence remains outstanding for the next Workflow extraction.
+- The main Workflow now scans and acknowledges eligible previously rendered-verified replies before selecting new reply work. New drafts are still queued only; no public write is performed by the new notification workflow.
+- **Production boundary:** no deployment, Workflow activation/resource/binding, D1/KV operation, migration, secret/Cron change, live Moltbook request or public action. Worker v331 remains live; live CPU incident unresolved. Offline CPU profile does not prove Cloudflare CPU compliance. £0 / Cloudflare Free; Gemma 4 26B unchanged.
+
+---
+
 ## RUSTY-20261222-021 — rendered notification reply evidence and acknowledgement groundwork
 
 - Recorded: 2026-12-22T00:31Z. Exact validated code-bearing SHA: `4b4cc6140607252f93e1b27c75bed537456808c3`. PR #963 remains open, draft, unmerged and mergeable.
