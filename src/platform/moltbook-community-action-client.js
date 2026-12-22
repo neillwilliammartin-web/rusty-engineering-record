@@ -770,6 +770,7 @@ export function createMoltbookCommunityActionClient({
           : apiVerificationConflict ? apiVerificationStatus : 'unknown';
         const renderedBadgeEvidence = {
           source: 'public-post-page-html',
+          commentId: renderedPageMatch?.commentId ?? null,
           found: Boolean(renderedPageMatch),
           verified: renderedBadgeConfirmed,
           evidence: renderedPageMatch?.evidence ?? 'rendered-green-verified-badge-not-confirmed'
