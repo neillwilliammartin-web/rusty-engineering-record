@@ -1078,6 +1078,49 @@ test('an attempted public comment with unavailable readback reports FAIL and ret
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
 
+test('heartbeat report retains per-action rendered Verified badge readback evidence', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-public-readback-evidence',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: 'hb-public-readback-evidence:public-action:action-verified',
+      heartbeatId: 'hb-public-readback-evidence',
+      at: '2026-12-22T20:46:00.000Z',
+      type: 'public-action-confirmed',
+      description: 'Public ordinary-comment action action-verified was confirmed by readback.',
+      details: {
+        actionId: 'action-verified',
+        jobId: 'job-verified',
+        actionKind: 'ordinary-comment',
+        attempted: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: true,
+          evidence: 'green-verified-badge-confirmed'
+        },
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        remoteId: 'comment-remote-1',
+        resolution: 'visible',
+        verificationRequired: true
+      }
+    })]
+  });
+  assert.equal(report.publicActionReadbacks.length, 1);
+  assert.equal(report.publicActionReadbacks[0].actionId, 'action-verified');
+  assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'verified');
+  assert.equal(report.publicActionReadbacks[0].renderedBadgeEvidence.verified, true);
+  assert.match(formatHeartbeatReport(report), /PUBLIC ACTION READBACK EVIDENCE/u);
+  assert.match(formatHeartbeatReport(report), /green Verified badge confirmed/u);
+  assert.match(formatHeartbeatReport(report), /comment-remote-1/u);
+});
+
 test('a visible comment with an unresolved challenge is visible but not verified and fails the heartbeat', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-visible-unverified-comment',
