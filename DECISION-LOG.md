@@ -1242,3 +1242,23 @@ This approval supersedes the earlier separate-approval hold in Decisions 030 and
 At the 06:30 UTC check on 22 December, the production resource and binding were still absent; Worker v331 remained at 100% traffic with Cron `15,45 * * * *`. PR #963 remained draft and unmerged. No production mutation was made.
 
 The same checkpoint corrected the CPU reserve verifier to use the Workflow resource's `created_on` timestamp to distinguish the old 48-hour Cron baseline from post-activation launcher samples. The exact candidate head `c0879bf7829cc05268e68a327319a64c1c4d1bc2` passed all five required CI workflows, including the full offline suite (2,121/2,121). This is offline proof only, not live Cloudflare CPU acceptance.
+
+
+## Decision 033 — Stage the exact Worker version and register its Workflow before promotion (2026-12-22)
+
+A release-order review of the repository's pinned Wrangler **4.172.1** source showed that the normal `wrangler deploy` path creates the Worker deployment before its later `triggersDeploy` call registers Workflow resources. That order could briefly promote a candidate with `RUSTY_WORKFLOW_REQUIRED=true` while the required Workflow resource is still absent.
+
+**Decision:** the production release workflow now uses a staged, fail-closed sequence:
+1. Capture the currently active 100% Worker version and verify the existing `15,45 * * * *` Cron.
+2. Upload the exact validated artifact with `wrangler versions upload --no-bundle`; this creates an undeployed version and does not change traffic.
+3. Register/reconcile `rusty-research-workflow` through the Cloudflare Workflow API `PUT /accounts/{account_id}/workflows/rusty-research-workflow`, using the uploaded script `rusty-moltbook-live` and class `RustyResearchWorkflow`.
+4. Verify the Workflow resource, verify the previous Worker version remains at 100%, and verify Cron is unchanged.
+5. Wait for a quiet window at least 10 minutes after the previous natural :15/:45 heartbeat and at least 10 minutes before the next.
+6. Promote the exact staged version to 100% with `wrangler versions deploy`; verify the exact bundle hash, Worker binding, Workflow resource, 100% traffic and Cron.
+7. On failure or cancellation after upload, inspect live traffic and restore the previous version with `wrangler rollback` only if the candidate received traffic; verify previous 100% traffic and unchanged Cron. Do not use `--yes` to bypass the CLI rollback confirmation.
+
+The Workflow API request body is limited to the schema-required `script_name` and `class_name`. No native Workflow schedule is created. The direct API registration avoids the experimental `wrangler triggers deploy` command and avoids modifying Cron or other triggers.
+
+**Parity:** the two workflow files were mirrored to `main` in workflow-only PR #966 and merged as `1a03b269b1d15e159678b2832d56994d884e10fa`. The candidate branch and `main` now have byte-identical `deploy-live-release.yml` and `rusty-source-ci.yml`; the existing parity guard remains enabled. PR #966 changed only those two workflow files and made no production deployment or Cloudflare mutation.
+
+**Current status:** PR #963 remains draft and undeployed. The production Workflow resource and binding remain absent; the owner-approved creation occurs only within the controlled staged release. The new exact-SHA CI run must pass before any merge/deployment. No D1 migration, paid service, observer job, Firecrawl secret, manual heartbeat, restart, Cron change or public write is authorised by this decision.
