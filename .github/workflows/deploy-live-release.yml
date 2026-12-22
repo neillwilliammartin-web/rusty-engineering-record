@@ -3,7 +3,7 @@ name: Rusty controlled production release
 # Only code-affecting pushes to the dedicated release branch can start this workflow.
 # The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
-# Production release requires exact-source CI, first-pass writing regression and the account-wide Free reserve gate.
+# Production release requires exact-source CI, first-pass writing regression, the account-wide Free reserve gate and the offline CPU profile.
 
 on:
   push:
@@ -29,7 +29,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  offline-cpu-profile:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    uses: ./.github/workflows/rusty-candidate-offline-cpu-profile.yml
+
   validate-and-deploy:
+    needs: offline-cpu-profile
 # Workflow-only maintenance does not trigger a production deployment.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
