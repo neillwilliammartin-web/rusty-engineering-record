@@ -52,8 +52,10 @@ test('accepts account-wide AI, Worker request and Workflow usage with protected 
   assert.equal(result.accountWideWorkersRequests, 95);
   assert.equal(result.protectedWorkersRequestReserve, 25_000);
   assert.equal(result.accountWideWorkflowStepsUsedToday, 0);
-  assert.equal(result.projectedWorkflowStepsPerDay, 2_160);
-  assert.equal(result.projectedWorkflowStepHeadroom, 240);
+  assert.equal(result.remainingHeartbeatsToday, 43);
+  assert.equal(result.plannedRemainingStepsToday, 1_935);
+  assert.equal(result.projectedWorkflowStepsToday, 1_935);
+  assert.equal(result.projectedWorkflowStepHeadroom, 465);
   assert.equal(result.activeWorkflowCount, 0);
   assert.equal(result.plannedStepsPerDay, 2_160);
   assert.equal(result.workflowStepHeadroomPerDay, 840);
@@ -71,7 +73,7 @@ test('sums every account-wide Workers AI, Worker request and Workflow step analy
   assert.equal(result.accountWideWorkersAiNeurons, 100.25);
   assert.equal(result.accountWideWorkersRequests, 600);
   assert.equal(result.accountWideWorkflowStepsUsedToday, 90);
-  assert.equal(result.projectedWorkflowStepsPerDay, 2_250);
+  assert.equal(result.projectedWorkflowStepsToday, 2_025);
 });
 
 test('fails closed when account-wide Workers AI usage reaches its protected working limit', () => {
@@ -88,8 +90,18 @@ test('fails closed when account-wide Worker requests reach their protected worki
 
 test('fails closed when existing Workflow steps leave insufficient account-wide headroom', () => {
   assert.throws(() => evaluate({
-    graphqlResponse: graphqlResponse({ workflowSteps: [240] })
+    graphqlResponse: graphqlResponse({ workflowSteps: [500] })
   }), /Workflow steps used today/);
+});
+
+test('projects only the remaining natural Cron steps for the current UTC day', () => {
+  const result = evaluate({
+    until: '2026-12-22T12:20:00.000Z',
+    graphqlResponse: graphqlResponse({ workflowSteps: [1_000] })
+  });
+  assert.equal(result.remainingHeartbeatsToday, 23);
+  assert.equal(result.plannedRemainingStepsToday, 1_035);
+  assert.equal(result.projectedWorkflowStepsToday, 2_035);
 });
 
 test('fails closed when Workflow step analytics are missing or truncated', () => {
