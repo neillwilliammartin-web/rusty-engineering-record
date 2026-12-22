@@ -8,7 +8,12 @@ import {
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
 
-function graphqlResponse({ neurons = 250.4, requests = [95], workflowSteps = [0] } = {}) {
+function graphqlResponse({
+  neurons = 250.4,
+  requests = [95],
+  workflowSteps = [0],
+  otherWorkflowEvents = []
+} = {}) {
   return {
     errors: null,
     data: {
@@ -16,7 +21,12 @@ function graphqlResponse({ neurons = 250.4, requests = [95], workflowSteps = [0]
         accounts: [{
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
           workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
-          workflowStepGroups: workflowSteps.map(count => ({ count }))
+          workflowStepGroups: [
+            ...workflowSteps.map(count => ({ count, dimensions: { eventType: 'STEP_START' } })),
+            ...otherWorkflowEvents.map(({ count, eventType }) => ({
+              count, dimensions: { eventType }
+            }))
+          ]
         }]
       }
     }
@@ -92,6 +102,28 @@ test('fails closed when existing Workflow steps leave insufficient account-wide 
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ workflowSteps: [500] })
   }), /Workflow steps used today/);
+});
+
+test('counts only STEP_START events and ignores Workflow lifecycle, success and retry events', () => {
+  const result = evaluate({
+    graphqlResponse: graphqlResponse({
+      workflowSteps: [20, 30],
+      otherWorkflowEvents: [
+        { count: 400, eventType: 'WORKFLOW_START' },
+        { count: 800, eventType: 'STEP_SUCCESS' },
+        { count: 50, eventType: 'ATTEMPT_START' },
+        { count: 25, eventType: 'ROLLBACK_STEP_START' }
+      ]
+    })
+  });
+  assert.equal(result.accountWideWorkflowStepsUsedToday, 50);
+  assert.equal(result.projectedWorkflowStepsToday, 1_985);
+});
+
+test('fails closed when a Workflow analytics group omits its event type', () => {
+  const malformed = graphqlResponse();
+  malformed.data.viewer.accounts[0].workflowStepGroups[0].dimensions = {};
+  assert.throws(() => evaluate({ graphqlResponse: malformed }), /event-type dimensions/);
 });
 
 test('projects only the remaining natural Cron steps for the current UTC day', () => {
@@ -247,7 +279,8 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
   const graphBody = JSON.parse(calls[0].options.body);
   assert.match(graphBody.query, /workflowsAdaptiveGroups/);
-  assert.match(graphBody.query, /eventType: "STEP_START"/);
+  assert.match(graphBody.query, /dimensions \{ eventType \}/);
+  assert.doesNotMatch(graphBody.query, /filter: \{[^}]*eventType/);
   assert.match(graphBody.query, /datetimeHour_geq: \$start/);
   assert.match(graphBody.query, /datetimeHour_leq: \$end/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
