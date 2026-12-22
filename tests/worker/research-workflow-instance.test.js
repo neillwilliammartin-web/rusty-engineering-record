@@ -247,7 +247,8 @@ test('community readback recovery results become per-action report evidence', ()
   assert.equal(items[0].publicActionStatus, 'verified');
   assert.equal(items[0].renderedBadgeEvidence.verified, true);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
-  assert.equal(event.type, 'public-action-confirmed');
+  assert.equal(event.type, 'public-action-readback-updated');
+  assert.equal(event.details.readbackOnlyRecovery, false); // Recovery event records evidence without claiming a new submission.
   assert.equal(event.details.remoteId, 'reply-remote-1');
 });
 
@@ -259,7 +260,13 @@ test('a fully Verified public action readback clears the earlier submitted hold'
       job: { id: 'action-1', kind: 'ordinary-comment', state: 'completed' },
       resolution: { state: 'visible', retryable: false },
       publicReadback: 'visible',
-      publicVerificationStatus: 'verified'
+      publicVerificationStatus: 'verified',
+      publicReadbackEvidence: {
+        visible: true,
+        verificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { found: true, verified: true, source: 'public-post-page-html' }
+      }
     }
   );
   assert.deepEqual(statuses, {
@@ -313,7 +320,13 @@ test('a Verified action with a separate held follow-up remains a heartbeat hold'
       job: { id: 'action-3', kind: 'post', state: 'deferred' },
       resolution: { state: 'visible', retryable: false },
       publicReadback: 'visible',
-      publicVerificationStatus: 'verified'
+      publicVerificationStatus: 'verified',
+      publicReadbackEvidence: {
+        visible: true,
+        verificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { found: true, verified: true, source: 'public-post-page-html' }
+      }
     }
   );
   assert.deepEqual(statuses, {
