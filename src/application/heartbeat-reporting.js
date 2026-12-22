@@ -422,7 +422,7 @@ function buildScheduledWakeSummaries(events) {
       wake.notificationCommentsChecked += Number(event.details?.commentsChecked ?? 0);
     }
     if (event.type === 'notification-seen') wake.notificationsSeen += 1;
-    if (['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type)) {
+    if (['public-action-attempted', 'public-action-confirmed', 'public-action-held', 'public-action-readback-updated'].includes(event.type)) {
       const details = event.details ?? {};
       const actionId = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
       const actionKey = typeof actionId === 'string' && actionId.trim()
