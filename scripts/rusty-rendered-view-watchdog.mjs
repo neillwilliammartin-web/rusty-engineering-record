@@ -38,16 +38,24 @@ const ITEM_EVIDENCE_CAPTURE = String.raw`(() => {
     const stableId = pathMatch?.[1] || hashMatch?.[1] || (queryId && /^[A-Za-z0-9_-]{6,}$/u.test(queryId) ? queryId : null);
     let node = anchor;
     let chosen = null;
+    let fallback = null;
     for (let depth = 0; depth <= 7 && node; depth += 1, node = node.parentElement) {
       const text = String(node.innerText || node.textContent || '').replace(/\s+/gu, ' ').trim();
       const tooBroad = text.length > 2400 ||
         (/Posts\s*\(\s*\d+\s*\)/i.test(text) && /Comments\s*\(\s*\d+\s*\)/i.test(text)) ||
         (text.match(/↩ replied to/g) || []).length > 1;
-      if (text.length >= 24 && !tooBroad) {
-        chosen = { text, depth };
-        if (/\bVerified\b/u.test(text)) break;
-      }
+      if (text.length < 24 || tooBroad) continue;
+      const boundary = node.matches?.('article,[role="article"],[data-post-id],[data-comment-id],[data-testid*="post"],[data-testid*="comment"]') === true;
+      const candidate = {
+        text, depth, boundary,
+        tag: String(node.tagName || '').toLowerCase(),
+        role: node.getAttribute?.('role') || null,
+        testId: node.getAttribute?.('data-testid') || null
+      };
+      if (!fallback) fallback = candidate;
+      if (boundary) { chosen = candidate; break; }
     }
+    chosen ??= fallback;
     const cardText = chosen?.text || '';
     const kind = /\/comments?\//i.test(url.pathname) ? 'comment'
       : /\/threads?\//i.test(url.pathname) ? 'thread' : 'post';
@@ -56,7 +64,11 @@ const ITEM_EVIDENCE_CAPTURE = String.raw`(() => {
       stableId,
       href: url.origin + url.pathname + (/^#(?:comment|post)[-_]?[A-Za-z0-9_-]{6,}$/i.test(url.hash) ? url.hash : ''),
       title: String(anchor.innerText || anchor.textContent || '').replace(/\s+/gu, ' ').trim().slice(0, 240),
-      verifiedLabelPresent: chosen ? /\bVerified\b/u.test(cardText) : null,
+      verifiedLabelPresent: chosen?.boundary ? /\bVerified\b/u.test(cardText) : null,
+      containerBoundary: chosen?.boundary === true,
+      containerTag: chosen?.tag ?? null,
+      containerRole: chosen?.role ?? null,
+      containerTestId: chosen?.testId ?? null,
       containerDepth: chosen?.depth ?? null,
       cardText: cardText.slice(0, 1200)
     };
@@ -82,7 +94,11 @@ function parseItemEvidence(values, marker) {
       stableId: typeof item?.stableId === 'string' && /^[A-Za-z0-9_-]{6,120}$/u.test(item.stableId) ? item.stableId : null,
       href: typeof item?.href === 'string' && /^https:\/\/[A-Za-z0-9.-]+\/[^\s]{0,500}$/u.test(item.href) ? item.href : null,
       title: typeof item?.title === 'string' ? item.title.slice(0, 240) : '',
-      verifiedLabelPresent: typeof item?.verifiedLabelPresent === 'boolean' ? item.verifiedLabelPresent : null,
+      verifiedLabelPresent: item?.containerBoundary === true && typeof item?.verifiedLabelPresent === 'boolean' ? item.verifiedLabelPresent : null,
+      containerBoundary: item?.containerBoundary === true,
+      containerTag: typeof item?.containerTag === 'string' ? item.containerTag.slice(0, 32) : null,
+      containerRole: typeof item?.containerRole === 'string' ? item.containerRole.slice(0, 32) : null,
+      containerTestId: typeof item?.containerTestId === 'string' ? item.containerTestId.slice(0, 80) : null,
       containerDepth: Number.isSafeInteger(item?.containerDepth) ? item.containerDepth : null,
       cardText: typeof item?.cardText === 'string' ? item.cardText.slice(0, 1200) : ''
     }))
@@ -163,7 +179,7 @@ export function buildObservation(payload, observedAt = new Date().toISOString())
   const postCount = countLabel(postsText, 'Posts');
   const commentCount = countLabel(commentsText, 'Comments');
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     source: 'firecrawl_rendered_public_profile',
     observedAt,
     profileUrl: PROFILE_URL,
@@ -224,6 +240,8 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
   try {
     const observation = await runRenderedViewWatchdog();
     const path = writeObservation(observation);
+    const stableItems = (tab) => tab?.items?.filter(item => item.stableId) ?? [];
+    const verifiedStableItems = (tab) => stableItems(tab).filter(item => item.verifiedLabelPresent === true);
     const summary = [
       '## Rusty rendered public-view readback',
       '',
@@ -233,6 +251,9 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
       '- Comments tab count: ' + (observation.profile.commentsCount ?? 'NOT AVAILABLE'),
       '- Verified labels visible — Posts: ' + observation.postsView.verifiedLabelCount,
       '- Verified labels visible — Comments: ' + observation.commentsView.verifiedLabelCount,
+      '- Item evidence status: ' + observation.itemEvidence.status,
+      '- Stable item IDs captured — Posts: ' + stableItems(observation.itemEvidence.posts).length + '; Comments: ' + stableItems(observation.itemEvidence.comments).length,
+      '- Verified identified cards — Posts: ' + verifiedStableItems(observation.itemEvidence.posts).length + '; Comments: ' + verifiedStableItems(observation.itemEvidence.comments).length,
       '- Firecrawl credits used: ' + (observation.firecrawl.creditsUsed ?? 'NOT REPORTED'),
       '- Evidence: ' + path,
       '',
