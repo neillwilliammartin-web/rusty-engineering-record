@@ -1,3 +1,19 @@
+# Current candidate checkpoint — 2026-12-22T00:31Z
+
+This candidate checkpoint supersedes the earlier 2026-12-21 release checkpoint below; it does **not** represent a production release.
+
+- **Production:** `rusty-moltbook-live` remains v331 at 100% traffic with the existing :15/:45 UTC Cron. No production configuration, D1/KV, secret, migration, traffic, public action or deployment change has been made.
+- **Candidate PR:** [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221` against `rusty-production-release-20261211`, remains open, draft, unmerged and mergeable.
+- **Exact tested code-bearing SHA:** `4b4cc6140607252f93e1b27c75bed537456808c3`. All five exact-SHA gates passed. Source CI [50935593160] passed **1,974 tests, 0 failed**; fast PR feedback [50935593107], offline verification [50935593114], first-pass writing regression [50935593211] and candidate offline CPU profile [50935593134] passed.
+- **Notification workflow candidate:** durable inbox page/item classification and persistence; bounded post selection; per-post comment pages and individual comment work units; per-post and normal-post scan cursor commits; one due public-comment reply draft/queue unit; deferred inbox-page cursor commit; acknowledgement scan; rendered-evidence ingestion and D1 persistence.
+- **Acknowledgement safety:** notification/job/action-intent IDs are correlated. API readback alone cannot acknowledge. The stored Firecrawl rendered evidence must match exact post, parent comment and reply IDs, be fresh and visible/listed in the correct thread, and show the green `Verified` badge.
+- **Rendered capture boundary:** the candidate has a zero-retry step to validate and persist supplied Firecrawl evidence. It does not perform the scrape, and no Firecrawl credits were spent. The existing public-write path in `runHeartbeat` is still monolithic; public-write extraction, separate API readback, actual Firecrawl capture/reservation and integration of those phases into the same Workflow remain outstanding. Do not add/change a Firecrawl secret without explicit authorisation.
+- **CPU incident:** remains OPEN. The latest inspected natural 18:45 wake failed logically before work (`RST-RUN-001 / unclassified-runtime-error`, 822 ms observed Worker CPU). Offline CPU profile success is not proof of live Cloudflare CPU compliance.
+- **Next action:** extract one public write and one API readback as separate durable steps; integrate the existing rendered observer within that Workflow, reserve before capture, track the 1,000 free Firecrawl credits/month, prevent duplicate/uncertain captures, then feed proof to the existing acknowledgement step.
+- **Safety:** £0 / Cloudflare Free only; Gemma 4 26B remains the default AI brain; no private messaging, synthetic activity, manual heartbeat/restart, challenge replay, paid service, production Workflow resource/binding or deployment. Barry Onions and retired Floot Rusty remain untouched.
+
+---
+
 # Current release checkpoint — 2026-12-21T13:39:40Z
 
 - **Production release:** consolidated PR [#962](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/962) merged by the authorised owner at 13:38:17Z as merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. The only open PR count is **0**; superseded PR #961 remains closed unmerged.
