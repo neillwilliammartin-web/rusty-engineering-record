@@ -121,7 +121,7 @@ test('release waits for a completed natural Workflow heartbeat and verifies post
   assert.match(block, /max_wait_seconds=3600/);
   assert.match(block, /trigger_source == "binding"/);
   assert.match(block, /status != "complete"/);
-  assert.match(block, /15\\|16\\|45\\|46/);
+  assert.ok(block.includes('15|16|45|46'));
   assert.match(block, /metrics_ready_at/);
   assert.match(block, /d1\\/insights\\/databases/);
   assert.match(block, /verify-rusty-d1-free-reserve\\.mjs/);
