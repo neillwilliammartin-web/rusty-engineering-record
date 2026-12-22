@@ -1100,24 +1100,16 @@ export async function submitPublicActionWorkUnit({
       });
     }
     if (begun.status === 'already-started') {
-      const receipt = createPublicActionSubmissionReceipt({
-        transportOutcome: 'timeout',
-        submissionResult: null
-      });
-      let receiptSaved = false;
-      if (typeof storage.savePublicActionSubmissionReceipt === 'function') {
-        try {
-          receiptSaved = await storage.savePublicActionSubmissionReceipt(
-            intent.id, receipt, timestamp(nowProvider())
-          ) === true;
-        } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-        }
-      }
+      // Another execution owns the marker. Do not manufacture a timeout
+      // receipt: the owner may still be in flight and must be allowed to save
+      // its actual transport result. This execution may only reconcile by GET.
       return Object.freeze({
-        ...receipt,
+        ...createPublicActionSubmissionReceipt({
+          transportOutcome: 'unknown-before-recovery',
+          submissionResult: null
+        }),
         submissionMarkerStatus: begun.status,
-        receiptSaved
+        receiptSaved: false
       });
     }
     if (begun.status !== 'started') {
