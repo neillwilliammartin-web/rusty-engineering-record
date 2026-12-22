@@ -321,9 +321,8 @@ function rememberBounded(cache, key, value, maximumEntries) {
 
 function normalizeEvidence(value) {
   if (typeof value !== 'string') return value;
-  // Cache repeated full-source checks, but bypass short token fragments that
-  // churn the bounded map during OCR and operation-cue matching.
-  if (value.length < 24 || value.length > 4096) return normalizeEvidenceUncached(value);
+  // Cache repeated full-source checks up to 4 KiB; oversized challenge text bypasses the bounded cache.
+  if (value.length > 4096) return normalizeEvidenceUncached(value);
   const cached = NORMALIZED_EVIDENCE_CACHE.get(value);
   if (cached !== undefined) return cached;
   return rememberBounded(
