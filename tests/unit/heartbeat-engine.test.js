@@ -4914,3 +4914,62 @@ test('definitive not-sent public submission recovery finalises locally without a
     ['update-job', 'held', 'public-action-not-sent-requires-new-intent']
   ]);
 });
+
+
+test('definitive non-accepted submission receipts finalise without a recovery GET or another POST', async () => {
+  for (const scenario of [
+    { transportOutcome: 'not-sent', expectedReason: 'public-action-not-sent-requires-new-intent', retryable: true },
+    { transportOutcome: 'rejected', expectedReason: 'platform-rejected', retryable: false },
+    { transportOutcome: 'disabled', expectedReason: 'public-actions-disabled', retryable: false }
+  ]) {
+    const now = '2026-12-22T01:15:00.000Z';
+    const h = createHarness({ now });
+    const candidate = job(`definitive-${scenario.transportOutcome}`, 'notification-reply', 2, now);
+    const intent = {
+      id: `intent-${scenario.transportOutcome}`,
+      idempotencyKey: `moltbook:intent-${scenario.transportOutcome}`,
+      state: 'intent-saved',
+      kind: 'notification-reply',
+      sourceId: 'post-definitive-result',
+      payload: { postId: 'post-definitive-result', text: 'A reply.' }
+    };
+    const reserved = reserveUsage(h.ledger, 'notificationReplies', 1, candidate.id, now);
+    assert.equal(reserved.ok, true);
+    let readbacks = 0;
+    h.platform.readPublic = async () => {
+      readbacks += 1;
+      throw new Error('a definitive no-result receipt must not trigger a GET');
+    };
+
+    const result = await engine.reconcileUncertainPublicAction({
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      logicalHeartbeatId: `heartbeat-${scenario.transportOutcome}`
+    }, h.ports, candidate, intent, {
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: scenario.transportOutcome,
+      publicReadback: 'unavailable',
+      submissionEvidence: { usageReservationId: reserved.reservation.id },
+      resolution: { state: 'uncertain', retryable: false }
+    }, now, Date.parse(now));
+
+    assert.equal(result.readbackOnlyRecovery, true);
+    assert.equal(result.publicReadback, 'not-visible');
+    assert.deepEqual(result.resolution, {
+      state: 'not-visible',
+      retryable: scenario.retryable,
+      reason: scenario.transportOutcome === 'not-sent'
+        ? 'submission-not-sent'
+        : scenario.transportOutcome === 'rejected' ? 'platform-rejected' : 'public-actions-disabled'
+    });
+    assert.equal(result.job.state, 'held');
+    assert.equal(result.job.reason, scenario.expectedReason);
+    assert.equal(result.publicWrites, 0);
+    assert.equal(readbacks, 0);
+    assert.equal(h.platform.writes.length, 0);
+    const budget = await h.ports.storage.getBudgetSnapshot('notificationReplies', now);
+    assert.equal(budget.pending, 0);
+    assert.equal(budget.used, 0);
+  }
+});
