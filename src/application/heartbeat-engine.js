@@ -1218,7 +1218,27 @@ export async function submitPublicActionWorkUnit({
   let markerStatus = 'not-supported';
   const startedAt = timestamp(nowProvider());
   let submissionStartedAt = startedAt;
-  if (typeof storage?.beginPublicActionSubmission === 'function') {
+  const supportsPreparation = typeof storage?.savePublicActionPreparation === 'function';
+  const supportsSubmissionMarker = typeof storage?.beginPublicActionSubmission === 'function';
+  if (supportsPreparation !== supportsSubmissionMarker) {
+    throw new Error('public action preparation and submission markers must be available together');
+  }
+  if (supportsSubmissionMarker) {
+    // The legacy Cron path does not have a separate Workflow preparation
+    // step. Create the same durable prepared marker here before the atomic
+    // started transition, so stale recovery cannot race a direct started
+    // insert and authorise a POST after the owning job has been held.
+    const preparation = await storage.savePublicActionPreparation(
+      intent.id,
+      startedAt,
+      reservation?.id ?? null
+    );
+    if (!preparation || ![
+      'prepared', 'already-prepared', 'receipt-saved', 'readback-saved', 'already-started'
+    ].includes(preparation.status)) {
+      throw new Error('public action preparation was not authorised by its durable marker: ' +
+        String(preparation?.status ?? 'invalid-result'));
+    }
     const begun = await storage.beginPublicActionSubmission(
       intent.id,
       startedAt,
