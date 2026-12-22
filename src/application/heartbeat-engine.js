@@ -486,10 +486,21 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   readbackAt = timestamp(ports.clock.now());
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
-  const verificationConfirmed = commentAction
-    ? readback?.verificationStatus === 'verified'
-    : ['verified', 'not-required'].includes(readback?.verificationStatus);
-  const verified = readback?.visible === true && readback?.verified === true && verificationConfirmed;
+  const verificationConfirmed = readback?.verificationStatus === 'verified';
+  const postListingConfirmed = intent.kind !== 'post' || (
+    readback?.profileListed === true && readback?.renderedListed === true &&
+    ['anonymous-rendered-public-profile-posts-tab-and-api',
+      'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
+  );
+  const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
+    (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
+  const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
+    ((readback?.renderedBadgeEvidence?.found === true && readback?.renderedBadgeEvidence?.verified === true) ||
+      (intent.kind === 'post' && readback?.profileListed === true &&
+        readback?.renderedListed === true && postListingConfirmed));
+  const verified = readback?.visible === true && readback?.verified === true &&
+    verificationConfirmed && renderedBadgeConfirmed &&
+    postListingConfirmed && commentListingConfirmed;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : verified ? 'visible'
       : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
@@ -525,6 +536,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? readback.verificationStatus : 'unknown',
     ...(typeof readback?.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
     ...(typeof readback?.renderedListed === 'boolean' ? { renderedListed: readback.renderedListed } : {}),
+    ...(typeof readback?.parentRelationConfirmed === 'boolean'
+      ? { parentRelationConfirmed: readback.parentRelationConfirmed } : {}),
     ...(readback?.threadListed === true ? { threadListed: true } : {}),
     ...(typeof readback?.profileVerificationStatus === 'string'
       ? { profileVerificationStatus: readback.profileVerificationStatus } : {}),
@@ -1282,9 +1295,10 @@ export async function submitPublicActionWorkUnit({
 }
 
 /**
- * Perform one API-only public readback for a previously submitted intent.
- * This function never submits or retries the public action. Its bounded result
- * is safe to checkpoint independently from the submission step.
+ * Perform one GET-only public readback for a previously submitted intent.
+ * This may inspect the public rendered item page for its Verified badge, but
+ * never submits or retries the public action. Its bounded result is safe to
+ * checkpoint independently from the submission step.
  */
 export async function readPublicActionWorkUnit({
   platform,
