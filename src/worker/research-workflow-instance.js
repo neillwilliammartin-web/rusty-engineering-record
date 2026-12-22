@@ -127,7 +127,7 @@ export async function runResearchWorkflowInstance({
   // A held comment, failed cursor commit or exhausted step allowance keeps
   // research behind the unfinished notification work for the next wake.
   if (postQueueOutcome.envelope.workUnit !== null ||
-      postQueueOutcome.status === 'step-ceiling') {
+      !['complete', 'reply-work-pending'].includes(postQueueOutcome.status)) {
     return Object.freeze({
       status: postQueueOutcome.status,
       notificationStatus: notificationOutcome.status,
