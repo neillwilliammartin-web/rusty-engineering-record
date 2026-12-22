@@ -803,7 +803,7 @@ function makeRepository() {
         return job ? {
           jobId,
           intent: {
-            id: jobId,
+            id: 'public-action-intent:' + jobId,
             kind: job.kind,
             payload: structuredClone(job.payload ?? {})
           },
