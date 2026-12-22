@@ -521,10 +521,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async updateJob(job) {
       const id=text(job?.id,'job.id');
-      if (!(await get('job',id))) return false;
-      await replace('job',id,job,{idempotencyKey:job.idempotencyKey,state:job.state,priority:job.priority,
+      const changes = await replace('job',id,job,{idempotencyKey:job.idempotencyKey,state:job.state,priority:job.priority,
         scheduledAt:job.scheduledAt??job.createdAt??null,nextAttemptAt:job.nextAttemptAt??null,
         createdAt:job.createdAt??now()});
+      if (changes < 1) return false;
       // Keep the dashboard/read-model slot aligned with the durable post job.
       // Otherwise a provider failure can leave a held job displayed as queued.
       const postSlotKey = typeof job.payload?.postSlotKey === 'string'
