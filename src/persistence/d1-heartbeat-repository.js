@@ -446,11 +446,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const actions=intentRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
         const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
+        const { _history, ...latestOutcome } = outcome ?? {};
         return {
           actionId:row.record_id,jobId:row.parent_id,jobState:row.owner_state??null,
           intent:clone(record.intent),
           intentCreatedAt:record.savedAt,
-          resolution:outcome?.resolution??null,
+          resolution:latestOutcome.resolution??null,
+          publicReadback:latestOutcome.publicReadback??null,
+          publicReadbackEvidence:latestOutcome.publicReadbackEvidence
+            ? clone(latestOutcome.publicReadbackEvidence) : null,
           outcomeRecorded:!!outcome
         };
       });
