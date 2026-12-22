@@ -834,3 +834,58 @@ test('completed discovery source step advances to the next planned source with t
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
   assert.equal(outcome.status, 'completed');
 });
+
+
+test('discovery source selection reuses one schedule-anchored scan ID across heartbeat IDs', async () => {
+  const records = new Map();
+  const schedules = new Map([['discussions', '2026-12-21T20:30:00.000Z']]);
+  const repository = {
+    async getSchedule(name) { return schedules.get(name) ?? null; },
+    async setSchedule(name, value) { schedules.set(name, new Date(value).toISOString()); return schedules.get(name); },
+    async getResearchRecord(id) { return records.get(id) ?? null; },
+    async saveResearchRecord(record) {
+      const saved = { ...record };
+      records.set(record.id, saved);
+      return saved;
+    },
+    async createResearchRecordIfAbsent(record) {
+      if (records.has(record.id)) return { created: false, record: records.get(record.id) };
+      const saved = { ...record };
+      records.set(record.id, saved);
+      return { created: true, record: saved };
+    },
+    async listResearchRecords({ kind } = {}) {
+      return [...records.values()].filter(item => !kind || item.kind === kind);
+    },
+    async listDueJoinedConversations() { return []; }
+  };
+  const observed = [];
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observed.push({ heartbeatId: input.heartbeatId, workUnit: input.workUnit });
+      return {
+        workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+      };
+    }
+  });
+  const first = await runResearchWorkflowUnitStep({
+    envelope: envelope({ heartbeatId: 'heartbeat-first' }),
+    env: {}, now, runtimeFactory: fake.factory
+  });
+  const second = await runResearchWorkflowUnitStep({
+    envelope: envelope({ heartbeatId: 'heartbeat-second' }),
+    env: {}, now: '2026-12-21T21:15:00.000Z', runtimeFactory: fake.factory
+  });
+
+  assert.equal(first.status, 'incomplete');
+  assert.equal(second.status, 'incomplete');
+  assert.equal(observed.length, 2);
+  assert.equal(observed[0].heartbeatId, 'heartbeat-first');
+  assert.equal(observed[1].heartbeatId, 'heartbeat-second');
+  assert.equal(observed[0].workUnit.kind, 'discussion-source');
+  assert.equal(observed[0].workUnit.recordId, observed[1].workUnit.recordId);
+  assert.match(observed[0].workUnit.recordId, /^scan-\d+:posts:new$/u);
+  assert.equal(records.size, 1, 'the same persisted plan is reused rather than creating a new heartbeat-scoped plan');
+});
