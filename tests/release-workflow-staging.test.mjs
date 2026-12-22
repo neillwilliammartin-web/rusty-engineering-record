@@ -27,9 +27,9 @@ function stepIndex(name) {
 }
 
 test('staging workflow expressions and shell variables remain executable', () => {
-  assert.equal(releaseWorkflow.includes('\\\\${{'), false, 'GitHub Actions expressions must not be escaped');
-  assert.equal(releaseWorkflow.includes('\\\\${STAGE_VERSION_ID}'), false, 'staging version variable must expand in Bash');
-  assert.equal(releaseWorkflow.includes('\\\\${CANDIDATE_VERSION_ID}'), false, 'candidate version variable must expand in Bash');
+  assert.equal(releaseWorkflow.includes('\\${{'), false, 'GitHub Actions expressions must not be escaped');
+  assert.equal(releaseWorkflow.includes('\\${STAGE_VERSION_ID}'), false, 'staging version variable must expand in Bash');
+  assert.equal(releaseWorkflow.includes('\\${CANDIDATE_VERSION_ID}'), false, 'candidate version variable must expand in Bash');
 });
 
 test('both staged Worker versions retain existing secret bindings without exposing values', () => {
