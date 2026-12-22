@@ -3880,7 +3880,8 @@ export function createMoltbookVerificationHandler({
           status: 'submitting',
           answerSubmissionStartedAt: new Date(clock()).toISOString()
         }) !== false;
-      } catch {
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
         submitStateSaved = false;
       }
       if (!submitStateSaved) {
