@@ -170,6 +170,25 @@ export async function runPublicActionSubmissionStep({
         ? createPublicActionSubmissionReceipt(marker.receipt) : null;
       const definitelyNotSent = receipt?.transportOutcome === 'not-sent' ||
         receipt?.transportOutcome === 'disabled' || receipt?.submissionResult?.notSent === true;
+      const publicWrites = definitelyNotSent ? 0 : 1;
+      let subrequestBudgetSnapshot = runtime.getSubrequestBudgetSnapshot();
+      if (publicWrites > 0) {
+        const lane = subrequestBudgetSnapshot?.lanes?.['public-actions'];
+        if (!lane || lane.remaining < 1) {
+          throw new Error('pending public action cannot be reconciled within the protected public-actions allowance');
+        }
+        subrequestBudgetSnapshot = {
+          ...subrequestBudgetSnapshot,
+          lanes: {
+            ...subrequestBudgetSnapshot.lanes,
+            'public-actions': {
+              ...lane,
+              used: lane.used + 1,
+              remaining: lane.remaining - 1
+            }
+          }
+        };
+      }
       return {
         status: 'readback-recovery-pending',
         job: pendingJob,
@@ -190,7 +209,7 @@ export async function runPublicActionSubmissionStep({
           receipt?.submissionResult?.submittedAt ?? marker.startedAt ?? null,
         pendingHeartbeatCompletion: null,
         heartbeatState,
-        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        subrequestBudgetSnapshot
       };
     }
     if (typeof runtime.repository.listDueJobs !== 'function') {
