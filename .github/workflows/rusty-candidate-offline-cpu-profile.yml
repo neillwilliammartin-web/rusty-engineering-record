@@ -24,6 +24,8 @@ on:
       - 'src/worker/research-workflow-instance.js'
       - 'src/worker/research-workflow-worker.js'
       - 'src/worker/public-action-workflow-coordinator.js'
+      - 'src/application/community-action-executor.js'
+      - 'tests/unit/community-action-executor.test.js'
       - 'src/worker/notification-workflow-coordinator.js'
       - 'src/application/heartbeat-engine.js'
       - 'tests/worker/public-action-workflow-coordinator.test.js'
@@ -169,6 +171,8 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/one-discussion-discovery-finalization --test --test-concurrency=1 --test-name-pattern='discussion discovery finalization atomically stores its marker and next scan schedule' tests/research/d1-repository.test.js
           mkdir -p profile/one-public-action-work-unit profile/one-public-action-readback-workflow profile/one-notification-acknowledgement
           node --cpu-prof --cpu-prof-dir=profile/one-public-action-work-unit --test --test-concurrency=1 --test-name-pattern='Workflow public submission checkpoints the transport result before a separate GET-only readback' tests/unit/heartbeat-engine.test.js
+          mkdir -p profile/one-thread-participation-work-unit
+          node --cpu-prof --cpu-prof-dir=profile/one-thread-participation-work-unit --test --test-concurrency=1 --test-name-pattern='Workflow public-action preparation executes one thread participation action as a bounded durable step' tests/unit/community-action-executor.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
       - name: Write plain-English CPU profile summary

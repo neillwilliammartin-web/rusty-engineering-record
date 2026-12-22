@@ -42,7 +42,7 @@ const marker = {
   usageReservationId: null
 };
 
-function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', used = {} } = {}) {
+function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'a', used = {} } = {}) {
   const limits = {
     'core-reads': 5,
     notifications: 10,
@@ -60,16 +60,16 @@ function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', used = {} } 
   return { version: 1, scopeId, workProfile, lanes };
 }
 
-function envelope({ phase = 'notification-page', workUnit = null, stepCount = 0 } = {}) {
+function envelope({ phase = 'notification-page', workUnit = null, stepCount = 0, workProfile = 'a' } = {}) {
   return createHeartbeatWorkflowEnvelope({
     heartbeatId,
     scopeId: 'heartbeat-scope',
     scheduledAt,
-    workProfile: 'b',
+    workProfile,
     phase,
     workUnit,
     stepCount,
-    subrequestBudgetSnapshot: snapshot()
+    subrequestBudgetSnapshot: snapshot({ workProfile })
   });
 }
 
@@ -97,6 +97,37 @@ function heartbeatState() {
     lastPublicWriteAt: '2026-12-22T00:30:30.000Z'
   };
 }
+
+test('Profile B can recover existing markers but cannot select a new public action', async () => {
+  const step = durableStep();
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending-submissions', limit]);
+        return [];
+      },
+      async listDueJobs() {
+        calls.push(['due-jobs']);
+        throw new Error('Profile B must not select new public writes');
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'profile-b-read-only');
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls, [['pending-submissions', 1]]);
+  assert.equal(step.calls.length, 1);
+});
 
 test('preparation step routes an unfinished marker to readback without selecting or submitting another action', async () => {
   const step = durableStep();
@@ -860,7 +891,7 @@ test('readback step recovers a started marker with GET only and checkpoints hear
 });
 
 
-test('public-action preparation leaves community actions to their separate recovery lane', async () => {
+test('public-action preparation leaves follow actions outside the comment workflow', async () => {
   const step = durableStep();
   const calls = [];
   const runtime = {
@@ -870,15 +901,14 @@ test('public-action preparation leaves community actions to their separate recov
       async listDueJobs() {
         calls.push('due-jobs');
         return [
-          { id: 'follow-one', kind: 'follow-agent', state: 'queued' },
-          { id: 'thread-one', kind: 'thread-participation', state: 'queued' }
+          { id: 'follow-one', kind: 'follow-agent', state: 'queued' }
         ];
       }
     },
     ports: {
       clock: { now: () => now },
       platform: {
-        async submit() { calls.push('POST'); throw new Error('community action must not use the marker-backed lane'); }
+        async submit() { calls.push('POST'); throw new Error('follow action must not use the comment workflow'); }
       }
     },
     getSubrequestBudgetSnapshot: () => snapshot()

@@ -20,7 +20,7 @@ import {
 } from './workflow-envelope.js';
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
-const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply']);
+const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation']);
 
 function validNow(value) {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -85,8 +85,11 @@ function recoveredHeartbeatCompletion(current, now, resolution, existing = null)
 
 /**
  * Run the existing policy-controlled heartbeat selector and persist one exact
- * public-action intent and usage reservation. The public POST is a separate
- * durable step; automatic Workflow retries remain disabled.
+ * public-action intent and reservation. Posts, ordinary comments and
+ * notification replies use separate durable POST/readback steps. Joined-thread
+ * comments use the existing community-reservation executor as one bounded
+ * durable step; replay of a reused reservation is GET-only. Automatic
+ * Workflow retries remain disabled.
  */
 export async function runPublicActionPreparationStep({
   step,
@@ -229,6 +232,21 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
+    // Profile B may recover an existing submission marker with GET only, but
+    // it must never select a new public write. Profile A owns public posting.
+    if (current.workProfile !== 'a') {
+      return {
+        status: current.workProfile === 'b' ? 'profile-b-read-only' : 'non-profile-a-read-only',
+        job: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? null,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     if (typeof runtime.repository.listDueJobs !== 'function') {
       throw new TypeError('public-action Workflow due-job selector is unavailable');
     }
@@ -261,6 +279,7 @@ export async function runPublicActionPreparationStep({
       deadlineAt,
       jobs,
       heartbeatState,
+      workProfile: current.workProfile,
       isContinuation: true,
       notificationSyncSummary: notificationSyncSummary ?? {
         available: false,
@@ -352,7 +371,11 @@ export async function runPublicActionPreparationStep({
   }
   const needsSubmission = persisted.status === 'prepared' &&
     typeof persisted.preparedPublicAction?.actionId === 'string';
-  const needsReadback = persisted.job?.id && (
+  // Joined-thread participation already performs an authoritative GET in its
+  // community-reservation executor. Reused reservations are GET-only on the
+  // next natural heartbeat, so avoid a duplicate readback in this step.
+  const communityReadbackCompleted = persisted.job?.kind === 'thread-participation';
+  const needsReadback = persisted.job?.id && !communityReadbackCompleted && (
     persisted.readbackOnlyRecovery === true ||
     (persisted.publicWrites > 0 && persisted.resolution?.state === 'uncertain')
   );
