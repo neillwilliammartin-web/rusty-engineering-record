@@ -1,24 +1,25 @@
 # RESUME FIRST — Rusty deployment checklist
 
-**Last updated:** 2026-12-22T03:39Z
+**Last updated:** 2026-12-22T03:54Z  
 **Resume phrase:** “continue with the checklist”  
 **Canonical tracker:** [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md)  
 **One active candidate:** PR [#963](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/963), branch `candidate/rusty-cpu-20261221`.
 
-The owner authorises deployment **when safe and ready**, conditional on every exact-SHA and controlled release gate. No gate is waived. Keep PR #963 draft/unmerged and continue inside this single candidate.
+The owner authorises deployment **when safe and ready**, conditional on every exact-SHA and controlled release gate. No gate is waived. PR #963 remains open, draft, unmerged and mergeable.
 
-**Latest validated code-bearing SHA:** `c03faa3d837f9c8c9445fb3edde60562be95be33`. All five candidate workflows passed on that exact SHA: Source CI `50964653667` (**2,079/2,079 tests, zero failures**), first-pass writing `50964653577`, offline verification `50964653613`, fast PR feedback `50964653618`, and offline CPU profile `50964653612`. Immutable candidate artifact `17507093774`, ZIP SHA-256 `12ec70510694f702893d8272b845e149a504d52aa653ad9f3d2d7a1db2a9ca9f`.
+**Latest validated code-bearing SHA:** `afdb30088d7a54e51932877c6f3b49c2238aebdb`. All five candidate workflows passed on that exact SHA: Source CI `50966784807` (**2,083/2,083 tests**), first-pass writing `50966784710`, offline verification `50966784826`, fast PR feedback `50966784822`, offline CPU profile `50966784726`. Immutable candidate artifact `17508407625`; ZIP SHA-256 `ee6ec62e267a7ef3585d520bcd7ea9667f6369a527f2f9d819e2795ebb784cd9`; embedded offline proof records zero Workers AI/API calls, remote Worker deployments, remote D1/KV operations, public writes or external fetches.
 
-**Completed candidate work:** durable public-action preparation, atomic prepared→started single-writer claim, zero-retry submission, receipt persistence and GET-only recovery; account-wide Free reserve verifier; 48-hour scheduled Cron CPU guard; local two-process Workflow restart proof. Cloudflare's `usage_model=standard` means **Free for this account** per the owner's explicit instruction. Never ask again; the reserve verifier accepts `standard` and legacy `bundled`.
+**Completed candidate work:** durable public-action preparation, atomic prepared→started single-writer claim, zero-retry submission, receipt persistence and GET-only recovery; account-wide Free reserve verifier; exact 48-hour scheduled CPU-history gate with dynamic natural-slot counting and ten-minute analytics-ingestion delay; local two-process Workflow restart proof; sanitised source-frame telemetry for scheduled failures. Cloudflare's `usage_model=standard` means **Free for this account** per the owner's explicit instruction. Never ask again; the reserve verifier accepts `standard` and legacy `bundled`.
 
-**Current hard blockers:** live 48-hour Cron CPU (96 natural invocations, queried 03:34Z) median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms (required p95 below 5 ms and max below 10 ms); unresolved `RST-RUN-001` logical failure; production Workflow resource/binding not activated; automatic Firecrawl capture/reservation not integrated. The account-wide reserve guard is implemented and correctly fails closed on current CPU data. Offline Node/V8 improvements are not live CPU proof.
+**Current hard blockers:** live 48-hour Cron CPU (96 unique natural invocations, queried 03:51Z) median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms (required p95 below 5 ms and max below 10 ms); unresolved `RST-RUN-001` root cause; production Workflow resource/binding not activated; automatic Firecrawl capture/reservation not integrated. The account-wide reserve guard correctly fails closed on current CPU data.
 
-**Next engineering action:** continue bounded Workflow slicing and per-step CPU profiling without relaxing editorial, verification, accounting or public-write safeguards; separately investigate the caught `RST-RUN-001` exception using exact evidence. Do not create/activate production Workflow resources or add a Firecrawl secret/observer job without separate explicit approval.
+**Trace investigation:** bounded 19:15 trace readback returned trace `2f50221c5bdc56558e03a77f6acf79a4`, root `scheduled`, 361 spans, 84,739 ms duration and no trace-level errors. It did not expose an exception frame or prove the root cause. Candidate code now logs only a sanitised bundle source frame and failure stage on future scheduled exceptions; this has not been exercised against production.
+
+**Next engineering action:** continue bounded Workflow slicing and per-step CPU profiling without relaxing editorial, verification, accounting or public-write safeguards. Do not create/activate production Workflow resources or add a Firecrawl secret/observer job without separate explicit approval.
 
 **Production boundary:** last recorded Worker v331 at 100% traffic with natural :15/:45 UTC schedule. No production deployment, Workflow resource/binding, D1/KV operation, migration, secret/Cron change, live Moltbook/AI request, public action, Firecrawl capture, restart, synthetic heartbeat or paid resource was performed. £0 / Cloudflare Free; Gemma 4 26B remains default; Barry Onions untouched; Floot Rusty retired.
 
 **Mandatory resume reads:** complete `AGENTS.md`, `OPERATOR-HANDBOOK.md`, release-branch `RUSTY-COMPLETION-REGISTER.md`, release-branch `WORK-RESUME-STATE.md`, current verified `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md`, `RELEASE-RUNBOOK.md`, then this checklist. Re-read the current PR head and exact-SHA workflows before any code/release action.
-
 
 ---
 

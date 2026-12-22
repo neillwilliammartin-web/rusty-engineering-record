@@ -1,3 +1,14 @@
+## 2026-12-22T03:54Z — exact candidate gates passed; live CPU still blocks release
+
+- PR #963 remains open, draft and unmerged on `candidate/rusty-cpu-20261221`.
+- Exact validated executable-source SHA: `afdb30088d7a54e51932877c6f3b49c2238aebdb`; all five gates passed: Source CI `50966784807` (**2,083/2,083 tests**), first-pass writing `50966784710`, offline verification `50966784826`, fast PR feedback `50966784822`, offline CPU profile `50966784726`; fast feedback `50966784822`; offline CPU profile `50966784726`.
+- Immutable artifact `17508407625`; ZIP SHA-256 `ee6ec62e267a7ef3585d520bcd7ea9667f6369a527f2f9d819e2795ebb784cd9`.
+- CPU reserve verifier accounts for analytics ingestion lag and calculates the exact expected :15/:45 slots for the full 48-hour window. Live 03:51Z snapshot: 96 unique successful slots, median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms; required <5 ms p95 / <10 ms max fails.
+- Candidate captures a sanitised source frame and failure stage for scheduled exceptions. `RST-RUN-001` remains unresolved; the old trace has no source exception frame.
+- Production Workflow resource/binding and automatic Firecrawl capture/reservation remain outstanding and require separate approval. No production mutation, deployment, Firecrawl credit use, migration or paid resource occurred.
+
+---
+
 ## 2026-12-22T03:43Z — exact candidate gates refreshed; live CPU still blocks release
 
 - PR #963 remains open, draft and unmerged on `candidate/rusty-cpu-20261221`.

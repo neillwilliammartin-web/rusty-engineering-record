@@ -1,3 +1,15 @@
+## 2026-12-22T03:54Z — exact candidate gates passed; release blockers remain
+
+- **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, still draft/unmerged.
+- **Exact validated executable-source SHA:** `afdb30088d7a54e51932877c6f3b49c2238aebdb`.
+- **All five candidate gates passed:** Source CI `50966784807` (**2,083/2,083 tests**), first-pass writing `50966784710`, offline verification `50966784826`, fast PR feedback `50966784822`, offline CPU profile `50966784726`; fast PR feedback `50966784822`; offline CPU profile `50966784726`.
+- **Immutable source-CI artifact:** `17508407625`; ZIP SHA-256 `ee6ec62e267a7ef3585d520bcd7ea9667f6369a527f2f9d819e2795ebb784cd9`. Embedded offline proof records zero Workers AI/API calls, remote deployments, D1/KV operations, public writes or external fetches.
+- **Live CPU evidence:** 48-hour scheduled-invocation query ending ten minutes behind wall clock returned 96 unique natural :15/:45 slots, all on `rusty-moltbook-live`, expected Cron and successful status. Median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms. The required p95 <5 ms / maximum <10 ms gate fails; do not release.
+- **Logical error diagnostics:** candidate scheduled-handler telemetry now captures a sanitised allow-listed source frame and failure stage. `RST-RUN-001` remains unresolved until an actual production failure yields a frame/root cause.
+- **Remaining blockers:** production Workflow resource/binding is not activated; automatic Firecrawl capture/reservation is not integrated and requires separate approval. No production mutation, Workflow resource/binding, migration, secret change, public write, Firecrawl capture or paid resource was used.
+
+---
+
 ## 2026-12-22T03:43Z — exact candidate rerun and RST-RUN-001 trace re-read
 
 - **Candidate:** PR #963, branch `candidate/rusty-cpu-20261221`, still draft/unmerged.

@@ -1,3 +1,14 @@
+# Candidate continuity update — 2026-12-22T03:54Z
+
+- Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).
+- PR #963 remains open, draft, unmerged and mergeable. Latest validated executable-source SHA: `afdb30088d7a54e51932877c6f3b49c2238aebdb`; all five exact-SHA gates passed. Source CI `50966784807` (**2,083/2,083 tests**), first-pass writing `50966784710`, offline verification `50966784826`, fast PR feedback `50966784822`, offline CPU profile `50966784726`. Immutable candidate `17508407625` (ZIP SHA-256 `ee6ec62e267a7ef3585d520bcd7ea9667f6369a527f2f9d819e2795ebb784cd9`).
+- The account-wide reserve verifier derives exact natural :15/:45 slots for a 48-hour CPU window ending ten minutes behind wall clock, then checks every scheduled record's Worker identity, Cron, successful status and CPU microseconds.
+- Live 48-hour CPU queried 03:51Z: 96 unique natural invocations; median **649.495 ms**, p95 **1,194.984 ms**, max **2,041.38 ms**. Required 5 ms p95 / 10 ms max gate fails; no deployment.
+- Candidate scheduled-error telemetry now extracts only a sanitised bundle source frame and failure stage. `RST-RUN-001` remains unresolved; the 19:15 trace had 361 spans, 84,739 ms and no trace-level errors, and the new instrumentation is not yet live.
+- Production Workflow activation and automatic Firecrawl capture/reservation remain outstanding and require separate approval. Worker v331 remains the last recorded production version; no production mutation, deployment, secret change, public write or Firecrawl credit use occurred.
+
+---
+
 # Candidate continuity update — 2026-12-22T03:43Z
 
 - Canonical tracker: [DEPLOYMENT-READINESS-CHECKLIST.md](DEPLOYMENT-READINESS-CHECKLIST.md); resume handover: [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md).

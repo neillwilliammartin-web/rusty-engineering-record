@@ -1,3 +1,15 @@
+## RUSTY-20261222-032 — dynamic Cron slots, ingestion lag and safe failure frames
+
+- **Recorded:** 2026-12-22T03:54Z. Executable-source SHA: `afdb30088d7a54e51932877c6f3b49c2238aebdb`; PR #963 remains open, draft and unmerged.
+- The controlled release reserve verifier ends the 48-hour scheduled-CPU window ten minutes behind wall clock to allow Cloudflare analytics ingestion. It derives the exact expected natural :15/:45 slots from the actual window, checks every unique scheduled invocation's Worker identity, Cron expression and success status, and fails closed on missing or duplicate slots.
+- Live 03:51Z query returned 96 unique successful natural invocations. Median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms; the <5 ms p95 / <10 ms maximum gate still fails.
+- Scheduled error telemetry preserves only a sanitised bundle source frame and failure stage, without exception text or full stack. This improves diagnosis of future `RST-RUN-001` occurrences; it does not prove the current root cause.
+- All five exact-SHA gates passed: Source CI `50966784807` (**2,083/2,083 tests**), first-pass writing `50966784710`, offline verification `50966784826`, fast PR feedback `50966784822`, offline CPU profile `50966784726`; fast feedback `50966784822`; offline CPU profile `50966784726`.
+- Immutable candidate artifact `17508407625`; ZIP SHA-256 `ee6ec62e267a7ef3585d520bcd7ea9667f6369a527f2f9d819e2795ebb784cd9`. Offline proof records zero Workers AI/API calls, remote deployments, D1/KV operations, public writes or external fetches.
+- Production Workflow activation and automatic Firecrawl capture remain unapproved/unimplemented. No production deployment, resource/binding, migration, secret change, public action, Firecrawl capture or paid service.
+
+---
+
 ## RUSTY-20261222-030 — exact candidate validation rerun
 
 - **Recorded:** 2026-12-22T03:43Z. Executable-source SHA: `c03faa3d837f9c8c9445fb3edde60562be95be33`.
