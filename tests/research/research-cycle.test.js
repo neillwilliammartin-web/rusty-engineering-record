@@ -3546,7 +3546,8 @@ test('a concurrent source reservation owner prevents a second workflow from send
     workProfile: 'a',
     sources: [source]
   });
-  repository.createResearchRecordIfAbsent = async record => {
+  const concurrentRepository = Object.create(repository);
+  concurrentRepository.createResearchRecordIfAbsent = async record => {
     assert.equal(record.id, reservation.id);
     return { created: false, record: reservation };
   };
@@ -3560,7 +3561,7 @@ test('a concurrent source reservation owner prevents a second workflow from send
         throw new Error('another workflow owns the reservation');
       }
     },
-    repository,
+    repository: concurrentRepository,
     workProfile: 'a',
     heartbeatId: 'heartbeat-current',
     workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
