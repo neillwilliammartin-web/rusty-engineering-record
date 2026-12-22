@@ -515,7 +515,8 @@ function workflowStatusNeedsHold(value) {
     'pending-cursor-commit', 'reply-work-pending', 'readback-recovery-pending',
     'readback-recovery-lease-unavailable', 'evidence-unavailable',
     'submission-lease-unavailable', 'safe-work-pending', 'prepared', 'started',
-    'submitted', 'visible-unverified', 'uncertain', 'queued', 'drafted', 'available'
+    'submitted', 'visible-unverified', 'uncertain', 'queued', 'drafted', 'available',
+    'profile-b-prepared-marker-deferred', 'non-profile-a-prepared-marker-deferred'
   ]).has(value);
 }
 
