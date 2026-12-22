@@ -147,7 +147,7 @@ function runtimeFactoryCalls() {
       }
     };
   };
-  return { calls, factory };
+  return { calls, factory, repository };
 }
 
 test('public-action selection trusts a completed inbox page or an explicitly saved reply backlog', () => {
@@ -604,6 +604,7 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
     factoryCalls.push(options);
     let currentSnapshot = options.subrequestBudgetSnapshot ?? budgetSnapshot(options.budgetScopeId, options.workProfile);
     return {
+      repository: createHeartbeatReportRepository(),
       researchRepository,
       getSubrequestBudgetSnapshot: () => currentSnapshot,
       ports: {
@@ -770,6 +771,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.repository = {
+      ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
         return {
           activeRun: {
@@ -802,6 +804,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
     instance.ports.storage.savePublicActionPreparation = async () => ({ status: 'prepared' });
     instance.ports.storage.getPendingUsageReservationForJob = async () => ({ status: 'not-found', reservation: null });
     instance.ports.storage.markUsageUncertain = async () => true;
+    instance.ports.storage.completeHeartbeat = async () => { events.push(['heartbeat-lease-completed']); return true; };
     instance.ports.clock = { now: () => '2026-12-21T20:16:00.000Z' };
     return instance;
   };
@@ -822,7 +825,8 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
-  assert.deepEqual(events, [['pending-submissions', 1], ['due-public-jobs']]);
+  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.deepEqual(events, [['pending-submissions', 1], ['due-public-jobs'], ['heartbeat-lease-completed']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
 });

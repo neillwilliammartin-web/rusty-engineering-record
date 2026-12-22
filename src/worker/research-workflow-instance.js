@@ -688,16 +688,25 @@ async function runWorkflowHeartbeatReportStep({
     let completionError = null;
     if (pendingHeartbeatCompletion && researchPhaseCheckpointed) {
       try {
-        const persistedState = heartbeatState?.activeRun?.runId === current.heartbeatId
-          ? heartbeatState
-          : await repository.getHeartbeatState();
-        await completeHeartbeatAfterResearch({
-          runId: current.heartbeatId,
-          heartbeatState: persistedState,
-          pendingHeartbeatCompletion,
-          researchPhaseInvokedThisStep: true
-        }, runtime.ports, { pendingHeartbeatCompletion });
-        completionStatus = 'completed';
+        const persistedState = typeof repository.getHeartbeatState === 'function'
+          ? await repository.getHeartbeatState()
+          : heartbeatState;
+        if (!persistedState?.activeRun && persistedState?.lastRun?.runId === current.heartbeatId) {
+          // The previous attempt may have released the lease before a later
+          // report write failed. Treat that exact completed run as idempotent.
+          completionStatus = 'completed';
+        } else {
+          if (persistedState?.activeRun?.runId !== current.heartbeatId) {
+            throw new Error('heartbeat-completion-lease-unavailable');
+          }
+          await completeHeartbeatAfterResearch({
+            runId: current.heartbeatId,
+            heartbeatState: persistedState,
+            pendingHeartbeatCompletion,
+            researchPhaseInvokedThisStep: true
+          }, runtime.ports, { pendingHeartbeatCompletion });
+          completionStatus = 'completed';
+        }
       } catch (error) {
         completionStatus = 'failed';
         completionError = error;
@@ -708,9 +717,16 @@ async function runWorkflowHeartbeatReportStep({
     // can replay idempotently without changing the event ID's timestamp.
     const at = pendingHeartbeatCompletion?.finishedAt ?? current.scheduledAt;
     const resources = await workflowHeartbeatResourceUsage(repository, at);
-    let currentHeartbeatState = heartbeatState;
-    if (!currentHeartbeatState && typeof repository.getHeartbeatState === 'function') {
-      currentHeartbeatState = await repository.getHeartbeatState();
+    let currentHeartbeatState = null;
+    if (typeof repository.getHeartbeatState === 'function') {
+      try {
+        currentHeartbeatState = await repository.getHeartbeatState();
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        currentHeartbeatState = heartbeatState;
+      }
+    } else {
+      currentHeartbeatState = heartbeatState;
     }
     const dailyActivity = await workflowHeartbeatDailyActivity(
       repository, currentHeartbeatState, resources, at
@@ -773,8 +789,12 @@ async function runWorkflowHeartbeatReportStep({
     return {
       reportStatus,
       heartbeatCompletionStatus: completionStatus,
-      heartbeatReport: saved.report,
-      heartbeatReportText: saved.text
+      heartbeatReport: {
+        heartbeatId: saved.report.heartbeatId,
+        status: saved.report.status,
+        updatedAt: saved.report.updatedAt,
+        finishedAt: saved.report.finishedAt
+      }
     };
   });
   const next = advanceHeartbeatWorkflowEnvelope(reportEnvelope, {
@@ -806,7 +826,6 @@ export async function runResearchWorkflowInstance(input = {}) {
     heartbeatReportStatus: finalization.reportStatus,
     heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
     heartbeatReport: finalization.heartbeatReport,
-    heartbeatReportText: finalization.heartbeatReportText,
     envelope: finalization.envelope,
     executedSteps: result.executedSteps + 1
   });
