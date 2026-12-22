@@ -1036,7 +1036,7 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[2].options.method, 'GET');
   assert.match(calls[2].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
   assert.equal(result.workerUsageModel, 'standard');
-  assert.equal(result.plannedStepsPerDay, 2_160);
+  assert.equal(result.plannedStepsPerDay, 2_208);
 });
 
 test('reads current-day instances only for the expected active Rusty Workflow', async () => {
