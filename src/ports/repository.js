@@ -13,6 +13,7 @@ export const REPOSITORY_METHODS = Object.freeze([
   'acquireHeartbeatLease',
   'completeHeartbeat',
   'reserveUsage',
+  'getPendingUsageReservationForJob',
   'settleUsage',
   'getBudgetSnapshot',
   'reserveCommunityAction',
