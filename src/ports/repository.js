@@ -5,7 +5,8 @@ export const REPOSITORY_METHODS = Object.freeze([
   'listOutstandingJobs',
   'savePublicActionIntent',
   'recordPublicOutcome',
-  'beginPublicActionSubmission',
+  'savePublicActionPreparation',
+  'beginPublicActionSubmission'
   'savePublicActionSubmissionReceipt',
   'completePublicActionSubmissionReadback',
   'getPublicActionSubmission',
