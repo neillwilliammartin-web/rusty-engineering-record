@@ -280,25 +280,48 @@ jobs:
           if "Run the complete offline test suite" in release_step_names:
               raise SystemExit("Production promotion must reuse source CI tests rather than rerun the complete suite.")
           proof_artifact_step = "Verify exact-SHA offline proof embedded in the source-CI candidate artifact"
+          upload_step = "Upload the exact validated candidate as an undeployed Worker version"
+          capture_previous_step = "Capture the currently active 100 percent Worker version for rollback"
+          trigger_preview_step = "Preview trigger and Workflow registration without changing production"
+          register_workflow_step = "Register the production Workflow resource before promoting the Worker version"
+          pre_promotion_workflow_check = "Verify Workflow resource registration while the old Worker remains live"
+          promote_step = "Promote the exact staged candidate version to 100 percent"
           if release_step_names.count(proof_artifact_step) != 1:
               raise SystemExit("Production promotion must validate the offline proof embedded in the exact source-CI artifact.")
-          if release_step_names.index(proof_artifact_step) >= release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
-              raise SystemExit("The embedded exact-SHA offline proof must be verified before production deployment.")
+          if release_step_names.count(upload_step) != 1:
+              raise SystemExit("Production release must upload the exact validated candidate as one undeployed version.")
+          if release_step_names.index(proof_artifact_step) >= release_step_names.index(upload_step):
+              raise SystemExit("The embedded exact-SHA offline proof must be verified before the candidate version is uploaded.")
           if release_step_names.count("Recheck current release head immediately before deployment") != 1:
               raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
-          if release_step_names.count("Deploy the exact validated candidate artifact to the live Worker") != 1:
-              raise SystemExit("Production deployment step must exist exactly once.")
-          if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
-              raise SystemExit("Release-head freshness check must be the final gate immediately before deployment.")
+          if release_step_names.count(capture_previous_step) != 1:
+              raise SystemExit("Production release must capture the exact active Worker version for rollback.")
+          if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index(capture_previous_step):
+              raise SystemExit("Release-head freshness check must immediately precede capture of the rollback version.")
+          for required_step in [trigger_preview_step, register_workflow_step, pre_promotion_workflow_check, promote_step]:
+              if release_step_names.count(required_step) != 1:
+                  raise SystemExit(f"Staged production release is missing exactly one required step: {required_step}")
+          capture_index = release_step_names.index(capture_previous_step)
+          preview_index = release_step_names.index(trigger_preview_step)
+          upload_index = release_step_names.index(upload_step)
+          register_index = release_step_names.index(register_workflow_step)
+          pre_promotion_index = release_step_names.index(pre_promotion_workflow_check)
+          promote_index = release_step_names.index(promote_step)
+          if not (capture_index < preview_index < upload_index < register_index < pre_promotion_index < promote_index):
+              raise SystemExit("Staged release order must capture rollback state, preview, upload, register and verify Workflow, then promote.")
+          rollback_step = next((step for step in release_steps if step.get("name", "") == "Restore the previous Worker version if any post-upload stage left the candidate active"), None)
+          rollback_script = rollback_step.get("run", "") if rollback_step else ""
+          if 'wrangler rollback "$PREVIOUS_VERSION_ID"' not in rollback_script or "wrangler versions rollback" in rollback_script:
+              raise SystemExit("Staged release rollback must use the supported Wrangler rollback command.")
 
           workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
+          traffic_step = "Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged"
           if release_step_names.count(workflow_verification_step) != 1:
               raise SystemExit("Production release must verify the Rusty Workflow resource and binding exactly once.")
           workflow_verification_index = release_step_names.index(workflow_verification_step)
-          deploy_index = release_step_names.index("Deploy the exact validated candidate artifact to the live Worker")
-          traffic_index = release_step_names.index("Verify the deployed version receives 100 percent traffic and Cron is unchanged")
-          if not (deploy_index < workflow_verification_index < traffic_index):
-              raise SystemExit("Workflow resource/binding read-back must run after deployment and before final traffic/Cron acceptance.")
+          traffic_index = release_step_names.index(traffic_step)
+          if not (promote_index < workflow_verification_index < traffic_index):
+              raise SystemExit("Workflow resource/binding read-back must run after candidate promotion and before final traffic/Cron acceptance.")
           workflow_verification_script = release_steps[workflow_verification_index].get("run", "")
           for required_text in [
               "RUSTY_RESEARCH_WORKFLOW",
