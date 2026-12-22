@@ -726,10 +726,10 @@ test('keeps directionless net-force questions held even when two claw magnitudes
 });
 
 test('normalises the doubled-e OCR form of multiplied-by before source-grounded force verification', async () => {
-  const challengeText = 'A lobster claw force is thirty two newtons and is multiplieed by two. What is the total force?';
+  const challengeText = 'A lobster claw force is thirty two newtons and is multiplieed by three. What is the total force?';
   const interpretation = {
-    operandA: 32, operandB: 2, operator: '*', confidence: 1,
-    aE: 'thirty two newtons', bE: 'two',
+    operandA: 32, operandB: 3, operator: '*', confidence: 1,
+    aE: 'thirty two newtons', bE: 'three',
     opE: 'multiplieed by', qE: 'what is the total force?'
   };
   const passes = [];
@@ -744,7 +744,7 @@ test('normalises the doubled-e OCR form of multiplied-by before source-grounded 
     fetchImpl: async (url, init) => {
       submissions += 1;
       assert.match(url, /\/api\/v1\/verify$/u);
-      assert.equal(JSON.parse(init.body).answer, '64.00');
+      assert.equal(JSON.parse(init.body).answer, '96.00');
       return response({ success: true, content_type: 'post', content_id: 'multiplieed-force-product' });
     }
   });
