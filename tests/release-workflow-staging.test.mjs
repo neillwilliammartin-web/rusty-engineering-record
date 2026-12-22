@@ -222,7 +222,7 @@ test('account-wide Cloudflare Free reserve is checked before staging and again a
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
   assert.match(releaseWorkflow.slice(postActivation, rollback),
-    /every completed direct Workflow-step CPU sample are checked against the 5 ms p95 \/ 10 ms maximum targets/);
+    /all completed direct Workflow-step CPU samples are checked against the 5 ms p95 \/ 10 ms maximum targets/);
 });
 
 test('post-activation CPU evidence must come from a Workflow instance created after exact promotion time', () => {
