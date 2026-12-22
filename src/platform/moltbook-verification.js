@@ -3484,7 +3484,12 @@ export function createMoltbookVerificationHandler({
           verificationCode: null,
           challengeText: null
         };
-        try { await saveChallenge(terminalCapture); } catch { /* final learning record remains authoritative */ }
+        try {
+          await saveChallenge(terminalCapture);
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          /* The final learning record remains authoritative for transient cleanup failures. */
+        }
       }
       try {
         logger?.info?.('rusty-verification-result', JSON.stringify({
@@ -3552,7 +3557,8 @@ export function createMoltbookVerificationHandler({
     if (challenge && typeof saveChallenge === 'function') {
       try {
         challengeCaptureSaved = await saveChallenge(challengeCapture) !== false;
-      } catch {
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
         challengeCaptureSaved = false;
       }
       if (!challengeCaptureSaved) {
