@@ -2062,10 +2062,11 @@ test('pending usage reservation can be recovered by exact job, bucket and UTC da
   assert.equal(uncertain.status, 'found');
   assert.equal(uncertain.reservation.status, 'unknown');
 
-  const otherDay = await repository.getPendingUsageReservationForJob(
-    'orphaned-reply-job', 'notificationReplies', '2026-12-11T01:00:00.000Z'
+  const nextDay = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies'
   );
-  assert.equal(otherDay.status, 'not-found');
+  assert.equal(nextDay.status, 'found', 'the original reservation remains recoverable after UTC midnight');
+  assert.equal(nextDay.reservation.dayUtc, '2026-12-10');
 });
 
 test('budget snapshots separate measured public visibility from legacy settled usage', async () => {
