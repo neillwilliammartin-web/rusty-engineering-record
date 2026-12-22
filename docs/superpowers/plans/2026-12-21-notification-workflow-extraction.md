@@ -25,16 +25,28 @@
 - [x] Defer the inbox-page cursor commit while selected posts or eligible reply work remain; retain research progress when a page is held but no active notification unit remains.
 - [x] Add replay, held-draft, private-event exclusion and cursor-order tests; validate all five exact-SHA gates.
 
-### Task 6: Extract public write, rendered readback and final acknowledgement
+### Task 6: Extract public write, readback and final acknowledgement
 
-- [ ] Select one due public reply job as a durable work unit without changing action caps or ordering.
-- [ ] Persist an idempotent pre-write reservation and never automatically retry a public write or challenge.
-- [ ] Split the existing public-write and API-readback path into separate durable steps with exact job/action-intent correlation.
-- [x] Add a durable rendered-evidence ingestion step and D1 action-outcome persistence. It validates the exact post, parent comment, reply ID, fresh Firecrawl capture and green Verified badge; it does not perform the scrape.
-- [x] Integrate a zero-retry acknowledgement scan/step that acknowledges only after the exact completed reply has both API thread evidence and stored Firecrawl rendered green Verified proof. API-only verification remains insufficient.
-- [ ] Integrate the actual Firecrawl capture into the same public-action Workflow sequence. Reserve before scraping, account for the 1,000 free credits/month, and never repeat an uncertain capture or create a separate observer job.
-- [ ] Add public-write/readback replay, uncertain-write, no-duplicate, budget, Firecrawl-credit, 21-second gap and daily-cap tests; run all five exact-SHA gates.
-- [x] Keep production activation and Cloudflare CPU claims out of scope until separately authorised and evidenced.
+- [x] Select one due public reply job as a durable work unit without changing action caps or ordering; main ResearchWorkflow invokes preparation after notification selection/drafting.
+- [x] Persist idempotent pre-write reservation; never automatically retry a public write or challenge.
+- [x] Split public-write submission and API readback into durable steps with exact job/action-intent correlation; integrate preparation, submission, readback and heartbeat completion into ResearchWorkflow.
+- [x] Add durable rendered-evidence ingestion and D1 outcome persistence; validate exact post/parent/reply linkage, fresh capture timestamp and green Verified badge. Supplied proof only; no scrape.
+- [x] Acknowledge only after exact completed reply has API thread evidence and stored rendered green Verified proof. API-only verification remains insufficient.
+- [ ] Integrate per-action Firecrawl capture/credit reservation into the public-action Workflow. The owner-merged PR #927 observer is already approved and captures both profile tabs in one hourly request, but it is profile-level only and does not supply exact per-action badge attribution.
+- [x] Public-write/readback replay, uncertain-write, no-duplicate, budget, 21-second gap and daily-cap tests pass on `7aa9efb382a203ffa4cfe16135631821709133a6`.
+- [ ] Add per-action rendered-evidence correlation and capture-reservation tests after integration.
+- [x] Add candidate native Workflow schedule-event validation for exact Cron and UTC :15/:45. Production schedule/binding remains inactive and unauthorised.
+- [x] Keep production activation and Cloudflare CPU claims out of scope until separately authorised/evidenced.
+
+## Implementation checkpoint — 2026-12-22T04:14Z
+
+- Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`; all five gates passed. Source CI **2,088/2,088**; artifact `17509808670`.
+- Native Workflow schedule event support matches Cloudflare docs. No production schedule/binding/config created.
+- Candidate Workflow budget projection: 45 steps/heartbeat ×48=2,160/day vs Free allowance3,000/day; 840/day headroom. 45/1,024 steps per instance. Live per-step CPU remains unproven.
+- Natural 03:45 heartbeat, two accepted comments and 03:57 rendered capture are recorded in the handover. Both replies visible; per-item Verified attribution remains pending.
+- Existing owner-merged PR #927 is the approved hourly rendered observer (schedule `17 * * * *`); each run makes one Firecrawl scrape request capturing both Posts and Comments tabs. Its docs estimate about 720 requests/credits per 30-day month; this run's artifact did not report per-run credits. Current balance is **707/1,000**; historical daily bins 9–22 Dec total **889** and the by-key view differs. No additional/manual capture was made in this continuation. Do not add another observer or secret; continue only the existing owner-approved observer and monitor the balance.
+- Production Workflow binding inactive; `RST-RUN-001` unresolved. PR #963 stays draft/unmerged.
+
 
 ## Implementation checkpoint — 2026-12-22T00:31Z
 

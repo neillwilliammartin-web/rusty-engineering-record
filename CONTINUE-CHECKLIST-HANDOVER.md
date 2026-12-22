@@ -31,6 +31,12 @@ Cloudflare Workflows are available on Workers Free. The candidate validates nati
 - Live 48-hour Cron sample: 96 invocations, median 649.495 ms, p95 1,194.984 ms, max 2,041.38 ms. Fails Free 10 ms maximum and 5 ms p95 target.
 - Cloudflare Workflow inventory: only one deleted historical Workflow; no active production Workflow binding.
 
+## Firecrawl observer clarification — 2026-12-22T04:14Z
+
+Existing owner-merged PR #927 is the approved hourly rendered observer (schedule `17 * * * *`); each run makes one Firecrawl scrape request capturing both Posts and Comments tabs. Its docs estimate about 720 requests/credits per 30-day month; this run's artifact did not report per-run credits. Current balance is **707/1,000**; historical daily bins 9–22 Dec total **889** and the by-key view differs. No additional/manual capture was made in this continuation. Do not add another observer or secret; continue only the existing owner-approved observer and monitor the balance.
+
+The 03:57:48Z rendered capture confirms the two newest reply texts are visible. It does not provide exact per-item Verified-badge attribution; do not claim full public verification on aggregate label counts alone.
+
 ## Release blockers — do not deploy
 
 1. Live CPU gate fails by a wide margin.

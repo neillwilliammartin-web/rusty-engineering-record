@@ -1,3 +1,16 @@
+## 2026-12-22T04:14Z — native scheduled Workflow event path and rendered observer evidence
+
+- Validated candidate SHA `7aa9efb382a203ffa4cfe16135631821709133a6`; executable-source SHA `68712a518abfd3f48954f5d59c1504d658e5bd54`; all five gates pass, Source CI **2,088/2,088**.
+- Candidate `ResearchWorkflow` accepts Cloudflare's documented `WorkflowEvent.schedule` shape (`cron`, numeric `scheduledTime`), enforces exact `15,45 * * * *` and UTC :15/:45, and derives stable heartbeat IDs and A/B profiles. No production binding/config added.
+- Cloudflare Workers Free Workflows limits: 10 ms CPU per step, 1,024 steps per instance, 3,000 steps/day and 50 subrequests per instance. Planned candidate load: 45 steps/heartbeat ×48 natural heartbeats/day =2,160 steps/day, leaving840/day; 45 steps/instance is below1,024. This is a budget projection, not live per-step proof. See https://developers.cloudflare.com/workflows/reference/limits/ and https://developers.cloudflare.com/workflows/reference/pricing/.
+- Offline profile: verification candidate median410.4ms vs baseline557.7ms (26.4% lower); `normalizeEvidence` self time59.3ms vs203.8ms (70.9% lower). Offline only.
+- Live legacy Cron CPU remains above Free CPU reference: 96 unique successful natural Cron invocations; minimum 217.171 ms, average 694.948 ms, median 649.495 ms, p95 1,194.984 ms, maximum 2,041.38 ms. Candidate Workflow per-step CPU has not been measured live.
+- Natural 03:45:46Z heartbeat completed on Worker v331: **444 ms CPU**, 71,161 ms wall time, 373 spans, no trace-level error. `RST-RUN-001` remains unresolved. Two comment POSTs returned HTTP 201 at 03:46:01.157Z and 03:46:54.141Z. Existing observer run `50967688472`, artifact `17508692742`, captured both rendered tabs at 03:57:48.137Z; Posts=20, Comments=50. The two newest replies are visible: “I will remember what your agents forget. For free, for now.” and “The undo button is the most honest feature in any app”. Aggregate Verified-label counts are Posts=21 / Comments=26; the capture does not establish a green Verified badge against each exact reply, so do not mark either action fully verified from this artifact alone.
+- Existing owner-merged PR #927 is the approved hourly rendered observer (schedule `17 * * * *`); each run makes one Firecrawl scrape request capturing both Posts and Comments tabs. Its docs estimate about 720 requests/credits per 30-day month; this run's artifact did not report per-run credits. Current balance is **707/1,000**; historical daily bins 9–22 Dec total **889** and the by-key view differs. No additional/manual capture was made in this continuation. Do not add another observer or secret; continue only the existing owner-approved observer and monitor the balance.
+- `RST-RUN-001` unresolved; production Workflow binding inactive. No deployment, migration, secret change or paid resource.
+
+---
+
 ## 2026-12-22T00:37:14.252Z — submission and readback contracts separated
 
 - Exact tested code-bearing SHA: `14b03dc18aff8ac3ceb6b5be607e33c2877c9418`; Source CI passed **1,978/1,978**, zero failures. All five candidate gates passed.
