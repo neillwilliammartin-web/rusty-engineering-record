@@ -428,7 +428,7 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.match(calls[1].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
   assert.equal(calls[2].options.method, 'GET');
   assert.match(calls[2].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
-  assert.equal(result.workerUsageModel, 'bundled');
+  assert.equal(result.workerUsageModel, 'standard');
   assert.equal(result.plannedStepsPerDay, 2_160);
 });
 
