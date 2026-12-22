@@ -748,6 +748,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           if ((existing.usageReservationId ?? null) !== reservationId) {
             return { status: 'conflict', submission: clone(existing) };
           }
+          if (job.kind !== intentRecord.intent.kind) {
+            return { status: 'kind-mismatch', submission: clone(existing) };
+          }
           const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
             : job.kind === 'notification-reply' ? 'notificationReplies' : null;
           if ((expectedBucket !== null) !== (reservationId !== null)) {
