@@ -984,6 +984,14 @@ export function createMoltbookHeartbeatPlatform({
       profileVerificationStatus,
       apiVerificationStatus,
       renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
+      renderedBadgeEvidence: {
+        source: 'public-profile-posts-tab-html',
+        found: Boolean(renderedCard),
+        verified: renderedCard?.verificationStatus === 'verified',
+        evidence: renderedCard?.verificationStatus === 'verified'
+          ? 'exact-rendered-profile-post-card-green-badge-confirmed'
+          : 'exact-rendered-profile-post-card-green-badge-not-confirmed'
+      },
       profileListed,
       renderedListed,
       profileReadbackSource: profile?.source ?? 'public-profile-unavailable',
