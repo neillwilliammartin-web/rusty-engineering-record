@@ -2578,3 +2578,10 @@ The candidate now has a compact notification-only system-prompt fallback when th
 ### Release decision and safety
 - PR #963 stays draft/unmerged. The exact candidate has green offline CI and immutable proof, but it is not yet approved for production promotion: no post-activation Workflow CPU evidence exists, historical `RST-RUN-001` is not reconstructed, and per-action observer acknowledgement is not yet integrated into the production heartbeat record. Continue fixing these without bypassing gates.
 - Production was not changed in this checkpoint. No Workflow resource/binding was created, no deployment, D1/KV mutation, migration, secret change, Cron change, manual heartbeat/restart, challenge replay, synthetic public action, Firecrawl capture or paid resource was used. Cloudflare remains Free; Gemma 4 26B remains default; Barry Onions untouched; £0 ceiling remains absolute.
+
+
+## 12:14 UTC — bounded historic RST-RUN-001 log result
+
+- One exact-heartbeat Observability event query was run for `rusty-online-20261221154500000` over 15:40–16:05 UTC on 21 Dec, using the known historical request/trace context. It returned exactly one matching event: `rusty-worker-step-batch-finished`, level info, `errorName=Error`, `errorCode=RST-RUN-001`, `reasonCode=unclassified-runtime-error`, `ran=false`, `finished=false`, one failed step, zero public writes. It contains no source frame, stack or underlying exception text. The previously recorded focused error-level query returned zero error-level events. This confirms the old evidence is insufficient; it does not reveal the cause.
+- Query was dry-run/read-only but still scanned 3,995,452 rows / 101,823,551 bytes. Stop historical log queries here; do not repeat or widen. Preserve the exact request ID `1d7036149981089e548ed662cd7290b9`, trace ID `25a63b2a99bba96f3ce58eb36ccc69d0`, and event ID `01MACMFSHR00000000000000C4` for the evidence locker. The source-frame instrumentation in the candidate remains a future-diagnostics fix only.
+- No production data, D1, KV, Worker configuration, traffic, Cron, Workflow resource or secret was changed by this query. PR #963 remains draft/unmerged.
