@@ -16,6 +16,19 @@ function job(id, kind, priority, now, scheduledAt = null) {
   });
 }
 
+test('explicit work profile fails closed when it conflicts with the natural wake slot', async () => {
+  const h = createHarness({ now: '2026-12-22T00:45:00.000Z' });
+  await assert.rejects(() => engine.runHeartbeat({
+    runId: 'profile-mismatch',
+    logicalHeartbeatId: 'profile-mismatch',
+    scheduledSlot: '2026-12-22T00:45:00.000Z',
+    workProfile: 'a',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports), /does not match its natural UTC schedule slot/);
+});
+
 test('legacy :45 Profile B blocks new posts, ordinary comments and notification replies', async () => {
   const now = '2026-12-22T00:45:00.000Z';
   for (const kind of ['post', 'ordinary-comment', 'notification-reply']) {
