@@ -1036,6 +1036,140 @@ export async function runNotificationReplySelectionStep({
  * Selection and acknowledgement share one zero-retry durable unit; the saved
  * result contains IDs and status only, never comment or draft text.
  */
+/**
+ * Persist externally captured Firecrawl proof for one completed notification
+ * reply. This step does not fetch pages or submit public actions; it only
+ * records bounded badge/visibility metadata after the capture has been made.
+ */
+export async function runNotificationReplyRenderedReadbackStep({
+  step,
+  envelope,
+  replyJobId,
+  renderedReadbackEvidence,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('rendered notification reply readback requires durable step.do');
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('notification Workflow runtime factory is required');
+  }
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const recordedAt = validTimestamp(now);
+  const safeReplyJobId = validateNotificationId(replyJobId);
+  if (current.phase !== 'notification-page' || current.workUnit !== null) {
+    throw new TypeError('rendered notification reply readback requires a clear notification-page envelope');
+  }
+  if (!recordedAt || !safeReplyJobId) {
+    throw new TypeError('rendered notification reply readback requires a valid job ID and timestamp');
+  }
+  const evidence = renderedReadbackEvidence && typeof renderedReadbackEvidence === 'object' &&
+      !Array.isArray(renderedReadbackEvidence)
+    ? renderedReadbackEvidence : null;
+  const validEvidenceId = value => typeof value === 'string' && value.trim() &&
+    value.length <= 160 && !/[\u0000-\u001f]/u.test(value);
+  const capturedAt = validTimestamp(evidence?.capturedAt);
+  if (!evidence || evidence.source !== 'firecrawl-rendered-comments' ||
+      evidence.available !== true || evidence.visible !== true ||
+      evidence.threadListed !== true ||
+      !validEvidenceId(evidence.postId) ||
+      !validEvidenceId(evidence.parentCommentId) ||
+      !validEvidenceId(evidence.replyCommentId) ||
+      evidence.verificationBadge !== 'Verified' ||
+      evidence.verificationBadgeColor !== 'green' ||
+      !capturedAt || Date.parse(capturedAt) > Date.parse(recordedAt)) {
+    return Object.freeze({
+      status: 'held',
+      reason: 'rendered-verified-public-readback-not-confirmed',
+      envelope: current,
+      replyJobId: safeReplyJobId,
+      renderedReadbackEvidence: null
+    });
+  }
+  if (current.stepCount >= 45) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      replyJobId: safeReplyJobId,
+      renderedReadbackEvidence: null
+    });
+  }
+
+  const safeEvidence = Object.freeze({
+    source: 'firecrawl-rendered-comments',
+    available: true,
+    visible: true,
+    threadListed: true,
+    postId: evidence.postId,
+    parentCommentId: evidence.parentCommentId,
+    replyCommentId: evidence.replyCommentId,
+    verificationBadge: 'Verified',
+    verificationBadgeColor: 'green',
+    capturedAt
+  });
+  const active = createHeartbeatWorkflowEnvelope({
+    ...current,
+    phase: 'notification-reply',
+    workUnit: {
+      kind: 'notification-reply',
+      recordId: 'rendered-readback:' + safeReplyJobId
+    }
+  });
+  const persisted = await step.do(
+    getHeartbeatWorkflowStepName(active),
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: current.workProfile,
+        budgetScopeId: current.scopeId,
+        subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+      });
+      if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+          typeof runtime.ports?.notifications?.recordRenderedReplyReadbackWorkUnit !== 'function') {
+        throw new TypeError('notification Workflow runtime is missing rendered reply evidence persistence');
+      }
+      const result = await runtime.ports.notifications.recordRenderedReplyReadbackWorkUnit({
+        replyJobId: safeReplyJobId,
+        renderedReadbackEvidence: safeEvidence,
+        recordedAt
+      });
+      if (!result || !['recorded', 'held', 'conflict', 'not-found', 'unavailable'].includes(result.status)) {
+        throw new TypeError('rendered notification reply readback returned an invalid result');
+      }
+      return {
+        status: result.status,
+        reason: result.reason ?? null,
+        replyJobId: result.replyJobId ?? safeReplyJobId,
+        renderedReadbackEvidence: result.status === 'recorded'
+          ? result.renderedReadbackEvidence ?? safeEvidence : null,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+  );
+  if (!persisted || typeof persisted !== 'object' ||
+      !['recorded', 'held', 'conflict', 'not-found', 'unavailable'].includes(persisted.status) ||
+      !persisted.subrequestBudgetSnapshot ||
+      persisted.replyJobId !== safeReplyJobId) {
+    throw new TypeError('durable rendered notification reply readback returned an invalid checkpoint');
+  }
+  const next = advanceHeartbeatWorkflowEnvelope(active, {
+    phase: 'notification-page',
+    workUnit: null,
+    completedWorkUnit: true,
+    cursor: current.cursor,
+    subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
+  });
+  return Object.freeze({
+    status: persisted.status,
+    reason: persisted.reason ?? null,
+    replyJobId: safeReplyJobId,
+    renderedReadbackEvidence: persisted.renderedReadbackEvidence ?? null,
+    envelope: next
+  });
+}
+
 export async function runNotificationReplyAcknowledgementStep({
   step,
   envelope,
