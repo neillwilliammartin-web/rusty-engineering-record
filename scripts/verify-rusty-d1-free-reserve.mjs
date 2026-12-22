@@ -117,7 +117,8 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workflowCpuLookbackHours: 6,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
-  workflowStepsPerHeartbeat: 45,
+  // The 45-step envelope is followed by one durable PostHog summary step.
+  workflowStepsPerHeartbeat: 46,
   heartbeatsPerDay: 48,
   workflowSubrequestsPerInstance: 50,
   workflowSubrequestsWorkingLimit: 49
@@ -631,6 +632,7 @@ function readWorkflowInventory(response) {
     plannedStepsPerDay,
     freeWorkflowStepsPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay,
     workflowStepHeadroomPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay - plannedStepsPerDay,
+    workflowWorkingHeadroomPerDay: FREE_PLAN_LIMITS.workflowStepsWorkingLimit - plannedStepsPerDay,
     plannedSubrequestsPerInstance,
     freeSubrequestsPerInstance: FREE_PLAN_LIMITS.workflowSubrequestsPerInstance,
     subrequestHeadroomPerInstance: FREE_PLAN_LIMITS.workflowSubrequestsPerInstance - plannedSubrequestsPerInstance
