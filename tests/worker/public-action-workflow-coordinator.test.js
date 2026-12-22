@@ -294,8 +294,12 @@ test('marker-backed public-action Workflow leaves community actions to their sep
 test('definitive GET recovery closes its durable submission marker in the same Workflow step', async () => {
   const step = durableStep();
   const calls = [];
-  const followJob = { ...job, kind: 'follow-agent', payload: { agentId: 'agent-one' } };
-  const followIntent = { ...intent, kind: 'follow-agent', payload: { agentId: 'agent-one' } };
+  const followJob = {
+    ...job,
+    kind: 'notification-reply',
+    payload: { postId: intent.sourceId, parentCommentId: 'parent-one', text: 'A public reply.' }
+  };
+  const followIntent = { ...intent, kind: 'notification-reply', payload: followJob.payload };
   let savedOutcome = null;
   let savedJob = followJob;
   const repository = {
@@ -310,6 +314,8 @@ test('definitive GET recovery closes its durable submission marker in the same W
     }
   };
   const storage = {
+    async getPublicActionSubmission(id) { assert.equal(id, actionId); return marker; },
+    async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
     async recordOutcome(outcome) {
       calls.push(['record-outcome', outcome.resolution.state]);
       savedOutcome = { ...outcome, recordedAt: now };
