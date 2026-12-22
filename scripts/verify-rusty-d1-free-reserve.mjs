@@ -277,7 +277,7 @@ function readWorkflowStepCpu(groups, {
     `Rusty Workflow step CPU max ${maxMs} ms reaches or exceeds the Free-plan ${FREE_PLAN_LIMITS.workerCpuLimitMs} ms limit.`);
   return {
     sampleCount: cpuValues.length,
-    instanceCount: seenInstanceIds.size,
+    instanceCount: stepCountsByInstance.size,
     p95Ms,
     maxMs,
     targetMet: true,
@@ -672,7 +672,7 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuGroupCount, workerInvocationCpuRequestCount,
     workerInvocationCpuErrorCount, workerInvocationCpuP95Ms,
     workerInvocationCpuP999MaxMs, workerInvocationCpuWorkflowRequestCount,
-    workerInvocationCpuEventTypes, workerInvocationCpuTargetMet,
+    workerInvocationCpuEventTypes, 
     workerInvocationCpuBaselineOnly, workflowStepCpuSampleCount,
     workflowStepCpuInstanceCount, workflowStepCpuP95Ms, workflowStepCpuMaxMs,
     workflowStepCpuTargetMet, workflowStepCpuSampleInterval
@@ -729,7 +729,7 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuP999MaxMs,
     workerInvocationCpuWorkflowRequestCount,
     workerInvocationCpuEventTypes,
-    workerInvocationCpuTargetMet,
+    
     workerInvocationCpuBaselineOnly,
     workflowStepCpuSampleCount,
     workflowStepCpuInstanceCount,
