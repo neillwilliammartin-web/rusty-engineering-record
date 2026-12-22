@@ -153,6 +153,72 @@ test('public submission and API readback are independent bounded work units', as
   assert.equal(readbacks, 1);
 });
 
+test('legacy public submission persists preparation before the atomic start marker and transport', async () => {
+  const events = [];
+  const intent = {
+    id: 'legacy-prepared-public-action',
+    idempotencyKey: 'moltbook:legacy-prepared-public-action',
+    kind: 'ordinary-comment',
+    sourceId: 'post-legacy',
+    payload: { postId: 'post-legacy', text: 'A safely prepared public comment.' }
+  };
+  const storage = {
+    async savePublicActionPreparation(actionId, preparedAt, reservationId) {
+      events.push(['prepare', actionId, preparedAt, reservationId]);
+      return { status: 'prepared' };
+    },
+    async beginPublicActionSubmission(actionId, startedAt, reservationId) {
+      events.push(['begin', actionId, startedAt, reservationId]);
+      return { status: 'started', submission: { actionId, state: 'started', startedAt } };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt, receivedAt) {
+      events.push(['receipt', actionId, receipt.transportOutcome, receivedAt]);
+      return true;
+    }
+  };
+  const platform = {
+    async submit() {
+      events.push(['transport']);
+      return { accepted: true, status: 201, remoteId: 'legacy-remote-comment' };
+    }
+  };
+  const result = await engine.submitPublicActionWorkUnit({
+    platform,
+    intent,
+    storage,
+    reservation: { id: 'legacy-comment-reservation' },
+    nowProvider: () => '2026-12-22T23:30:00.000Z'
+  });
+  assert.deepEqual(events.map(item => item[0]), ['prepare', 'begin', 'transport', 'receipt']);
+  assert.equal(events[0][3], 'legacy-comment-reservation');
+  assert.equal(events[1][3], 'legacy-comment-reservation');
+  assert.equal(result.submissionMarkerStatus, 'started');
+  assert.equal(result.receiptSaved, true);
+  assert.equal(result.submissionResult.remoteId, 'legacy-remote-comment');
+});
+
+test('legacy public submission refuses transport when preparation cannot be claimed', async () => {
+  let submissions = 0;
+  let startCalls = 0;
+  const result = await assert.rejects(() => engine.submitPublicActionWorkUnit({
+    platform: { async submit() { submissions += 1; return { accepted: true }; } },
+    intent: {
+      id: 'legacy-preparation-denied',
+      idempotencyKey: 'moltbook:legacy-preparation-denied',
+      kind: 'post',
+      sourceId: 'slot-denied',
+      payload: { text: 'Must not be sent.' }
+    },
+    storage: {
+      async savePublicActionPreparation() { return { status: 'job-not-running' }; },
+      async beginPublicActionSubmission() { startCalls += 1; return { status: 'started' }; }
+    }
+  }), /preparation was not authorised/);
+  assert.equal(result, undefined);
+  assert.equal(startCalls, 0);
+  assert.equal(submissions, 0);
+});
+
 test('Workflow readback refuses to count an API-only post listing as a verified public success', async () => {
   const intent = {
     id: 'workflow-api-only-post',
