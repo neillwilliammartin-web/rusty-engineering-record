@@ -697,7 +697,11 @@ test('rejects missing, malformed or mismatched Workflow payloads before creating
     null,
     { heartbeatId, scheduledAt, workProfile: 'invalid' },
     { heartbeatId, scheduledAt: 'not-a-date', workProfile: 'b' },
-    { heartbeatId: '', scheduledAt, workProfile: 'b' }
+    { heartbeatId: '', scheduledAt, workProfile: 'b' },
+    { heartbeatId, scheduledAt, workProfile: 'a' },
+    { heartbeatId: 'rusty-online-20261221204500001', scheduledAt, workProfile: 'b' },
+    { heartbeatId, scheduledAt: '2026-12-21T20:45:01.000Z', workProfile: 'b' },
+    { heartbeatId, scheduledAt: '2026-12-21T20:30:00.000Z', workProfile: 'b' }
   ]) {
     await assert.rejects(
       runResearchWorkflowInstance({ event: { payload }, step, env: {}, runtimeFactory })
@@ -871,7 +875,7 @@ test('safe-work-pending public action work does not starve independent research'
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
   const outcome = await runResearchWorkflowInstance({
-    event: { payload: { heartbeatId, scheduledAt, workProfile: 'a' } },
+    event: { payload: { heartbeatId: 'rusty-online-20261221201500000', scheduledAt: '2026-12-21T20:15:00.000Z', workProfile: 'a' } },
     step,
     env: {},
     runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
@@ -898,7 +902,7 @@ test('a public-action readback lease outage does not starve independent research
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
   const outcome = await runResearchWorkflowInstance({
-    event: { payload: { heartbeatId, scheduledAt, workProfile: 'a' } },
+    event: { payload: { heartbeatId: 'rusty-online-20261221201500000', scheduledAt: '2026-12-21T20:15:00.000Z', workProfile: 'a' } },
     step,
     env: {},
     runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
