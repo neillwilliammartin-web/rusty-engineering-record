@@ -363,6 +363,40 @@ test('measures Workflow CPU against only the natural slots since activation', ()
   assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
 });
 
+test('uses promotion time rather than earlier Workflow resource creation for CPU acceptance', () => {
+  const resourceCreatedOn = '2026-12-22T01:45:00.000Z';
+  const promotedAt = '2026-12-22T02:15:00.000Z';
+  const cpuUntil = '2026-12-22T02:30:00.000Z';
+  const result = evaluate({
+    workflowActivatedOn: promotedAt,
+    workflowResponse: activeRustyWorkflow({ created_on: resourceCreatedOn }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0, promotedAt)
+    ]),
+    cpuUntil,
+    workflowCpuStart: promotedAt,
+    graphqlResponse: graphqlResponse({
+      cpuUntil,
+      workflowCpuStart: promotedAt,
+      workflowCpuSamples: [{ p95: 1_000, p999: 1_000 }],
+      workflowCpuRequestsPerGroup: 1,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  });
+  assert.equal(result.scheduledCpuActivationTime, promotedAt);
+  assert.equal(result.scheduledCpuBaselineSampleCount, 95);
+  assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
+  assert.equal(result.workerInvocationCpuWorkflowRequestCount, 1);
+});
+
+test('rejects a promotion timestamp that predates Workflow resource creation', () => {
+  assert.throws(() => evaluate({
+    workflowActivatedOn: '2026-12-22T01:30:00.000Z',
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T01:45:00.000Z' }),
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /must be after resource creation/);
+});
+
 test('does not count unrelated non-Cron Worker events as Workflow steps', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
