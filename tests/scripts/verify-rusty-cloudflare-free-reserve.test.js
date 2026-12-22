@@ -8,14 +8,29 @@ import {
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
 
-function graphqlResponse({ neurons = 250.4, requests = [95] } = {}) {
+function graphqlResponse({
+  neurons = 250.4,
+  requests = [95],
+  cpuSamples = Array.from({ length: 96 }, () => 1_000),
+  cpuStatus = 'success',
+  cron = '15,45 * * * *',
+  cpuStart = '2026-12-20T02:30:00.000Z',
+  cpuUntil = '2026-12-22T02:30:00.000Z'
+} = {}) {
+  const windowMs = Date.parse(cpuUntil) - Date.parse(cpuStart);
   return {
     errors: null,
     data: {
       viewer: {
         accounts: [{
           aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: neurons } }],
-          workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } }))
+          workersInvocationsAdaptive: requests.map(value => ({ sum: { requests: value } })),
+          workersInvocationsScheduled: cpuSamples.map((cpuTimeUs, index) => ({
+            cpuTimeUs,
+            datetime: new Date(Date.parse(cpuStart) + index * windowMs / cpuSamples.length).toISOString(),
+            status: cpuStatus,
+            cron
+          }))
         }]
       }
     }
@@ -78,20 +93,15 @@ function evaluate(overrides = {}) {
     workerSettingsResponse: workerSettingsResponse(),
     since,
     until,
+    cpuStart: '2026-12-20T02:30:00.000Z',
     ...overrides
   });
 }
 
-test("accepts Cloudflare standard as the owner's Free account usage label", () => {
-  const result = evaluate({
-    workerSettingsResponse: workerSettingsResponse('standard')
-  });
-  assert.equal(result.workerUsageModel, 'standard');
-  assert.equal(result.freeWorkerCpuLimitMs, 10);
-});
+
 
 test('rejects Standard, unbound, paid or unknown Worker usage models under the Free-only policy', () => {
-  for (const usageModel of ['unbound', 'paid', 'unknown']) {
+  for (const usageModel of ['standard', 'unbound', 'paid', 'unknown']) {
     assert.throws(() => evaluate({
       workerSettingsResponse: workerSettingsResponse(usageModel)
     }), /not accepted for the Cloudflare Free-only/);
@@ -119,12 +129,18 @@ test('reports the Free-compatible Worker CPU setting when Cloudflare returns one
   assert.equal(result.freeWorkerCpuLimitMs, 10);
 });
 
-test('accepts account-wide AI, Worker request and Workflow usage with protected Free reserves', () => {
+test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with protected Free reserves', () => {
   const result = evaluate();
   assert.equal(result.accountWideWorkersAiNeurons, 250.4);
   assert.equal(result.protectedWorkersAiNeuronReserve, 3_179);
   assert.equal(result.accountWideWorkersRequests, 95);
   assert.equal(result.protectedWorkersRequestReserve, 25_000);
+  assert.equal(result.scheduledCpuSampleCount, 96);
+  assert.equal(result.scheduledCpuMedianMs, 1);
+  assert.equal(result.scheduledCpuP95Ms, 1);
+  assert.equal(result.scheduledCpuMaxMs, 1);
+  assert.equal(result.freeCronCpuLimitMs, 10);
+  assert.equal(result.protectedCronCpuP95TargetMs, 5);
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
@@ -157,6 +173,31 @@ test('fails closed when account-wide Worker requests reach their protected worki
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ requests: [75_000] })
   }), /exceeds the protected working limit/);
+});
+
+test('fails closed when live scheduled CPU p95 is not below the 5 ms protected target', () => {
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 96 }, () => 6_000) })
+  }), /CPU p95/);
+});
+
+test('fails closed when any live scheduled CPU sample reaches the 10 ms Free limit', () => {
+  const samples = [...Array.from({ length: 95 }, () => 1_000), 10_000];
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cpuSamples: samples })
+  }), /CPU max/);
+});
+
+test('fails closed when scheduled CPU history is too short or incomplete', () => {
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 47 }, () => 1_000) })
+  }), /history is missing, too short/);
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cpuStatus: 'error' })
+  }), /did not complete successfully/);
+  assert.throws(() => evaluate({
+    graphqlResponse: graphqlResponse({ cron: '0 * * * *' })
+  }), /unexpected Cron expression/);
 });
 
 test('estimates Workflow steps conservatively from every current-day instance', () => {
@@ -365,9 +406,12 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
   const graphBody = JSON.parse(calls[0].options.body);
   assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
+  assert.match(graphBody.query, /workersInvocationsScheduled/);
+  assert.match(graphBody.query, /cpuTimeUs/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
   assert.equal(graphBody.variables.start, since);
   assert.equal(graphBody.variables.end, until);
+  assert.equal(graphBody.variables.cpuStart, '2026-12-20T02:30:00.000Z');
   assert.equal(calls[1].options.method, 'GET');
   assert.match(calls[1].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
   assert.equal(calls[2].options.method, 'GET');
