@@ -248,7 +248,7 @@ test('community readback recovery results become per-action report evidence', ()
   assert.equal(items[0].renderedBadgeEvidence.verified, true);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
   assert.equal(event.type, 'public-action-readback-updated');
-  assert.equal(event.details.readbackOnlyRecovery, false); // Recovery event records evidence without claiming a new submission.
+  assert.equal(event.details.readbackOnlyRecovery, true); // Recovery event records evidence without claiming a new submission.
   assert.equal(event.details.remoteId, 'reply-remote-1');
 });
 
