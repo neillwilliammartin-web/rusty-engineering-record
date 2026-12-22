@@ -850,6 +850,8 @@ export async function runPublicActionReadbackStep({
         job: resolvedJob,
         resolution,
         publicReadback: existingOutcome.publicReadback,
+        publicVerificationStatus: existingOutcome.publicReadbackEvidence?.verificationStatus ?? 'unknown',
+        publicReadbackEvidence: existingOutcome.publicReadbackEvidence ?? null,
         readbackOnlyRecovery: true,
         readbackPerformed: false,
         nextAttemptAt: resolvedJob.nextAttemptAt ?? null
@@ -912,8 +914,14 @@ export async function runPublicActionReadbackStep({
     return {
       status: outcome?.status ?? 'not-required',
       job: safeJob(outcome?.job ?? job),
+      actionId,
       resolution,
       publicReadback: outcome?.publicReadback ?? existingOutcome?.publicReadback ?? null,
+      publicVerificationStatus: outcome?.publicVerificationStatus ??
+        outcome?.publicReadbackEvidence?.verificationStatus ??
+        existingOutcome?.publicReadbackEvidence?.verificationStatus ?? 'unknown',
+      publicReadbackEvidence: outcome?.publicReadbackEvidence ??
+        existingOutcome?.publicReadbackEvidence ?? null,
       readbackOnlyRecovery: outcome?.readbackOnlyRecovery === true,
       readbackPerformed: outcome?.readbackPerformed === true,
       nextAttemptAt: outcome?.nextAttemptAt ?? job.nextAttemptAt ?? null,
