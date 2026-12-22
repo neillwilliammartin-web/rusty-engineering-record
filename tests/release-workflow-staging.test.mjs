@@ -1,3 +1,4 @@
+// This regression suite is part of the shared two-stage release Source CI contract.
 // Guard Cloudflare's deployed-class requirement, legacy-safe staging and rollback across both versions.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
