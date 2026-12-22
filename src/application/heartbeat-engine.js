@@ -1352,9 +1352,30 @@ export async function readPublicActionWorkUnit({
     const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
     const verificationConfirmed = commentAction
       ? result?.verificationStatus === 'verified'
-      : ['verified', 'not-required'].includes(result?.verificationStatus);
+      : result?.verificationStatus === 'verified';
+    const renderedBadgeEvidence = result?.renderedBadgeEvidence &&
+      typeof result.renderedBadgeEvidence === 'object'
+      ? {
+          source: typeof result.renderedBadgeEvidence.source === 'string'
+            ? result.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+          found: result.renderedBadgeEvidence.found === true,
+          verified: result.renderedBadgeEvidence.verified === true,
+          ...(typeof result.renderedBadgeEvidence.evidence === 'string'
+            ? { evidence: result.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+        }
+      : null;
+    const renderedBadgeConfirmed = result?.renderedVerificationStatus === 'verified' &&
+      renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
+    const postListingConfirmed = intent.kind !== 'post' || (
+      result?.profileListed === true && result?.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
+    );
+    const commentListingConfirmed = !commentAction || result?.threadListed === true ||
+      (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const verifiedPublicResult = result?.visible === true &&
-      result?.verified === true && verificationConfirmed;
+      result?.verified === true && verificationConfirmed &&
+      renderedBadgeConfirmed && postListingConfirmed && commentListingConfirmed;
     publicReadback = verifiedPublicResult ? 'visible'
       : (result?.available === true && result?.visible === true ? 'visible-unverified'
         : result?.available === false ? 'unavailable' : 'not-visible');
@@ -1384,6 +1405,8 @@ export async function readPublicActionWorkUnit({
         ? result.verificationStatus : 'unknown',
       ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
       ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
+      ...(typeof result?.parentRelationConfirmed === 'boolean'
+        ? { parentRelationConfirmed: result.parentRelationConfirmed } : {}),
       ...(result?.threadListed === true ? { threadListed: true } : {}),
       ...(typeof result?.profileVerificationStatus === 'string'
         ? { profileVerificationStatus: result.profileVerificationStatus } : {}),
@@ -1391,6 +1414,7 @@ export async function readPublicActionWorkUnit({
         ? { apiVerificationStatus: result.apiVerificationStatus } : {}),
       ...(typeof result?.renderedVerificationStatus === 'string'
         ? { renderedVerificationStatus: result.renderedVerificationStatus } : {}),
+      ...(renderedBadgeEvidence ? { renderedBadgeEvidence } : {}),
       ...(typeof result?.profileReadbackSource === 'string'
         ? { profileReadbackSource: result.profileReadbackSource } : {}),
       ...(typeof result?.readbackSource === 'string' ? { readbackSource: result.readbackSource } : {}),
