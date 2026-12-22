@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createWorkflowNotificationSyncSummary,
-  runResearchWorkflowInstance
+  derivePublicActionWorkflowStatuses,
+  runResearchWorkflowInstance,
+  workflowHeartbeatReportStatus
 } from '../../src/worker/research-workflow-instance.js';
 import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 
@@ -149,6 +151,79 @@ function runtimeFactoryCalls() {
   };
   return { calls, factory, repository };
 }
+
+
+test('a fully Verified public action readback clears the earlier submitted hold', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'action-1', kind: 'ordinary-comment', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'action-1', kind: 'ordinary-comment', state: 'completed' },
+      resolution: { state: 'visible', retryable: false },
+      publicReadback: 'visible',
+      publicVerificationStatus: 'verified'
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'verified',
+    publicActionReadbackStatus: 'verified'
+  });
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    notificationStatus: 'complete',
+    postQueueStatus: 'empty',
+    notificationReplyStatus: 'empty',
+    notificationReplyAcknowledgementStatus: 'empty',
+    notificationPageCursorStatus: 'committed',
+    ...statuses,
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'not-pending'), 'completed');
+});
+
+test('visible-but-unverified public actions remain held in the heartbeat report', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'action-2', kind: 'ordinary-comment', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'action-2', kind: 'ordinary-comment', state: 'deferred' },
+      resolution: { state: 'uncertain', retryable: false },
+      publicReadback: 'visible-unverified',
+      publicVerificationStatus: 'pending'
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'visible-unverified',
+    publicActionReadbackStatus: 'visible-unverified'
+  });
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    notificationStatus: 'complete',
+    postQueueStatus: 'empty',
+    notificationReplyStatus: 'empty',
+    notificationReplyAcknowledgementStatus: 'empty',
+    notificationPageCursorStatus: 'committed',
+    ...statuses,
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'not-pending'), 'completed-with-holds');
+});
+
+test('a Verified action with a separate held follow-up remains a heartbeat hold', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'action-3', kind: 'post', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'action-3', kind: 'post', state: 'deferred' },
+      resolution: { state: 'visible', retryable: false },
+      publicReadback: 'visible',
+      publicVerificationStatus: 'verified'
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'verified-with-hold',
+    publicActionReadbackStatus: 'verified-with-hold'
+  });
+});
+
 
 test('public-action selection trusts a completed inbox page or an explicitly saved reply backlog', () => {
   assert.deepEqual(createWorkflowNotificationSyncSummary({
