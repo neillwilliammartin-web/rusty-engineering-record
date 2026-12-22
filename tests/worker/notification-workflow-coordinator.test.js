@@ -844,7 +844,7 @@ test('a blocked comment cursor commit leaves the commit work unit active', async
 });
 
 
-test('home activity is its own durable step and carries the core-read budget snapshot forward', async () => {
+test('supplementary home activity is only allowed after the inbox cursor is drained', async () => {
   const step = durableStep();
   const initialSnapshot = snapshot({ workProfile: 'a' });
   const initial = createHeartbeatWorkflowEnvelope({
@@ -852,11 +852,26 @@ test('home activity is its own durable step and carries the core-read budget sna
     scopeId: 'heartbeat-scope',
     scheduledAt: '2026-12-21T23:15:00.000Z',
     workProfile: 'a',
-    phase: 'preflight',
+    phase: 'notification-page',
     workUnit: null,
-    cursor: null,
+    cursor: { notificationPageCursor: null },
     subrequestBudgetSnapshot: initialSnapshot
   });
+  const beforeInbox = createHeartbeatWorkflowEnvelope({
+    ...initial,
+    phase: 'preflight',
+    cursor: null
+  });
+  await assert.rejects(
+    runNotificationHomeActivityStep({
+      step,
+      envelope: beforeInbox,
+      env: {},
+      runtimeFactory() { throw new Error('home read must not construct a runtime before inbox drain'); }
+    }),
+    /deferred until the primary inbox is drained/
+  );
+  assert.equal(step.calls.length, 0);
   const rows = [{
     postId: 'home-post-1',
     newNotificationCount: 2,
