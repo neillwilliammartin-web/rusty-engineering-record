@@ -1,3 +1,4 @@
+// Guard the staged deployment order: Wrangler's one-step deploy promotes before Workflow registration.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
