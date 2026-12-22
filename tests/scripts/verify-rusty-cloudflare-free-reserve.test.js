@@ -218,6 +218,7 @@ test('accepts the exact natural Cron slot count for a non-aligned 48-hour lookba
   const result = evaluate({
     until,
     cpuStart,
+    cpuUntil: until,
     graphqlResponse: graphqlResponse({
       cpuStart,
       cpuUntil: until,
