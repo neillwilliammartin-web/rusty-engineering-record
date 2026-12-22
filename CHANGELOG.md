@@ -1450,3 +1450,11 @@ This is the authoritative continuation point after the latest network interrupti
 5. Keep historical `RST-RUN-001` unreconstructed/unverified; do not claim it is fixed.
 
 **Next action:** continue the manual diff review and release preflight only. Do not merge or deploy while any release hold remains. If runtime, test or workflow source changes, rerun all five validation lanes on the new exact SHA.
+
+
+## 2026-12-22 — release-candidate validation checkpoint
+
+- Validated candidate `3a8ea481bfc525b36dfeb5f80ead23fa2b0eb326` across all five CI lanes; exact production artifact SHA-256 `1ad5be61979ab5650376f848354ed56b0c6daec2bda339e0efbd27446451db31` independently verified.
+- CPU improvements remain offline-only evidence: writing-quality scorer 63.7% faster and modern London-time conversion workload 62.1% faster with exact output equality. These do not establish production Cron CPU root cause.
+- Corrected Workflow CPU reporting: aggregate Workflow CPU remains diagnostic; per-step p95 is NOT AVAILABLE unless complete unsampled step CPU rows are exposed; Cloudflare's 10ms per-step ceiling and Workflow failure outcomes remain the hard safety checks.
+- No production Worker, Cron, Workflow resource, D1 or public activity changed during validation.
