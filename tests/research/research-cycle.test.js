@@ -3073,8 +3073,9 @@ test('Profile B supplementary-search preflight decision survives between separat
   const plan = await repository.getResearchRecord('discussion-source-plan:' + heartbeatId);
   assert.equal(plan.allowSearches, false);
   assert.equal(plan.requiredSupplementaryRequests, 4);
-  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:broad')).status, 'deferred');
-  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:agent-improvement')).status, 'deferred');
+  assert.equal(plan.searchBudgetDate, '2026-12-21');
+  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:broad')), null);
+  assert.equal((await repository.getResearchRecord('discussion-source:' + heartbeatId + ':search:agent-improvement')), null);
 });
 
 test('a reserved source read is not repeated if durable result persistence fails after the GET', async () => {
@@ -3267,9 +3268,10 @@ test('an exhausted discovery lane defers a source before primary or fallback tra
     workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' }
   });
   assert.equal(reads, 0);
-  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.workUnit.completed, false, 'the active scan must remain resumable when the heartbeat budget is exhausted');
   assert.equal(result.discussionSourceDiagnostics[0].status, 'deferred');
   assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
+  assert.equal(await repository.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
 });
 
 
