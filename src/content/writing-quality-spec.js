@@ -475,12 +475,18 @@ export function selectReusableWritingExamples(records = [], contentType, now = n
     const evidence = item.publicEvidence;
     const readbackAt = Date.parse(evidence?.readbackAt ?? '');
     const listingConfirmed = contentType === 'post'
-      ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
-        ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
+      ? evidence?.profileListed === true && evidence?.renderedListed === true &&
+        ['anonymous-rendered-public-profile-posts-tab-and-api',
+          'rendered-public-profile-posts-tab-and-api'].includes(evidence?.profileReadbackSource)
       : evidence?.threadListed === true &&
-        ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.threadReadbackSource ?? evidence?.readbackSource);
+        typeof evidence?.readbackSource === 'string' &&
+        evidence.readbackSource.includes('+rendered-public-post-page');
+    const renderedBadgeConfirmed = evidence?.renderedVerificationStatus === 'verified' &&
+      evidence?.renderedBadgeEvidence?.found === true &&
+      evidence?.renderedBadgeEvidence?.verified === true;
     if (!Number.isFinite(createdAt) || createdAt < cutoff || createdAt > nowMs + 5 * 60_000 ||
-        !evidence || evidence.available !== true || evidence.visible !== true || !listingConfirmed ||
+        !evidence || evidence.available !== true || evidence.visible !== true ||
+        !listingConfirmed || !renderedBadgeConfirmed ||
         typeof evidence.actionId !== 'string' || !evidence.actionId ||
         typeof evidence.remoteId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) ||
         !['verified', 'not-required'].includes(evidence.verificationStatus) ||
