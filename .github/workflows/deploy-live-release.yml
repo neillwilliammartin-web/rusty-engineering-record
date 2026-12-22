@@ -38,7 +38,7 @@ jobs:
 # Workflow-only maintenance does not trigger a production deployment.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     environment: production
     steps:
       - name: Check out the exact merged release commit
@@ -295,7 +295,7 @@ jobs:
             echo "::error::Worker release must not apply D1 migrations."
             exit 1
           fi
-          echo "No D1 queries, reads, writes or migrations are performed by the release workflow before deployment."
+          echo "No production D1 row reads, writes or migrations are performed; only read-only database inventory and account-usage telemetry are queried for the Free reserve gate."
 
       - name: Require trustworthy account-wide D1 usage and preserve the Free daily reserve
         shell: bash
@@ -564,6 +564,7 @@ jobs:
             --config wrangler.production-live.jsonc \
             --message "Rusty controlled release $RELEASE_SHA"
           echo "promoted=true" >> "$GITHUB_OUTPUT"
+          echo "promoted_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Verify the deployed Worker bundle hash exactly matches the approved artifact
         run: node scripts/verify-cloudflare-worker-bundle.mjs
@@ -632,6 +633,102 @@ jobs:
             .result.schedules[0].cron == "15,45 * * * *"
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
+
+      - name: Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU
+        id: post_activation_free_reserve
+        shell: bash
+        env:
+          PROMOTED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          [[ -n "$PROMOTED_AT" ]] || { echo "::error::The exact promotion timestamp is missing."; exit 1; }
+          promotion_epoch="$(date -u -d "$PROMOTED_AT" +%s)"
+          promotion_cutoff="$(date -u -d "@$((promotion_epoch - 60))" +%Y-%m-%dT%H:%M:%SZ)"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
+          max_wait_seconds=3600
+          latest_created_on=""
+
+          echo "Waiting only for a natural :15/:45 UTC binding invocation after the exact promotion time; no heartbeat or public action is triggered by this release job."
+          while true; do
+            day="$(date -u +%F)"
+            until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            instances_file="$RUNNER_TEMP/rusty-postactivation-workflow-instances.json"
+            curl --fail --silent --show-error --get \
+              --data-urlencode "per_page=100" \
+              --data-urlencode "date_start=${day}T00:00:00Z" \
+              --data-urlencode "date_end=$until" \
+              -H "$auth" "$workflow_url/instances" > "$instances_file"
+            jq -e '
+              .success == true and
+              (.result | type == "array") and
+              .result_info.count == (.result | length) and
+              ((.result_info.cursor // null) == null)
+            ' "$instances_file" >/dev/null
+
+            matches="$(jq -c --arg cutoff "$promotion_cutoff" '
+              [.result[] | select(.created_on >= $cutoff and .trigger_source == "binding")]
+            ' "$instances_file")"
+            match_count="$(jq 'length' <<< "$matches")"
+            if (( match_count > 0 )); then
+              jq -e 'all(.[]; (.id | test("^rusty-online-[0-9]{17}$")) and (.trigger_source == "binding"))' <<< "$matches" >/dev/null
+              while IFS= read -r created_on; do
+                minute="$(date -u -d "$created_on" +%M)"
+                case "$minute" in
+                  15|16|45|46) ;;
+                  *)
+                    echo "::error::A post-promotion Workflow instance was not created on the natural :15/:45 UTC schedule."
+                    exit 1
+                    ;;
+                esac
+              done < <(jq -r '.[].created_on' <<< "$matches")
+              failed_count="$(jq '[.[] | select(.status == "errored" or .status == "terminated")] | length' <<< "$matches")"
+              if (( failed_count > 0 )); then
+                echo "::error::A natural post-activation Workflow instance errored or was terminated."
+                jq '[.[] | {id,status,created_on}]' <<< "$matches"
+                exit 1
+              fi
+              pending_count="$(jq '[.[] | select(.status != "complete")] | length' <<< "$matches")"
+              if (( pending_count == 0 )); then
+                latest_created_on="$(jq -r 'max_by(.created_on).created_on' <<< "$matches")"
+                break
+              fi
+            fi
+
+            now_epoch="$(date -u +%s)"
+            if (( now_epoch - promotion_epoch >= max_wait_seconds )); then
+              echo "::error::No completed natural Workflow heartbeat was available within 60 minutes of promotion."
+              exit 1
+            fi
+            echo "Waiting for the natural Workflow instance to complete; no synthetic trigger will be sent."
+            sleep 30
+          done
+
+          latest_created_epoch="$(date -u -d "$latest_created_on" +%s)"
+          metrics_ready_at=$((latest_created_epoch + 15 * 60))
+          now_epoch="$(date -u +%s)"
+          if (( metrics_ready_at > now_epoch )); then
+            wait_seconds=$((metrics_ready_at - now_epoch))
+            echo "Waiting ${wait_seconds}s for the configured 10-minute CPU analytics ingestion delay plus a 5-minute buffer before checking the Free-plan limits."
+            sleep "$wait_seconds"
+          fi
+
+          day="$(date -u +%F)"
+          since="${day}T00:00:00Z"
+          until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          curl --fail --silent --show-error -H "$auth" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/insights/databases?since=$since&until=$until&order_by=rows_read&limit=1000" \
+            > "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json"
+          curl --fail --silent --show-error -H "$auth" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?per_page=10000" \
+            > "$RUNNER_TEMP/rusty-postactivation-d1-database-list.json"
+          node scripts/verify-rusty-d1-free-reserve.mjs \
+            "$RUNNER_TEMP/rusty-postactivation-d1-database-list.json" \
+            "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
+            "$since" "$until"
+          echo "Post-activation Free reserve passed on genuine natural Workflow instances; Cron launcher p95/max and Workflow-step p95/p99.9 are now checked against the 5 ms/10 ms targets."
 
       - name: Restore the previous Worker version if any post-upload stage left the candidate active
         if: ${{ always() && (failure() || cancelled()) && steps.candidate_version.outcome == 'success' }}
