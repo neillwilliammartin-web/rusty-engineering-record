@@ -279,7 +279,10 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     ? scheduledSamples
     : scheduledSamples.filter(sample => sample.scheduledTimestamp < activationTimestamp);
   if (!allowLegacyCpuOverTarget) {
-    const postActivationStart = new Date(Math.max(Date.parse(cpuStart), activationTimestamp)).toISOString();
+    const postActivationStartMs = Math.max(Date.parse(cpuStart), activationTimestamp);
+    requireCondition(postActivationStartMs < Date.parse(cpuUntil),
+      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
+    const postActivationStart = new Date(postActivationStartMs).toISOString();
     const expectedPostActivationSlots = expectedNaturalCronSlots(postActivationStart, cpuUntil);
     requireCondition(expectedPostActivationSlots.size > 0,
       'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
