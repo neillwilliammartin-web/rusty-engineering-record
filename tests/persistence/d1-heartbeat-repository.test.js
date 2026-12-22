@@ -2042,6 +2042,32 @@ test('bulk public action state lookup joins saved intents and outcomes for the r
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
 });
 
+test('pending usage reservation can be recovered by exact job, bucket and UTC day', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-10T01:00:00.000Z';
+  const reserved = await repository.reserveUsage('notificationReplies', 1, 'orphaned-reply-job', at);
+  assert.equal(reserved.ok, true);
+
+  const recovered = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies', at
+  );
+  assert.equal(recovered.status, 'found');
+  assert.equal(recovered.reservation.id, reserved.reservation.id);
+  assert.equal(recovered.reservation.status, 'pending');
+
+  await repository.markUsageUncertain(reserved.reservation.id);
+  const uncertain = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies', at
+  );
+  assert.equal(uncertain.status, 'found');
+  assert.equal(uncertain.reservation.status, 'unknown');
+
+  const otherDay = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies', '2026-12-11T01:00:00.000Z'
+  );
+  assert.equal(otherDay.status, 'not-found');
+});
+
 test('budget snapshots separate measured public visibility from legacy settled usage', async () => {
   const { repository } = fixture();
   const at = '2026-12-10T01:00:00.000Z';
