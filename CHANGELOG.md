@@ -1308,3 +1308,22 @@ All timestamps are UTC ISO 8601. Entries are newest first. Git commit metadata s
 - **Offline CPU:** 29 profiles; writing scoring median 0.0756 to 0.0266 ms/call; London-time conversions 18.262 to 7.234 ms per 1,825 conversions, exact outputs. No Cloudflare CPU measurement; production CPU issue remains unresolved.
 - **Remaining:** one-notification persistence work unit, orchestration of inbox/post/comment/cursor units as durable Workflow steps, and request-budget snapshot carry/restore across fresh runtimes. No production integration.
 - **Safety:** production v331, Cron, D1/KV, secrets, Gemma 4 26B and Moltbook activity untouched. No production Workflow binding/resource, migration, live API call, public write, challenge replay, manual heartbeat or deployment. £0 / Cloudflare Free; PR #963 remains draft.
+
+
+## 2026-12-22T06:51:47Z — RST-CI-20261222-001 — workflow parity sync
+
+- PR #966 merged to `main` as `1a03b269b1d15e159678b2832d56994d884e10fa` at 06:51:46Z (GitHub merge time 06:51:47Z). Exactly two workflow files changed: `.github/workflows/rusty-source-ci.yml` and `.github/workflows/deploy-live-release.yml`. Candidate and main workflow blobs now match; the parity gate remains enabled. No production Worker, Cloudflare resource, Cron, D1/KV, secret or public Moltbook action changed.
+
+## 2026-12-22T09:04:50Z — RST-DOC-20261222-001 — release status documentation
+
+- Candidate-only docs commit `5f0e384f166efe79ee11228518faddcadbd203ef` updated `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md`, `DECISION-LOG.md`, `RUSTY-COMPLETION-REGISTER.md`, `DEPLOYMENT-READINESS-CHECKLIST.md` and `CONTINUE-CHECKLIST-HANDOVER.md` with PR #966 parity, exact candidate proof, production readback and remaining release gates. No executable source changed.
+
+## 2026-12-22T12:11:00Z — RST-DOC-20261222-002 — candidate evidence documentation (corrected)
+
+- Intermediate candidate documentation commit `7e443daf73bcc19fabeef7d2091db2e2513fb611` used the wrong base tree. It was immediately superseded by `8859cb5944409fded9c70de2113296874baf350c` at 12:11:37Z, which restored the exact previously validated candidate tree and applied only six documentation updates. Verified source blob `src/worker/research-workflow-instance.js` remains `cd7248c1c608da841f4aba2f450c4756f2a50317`; production Wrangler config blob remains `6e1777eb32b77fd0fe2fd736a1e44ae3c2fa4b69`. No production or merged branch was changed. Current candidate is squash-only; do not normal-merge its 1,265-commit ancestry.
+
+## 2026-12-22T12:14:40Z — RST-DIAG-20261222-001 — bounded historic RST-RUN-001 evidence
+
+- Read-only dry-run query targeted the exact historical heartbeat `rusty-online-20261221154500000` for 15:40–16:05Z on 21 Dec. It returned one `rusty-worker-step-batch-finished` info event with `errorName=Error`, `errorCode=RST-RUN-001`, `reasonCode=unclassified-runtime-error`, `ran=false`, `finished=false`, one failed step and zero public writes. No stack, source frame or underlying exception text was present; the earlier focused error-level query returned zero events.
+- Query scanned 3,995,452 rows / 101,823,551 bytes. Stop historical telemetry queries here; do not repeat or widen. Request ID `1d7036149981089e548ed662cd7290b9`; trace ID `25a63b2a99bba96f3ce58eb36ccc69d0`; event ID `01MACMFSHR00000000000000C4`. This establishes that the historic cause is not recoverable from retained evidence; candidate source-frame persistence is for future failures only.
+- No D1/KV/Worker configuration, public action, Workflow resource, deployment, Cron, secret or production state changed.
