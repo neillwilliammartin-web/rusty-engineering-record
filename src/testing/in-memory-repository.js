@@ -274,20 +274,25 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     return { status: 'completed', submission: clone(next) };
   }
 
-  async function listPendingPublicActionSubmissions(limit = 9) {
+  async function listPendingPublicActionSubmissions(limit = 9, at = clock.now()) {
     const bounded = positiveInteger(limit, 'limit', 50);
+    const dueAt = Date.parse(validIso(at, 'now'));
+    const supportedKinds = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation']);
     return [...publicSubmissions.values()]
       .filter(submission => ['started', 'receipt-saved'].includes(submission.state))
       .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt) ||
         a.actionId.localeCompare(b.actionId))
-      .slice(0, bounded)
       .map(submission => ({
         submission: clone(submission),
         intent: clone(intents.get(submission.actionId)?.intent ?? null),
         job: clone(jobs.get(submission.jobId) ?? null),
         outcome: clone(outcomes.get(submission.actionId) ?? null)
       }))
-      .filter(item => item.intent && item.job);
+      .filter(item => item.intent && item.job &&
+        supportedKinds.has(item.job.kind) &&
+        ['running', 'deferred'].includes(item.job.state) &&
+        (!item.job.nextAttemptAt || Date.parse(item.job.nextAttemptAt) <= dueAt))
+      .slice(0, bounded);
   }
 
   async function recordPublicOutcome(actionId, outcome) {
