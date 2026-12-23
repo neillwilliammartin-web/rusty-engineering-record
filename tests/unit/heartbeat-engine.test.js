@@ -5846,3 +5846,39 @@ test('daily post-count aggregate also covers the following UTC date for a midnig
   assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 1);
   assert.equal(heartbeatState.postCountReadbackStatusByUtcDate['2026-12-24'].status, 'available');
 });
+
+test('daily post-count reconciliation refreshes prior-day adjacent coverage after UTC midnight', async () => {
+  const heartbeatState = {
+    postCountReadbackStatusByUtcDate: {
+      '2026-12-23': {
+        status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
+        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
+        nextUtcDate: '2026-12-24'
+      },
+      '2026-12-24': {
+        status: 'available', count: 1, submittedCount: 1, invalidStartedAtCount: 0,
+        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
+        nextUtcDate: null
+      }
+    }
+  };
+  let reads = 0;
+  const status = await engine.reconcileDailyPostCountReadback({
+    heartbeatState,
+    storage: {
+      async getSubmittedPostAttemptCountForUtcDate(utcDate) {
+        reads += 1;
+        assert.equal(utcDate, '2026-12-24');
+        return {
+          status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
+          nextUtcDate: '2026-12-25', nextUtcDateCount: 0
+        };
+      }
+    },
+    at: '2026-12-24T00:15:00.000Z',
+    heartbeatId: 'midnight-crossing-heartbeat'
+  });
+  assert.equal(reads, 1);
+  assert.equal(status.count, 2);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 2);
+});
