@@ -452,18 +452,29 @@ export async function runNotificationCommentWorkUnitStep({
     }
     const checkpoint = result.checkpoint && typeof result.checkpoint === 'object'
       ? result.checkpoint : null;
+    const cursor = checkpoint?.cursor ?? null;
+    const nextCursor = checkpoint?.nextCursor ?? null;
+    if ((cursor !== null && !validCommentPageCursor(cursor)) ||
+        (nextCursor !== null && !validCommentPageCursor(nextCursor))) {
+      throw new TypeError('notification Workflow comment processor returned an invalid compact cursor');
+    }
+    const commentId = result.processed?.commentId;
+    const notificationId = result.processed?.notificationId;
     return {
       status: result.status,
-      reason: result.reason ?? null,
-      commentId: result.processed?.commentId ?? null,
-      notificationId: result.processed?.notificationId ?? null,
+      reason: typeof result.reason === 'string' ? result.reason.slice(0, 160) : null,
+      commentId: typeof commentId === 'string' && commentId.length > 0 && commentId.length <= 160
+        ? commentId : null,
+      notificationId: typeof notificationId === 'string' && notificationId.length > 0 && notificationId.length <= 160
+        ? notificationId : null,
       checkpoint: checkpoint ? {
-        cursor: checkpoint.cursor ?? null,
-        nextCursor: checkpoint.nextCursor ?? null,
+        cursor,
+        nextCursor,
         hasMoreSelected: checkpoint.hasMoreSelected === true,
         hasMorePages: checkpoint.hasMorePages === true,
         readFailed: checkpoint.readFailed === true,
-        limit: checkpoint.limit ?? 50
+        limit: Number.isSafeInteger(checkpoint.limit) && checkpoint.limit > 0 && checkpoint.limit <= 50
+          ? checkpoint.limit : 50
       } : null,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
