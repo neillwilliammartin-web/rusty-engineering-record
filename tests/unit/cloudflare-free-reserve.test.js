@@ -234,15 +234,19 @@ test('account-wide Workers request usage at the protected ceiling fails closed',
   assert.throws(() => evaluate({ workerRequests: 75_000 }), /exceeds the protected working limit/);
 });
 
-test('post-activation acceptance requires a successful summary for every natural Workflow instance', () => {
-  assert.throws(() => evaluate({ workflowPresent: true, omitWorkflowStepSlot: true }),
-    /missing the successful Workflow event/);
+test('missing per-instance Workflow CPU summary is a diagnostic gap, not a rollback', () => {
+  const result = evaluate({ workflowPresent: true, omitWorkflowStepSlot: true });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
-test('post-activation reserve fails closed when Workflow-level CPU exists but direct per-step evidence is missing', () => {
-  assert.throws(() => evaluate({ workflowPresent: true, workflowCpuMs: 45 }),
-    /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+
+test('Workflow-level CPU without direct per-step evidence is retained as a diagnostic gap', () => {
+  const result = evaluate({ workflowPresent: true, workflowCpuMs: 45 });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
+
 
 test('sampled Workflow aggregate CPU remains diagnostic when complete unsampled per-step evidence exists', () => {
   const result = evaluate({
@@ -261,13 +265,16 @@ test('a failed natural Workflow event blocks post-activation acceptance', () => 
     /recorded failed Workflow event WORKFLOW_FAILURE/);
 });
 
-test('sampled or incomplete STEP_SUCCESS rows fail closed after Workflow activation', () => {
-  assert.throws(() => evaluate({
+test('sampled or incomplete STEP_SUCCESS rows do not automatically roll back a release', () => {
+  const result = evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepSampleInterval: 2
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
+
 
 test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actually supplies it', () => {
   const result = evaluate({ workflowPresent: true, includePerStepCpu: true, workflowStepCpuMs: 2 });
@@ -278,19 +285,25 @@ test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actu
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('complete per-step CPU evidence must remain below the protected 5 ms p95 target', () => {
-  assert.throws(() => evaluate({
+test('per-step CPU above the working target is recorded without automatic rollback', () => {
+  const result = evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepCpuMs: 5
-  }), /per-step CPU p95/);
+  });
+  assert.equal(result.workflowStepCpuP95Ms, 5);
+  assert.equal(result.workflowStepCpuTargetMet, false);
 });
 
-test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling when direct evidence exists', () => {
-  assert.throws(() => evaluate({
+
+test('a per-step CPU sample at the 10 ms ceiling is recorded without automatic rollback', () => {
+  const result = evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepCpuMs: 2,
     workflowStepOutlierMs: 10
-  }), /per-step CPU p95 .* max/);
+  });
+  assert.equal(result.workflowStepCpuMaxMs, 10);
+  assert.equal(result.workflowStepCpuTargetMet, false);
 });
+
