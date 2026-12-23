@@ -685,14 +685,13 @@ export function createMoltbookCommunityActionClient({
           const publicPage = await activeReadClient.getPublicPostPage(postId);
           const pageMatch = findPublicPostComment(publicPage?.html, content, ownName, expectedCommentId);
           if (pageMatch) {
-            const verified = pageMatch.verified === true;
-            const verificationStatus = verified ? 'verified'
-              : (submission?.verificationStatus === 'pending' ? 'pending' : 'unknown');
+            const renderedBadgeConfirmed = pageMatch.verified === true;
+            const verificationStatus = submission?.verificationStatus === 'pending' ? 'pending' : 'unknown';
             const renderedBadgeEvidence = {
               source: 'public-post-page-html',
               commentId: pageMatch.commentId,
               found: true,
-              verified,
+              verified: renderedBadgeConfirmed,
               evidence: pageMatch.evidence
             };
             return {
@@ -700,15 +699,19 @@ export function createMoltbookCommunityActionClient({
               authoritative: true,
               found: true,
               visible: true,
-              verified,
+              // The exact rendered badge is preserved as evidence, but a
+              // page-only match is not a verified success without the exact
+              // thread listing or confirmed profile-parent relationship.
+              verified: false,
               remoteId: expectedCommentId,
               commentId: expectedCommentId,
               verificationStatus,
-              renderedVerificationStatus: verified ? 'verified' : 'unverified',
+              renderedVerificationStatus: renderedBadgeConfirmed ? 'verified' : 'unverified',
               renderedBadgeEvidence,
               readbackSource: 'public-post-page-html',
               threadListed: false,
-              evidence: verified ? 'matching-public-post-page-comment-and-verification-confirmed'
+              evidence: renderedBadgeConfirmed
+                ? 'matching-public-post-page-comment-visible-but-exact-thread-listing-not-confirmed'
                 : 'matching-public-post-page-comment-visible-but-verification-not-confirmed',
               ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
               ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
