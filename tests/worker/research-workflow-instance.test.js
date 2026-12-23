@@ -472,14 +472,15 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 8);
+  assert.equal(outcome.envelope.stepCount, 9);
   assert.equal(step.calls.length, outcome.envelope.stepCount,
     'the durable step counter must include initialization as well as every later step');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
-  assert.ok(step.calls[1].name.includes(':notification-page:'));
+  assert.match(step.calls[1].name, /:research/);
   assert.ok(step.calls[2].name.includes(':notification-page:'));
+  assert.ok(step.calls[3].name.includes(':notification-page:'));
   assert.equal(step.calls.some(call => call.name.includes(':notification-home:')), false);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
@@ -791,7 +792,8 @@ test('Profile B checkpoints protected research before bounded notification post 
   assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
   assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
   assert.ok(events.indexOf('reply-draft') < events.indexOf('inbox-page-cursor-commit'));
-  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'));
+  assert.ok(events.indexOf('research-selection') < events.indexOf('inbox-page-cursor-commit'));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
@@ -1020,7 +1022,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 8);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 9);
 });
 
 test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
@@ -1116,7 +1118,7 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.researchPhaseCheckpointed, true);
   assert.ok(outcome.profileBResearchPreflight);
   assert.ok(outcome.executedSteps >= 8);
-  assert.equal(factoryCalls.length, 9,
+  assert.equal(factoryCalls.length, 10,
     'initialisation, page read, item persistence, cursor decision, acknowledgement selection, reply selection and research selection each use the expected runtime');
 });
 
