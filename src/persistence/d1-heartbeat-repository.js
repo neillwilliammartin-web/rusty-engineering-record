@@ -1,6 +1,7 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
+import { isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
   'follow-agent', 'thread-participation', 'post', 'ordinary-comment', 'notification-reply'
@@ -368,9 +369,43 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return result.map(parse);
     },
     async getHeartbeatState() {
-      return (await get('heartbeat_state','singleton')) ?? {
+      const state = (await get('heartbeat_state','singleton')) ?? {
         activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[]
       };
+      const utcDate = now().slice(0, 10);
+      const start = utcDate + 'T00:00:00.000Z';
+      const end = new Date(Date.parse(start) + 24 * 60 * 60_000).toISOString();
+      const statuses = { ...(state.postCountReadbackStatusByUtcDate ?? {}) };
+      try {
+        const row = await first(
+          `SELECT COUNT(*) AS count
+           FROM rusty_runtime_records AS submission
+           JOIN rusty_runtime_records AS intent
+             ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
+           JOIN rusty_runtime_records AS job
+             ON job.record_type='job' AND job.record_id=submission.parent_id
+           WHERE submission.record_type='action_submission'
+             AND submission.state IN ('started','receipt-saved','readback-saved')
+             AND json_extract(job.payload_json,'$.kind')='post'
+             AND submission.created_at>=? AND submission.created_at<?`,
+          start, end
+        );
+        const submitted = Number(row?.count);
+        if (!Number.isSafeInteger(submitted) || submitted < 0) {
+          throw new Error('submitted-post-attempt-count-readback-invalid');
+        }
+        const counts = { ...(state.postCountByUtcDate ?? {}) };
+        const previous = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
+          ? counts[utcDate] : 0;
+        counts[utcDate] = Math.max(previous, submitted);
+        state.postCountByUtcDate = counts;
+        statuses[utcDate] = 'available';
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        statuses[utcDate] = 'unavailable';
+      }
+      state.postCountReadbackStatusByUtcDate = statuses;
+      return state;
     },
     async inspectStaleRun(at) {
       const timestamp=iso(at??now(),'now');
