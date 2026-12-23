@@ -1,3 +1,16 @@
+# 2026-12-23T00:52Z — parity now resolved; exact-head validation running
+
+**Owner's deployment decision reaffirmed:** deploy the candidate through the guarded staged release first, then measure genuine production improvement. Do not make post-activation CPU evidence a pre-deployment gate. v331 CPU remains the baseline; CPU thresholds and complete unsampled Workflow telemetry are post-activation acceptance/rollback checks.
+
+- **Current PR #971 candidate head:** `e2760d144cf7ab53a5703d26e14e7783e47a818f` (101-file PR; docs/decision updates included).
+- **Workflow parity is now resolved:** main and candidate `.github/workflows/deploy-live-release.yml` are byte-for-byte identical (blob SHA `a61fe9cb7045777086ac281c0cf5f72c0e27a8bb`). Main-only sync PRs #1006 and #1007 have merged. This did not deploy or mutate production.
+- **Exact-head checks for e2760d1 are running:** Source CI `51212409022` pending; Offline verification `51212409110` in progress; Offline CPU profile `51212408981` in progress; First-pass writing `51212409108` in progress; Fast PR feedback `51212409248` in progress. No pass is claimed until each completes on this exact SHA.
+- **Still required before controlled release:** complete the full 101-file review; finish exact-head checks and immutable build/artifact proof; review the staged release, resource registration/reuse, post-activation acceptance and exact rollback/cleanup; take a fresh read-only Cloudflare Free/D1/AI/request/storage reserve and production Worker/config preflight; confirm public-readback/green Verified evidence plan and outstanding observer/secret/D1-write boundaries.
+- **After activation:** only genuine natural :15/:45 heartbeats. Measure Cron launcher p95 <5 ms / max <10 ms and complete unsampled Workflow step CPU p95 <5 ms / max <10 ms against v331 baseline; verify workflow success and rendered Moltbook posts/comments with individual green Verified badges. Missing/incomplete evidence or failed thresholds follows existing hold/rollback path.
+- No synthetic heartbeat, challenge replay, fake public action, paid service, upgrade, overage, or Barry Onions change. PR #971 remains unmerged; production v331 remains unchanged until the guarded release is authorised by its gates.
+
+---
+
 ## 2026-12-23 — owner decision reaffirmed — correct deployment sequence (supersedes contradictory pre-deploy CPU hold)
 
 **Owner's explicit decision:** deploy the candidate first through the existing controlled, staged release and rollback safeguards, then measure whether the fixes improve real production performance. Do not require post-activation Workflow CPU evidence before activation: it cannot exist until genuine natural candidate Workflows have run.
