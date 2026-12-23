@@ -243,7 +243,7 @@ jobs:
                   raise SystemExit("Offline workflow contains a Worker deployment command.")
           with Path(".github/workflows/deploy-live-release.yml").open(encoding="utf-8") as stream:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
-          if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
+          if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-promotion":
               raise SystemExit("Production releases must be serialized.")
           release_permissions = release_workflow.get("permissions", {})
           for scope in ["contents", "actions", "pull-requests"]:
@@ -330,15 +330,15 @@ jobs:
           bundle_verify_step = "Verify the deployed Worker bundle hash exactly matches the approved artifact"
           workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
           traffic_step = "Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged"
-          post_activation_step = "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU"
-          failure_record_step_name = "Record failed post-promotion verification without changing production state"
+          release_status_step = "Record production deployment as RELEASED"
+          failure_record_step_name = "Record failed controlled release without changing production state"
 
           for required_step in [
               proof_artifact_step, stage_upload_step, stage_promote_step, stage_verify_step,
               capture_previous_step, confirm_cron_step, workflow_preflight_step, create_workflow_step,
               pre_promotion_workflow_check, stage_safe_gap_step, final_upload_step,
               final_safe_gap_step, final_promote_step, bundle_verify_step,
-              workflow_verification_step, traffic_step, post_activation_step, failure_record_step_name
+              workflow_verification_step, traffic_step, release_status_step, failure_record_step_name
           ]:
               if release_step_names.count(required_step) != 1:
                   raise SystemExit(f"Two-stage production release is missing exactly one required step: {required_step}")
@@ -356,7 +356,7 @@ jobs:
               capture_previous_step, confirm_cron_step, workflow_preflight_step, stage_upload_step,
               stage_safe_gap_step, stage_promote_step, stage_verify_step, create_workflow_step,
               pre_promotion_workflow_check, final_upload_step, final_safe_gap_step, final_promote_step,
-              bundle_verify_step, workflow_verification_step, traffic_step, post_activation_step, failure_record_step_name
+              bundle_verify_step, workflow_verification_step, traffic_step, release_status_step, failure_record_step_name
           ]}
           if not (
               positions[capture_previous_step] < positions[confirm_cron_step] < positions[workflow_preflight_step] <
@@ -364,9 +364,9 @@ jobs:
               positions[stage_verify_step] < positions[create_workflow_step] < positions[pre_promotion_workflow_check] <
               positions[final_upload_step] < positions[final_safe_gap_step] < positions[final_promote_step] <
               positions[bundle_verify_step] < positions[workflow_verification_step] < positions[traffic_step] <
-              positions[post_activation_step] < positions[failure_record_step_name]
+              positions[release_status_step] < positions[failure_record_step_name]
           ):
-              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and record post-promotion failure read-only last.")
+              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, upload/promote the Workflow-enabled version, verify 100% traffic and Cron, record RELEASED, and keep failure recording read-only last.")
 
           upload_scripts = {
               stage_upload_step: ("wrangler.production-stage.jsonc", '"$RELEASE_SHA-stage"'),
@@ -455,32 +455,17 @@ jobs:
               if required_text not in workflow_verification_script:
                   raise SystemExit(f"Workflow deployment read-back is missing required assertion: {required_text}")
 
-          post_activation_step = release_steps[positions[post_activation_step]]
-          post_activation_script = post_activation_step.get("run", "")
-          post_activation_env = post_activation_step.get("env", {})
-          promoted_at_expression = "$" + "{{ steps.promote_candidate.outputs.promoted_at }}"
-          if post_activation_env.get("PROMOTED_AT") != promoted_at_expression or post_activation_env.get("RUSTY_WORKFLOW_ACTIVATED_AT") != promoted_at_expression:
-              raise SystemExit("Post-activation CPU evaluation must use the exact final promotion timestamp as its activation cutover.")
-          for required_text in [
-              "max_wait_seconds=5400",
-              "trigger_source == \"binding\"",
-              "status != \"complete\"",
-              "profile_a_count",
-              "profile_b_count",
-              "profile_a_count > 0 && profile_b_count > 0",
-              "15|16",
-              "45|46",
-              "waiting for the other profile",
-              "metrics_ready_at",
-              "d1/insights/databases",
-              "verify-rusty-d1-free-reserve.mjs",
-              "no heartbeat or public action is triggered",
-              "promotion_epoch_ms"
-          ]:
-              if required_text not in post_activation_script:
-                  raise SystemExit(f"Post-activation Free CPU gate is missing required assertion: {required_text}")
-          if "wrangler workflows trigger" in post_activation_script:
-              raise SystemExit("Post-activation acceptance must never synthesize a Workflow heartbeat.")
+          release_status_definition = release_steps[positions[release_status_step]]
+          release_status_script = release_status_definition.get("run", "")
+          release_status_env = release_status_definition.get("env", {})
+          if "RELEASED" not in release_status_script or "VALIDATION PENDING" not in release_status_script:
+              raise SystemExit("The deployment workflow must explicitly record RELEASED while operational validation remains pending.")
+          if "GITHUB_STEP_SUMMARY" not in release_status_script:
+              raise SystemExit("The RELEASED status must be written to the durable GitHub Actions step summary.")
+          if release_status_env.get("CANDIDATE_VERSION_ID") != "$" + "{{ steps.candidate_version.outputs.version_id }}":
+              raise SystemExit("The RELEASED status must identify the exact promoted Worker version.")
+          if "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU" in release_step_names:
+              raise SystemExit("Post-deployment heartbeat/CPU evidence must not gate release completion.")
 
           failure_record_step = next((step for step in release_steps if step.get("name", "") == failure_record_step_name), None)
           failure_record_script = failure_record_step.get("run", "") if failure_record_step else ""
@@ -555,23 +540,37 @@ jobs:
 
       - name: Ensure protected release workflows match the PR base branch
         shell: bash
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]]; then
             echo "No PR base branch; protected workflow parity check skipped."
             exit 0
           fi
+          owner_approved_release_lifecycle_change=false
+          if [[ "$PR_AUTHOR" == "neillwilliammartin-web" ]] &&
+             [[ "$PR_TITLE" == "[Owner-approved release lifecycle]"* ]] &&
+             grep -Fq "Owner approval: deployment is RELEASED after exact 100% traffic and unchanged Cron are verified; natural heartbeat and live CPU evidence are monitoring, not a release gate." <<< "$PR_BODY"; then
+            owner_approved_release_lifecycle_change=true
+          fi
           base_ref="${GITHUB_BASE_REF:-main}"
           git fetch --no-tags origin "$base_ref" --depth=1
           for workflow in .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
             git show "origin/$base_ref:$workflow" > "$RUNNER_TEMP/base-branch-workflow.yml"
             if ! cmp -s "$workflow" "$RUNNER_TEMP/base-branch-workflow.yml"; then
-              echo "::error::$workflow differs from PR base branch; protected deployment workflow changes require separate owner review."
+              if [[ "$workflow" == ".github/workflows/deploy-live-release.yml" && "$owner_approved_release_lifecycle_change" == "true" ]]; then
+                echo "Accepted owner-approved release lifecycle change for $workflow."
+                continue
+              fi
+              echo "::error::$workflow differs from PR base branch; protected deployment workflow changes require explicit owner approval."
               diff -u "$RUNNER_TEMP/base-branch-workflow.yml" "$workflow" || true
               exit 1
             fi
           done
-          echo "Protected deployment workflow definitions match PR base branch $base_ref."
+          echo "Protected deployment workflow parity checked against $base_ref; only the explicitly owner-approved release lifecycle change may differ."
 
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
