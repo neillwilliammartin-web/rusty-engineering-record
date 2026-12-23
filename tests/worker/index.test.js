@@ -239,7 +239,7 @@ test('the archived shared Durable Object remains exported but its old work stays
 });
 
 
-test('an explicit D1 daily row-write limit puts Rusty OFFLINE with its own code', async () => {
+test('an explicit D1 daily row-write limit stops this wake and keeps Rusty ONLINE', async () => {
   const env = {
     DB: {
       prepare() {
@@ -255,11 +255,13 @@ test('an explicit D1 daily row-write limit puts Rusty OFFLINE with its own code'
     env, now: Date.parse('2026-12-15T15:50:00.000Z')
   });
   assert.equal(result.skip, true);
-  assert.equal(result.result.operationMode, 'offline');
-  assert.equal(result.result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.result.action, 'stop-current-wake');
+  assert.equal(result.result.operationMode, 'online');
+  assert.equal(result.result.heartbeatStatus, 'failed');
   assert.equal(result.result.errorCode, 'RST-RES-004');
   assert.match(result.result.errorDescription, /free database saves/);
-  assert.equal(result.result.resourceLock.resource, 'Cloudflare D1 daily row-write allowance');
+  assert.equal(result.result.offUntil, undefined);
+  assert.equal(result.result.resourceLock, undefined);
 });
 
 test('generic D1 error 7500 does not create a false resource lock', async () => {

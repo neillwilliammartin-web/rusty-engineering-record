@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRustyResearchWorkflowClass } from '../../src/worker/research-workflow-entrypoint.js';
+
+test('Cloudflare Workflow adapter forwards the durable event, step and bound environment', async () => {
+  const calls = [];
+  const stepCalls = [];
+  const reports = [];
+  class WorkflowEntrypointStub {
+    constructor(ctx, env) {
+      this.ctx = ctx;
+      this.env = env;
+    }
+  }
+  const runner = async (input) => {
+    calls.push(input);
+    return { status: 'complete', heartbeatId: input.event.payload.heartbeatId };
+  };
+  const reporter = async input => { reports.push(input); };
+  const WorkflowClass = createRustyResearchWorkflowClass(WorkflowEntrypointStub, runner, reporter);
+  assert.equal(WorkflowClass.name, 'RustyResearchWorkflow');
+
+  const ctx = { invocation: 'cloudflare-context' };
+  const env = { DB: { binding: 'isolated-test' } };
+  const event = { payload: { heartbeatId: 'workflow-test-1' } };
+  const step = { async do(name, options, callback) { stepCalls.push({ name, options }); return callback(); } };
+  const instance = new WorkflowClass(ctx, env);
+  const result = await instance.run(event, step);
+
+  assert.deepEqual(result, { status: 'complete', heartbeatId: 'workflow-test-1' });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].event, event);
+  assert.equal(calls[0].step, step);
+  assert.equal(calls[0].env, env);
+  assert.equal(stepCalls.length, 1);
+  assert.match(stepCalls[0].name, /posthog-summary/u);
+  assert.equal(stepCalls[0].options.retries.limit, 0);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].result.workflowResult, true);
+  assert.equal(reports[0].result.heartbeatId, 'workflow-test-1');
+});
+
+test('Workflow adapter rejects a missing platform base or runner', () => {
+  assert.throws(() => createRustyResearchWorkflowClass(null), /WorkflowEntrypoint base class/u);
+  assert.throws(() => createRustyResearchWorkflowClass(class {}, null), /WorkflowEntrypoint base class/u);
+});
+
+test('offline Workflow bundle config declares no remote resources or automatic triggers', async () => {
+  const config = await readFile(new URL('../../wrangler.research-workflow-offline.jsonc', import.meta.url), 'utf8');
+  assert.match(config, /rusty-research-workflow-offline/u);
+  assert.match(config, /src\/worker\/research-workflow-worker\.js/u);
+  assert.doesNotMatch(config, /"(?:exports|workflows|triggers|d1_databases|kv_namespaces|ai|routes|services)"\s*:/u,
+    'the offline bundle proof must not declare a Workflow resource or remote binding');
+  assert.doesNotMatch(config, /MOLTBOOK_API_KEY|CLOUDFLARE_API_TOKEN|database_id|workers\.dev/u);
+});
+
+
+test('Workflow adapter reports one failure summary then preserves the original failure', async () => {
+  class WorkflowEntrypointStub { constructor(ctx, env) { this.env = env; } }
+  const error = Object.assign(new Error('private failure'), { code: 'RST-RUN-001' });
+  const reports = [];
+  const step = { async do(_name, _options, callback) { return callback(); } };
+  const WorkflowClass = createRustyResearchWorkflowClass(WorkflowEntrypointStub, async () => { throw error; }, async input => { reports.push(input); return false; });
+  const instance = new WorkflowClass({}, { POSTHOG_PROJECT_API_KEY: 'test' });
+  await assert.rejects(instance.run({ payload: { heartbeatId: 'rusty-online-failure', scheduledAt: '2026-12-22T12:15:00.000Z' } }, step), /private failure/u);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].error, error);
+  assert.equal(reports[0].result, null);
+});

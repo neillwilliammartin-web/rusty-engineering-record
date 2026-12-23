@@ -2,17 +2,97 @@ import { runHeartbeat } from '../application/heartbeat-engine.js';
 import { ensureDailyPostJobs } from '../application/post-scheduling.js';
 import { planRecovery } from '../application/recovery.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
-import { transitionJob } from '../domain/jobs.js';
+import { createJob, transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
 import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
-import { classifyErrorDetails, safeErrorSourceCodeFromError, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
+import { classifyErrorDetails, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
+const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
+
+function hasCompleteRenderedPublicProof(evidence, actionKind) {
+  const badge = evidence?.renderedBadgeEvidence;
+  const badgeVerified = evidence?.available === true && evidence?.visible === true &&
+    evidence?.verificationStatus === 'verified' &&
+    evidence?.renderedVerificationStatus === 'verified' &&
+    badge?.found === true && badge?.verified === true;
+  if (!badgeVerified) return false;
+  if (actionKind === 'post') {
+    return evidence.profileListed === true && evidence.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+  }
+  if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
+    const exactCommentId = typeof evidence.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
+      badge.commentId === evidence.remoteId;
+    if (!exactCommentId) return false;
+    // A page-only badge is useful visible evidence, but without the exact
+    // thread listing or a profile listing with confirmed parent relation it
+    // must remain unverified and the reservation stays uncertain.
+    return evidence.threadListed === true ||
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  }
+  return false;
+}
+
+function stalePublicReadbackStatus(readback, actionKind) {
+  if (readback?.available !== true || readback?.authoritative !== true ||
+      typeof readback.visible !== 'boolean') return 'unavailable';
+  if (!readback.visible) return 'not-visible';
+  // A following-list match is authoritative follow evidence. Posts and
+  // comments require the same complete listing + rendered-badge proof as
+  // normal action finalisation; a page-only card is visible, not verified.
+  if (actionKind === 'follow-agent') return 'visible';
+  return hasCompleteRenderedPublicProof(readback, actionKind)
+    ? 'visible' : 'visible-unverified';
+}
+
+function safeStalePublicReadbackEvidence(readback) {
+  if (!readback || typeof readback !== 'object' || Array.isArray(readback)) return null;
+  const result = {
+    available: readback.available === true,
+    authoritative: readback.authoritative === true,
+    visible: readback.visible === true,
+    verified: readback.verified === true
+  };
+  const readbackAtMs = Date.parse(readback.readbackAt ?? '');
+  if (Number.isFinite(readbackAtMs)) {
+    result.readbackAt = new Date(readbackAtMs).toISOString();
+  }
+  for (const field of [
+    'verificationStatus', 'renderedVerificationStatus', 'readbackSource',
+    'profileReadbackSource', 'evidence'
+  ]) {
+    if (typeof readback[field] === 'string') {
+      result[field] = readback[field].slice(0, field === 'evidence' ? 240 : 120);
+    }
+  }
+  if (typeof readback.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)) {
+    result.remoteId = readback.remoteId;
+  }
+  for (const field of ['threadListed', 'profileListed', 'renderedListed', 'parentRelationConfirmed']) {
+    if (typeof readback[field] === 'boolean') result[field] = readback[field];
+  }
+  const badge = readback.renderedBadgeEvidence;
+  if (badge && typeof badge === 'object' && !Array.isArray(badge)) {
+    result.renderedBadgeEvidence = {
+      source: typeof badge.source === 'string' ? badge.source.slice(0, 80) : 'public-post-page-html',
+      found: badge.found === true,
+      verified: badge.verified === true,
+      ...(typeof badge.commentId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(badge.commentId)
+        ? { commentId: badge.commentId } : {}),
+      ...(typeof badge.evidence === 'string' ? { evidence: badge.evidence.slice(0, 180) } : {})
+    };
+  }
+  return result;
+}
 
 function safeStepBudgetDiagnostic(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -65,11 +145,13 @@ function safeErrorName(error) {
 
 function safeHeartbeatFailureDetails(error) {
   const sourceErrorCode = safeErrorSourceCodeFromError(error);
+  const sourceErrorFrame = safeErrorSourceFrameFromError(error);
   return classifyErrorDetails('error-detected', {
     error: true,
     errorName: safeErrorName(error),
     affectedTask: 'heartbeat-step',
-    ...(sourceErrorCode ? { sourceErrorCode } : {})
+    ...(sourceErrorCode ? { sourceErrorCode } : {}),
+    ...(sourceErrorFrame ? { sourceErrorFrame } : {})
   });
 }
 
@@ -133,24 +215,40 @@ function publicActionDescription({ confirmed, visibleUnverified, actionName, pub
 
 function d1OfflineResult(error, at, staleRunRecovery = null) {
   const rowWrite = getD1DailyResource(error) === 'write';
-  const resource = rowWrite ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
-  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at, 'allowance-exhausted', resource);
+  if (rowWrite) {
+    return {
+      action: 'stop-current-wake',
+      ran: false,
+      operationMode: 'online',
+      heartbeatStatus: 'failed',
+      status: 'failed',
+      reason: 'daily-row-write-allowance-exhausted',
+      detail: 'Cloudflare D1 daily row-write allowance exhausted.',
+      resource: D1_DAILY_ROW_WRITE_RESOURCE,
+      errorName: String(error?.name ?? 'Error').slice(0, 80),
+      errorCode: 'RST-RES-004',
+      errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false,
+      ...(staleRunRecovery ? { staleRunRecovery } : {})
+    };
+  }
+  const offline = lockOperationModeUntilMidnight(
+    { mode: 'online' }, at, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE
+  );
   return {
     action: 'stay-off',
     ran: false,
     operationMode: 'offline',
     heartbeatStatus: 'allowance-exhausted',
     reason: 'daily-resource-allowance-exhausted',
-    detail: rowWrite
-      ? 'Cloudflare D1 daily row-write allowance exhausted.'
-      : 'Cloudflare D1 daily row-read allowance exhausted.',
+    detail: 'Cloudflare D1 daily row-read allowance exhausted.',
     retryAt: offline.offUntil,
     state: offline,
     errorName: String(error?.name ?? 'Error').slice(0, 80),
-    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
-    errorDescription: rowWrite
-      ? "Rusty has used all of today's free database saves. He will come back after midnight."
-      : "Rusty has used all of today's free database reads. He will come back after midnight.",
+    errorCode: 'RST-RES-001',
+    errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
     errorCategory: 'resource',
     severity: 'warning',
     retryable: false,
@@ -213,8 +311,8 @@ export function createD1HeartbeatRuntime({
   });
   const researchAdapter = research ?? (
     researchSettings && researchSources
-      ? { runCycle: ({ now, workProfile = 'all', publicActionState = null }) => runAutonomousResearchCycle({
-          now, workProfile, publicActionState,
+      ? { runCycle: ({ now, workProfile = 'all', publicActionState = null, workUnit = null, getSubrequestBudgetSnapshot = null }) => runAutonomousResearchCycle({
+          now, workProfile, publicActionState, workUnit, getSubrequestBudgetSnapshot,
           settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchCycleRepository
         }) }
       : null
@@ -250,35 +348,108 @@ export function createD1HeartbeatRuntime({
 
       const reconciledActions = [];
       const heldActions = [];
-      for (const action of inspection.staleRun.actions) {
-        if (!action.intent) continue;
-        let job = await repository.getJob(action.jobId);
+      const terminalJobStates = new Set(['held','completed','failed']);
+      const pendingUsageJobIds = new Set(
+        (inspection.staleRun.pendingReservations ?? [])
+          .map(reservation => reservation?.job_id)
+          .filter(jobId => typeof jobId === 'string' && jobId)
+      );
+      const pendingCommunityActionKeys = new Set();
+      const uncertainCommunityActionKeys = new Set();
+      for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
+        if (!['pending','uncertain'].includes(reservation?.status)) continue;
+        const key = typeof reservation.idempotency_key === 'string' ? reservation.idempotency_key : '';
+        const marker = key.lastIndexOf(':community:');
+        if (marker <= 0) continue;
+        const actionKey = key.slice(0, marker);
+        if (reservation.status === 'pending') pendingCommunityActionKeys.add(actionKey);
+        else uncertainCommunityActionKeys.add(actionKey);
+      }
+      // Only process a small number of unresolved actions per natural wake.
+      // Terminal uncertain jobs with already-uncertain reservations need no
+      // repeated GET; visible outcomes and any still-open reservations remain
+      // eligible for settlement. Unprocessed actions keep the stale lease held
+      // and are picked up on the next scheduled wake.
+      const actionsToRecover = inspection.staleRun.actions
+        .filter(action => action.intent &&
+          ['queued','deferred','running','held','completed','failed'].includes(action.jobState) &&
+          (!terminalJobStates.has(action.jobState) ||
+            !action.outcomeRecorded ||
+            pendingUsageJobIds.has(action.jobId) ||
+            pendingCommunityActionKeys.has(action.intent.idempotencyKey) ||
+            (action.resolution?.state === 'visible' &&
+              uncertainCommunityActionKeys.has(action.intent.idempotencyKey))))
+        .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
+      const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
+      const jobsById = new Map();
+      if (typeof repository.listJobsByIds === 'function') {
+        // The D1 adapter bounds this lookup to 100 IDs and chunks SQL binds
+        // internally. Reuse it instead of issuing one SELECT for every stale action.
+        for (let offset = 0; offset < actionJobIds.length; offset += 100) {
+          const jobs = await repository.listJobsByIds(actionJobIds.slice(offset, offset + 100));
+          for (const job of jobs ?? []) jobsById.set(job.id, job);
+        }
+      } else {
+        const jobs = await Promise.all(actionJobIds.map(id => repository.getJob(id)));
+        for (const job of jobs) if (job) jobsById.set(job.id, job);
+      }
+      const usageReservationsByJobId = new Map();
+      for (const reservation of inspection.staleRun.pendingReservations ?? []) {
+        const jobId = reservation?.job_id;
+        if (typeof jobId !== 'string' || !jobId) continue;
+        if (!usageReservationsByJobId.has(jobId)) usageReservationsByJobId.set(jobId, []);
+        usageReservationsByJobId.get(jobId).push(reservation);
+      }
+      const communityReservationsByActionKey = new Map();
+      for (const reservation of inspection.staleRun.pendingCommunityReservations ?? []) {
+        const key = typeof reservation?.idempotency_key === 'string' ? reservation.idempotency_key : '';
+        const marker = key.lastIndexOf(':community:');
+        if (marker <= 0) continue;
+        const actionKey = key.slice(0, marker);
+        if (!communityReservationsByActionKey.has(actionKey)) {
+          communityReservationsByActionKey.set(actionKey, []);
+        }
+        communityReservationsByActionKey.get(actionKey).push(key);
+      }
+      const uncertainCommunityReservationKeys = [];
+      const settledCommunityReservationKeys = [];
+      const actionFinalisations = [];
+
+      for (const action of actionsToRecover) {
+        let job = jobsById.get(action.jobId);
         if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
-        let verifiedVisible = action.resolution?.state === 'visible';
-        let publicReadback = null;
-        if (!verifiedVisible) {
+        const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+          .includes(action.intent.kind);
+        const savedProofConfirmed = hasCompleteRenderedPublicProof(
+          action.publicReadbackEvidence, action.intent.kind
+        );
+        // A legacy saved "visible" resolution may predate the complete listing
+        // + rendered green-badge gate. Reuse it only when all proof was saved.
+        let confirmedVisible = action.resolution?.state === 'visible' &&
+          (!badgeRequired || savedProofConfirmed);
+        // Preserve the exact saved public evidence (including the remote comment ID)
+        // when a prior green-badge proof is sufficient to settle stale recovery.
+        let publicReadback = confirmedVisible
+          ? action.publicReadbackEvidence ?? null
+          : null;
+        if (!confirmedVisible) {
           let readback = null;
           try {
             if (['follow-agent','thread-participation'].includes(action.intent.kind)) {
               if (communityActions?.readback) readback = await communityActions.readback(action.intent, null, { recovery: true });
-              verifiedVisible = readback?.available === true &&
-                readback?.authoritative === true && readback?.visible === true;
             } else if (typeof platform.readPublic === 'function') {
               readback = await platform.readPublic(action.actionId, action.intent);
-              verifiedVisible = readback?.visible === true;
             }
+            confirmedVisible = stalePublicReadbackStatus(readback, action.intent.kind) === 'visible';
           } catch (error) {
             if (isD1DailyResourceLimitError(error)) throw error;
-            verifiedVisible = false;
+            confirmedVisible = false;
           }
           publicReadback = readback;
         }
 
-        if (!verifiedVisible) {
-          // Do not keep the whole heartbeat stopped for one uncertain send.
-          // Hold only that job, count any possibly-used resource conservatively,
-          // and keep its community budget reserved. It can never be auto-sent again.
+        if (!confirmedVisible) {
           const uncertain = {
             state:'uncertain',retryable:false,
             reason:'stale-action-public-outcome-could-not-be-confirmed'
@@ -286,34 +457,21 @@ export function createD1HeartbeatRuntime({
           if (action.resolution?.state !== 'uncertain') {
             await repository.recordPublicOutcome(action.actionId,{
               transportOutcome:'unknown-before-recovery',
-              publicReadback:'unavailable',
+              publicReadback:stalePublicReadbackStatus(publicReadback, action.intent.kind),
+              ...(publicReadback ? {
+                publicReadbackEvidence: safeStalePublicReadbackEvidence(publicReadback)
+              } : {}),
               resolution:uncertain
             });
           }
-          for (const reservation of inspection.staleRun.pendingReservations) {
-            if (reservation.job_id === job.id) {
-              if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-              await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
-            }
+          for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
+            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
           }
-          for (const reservation of inspection.staleRun.pendingCommunityReservations) {
-            if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
-              await repository.markCommunityActionUncertain(reservation.idempotency_key,at);
-            }
-          }
-          if (['queued','deferred'].includes(job.state)) {
-            const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
-            if (await repository.updateJob(running) !== true) {
-              throw new Error('stale-action-job-claim-not-confirmed');
-            }
-            job = running;
-          }
-          if (job.state === 'running') {
-            const held = transitionJob(job,'held',{reason:uncertain.reason,nextAttemptAt:null});
-            if (await repository.updateJob(held) !== true) {
-              throw new Error('stale-action-job-hold-not-confirmed');
-            }
-          }
+          uncertainCommunityReservationKeys.push(
+            ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
+          );
+          actionFinalisations.push({ job, state: 'uncertain', reason: uncertain.reason });
           heldActions.push(action.actionId);
           continue;
         }
@@ -322,31 +480,91 @@ export function createD1HeartbeatRuntime({
           state:'visible',retryable:false,
           reason:'stale-action-recovered-by-positive-public-readback'
         };
-        if (action.resolution?.state !== 'visible') {
+        if (action.resolution?.state !== 'visible' || (badgeRequired && !savedProofConfirmed)) {
           await repository.recordPublicOutcome(action.actionId,{
             transportOutcome:'unknown-before-recovery',
             publicReadback:'visible',
+            ...(publicReadback ? {
+              publicReadbackEvidence: safeStalePublicReadbackEvidence(publicReadback)
+            } : {}),
             resolution
           });
         }
 
-        // Settle any still-pending reservations before marking the job
-        // complete. If recovery stops halfway, the running job remains
-        // visible to the next recovery pass and settlement can safely resume.
-        for (const reservation of inspection.staleRun.pendingReservations) {
-          if (reservation.job_id === job.id) {
-            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+        // Persist the durable side-effect record before settling reservations.
+        // If this D1 write fails, the reservation remains open and the next
+        // natural recovery wake can safely retry the same GET-only reconciliation.
+        if (job.state === 'held') {
+          const queued = transitionJob(job, 'queued', {
+            reason: 'stale-action-recovery-confirmed',
+            nextAttemptAt: null
+          });
+          if (await repository.updateJob(queued) !== true) {
+            throw new Error('stale-action-job-requeue-not-confirmed');
           }
+          job = queued;
+        } else if (job.state === 'failed') {
+          const running = createJob({
+            ...job,
+            state: 'running',
+            reason: 'stale-action-recovery-readback',
+            nextAttemptAt: null
+          });
+          if (await repository.updateJob(running) !== true) {
+            throw new Error('stale-action-failed-job-reopen-not-confirmed');
+          }
+          job = running;
         }
-        for (const reservation of inspection.staleRun.pendingCommunityReservations) {
-          if (reservation.idempotency_key.startsWith(action.intent.idempotencyKey + ':community:')) {
-            await repository.settleCommunityAction(reservation.idempotency_key,{
-              now:at,verifiedVisible:true
-            });
+        if (job.kind === 'thread-participation') {
+          await saveConfirmedConversationRecord({
+            job, now: at, readback: publicReadback, storage: repository
+          });
+        } else if (job.kind === 'follow-agent') {
+          const agentId = String(job.payload?.agentId ?? '');
+          const agentName = String(job.payload?.agentName ?? '');
+          if (!agentId || !agentName || typeof repository.saveResearchRecord !== 'function') {
+            throw new Error('stale-followed-agent-record-identity-or-storage-unavailable');
           }
+          await repository.saveResearchRecord({
+            id: 'followed-agent:' + agentId,
+            kind: 'followed-agent',
+            lane: 'moltbook',
+            subjectId: agentId,
+            title: agentName,
+            status: 'confirmed',
+            createdAt: at,
+            evidence: { source: 'authoritative-following-readback', jobId: job.id }
+          });
         }
 
+        for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
+          if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
+          await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+        }
+        settledCommunityReservationKeys.push(
+          ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
+        );
+        actionFinalisations.push({ job, state: 'visible', reason: resolution.reason, publicReadback });
+        reconciledActions.push(action.actionId);
+      }
+
+      // Reconcile every stale community reservation in one set-based D1 update
+      // and one bounded readback. The prior per-row update/readback loop made
+      // recovery cost grow with the number of reservations in the stale run.
+      if (uncertainCommunityReservationKeys.length || settledCommunityReservationKeys.length) {
+        await repository.reconcileCommunityActionReservations({
+          uncertainKeys: [...new Set(uncertainCommunityReservationKeys)],
+          settledKeys: [...new Set(settledCommunityReservationKeys)],
+          now: at,
+          verifiedVisible: settledCommunityReservationKeys.length > 0
+        });
+      }
+
+      // Only close jobs after their resource reservations have been reconciled.
+      // If the bulk D1 update fails, the stale lease and running jobs remain
+      // available for the next natural recovery wake.
+      for (const finalisation of actionFinalisations) {
+        let job = finalisation.job;
         if (['queued','deferred'].includes(job.state)) {
           const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
           if (await repository.updateJob(running) !== true) {
@@ -354,30 +572,44 @@ export function createD1HeartbeatRuntime({
           }
           job = running;
         }
-        if (job.state === 'running') {
-          if (job.kind === 'thread-participation') {
-            await saveConfirmedConversationRecord({ job, now: at, readback: publicReadback, storage: repository });
+        if (finalisation.state === 'uncertain') {
+          if (job.state === 'running') {
+            const held = transitionJob(job,'held',{reason:finalisation.reason,nextAttemptAt:null});
+            if (await repository.updateJob(held) !== true) {
+              throw new Error('stale-action-job-hold-not-confirmed');
+            }
+          } else if (job.state === 'completed' &&
+              ['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind)) {
+            // A legacy "completed" comment/post may have been marked visible
+            // before the rendered green-badge gate existed. Downgrade that
+            // terminal read-model state when a fresh GET cannot confirm the badge.
+            const held = { ...job, state: 'held', reason: finalisation.reason, nextAttemptAt: null };
+            if (await repository.updateJob(held) !== true) {
+              throw new Error('stale-action-completed-job-downgrade-not-confirmed');
+            }
           }
-          const completed = transitionJob(job,'completed',{reason:resolution.reason});
+          continue;
+        }
+        if (job.state === 'running') {
+          const completed = transitionJob(job,'completed',{reason:finalisation.reason});
           if (await repository.updateJob(completed) !== true) {
             throw new Error('stale-action-job-completion-not-confirmed');
           }
         }
-        reconciledActions.push(action.actionId);
       }
 
       // A stalled AI draft can reserve Neurons before it creates any public
       // action intent. Once the Worker lease is stale, conservatively settle
       // those orphaned reservations so they cannot block every later Cron wake.
       // Reservations belonging to action intents were already reconciled above.
-      const actionJobIds = new Set(
+      const actionIntentJobIdSet = new Set(
         inspection.staleRun.actions.filter(action => action.intent).map(action => action.jobId)
       );
       for (const reservation of inspection.staleRun.pendingReservations) {
         const ownerId = String(reservation.job_id ?? '');
         // Only accounted AI calls can be orphaned without a public action
         // intent. Other resource reservations remain a hard release blocker.
-        if (actionJobIds.has(ownerId) || !ownerId.startsWith('ai-')) continue;
+        if (actionIntentJobIdSet.has(ownerId) || !ownerId.startsWith('ai-')) continue;
         if (!Number.isFinite(reservation.estimate)) {
           throw new Error('stale-run-usage-estimate-unavailable');
         }
@@ -894,7 +1126,27 @@ export function createD1HeartbeatRuntime({
             ...(typeof result.verificationRequired === 'boolean'
               ? { verificationRequired: result.verificationRequired || visibleUnverified } : {}),
             ...(typeof result.verificationStatus === 'string' ? { verificationStatus: result.verificationStatus } : {}),
-            ...(typeof result.publicVerificationStatus === 'string' ? { publicVerificationStatus: result.publicVerificationStatus } : {}),
+            ...(typeof (result.publicVerificationStatus ?? result.publicReadbackEvidence?.verificationStatus) === 'string'
+              ? { publicVerificationStatus: result.publicVerificationStatus ?? result.publicReadbackEvidence.verificationStatus } : {}),
+            ...(typeof result.publicReadbackEvidence?.renderedVerificationStatus === 'string'
+              ? { renderedVerificationStatus: result.publicReadbackEvidence.renderedVerificationStatus } : {}),
+            ...(typeof result.publicReadbackEvidence?.remoteId === 'string'
+              ? { remoteId: result.publicReadbackEvidence.remoteId } : {}),
+            ...(typeof result.publicReadbackEvidence?.threadListed === 'boolean'
+              ? { threadListed: result.publicReadbackEvidence.threadListed } : {}),
+            ...(typeof result.publicReadbackEvidence?.profileListed === 'boolean'
+              ? { profileListed: result.publicReadbackEvidence.profileListed } : {}),
+            ...(typeof result.publicReadbackEvidence?.renderedListed === 'boolean'
+              ? { renderedListed: result.publicReadbackEvidence.renderedListed } : {}),
+            ...(typeof result.publicReadbackEvidence?.parentRelationConfirmed === 'boolean'
+              ? { parentRelationConfirmed: result.publicReadbackEvidence.parentRelationConfirmed } : {}),
+            ...(typeof result.publicReadbackEvidence?.readbackSource === 'string'
+              ? { readbackSource: result.publicReadbackEvidence.readbackSource } : {}),
+            ...(typeof result.publicReadbackEvidence?.profileReadbackSource === 'string'
+              ? { profileReadbackSource: result.publicReadbackEvidence.profileReadbackSource } : {}),
+            ...(result.publicReadbackEvidence?.renderedBadgeEvidence &&
+              typeof result.publicReadbackEvidence.renderedBadgeEvidence === 'object'
+              ? { renderedBadgeEvidence: result.publicReadbackEvidence.renderedBadgeEvidence } : {}),
             ...(result.publicReadbackEvidence?.visible === true || ['visible', 'visible-unverified'].includes(result.publicReadback)
               ? { publicReadbackVisible: true } : {}),
             ...(typeof result.publicReadback === 'string' ? { publicReadbackStatus: result.publicReadback } : {}),
@@ -946,12 +1198,12 @@ export function createD1HeartbeatRuntime({
       const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
       const dailyActivity = {
         originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
-        communityComments: activityCounter(resources.ordinaryComments, 45),
-        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true }),
+        communityComments: activityCounter(resources.ordinaryComments, 55),
+        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
         notificationReplies: activityCounter(resources.notificationReplies, 15),
         combinedCommentReplies: (() => {
           const shared = activityCounter(resources.commentReplyAttempts, 55);
-          const joined = activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true });
+          const joined = activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
           if (!shared || !joined) return null;
           const committed = shared.committed + joined.committed;
           return {
@@ -1041,6 +1293,23 @@ export function createD1HeartbeatRuntime({
           released: false,
           reason: 'stale-run-recovery-failed',
           errorName: error?.name ?? 'Error'
+        };
+      }
+      // Never try to acquire a new heartbeat lease while the previous stale
+      // run still has unresolved actions or recovery itself failed. The next
+      // natural Cron wake continues the bounded readback batch; attempting a
+      // new logical heartbeat here only collides with the still-active lease.
+      if (staleRunRecovery?.released === false &&
+          staleRunRecovery.reason !== 'stale-run-not-ready-for-inspection') {
+        return {
+          status: 'safe-work-pending',
+          ran: false,
+          finished: false,
+          reason: 'stale-run-recovery-incomplete',
+          detail: 'The prior heartbeat still has unresolved work; no new heartbeat was started.',
+          staleRunRecovery,
+          publicWrites: 0,
+          ordinaryCommentsSent: 0
         };
       }
       // Save the first-run marker before the schedule controller writes its

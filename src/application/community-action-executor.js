@@ -1,5 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveConfirmedConversationRecord } from './conversation-record.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
@@ -22,14 +22,30 @@ function defer(job, reason, nextAttemptAt) {
   return transitionJob(base, 'deferred', { reason, nextAttemptAt });
 }
 
-function publicReadbackState(readback) {
+function publicReadbackState(readback, intent) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
-  // Visibility and verification are separate facts: a visible comment can
-  // still be awaiting its challenge. Keep that state distinct from a failed
-  // or unavailable readback so recovery never treats it as absent.
-  if (readback.visible && readback.verified === false) return 'visible-unverified';
-  return readback.visible ? 'visible' : 'not-visible';
+  if (!readback.visible) return 'not-visible';
+  if (intent?.kind === 'thread-participation') {
+    const listingConfirmed = readback.threadListed === true ||
+      (readback.profileListed === true && readback.parentRelationConfirmed === true);
+    const badgeMatchesExactComment = readback.renderedVerificationStatus === 'verified' &&
+      readback.renderedBadgeEvidence?.found === true &&
+      readback.renderedBadgeEvidence?.verified === true &&
+      typeof readback.remoteId === 'string' &&
+      readback.renderedBadgeEvidence.commentId === readback.remoteId;
+    // Public visibility counts as a sent attempt, but a joined discussion is
+    // verified only when its exact thread/profile relationship and its own
+    // rendered green badge are both tied to the exact remote comment ID.
+    if (readback.verified !== true || !listingConfirmed || !badgeMatchesExactComment) {
+      return 'visible-unverified';
+    }
+    return 'visible';
+  }
+  // Follow visibility has its own authoritative following-list evidence and
+  // does not use the comment badge requirement.
+  if (readback.verified === false) return 'visible-unverified';
+  return 'visible';
 }
 
 const SAFE_COMMUNITY_ACTION_ERROR_NAMES = new Set([
@@ -134,7 +150,8 @@ function communityCommentReadbackEvidence(readback) {
     ['publicThread', 'publicReadbackError'],
     ['authenticatedProfile', 'fallbackReadbackError'],
     ['publicProfile', 'publicProfileReadbackError'],
-    ['publicPostPage', 'publicPostPageReadbackError']
+    ['publicPostPage', 'publicPostPageReadbackError'],
+    ['renderedPublicPostPage', 'renderedReadbackError']
   ]) {
     const safe = safeReadbackErrorEvidence(readback[field]);
     if (safe) readbackErrors[key] = safe;
@@ -143,10 +160,26 @@ function communityCommentReadbackEvidence(readback) {
     available: readback.available === true,
     visible: readback.visible === true,
     threadListed: readback.threadListed === true,
+    ...(typeof readback.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
+    ...(typeof readback.parentRelationConfirmed === 'boolean'
+      ? { parentRelationConfirmed: readback.parentRelationConfirmed } : {}),
     ...(typeof readback.threadReadbackSource === 'string' ? { threadReadbackSource: readback.threadReadbackSource } : {}),
     ...(typeof readback.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
     ...(typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) ? { remoteId } : {}),
     ...(typeof readback.verificationStatus === 'string' ? { verificationStatus: readback.verificationStatus } : {}),
+    ...(typeof readback.renderedVerificationStatus === 'string'
+      ? { renderedVerificationStatus: readback.renderedVerificationStatus } : {}),
+    ...(readback.renderedBadgeEvidence && typeof readback.renderedBadgeEvidence === 'object'
+      ? { renderedBadgeEvidence: {
+          source: typeof readback.renderedBadgeEvidence.source === 'string'
+            ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+          found: readback.renderedBadgeEvidence.found === true,
+          verified: readback.renderedBadgeEvidence.verified === true,
+          ...(typeof readback.renderedBadgeEvidence.commentId === 'string'
+            ? { commentId: readback.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
+          ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
+            ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+        } } : {}),
     ...(typeof readback.evidence === 'string' ? { evidence: readback.evidence.slice(0, 240) } : {}),
     ...(Object.keys(readbackErrors).length ? { readbackErrors } : {})
   };
@@ -173,10 +206,10 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   const readbackSubmission = submissionEvidence;
   let readback;
   try { readback = await communityActions.readback(intent, readbackSubmission, { recovery: true }); } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           readback = null;
         }
-  const state = publicReadbackState(readback);
+  const state = publicReadbackState(readback, intent);
   const running = job.state === 'running'
     ? job
     : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
@@ -224,12 +257,62 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now, readback, storage }); }
     catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          conversationSaved = false;
+      if (isD1DailyResourceLimitError(error)) throw error;
+      conversationSaved = false;
+    }
+  }
+  let followedRecordSaved = job.kind !== 'follow-agent' || resolution.state !== 'visible';
+  let followStateSaved = false;
+  if (resolution.state === 'visible' && job.kind === 'follow-agent') {
+    followedRecordSaved = false;
+    try {
+      if (typeof storage?.saveResearchRecord !== 'function') {
+        throw new Error('followed-agent record storage unavailable');
+      }
+      const agentId = String(job.payload?.agentId ?? '');
+      const agentName = String(job.payload?.agentName ?? '');
+      if (!agentId || !agentName) throw new Error('followed-agent identity is incomplete');
+      const alreadyFollowing = submissionEvidence?.alreadyFollowing === true;
+      await storage.saveResearchRecord({
+        id: 'followed-agent:' + agentId,
+        kind: 'followed-agent',
+        lane: 'moltbook',
+        subjectId: agentId,
+        title: agentName,
+        status: 'confirmed',
+        createdAt: now,
+        evidence: {
+          source: alreadyFollowing ? 'follow-endpoint-already-following' : 'authoritative-following-readback',
+          jobId: job.id
         }
+      });
+      followedRecordSaved = true;
+      if (alreadyFollowing) {
+        try {
+          await storage.saveResearchRecord({
+            id: 'follow-state:' + agentId,
+            kind: 'follow-state',
+            lane: 'moltbook',
+            subjectId: agentId,
+            title: agentName,
+            status: 'already-following',
+            createdAt: now,
+            evidence: { source: 'follow-endpoint-already-following', alreadyFollowing: true, jobId: job.id }
+          });
+          followStateSaved = true;
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          // The durable followed-agent record is enough to prevent a repeat follow.
+        }
+      }
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      followedRecordSaved = false;
+    }
   }
   let updated;
   if (!conversationSaved) updated = transitionJob(running, 'held', { reason: 'conversation-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
+  else if (!followedRecordSaved) updated = transitionJob(running, 'held', { reason: 'followed-agent-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
   else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
   else if (resolution.state === 'not-visible' && safeToRetry) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
@@ -239,7 +322,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     nextAttemptAt: nextRecoveryCheck(now)
   });
   await saveJob(updated, storage, jobs);
-  if (!conversationSaved) {
+  if (!conversationSaved || !followedRecordSaved) {
     return {
       status: 'partial', job: updated, resolution, publicReadback: state,
       publicReadbackEvidence: communityCommentReadbackEvidence(readback),
@@ -247,7 +330,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
       verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
       verificationReason: submissionEvidence?.verificationReason ?? null,
       publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
-      publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true
+      publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true,
+      readbackOnlyRecovery: true, readbackRequestUsed: true,
+      followedRecordSaved, followStateSaved
     };
   }
   // Readback is observation only: it must not consume a public-write gap
@@ -268,7 +353,8 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     ordinaryCommentsSent: 0,
     reconciledExistingReservation: true,
     readbackOnlyRecovery: true,
-    readbackRequestUsed: true
+    readbackRequestUsed: true,
+    followedRecordSaved, followStateSaved
   };
 }
 
@@ -281,6 +367,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
   if (job.kind === 'thread-participation') {
     requiredMethods.push('getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
+  } else if (readbackOnly && job.kind === 'follow-agent') {
+    requiredMethods.push('getCommunityActionReservation', 'saveResearchRecord');
   }
   const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
   if (!storage || missingStorageMethods.length) {
@@ -300,7 +388,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     createdAt: job.createdAt ?? observedAt
   });
 
-  if (job.kind === 'follow-agent') {
+  if (!readbackOnly && job.kind === 'follow-agent') {
     const eligibilityAt = Date.parse(intent.payload?.eligibilityObservedAt ?? intent.payload?.followingStateObservedAt ?? '');
     const eligibilityAge = Date.parse(observedAt) - eligibilityAt;
     if (!Number.isFinite(eligibilityAt) || eligibilityAge < 0 || eligibilityAge > 6 * 60 * 60 * 1000) {
@@ -311,26 +399,28 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   let existingCommunityReservation = null;
-  if (readbackOnly && job.kind === 'thread-participation' && job.state === 'held') {
+  if (readbackOnly && ['follow-agent', 'thread-participation'].includes(job.kind) &&
+      ['held', 'deferred'].includes(job.state)) {
     job = transitionJob(job, 'queued', { reason: 'readback-only-recovery-requeued' });
     await saveJob(job, storage, jobs);
-  } else if (readbackOnly && job.kind === 'thread-participation' && job.state === 'completed') {
+  } else if (readbackOnly && ['follow-agent', 'thread-participation'].includes(job.kind) &&
+      job.state === 'completed') {
     // A completed queue record can still have an uncertain public outcome.
     // Reopen it only inside this explicit GET-only recovery path; the submit
     // method is never called while readbackOnly is true.
     job = createJob({ ...job, state: 'running', reason: 'readback-only-recovery-requeued', nextAttemptAt: null });
     await saveJob(job, storage, jobs);
   }
-  if (job.kind === 'thread-participation') {
+  if (job.kind === 'thread-participation' || (readbackOnly && job.kind === 'follow-agent')) {
     const proposedReservationKey = reservationKey(job, observedAt);
     try {
       existingCommunityReservation = await storage.getCommunityActionReservation(proposedReservationKey);
     } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
       return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
     }
   }
-  if (readbackOnly && job.kind === 'thread-participation' &&
+  if (readbackOnly && ['follow-agent', 'thread-participation'].includes(job.kind) &&
       (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
     const reason = existingCommunityReservation
       ? 'readback-recovery-reservation-released'
@@ -417,7 +507,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       intentSaved = Boolean(await storage.saveIntent(intent));
     }
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           intentSaved = false;
         }
   if (!intentSaved) {
@@ -445,7 +535,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       });
     }
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
     return { status: 'partial', job, reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
   }
   if (!reserved?.ok) {
@@ -464,7 +554,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         now: observedAt, storage, communityActions, jobs
       });
     } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
       const held = transitionJob(job, 'held', { reason: 'community-action-recovery-could-not-be-confirmed', nextAttemptAt: nextRecoveryCheck(observedAt) });
       await saveJob(held, storage, jobs);
       return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
@@ -482,7 +572,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     transportOutcome = submitResponse?.accepted === true ? 'accepted'
       : submitResponse?.notSent === true ? 'not-sent' : 'rejected';
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
     submitError = error;
     transportOutcome = error?.code === 'PUBLIC_ACTIONS_DISABLED' ? 'disabled'
       : error?.notSent === true ? 'not-sent'
@@ -501,10 +591,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       ? { ...submitResponse, submittedAt: submitResponse.submittedAt ?? observedAt }
       : null;
     try { readback = await communityActions.readback(intent, submissionForReadback); } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           readback = null;
         }
-    publicReadback = publicReadbackState(readback);
+    publicReadback = publicReadbackState(readback, intent);
     submitResponse = submissionForReadback;
   }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
@@ -551,12 +641,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
               evidence: { source: 'moltbook-comment-response', jobId: intent.id }
             });
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
             // The positive per-agent state record is already durable; it still blocks a repeat follow.
           }
         }
       } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
         followStateSaved = false;
       }
     }
@@ -575,7 +665,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       submissionEvidence
     });
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           outcomeSaved = false;
         }
 
@@ -596,7 +686,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       await storage.markCommunityActionUncertain(reserved.reservation.idempotencyKey, observedAt);
     }
   } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           budgetSaved = false;
         }
 
@@ -606,7 +696,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
     catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           conversationSaved = false;
         }
   }
@@ -644,12 +734,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           });
           followStateSaved = true;
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           // The durable followed-agent record is sufficient to prevent another follow.
         }
       }
     } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
       followedRecordSaved = false;
     }
   }

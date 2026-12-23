@@ -1,0 +1,409 @@
+import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
+import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
+import { DEFAULT_RESEARCH_FEEDS } from '../research/default-feeds.js';
+import { createRustyWorkerRuntime } from './runtime-factory.js';
+import {
+  advanceHeartbeatWorkflowEnvelope,
+  createHeartbeatWorkflowEnvelope,
+  HEARTBEAT_WORKFLOW_LIMITS,
+  getHeartbeatWorkflowStepName,
+  getHeartbeatWorkflowStepOptions,
+  validateHeartbeatWorkflowEnvelope
+} from './workflow-envelope.js';
+
+const PHASE_BY_WORK_UNIT = Object.freeze({
+  conversation: 'conversation',
+  'discussion-discovery': 'discussion-discovery',
+  'discussion-source': 'discussion-discovery',
+  'discussion-candidate': 'discussion-candidate',
+  'rss-feed': 'feed'
+});
+
+function validNow(value) {
+  const timestamp = Date.parse(value ?? '');
+  if (!Number.isFinite(timestamp)) throw new TypeError('research Workflow step requires a valid timestamp');
+  return new Date(timestamp).toISOString();
+}
+
+async function loadResearchSelectionContext({ repository, envelope, now }) {
+  for (const method of ['listResearchRecords', 'getSchedule']) {
+    if (typeof repository?.[method] !== 'function') {
+      throw new TypeError('research Workflow repository is missing ' + method);
+    }
+  }
+
+  let conversations = [];
+  if (envelope.workProfile !== 'a') {
+    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
+      const conversation = await repository.getNextJoinedConversationWorkUnit({
+        now,
+        maxFollowUps: 3,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys
+      });
+      if (conversation) conversations = [conversation];
+    } else if (typeof repository.listDueJoinedConversations === 'function') {
+      conversations = await repository.listDueJoinedConversations({
+        now,
+        limit: 100,
+        maxFollowUps: 3
+      });
+    } else {
+      conversations = await repository.listResearchRecords({
+        kind: 'joined-conversation',
+        limit: 2000
+      });
+    }
+  }
+
+  const conversation = selectNextResearchWorkUnit({
+    now,
+    heartbeatId: envelope.heartbeatId,
+    workProfile: envelope.workProfile,
+    conversations,
+    candidates: [],
+    completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  });
+  let candidates = [];
+  if (!conversation) {
+    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
+      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
+        now,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys
+      });
+      if (candidate) candidates = [candidate];
+    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
+      candidates = await repository.listDiscussionCandidateWorkUnits({ limit: 2000 });
+    } else {
+      candidates = await repository.listResearchRecords({
+        kind: 'discussion-candidate',
+        limit: 2000
+      });
+    }
+  }
+
+  const feedScheduleKey = envelope.workProfile === 'all'
+    ? 'feeds' : 'feeds:' + envelope.workProfile;
+  const rssFeedIds = DEFAULT_RESEARCH_FEEDS
+    .filter(feed => envelope.workProfile === 'a' ? feed.lane === 'rusty_self'
+      : envelope.workProfile === 'b' ? feed.lane !== 'rusty_self' : true)
+    .map(feed => feed.id);
+
+  let nextDiscussionScan = await repository.getSchedule('discussions');
+  let nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? '');
+  // A missing schedule must become a durable scan anchor before the first
+  // source read. Keeping this timestamp unchanged until aggregation lets a
+  // later heartbeat resume the same source checkpoints instead of starting
+  // another scan under a new heartbeat ID.
+  if (!Number.isFinite(nextDiscussionScanAt) && typeof repository.setSchedule === 'function') {
+    nextDiscussionScan = await repository.setSchedule('discussions', now);
+    nextDiscussionScanAt = Date.parse(nextDiscussionScan ?? now);
+  }
+  const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
+    nextDiscussionScanAt <= Date.parse(now);
+  let discoveryScanId = envelope.heartbeatId;
+  let discoverySources = [];
+  if (discoveryDue) {
+    const canPersistPlan = typeof repository.getResearchRecord === 'function' &&
+      typeof repository.saveResearchRecord === 'function' &&
+      Number.isFinite(nextDiscussionScanAt);
+    if (canPersistPlan) {
+      discoveryScanId = 'scan-' + String(nextDiscussionScanAt);
+      const planId = 'discussion-source-plan:' + discoveryScanId;
+      let plan = await repository.getResearchRecord(planId);
+      if (!plan) {
+        const sources = planDiscussionDiscoverySources({
+          now, workProfile: envelope.workProfile, hasSearch: true
+        });
+        const planRecord = {
+          id: planId,
+          kind: 'discussion-discovery-plan',
+          lane: 'owner_other',
+          subjectId: discoveryScanId,
+          createdAt: now,
+          scanId: discoveryScanId,
+          heartbeatId: discoveryScanId,
+          workProfile: envelope.workProfile,
+          status: 'in-progress',
+          sources
+        };
+        if (typeof repository.createResearchRecordIfAbsent === 'function') {
+          const claimed = await repository.createResearchRecordIfAbsent(planRecord);
+          plan = claimed?.record ?? null;
+        } else {
+          plan = await repository.saveResearchRecord(planRecord);
+        }
+      }
+      if (plan?.scanId === discoveryScanId && Array.isArray(plan.sources) &&
+          ['a', 'b', 'all'].includes(plan.workProfile)) {
+        discoverySources = plan.sources;
+      } else {
+        throw new Error('persisted discussion discovery plan is incompatible with its schedule anchor');
+      }
+    } else {
+      discoverySources = planDiscussionDiscoverySources({
+        now, workProfile: envelope.workProfile, hasSearch: true
+      });
+    }
+  }
+
+  // RSS is the lowest-priority research lane. Do not load its cursor or feed
+  // schedule while a conversation, saved discussion candidate, or protected
+  // discussion-discovery scan is still due.
+  let rssFeedDue = false;
+  let nextRssFeedId = null;
+  if (!conversation && candidates.length === 0 && !discoveryDue && rssFeedIds.length > 0) {
+    const nextFeedScan = await repository.getSchedule(feedScheduleKey);
+    const feedCursorId = 'feed-scan-cursor:' + envelope.workProfile;
+    const feedCursor = typeof repository.getResearchRecord === 'function'
+      ? await repository.getResearchRecord(feedCursorId)
+      : (await repository.listResearchRecords({
+          kind: 'feed-scan-cursor', limit: 50
+        })).find(record => record.id === feedCursorId) ?? null;
+    rssFeedDue = feedCursor?.status === 'active' ||
+      !Number.isFinite(Date.parse(nextFeedScan ?? '')) ||
+      Date.parse(nextFeedScan) <= Date.parse(now);
+    nextRssFeedId = typeof feedCursor?.nextFeedId === 'string'
+      ? feedCursor.nextFeedId : rssFeedIds[0] ?? null;
+  }
+  return {
+    conversations,
+    candidates,
+    discoveryDue,
+    discoveryScanId,
+    discoverySources,
+    rssFeedIds,
+    rssFeedDue,
+    nextRssFeedId
+  };
+}
+
+function selectResearchUnit({ envelope, now, context }) {
+  return selectNextResearchWorkUnit({
+    now,
+    heartbeatId: envelope.heartbeatId,
+    workProfile: envelope.workProfile,
+    conversations: context.conversations,
+    candidates: context.candidates,
+    discoveryDue: context.discoveryDue,
+    discoverySources: context.discoverySources,
+    discoveryScanId: context.discoveryScanId ?? envelope.heartbeatId,
+    rssFeedIds: context.rssFeedIds ?? [],
+    rssFeedDue: context.rssFeedDue === true,
+    nextRssFeedId: context.nextRssFeedId ?? null,
+    completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  });
+}
+
+/**
+ * Execute one bounded research unit with a heartbeat-scoped request budget.
+ *
+ * The returned envelope is the durable Workflow step output. The caller must
+ * persist/return it from step.do before creating the next runtime instance.
+ * No public Moltbook write is performed by this coordinator.
+ */
+export async function runResearchWorkflowUnitStep({
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime
+} = {}) {
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const observedAt = validNow(now);
+
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      workUnit: current.workUnit,
+      result: null
+    });
+  }
+  if (typeof runtimeFactory !== 'function') {
+    throw new TypeError('research Workflow runtime factory is required');
+  }
+
+  const runtime = runtimeFactory(env, {
+    workProfile: current.workProfile,
+    budgetScopeId: current.scopeId,
+    subrequestBudgetSnapshot: current.subrequestBudgetSnapshot
+  });
+  if (!runtime || typeof runtime !== 'object' ||
+      typeof runtime.getSubrequestBudgetSnapshot !== 'function' ||
+      typeof runtime.ports?.research?.runCycle !== 'function') {
+    throw new TypeError('research Workflow runtime is missing its budget snapshot or research port');
+  }
+
+  let selectionContext = null;
+  const workUnit = current.workUnit ?? await (async () => {
+    selectionContext = await loadResearchSelectionContext({
+      repository: runtime.researchRepository,
+      envelope: current,
+      now: observedAt
+    });
+    return selectResearchUnit({ envelope: current, now: observedAt, context: selectionContext });
+  })();
+  const budgetBeforeExecution = runtime.getSubrequestBudgetSnapshot();
+
+  if (!workUnit) {
+    const completed = advanceHeartbeatWorkflowEnvelope(current, {
+      phase: 'complete',
+      workUnit: null,
+      subrequestBudgetSnapshot: budgetBeforeExecution
+    });
+    return Object.freeze({
+      status: 'complete',
+      envelope: completed,
+      workUnit: null,
+      result: null
+    });
+  }
+
+  const phase = PHASE_BY_WORK_UNIT[workUnit.kind];
+  if (!phase) throw new TypeError('unsupported research Workflow work unit');
+
+  const activeEnvelope = current.workUnit
+    ? current
+    : createHeartbeatWorkflowEnvelope({
+        ...current,
+        phase,
+        workUnit
+      });
+
+  const result = await runtime.ports.research.runCycle({
+    now: observedAt,
+    workProfile: current.workProfile,
+    workUnit,
+    heartbeatId: current.heartbeatId,
+    getSubrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot
+  });
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    throw new TypeError('research Workflow work unit returned no summary');
+  }
+
+  const budgetAfterExecution = result.subrequestBudgetSnapshot ??
+    runtime.getSubrequestBudgetSnapshot();
+  const completed = result.workUnit?.completed === true;
+  let nextWorkUnit = workUnit;
+  let nextPhase = phase;
+  if (completed) {
+    const completedKey = workUnit.kind + ':' + workUnit.recordId;
+    const selectionEnvelope = Object.freeze({
+      ...current,
+      completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey]
+    });
+    // Reuse the selection projection for conversation/candidate completion.
+    // Discovery can create new candidates, so only that unit requires a fresh
+    // projection before selecting its continuation.
+    if (!selectionContext || workUnit.kind === 'discussion-discovery' || workUnit.kind === 'discussion-candidate' || workUnit.kind === 'conversation') {
+      selectionContext = await loadResearchSelectionContext({
+        repository: runtime.researchRepository,
+        envelope: selectionEnvelope,
+        now: observedAt
+      });
+    }
+    nextWorkUnit = selectResearchUnit({
+      envelope: selectionEnvelope,
+      now: observedAt,
+      context: selectionContext
+    });
+    nextPhase = nextWorkUnit ? PHASE_BY_WORK_UNIT[nextWorkUnit.kind] : 'complete';
+  }
+  const nextEnvelope = advanceHeartbeatWorkflowEnvelope(activeEnvelope, {
+    phase: nextPhase,
+    workUnit: completed ? nextWorkUnit : workUnit,
+    completedWorkUnit: completed,
+    subrequestBudgetSnapshot: budgetAfterExecution
+  });
+
+  return Object.freeze({
+    status: completed ? 'completed' : 'incomplete',
+    envelope: nextEnvelope,
+    workUnit,
+    nextWorkUnit: completed ? nextWorkUnit : workUnit,
+    result
+  });
+}
+
+
+/**
+ * Run a durable sequence of one-unit Workflow steps. Each step returns only a
+ * compact status/envelope checkpoint; the research summary is not persisted as
+ * Workflow output. An incomplete unit stops the loop so it is carried forward
+ * rather than retried repeatedly in the same heartbeat.
+ */
+export async function runResearchWorkflowLoop({
+  step,
+  envelope,
+  env,
+  now,
+  runtimeFactory = createRustyWorkerRuntime,
+  maxSteps = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat
+} = {}) {
+  let current = validateHeartbeatWorkflowEnvelope(envelope);
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('research Workflow loop requires a durable step.do function');
+  }
+  if (!Number.isInteger(maxSteps) || maxSteps < 1 ||
+      maxSteps > HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+    throw new RangeError('research Workflow loop maxSteps must be between 1 and the heartbeat step ceiling');
+  }
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      executedSteps: 0,
+      outcomes: []
+    });
+  }
+
+  const outcomes = [];
+  let status = current.phase === 'complete' ? 'complete' : 'step-limit';
+  while (current.phase !== 'complete' &&
+      current.stepCount < HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat &&
+      outcomes.length < maxSteps) {
+    const stepName = getHeartbeatWorkflowStepName(current);
+    const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+      const outcome = await runResearchWorkflowUnitStep({
+        envelope: current,
+        env,
+        now,
+        runtimeFactory
+      });
+      return {
+        status: outcome.status,
+        envelope: outcome.envelope,
+        workUnit: outcome.workUnit,
+        nextWorkUnit: outcome.nextWorkUnit ?? null
+      };
+    });
+    if (!persisted || typeof persisted !== 'object' ||
+        typeof persisted.status !== 'string' || !persisted.envelope) {
+      throw new TypeError('durable research Workflow step returned an invalid checkpoint');
+    }
+    current = validateHeartbeatWorkflowEnvelope(persisted.envelope);
+    outcomes.push(Object.freeze({
+      stepName,
+      status: persisted.status,
+      workUnitKind: persisted.workUnit?.kind ?? null,
+      nextWorkUnitKind: persisted.nextWorkUnit?.kind ?? null,
+      stepCount: current.stepCount
+    }));
+
+    if (persisted.status !== 'completed') {
+      status = persisted.status;
+      break;
+    }
+    status = current.phase === 'complete' ? 'complete' : 'in-progress';
+  }
+
+  if (current.phase === 'complete') status = 'complete';
+  else if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) status = 'step-ceiling';
+  else if (outcomes.length >= maxSteps) status = 'step-limit';
+
+  return Object.freeze({
+    status,
+    envelope: current,
+    executedSteps: outcomes.length,
+    outcomes: Object.freeze(outcomes)
+  });
+}

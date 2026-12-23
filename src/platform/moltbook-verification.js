@@ -1,5 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const FALLBACK_CHALLENGE_SOLVER_MODEL = '@cf/zai-org/glm-4.7-flash';
 const API_BASE = 'https://www.moltbook.com/api/v1';
@@ -312,6 +312,44 @@ const NORMALIZED_TEXT_OFFSETS_CACHE = new Map();
 const CANONICAL_UNIT_WORD_CACHE = new Map();
 const EDIT_DISTANCE_CACHE = new Map();
 const NUMBER_WORD_MATCH_CACHE = new Map();
+const EVIDENCE_SOURCE_CACHE = new Map();
+
+const NORMALIZE_EVIDENCE_PATTERNS = {
+  zeroToO: /(?<=[a-z])0(?=[a-z])/gu,
+  oneToI: /(?<=[a-z])1(?=[a-z])/gu,
+  protectLosses: /\blosses\b/gu,
+  shirtyToThirty: /\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu,
+  stripPunctuation: /[^a-z0-9]/gu,
+  collapseRepeatedConsonants: /([a-df-km-np-z])\1+/gu,
+  restoreLosses: /lozses/gu,
+  reduceLongEloRuns: /([elo])\1{2,}/gu,
+  gains: /ga+i+n+s+/gu,
+  multiplies: /multipl+i+es/gu,
+  multiplied: /multipl+i+e+d/gu,
+  multipliedExtended: /multipl+i+e{2,}d/gu,
+  twenty: /twenenty|tweenty/gu,
+  seven: /seveen|seeven/gu,
+  thirty: /threety/gu,
+  meters: /meeters/gu,
+  second: /seecond/gu,
+  newtons: /(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu,
+  two: /twoo/gu,
+  total: /totaal/gu,
+  what: /whaat/gu,
+  force: /foorcee?/gu,
+  lobster: /loobster/gu,
+  lobsterExtended: /loobsteer/gu,
+  lobsterPlural: /lobors?/gu,
+  lobsterTail: /lobsteer/gu,
+  forceDuplicate: /foorcee/gu,
+  newtonsExtended: /neuwtoons?/gu,
+  four: /foour/gu,
+  totalExtended: /tootall/gu,
+  velocity: /veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu,
+  reduceSpeed: /reduceespeedby/gu,
+  accelerate: /aceleratesby/gu,
+  increase: /increeases/gu
+};
 
 function rememberBounded(cache, key, value, maximumEntries) {
   if (cache.size >= maximumEntries) cache.delete(cache.keys().next().value);
@@ -321,7 +359,8 @@ function rememberBounded(cache, key, value, maximumEntries) {
 
 function normalizeEvidence(value) {
   if (typeof value !== 'string') return value;
-  if (value.length > 512) return normalizeEvidenceUncached(value);
+  // Cache repeated full-source checks up to 4 KiB; oversized challenge text bypasses the bounded cache.
+  if (value.length > 4096) return normalizeEvidenceUncached(value);
   const cached = NORMALIZED_EVIDENCE_CACHE.get(value);
   if (cached !== undefined) return cached;
   return rememberBounded(
@@ -329,54 +368,73 @@ function normalizeEvidence(value) {
   );
 }
 
+const NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER = /(?:ga{2,}i+n+s+|gai{2,}n+s+|multipli{2,}e+s|multipli{2,}e+d|multipli+e{2,}d|totaal|whaat|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|twoo|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|velawcitee|velawcitey|reduceespeedby|aceleratesby|increeases)/u;
+const NONCANONICAL_VELOCITY_PATTERN = /v+e+l+o+c+i+t+y/gu;
+
+function hasNoncanonicalVelocityCorrection(value) {
+  for (const match of value.matchAll(NONCANONICAL_VELOCITY_PATTERN)) {
+    if (match[0] !== 'velocity') return true;
+  }
+  return false;
+}
+
 function normalizeEvidenceUncached(value) {
-  return typeof value === 'string'
-    ? value.toLocaleLowerCase('en-US')
-      .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
-      .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
-      // Preserve the plural noun "losses": collapsing its double s would turn
-      // it into the subtraction verb "loses" and invent an operation cue.
-      .replace(/\blosses\b/gu, 'lozses')
-      // Correct this OCR error before removing spaces so token boundaries remain meaningful.
-      .replace(/\bshirty(?=\s*(?:newtons?|meters?|metres?|centimeters?|centimetres?|kilometers?|kilometres?)\b)/gu, 'thirty')
-      .replace(/[^a-z0-9]/gu, '')
-      .replace(/([a-df-km-np-z])\1+/gu, '$1')
-      .replace(/lozses/gu, 'losses')
-      .replace(/([elo])\1{2,}/gu, '$1$1')
-      .replace(/ga+i+n+s+/gu, 'gains')
-      .replace(/multipl+i+es/gu, 'multiplies')
-      .replace(/multipl+i+e+d/gu, 'multiplied')
-      .replace(/multipl+i+e{2,}d/gu, 'multiplied')
-      .replace(/twenenty|tweenty/gu, 'twenty')
-      .replace(/seveen|seeven/gu, 'seven')
-      // Moltbook OCR can render "thirty" as "threety"; normalise only
-      // this exact number-word error so source-grounded evidence still matches.
-      .replace(/threety/gu, 'thirty')
-      .replace(/meeters/gu, 'meters')
-      .replace(/seecond/gu, 'second')
-      // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
-      // These corrections normalise evidence matching only; numeric values,
-      // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
-      .replace(/twoo/gu, 'two')
-      .replace(/totaal/gu, 'total')
-      .replace(/whaat/gu, 'what')
-      .replace(/foorcee?/gu, 'force')
-      .replace(/loobster/gu, 'lobster')
-      .replace(/loobsteer/gu, 'lobster')
-      .replace(/lobors?/gu, 'lobster')
-      .replace(/lobsteer/gu, 'lobster')
-      .replace(/foorcee/gu, 'force')
-      .replace(/neuwtoons?/gu, 'newtons')
-      .replace(/foour/gu, 'four')
-      .replace(/tootall/gu, 'total')
-      .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
-      .replace(/reduceespeedby/gu, 'reducespeedby')
-      .replace(/aceleratesby/gu, 'acceleratesby')
-      // The live OCR challenge duplicated the second e in “increases”. Keep
-      // this correction narrow so ordinary double-e words remain untouched.
-      .replace(/increeases/gu, 'increases')
-    : '';
+  if (typeof value !== 'string') return '';
+  const normalized = value.toLowerCase()
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.zeroToO, 'o')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.oneToI, 'i')
+    // Preserve the plural noun "losses": collapsing its double s would turn
+    // it into the subtraction verb "loses" and invent an operation cue.
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.protectLosses, 'lozses')
+    // Correct this OCR error before removing spaces so token boundaries remain meaningful.
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.shirtyToThirty, 'thirty')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.stripPunctuation, '')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.collapseRepeatedConsonants, '$1')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.restoreLosses, 'losses')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceLongEloRuns, '$1$1');
+
+  // Most challenge text contains only ordinary spellings. The common pass
+  // above already handles repeated consonants and several OCR substitutions;
+  // avoid running the specialist correction chain unless a remaining OCR
+  // form is actually present. Velocity's broad legacy matcher is checked
+  // separately so canonical "velocity" does not force the slower path.
+  if (!NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER.test(normalized) &&
+      !hasNoncanonicalVelocityCorrection(normalized)) return normalized;
+
+  return normalized
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.gains, 'gains')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.multiplies, 'multiplies')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.multiplied, 'multiplied')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.multipliedExtended, 'multiplied')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.twenty, 'twenty')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.seven, 'seven')
+    // Moltbook OCR can render "thirty" as "threety"; normalise only
+    // this exact number-word error so source-grounded evidence still matches.
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.thirty, 'thirty')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.meters, 'meters')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.second, 'second')
+    // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
+    // These corrections normalise evidence matching only; numeric values,
+    // units and operation direction are still checked independently.
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.newtons, 'newtons')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.two, 'two')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.total, 'total')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.what, 'what')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.force, 'force')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.lobster, 'lobster')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.lobsterExtended, 'lobster')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.lobsterPlural, 'lobster')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.lobsterTail, 'lobster')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.forceDuplicate, 'force')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.newtonsExtended, 'newtons')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.four, 'four')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.totalExtended, 'total')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.velocity, 'velocity')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceSpeed, 'reducespeedby')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.accelerate, 'acceleratesby')
+    // The live OCR challenge duplicated the second e in “increases”. Keep
+    // this correction narrow so ordinary double-e words remain untouched.
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.increase, 'increases');
 }
 
 function countOccurrences(source, phrase) {
@@ -412,7 +470,7 @@ function normalizedTextWithOffsets(value) {
 }
 
 function normalizedTextWithOffsetsUncached(value) {
-  const text = String(value ?? '').toLocaleLowerCase('en-US');
+  const text = String(value ?? '').toLowerCase();
   let normalized = '';
   const offsets = [];
   for (let index = 0; index < text.length; index += 1) {
@@ -480,10 +538,16 @@ function hasArithmeticSeparator(rawSource, phraseEnd, followingOffset) {
   const compoundGap = followingOffset === 1
     ? separator.replace(/^\s*[\p{P}\p{S}]*[a-z]/iu, '')
     : separator;
+  // Normalise the short gap as well as the number phrase. Otherwise a noisy
+  // OCR operation such as "multiplieed by" can be mistaken for the final
+  // word of a compound number ("thirty two") when the next operand is two.
+  const normalizedSeparator = normalizeCueTokens(separator).join(' ');
+  const arithmeticWords = /\b(?:for|times?|multiplied\s*by|plus|minus|divided\s*by)\b/iu;
   return /[+*/=×÷]/u.test(separator) ||
     (/-/u.test(separator) && /\s/u.test(separator)) ||
     /[a-z0-9]/iu.test(compoundGap) ||
-    /\b(?:for|times?|multiplied\s*by|plus|minus|divided\s*by)\b/iu.test(separator);
+    arithmeticWords.test(separator) ||
+    arithmeticWords.test(normalizedSeparator);
 }
 
 function findFollowingSmallNumber(value, source, rawSource = source) {
@@ -570,7 +634,7 @@ for (const [word, value] of NUMBER_WORD_VALUES) {
   NUMBER_WORDS_BY_PREFIX.get(prefix).push([word, value]);
 }
 
-function editDistanceWithin(a, b, maximumDistance) {
+export function editDistanceWithin(a, b, maximumDistance) {
   if (a === b) return 0;
   if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
   if (a.length > 64 || b.length > 64) {
@@ -590,34 +654,95 @@ function editDistanceWithinUncached(a, b, maximumDistance) {
   if (a === b) return 0;
   if (Math.abs(a.length - b.length) > maximumDistance) return maximumDistance + 1;
 
-  // OCR matching only accepts a distance of one or two. Keep the dynamic
-  // programming band around the diagonal instead of evaluating every pair.
+  // Strip identical edges before the bounded dynamic-programming pass. OCR
+  // variants usually differ in a small middle span, so this avoids scanning
+  // long, already-matching prefixes and suffixes on every comparison.
+  let sharedPrefix = 0;
+  const shortestLength = Math.min(a.length, b.length);
+  while (sharedPrefix < shortestLength &&
+         a.charCodeAt(sharedPrefix) === b.charCodeAt(sharedPrefix)) {
+    sharedPrefix += 1;
+  }
+  let aEnd = a.length;
+  let bEnd = b.length;
+  while (aEnd > sharedPrefix && bEnd > sharedPrefix &&
+         a.charCodeAt(aEnd - 1) === b.charCodeAt(bEnd - 1)) {
+    aEnd -= 1;
+    bEnd -= 1;
+  }
+  const aLength = aEnd - sharedPrefix;
+  const bLength = bEnd - sharedPrefix;
+  if (aLength === 0) return bLength <= maximumDistance ? bLength : maximumDistance + 1;
+  if (bLength === 0) return aLength <= maximumDistance ? aLength : maximumDistance + 1;
+  if (Math.abs(aLength - bLength) > maximumDistance) return maximumDistance + 1;
+
   const outsideWindow = maximumDistance + 1;
-  let previous = Array.from({ length: b.length + 1 }, (_, index) =>
-    index <= maximumDistance ? index : outsideWindow);
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = new Array(b.length + 1).fill(outsideWindow);
-    if (i <= maximumDistance) current[0] = i;
+  // All current call sites use a small edit bound. Keep a safe array fallback
+  // for unusually large bounds so the typed rows cannot overflow.
+  // Most OCR comparisons use edit bounds below 255. Uint8 rows halve
+  // the working-set size; widen only when the caller's bound requires it.
+  const Row = maximumDistance < 255 ? Uint8Array
+    : maximumDistance < 65_534 ? Uint16Array : Array;
+  let previous = new Row(bLength + 1);
+  let current = new Row(bLength + 1);
+  const initialEnd = Math.min(bLength, maximumDistance);
+  for (let j = 0; j <= initialEnd; j += 1) previous[j] = j;
+  let previousStart = 0;
+  let previousEnd = initialEnd;
+
+  for (let i = 1; i <= aLength; i += 1) {
     const start = Math.max(1, i - maximumDistance);
-    const end = Math.min(b.length, i + maximumDistance);
-    let rowMinimum = current[0];
+    const end = Math.min(bLength, i + maximumDistance);
+    if (start > end) return outsideWindow;
+
+    // Only the active diagonal band is written/read. The left boundary is
+    // reset to the sentinel, and previous-row cells outside its band are
+    // treated as sentinels, so stale cells need no full-width row fill.
+    if (start === 1) current[0] = i <= maximumDistance ? i : outsideWindow;
+    else current[start - 1] = outsideWindow;
+    let rowMinimum = start === 1 ? current[0] : outsideWindow;
+    const aCode = a.charCodeAt(sharedPrefix + i - 1);
     for (let j = start; j <= end; j += 1) {
+      const previousAtJ = j >= previousStart && j <= previousEnd
+        ? previous[j] : outsideWindow;
+      const previousAtDiagonal = j - 1 >= previousStart && j - 1 <= previousEnd
+        ? previous[j - 1] : outsideWindow;
+      // Values above the caller's threshold are equivalent to the
+      // outside-window sentinel. Saturating keeps compact Uint8 rows safe.
       const distance = Math.min(
-        previous[j] + 1,
+        outsideWindow,
+        previousAtJ + 1,
         current[j - 1] + 1,
-        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+        previousAtDiagonal + (aCode === b.charCodeAt(sharedPrefix + j - 1) ? 0 : 1)
       );
       current[j] = distance;
       if (distance < rowMinimum) rowMinimum = distance;
     }
     if (rowMinimum > maximumDistance) return outsideWindow;
+    const swap = previous;
     previous = current;
+    current = swap;
+    previousStart = start === 1 && i <= maximumDistance ? 0 : start;
+    previousEnd = end;
   }
-  return previous[b.length] <= maximumDistance ? previous[b.length] : outsideWindow;
+  const result = bLength >= previousStart && bLength <= previousEnd
+    ? previous[bLength] : outsideWindow;
+  return result <= maximumDistance ? result : outsideWindow;
 }
+const COLLAPSED_REPEATED_LETTERS_CACHE = new Map();
 
 function collapseRepeatedLetters(value) {
-  return String(value ?? '')
+  const source = String(value ?? '');
+  if (source.length > 64) return collapseRepeatedLettersUncached(source);
+  const cached = COLLAPSED_REPEATED_LETTERS_CACHE.get(source);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    COLLAPSED_REPEATED_LETTERS_CACHE, source, collapseRepeatedLettersUncached(source), 512
+  );
+}
+
+function collapseRepeatedLettersUncached(value) {
+  return value
     .replace(/([a-df-km-np-z])\1+/gu, '$1')
     .replace(/([elo])\1{2,}/gu, '$1$1');
 }
@@ -716,6 +841,22 @@ function uniqueNumericEvidencePosition(normalizedSource, sourceText, evidence) {
 }
 
 function evidenceOccursInSource(source, evidence) {
+  if (typeof source === 'string' && typeof evidence === 'string' &&
+      source.length <= 4096 && evidence.length <= 512) {
+    const cacheKey = source.length + ':' + source + evidence.length + ':' + evidence;
+    const cached = EVIDENCE_SOURCE_CACHE.get(cacheKey);
+    if (cached !== undefined) return cached;
+    return rememberBounded(
+      EVIDENCE_SOURCE_CACHE,
+      cacheKey,
+      evidenceOccursInSourceUncached(source, evidence),
+      512
+    );
+  }
+  return evidenceOccursInSourceUncached(source, evidence);
+}
+
+function evidenceOccursInSourceUncached(source, evidence) {
   const phraseTokens = normalizeCueTokens(evidence);
   const sourceTokens = normalizeCueTokens(source);
   if (!phraseTokens.length || !sourceTokens.length) return false;
@@ -1292,6 +1433,18 @@ function deriveExplicitProductOperands(challengeText) {
 }
 
 const ANCHORED_CUE_PATTERN_CACHE = new WeakMap();
+const OPERATION_CUE_RESULT_CACHE = new Map();
+
+function operationCueResultCacheKey(kind, pattern, value) {
+  if (typeof value !== 'string' || value.length > 4096 ||
+      !(pattern instanceof RegExp) || pattern.source.length > 512 ||
+      pattern.flags.includes('g') || pattern.flags.includes('y')) return null;
+  const specialAddition = pattern === OPERATION_CUES['+'] ? '1' : '0';
+  return kind + ':' + specialAddition + ':' +
+    pattern.flags.length + ':' + pattern.flags +
+    pattern.source.length + ':' + pattern.source +
+    value.length + ':' + value;
+}
 
 function anchoredCuePattern(pattern) {
   let anchored = ANCHORED_CUE_PATTERN_CACHE.get(pattern);
@@ -1303,33 +1456,56 @@ function anchoredCuePattern(pattern) {
 }
 
 function findOperationCue(pattern, value) {
+  const cacheKey = operationCueResultCacheKey('find', pattern, value);
+  if (cacheKey !== null) {
+    const cached = OPERATION_CUE_RESULT_CACHE.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
   const tokens = normalizeCueTokens(value);
   const anchored = anchoredCuePattern(pattern);
-  for (let start = 0; start < tokens.length; start += 1) {
+  let result = null;
+  outer: for (let start = 0; start < tokens.length; start += 1) {
     let joined = '';
     for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
       joined += tokens[start + size - 1];
       const normalized = normalizeEvidence(joined);
-      if (anchored.test(normalized)) return normalized;
+      if (anchored.test(normalized)) {
+        result = normalized;
+        break outer;
+      }
     }
   }
-  return null;
+  return cacheKey === null
+    ? result
+    : rememberBounded(OPERATION_CUE_RESULT_CACHE, cacheKey, result, 256);
 }
 
 function operationCueMatches(pattern, value) {
+  const cacheKey = operationCueResultCacheKey('match', pattern, value);
+  if (cacheKey !== null) {
+    const cached = OPERATION_CUE_RESULT_CACHE.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
   const tokens = normalizeCueTokens(value);
   // In the exact repeated-claw challenge, 'push together' means the number of
   // identical lobster sources scales one claw's force; it is not addition.
-  if (pattern === OPERATION_CUES['+'] && tokens.join('').includes('pushtogether')) return false;
-  const anchored = anchoredCuePattern(pattern);
-  for (let start = 0; start < tokens.length; start += 1) {
-    let joined = '';
-    for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
-      joined += tokens[start + size - 1];
-      if (anchored.test(normalizeEvidence(joined))) return true;
+  let matched = false;
+  if (!(pattern === OPERATION_CUES['+'] && tokens.join('').includes('pushtogether'))) {
+    const anchored = anchoredCuePattern(pattern);
+    outer: for (let start = 0; start < tokens.length; start += 1) {
+      let joined = '';
+      for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
+        joined += tokens[start + size - 1];
+        if (anchored.test(normalizeEvidence(joined))) {
+          matched = true;
+          break outer;
+        }
+      }
     }
   }
-  return false;
+  return cacheKey === null
+    ? matched
+    : rememberBounded(OPERATION_CUE_RESULT_CACHE, cacheKey, matched, 256);
 }
 
 function deriveExplicitSingleClawForceMultiplier(challengeText) {
@@ -2463,7 +2639,29 @@ function cleanEvidenceText(value, maxLength = 140) {
     .slice(0, maxLength);
 }
 
+const OPERATOR_SYMBOL_BETWEEN_CACHE = new Map();
+
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
+  if (!['+', '-', '*', '/'].includes(symbol)) return false;
+  const raw = String(challengeText ?? '');
+  const rawA = String(operandAEvidence ?? '');
+  const rawB = String(operandBEvidence ?? '');
+  if (raw.length > 4096 || rawA.length > 1024 || rawB.length > 1024) {
+    return operatorSymbolBetweenEvidenceUncached(raw, rawA, rawB, symbol);
+  }
+  const cacheKey = symbol.length + ':' + symbol +
+    raw.length + ':' + raw + rawA.length + ':' + rawA + rawB.length + ':' + rawB;
+  const cached = OPERATOR_SYMBOL_BETWEEN_CACHE.get(cacheKey);
+  if (cached !== undefined) return cached;
+  return rememberBounded(
+    OPERATOR_SYMBOL_BETWEEN_CACHE,
+    cacheKey,
+    operatorSymbolBetweenEvidenceUncached(raw, rawA, rawB, symbol),
+    128
+  );
+}
+
+function operatorSymbolBetweenEvidenceUncached(challengeText, operandAEvidence, operandBEvidence, symbol) {
   if (!['+', '-', '*', '/'].includes(symbol)) return false;
   const raw = String(challengeText ?? '');
   if (symbol === '+' || symbol === '-') {
@@ -3203,6 +3401,8 @@ export function createMoltbookVerificationHandler({
     let challengeCaptureSaved = false;
 
     const finish = async (result) => {
+      const resolvedContentId = typeof result.contentId === 'string' && result.contentId.trim()
+        ? result.contentId.slice(0, 128) : contentId;
       const verificationAttempts = attempts.map(item => item);
       const safeAmbiguityReasons = new Set([
         'force-direction-ambiguous',
@@ -3240,7 +3440,7 @@ export function createMoltbookVerificationHandler({
         const record = {
           actionId,
           actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
-          contentId,
+          contentId: resolvedContentId,
           status: result.status,
           decision: result.decision ?? null,
           challengeReliabilityClass,
@@ -3251,6 +3451,7 @@ export function createMoltbookVerificationHandler({
           challengeSloTargetPercent: 100,
           challengeSloVersion: 4,
           reconciliationRequired: result.reconciliationRequired === true,
+          verificationHttpStatusCode: Number.isInteger(result.statusCode) ? result.statusCode : null,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
           answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
@@ -3269,27 +3470,38 @@ export function createMoltbookVerificationHandler({
         try {
           learningRecordSaved = await saveAttempt(record) !== false;
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           learningRecordSaved = false;
         }
       }
       if (challengeCaptureSaved && challengeCapture && typeof saveChallenge === 'function') {
         const terminalCapture = {
           ...challengeCapture,
+          contentId: resolvedContentId,
+          subjectId: resolvedContentId ?? actionId,
           status: result.status,
           completedAt: new Date(clock()).toISOString(),
           verificationCode: null,
           challengeText: null
         };
-        try { await saveChallenge(terminalCapture); } catch { /* final learning record remains authoritative */ }
+        try {
+          await saveChallenge(terminalCapture);
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          /* The final learning record remains authoritative for transient cleanup failures. */
+        }
       }
       try {
         logger?.info?.('rusty-verification-result', JSON.stringify({
+          actionId,
+          contentId: resolvedContentId,
+          actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
           status: result.status ?? null,
           verified: result.verified === true,
           reason: result.reason ?? null,
           decision: result.decision ?? null,
-          statusCode: platformFeedback?.statusCode ?? result.statusCode ?? null,
+          statusCode: result.statusCode ?? platformFeedback?.statusCode ?? null,
+          verificationHttpStatusCode: Number.isInteger(result.statusCode) ? result.statusCode : null,
           platformFeedbackStatusCode: platformFeedback?.statusCode ?? null,
           attemptCount: verificationAttempts.length,
           challengeReliabilityClass,
@@ -3298,6 +3510,7 @@ export function createMoltbookVerificationHandler({
       } catch {}
       return {
         ...result,
+        contentId: resolvedContentId,
         decision: result.decision ?? (result.status === 'uncertain' ? 'fresh-challenge-required' :
           result.status === 'verified' ? 'solvable-from-evidence' : 'must-remain-held'),
         verificationRequired: true,
@@ -3335,7 +3548,7 @@ export function createMoltbookVerificationHandler({
         failureLearningRecordsSaved += 1;
         return true;
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         failureLearningSaveFailures += 1;
         return false;
       }
@@ -3344,7 +3557,8 @@ export function createMoltbookVerificationHandler({
     if (challenge && typeof saveChallenge === 'function') {
       try {
         challengeCaptureSaved = await saveChallenge(challengeCapture) !== false;
-      } catch {
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
         challengeCaptureSaved = false;
       }
       if (!challengeCaptureSaved) {
@@ -3419,7 +3633,7 @@ export function createMoltbookVerificationHandler({
         // one-use codes, content IDs or raw platform feedback to a new solve.
         previousFailures = sanitisePreviousVerificationLearning(records);
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         previousFailures = [];
       }
     }
@@ -3445,7 +3659,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
@@ -3490,7 +3704,7 @@ export function createMoltbookVerificationHandler({
           value: output, solution, attempt
         };
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
           _error: 'solver-call-failed',
           _rawResponse: safeText(error?.message, 300)
@@ -3595,7 +3809,7 @@ export function createMoltbookVerificationHandler({
           repairAttempt: 1
         });
       } catch (error) {
-        if (isD1DailyRowReadLimitError(error)) throw error;
+        if (isD1DailyResourceLimitError(error)) throw error;
         solverFailed = true;
         repairOutput = {
           _error: 'solver-call-failed',
@@ -3666,7 +3880,8 @@ export function createMoltbookVerificationHandler({
           status: 'submitting',
           answerSubmissionStartedAt: new Date(clock()).toISOString()
         }) !== false;
-      } catch {
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
         submitStateSaved = false;
       }
       if (!submitStateSaved) {
@@ -3709,6 +3924,7 @@ export function createMoltbookVerificationHandler({
         status: 'verified',
         verified: true,
         decision: 'solvable-from-evidence',
+        statusCode: verificationResponse.status,
         contentType: typeof body.content_type === 'string' ? body.content_type : null,
         contentId: typeof body.content_id === 'string' ? body.content_id : contentId
       });

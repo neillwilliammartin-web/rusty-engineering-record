@@ -54,12 +54,14 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(event.properties.public_writes_attempted, 2);
   assert.equal(event.properties.step_summaries[0].public_readback_status, 'unavailable');
   assert.equal(event.properties.step_summaries[0].public_action_visible, false);
-  assert.equal(event.properties.step_summaries[0].public_comment_id, 'comment-123');
-  assert.equal(event.properties.step_summaries[0].thread_post_id, 'post-123');
+  assert.equal(event.properties.step_summaries[0].public_comment_id, undefined);
+  assert.equal(event.properties.step_summaries[0].thread_post_id, undefined);
   assert.equal(event.properties.step_summaries[1].public_readback_status, 'visible-unverified');
   assert.equal(event.properties.step_summaries[1].public_action_visible, true);
-  assert.equal(event.properties.step_summaries[1].public_comment_id, 'comment-456');
-  assert.equal(event.properties.step_summaries[1].thread_post_id, 'post-456');
+  assert.equal(event.properties.step_summaries[0].submitted_at, undefined);
+  assert.equal(event.properties.step_summaries[1].submitted_at, undefined);
+  assert.equal(event.properties.step_summaries[1].public_comment_id, undefined);
+  assert.equal(event.properties.step_summaries[1].thread_post_id, undefined);
   assert.equal(event.properties.research_comments_queued, 3);
   assert.equal(event.properties.research_first_pass_accepted, 2);
   assert.equal(event.properties.notification_reply_jobs_created, 1);
@@ -185,9 +187,18 @@ test('heartbeat summary exposes exact, plain operational evidence without public
           d1: { rowsRead: 1200, rowsWritten: 12 },
           aiUsage: { model: '@cf/google/gemma-4-26b', neuronsUsed: 900 },
           requestId: 'request-123',
-          agentIds: ['agent-1']
+          agentIds: ['agent-1'],
+          id: 'post-987',
+          valid: true,
+          invalid: false
         },
-        profileCheck: { status: 'verified', checkedAt: '2026-12-21T02:47:00.000Z' }
+        profileCheck: {
+          status: 'verified', checkedAt: '2026-12-21T02:47:00.000Z', profileName: 'rustybollocks', agentName: 'Rusty',
+          publicActivitySnapshot: {
+            recentPosts: [{ id: 'post-987', title: 'PRIVATE TITLE', content: 'PRIVATE POST BODY' }],
+            recentComments: [{ id: 'comment-987', content: 'PRIVATE COMMENT BODY' }]
+          }
+        }
       },
       steps: [{
         logicalHeartbeatId: 'rusty-online-20261221024500000',
@@ -283,13 +294,19 @@ test('heartbeat summary exposes exact, plain operational evidence without public
   assert.equal(properties.resource_usage.d1.rowsRead, 1200);
   assert.equal(properties.resource_usage.requestId, undefined);
   assert.equal(properties.resource_usage.agentIds, undefined);
+  assert.equal(properties.resource_usage.id, undefined);
+  assert.equal(properties.resource_usage.valid, true);
+  assert.equal(properties.resource_usage.invalid, false);
   assert.equal(properties.profile_check.status, 'verified');
+  assert.equal(properties.profile_check.profileName, undefined);
+  assert.equal(properties.profile_check.agentName, undefined);
+  assert.equal(properties.profile_check.publicActivitySnapshot, undefined);
   assert.equal(properties.step_summaries[0].research.discovery_requests_used, 7);
   assert.equal(properties.step_summaries[0].internal_action_budget.used, 15);
   assert.equal(properties.step_summaries[0].notification_reply_budget.used, 4);
 
   const serialized = JSON.stringify(event);
-  assert.doesNotMatch(serialized, /PRIVATE|actor-42|agent-1|request-123|https:\/\//u);
+  assert.doesNotMatch(serialized, /PRIVATE|actor-42|agent-1|request-123|rustybollocks|comment-123|post-123|comment-456|post-456|comment-987|post-987|https:\/\//u);
   assert.doesNotMatch(serialized, /notificationSync|socialPulse|recentInteractions|content|actorId/u);
   assert.ok(serialized.length < 16_384, 'one heartbeat event stays bounded');
 });
@@ -307,4 +324,59 @@ test('missing exact heartbeat identifiers remain missing instead of being invent
   assert.equal(event.properties.profile_b_attempted, null);
   assert.equal(event.properties.ordinary_comments_sent, null);
   assert.equal(event.properties.research_discovery_sources, null);
+});
+
+
+test('workflow launch defers the single summary until the durable Workflow finishes', async () => {
+  const reports = [];
+  const pending = [];
+  const scheduled = withPostHogHeartbeatReporting(
+    async () => ({ action: 'workflow-started', workflowInstanceId: 'rusty-online-1', status: 'workflow-started' }),
+    async input => { reports.push(input); return true; }
+  );
+  const result = await scheduled({ scheduledTime: 1_797_803_100_000 }, {}, { waitUntil(promise) { pending.push(promise); } });
+  await Promise.all(pending);
+  assert.equal(result.workflowInstanceId, 'rusty-online-1');
+  assert.equal(reports.length, 0);
+});
+
+test('Workflow result maps to a final content-free heartbeat summary', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-22T12:15:00.000Z'),
+    result: {
+      workflowResult: true,
+      heartbeatId: 'rusty-online-20261222121500000',
+      heartbeatStatus: 'complete',
+      workProfile: 'a',
+      operationMode: 'online',
+      envelope: { stepCount: 12 },
+      publicActionWrites: 1,
+      notificationSummary: { pendingWorkCount: 9, draftAttempts: 1, draftAccepted: 0, draftFailures: 1, notificationPageCursorAdvanced: false, notificationPageCursorHasMore: true }
+    }
+  });
+  assert.equal(event.properties.heartbeat_id, 'rusty-online-20261222121500000');
+  assert.equal(event.properties.status, 'completed');
+  assert.equal(event.properties.step_count, 12);
+  assert.equal(event.properties.public_writes, 1);
+  assert.equal(event.properties.profile_a_attempted, true);
+  assert.equal(event.properties.profile_b_attempted, false);
+  assert.equal(event.properties.notification_pending_work, 9);
+  assert.equal(event.properties.notification_draft_attempts, 1);
+  assert.equal(event.properties.notification_cursor_advanced, false);
+  assert.equal(JSON.stringify(event).includes('content'), false);
+});
+
+
+test('Workflow failure summary records only allow-listed source code and a safe source frame', () => {
+  const cause = Object.assign(new Error('private nested D1 failure detail'), { code: 'D1_ERROR' });
+  cause.stack = 'Error: private nested D1 failure detail\n    at query (file:///worker/src/heartbeat.js:42:7)';
+  const error = new Error('private wrapper failure', { cause });
+  error.stack = 'Error: private wrapper failure\n    at run (file:///worker/index.js:12:34)';
+
+  const event = buildPostHogHeartbeatEvent({ error });
+  assert.equal(event.properties.source_error_code, 'D1_ERROR');
+  assert.equal(event.properties.source_error_frame, 'index.js:12:34');
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /private|file:\/\/|heartbeat\.js/u);
+  assert.ok(serialized.length < 16_384);
 });

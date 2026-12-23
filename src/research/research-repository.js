@@ -52,6 +52,14 @@ export function createJsonResearchRepository({ filePath, clock = () => new Date(
         })
         .slice(0, boundedLimit);
     },
+    async getResearchRecord(id) {
+      if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
+        throw new TypeError('valid research record ID is required');
+      }
+      const state = await readState(filePath);
+      const record = state.records.find(item => item.id === id);
+      return record ? copy(record) : null;
+    },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       return update(state => { const i = state.records.findIndex(x => x.id === record.id); const saved = { ...record, updatedAt: clock() }; if (i < 0) state.records.push(saved); else state.records[i] = { ...state.records[i], ...saved }; return saved; });
@@ -86,6 +94,14 @@ export function createJsonResearchRepository({ filePath, clock = () => new Date(
         state.records[index] = saved;
         return saved;
       });
+    },
+    async getResearchRecord(id) {
+      if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
+        throw new TypeError('valid research record ID is required');
+      }
+      const state = await readState(filePath);
+      const record = state.records.find(item => item.id === id);
+      return record ? copy(record) : null;
     },
     async listResearchRecords({ kind, lane, limit = 500 } = {}) {
       const state = await readState(filePath);

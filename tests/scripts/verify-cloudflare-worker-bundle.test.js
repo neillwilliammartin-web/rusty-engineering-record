@@ -1,7 +1,76 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { extractIndexJsFromMultipart, verifyWorkerBundle } from '../../scripts/verify-cloudflare-worker-bundle.mjs';
+import { extractIndexJsFromMultipart, verifyWorkerBundle, verifyWorkflowBinding } from '../../scripts/verify-cloudflare-worker-bundle.mjs';
+
+test('verifies the deployed Worker has the fail-closed Workflow binding and exact class resource', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url.endsWith('/workers/scripts/rusty-worker/settings')) {
+      return Response.json({
+        success: true,
+        result: { bindings: [
+          { type: 'workflow', name: 'RUSTY_RESEARCH_WORKFLOW', workflow_name: 'rusty-research-workflow' },
+          { type: 'plain_text', name: 'RUSTY_WORKFLOW_REQUIRED', text: 'true' }
+        ] }
+      });
+    }
+    return Response.json({
+      success: true,
+      result: {
+        name: 'rusty-research-workflow',
+        script_name: 'rusty-worker',
+        class_name: 'RustyResearchWorkflow',
+        script_deleted: false,
+        schedules: []
+      }
+    });
+  };
+  const result = await verifyWorkflowBinding({ accountId: 'account', apiToken: 'token', workerName: 'rusty-worker', fetchImpl });
+  assert.equal(result.workflowName, 'rusty-research-workflow');
+  assert.equal(result.className, 'RustyResearchWorkflow');
+  assert.equal(result.workerCronRemainsAuthoritative, true);
+  assert.equal(calls.length, 2);
+});
+
+test('fails closed when the deployed Worker lacks the required Workflow binding or launcher flag', async () => {
+  await assert.rejects(verifyWorkflowBinding({
+    accountId: 'account',
+    apiToken: 'token',
+    workerName: 'rusty-worker',
+    fetchImpl: async () => Response.json({ success: true, result: { bindings: [] } })
+  }), /missing the required Rusty Workflow binding/);
+});
+
+test('fails closed when the Workflow resource has a duplicate native schedule', async () => {
+  let calls = 0;
+  await assert.rejects(verifyWorkflowBinding({
+    accountId: 'account',
+    apiToken: 'token',
+    workerName: 'rusty-worker',
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return Response.json({
+        success: true,
+        result: { bindings: [
+          { type: 'workflow', name: 'RUSTY_RESEARCH_WORKFLOW', workflow_name: 'rusty-research-workflow' },
+          { type: 'plain_text', name: 'RUSTY_WORKFLOW_REQUIRED', text: 'true' }
+        ] }
+      });
+      return Response.json({
+        success: true,
+        result: {
+          name: 'rusty-research-workflow',
+          script_name: 'rusty-worker',
+          class_name: 'RustyResearchWorkflow',
+          script_deleted: false,
+          schedules: [{ cron: '15,45 * * * *', next_instance: '2026-12-22T04:15:00.000Z' }]
+        }
+      });
+    }
+  }), /duplicate native schedule/);
+});
 
 test('extracts the exact index.js bytes from Cloudflare multipart content', () => {
   const boundary = 'rusty-test-boundary';

@@ -2,13 +2,14 @@ import { createFakeClock, createFakePlatform, createFakeStorage } from './fakes.
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createResourceLedger, getBudgetDecision } from '../../src/domain/resource-ledger.js';
 
-export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) {
+export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveIntent = true } = {}) {
   const clock = createFakeClock(now);
   const events = [];
   const platform = createFakePlatform();
   platform.readbacks.push(...visibleIds);
   const submit = platform.submit.bind(platform);
   const readPublic = platform.readPublic.bind(platform);
+  const apiOnlyPostIdSet = new Set(apiOnlyPostIds);
   const checkPublicProfile = platform.checkPublicProfile.bind(platform);
   platform.checkPublicProfile = async () => {
     events.push('profile-check');
@@ -18,13 +19,45 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
   platform.readPublic = async (id, intent, submission) => {
     events.push('readback');
     const result = await readPublic(id, intent, submission);
-    // A visible fake post models an author-filtered public Posts API list
-    // response. Tests may override this to exercise direct-link-only cases.
-    return intent?.kind === 'post' && result?.visible === true
-      ? { ...result, profileListed: true, renderedListed: null,
-          profileReadbackSource: 'public-profile-api-only-fallback',
-          readbackSource: 'test-public-profile-api-and-individual-readback' }
-      : result;
+    // Visible posts model the full public proof required for a green result:
+    // author-filtered API listing plus the exact rendered Posts-tab badge.
+    // Tests that need the weaker API-only case opt in with apiOnlyPostIds.
+    if (result?.visible !== true) return result;
+    if (intent?.kind === 'post') {
+      if (apiOnlyPostIdSet.has(id)) {
+        return {
+          ...result,
+          profileListed: true,
+          renderedListed: null,
+          profileReadbackSource: 'anonymous-public-profile-api-only',
+          renderedVerificationStatus: 'unknown',
+          renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
+          readbackSource: 'anonymous-public-individual-post-api'
+        };
+      }
+      return {
+        ...result,
+        profileListed: true,
+        renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
+        readbackSource: 'anonymous-public-individual-post-api'
+      };
+    }
+    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent?.kind)) {
+      return {
+        ...result,
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: result.remoteId,
+          found: true, verified: true
+        }
+      };
+    }
+    return result;
   };
 
   const storage = createFakeStorage();

@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rusty-local-worker-restart-test",
-  "main": "src/worker/isolated-test-entry.js",
+  "main": "src/worker/local-workflow-test-entry.js",
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
@@ -11,6 +11,13 @@
     "database_name": "rusty-local-worker-test",
     "database_id": "00000000-0000-4000-8000-000000000000",
     "migrations_dir": "migrations"
+  }],
+  "workflows": [{
+    "name": "rusty-local-workflow-persistence-proof",
+    "binding": "WORKFLOW_TEST",
+    "class_name": "RustyWorkflowPersistenceProof",
+    "limits": { "steps": 4 },
+    "concurrency": { "limit": 1 }
   }],
   "vars": {
     "MOLTBOOK_AGENT_NAME": "offline-test-agent",

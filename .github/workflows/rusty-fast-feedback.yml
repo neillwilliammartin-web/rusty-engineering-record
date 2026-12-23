@@ -34,6 +34,13 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
+      - name: Validate Source CI workflow with actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/rusty-source-ci.yml
+
       - name: Set up Node.js with npm cache
         uses: actions/setup-node@v4
         with:

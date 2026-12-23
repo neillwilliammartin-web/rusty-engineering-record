@@ -1,0 +1,1010 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  runResearchWorkflowLoop,
+  runResearchWorkflowUnitStep
+} from '../../src/worker/research-workflow-coordinator.js';
+import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
+import { planDiscussionDiscoverySources } from '../../src/platform/moltbook-research-sources.js';
+
+const now = '2026-12-21T20:45:00.000Z';
+
+function snapshot({
+  scopeId = 'heartbeat-scope',
+  workProfile = 'b',
+  used = {}
+} = {}) {
+  const profileLimits = {
+    a: { 'research-optional': 4, 'research-discovery': 4 },
+    b: { 'research-optional': 1, 'research-discovery': 7 },
+    all: { 'research-optional': 4, 'research-discovery': 4 }
+  }[workProfile];
+  const limits = {
+    'core-reads': 5,
+    notifications: 10,
+    'research-optional': profileLimits['research-optional'],
+    'research-discovery': profileLimits['research-discovery'],
+    'research-thread-reads': 3,
+    'public-actions': 8,
+    'authoritative-readback': 7,
+    'readback-recovery': 8
+  };
+  const lanes = Object.fromEntries(Object.entries(limits).map(([name, limit]) => {
+    const consumed = used[name] ?? 0;
+    return [name, { name, limit, used: consumed, remaining: limit - consumed }];
+  }));
+  return { version: 1, scopeId, workProfile, lanes };
+}
+
+function envelope({
+  heartbeatId = 'rusty-online-20261221204500000',
+  scopeId = 'heartbeat-scope',
+  workProfile = 'b',
+  phase = 'research-discovery',
+  workUnit = null,
+  stepCount = 0,
+  completedWorkUnitKeys = [],
+  subrequestBudgetSnapshot = snapshot({ scopeId, workProfile })
+} = {}) {
+  return createHeartbeatWorkflowEnvelope({
+    heartbeatId,
+    scopeId,
+    scheduledAt: now,
+    workProfile,
+    phase,
+    workUnit,
+    stepCount,
+    completedWorkUnitKeys,
+    subrequestBudgetSnapshot
+  });
+}
+
+function fakeRuntime({
+  repository = {},
+  initialSnapshot = snapshot(),
+  result = { workUnit: { kind: 'discussion-discovery', recordId: 'unit:one', completed: true } },
+  onCreate = null
+} = {}) {
+  let currentSnapshot = initialSnapshot;
+  const runtime = {
+    researchRepository: repository,
+    getSubrequestBudgetSnapshot() {
+      return currentSnapshot;
+    },
+    ports: {
+      research: {
+        async runCycle(input) {
+          const next = await result(input);
+          currentSnapshot = next.subrequestBudgetSnapshot ?? currentSnapshot;
+          return next;
+        }
+      }
+    }
+  };
+  return {
+    factory(_env, options) {
+      onCreate?.(options);
+      currentSnapshot = options.subrequestBudgetSnapshot;
+      return runtime;
+    },
+    runtime
+  };
+}
+
+test('coordinator requests one due conversation using completed Workflow IDs', async () => {
+  const conversation = {
+    id: 'conversation:one', kind: 'joined-conversation',
+    status: 'active', nextCheckAt: '2026-12-21T20:30:00.000Z',
+    followUpCount: 1
+  };
+  const calls = [];
+  const repository = {
+    async getNextJoinedConversationWorkUnit(input) {
+      calls.push(input);
+      return input.completedWorkUnitKeys.includes('conversation:' + conversation.id)
+        ? null : conversation;
+    },
+    async listDueJoinedConversations() {
+      throw new Error('coordinator must not load a conversation inventory');
+    },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => ({
+      workUnit: { ...input.workUnit, completed: true },
+      subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+    })
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ completedWorkUnitKeys: ['conversation:already-done'] }),
+    env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(calls.length, 2, 'refresh the one-row selector after completing the conversation');
+  assert.deepEqual(calls[0], {
+    now, maxFollowUps: 3,
+    completedWorkUnitKeys: ['conversation:already-done']
+  });
+  assert.deepEqual(calls[1], {
+    now, maxFollowUps: 3,
+    completedWorkUnitKeys: ['conversation:already-done', 'conversation:conversation:one']
+  });
+  assert.deepEqual(outcome.envelope.completedWorkUnitKeys, [
+    'conversation:already-done', 'conversation:conversation:one'
+  ]);
+});
+
+test('selects and completes one due conversation as a durable bounded unit', async () => {
+  const conversation = {
+    id: 'conversation:one',
+    status: 'active',
+    nextCheckAt: '2026-12-21T20:30:00.000Z'
+  };
+  const repository = {
+    async listDueJoinedConversations() { return [conversation]; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  let observedUnit;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({ scopeId: 'heartbeat-scope', used: { 'research-optional': 1 } })
+      };
+    }
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope(),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.deepEqual(observedUnit, { kind: 'conversation', recordId: conversation.id });
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.envelope.stepCount, 1);
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.deepEqual(outcome.envelope.completedWorkUnitKeys, ['conversation:conversation:one']);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+});
+
+test('a completed conversation refreshes candidate selection before discovery', async () => {
+  const conversation = {
+    id: 'conversation:priority',
+    status: 'active',
+    nextCheckAt: '2026-12-21T20:30:00.000Z'
+  };
+  const candidate = {
+    id: 'discussion-candidate:waiting',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 8
+  };
+  const candidateQueries = [];
+  const repository = {
+    async listDueJoinedConversations() { return [conversation]; },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      candidateQueries.push(input);
+      return candidate;
+    },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  let observedUnit;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({ scopeId: 'heartbeat-scope' })
+      };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope(), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.deepEqual(observedUnit, { kind: 'conversation', recordId: conversation.id });
+  assert.deepEqual(outcome.nextWorkUnit, {
+    kind: 'discussion-candidate', recordId: candidate.id
+  });
+  assert.equal(candidateQueries.length, 1);
+  assert.deepEqual(candidateQueries[0].completedWorkUnitKeys, [
+    'conversation:' + conversation.id
+  ]);
+});
+
+test('selects one saved discussion candidate without repeating discovery', async () => {
+  const candidate = {
+    id: 'discussion-candidate:one',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 9
+  };
+  const candidateSelectionCalls = [];
+  const feedCursorLookups = [];
+  const repository = {
+    async listDueJoinedConversations() { return []; },
+    async getResearchRecord(id) {
+      feedCursorLookups.push(id);
+      return null;
+    },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      candidateSelectionCalls.push(input);
+      return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
+        ? null : candidate;
+    },
+    async listDiscussionCandidateWorkUnits() {
+      throw new Error('candidate selection must request one eligible D1 row');
+    },
+    async listResearchRecords({ kind } = {}) {
+      if (kind === 'feed-scan-cursor') return [];
+      throw new Error('candidate selection must not load the full record inventory');
+    },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  let observedUnit;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({
+          scopeId: 'heartbeat-scope',
+          used: { 'research-thread-reads': 1 }
+        })
+      };
+    }
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope(),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
+  assert.equal(candidateSelectionCalls.length, 2, 'select one candidate initially and refresh one row after completing it');
+  assert.deepEqual(feedCursorLookups, ['feed-scan-cursor:b'],
+    'the next RSS lane should load only its exact cursor record, not scan the research history');
+  assert.deepEqual(candidateSelectionCalls[0].completedWorkUnitKeys, []);
+  assert.deepEqual(candidateSelectionCalls[1].completedWorkUnitKeys, ['discussion-candidate:' + candidate.id]);
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+});
+
+test('selects a due discovery unit only after no conversation or saved candidate is eligible', async () => {
+  const repository = {
+    async listDueJoinedConversations() { return []; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return null; }
+  };
+  let observedUnit;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({
+          scopeId: 'heartbeat-scope',
+          used: { 'research-discovery': 1 }
+        })
+      };
+    }
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope(),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.deepEqual(observedUnit, {
+    kind: 'discussion-source',
+    recordId: 'rusty-online-20261221204500000:posts:new'
+  });
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+});
+
+test('Profile A does not query or select joined conversations', async () => {
+  const repository = {
+    async listDueJoinedConversations() {
+      throw new Error('Profile A must not read joined conversations');
+    },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return null; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    initialSnapshot: snapshot({ scopeId: 'heartbeat-scope', workProfile: 'a' }),
+    result: async input => ({
+      workUnit: { ...input.workUnit, completed: true },
+      subrequestBudgetSnapshot: snapshot({ scopeId: 'heartbeat-scope', workProfile: 'a' })
+    })
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'a' }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.workUnit.kind, 'discussion-source');
+  assert.equal(outcome.status, 'completed');
+});
+
+test('an incomplete unit remains active and carries consumed budgets into the next runtime', async () => {
+  const activeUnit = { kind: 'discussion-candidate', recordId: 'discussion-candidate:resume' };
+  const initial = envelope({
+    phase: 'discussion-candidate',
+    workUnit: activeUnit
+  });
+  const afterRead = snapshot({
+    scopeId: 'heartbeat-scope',
+    used: { 'research-discovery': 7, 'research-thread-reads': 1 }
+  });
+  let createCount = 0;
+  let observedRestore;
+  const fake = fakeRuntime({
+    initialSnapshot: initial.subrequestBudgetSnapshot,
+    result: async () => ({
+      workUnit: { ...activeUnit, completed: false },
+      subrequestBudgetSnapshot: afterRead
+    }),
+    onCreate(options) {
+      createCount += 1;
+      observedRestore = options.subrequestBudgetSnapshot;
+    }
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: initial,
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.deepEqual(outcome.envelope.workUnit, activeUnit);
+  assert.deepEqual(outcome.envelope.completedWorkUnitKeys, []);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+  assert.equal(createCount, 1);
+  assert.deepEqual(observedRestore, initial.subrequestBudgetSnapshot);
+
+  const second = fakeRuntime({
+    repository: {
+      async listDueJoinedConversations() { return []; },
+      async listResearchRecords() { return []; },
+      async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+    },
+    initialSnapshot: afterRead,
+    result: async () => ({
+      workUnit: { ...activeUnit, completed: true },
+      subrequestBudgetSnapshot: afterRead
+    }),
+    onCreate(options) {
+      assert.equal(options.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+      assert.equal(options.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+    }
+  });
+  const resumed = await runResearchWorkflowUnitStep({
+    envelope: outcome.envelope,
+    env: {},
+    now,
+    runtimeFactory: second.factory
+  });
+  assert.equal(resumed.status, 'completed');
+  assert.equal(resumed.envelope.workUnit, null);
+  assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
+    'discussion-candidate:discussion-candidate:resume'
+  ]);
+});
+
+test('a completed discovery unit selects one saved candidate after all source units are complete', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const completedSourceKeys = sourcePlan.map(source =>
+    'discussion-source:' + heartbeatId + ':' + source.sourceId);
+  const finalizationKey = 'discussion-discovery:discussion-discovery:' + heartbeatId;
+  const candidate = {
+    id: 'discussion-candidate:created-by-discovery',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 9
+  };
+  let savedCandidates = [];
+  const repository = {
+    async listDueJoinedConversations() { return []; },
+    async listResearchRecords() { return savedCandidates; },
+    async getSchedule() { return null; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      if (input.workUnit.kind === 'discussion-discovery') savedCandidates = [candidate];
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({
+          scopeId: 'heartbeat-scope',
+          used: input.workUnit.kind === 'discussion-discovery'
+            ? { 'research-discovery': 7 }
+            : { 'research-discovery': 7, 'research-thread-reads': 1 }
+        })
+      };
+    }
+  });
+
+  const first = await runResearchWorkflowUnitStep({
+    envelope: envelope({ completedWorkUnitKeys: completedSourceKeys }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+  assert.equal(first.workUnit.kind, 'discussion-discovery');
+  assert.deepEqual(first.envelope.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: candidate.id
+  });
+  assert.equal(first.envelope.phase, 'discussion-candidate');
+  assert.deepEqual(first.envelope.completedWorkUnitKeys, [
+    ...completedSourceKeys,
+    finalizationKey
+  ]);
+
+  const second = await runResearchWorkflowUnitStep({
+    envelope: first.envelope,
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+  assert.equal(second.workUnit.kind, 'discussion-candidate');
+  assert.equal(second.envelope.phase, 'complete');
+  assert.equal(second.envelope.workUnit, null);
+  assert.deepEqual(second.envelope.completedWorkUnitKeys, [
+    ...completedSourceKeys,
+    finalizationKey,
+    'discussion-candidate:' + candidate.id
+  ]);
+  assert.equal(second.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(second.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+});
+
+test('an envelope with no remaining research work completes without invoking the research port', async () => {
+  const repository = {
+    async listDueJoinedConversations() { return []; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async () => {
+      throw new Error('research port must not run when no unit is selected');
+    }
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope(),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.equal(outcome.envelope.stepCount, 1);
+  assert.equal(outcome.envelope.workUnit, null);
+});
+
+
+test('durable Workflow loop replays one source checkpoint without repeating its read and restores budgets after restart', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const candidate = {
+    id: 'discussion-candidate:loop-resume',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 9
+  };
+  const sourceRecords = new Map();
+  let candidates = [];
+  let schedule = null;
+  let runtimeCreations = 0;
+  let sourceRuns = 0;
+  let discoveryRuns = 0;
+  let candidateRuns = 0;
+  let publicWriteCalls = 0;
+  const repository = {
+    async listDueJoinedConversations() { return []; },
+    async listResearchRecords() { return candidates; },
+    async getSchedule() { return schedule; },
+    async setSchedule(_name, value) { schedule = value; },
+    async getResearchRecord(id) { return sourceRecords.get(id) ?? null; },
+    async saveResearchRecord(record) {
+      sourceRecords.set(record.id, record);
+      return record;
+    }
+  };
+  const stepResults = new Map();
+  const stepNames = [];
+  const stepOptions = [];
+  const step = {
+    async do(name, options, callback) {
+      stepNames.push(name);
+      stepOptions.push(options);
+      if (stepResults.has(name)) return structuredClone(stepResults.get(name));
+      const result = await callback();
+      stepResults.set(name, structuredClone(result));
+      return result;
+    }
+  };
+  const runtimeFactory = (_env, options) => {
+    runtimeCreations += 1;
+    let currentSnapshot = options.subrequestBudgetSnapshot;
+    if (runtimeCreations === 2) {
+      assert.equal(currentSnapshot.lanes['research-discovery'].used, 1);
+      assert.equal(currentSnapshot.lanes['research-thread-reads'].used, 0);
+    }
+    return {
+      researchRepository: repository,
+      getSubrequestBudgetSnapshot() { return currentSnapshot; },
+      ports: {
+        research: {
+          async runCycle({ workUnit }) {
+            if (workUnit.kind === 'discussion-source') {
+              sourceRuns += 1;
+              const scanId = workUnit.recordId.slice(0, workUnit.recordId.indexOf(':'));
+              const sourceId = workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1);
+              const expectedScanId = 'scan-' + Date.parse(now);
+              assert.equal(scanId, expectedScanId, 'source unit retains the schedule-anchored scan identity');
+              const source = sourcePlan.find(item => item.sourceId === sourceId);
+              assert.ok(source, 'Workflow resumes the exact planned source descriptor');
+              const used = currentSnapshot.lanes['research-discovery'].used + 1;
+              currentSnapshot = snapshot({
+                scopeId: 'heartbeat-scope',
+                used: { 'research-discovery': used }
+              });
+              const record = {
+                id: 'discussion-source:' + scanId + ':' + sourceId,
+                kind: 'discussion-discovery-source',
+                heartbeatId,
+                sourceId,
+                type: source.type,
+                broadDiscovery: source.broadDiscovery === true,
+                status: 'available',
+                posts: [],
+                diagnostic: { source: sourceId, status: 'available', itemCount: 0 },
+                subrequestBudgetSnapshot: currentSnapshot
+              };
+              sourceRecords.set(record.id, record);
+            } else if (workUnit.kind === 'discussion-discovery') {
+              discoveryRuns += 1;
+              assert.equal([...sourceRecords.values()].filter(record => record.kind === 'discussion-discovery-source').length, 7, 'all seven Profile B source checkpoints exist before aggregation');
+              candidates = [candidate];
+              schedule = '2026-12-21T21:00:00.000Z';
+            } else if (workUnit.kind === 'discussion-candidate') {
+              candidateRuns += 1;
+              currentSnapshot = snapshot({
+                scopeId: 'heartbeat-scope',
+                used: { 'research-discovery': 7, 'research-thread-reads': 1 }
+              });
+            } else {
+              throw new Error('unexpected research unit kind: ' + workUnit.kind);
+            }
+            return {
+              workUnit: { ...workUnit, completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
+          }
+        }
+      },
+      async performPublicWrite() {
+        publicWriteCalls += 1;
+        throw new Error('research Workflow loop must not perform public writes');
+      }
+    };
+  };
+
+  const initial = envelope();
+  const first = await runResearchWorkflowLoop({
+    step,
+    envelope: initial,
+    env: {},
+    now,
+    runtimeFactory,
+    maxSteps: 1
+  });
+  assert.equal(first.status, 'step-limit');
+  assert.equal(first.executedSteps, 1);
+  assert.equal(first.envelope.stepCount, 1);
+  assert.deepEqual(first.envelope.workUnit, {
+    kind: 'discussion-source',
+    recordId: 'scan-' + Date.parse(now) + ':posts:hot'
+  });
+  assert.equal(first.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+
+  const replay = await runResearchWorkflowLoop({
+    step,
+    envelope: initial,
+    env: {},
+    now,
+    runtimeFactory() {
+      throw new Error('a persisted source step must replay without recreating the runtime');
+    },
+    maxSteps: 1
+  });
+  assert.equal(replay.status, 'step-limit');
+  assert.deepEqual(replay.envelope, first.envelope);
+  assert.equal(runtimeCreations, 1);
+  assert.equal(sourceRuns, 1);
+
+  const resumed = await runResearchWorkflowLoop({
+    step,
+    envelope: first.envelope,
+    env: {},
+    now,
+    runtimeFactory,
+    maxSteps: 8
+  });
+  assert.equal(resumed.status, 'complete');
+  assert.equal(resumed.executedSteps, 8);
+  assert.equal(resumed.envelope.phase, 'complete');
+  assert.equal(resumed.envelope.stepCount, 9);
+  assert.equal(resumed.envelope.workUnit, null);
+  assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+  assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
+    ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + ':' + source.sourceId),
+    'discussion-discovery:discussion-discovery:scan-' + Date.parse(now),
+    'discussion-candidate:' + candidate.id
+  ]);
+  assert.equal(sourceRuns, 7);
+  assert.equal(discoveryRuns, 1);
+  assert.equal(candidateRuns, 1);
+  assert.equal(runtimeCreations, 9);
+  assert.equal(publicWriteCalls, 0);
+  assert.equal(stepNames.length, 10, 'the replay reuses the first source step without rerunning its callback');
+  assert.equal(new Set(stepNames).size, 9);
+  assert.ok(stepOptions.every(options => options.retries?.limit === 0));
+});
+
+test('durable Workflow loop stops after one incomplete unit instead of retrying it in the same heartbeat', async () => {
+  const activeUnit = { kind: 'discussion-candidate', recordId: 'discussion-candidate:defer' };
+  const initial = envelope({ phase: 'discussion-candidate', workUnit: activeUnit });
+  const afterRead = snapshot({
+    scopeId: 'heartbeat-scope',
+    used: { 'research-discovery': 7, 'research-thread-reads': 1 }
+  });
+  let runtimeCreations = 0;
+  let researchCalls = 0;
+  const stepNames = [];
+  const step = {
+    async do(name, options, callback) {
+      stepNames.push(name);
+      assert.equal(options.retries?.limit, 0);
+      return callback();
+    }
+  };
+
+  const outcome = await runResearchWorkflowLoop({
+    step,
+    envelope: initial,
+    env: {},
+    now,
+    maxSteps: 5,
+    runtimeFactory(_env, options) {
+      runtimeCreations += 1;
+      assert.equal(options.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 0);
+      return {
+        getSubrequestBudgetSnapshot() { return afterRead; },
+        ports: {
+          research: {
+            async runCycle() {
+              researchCalls += 1;
+              return {
+                workUnit: { ...activeUnit, completed: false },
+                subrequestBudgetSnapshot: afterRead
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.executedSteps, 1);
+  assert.deepEqual(outcome.envelope.workUnit, activeUnit);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
+  assert.equal(runtimeCreations, 1);
+  assert.equal(researchCalls, 1);
+  assert.equal(stepNames.length, 1);
+});
+
+test('durable Workflow loop respects the 43-work-step ceiling before creating a step or runtime', async () => {
+  const current = envelope({ phase: 'conversation', workUnit: { kind: 'conversation', recordId: 'conversation:ceiling' }, stepCount: 43 });
+  let stepCalls = 0;
+  let runtimeCalls = 0;
+  const outcome = await runResearchWorkflowLoop({
+    step: { async do() { stepCalls += 1; throw new Error('step must not run'); } },
+    envelope: current,
+    env: {},
+    now,
+    runtimeFactory() { runtimeCalls += 1; throw new Error('runtime must not be created'); }
+  });
+  assert.equal(outcome.status, 'step-ceiling');
+  assert.deepEqual(outcome.envelope, current);
+  assert.equal(outcome.executedSteps, 0);
+  assert.equal(stepCalls, 0);
+  assert.equal(runtimeCalls, 0);
+});
+
+test('the 43-work-step ceiling preserves an active unit without creating a fresh runtime', async () => {
+  const activeUnit = { kind: 'conversation', recordId: 'conversation:keep-for-next-slot' };
+  const current = envelope({
+    phase: 'conversation',
+    workUnit: activeUnit,
+    stepCount: 43
+  });
+  let runtimeCreated = false;
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: current,
+    env: {},
+    now,
+    runtimeFactory() {
+      runtimeCreated = true;
+      throw new Error('runtime must not be created after the step ceiling');
+    }
+  });
+
+  assert.equal(outcome.status, 'step-ceiling');
+  assert.deepEqual(outcome.envelope, current);
+  assert.deepEqual(outcome.workUnit, activeUnit);
+  assert.equal(runtimeCreated, false);
+});
+
+test('rejects a missing heartbeat-scoped runtime before attempting research', async () => {
+  let runtimeCreated = false;
+  await assert.rejects(
+    runResearchWorkflowUnitStep({
+      envelope: envelope(),
+      env: {},
+      now,
+      runtimeFactory() {
+        runtimeCreated = true;
+        return {};
+      }
+    }),
+    /missing its budget snapshot or research port/u
+  );
+  assert.equal(runtimeCreated, true);
+});
+
+test('completed discovery source step advances to the next planned source with the same budget snapshot', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const currentSnapshot = snapshot({
+    scopeId: heartbeatId,
+    workProfile: 'a',
+    used: { 'research-discovery': 1 }
+  });
+  const current = envelope({
+    heartbeatId,
+    scopeId: heartbeatId,
+    workProfile: 'a',
+    phase: 'discussion-discovery',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' },
+    subrequestBudgetSnapshot: currentSnapshot
+  });
+  const repository = {
+    async listResearchRecords() { return []; },
+    async getSchedule() { return null; }
+  };
+  let runInput = null;
+  const runtime = {
+    researchRepository: repository,
+    getSubrequestBudgetSnapshot() { return currentSnapshot; },
+    ports: {
+      research: {
+        async runCycle(input) {
+          runInput = input;
+          return {
+            workUnit: { completed: true },
+            subrequestBudgetSnapshot: currentSnapshot
+          };
+        }
+      }
+    }
+  };
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: current,
+    env: {},
+    now,
+    runtimeFactory(_env, options) {
+      assert.deepEqual(options.subrequestBudgetSnapshot, currentSnapshot);
+      return runtime;
+    }
+  });
+  assert.equal(typeof runInput.getSubrequestBudgetSnapshot, 'function');
+  assert.deepEqual(outcome.nextWorkUnit, {
+    kind: 'discussion-source',
+    recordId: heartbeatId + ':posts:hot'
+  });
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+  assert.equal(outcome.status, 'completed');
+});
+
+
+test('discovery source selection reuses one schedule-anchored scan ID across heartbeat IDs', async () => {
+  const records = new Map();
+  const schedules = new Map();
+  const repository = {
+    async getSchedule(name) { return schedules.get(name) ?? null; },
+    async setSchedule(name, value) { schedules.set(name, new Date(value).toISOString()); return schedules.get(name); },
+    async getResearchRecord(id) { return records.get(id) ?? null; },
+    async saveResearchRecord(record) {
+      const saved = { ...record };
+      records.set(record.id, saved);
+      return saved;
+    },
+    async createResearchRecordIfAbsent(record) {
+      if (records.has(record.id)) return { created: false, record: records.get(record.id) };
+      const saved = { ...record };
+      records.set(record.id, saved);
+      return { created: true, record: saved };
+    },
+    async listResearchRecords({ kind } = {}) {
+      return [...records.values()].filter(item => !kind || item.kind === kind);
+    },
+    async listDueJoinedConversations() { return []; }
+  };
+  const observed = [];
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observed.push({ heartbeatId: input.heartbeatId, workUnit: input.workUnit });
+      return {
+        workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+      };
+    }
+  });
+  const first = await runResearchWorkflowUnitStep({
+    envelope: envelope({ heartbeatId: 'heartbeat-first' }),
+    env: {}, now, runtimeFactory: fake.factory
+  });
+  const second = await runResearchWorkflowUnitStep({
+    envelope: envelope({ heartbeatId: 'heartbeat-second' }),
+    env: {}, now: '2026-12-21T21:15:00.000Z', runtimeFactory: fake.factory
+  });
+
+  assert.equal(first.status, 'incomplete');
+  assert.equal(second.status, 'incomplete');
+  assert.equal(observed.length, 2);
+  assert.equal(observed[0].heartbeatId, 'heartbeat-first');
+  assert.equal(observed[1].heartbeatId, 'heartbeat-second');
+  assert.equal(observed[0].workUnit.kind, 'discussion-source');
+  assert.equal(observed[0].workUnit.recordId, observed[1].workUnit.recordId);
+  assert.match(observed[0].workUnit.recordId, /^scan-\d+:posts:new$/u);
+  assert.equal(records.size, 1, 'the same persisted plan is reused rather than creating a new heartbeat-scoped plan');
+});
+
+
+test('an active discovery scan keeps its saved source rotation when the heartbeat profile changes', async () => {
+  const scanId = 'scan-1797885000000';
+  const savedSource = { sourceId: 'submolt:philosophy', type: 'submolt', submolt: 'philosophy' };
+  const plan = {
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [savedSource]
+  };
+  const repository = {
+    async getSchedule() { return '2026-12-21T20:30:00.000Z'; },
+    async getResearchRecord(id) { return id === plan.id ? plan : null; },
+    async saveResearchRecord() { throw new Error('an existing scan plan must not be replaced'); },
+    async listResearchRecords() { return []; },
+    async listDueJoinedConversations() { return []; }
+  };
+  let observedUnit;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+      };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ heartbeatId: 'heartbeat-profile-b', workProfile: 'b' }),
+    env: {}, now: '2026-12-21T21:15:00.000Z', runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.deepEqual(observedUnit, {
+    kind: 'discussion-source',
+    recordId: scanId + ':submolt:philosophy'
+  });
+});
+
+
+test('selects one due RSS feed after protected discussion discovery is complete', async () => {
+  const repository = {
+    async listResearchRecords({ kind }) { return kind === 'feed-scan-cursor' ? [] : []; },
+    async getSchedule(key) {
+      if (key === 'discussions') return '2026-12-21T21:00:00.000Z';
+      if (key === 'feeds:b') return null;
+      return null;
+    },
+    async setSchedule() { return '2026-12-21T19:00:00.000Z'; },
+    async getResearchRecord() { return null; },
+    async saveResearchRecord() { throw new Error('no new discovery plan expected'); }
+  };
+  let selected;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      selected = input.workUnit;
+      return { workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'b' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(outcome.status, 'incomplete');
+  assert.deepEqual(selected, { kind: 'rss-feed', recordId: 'b:openai-news' });
+});
+
+test('active RSS cursor resumes despite the ordinary schedule retry window', async () => {
+  const repository = {
+    async listResearchRecords({ kind }) {
+      return kind === 'feed-scan-cursor' ? [{
+        id: 'feed-scan-cursor:a', kind: 'feed-scan-cursor',
+        status: 'active', nextFeedId: 'huggingface-blog'
+      }] : [];
+    },
+    async getSchedule(key) {
+      if (key === 'discussions') return '2026-12-21T21:00:00.000Z';
+      if (key === 'feeds:a') return '2026-12-21T21:00:00.000Z';
+      return null;
+    },
+    async setSchedule() { return '2026-12-21T19:00:00.000Z'; },
+    async getResearchRecord(id) {
+      return id === 'feed-scan-cursor:a' ? {
+        id, kind: 'feed-scan-cursor', status: 'active', nextFeedId: 'huggingface-blog'
+      } : null;
+    },
+    async saveResearchRecord() { throw new Error('no new discovery plan expected'); }
+  };
+  let selected;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      selected = input.workUnit;
+      return { workUnit: { ...input.workUnit, completed: false },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'a' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(outcome.status, 'incomplete');
+  assert.deepEqual(selected, { kind: 'rss-feed', recordId: 'a:huggingface-blog' });
+});

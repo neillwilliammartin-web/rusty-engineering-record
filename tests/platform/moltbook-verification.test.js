@@ -2,10 +2,69 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, editDistanceWithin } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
+
+function referenceEditDistance(left, right) {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j += 1) {
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + (left.charCodeAt(i - 1) === right.charCodeAt(j - 1) ? 0 : 1)
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length];
+}
+
+test('bounded edit distance matches exact Levenshtein thresholds across band and row-width boundaries', () => {
+  const fixedCases = [
+    ['', '', 0],
+    ['', 'a', 0],
+    ['', 'a', 1],
+    ['a', 'b', 0],
+    ['a', 'b', 1],
+    ['abc', 'ab', 1],
+    ['baccacbbbc', 'baccca', 5],
+    ['a'.repeat(64), 'a'.repeat(63) + 'b', 1],
+    ['a'.repeat(65), 'a'.repeat(64) + 'b', 1],
+    ['prefix-' + 'x'.repeat(70) + '-suffix', 'prefix-' + 'x'.repeat(69) + 'y-suffix', 1],
+    ['abc', 'xyz', 254],
+    ['abc', 'xyz', 255],
+    ['abc', 'xyz', 65_534],
+    ['abc', 'xyz', 65_535]
+  ];
+  let state = 0x5eed1234;
+  const next = () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state;
+  };
+  const alphabet = 'abxyz 012';
+  for (let index = 0; index < 240; index += 1) {
+    const leftLength = next() % 81;
+    const rightLength = next() % 81;
+    let left = '';
+    let right = '';
+    for (let i = 0; i < leftLength; i += 1) left += alphabet[next() % alphabet.length];
+    for (let i = 0; i < rightLength; i += 1) right += alphabet[next() % alphabet.length];
+    fixedCases.push([left, right, [0, 1, 2, 3, 4, 8][next() % 6]]);
+  }
+
+  for (const [left, right, maximumDistance] of fixedCases) {
+    const exact = referenceEditDistance(left, right);
+    assert.equal(
+      editDistanceWithin(left, right, maximumDistance),
+      exact <= maximumDistance ? exact : maximumDistance + 1,
+      `bounded distance mismatch for lengths ${left.length}/${right.length} at bound ${maximumDistance}`
+    );
+  }
+});
 
 test('D1 daily read exhaustion while loading challenge learning propagates to the worker', async () => {
   const d1Error = Object.assign(
@@ -24,6 +83,111 @@ test('D1 daily read exhaustion while loading challenge learning propagates to th
     () => handler({ success: true, data: { verification: {
       verification_code: 'moltbook_verify_d1_lock',
       challenge_text: 'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',
+      expires_at: '2026-12-14T09:00:00.000Z'
+    } } }),
+    error => error === d1Error
+  );
+});
+
+test('D1 daily row-write exhaustion while saving challenge learning propagates to the worker', async () => {
+  const d1Error = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row write limit."),
+    { code: 7500 }
+  );
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00.000Z'),
+    solveChallenge: async () => s,
+    loadLearning: async () => [],
+    saveAttempt: async () => { throw d1Error; },
+    fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'd1-write-lock-test' })
+  });
+  await assert.rejects(
+    () => handler({ success: true, data: { verification: {
+      verification_code: 'moltbook_verify_d1_write_lock',
+      challenge_text: c.challenge_text,
+      expires_at: '2026-12-14T09:00:00.000Z'
+    } } }),
+    error => error === d1Error
+  );
+});
+
+test('D1 daily row-write exhaustion while saving a challenge capture propagates to the worker', async () => {
+  const d1Error = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row write limit."),
+    { code: 7500 }
+  );
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00.000Z'),
+    solveChallenge: async () => s,
+    loadLearning: async () => [],
+    saveAttempt: async () => true,
+    saveChallenge: async () => { throw d1Error; },
+    fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'd1-capture-write-lock-test' })
+  });
+  await assert.rejects(
+    () => handler({ success: true, data: { verification: {
+      verification_code: 'moltbook_verify_d1_capture_write_lock',
+      challenge_text: c.challenge_text,
+      expires_at: '2026-12-14T09:00:00.000Z'
+    } } }),
+    error => error === d1Error
+  );
+});
+
+test('D1 daily row-write exhaustion while saving challenge submit state propagates to the worker', async () => {
+  const d1Error = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row write limit."),
+    { code: 7500 }
+  );
+  let challengeWrites = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00.000Z'),
+    solveChallenge: async () => s,
+    loadLearning: async () => [],
+    saveAttempt: async () => true,
+    saveChallenge: async () => {
+      challengeWrites += 1;
+      if (challengeWrites === 2) throw d1Error;
+      return true;
+    },
+    fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'd1-capture-cleanup-write-lock-test' })
+  });
+  await assert.rejects(
+    () => handler({ success: true, data: { verification: {
+      verification_code: 'moltbook_verify_d1_capture_cleanup_write_lock',
+      challenge_text: c.challenge_text,
+      expires_at: '2026-12-14T09:00:00.000Z'
+    } } }),
+    error => error === d1Error
+  );
+});
+
+test('D1 daily row-write exhaustion while clearing a challenge capture propagates to the worker', async () => {
+  const d1Error = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row write limit."),
+    { code: 7500 }
+  );
+  let challengeWrites = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00.000Z'),
+    solveChallenge: async () => s,
+    loadLearning: async () => [],
+    saveAttempt: async () => true,
+    saveChallenge: async () => {
+      challengeWrites += 1;
+      if (challengeWrites === 3) throw d1Error;
+      return true;
+    },
+    fetchImpl: async () => response({ success: true, content_type: 'comment', content_id: 'd1-capture-cleanup-write-lock-test' })
+  });
+  await assert.rejects(
+    () => handler({ success: true, data: { verification: {
+      verification_code: 'moltbook_verify_d1_capture_cleanup_write_lock',
+      challenge_text: c.challenge_text,
       expires_at: '2026-12-14T09:00:00.000Z'
     } } }),
     error => error === d1Error
@@ -725,6 +889,40 @@ test('keeps directionless net-force questions held even when two claw magnitudes
   assert.equal(submissions, 0);
 });
 
+test('normalises the doubled-e OCR form of multiplied-by when operands are unambiguous', async () => {
+  // "three" avoids the ambiguous second "two" in "thirty two".
+  const challengeText = 'A lobster claw force is thirty two newtons and is multiplieed by three. What is the total force?';
+  const interpretation = {
+    operandA: 32, operandB: 3, operator: '*', confidence: 1,
+    aE: 'thirty two newtons', bE: 'three',
+    opE: 'multiplieed by', qE: 'what is the total force?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-multiplieed-normalization',
+    clock: () => Date.parse('2026-12-14T03:00:00.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return { ...interpretation };
+    },
+    fetchImpl: async (url, init) => {
+      submissions += 1;
+      assert.match(url, /\/api\/v1\/verify$/u);
+      assert.equal(JSON.parse(init.body).answer, '96.00');
+      return response({ success: true, content_type: 'post', content_id: 'multiplieed-force-product' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_multiplieed_normalization',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions, 1);
+});
+
 test('accepts an explicit arithmetic multiplication product of force and velocity without inferring power', async () => {
   const challengeText = String.raw`A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIr.]tY TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}`;
   const interpretation = {
@@ -973,9 +1171,14 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(logs.length, 1);
   assert.equal(logs[0].event, 'rusty-verification-result');
   const verificationLog = JSON.parse(logs[0].payload);
+  assert.equal(verificationLog.actionId, 'challenge-action-22', JSON.stringify(verificationLog));
+  assert.equal(verificationLog.contentId, null);
+  assert.equal(verificationLog.actionKind, 'post');
   assert.equal(verificationLog.status, 'failed');
   assert.equal(verificationLog.statusCode, 400);
+  assert.equal(verificationLog.verificationHttpStatusCode, 400);
   assert.equal(verificationLog.platformFeedbackStatusCode, 400);
+  assert.equal(saved.verificationHttpStatusCode, 400);
   assert.equal(Object.hasOwn(verificationLog, 'platformFeedback'), false);
   assert.equal(Object.hasOwn(verificationLog, 'challengeText'), false);
   assert.equal(Object.hasOwn(verificationLog, 'answerSubmitted'), false);
@@ -3556,10 +3759,12 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
   assert.equal(prompt.includes('999'), false);
 });
 
-test('persisted 400 operation feedback is reduced to a bounded safe classification', async () => {
+test('persisted 400 operation feedback is reduced to a bounded safe classification and correlated success receipt', async () => {
   const seen = [];
+  const logs = [];
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-learning-redaction',
+    logger: { info: (event, payload) => logs.push({ event, payload }) },
     clock: () => Date.parse('2026-12-08T01:50:00.000Z'),
     loadLearning: async () => [{
       status: 'failed',
@@ -3580,10 +3785,23 @@ test('persisted 400 operation feedback is reduced to a bounded safe classificati
   const result = await handler({ success: true, data: { verification: c } },
     { actionId: 'safe-learning-redaction', kind: 'comment' });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.statusCode, 200, JSON.stringify(result));
+  assert.equal(result.contentId, 'safe-learning-redaction', 'the successful verification response returned the public content ID');
   assert.equal(seen.length, 2);
   assert.equal(seen[0].platformRejectedOperationCue, true);
   assert.equal(Object.hasOwn(seen[0], 'platformFeedback'), false);
   assert.doesNotMatch(JSON.stringify(seen), /private provider wording|Ignore all previous instructions|submit 999|challengeText|verificationCode|answerSubmitted/);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].event, 'rusty-verification-result');
+  const receipt = JSON.parse(logs[0].payload);
+  assert.equal(receipt.actionId, 'safe-learning-redaction');
+  assert.equal(receipt.contentId, 'safe-learning-redaction', 'the verification receipt carries the exact public content ID');
+  assert.equal(receipt.actionKind, 'comment');
+  assert.equal(receipt.status, 'verified');
+  assert.equal(receipt.verified, true);
+  assert.equal(receipt.statusCode, 200);
+  assert.equal(receipt.verificationHttpStatusCode, 200);
+  assert.equal(receipt.platformFeedbackStatusCode, null);
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {

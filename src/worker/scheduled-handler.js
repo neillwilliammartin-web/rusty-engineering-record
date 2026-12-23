@@ -1,5 +1,5 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
-import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError } from '../application/heartbeat-reporting.js';
+import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -11,7 +11,6 @@ function safeErrorName(error) {
   return /^[A-Za-z][A-Za-z0-9_$]{0,79}$/u.test(value) ? value : 'Error';
 }
 
-
 function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   const current = new Date(scheduledTime);
   const resetAt = new Date(Date.UTC(
@@ -21,19 +20,33 @@ function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   const resource = rowWrite
     ? 'Cloudflare D1 daily row-write allowance'
     : 'Cloudflare D1 daily row-read allowance';
+  if (rowWrite) {
+    return {
+      ran: false,
+      action: 'stop-current-wake',
+      operationMode: 'online',
+      heartbeatStatus: 'failed',
+      status: 'failed',
+      publicWrites: 0,
+      reason: 'Cloudflare D1 daily row-write allowance exhausted',
+      errorCode: 'RST-RES-004',
+      errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false,
+      resource,
+      resourceResetAt: resetAt
+    };
+  }
   return {
     ran: false,
     action: 'stay-off',
     operationMode: 'offline',
     heartbeatStatus: 'allowance-exhausted',
     publicWrites: 0,
-    reason: rowWrite
-      ? 'Cloudflare D1 daily row-write allowance exhausted'
-      : 'Cloudflare D1 daily row-read allowance exhausted',
-    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
-    errorDescription: rowWrite
-      ? "Rusty has used all of today's free database saves. He will come back after midnight."
-      : "Rusty has used all of today's free database reads. He will come back after midnight.",
+    reason: 'Cloudflare D1 daily row-read allowance exhausted',
+    errorCode: 'RST-RES-001',
+    errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
     errorCategory: 'resource',
     severity: 'warning',
     retryable: false,
@@ -183,9 +196,12 @@ function recordScheduledError(logger, error, stage, context = {}) {
         : stage === 'preflight'
           ? 'Rusty will continue only through the normal safety checks.'
           : 'Rusty will stop this step and try again at the next safe heartbeat.';
+  const sourceErrorFrame = safeErrorSourceFrameFromError(error);
   const details = {
     ...classified,
     affectedTask: context.task ?? stage,
+    ...(sourceErrorFrame ? { sourceErrorFrame } : {}),
+    ...(stage === 'heartbeat-step' ? { failureStage: 'run-heartbeat-step' } : {}),
     nextStep,
     resolutionStatus: 'open'
   };
@@ -228,6 +244,103 @@ function validateController(controller) {
     throw new TypeError('scheduledTime must be a positive safe integer');
   }
   return controller.scheduledTime;
+}
+
+function createScheduledWorkflowPayload(controller, scheduledTime) {
+  if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
+  const scheduledDate = new Date(scheduledTime);
+  const minute = scheduledDate.getUTCMinutes();
+  if (!Number.isFinite(scheduledDate.getTime()) || ![15, 45].includes(minute)) {
+    throw new TypeError('Workflow launcher time is outside the approved natural :15/:45 slots');
+  }
+  // Cloudflare can deliver a scheduled event several seconds after the
+  // nominal Cron minute. Keep the deterministic logical slot, not delivery
+  // jitter, in the Workflow ID and saved heartbeat timestamp.
+  const scheduledAt = new Date(Math.floor(scheduledDate.getTime() / 60_000) * 60_000).toISOString();
+  const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+  return Object.freeze({ heartbeatId, scheduledAt, workProfile: minute === 15 ? 'a' : 'b' });
+}
+
+function isExistingWorkflowInstanceError(error) {
+  return typeof error?.message === 'string' && error.message.includes('(instance.already_exists)');
+}
+
+function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus = 'created', maxStepsPerCron, publicWriteGapMs }) {
+  return {
+    ran: false,
+    action: duplicate ? 'workflow-already-exists' : 'workflow-started',
+    operationMode: 'online',
+    heartbeatStatus: duplicate ? 'workflow-already-exists' : 'workflow-started',
+    status: duplicate ? 'workflow-already-exists' : 'workflow-started',
+    publicWrites: 0,
+    logicalHeartbeatId: payload.heartbeatId,
+    workflowInstanceId: instance.id,
+    workflowStatus,
+    workflowDuplicate: duplicate,
+    workProfile: payload.workProfile,
+    stepBatch: { stepCount: 0, publicWrites: 0, maxStepsPerCron, publicWriteGapMs, finished: false },
+    steps: []
+  };
+}
+
+async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs }) {
+  const binding = env?.RUSTY_RESEARCH_WORKFLOW;
+  if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
+    const details = recordScheduledError(logger,
+      new TypeError('RUSTY_WORKFLOW_REQUIRED is true but the Rusty Workflow binding is unavailable'),
+      'workflow-binding');
+    return failedWakeResult(details, 'workflow-binding-unavailable');
+  }
+  let payload;
+  try {
+    payload = createScheduledWorkflowPayload(controller, scheduledTime);
+  } catch (error) {
+    const details = recordScheduledError(logger, error, 'workflow-schedule');
+    return failedWakeResult(details, 'workflow-schedule-invalid');
+  }
+  let instance;
+  let duplicate = false;
+  let workflowStatus = 'created';
+  try {
+    instance = await binding.create({ id: payload.heartbeatId, params: payload });
+  } catch (error) {
+    if (!isExistingWorkflowInstanceError(error)) {
+      const details = recordScheduledError(logger, error, 'workflow-create');
+      return failedWakeResult(details, 'workflow-create-failed');
+    }
+    duplicate = true;
+    try {
+      instance = await binding.get(payload.heartbeatId);
+      if (!instance || instance.id !== payload.heartbeatId || typeof instance.status !== 'function') {
+        throw new TypeError('existing Rusty Workflow instance could not be verified');
+      }
+      const status = await instance.status();
+      workflowStatus = typeof status?.status === 'string' ? status.status : 'unknown';
+    } catch (getError) {
+      const details = recordScheduledError(logger, getError, 'workflow-existing-instance');
+      return failedWakeResult(details, 'workflow-existing-instance-unavailable');
+    }
+  }
+  if (!instance || instance.id !== payload.heartbeatId) {
+    const details = recordScheduledError(logger,
+      new TypeError('Cloudflare returned an unexpected Rusty Workflow instance ID'),
+      'workflow-instance-validation');
+    return failedWakeResult(details, 'workflow-instance-invalid');
+  }
+  if (typeof logger?.info === 'function') {
+    logger.info({
+      event: 'rusty-workflow-instance-started',
+      cron: controller.cron,
+      scheduledTime,
+      heartbeatId: payload.heartbeatId,
+      workflowName: 'rusty-research-workflow',
+      workflowInstanceId: instance.id,
+      workProfile: payload.workProfile,
+      duplicate,
+      workflowStatus
+    });
+  }
+  return scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus, maxStepsPerCron, publicWriteGapMs });
 }
 
 function defaultSleep(milliseconds) {
@@ -717,6 +830,10 @@ export function createScheduledHandler({
       }
     }
 
+    if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
+      return startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs });
+    }
+
     let runtime;
     try {
       const scheduledMinute = new Date(scheduledTime).getUTCMinutes();
@@ -927,7 +1044,16 @@ export function createScheduledHandler({
         errorName: last?.errorName ?? null,
         errorCode: last?.errorCode ?? null,
         errorDescription: last?.errorDescription ?? null,
-        heartbeatId
+        failureStage: last?.failureStage === 'run-heartbeat-step' ? 'run-heartbeat-step' : null,
+        sourceErrorCode: typeof last?.sourceErrorCode === 'string' && /^[A-Z0-9_-]{1,64}$/u.test(last.sourceErrorCode)
+          ? last.sourceErrorCode : null,
+        sourceErrorFrame: typeof last?.sourceErrorFrame === 'string' && /^[A-Za-z0-9_.-]+\.js:\d+:\d+$/u.test(last.sourceErrorFrame)
+          ? last.sourceErrorFrame : null,
+        heartbeatId,
+        logicalHeartbeatClosed: last?.logicalHeartbeatClosed === true,
+        logicalHeartbeatCloseReason: safeStepReasonCode(last?.logicalHeartbeatCloseReason),
+        closedLogicalHeartbeatId: typeof last?.closedLogicalHeartbeatId === 'string'
+          ? last.closedLogicalHeartbeatId.slice(0, 120) : null
       });
     }
 

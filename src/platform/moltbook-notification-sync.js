@@ -1,5 +1,5 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
-import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { isCompleteMoltbookNotificationReplyDraft as isCompleteNotificationReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
@@ -53,7 +53,7 @@ function isPrivateMessageNotification(item) {
     item.activityType, item.action
   ].filter((value) => typeof value === 'string');
   if (typeValues.some((value) =>
-    /(?:direct[ _-]?message|private[ _-]?message|message[ _-]?request|conversation|\bdm\b)/iu.test(value)
+    /(?:message|conversation|\bdm\b)/iu.test(value)
   )) return true;
   if (item.is_private === true || item.isPrivate === true || item.direct_message === true ||
       item.directMessage === true || item.private === true) return true;
@@ -92,8 +92,42 @@ function noReplyNotificationCategory(item) {
 }
 
 function stableNotificationEventId(item) {
-  const value = item?.id ?? item?.notification_id ?? item?.notificationId ?? null;
+  const value = item?.id ?? item?.event_id ?? item?.eventId ??
+    item?.notification_id ?? item?.notificationId ?? null;
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function safePublicInboxWorkflowItem(item) {
+  const id = stableNotificationEventId(item);
+  if (!id) throw new TypeError('public inbox Workflow item requires a stable event ID');
+  const type = normalizedNotificationType(item);
+  const postId = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
+  const commentId = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
+  const safe = { id };
+  if (type) safe.type = type;
+  if (typeof postId === 'string' && postId.trim() && postId.length <= 160) safe.post_id = postId.trim();
+  if (typeof commentId === 'string' && commentId.trim() && commentId.length <= 160) safe.comment_id = commentId.trim();
+  const receivedAt = item?.created_at ?? item?.createdAt ?? item?.received_at ?? item?.receivedAt;
+  if (typeof receivedAt === 'string' && Number.isFinite(Date.parse(receivedAt))) {
+    safe.created_at = new Date(Date.parse(receivedAt)).toISOString();
+  }
+  const actor = object(item?.author) ?? object(item?.actor) ?? object(item?.agent) ?? null;
+  const name = typeof actor?.name === 'string' ? actor.name.slice(0, 120) : null;
+  const actorId = actor?.id ?? item?.author_id ?? item?.actor_id ?? null;
+  if (name || (typeof actorId === 'string' && actorId.length <= 160)) {
+    safe.author = {
+      ...(name ? { name } : {}),
+      ...(typeof actorId === 'string' && actorId.trim() && actorId.length <= 160 ? { id: actorId } : {})
+    };
+  }
+  // Only an explicitly recognised public reply event with both public target
+  // IDs may carry comment text into a durable Workflow snapshot. Unknown event
+  // payloads are held for classification, but their text is never retained.
+  const publicReply = Boolean(type && REPLY_NOTIFICATION_TYPES.has(type) &&
+    safe.post_id && safe.comment_id);
+  const content = item?.content ?? item?.comment?.content ?? item?.target?.comment?.content;
+  if (publicReply && typeof content === 'string') safe.content = content.slice(0, 16_000);
+  return Object.freeze(safe);
 }
 
 function isUnclassifiedTypedNotification(item) {
@@ -133,6 +167,321 @@ function publicHomeActivity(response) {
   })).filter((row) => row.postId && row.newNotificationCount > 0);
 }
 
+/**
+ * Classify one already-fetched inbox page without performing reads, writes or
+ * advancing cursors. Keeping this pure makes page classification independently
+ * resumable from later per-notification and per-post processing steps.
+ */
+/** Select a bounded, resumable comment-processing unit from one post. */
+export function selectNotificationPostWorkUnit(postIds, processedPostIds, limit = 1) {
+  if (!Array.isArray(postIds)) throw new TypeError('notification post IDs must be an array');
+  if (!(processedPostIds instanceof Set)) throw new TypeError('processed notification post IDs must be a Set');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new TypeError('notification post work-unit limit must be from 1 to 100');
+  }
+  const seen = new Set();
+  const remaining = [];
+  for (const value of postIds) {
+    const id = typeof value === 'string' ? value.trim() : '';
+    if (!id || id.length > 160 || /[\u0000-\u001f]/u.test(id) ||
+        seen.has(id) || processedPostIds.has(id)) continue;
+    seen.add(id);
+    remaining.push(id);
+  }
+  const items = remaining.slice(0, limit);
+  return {
+    items,
+    hasMore: remaining.length > items.length,
+    remainingCount: Math.max(0, remaining.length - items.length)
+  };
+}
+
+/**
+ * Build the bounded post order for the resumable notification Workflow.
+ * /home posts lead; saved notification replies and retry markers are
+ * interleaved so one stale post cannot starve fresh work.
+ */
+export function planNotificationPostQueueWorkUnit({
+  homeActivityRows = [],
+  pendingNotifications = [],
+  retryStates = [],
+  currentPagePostIds = [],
+  lastPostId = null,
+  now,
+  limit = 9
+} = {}) {
+  const checkedAt = iso(now);
+  if (!checkedAt) throw new TypeError('notification post queue requires a valid checked-at timestamp');
+  if (!Array.isArray(homeActivityRows) || !Array.isArray(pendingNotifications) ||
+      !Array.isArray(retryStates) || !Array.isArray(currentPagePostIds)) {
+    throw new TypeError('notification post queue inputs must be arrays');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new TypeError('notification post queue limit must be from 1 to 100');
+  }
+  if (lastPostId !== null && (typeof lastPostId !== 'string' || !lastPostId.trim())) {
+    throw new TypeError('notification post queue cursor must be null or a non-empty post ID');
+  }
+
+  const homeByPost = new Map();
+  for (const row of homeActivityRows) {
+    const id = typeof row?.postId === 'string' ? row.postId.trim() : '';
+    const count = row?.newNotificationCount;
+    if (!id || id.length > 160 || /[\u0000-\u001f]/u.test(id) ||
+        !Number.isSafeInteger(count) || count < 1 || count > 200 ||
+        isNotificationReplyExpired(row.latestAt, checkedAt)) continue;
+    homeByPost.set(id, {
+      postId: id,
+      newNotificationCount: count,
+      latestAt: iso(row.latestAt)
+    });
+  }
+
+  const notificationsByPost = new Map();
+  for (const item of pendingNotifications) {
+    if (!item || item.acknowledgedAt || item.expiredAt || item.retiredAt ||
+        isNotificationReplyExpired(item.receivedAt, checkedAt)) continue;
+    const post = typeof item.postId === 'string' ? item.postId.trim() : '';
+    const comment = typeof item.commentId === 'string' ? item.commentId.trim() : '';
+    if (!post || post.length > 160 || /[\u0000-\u001f]/u.test(post) ||
+        !comment || comment.length > 160 || /[\u0000-\u001f]/u.test(comment)) continue;
+    if (!notificationsByPost.has(post)) notificationsByPost.set(post, []);
+    const list = notificationsByPost.get(post);
+    if (!list.some(entry => entry.commentId === comment)) {
+      list.push({
+        commentId: comment,
+        eventType: typeof item.eventType === 'string' ? item.eventType : null
+      });
+    }
+  }
+
+  const retryByPost = new Map();
+  for (const state of retryStates) {
+    const id = typeof state?.postId === 'string' ? state.postId.trim() : '';
+    if (!id || id.length > 160 || /[\u0000-\u001f]/u.test(id)) continue;
+    retryByPost.set(id, state);
+  }
+  const homeIds = [...homeByPost.keys()];
+  const notificationIds = [...notificationsByPost.keys()];
+  const retryIds = [...retryByPost.keys()];
+  const postIds = [...new Set([...notificationIds, ...homeIds, ...retryIds])];
+  const homePriority = new Set(homeIds);
+  const orderedPostIds = postIds.slice().sort((a, b) =>
+    Number(homePriority.has(b)) - Number(homePriority.has(a))
+  );
+  const cursorIndex = lastPostId === null ? -1 : orderedPostIds.indexOf(lastPostId);
+  const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+  const retryPrioritySet = new Set([...homeIds, ...retryIds, ...notificationIds]);
+  const currentPagePostIdSet = new Set(currentPagePostIds
+    .filter(id => typeof id === 'string' && id.trim())
+    .map(id => id.trim()));
+  const retryPostIds = [...new Set([...homeIds, ...retryIds, ...notificationIds])]
+    .filter(id => orderedPostIds.includes(id))
+    .slice(0, limit > 2 ? Math.floor(limit / 3) : 1);
+  const retryPriority = new Set(retryPostIds);
+  const pendingBeforeCursor = cursorIndex >= 0
+    ? orderedPostIds.slice(0, cursorIndex + 1).filter(id =>
+        retryByPost.has(id) || notificationsByPost.has(id))
+    : [];
+  const normalScanOrder = [
+    ...afterCursor.filter(id => !retryPriority.has(id)),
+    ...pendingBeforeCursor.filter(id => !retryPriority.has(id))
+  ];
+  const scanOrder = [];
+  let retryIndex = 0;
+  let normalPostsSinceRetry = 0;
+  const firstHomePriorityRetry = retryPostIds.find(id => homePriority.has(id)) ?? null;
+  if (firstHomePriorityRetry) {
+    scanOrder.push(firstHomePriorityRetry);
+    retryIndex = retryPostIds.indexOf(firstHomePriorityRetry) + 1;
+  }
+  if (limit <= 1 && retryIndex === 0 && retryPostIds.length > 0) {
+    scanOrder.push(retryPostIds[retryIndex++]);
+  }
+  const normalPostsBeforeRetry = limit > 2 ? 2 : 1;
+  for (const id of normalScanOrder) {
+    scanOrder.push(id);
+    normalPostsSinceRetry += 1;
+    if (normalPostsSinceRetry >= normalPostsBeforeRetry && retryIndex < retryPostIds.length) {
+      scanOrder.push(retryPostIds[retryIndex++]);
+      normalPostsSinceRetry = 0;
+    }
+  }
+  while (retryIndex < retryPostIds.length) scanOrder.push(retryPostIds[retryIndex++]);
+
+  const selected = selectNotificationPostWorkUnit(scanOrder, new Set(), limit);
+  const posts = selected.items.map(postIdValue => {
+    const home = homeByPost.get(postIdValue);
+    const notifications = notificationsByPost.get(postIdValue) ?? [];
+    const retry = retryByPost.get(postIdValue);
+    return Object.freeze({
+      postId: postIdValue,
+      postNotifiedCommentIds: Object.freeze(notifications.map(item => item.commentId).slice(0, 200)),
+      homeReportedCount: home?.newNotificationCount ?? 0,
+      homeLatestAt: home?.latestAt ?? null,
+      eventType: notifications.find(item => item.eventType)?.eventType ?? null,
+      pageCursor: retry?.cursor ?? null,
+      processedCommentIds: Object.freeze(Array.isArray(retry?.processedCommentIds)
+        ? retry.processedCommentIds.filter(id => typeof id === 'string').slice(-500) : []),
+      isPrioritizedRetry: retryPrioritySet.has(postIdValue) &&
+        (!currentPagePostIdSet.has(postIdValue) || retryByPost.has(postIdValue))
+    });
+  });
+  return Object.freeze({
+    posts: Object.freeze(posts),
+    hasMore: selected.hasMore,
+    remainingCount: selected.remainingCount,
+    orderedPostIds: Object.freeze(orderedPostIds),
+    scanOrder: Object.freeze(scanOrder),
+    nextScanCursor: (() => {
+      const normalPosts = posts.filter(post => post.isPrioritizedRetry !== true);
+      return normalPosts.length ? normalPosts[normalPosts.length - 1].postId : null;
+    })(),
+    expiredHomeActivityPostIds: Object.freeze(homeActivityRows
+      .filter(row => isNotificationReplyExpired(row?.latestAt, checkedAt))
+      .map(row => typeof row?.postId === 'string' ? row.postId.trim() : '')
+      .filter(Boolean))
+  });
+}
+
+export function selectNotificationCommentWorkUnit(selectedComments, processedCommentIds, limit = 1) {
+  if (!(selectedComments instanceof Map)) throw new TypeError('selected notification comments must be a Map');
+  if (!(processedCommentIds instanceof Set)) throw new TypeError('processed notification comment IDs must be a Set');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('notification comment work-unit limit must be from 1 to 200');
+  const remaining = [...selectedComments.values()].filter(item =>
+    typeof item?.id === 'string' && item.id &&
+    (!processedCommentIds.has(item.id) || item.resumePending === true)
+  );
+  return Object.freeze({
+    items: remaining.slice(0, limit),
+    hasMore: remaining.length > limit,
+    remainingCount: Math.max(0, remaining.length - limit)
+  });
+}
+
+/**
+ * Select one resumable comment from a single fetched post page. The selector
+ * is pure: it does not read, write, draft, acknowledge or advance any cursor.
+ */
+export function selectNotificationPostCommentWorkUnit({
+  comments,
+  postNotifiedCommentIds = [],
+  processedCommentIds = [],
+  homeReportedCount = 0,
+  pendingNotifications = [],
+  agentName,
+  homeLatestAt = null,
+  limit = 1
+} = {}) {
+  const asSet = (value, label) => {
+    if (value instanceof Set) return new Set(value);
+    if (Array.isArray(value)) return new Set(value);
+    throw new TypeError(label + ' must be an array or Set');
+  };
+  if (!Array.isArray(comments)) throw new TypeError('notification post comments must be an array');
+  if (!Array.isArray(pendingNotifications)) throw new TypeError('pending notification records must be an array');
+  if (typeof agentName !== 'string' || !agentName.trim()) throw new TypeError('notification post selector requires the Rusty agent name');
+  if (!Number.isSafeInteger(homeReportedCount) || homeReportedCount < 0 || homeReportedCount > 200) {
+    throw new TypeError('home notification count must be an integer from 0 to 200');
+  }
+  if (homeLatestAt !== null && !iso(homeLatestAt)) throw new TypeError('home activity timestamp is invalid');
+  const notifiedIds = asSet(postNotifiedCommentIds, 'notified comment IDs');
+  const processedIds = asSet(processedCommentIds, 'processed comment IDs');
+  const flattenedComments = [...flattenComments(comments)];
+  const deletedCommentIds = new Set(flattenedComments
+    .filter(isDeletedComment)
+    .map(commentId)
+    .filter(Boolean));
+  const eligibleComments = flattenedComments.filter(comment => !isDeletedComment(comment)).map(comment => ({
+    comment,
+    id: commentId(comment),
+    author: authorName(comment),
+    content: commentText(comment),
+    receivedAt: iso(comment?.created_at ?? comment?.createdAt)
+  })).filter(item => item.id && item.author && item.author !== agentName &&
+    typeof item.content === 'string' && item.content.trim() && item.receivedAt &&
+    (!homeLatestAt || Date.parse(item.receivedAt) <= Date.parse(homeLatestAt)));
+  const eligibleById = new Map(eligibleComments.map(item => [item.id, item]));
+  for (const saved of pendingNotifications) {
+    const id = typeof saved?.commentId === 'string' ? saved.commentId.trim() : '';
+    const author = typeof saved?.authorName === 'string' ? saved.authorName.trim() : '';
+    const content = typeof saved?.content === 'string' ? saved.content.trim() : '';
+    const receivedAt = iso(saved?.receivedAt);
+    if (!id || deletedCommentIds.has(id) || !author || author === agentName ||
+        !content || !receivedAt) continue;
+    const existing = eligibleById.get(id);
+    eligibleById.set(id, {
+      ...(existing ?? {
+        comment: {
+          id,
+          content,
+          author: { name: author },
+          created_at: receivedAt,
+          parent_id: saved.parentCommentId ?? null
+        },
+        id,
+        author,
+        content,
+        receivedAt
+      }),
+      eventType: typeof saved.eventType === 'string' ? saved.eventType : null,
+      resumePending: true
+    });
+  }
+  const allEligibleComments = [...eligibleById.values()];
+  const selectedComments = new Map();
+  for (const item of allEligibleComments) {
+    if (notifiedIds.has(item.id) && !processedIds.has(item.id)) {
+      selectedComments.set(item.id, item);
+    }
+  }
+  for (const item of allEligibleComments) {
+    if (pendingNotifications.some(saved => saved?.commentId === item.id)) {
+      selectedComments.set(item.id, { ...item, resumePending: true });
+    }
+  }
+  if (homeReportedCount > processedIds.size + selectedComments.size) {
+    for (const item of allEligibleComments) {
+      if (processedIds.size + selectedComments.size >= homeReportedCount) break;
+      if (!processedIds.has(item.id) && !selectedComments.has(item.id)) {
+        selectedComments.set(item.id, item);
+      }
+    }
+  }
+  const workUnit = selectNotificationCommentWorkUnit(selectedComments, processedIds, limit);
+  return Object.freeze({
+    items: workUnit.items,
+    hasMore: workUnit.hasMore,
+    remainingCount: workUnit.remainingCount,
+    flattenedComments,
+    deletedCommentIds: [...deletedCommentIds],
+    selectedCount: selectedComments.size
+  });
+}
+
+export function classifyNotificationInboxPage(items) {
+  if (!Array.isArray(items)) throw new TypeError('notification inbox page items must be an array');
+  const notifications = [];
+  const noReplyNotifications = [];
+  const unclassifiedTypedNotifications = [];
+  const seenNotificationKeys = new Set();
+  for (const item of items) {
+    const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
+    const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
+    const id = item?.id ?? item?.event_id ?? item?.eventId ?? item?.notification_id ?? item?.notificationId ?? '';
+    const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
+    if (seenNotificationKeys.has(key)) continue;
+    seenNotificationKeys.add(key);
+    notifications.push(item);
+    if (!isPrivateMessageNotification(item)) {
+      const noReplyCategory = noReplyNotificationCategory(item);
+      if (noReplyCategory) noReplyNotifications.push({ item, category: noReplyCategory });
+      else if (isUnclassifiedTypedNotification(item)) unclassifiedTypedNotifications.push(item);
+    }
+  }
+  return { notifications, noReplyNotifications, unclassifiedTypedNotifications };
+}
+
 function notificationPage(response) {
   const responseRoot = object(response);
   const data = responseRoot?.data;
@@ -148,6 +497,94 @@ function notificationPage(response) {
   const hasMore = root?.has_more === true || root?.hasMore === true ||
     pagination.has_more === true || pagination.hasMore === true || Boolean(nextCursor);
   return { items, nextCursor: typeof nextCursor === 'string' && nextCursor.trim() ? nextCursor : null, hasMore };
+}
+
+/**
+ * Read and classify exactly one bounded Moltbook notification inbox page.
+ * This unit is read-only: it never persists notifications or advances the
+ * inbox cursor. A Workflow caller owns durable completion and cursor commits.
+ */
+export async function readNotificationInboxPageWorkUnit({
+  readClient,
+  cursor = null,
+  limit = 50
+} = {}) {
+  if (!readClient || typeof readClient.getNotifications !== 'function') {
+    throw new TypeError('notification inbox work unit requires an inbox reader');
+  }
+  if (cursor !== null && (typeof cursor !== 'string' || cursor.length > 512 ||
+      /[\u0000-\u001f]/u.test(cursor))) {
+    throw new TypeError('notification inbox work unit cursor is invalid');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new TypeError('notification inbox work unit limit must be from 1 to 100');
+  }
+  const budget = typeof readClient.getBudgetSnapshot === 'function'
+    ? readClient.getBudgetSnapshot() : null;
+  if (Number.isFinite(budget?.remaining) && budget.remaining < 1) {
+    return Object.freeze({
+      status: 'deferred',
+      reason: 'protected-request-budget-exhausted',
+      notSent: true,
+      page: null,
+      classified: null,
+      error: null
+    });
+  }
+  try {
+    const response = await readClient.getNotifications({
+      limit,
+      ...(cursor ? { cursor } : {})
+    });
+    const page = notificationPage(response);
+    if (!Array.isArray(page.items)) {
+      return Object.freeze({
+        status: 'failed',
+        reason: 'invalid-notification-page',
+        notSent: false,
+        page: null,
+        classified: null,
+        error: Object.freeze({ code: 'INVALID_RESPONSE' })
+      });
+    }
+    const classified = classifyNotificationInboxPage(page.items);
+    return Object.freeze({
+      status: 'available',
+      reason: null,
+      notSent: false,
+      page: Object.freeze({
+        items: page.items,
+        // Workflow snapshots retain only deduplicated public events, never private-message content.
+        publicItems: Object.freeze(classified.notifications
+          .filter(item => !isPrivateMessageNotification(item))
+          .map(safePublicInboxWorkflowItem)),
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore
+      }),
+      classified: Object.freeze(classified),
+      error: null
+    });
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+      return Object.freeze({
+        status: 'deferred',
+        reason: 'protected-request-budget-exhausted',
+        notSent: true,
+        page: null,
+        classified: null,
+        error: null
+      });
+    }
+    return Object.freeze({
+      status: 'failed',
+      reason: 'notification-inbox-read-failed',
+      notSent: false,
+      page: null,
+      classified: null,
+      error: notificationReadErrorSummary(error)
+    });
+  }
 }
 
 function commentPage(response) {
@@ -168,6 +605,649 @@ function commentPage(response) {
     nextCursor: typeof nextCursor === 'string' && nextCursor.trim() ? nextCursor : null,
     hasMore
   };
+}
+
+function notificationReadErrorSummary(error) {
+  const safeText = (value, max = 120) => typeof value === 'string'
+    ? value.replace(/https?:\/\/[^\s]+/giu, '[url]').replace(/\s+/gu, ' ').trim().slice(0, max)
+    : null;
+  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+  return Object.freeze({
+    name: safeText(error?.name, 64) ?? 'Error',
+    code: safeText(error?.code, 64),
+    endpoint: safeText(error?.endpoint, 120),
+    status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+    platformError: safeText(error?.platformError, 120),
+    platformHint: safeText(error?.platformHint, 120),
+    transportErrorName: safeText(error?.transportErrorName, 64),
+    transportErrorCode: safeText(error?.transportErrorCode, 64),
+    transportErrorFingerprint: safeText(error?.transportErrorFingerprint, 64),
+    fallbackHostTried: error?.fallbackHostTried === true,
+    retryAttempts: Number.isInteger(error?.retryAttempts)
+      ? Math.max(0, error.retryAttempts) : null
+  });
+}
+
+/**
+ * Read and normalise exactly one public notification post's comment page.
+ * This operation has no D1 writes or cursor advancement, so a Workflow may
+ * replay it safely with the same post ID and saved comment-page cursor.
+ */
+export async function readNotificationPostWorkUnit({
+  readClient,
+  postId,
+  cursor = null,
+  limit = 100
+} = {}) {
+  if (!readClient || typeof readClient.getPostComments !== 'function') {
+    throw new TypeError('notification post work unit requires a comment reader');
+  }
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\u0000-\u001f]/u.test(postId)) {
+    throw new TypeError('notification post work unit requires a valid post ID');
+  }
+  if (cursor !== null && (typeof cursor !== 'string' || cursor.length > 512 ||
+      /[\u0000-\u001f]/u.test(cursor))) {
+    throw new TypeError('notification post work unit cursor is invalid');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+    throw new TypeError('notification post work unit limit must be from 1 to 200');
+  }
+  const options = { sort: 'new', limit, ...(cursor ? { cursor } : {}) };
+  const budget = typeof readClient.getBudgetSnapshot === 'function'
+    ? readClient.getBudgetSnapshot() : null;
+  if (Number.isFinite(budget?.remaining) && budget.remaining < 1) {
+    return Object.freeze({
+      status: 'deferred',
+      reason: 'protected-request-budget-exhausted',
+      notSent: true,
+      response: null,
+      page: null,
+      publicFallbackAttempted: false,
+      publicFallbackUsed: false,
+      error: null
+    });
+  }
+  try {
+    const response = await readClient.getPostComments(postId, options);
+    return Object.freeze({
+      status: 'available',
+      reason: null,
+      notSent: false,
+      response,
+      page: commentPage(response),
+      publicFallbackAttempted: false,
+      publicFallbackUsed: false,
+      error: null
+    });
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+      return Object.freeze({
+        status: 'deferred',
+        reason: 'protected-request-budget-exhausted',
+        notSent: true,
+        response: null,
+        page: null,
+        publicFallbackAttempted: false,
+        publicFallbackUsed: false,
+        error: null
+      });
+    }
+    let readError = error;
+    let publicFallbackAttempted = false;
+    if ((['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
+        [500, 502, 503, 504].includes(Number(error?.status ?? error?.statusCode ?? error?.response?.status))) &&
+        typeof readClient.getPublicPostComments === 'function') {
+      publicFallbackAttempted = true;
+      try {
+        const response = await readClient.getPublicPostComments(postId, options);
+        return Object.freeze({
+          status: 'available',
+          reason: null,
+          notSent: false,
+          response,
+          page: commentPage(response),
+          publicFallbackAttempted: true,
+          publicFallbackUsed: true,
+          error: null
+        });
+      } catch (publicError) {
+        if (isD1DailyResourceLimitError(publicError)) throw publicError;
+        readError = publicError;
+      }
+    }
+    return Object.freeze({
+      status: 'failed',
+      reason: 'comment-page-read-failed',
+      notSent: false,
+      response: null,
+      page: null,
+      publicFallbackAttempted,
+      publicFallbackUsed: false,
+      error: notificationReadErrorSummary(readError)
+    });
+  }
+}
+
+/**
+ * Persist exactly one public inbox event as a deterministic notification row.
+ * This unit does not retire, reply to, or advance any cursor; a Workflow caller
+ * records its completion before scheduling the next inbox item.
+ */
+export async function persistNotificationInboxItemWorkUnit({
+  repository,
+  item,
+  checkedAt
+} = {}) {
+  if (!object(item)) throw new TypeError('notification inbox item must be an object');
+  if (!repository || typeof repository.saveNotification !== 'function') {
+    throw new TypeError('notification inbox item work unit requires durable notification storage');
+  }
+  if (typeof checkedAt !== 'string' || !Number.isFinite(Date.parse(checkedAt))) {
+    throw new TypeError('notification inbox item work unit requires a valid checked-at timestamp');
+  }
+  if (isPrivateMessageNotification(item)) {
+    return Object.freeze({
+      status: 'private-excluded',
+      persisted: false,
+      notificationId: null,
+      reason: 'private-message-not-public-work'
+    });
+  }
+  const eventId = stableNotificationEventId(item);
+  if (!eventId || eventId.length > 160 || /[\u0000-\u001f]/u.test(eventId)) {
+    throw new TypeError('notification inbox item requires a stable valid event ID');
+  }
+  const type = normalizedNotificationType(item);
+  const knownNoReplyCategory = noReplyNotificationCategory(item);
+  const category = knownNoReplyCategory ?? (type && REPLY_NOTIFICATION_TYPES.has(type)
+    ? 'reply' : 'unclassified');
+  const receivedAt = iso(
+    item.created_at ?? item.createdAt ?? item.received_at ?? item.receivedAt
+  ) ?? checkedAt;
+  const rawPostId = item.post_id ?? item.post?.id ?? item.target_post_id ?? item.target?.post_id ?? null;
+  const rawCommentId = item.comment_id ?? item.comment?.id ?? item.target_comment_id ?? item.target?.comment_id ?? null;
+  const validOptionalId = value => value === null ||
+    (typeof value === 'string' && value.trim().length > 0 && value.length <= 160 &&
+     !/[\u0000-\u001f]/u.test(value));
+  if (!validOptionalId(rawPostId) || !validOptionalId(rawCommentId)) {
+    throw new TypeError('notification inbox item contains an invalid post or comment ID');
+  }
+  const recordId = deterministicId('moltbook-inbox-notification', eventId);
+  const existing = typeof repository.getNotification === 'function'
+    ? await repository.getNotification(recordId) : null;
+  if (existing) {
+    return Object.freeze({
+      status: 'already-persisted',
+      persisted: true,
+      notificationId: recordId,
+      category: existing.category ?? category,
+      eventType: existing.eventType ?? type,
+      notification: existing
+    });
+  }
+  const actorName = authorName(item) ?? item.actor?.name ?? item.agent?.name ?? null;
+  const actorId = item.actor?.id ?? item.agent?.id ?? item.author?.id ?? item.author_id ?? null;
+  const content = type && REPLY_NOTIFICATION_TYPES.has(type) && rawPostId && rawCommentId &&
+    typeof item.content === 'string' ? item.content.slice(0, 16_000) : null;
+  const record = {
+    id: recordId,
+    receivedAt,
+    source: 'moltbook-inbox-event',
+    eventId,
+    eventType: type,
+    category,
+    postId: rawPostId,
+    commentId: rawCommentId,
+    authorName: actorName,
+    authorId: actorId,
+    content
+  };
+  const saved = await repository.saveNotification(record);
+  let confirmed = saved && typeof saved === 'object' ? saved : null;
+  if (!confirmed && typeof repository.getNotification === 'function') {
+    confirmed = await repository.getNotification(recordId);
+  }
+  if (saved === false || !confirmed) {
+    throw new Error('durable inbox notification save was not confirmed');
+  }
+  return Object.freeze({
+    status: category === 'unclassified' ? 'persisted-unclassified' : 'persisted',
+    persisted: true,
+    notificationId: recordId,
+    category,
+    eventType: type,
+    notification: confirmed
+  });
+}
+
+/**
+ * Persist one selected public comment as its deterministic notification record.
+ * This is deliberately separate from reply drafting and public actions.
+ */
+export async function persistNotificationCommentWorkUnit({
+  repository,
+  postId,
+  comment,
+  commentId: suppliedCommentId = null,
+  author: suppliedAuthor = null,
+  content: suppliedContent = null,
+  receivedAt: suppliedReceivedAt = null,
+  parentAuthor = null,
+  agentName,
+  eventType = null,
+  existingNotification = undefined
+} = {}) {
+  const hasControlCharacters = value => typeof value === 'string' &&
+    [...value].some(character => character.charCodeAt(0) < 32);
+  if (!repository || typeof repository.saveNotification !== 'function') {
+    throw new TypeError('notification comment work unit requires durable notification storage');
+  }
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      hasControlCharacters(postId)) {
+    throw new TypeError('notification comment work unit requires a valid post ID');
+  }
+  if (typeof agentName !== 'string' || !agentName.trim()) {
+    throw new TypeError('notification comment work unit requires the Rusty agent name');
+  }
+  const id = typeof suppliedCommentId === 'string' && suppliedCommentId.trim()
+    ? suppliedCommentId.trim() : commentId(comment);
+  const rawAuthor = typeof suppliedAuthor === 'string' && suppliedAuthor.trim()
+    ? suppliedAuthor.trim() : authorName(comment);
+  const rawContent = suppliedContent ?? commentText(comment);
+  const author = typeof rawAuthor === 'string' ? rawAuthor.trim() : null;
+  const content = typeof rawContent === 'string' ? rawContent.trim() : null;
+  const receivedAt = iso(suppliedReceivedAt ?? comment?.created_at ?? comment?.createdAt);
+  if (!id || id.length > 160 || hasControlCharacters(id) ||
+      !author || author.length > 160 || hasControlCharacters(author) ||
+      !content || !receivedAt) {
+    throw new TypeError('notification comment work unit requires a complete public comment');
+  }
+  const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
+  if (parentCommentId !== null && (typeof parentCommentId !== 'string' ||
+      parentCommentId.length > 160 || hasControlCharacters(parentCommentId))) {
+    throw new TypeError('notification comment parent ID is invalid');
+  }
+  if (eventType !== null && (typeof eventType !== 'string' ||
+      eventType.length > 64 || hasControlCharacters(eventType))) {
+    throw new TypeError('notification comment event type is invalid');
+  }
+  const category = eventType === 'mention' ? 'mention'
+    : !parentCommentId ? 'reply-to-rusty-post'
+      : parentAuthor === agentName ? 'reply-to-rusty-comment'
+        : 'reply-in-rusty-post-thread';
+  const notificationId = deterministicId('moltbook-notification', id);
+  let notification = existingNotification ?? null;
+  if (existingNotification === undefined && typeof repository.getNotification === 'function') {
+    notification = await repository.getNotification(notificationId);
+  }
+  if (!notification) {
+    notification = await repository.saveNotification({
+      id: notificationId,
+      receivedAt,
+      source: 'moltbook-post-comment',
+      postId: postId.trim(),
+      commentId: id,
+      parentCommentId,
+      authorName: author,
+      authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
+      content,
+      category,
+      eventType
+    });
+    if (notification === false) {
+      throw new Error('durable notification save was not confirmed');
+    }
+  }
+  return Object.freeze({
+    notificationId,
+    notification,
+    category,
+    eventType,
+    postId: postId.trim(),
+    commentId: id,
+    parentCommentId,
+    authorName: author,
+    authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
+    receivedAt,
+    content
+  });
+}
+
+/**
+ * Process exactly one public comment from one fetched post page.
+ *
+ * The notification record is persisted first, then its comment ID is added
+ * to the durable per-post checkpoint. The comment-page cursor is deliberately
+ * never advanced here; the caller may advance it only after every selected
+ * comment on this page is complete.
+ */
+export async function processNotificationCommentWorkUnit({
+  readClient,
+  repository,
+  postId,
+  cursor = null,
+  limit = null,
+  processedCommentIds = null,
+  postNotifiedCommentIds = [],
+  homeReportedCount = 0,
+  pendingNotifications = null,
+  agentName,
+  homeLatestAt = null,
+  eventType = null,
+  checkedAt = null
+} = {}) {
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\u0000-\u001f]/u.test(postId)) {
+    throw new TypeError('resumable notification comment work requires a valid post ID');
+  }
+  if (typeof agentName !== 'string' || !agentName.trim()) {
+    throw new TypeError('resumable notification comment work requires the Rusty agent name');
+  }
+  if (!repository ||
+      typeof repository.getNotificationCommentPageState !== 'function' ||
+      typeof repository.setNotificationCommentPageState !== 'function') {
+    throw new TypeError('resumable notification comment work requires durable per-post checkpoint storage');
+  }
+  const savedState = await repository.getNotificationCommentPageState(postId);
+  if (savedState !== null && savedState !== undefined &&
+      (typeof savedState !== 'object' || Array.isArray(savedState))) {
+    throw new TypeError('saved notification comment checkpoint is invalid');
+  }
+  if (savedState?.processedCommentIds !== undefined &&
+      (!Array.isArray(savedState.processedCommentIds) ||
+       savedState.processedCommentIds.some(id => typeof id !== 'string' || !id.trim() ||
+         id.length > 160 || /[\u0000-\u001f]/u.test(id)))) {
+    throw new TypeError('saved notification processed comment IDs are invalid');
+  }
+  const savedProcessed = Array.isArray(savedState?.processedCommentIds)
+    ? savedState.processedCommentIds : [];
+  if (processedCommentIds !== null && !Array.isArray(processedCommentIds) &&
+      !(processedCommentIds instanceof Set)) {
+    throw new TypeError('processed comment IDs must be an array, Set or null');
+  }
+  const alreadyProcessed = new Set([
+    ...savedProcessed,
+    ...(processedCommentIds instanceof Set ? [...processedCommentIds] : processedCommentIds ?? [])
+  ]);
+  const effectiveCursor = savedState && Object.hasOwn(savedState, 'cursor')
+    ? savedState.cursor : cursor;
+  const effectiveLimit = limit ?? savedState?.limit ?? 100;
+  const read = await readNotificationPostWorkUnit({
+    readClient, postId, cursor: effectiveCursor, limit: effectiveLimit
+  });
+  if (read.status === 'deferred') return Object.freeze({
+    status: read.status,
+    reason: read.reason,
+    read,
+    processed: null,
+    checkpoint: savedState ?? null
+  });
+  let readFailed = read.status === 'failed';
+  let page = read.page;
+  let savedNotificationContext = Array.isArray(pendingNotifications)
+    ? pendingNotifications : [];
+  if (readFailed && pendingNotifications === null &&
+      typeof repository.listPendingNotificationsWithJobs === 'function') {
+    const checkedAtIso = iso(checkedAt) ?? new Date().toISOString();
+    const requestedCommentIds = new Set(
+      (Array.isArray(postNotifiedCommentIds) ? postNotifiedCommentIds : [])
+        .filter(value => typeof value === 'string' && value.trim())
+    );
+    if (requestedCommentIds.size > 0) {
+      const savedRecords = await repository.listPendingNotificationsWithJobs(500);
+      const eligibleSavedRecords = (Array.isArray(savedRecords) ? savedRecords : [])
+        .filter(saved => saved?.source === 'moltbook-post-comment' &&
+          saved.postId === postId && requestedCommentIds.has(String(saved.commentId ?? '')) &&
+          !saved.acknowledgedAt && !saved.expiredAt && !saved.retiredAt &&
+          !isNotificationReplyExpired(saved.receivedAt, checkedAtIso) &&
+          typeof saved.commentId === 'string' &&
+          /^[A-Za-z0-9_-]{1,160}$/u.test(saved.commentId) &&
+          typeof saved.authorName === 'string' && saved.authorName.trim() &&
+          saved.authorName.length <= 160 &&
+          typeof saved.content === 'string' && saved.content.trim() &&
+          saved.content.length <= 16_000 &&
+          (saved.parentCommentId === null || saved.parentCommentId === undefined ||
+            (typeof saved.parentCommentId === 'string' &&
+              /^[A-Za-z0-9_-]{1,160}$/u.test(saved.parentCommentId))) &&
+          (saved.eventType === null || saved.eventType === undefined ||
+            (typeof saved.eventType === 'string' &&
+              /^[A-Za-z0-9_-]{1,80}$/u.test(saved.eventType))) &&
+          iso(saved.receivedAt));
+      // Re-check the linked reply-job state at recovery time. A completed job
+      // must never be reintroduced as a fresh comment merely because its
+      // notification acknowledgement has not yet been persisted.
+      const recoverableSavedRecords = await pendingNotificationsNeedingRecovery(
+        eligibleSavedRecords,
+        repository,
+        checkedAtIso
+      );
+      savedNotificationContext = recoverableSavedRecords
+        .slice(0, 100)
+        .map(saved => ({
+          commentId: saved.commentId,
+          authorName: saved.authorName,
+          content: saved.content,
+          receivedAt: saved.receivedAt,
+          parentCommentId: saved.parentCommentId ?? null,
+          eventType: saved.eventType ?? null
+        }));
+    }
+  }
+  if (readFailed) {
+    const savedComments = savedNotificationContext.filter(saved =>
+      typeof saved?.commentId === 'string' && saved.commentId.trim() &&
+      typeof saved.authorName === 'string' && saved.authorName.trim() &&
+      typeof saved.content === 'string' && saved.content.trim() &&
+      iso(saved.receivedAt));
+    if (savedComments.length) {
+      // Preserve the legacy safe fallback: process only comments already
+      // captured from public notifications, while retaining a durable retry
+      // marker for the full thread read. A budget-deferred read never enters
+      // this branch and is never bypassed.
+      page = {
+        items: savedComments.map(saved => ({
+          id: saved.commentId,
+          content: saved.content,
+          author: { name: saved.authorName },
+          created_at: saved.receivedAt,
+          parent_id: saved.parentCommentId ?? null
+        })),
+        nextCursor: null,
+        hasMore: false
+      };
+    } else {
+      const retryCheckpoint = {
+        cursor: effectiveCursor ?? null,
+        limit: effectiveLimit,
+        processedCommentIds: [...alreadyProcessed].slice(-500),
+        pendingCommentIds: [],
+        nextCursor: null,
+        hasMoreSelected: false,
+        hasMorePages: false,
+        retry: true,
+        readFailed: true
+      };
+      const saved = await repository.setNotificationCommentPageState(postId, retryCheckpoint);
+      if (saved === false) throw new Error('notification-comment-retry-marker-not-confirmed');
+      return Object.freeze({
+        status: 'retry-marked',
+        reason: read.reason ?? 'comment-page-read-failed',
+        read,
+        processed: null,
+        checkpoint: saved === true || saved === undefined ? retryCheckpoint : saved
+      });
+    }
+  }
+  if (!page || !Array.isArray(page.items)) {
+    return Object.freeze({
+      status: 'failed',
+      reason: 'invalid-comment-page',
+      read,
+      processed: null,
+      checkpoint: savedState ?? null
+    });
+  }
+  const selection = selectNotificationPostCommentWorkUnit({
+    comments: page.items,
+    postNotifiedCommentIds,
+    processedCommentIds: alreadyProcessed,
+    homeReportedCount,
+    pendingNotifications: savedNotificationContext,
+    agentName,
+    homeLatestAt,
+    limit: 1
+  });
+  const selected = selection.items[0];
+  if (!selected) {
+    const hasMoreSelected = homeReportedCount > alreadyProcessed.size;
+    const checkpoint = {
+      cursor: effectiveCursor ?? null,
+      limit: effectiveLimit,
+      processedCommentIds: [...alreadyProcessed].slice(-500),
+      pendingCommentIds: [],
+      nextCursor: page.nextCursor,
+      hasMoreSelected,
+      hasMorePages: page.hasMore,
+      retry: hasMoreSelected || page.hasMore || readFailed,
+      readFailed
+    };
+    const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
+    if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
+    return Object.freeze({
+      status: 'no-eligible-comment',
+      reason: null,
+      read,
+      processed: null,
+      selection,
+      checkpoint: saved === true || saved === undefined ? checkpoint : saved,
+      nextCursor: page.nextCursor,
+      hasMorePages: page.hasMore
+    });
+  }
+  const parentCommentId = selected.comment?.parent_id ?? selected.comment?.parentId ?? null;
+  const parentComment = parentCommentId
+    ? selection.flattenedComments.find(item => commentId(item) === parentCommentId) : null;
+  const persisted = await persistNotificationCommentWorkUnit({
+    repository,
+    postId,
+    comment: selected.comment,
+    commentId: selected.id,
+    author: selected.author,
+    content: selected.content,
+    receivedAt: selected.receivedAt,
+    parentAuthor: parentComment ? authorName(parentComment) : null,
+    agentName,
+    eventType: selected.eventType ?? eventType
+  });
+  const nextProcessed = [...new Set([...alreadyProcessed, selected.id])].slice(-500);
+  const hasMore = selection.hasMore || page.hasMore ||
+    homeReportedCount > nextProcessed.length;
+  const hasMoreSelected = selection.hasMore || homeReportedCount > nextProcessed.length;
+  const checkpoint = {
+    cursor: effectiveCursor ?? null,
+    limit: effectiveLimit,
+    processedCommentIds: nextProcessed,
+    pendingCommentIds: [selected.id],
+    nextCursor: page.nextCursor,
+    hasMoreSelected,
+    hasMorePages: page.hasMore,
+    retry: hasMore || readFailed,
+    readFailed
+  };
+  const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
+  if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
+  return Object.freeze({
+    status: 'processed',
+    reason: null,
+    read,
+    processed: persisted,
+    selection,
+    checkpoint: saved === true || saved === undefined ? checkpoint : saved,
+    nextCursor: page.nextCursor,
+    hasMorePages: page.hasMore,
+    pageCursorAdvanced: false
+  });
+}
+
+/**
+ * Commit a post's comment-page cursor only after every selected comment from
+ * that page has a durable processed-ID marker. This is a separate Workflow
+ * unit so an unfinished comment can never be skipped by cursor advancement.
+ */
+export async function commitNotificationPostCommentPageWorkUnit({
+  repository,
+  postId,
+  expectedCursor = null
+} = {}) {
+  if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
+      /[\u0000-\u001f]/u.test(postId)) {
+    throw new TypeError('notification comment cursor commit requires a valid post ID');
+  }
+  if (!repository || typeof repository.getNotificationCommentPageState !== 'function' ||
+      typeof repository.setNotificationCommentPageState !== 'function') {
+    throw new TypeError('notification comment cursor commit requires durable checkpoint storage');
+  }
+  const state = await repository.getNotificationCommentPageState(postId);
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    return Object.freeze({ status: 'missing-checkpoint', committed: false, cursor: null });
+  }
+  if ((state.cursor ?? null) !== expectedCursor) {
+    return Object.freeze({ status: 'stale-checkpoint', committed: false, cursor: state.cursor ?? null });
+  }
+  const processed = Array.isArray(state.processedCommentIds) ? state.processedCommentIds : null;
+  const pending = Array.isArray(state.pendingCommentIds) ? state.pendingCommentIds : null;
+  if (!processed || !pending ||
+      processed.some(id => typeof id !== 'string' || !id.trim()) ||
+      pending.some(id => typeof id !== 'string' || !id.trim()) ||
+      typeof state.hasMoreSelected !== 'boolean' ||
+      typeof state.hasMorePages !== 'boolean' ||
+      (state.readFailed !== undefined && typeof state.readFailed !== 'boolean') ||
+      !Number.isInteger(state.limit) || state.limit < 1 || state.limit > 200) {
+    throw new TypeError('saved notification comment cursor checkpoint is invalid');
+  }
+  if (state.hasMoreSelected || pending.some(id => !processed.includes(id))) {
+    return Object.freeze({
+      status: 'pending-comments',
+      committed: false,
+      cursor: state.cursor ?? null,
+      pendingCommentIds: pending
+    });
+  }
+  if (state.hasMorePages && (typeof state.nextCursor !== 'string' || !state.nextCursor.trim())) {
+    return Object.freeze({
+      status: 'cursor-unavailable',
+      committed: false,
+      cursor: state.cursor ?? null
+    });
+  }
+  const readFailed = state.readFailed === true;
+  // A failed full-thread read keeps its original cursor for the next natural
+  // heartbeat. It is a retry marker, not another page to consume in this run.
+  const nextCursor = readFailed
+    ? (state.cursor ?? null)
+    : state.hasMorePages ? state.nextCursor : null;
+  const checkpoint = {
+    cursor: nextCursor,
+    limit: state.limit,
+    processedCommentIds: processed.slice(-500),
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: readFailed || Boolean(nextCursor),
+    readFailed
+  };
+  const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
+  if (saved === false) throw new Error('notification-comment-cursor-commit-not-confirmed');
+  return Object.freeze({
+    status: 'committed',
+    committed: true,
+    cursor: nextCursor,
+    hasMorePages: !readFailed && Boolean(nextCursor),
+    checkpoint: saved === true || saved === undefined ? checkpoint : saved
+  });
 }
 
 function iso(value) {
@@ -203,6 +1283,56 @@ function isNotificationReplyExpired(receivedAt, checkedAt) {
   const checkedMs = Date.parse(checkedAt ?? '');
   return Number.isFinite(receivedMs) && Number.isFinite(checkedMs) &&
     checkedMs - receivedMs > MAX_NOTIFICATION_REPLY_AGE_MS;
+}
+
+async function readNotificationReplyPublicActionState(repository, jobId) {
+  if (typeof repository?.listPublicActionStatesForJobs !== 'function') return null;
+  const states = await repository.listPublicActionStatesForJobs([jobId]);
+  if (!Array.isArray(states)) {
+    throw new TypeError('notification reply public action state lookup returned an invalid list');
+  }
+  const state = states.find(item => item?.jobId === jobId && item?.intent);
+  return state ? {
+    actionId: state.intent.id,
+    intent: state.intent,
+    outcome: state.outcome ?? null
+  } : null;
+}
+
+function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  const badge = evidence.renderedBadgeEvidence ?? {};
+  const replyId = evidence.remoteId ?? outcome?.submissionEvidence?.remoteId ?? null;
+  const expectedParentId = notification?.commentId ?? null;
+  const jobParentId = job?.payload?.parentCommentId ?? job?.payload?.parent_id ?? null;
+  const jobPostId = job?.payload?.postId ?? job?.payload?.post_id ?? null;
+  const readbackAt = iso(evidence.readbackAt);
+  return outcome?.resolution?.state === 'visible' &&
+    outcome?.publicReadback === 'visible' &&
+    evidence.available === true &&
+    evidence.visible === true &&
+    evidence.threadListed === true &&
+    evidence.verificationStatus === 'verified' &&
+    [
+      'anonymous-public-thread-comments+rendered-public-post-page',
+      'anonymous-public-thread-comments-retry+rendered-public-post-page',
+      // Older durable outcomes used the same unauthenticated endpoint without
+      // the explicit "anonymous" source prefix; keep those verified receipts valid.
+      'public-thread-comments+rendered-public-post-page',
+      'public-thread-comments-retry+rendered-public-post-page'
+    ].includes(evidence.readbackSource) &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    badge.source === 'public-post-page-html' &&
+    badge.found === true &&
+    badge.verified === true &&
+    typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
+    badge.commentId === replyId &&
+    notification?.replyJobId === job?.id &&
+    job?.payload?.notificationId === notification?.id &&
+    jobPostId === notification?.postId &&
+    jobParentId === expectedParentId &&
+    Boolean(readbackAt) &&
+    Date.parse(readbackAt) <= Date.parse(checkedAt);
 }
 
 async function expireNotificationReplyWork(repository, notification, checkedAt, expiryReason = 'notification-older-than-72-hours') {
@@ -356,7 +1486,7 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
       try {
         linkedJob = await repository.getJob(notification.replyJobId);
       } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
         continue;
       }
     }
@@ -391,6 +1521,11 @@ function sanitizeDraftDiagnostics(value) {
   for (const field of ['providerInvoked', 'textReturned']) {
     if (typeof value[field] === 'boolean') provider[field] = value[field];
   }
+  const promptBudget = value.promptBudget && typeof value.promptBudget === 'object'
+    ? Object.fromEntries(['systemPromptChars', 'inputLimit', 'minimumUserPromptChars', 'briefChars', 'skillInstructionChars']
+        .filter(field => Number.isSafeInteger(value.promptBudget[field]) && value.promptBudget[field] >= 0)
+        .map(field => [field, value.promptBudget[field]]))
+    : null;
   return {
     valid: value.valid === true,
     wordCount: Number.isSafeInteger(value.wordCount) ? value.wordCount : null,
@@ -404,6 +1539,7 @@ function sanitizeDraftDiagnostics(value) {
     reasons: Array.isArray(value.reasons)
       ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
       : [],
+    ...(promptBudget && Object.keys(promptBudget).length ? { promptBudget } : {}),
     ...(value.editorialReview && typeof value.editorialReview === 'object' ? {
       editorialReview: {
         scores: Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
@@ -439,7 +1575,7 @@ function captureNotificationDraftFailureDiagnostics(error) {
   const knownStages = new Set([
     'creative-context', 'writing-pipeline', 'pre-inference-reservation',
     'workers-ai-inference', 'workers-ai-response', 'usage-settlement',
-    'writing-history', 'notification-draft'
+    'writing-history', 'writing-prompt-budget', 'notification-draft'
   ]);
   const failureStage = knownStages.has(error?.stage) ? error.stage : 'notification-draft';
   return {
@@ -536,8 +1672,499 @@ async function saveRejectedDraftMarker({
 }
 
 
+
+
+/**
+ * Draft and durably queue one reply for one already-persisted public comment.
+ * The caller owns the zero-retry Workflow boundary; this operation preserves
+ * the same daily-attempt, cooldown, editorial-proof and deterministic-job rules
+ * used by the compatibility synchroniser.
+ */
+async function draftNotificationReplyWorkUnit({
+  repository,
+  draftReply,
+  clock,
+  notification,
+  currentPostId,
+  id,
+  notificationId,
+  author,
+  content,
+  receivedAt,
+  checkedAt,
+  pendingRecord = null,
+  expiredReplyJobIds = new Set(),
+  summary,
+  getNotificationWritingContext
+} = {}) {
+  if (!repository || typeof draftReply !== 'function' || !clock || typeof clock.now !== 'function' ||
+      !notification || typeof notification !== 'object' || !summary ||
+      typeof getNotificationWritingContext !== 'function' || !(expiredReplyJobIds instanceof Set)) {
+    throw new TypeError('notification reply draft work unit dependencies are invalid');
+  }
+  const standardJobId = deterministicId('notification-reply', id);
+  const shortV1JobId = deterministicId('notification-reply-short-v1', id);
+  const shortV2JobId = deterministicId('notification-reply-short-v2', id);
+  const joinedJobProvided = pendingRecord &&
+    pendingRecord.replyJobId === notification.replyJobId &&
+    Object.hasOwn(pendingRecord, 'linkedReplyJob');
+  const linkedJobProvided = joinedJobProvided || Object.hasOwn(notification, 'linkedReplyJob');
+  let existingJob = joinedJobProvided
+    ? pendingRecord.linkedReplyJob ?? null
+    : linkedJobProvided ? notification.linkedReplyJob ?? null : null;
+  if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
+    existingJob = await repository.getJob(notification.replyJobId);
+  }
+  if (!existingJob && standardJobId !== notification.replyJobId &&
+      typeof repository.getJob === 'function') {
+    // A stale linked id may coexist with the original deterministic job.
+    // Keep that fallback without re-reading valid joined jobs.
+    existingJob = await repository.getJob(standardJobId);
+  }
+  let jobId = standardJobId;
+  let rejectedDraftRetry = null;
+  const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
+  if (existingJob) {
+    const retryCheckedAt = iso(clock.now()) ?? checkedAt;
+    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt);
+    if (rejectedRetry) {
+      if (!rejectedRetry.allowed) {
+        if (rejectedRetry.reason === 'notification-reply-expired') {
+          try {
+            const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
+            if (expiry.expired) summary.expiredNotifications += 1;
+            if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+              expiredReplyJobIds.add(expiry.replyJobId);
+              summary.expiredReplyJobs += 1;
+            }
+          } catch (error) {
+  if (isD1DailyResourceLimitError(error)) throw error;
+            summary.warnings.push('An expired reply could not be durably closed; it remains held without a new draft.');
+          }
+          summary.alreadyHandled += 1;
+          return Object.freeze({ status: 'handled' });
+        }
+        if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
+          await repository.linkNotificationReplyJob(notificationId, existingJob.id);
+        }
+        summary.alreadyHandled += 1;
+        summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
+          ? 'A reply is waiting for its one-hour retry window.'
+          : rejectedRetry.reason === 'draft-content-rejected-terminal'
+            ? 'A rejected reply is held and will not be regenerated automatically.'
+            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+              ? 'A reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
+              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                ? 'An output-limited reply is held until the next UTC day.'
+                : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
+        return Object.freeze({ status: 'handled' });
+      }
+      jobId = existingJob.id;
+      rejectedDraftRetry = rejectedRetry.reason === 'draft-policy-upgrade-recovery'
+        ? { ...existingJob, policyUpgradeRecovery: true }
+        : existingJob;
+    } else {
+      const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteNotificationReply(existingJob.payload?.text);
+      const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
+      if (replaceQueuedDraft) {
+        const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' });
+        await repository.updateJob(held);
+        jobId = shortV2JobId;
+      } else if (retryHeldDraft) {
+        jobId = shortV2JobId;
+      } else {
+        if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
+          await repository.linkNotificationReplyJob(notificationId, existingJob.id);
+        }
+        summary.alreadyHandled += 1;
+        return Object.freeze({ status: 'handled' });
+      }
+    }
+  }
+  if (!rejectedDraftRetry && jobId === shortV2JobId && typeof repository.getJob === 'function') {
+    const oldShort = await repository.getJob(shortV1JobId);
+    if (oldShort) {
+      const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteNotificationReply(oldShort.payload?.text);
+      const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
+      if (oldShortIsReplaceable) {
+        await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
+      } else if (!oldShortWasHeldForReplacement) {
+        if (typeof repository.linkNotificationReplyJob === 'function') await repository.linkNotificationReplyJob(notificationId, oldShort.id);
+        summary.alreadyHandled += 1;
+        return Object.freeze({ status: 'handled' });
+      }
+    }
+  }
+  if (!rejectedDraftRetry && typeof repository.getJob === 'function') {
+    const replacement = await repository.getJob(jobId);
+    if (replacement) {
+      const retryCheckedAt = iso(clock.now()) ?? checkedAt;
+      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt);
+      if (rejectedRetry) {
+        if (!rejectedRetry.allowed) {
+          if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
+            await repository.linkNotificationReplyJob(notificationId, replacement.id);
+          }
+          summary.alreadyHandled += 1;
+          summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
+            ? `A reply to ${author} is waiting for its one-hour retry window.`
+            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+              ? `A reply to ${author} is held until the daily AI resource allowance refreshes at 00:00 UTC.`
+              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                ? `An output-limited reply to ${author} is held until the next UTC day.`
+                : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
+          return Object.freeze({ status: 'handled' });
+        }
+        jobId = replacement.id;
+        rejectedDraftRetry = replacement;
+      } else {
+        if (['queued', 'deferred'].includes(replacement.state) && !isCompleteNotificationReply(replacement.payload?.text)) {
+          await repository.updateJob(transitionJob(replacement, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
+          summary.pendingWork.push(`A complete reply to ${author} on post ${currentPostId} is still waiting.`);
+          return Object.freeze({ status: 'handled' });
+        }
+        if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
+          await repository.linkNotificationReplyJob(notificationId, replacement.id);
+        }
+        summary.alreadyHandled += 1;
+        return Object.freeze({ status: 'handled' });
+      }
+    }
+  }
+  if (summary.draftAttempts >= summary.notificationReplyDraftBudget) {
+    if (!summary.draftLimitReached) {
+      summary.pendingWork.push(summary.draftingPausedByBacklog
+        ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
+        : summary.draftingPausedByCooldown
+          ? 'Inbox items were saved; the notification reply cooldown is active and drafting will resume when the next window opens.'
+          : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
+    }
+    summary.draftLimitReached = true;
+    // Continue scanning the page; durable pending records resume on a later wake.
+    return Object.freeze({ status: 'handled' });
+  }
+  const draftCheckedAt = iso(clock.now()) ?? checkedAt;
+  summary.draftAttempts += 1;
+  // Save the attempt and its one-hour back-off BEFORE calling AI. If
+  // D1 cannot confirm this marker, no paid-for draft call is allowed.
+  const draftRetryAttempt = rejectedDraftRetry?.policyUpgradeRecovery
+    ? 0
+    : rejectedDraftRetry
+      ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+  // Preserve the previous QA result before the in-progress marker is
+  // written. The next draft receives only structured diagnostics,
+  // never the rejected draft text.
+  const previousDraftFeedback = rejectedDraftRetry && [
+    'comment-incomplete-or-unpunctuated',
+    'comment-too-long',
+    'reply-format-check-failed',
+    'notification-reply-incomplete-or-too-long',
+    'writing-quality-rejected'
+  ].includes(rejectedDraftRetry.payload?.draftFailureReason)
+    ? {
+        failureReason: rejectedDraftRetry.payload.draftFailureReason,
+        diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
+      }
+    : null;
+  let attemptMarker;
+  try {
+    attemptMarker = await saveRejectedDraftMarker({
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
+      failureKind: 'transient', failureReason: 'draft-generation-in-progress'
+    });
+  } catch (error) {
+  if (isD1DailyResourceLimitError(error)) throw error;
+    // A failed pre-AI marker write must not consume a pacing slot:
+    // no paid AI request has been made. Release only our own marker.
+    try {
+      await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
+    } catch (error) {
+  if (isD1DailyResourceLimitError(error)) throw error;
+  /* Preserve the original error and never call AI. */
+        }
+    throw error;
+  }
+  rejectedDraftRetry = attemptMarker.job;
+  let draft;
+  try {
+    draft = await draftReply({
+      notification: structuredClone(notification),
+      currentPostId,
+      untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
+        ? notification.content : content.trim(),
+      checkedAt: iso(clock.now()) ?? draftCheckedAt,
+      retryAttempt: draftRetryAttempt,
+      previousDraftFeedback,
+      writingBrief: await getNotificationWritingContext()
+    });
+  } catch (error) {
+  if (isD1DailyResourceLimitError(error)) throw error;
+    recordNotificationDraftFailure(summary, error?.code ?? error?.name ?? 'unknown');
+    const failureDiagnostics = captureNotificationDraftFailureDiagnostics(error);
+    summary.draftFailureDetails.push({
+      reason: String(error?.code ?? error?.name ?? 'unknown').toLowerCase().slice(0, 80),
+      diagnostics: sanitizeDraftDiagnostics(failureDiagnostics)
+    });
+    const held = await saveRejectedDraftMarker({
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
+      failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
+      failureDiagnostics,
+      attemptAlreadyReserved: true
+    });
+    summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
+    summary.pendingWork.push(held.finalForDay
+      ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
+      : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
+    return Object.freeze({ status: 'handled' });
+  }
+  const replyText = typeof draft === 'string' ? draft : draft?.text;
+  const aiWriting = draft && typeof draft === 'object' ? draft.aiWriting : null;
+  if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteNotificationReply(replyText)) {
+    const draftFailureReason = typeof draft?.reason === 'string' ? draft.reason :
+      !isAiWritingProof(aiWriting) ? 'ai-writing-proof-missing' : 'reply-format-check-failed';
+    recordNotificationDraftFailure(summary, draftFailureReason);
+    const formatFailure = [
+      'comment-incomplete-or-unpunctuated',
+      'comment-too-long',
+      'reply-format-check-failed',
+      'notification-reply-incomplete-or-too-long',
+      'writing-quality-rejected'
+    ].includes(draftFailureReason);
+    const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
+    const resourceFailure = [
+      'ai-daily-neuron-quota-exhausted',
+      'neuron-budget-reservation-denied',
+      'exhausted'
+    ].includes(draftFailureReason);
+    const transientFailure = [
+      'ai-request-failed',
+      'ai-response-empty',
+      'ai-response-output-limited',
+      'ai-provider-error',
+      'ai-provider-timeout',
+      'ai-response-malformed',
+      'ai-writing-proof-missing',
+      'notification-ai-writer-unavailable'
+    ].includes(draftFailureReason) ||
+      (formatFailure && attemptsUsed < MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
+    const held = await saveRejectedDraftMarker({
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
+      failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
+      failureReason: draftFailureReason,
+      failureDiagnostics: draft && typeof draft === 'object' ? {
+        ...(draft.responseDiagnostics && typeof draft.responseDiagnostics === 'object' ? draft.responseDiagnostics : {}),
+        ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
+        ...(draft.repairDiagnostics && typeof draft.repairDiagnostics === 'object' ? draft.repairDiagnostics : {})
+      } : null,
+      attemptAlreadyReserved: true
+    });
+    summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
+    summary.pendingWork.push(held.resourceExhausted
+      ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
+      : held.contentRejected
+        ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
+        : held.finalForDay
+          ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
+          : 'The reply is held for one controlled retry after the one-hour cooldown.');
+    return Object.freeze({ status: 'handled' });
+  }
+  const job = createJob({
+    id: jobId,
+    idempotencyKey: jobId,
+    priority: 3,
+    reason: 'reply to a new Moltbook notification',
+    kind: 'notification-reply',
+    sourceId: currentPostId,
+    payload: {
+      text: replyText.trim(),
+      aiWriting,
+      commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
+      creativeContext: draft && typeof draft === 'object' && draft.creativeContext
+        ? draft.creativeContext : null,
+      postId: currentPostId,
+      parentCommentId: id,
+      notificationId,
+      originalAuthor: author,
+      originalComment: notification.content ?? content.trim(),
+      notificationReceivedAt: receivedAt,
+      ...(Number(rejectedDraftRetry?.payload?.draftPolicyRecoveryCount ?? 0) > 0 ? {
+        draftDayUtc: rejectedDraftRetry.payload.draftDayUtc ?? checkedAt.slice(0, 10),
+        draftAttemptCount: Number(rejectedDraftRetry.payload.draftAttemptCount ?? 1),
+        draftPolicyRecoveryCount: Number(rejectedDraftRetry.payload.draftPolicyRecoveryCount),
+        draftPolicyRecoveryVersion: rejectedDraftRetry.payload.draftPolicyRecoveryVersion ?? null,
+        draftPolicyVersion: rejectedDraftRetry.payload.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
+      } : {})
+    },
+    createdAt: checkedAt,
+    scheduledAt: checkedAt
+  });
+  if (rejectedDraftRetry) {
+    const updated = await repository.updateJob(job);
+    if (updated === false) throw new Error('notification-reply-draft-save-not-confirmed');
+  } else {
+    const saved = await repository.saveJob(job);
+    if (saved === false) throw new Error('notification-reply-draft-save-not-confirmed');
+  }
+  if (typeof repository.getJob === 'function') {
+    const persisted = await repository.getJob(job.id);
+    if (persisted?.state !== 'queued' || persisted.payload?.text !== replyText.trim()) {
+      throw new Error('notification-reply-draft-readback-not-confirmed');
+    }
+  }
+  if (typeof repository.linkNotificationReplyJob === 'function') {
+    await repository.linkNotificationReplyJob(notificationId, jobId);
+  }
+  summary.replyJobsCreated += 1;
+  summary.draftAccepted += 1;
+  summary.replyJobIds.push(jobId);
+  return Object.freeze({ status: 'queued', jobId: summary.replyJobIds.at(-1) ?? null });
+}
+/**
+ * Commit the inbox-page cursor only after the caller has durably completed
+ * every item and all per-post work for that page. Production D1 uses the
+ * atomic paired-cursor repository operation; the legacy fallback preserves
+ * compatibility with older repository adapters.
+ */
+export async function commitNotificationInboxPageWorkUnit({
+  repository,
+  pageFullyProcessed = false,
+  pageCursorAtStart = null,
+  nextPageCursor = null,
+  hasMore = false
+} = {}) {
+  const validCursor = value => value === null ||
+    (typeof value === 'string' && value.length <= 512 &&
+     !/[\u0000-\u001f]/u.test(value));
+  if (!repository || typeof repository !== 'object') {
+    throw new TypeError('notification inbox cursor commit requires a repository');
+  }
+  if (typeof pageFullyProcessed !== 'boolean' || typeof hasMore !== 'boolean') {
+    throw new TypeError('notification inbox cursor commit requires boolean completion and pagination flags');
+  }
+  if (!validCursor(pageCursorAtStart) || !validCursor(nextPageCursor)) {
+    throw new TypeError('notification inbox cursor commit contains an invalid cursor');
+  }
+  if (!pageFullyProcessed) {
+    return Object.freeze({
+      status: 'held',
+      reason: 'inbox-page-work-incomplete',
+      pageCursorPersisted: null,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  if (hasMore && (!nextPageCursor || nextPageCursor === pageCursorAtStart)) {
+    return Object.freeze({
+      status: 'held',
+      reason: 'next-inbox-page-cursor-unavailable',
+      pageCursorPersisted: null,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  const targetCursor = hasMore ? nextPageCursor : null;
+  if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
+    try {
+      const saved = await repository.setNotificationContinuationCheckpoint({
+        pageCursor: targetCursor,
+        scanCursor: null
+      });
+      if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
+      return Object.freeze({
+        status: 'committed',
+        reason: null,
+        pageCursorPersisted: true,
+        pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+        pageCursorHasMore: targetCursor !== null,
+        scanCursorReset: true,
+        atomic: true
+      });
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      return Object.freeze({
+        status: 'failed',
+        reason: error?.code ?? error?.message ?? 'notification-continuation-checkpoint-failed',
+        pageCursorPersisted: false,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: pageCursorAtStart !== null,
+        scanCursorReset: false,
+        atomic: true
+      });
+    }
+  }
+  if (typeof repository.setNotificationPageCursor !== 'function') {
+    return Object.freeze({
+      status: 'unavailable',
+      reason: 'notification-page-cursor-storage-unavailable',
+      pageCursorPersisted: null,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  try {
+    const saved = await repository.setNotificationPageCursor(targetCursor);
+    if (saved === false) throw new Error('notification-page-cursor-not-confirmed');
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    return Object.freeze({
+      status: 'failed',
+      reason: error?.code ?? error?.message ?? 'notification-page-cursor-save-failed',
+      pageCursorPersisted: false,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: pageCursorAtStart !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+  if (typeof repository.setNotificationScanCursor !== 'function') {
+    return Object.freeze({
+      status: 'committed',
+      reason: null,
+      pageCursorPersisted: true,
+      pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: null,
+      atomic: false
+    });
+  }
+  try {
+    const reset = await repository.setNotificationScanCursor(null);
+    if (reset === false) throw new Error('notification-scan-cursor-reset-not-confirmed');
+    return Object.freeze({
+      status: 'committed',
+      reason: null,
+      pageCursorPersisted: true,
+      pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: true,
+      atomic: false
+    });
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    return Object.freeze({
+      status: 'partial',
+      reason: error?.code ?? error?.message ?? 'notification-scan-cursor-reset-failed',
+      pageCursorPersisted: true,
+      pageCursorAdvanced: targetCursor !== pageCursorAtStart,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
+}
+
 export function createMoltbookNotificationSynchronizer({
   readClient,
+  homeReadClient = null,
   repository,
   agentName,
   agentId = null,
@@ -545,6 +2172,7 @@ export function createMoltbookNotificationSynchronizer({
   clock,
   maxPosts = 20,
   maxCommentsPerPost = 100,
+  maxNotificationItemsPerPost = maxCommentsPerPost,
   maxDraftsPerSync = 5,
   maxPendingReplyJobs = maxDraftsPerSync,
   maxOutstandingReplyJobs = 15
@@ -552,6 +2180,10 @@ export function createMoltbookNotificationSynchronizer({
   if (!readClient || typeof readClient.getNotifications !== 'function' ||
       typeof readClient.getPostComments !== 'function') {
     throw new TypeError('Moltbook notification and post-comment read methods are required');
+  }
+  const homeClient = homeReadClient ?? readClient;
+  if (!homeClient || typeof homeClient !== 'object') {
+    throw new TypeError('Moltbook home activity reader must be a read client');
   }
   if (!repository || typeof repository.saveNotification !== 'function' ||
       typeof repository.saveJob !== 'function') {
@@ -565,6 +2197,9 @@ export function createMoltbookNotificationSynchronizer({
   if (!Number.isInteger(maxCommentsPerPost) || maxCommentsPerPost < 1 || maxCommentsPerPost > 200) {
     throw new TypeError('maxCommentsPerPost must be from 1 to 200');
   }
+  if (!Number.isInteger(maxNotificationItemsPerPost) || maxNotificationItemsPerPost < 1 || maxNotificationItemsPerPost > 200) {
+    throw new TypeError('maxNotificationItemsPerPost must be from 1 to 200');
+  }
   if (!Number.isInteger(maxDraftsPerSync) || maxDraftsPerSync < 1 || maxDraftsPerSync > 20) {
     throw new TypeError('maxDraftsPerSync must be from 1 to 20');
   }
@@ -576,6 +2211,550 @@ export function createMoltbookNotificationSynchronizer({
   }
 
   return Object.freeze({
+    async readHomeActivityWorkUnit() {
+      if (typeof homeClient.getHome !== 'function') {
+        return Object.freeze({ status: 'not-supported', rows: [], reason: 'home-read-not-supported' });
+      }
+      const budget = typeof homeClient.getBudgetSnapshot === 'function'
+        ? homeClient.getBudgetSnapshot() : null;
+      if (Number.isFinite(budget?.remaining) && budget.remaining < 1) {
+        return Object.freeze({ status: 'deferred', rows: [], reason: 'core-read-budget-exhausted' });
+      }
+      try {
+        const rows = publicHomeActivity(await homeClient.getHome());
+        return Object.freeze({ status: 'available', rows: Object.freeze(rows) });
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        return Object.freeze({
+          status: 'unavailable',
+          rows: [],
+          reason: error?.code ?? error?.name ?? 'home-read-failed'
+        });
+      }
+    },
+    async selectPostQueueWorkUnit(input = {}) {
+      const checkedAt = iso(input.checkedAt ?? clock.now());
+      if (!checkedAt) throw new TypeError('notification post selection requires a valid checked-at timestamp');
+      const limit = input.limit ?? maxPosts;
+      const listPending = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (!listPending) throw new TypeError('notification post selection cannot read saved notification records');
+      const pendingRecords = await listPending(500);
+      if (!Array.isArray(pendingRecords)) throw new TypeError('saved notification records are invalid');
+      const recoverable = await pendingNotificationsNeedingRecovery(pendingRecords, repository, checkedAt);
+      const activePending = recoverable.filter(item =>
+        !isNotificationReplyExpired(item?.receivedAt, checkedAt)
+      );
+      let retryStates = [];
+      if (typeof repository.listPendingNotificationCommentPageStates === 'function') {
+        retryStates = await repository.listPendingNotificationCommentPageStates(100);
+        if (!Array.isArray(retryStates)) throw new TypeError('notification comment retry state list is invalid');
+      }
+      const expiredHomeIds = new Set((input.homeActivityRows ?? [])
+        .filter(row => isNotificationReplyExpired(row?.latestAt, checkedAt))
+        .map(row => typeof row?.postId === 'string' ? row.postId.trim() : '')
+        .filter(Boolean));
+      const activeNotificationPostIds = new Set(activePending
+        .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+        .filter(Boolean));
+      const retainedRetryStates = [];
+      for (const state of retryStates) {
+        const id = typeof state?.postId === 'string' ? state.postId.trim() : '';
+        if (!id || !expiredHomeIds.has(id) || activeNotificationPostIds.has(id) ||
+            typeof repository.setNotificationCommentPageState !== 'function') {
+          retainedRetryStates.push(state);
+          continue;
+        }
+        try {
+          const cleared = await repository.setNotificationCommentPageState(id, null);
+          if (cleared === false) retainedRetryStates.push(state);
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          retainedRetryStates.push(state);
+        }
+      }
+      let lastPostId = null;
+      if (typeof repository.getNotificationScanCursor === 'function') {
+        try {
+          const saved = await repository.getNotificationScanCursor();
+          lastPostId = typeof saved === 'string' ? saved : saved?.postId ?? null;
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          return Object.freeze({
+            status: 'unavailable',
+            reason: 'notification-scan-cursor-read-failed',
+            posts: Object.freeze([]),
+            hasMore: false,
+            remainingCount: 0,
+            nextScanCursor: null,
+            pendingNotificationRecordsLoaded: pendingRecords.length,
+            pendingNotificationsSelected: activePending.length,
+            retryStatesLoaded: retryStates.length
+          });
+        }
+      }
+      const queue = planNotificationPostQueueWorkUnit({
+        homeActivityRows: Array.isArray(input.homeActivityRows) ? input.homeActivityRows : [],
+        currentPagePostIds: Array.isArray(input.currentPagePostIds) ? input.currentPagePostIds : [],
+        pendingNotifications: activePending,
+        retryStates: retainedRetryStates,
+        lastPostId,
+        now: checkedAt,
+        limit
+      });
+      const statesByPost = new Map();
+      if (queue.posts.length && typeof repository.getNotificationCommentPageStates === 'function') {
+        const states = await repository.getNotificationCommentPageStates(queue.posts.map(item => item.postId));
+        if (!Array.isArray(states)) throw new TypeError('notification comment-page state batch is invalid');
+        for (const state of states) {
+          if (typeof state?.postId === 'string') statesByPost.set(state.postId, state);
+        }
+      }
+      const selectedPostIds = new Set(queue.posts.map(item => item.postId));
+      const pendingByPost = new Map();
+      for (const notification of activePending) {
+        const postId = typeof notification?.postId === 'string' ? notification.postId.trim() : '';
+        const commentId = typeof notification?.commentId === 'string' ? notification.commentId.trim() : '';
+        if (!selectedPostIds.has(postId) || !commentId) continue;
+        if (!pendingByPost.has(postId)) pendingByPost.set(postId, []);
+        const records = pendingByPost.get(postId);
+        if (records.some(item => item.commentId === commentId)) continue;
+        records.push(Object.freeze({
+          commentId,
+          authorName: typeof notification.authorName === 'string' ? notification.authorName : null,
+          content: typeof notification.content === 'string' ? notification.content : null,
+          receivedAt: iso(notification.receivedAt),
+          parentCommentId: typeof notification.parentCommentId === 'string' ? notification.parentCommentId : null,
+          eventType: typeof notification.eventType === 'string' ? notification.eventType : null
+        }));
+      }
+      const posts = queue.posts.map(item => {
+        const saved = statesByPost.get(item.postId);
+        const pendingNotifications = pendingByPost.get(item.postId) ?? [];
+        return Object.freeze({
+          ...item,
+          pageCursor: saved?.cursor ?? item.pageCursor ?? null,
+          processedCommentIds: Object.freeze(Array.isArray(saved?.processedCommentIds)
+            ? saved.processedCommentIds.filter(id => typeof id === 'string').slice(-500)
+            : [...item.processedCommentIds]),
+          pendingNotifications: Object.freeze(pendingNotifications.slice(0, 100)),
+          pendingNotificationCount: pendingNotifications.length,
+          pendingNotificationsTruncated: pendingNotifications.length > 100
+        });
+      });
+      return Object.freeze({
+        status: 'available',
+        ...queue,
+        posts: Object.freeze(posts),
+        pendingNotificationRecordsLoaded: pendingRecords.length,
+        pendingNotificationsSelected: activePending.length,
+        retryStatesLoaded: retryStates.length
+      });
+    },
+    selectPostWorkUnit(input = {}) {
+      return selectNotificationPostWorkUnit(
+        input.postIds,
+        input.processedPostIds,
+        input.limit ?? 1
+      );
+    },
+    selectPostCommentWorkUnit(input = {}) {
+      return selectNotificationPostCommentWorkUnit(input);
+    },
+    readPostWorkUnit(input = {}) {
+      return readNotificationPostWorkUnit({
+        readClient,
+        postId: input.postId,
+        cursor: input.cursor ?? null,
+        limit: input.limit ?? maxCommentsPerPost
+      });
+    },
+    async commitPostQueueWorkUnit({ nextScanCursor = null } = {}) {
+      if (nextScanCursor !== null &&
+          (typeof nextScanCursor !== 'string' || !nextScanCursor.trim() ||
+            nextScanCursor.length > 160 || /[\u0000-\u001f]/u.test(nextScanCursor))) {
+        throw new TypeError('nextScanCursor must be null or a valid post ID');
+      }
+      if (nextScanCursor === null) {
+        return Object.freeze({ status: 'skipped', committed: false, scanCursor: null });
+      }
+      if (typeof repository.setNotificationScanCursor !== 'function') {
+        return Object.freeze({ status: 'not-supported', committed: false, scanCursor: null });
+      }
+      const committed = await repository.setNotificationScanCursor(nextScanCursor.trim());
+      if (committed === false) {
+        return Object.freeze({
+          status: 'failed',
+          committed: false,
+          reason: 'notification-scan-cursor-not-confirmed',
+          scanCursor: null
+        });
+      }
+      return Object.freeze({
+        status: 'committed',
+        committed: true,
+        scanCursor: committed?.postId ?? nextScanCursor.trim()
+      });
+    },
+    readInboxPageWorkUnit(input = {}) {
+      return readNotificationInboxPageWorkUnit({
+        readClient,
+        cursor: input.cursor ?? null,
+        limit: input.limit ?? 50
+      });
+    },
+    getInboxPageCursorWorkUnit() {
+      if (typeof repository.getNotificationPageCursor !== 'function') {
+        throw new TypeError('notification inbox cursor storage is unavailable');
+      }
+      return repository.getNotificationPageCursor();
+    },
+    persistInboxItemWorkUnit(input = {}) {
+      return persistNotificationInboxItemWorkUnit({
+        ...input,
+        repository,
+        checkedAt: input.checkedAt ?? clock.now()
+      });
+    },
+    commitInboxPageWorkUnit(input = {}) {
+      return commitNotificationInboxPageWorkUnit({
+        ...input,
+        repository
+      });
+    },
+    commitCommentPageWorkUnit(input = {}) {
+      return commitNotificationPostCommentPageWorkUnit({
+        ...input,
+        repository
+      });
+    },
+    processCommentWorkUnit(input = {}) {
+      return processNotificationCommentWorkUnit({
+        ...input,
+        readClient,
+        repository,
+        agentName,
+        limit: input.limit ?? maxCommentsPerPost
+      });
+    },
+    async selectReplyAcknowledgementWorkUnit({ checkedAt = clock.now() } = {}) {
+      const at = iso(checkedAt);
+      if (!at) throw new TypeError('notification reply acknowledgement selection requires a valid timestamp');
+      const listPending = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (!listPending || typeof repository.listPublicActionStatesForJobs !== 'function') {
+        return Object.freeze({
+          status: 'unavailable',
+          reason: 'verified-notification-acknowledgement-storage-unavailable'
+        });
+      }
+      const records = await listPending(500);
+      if (!Array.isArray(records)) {
+        throw new TypeError('notification reply acknowledgement selector returned an invalid list');
+      }
+      const candidates = records.filter(notification =>
+        notification && notification.source === 'moltbook-post-comment' &&
+        !notification.acknowledgedAt && !notification.expiredAt && !notification.retiredAt &&
+        typeof notification.id === 'string' && notification.id.trim() &&
+        notification.id.length <= 200 && !/[\u0000-\u001f]/u.test(notification.id) &&
+        typeof notification.replyJobId === 'string' && notification.replyJobId.trim() &&
+        notification.replyJobId.length <= 200 && !/[\u0000-\u001f]/u.test(notification.replyJobId) &&
+        notification.linkedReplyJob?.state === 'completed' &&
+        notification.linkedReplyJob?.kind === 'notification-reply' &&
+        notification.linkedReplyJob?.id === notification.replyJobId &&
+        notification.linkedReplyJob?.payload?.notificationId === notification.id
+      );
+      if (!candidates.length) return Object.freeze({ status: 'empty' });
+      const jobIds = [...new Set(candidates.map(item => item.replyJobId))];
+      const states = await repository.listPublicActionStatesForJobs(jobIds);
+      if (!Array.isArray(states)) {
+        throw new TypeError('notification reply acknowledgement outcome lookup returned an invalid list');
+      }
+      const statesByJobId = new Map(states.map(item => [item?.jobId, item]));
+      for (const notification of candidates) {
+        const state = statesByJobId.get(notification.replyJobId);
+        const intent = state?.intent;
+        const outcome = state?.outcome;
+        if (!state || state.jobId !== notification.replyJobId || !intent ||
+            typeof intent.id !== 'string' || !intent.id.trim() || intent.id.length > 200 ||
+            /[\u0000-\u001f]/u.test(intent.id) ||
+            intent.kind !== 'notification-reply' ||
+            intent.payload?.notificationId !== notification.id ||
+            !isVerifiedRenderedNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
+        return Object.freeze({
+          status: 'available',
+          notificationId: notification.id,
+          replyJobId: notification.replyJobId,
+          renderedReadbackEvidence: outcome.publicReadbackEvidence
+        });
+      }
+      return Object.freeze({ status: 'empty' });
+    },
+    async selectReplyWorkUnit({ checkedAt = clock.now() } = {}) {
+      const at = iso(checkedAt);
+      if (!at) throw new TypeError('notification reply selection requires a valid timestamp');
+      const listPending = typeof repository.listPendingNotificationsWithJobs === 'function'
+        ? repository.listPendingNotificationsWithJobs.bind(repository)
+        : typeof repository.listPendingNotifications === 'function'
+          ? repository.listPendingNotifications.bind(repository) : null;
+      if (!listPending) {
+        return Object.freeze({ status: 'unavailable', reason: 'pending-notification-list-unavailable' });
+      }
+      const records = await listPending(500);
+      if (!Array.isArray(records)) throw new TypeError('pending notification reply selection returned an invalid list');
+      const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
+      const candidates = [];
+      for (const item of recoverable) {
+        if (item?.source !== 'moltbook-post-comment' ||
+            typeof item.id !== 'string' || !item.id.trim() || item.id.length > 200 ||
+            /[\u0000-\u001f]/u.test(item.id) ||
+            typeof item.postId !== 'string' || !item.postId.trim() || item.postId.length > 160 ||
+            /[\u0000-\u001f]/u.test(item.postId) ||
+            typeof item.commentId !== 'string' || !item.commentId.trim() || item.commentId.length > 160 ||
+            /[\u0000-\u001f]/u.test(item.commentId) ||
+            typeof item.authorName !== 'string' || !item.authorName.trim() ||
+            item.authorName.trim() === agentName.trim() || item.authorName.length > 160 ||
+            /[\u0000-\u001f]/u.test(item.authorName) ||
+            typeof item.content !== 'string' || !item.content.trim() || item.content.length > 16_000 ||
+            !iso(item.receivedAt) || isNotificationReplyExpired(item.receivedAt, at) ||
+            item.acknowledgedAt || item.expiredAt || item.retiredAt) continue;
+
+        let linkedJob = item.linkedReplyJob ?? null;
+        if (!Object.hasOwn(item, 'linkedReplyJob') && item.replyJobId &&
+            typeof repository.getJob === 'function') {
+          linkedJob = await repository.getJob(item.replyJobId);
+        }
+        if (linkedJob?.state === 'held') {
+          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt);
+          if (retry && !retry.allowed) continue;
+        }
+        candidates.push(item);
+      }
+      candidates.sort((a, b) =>
+        Date.parse(a.receivedAt) - Date.parse(b.receivedAt) ||
+        a.id.localeCompare(b.id)
+      );
+      const selected = candidates[0] ?? null;
+      return Object.freeze({
+        status: selected ? 'available' : 'empty',
+        notificationId: selected?.id ?? null,
+        selectedCount: candidates.length
+      });
+    },
+    async draftReplyWorkUnit({ notificationId, checkedAt = clock.now() } = {}) {
+      const safeNotificationId = typeof notificationId === 'string' ? notificationId.trim() : '';
+      const at = iso(checkedAt);
+      if (!safeNotificationId || safeNotificationId.length > 200 ||
+          /[\u0000-\u001f]/u.test(safeNotificationId) || !at) {
+        throw new TypeError('notification reply draft work requires a valid notification ID and timestamp');
+      }
+      if (typeof repository.getNotification !== 'function') {
+        return Object.freeze({ status: 'unavailable', reason: 'notification-record-read-unavailable' });
+      }
+      const notification = await repository.getNotification(safeNotificationId);
+      if (!notification) return Object.freeze({ status: 'not-found', notificationId: safeNotificationId });
+      // Only comments already captured from public Moltbook post threads can
+      // enter this route. Inbox reactions, follows, private messages and any
+      // future unclassified event types cannot become reply drafts here.
+      if (notification.source !== 'moltbook-post-comment') {
+        return Object.freeze({
+          status: 'not-supported',
+          reason: 'notification-source-is-not-a-public-post-comment',
+          notificationId: safeNotificationId
+        });
+      }
+      if (notification.acknowledgedAt || notification.retiredAt) {
+        return Object.freeze({ status: 'already-handled', notificationId: safeNotificationId });
+      }
+      if (notification.expiredAt || isNotificationReplyExpired(notification.receivedAt, at)) {
+        const expiry = await expireNotificationReplyWork(repository, notification, at);
+        return Object.freeze({
+          status: expiry.expired ? 'expired' : 'held',
+          reason: expiry.expired ? 'notification-reply-expired' : 'notification-expiry-not-confirmed',
+          notificationId: safeNotificationId
+        });
+      }
+      const currentPostId = typeof notification.postId === 'string' ? notification.postId.trim() : '';
+      const id = typeof notification.commentId === 'string' ? notification.commentId.trim() : '';
+      const author = typeof notification.authorName === 'string' ? notification.authorName.trim() : '';
+      const content = typeof notification.content === 'string' ? notification.content.trim() : '';
+      const receivedAt = iso(notification.receivedAt);
+      if (!currentPostId || currentPostId.length > 160 || /[\u0000-\u001f]/u.test(currentPostId) ||
+          !id || id.length > 160 || /[\u0000-\u001f]/u.test(id) ||
+          !author || author.length > 160 || /[\u0000-\u001f]/u.test(author) ||
+          author === agentName || !content || content.length > 16_000 || !receivedAt) {
+        return Object.freeze({
+          status: 'invalid',
+          reason: author === agentName ? 'own-comment-cannot-be-replied-to' : 'public-comment-record-is-incomplete',
+          notificationId: safeNotificationId
+        });
+      }
+
+      const summary = {
+        draftAttempts: 0,
+        draftFailures: 0,
+        draftFailureReasons: {},
+        draftFailureDetails: [],
+        draftAccepted: 0,
+        draftLimitReached: false,
+        notificationReplyDraftBudget: Math.min(1, maxDraftsPerSync),
+        draftingPausedByBacklog: false,
+        draftingPausedByCooldown: false,
+        alreadyHandled: 0,
+        replyJobsCreated: 0,
+        replyJobIds: [],
+        pendingWork: [],
+        warnings: [],
+        expiredNotifications: 0,
+        expiredReplyJobs: 0
+      };
+      let writingContext = null;
+      const getNotificationWritingContext = async () => {
+        if (writingContext) return writingContext;
+        writingContext = {
+          recentHistory: [],
+          recentStyleGuard: { window: 10, avoidTerms: [], avoidFrames: [], avoidOpenings: [] }
+        };
+        if (typeof repository.listResearchRecords !== 'function') return writingContext;
+        try {
+          const history = await repository.listResearchRecords({ kind: 'creative-use', limit: 40 });
+          const context = buildInspirationContext({
+            now: at,
+            history: Array.isArray(history) ? history : [],
+            research: [],
+            ideaCards: [],
+            maxInspiration: 0,
+            maxResearch: 0,
+            maxVocabulary: 0,
+            maxIdeaPromptPool: 0
+          });
+          writingContext = {
+            recentHistory: [...context.recentHistory].reverse().slice(0, 10),
+            recentStyleGuard: context.recentStyleGuard
+          };
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          summary.warnings.push('Recent writing-style history was unavailable for this notification reply.');
+        }
+        return writingContext;
+      };
+
+      const result = await draftNotificationReplyWorkUnit({
+        repository,
+        draftReply,
+        clock,
+        notification,
+        currentPostId,
+        id,
+        notificationId: safeNotificationId,
+        author,
+        content,
+        receivedAt,
+        checkedAt: at,
+        pendingRecord: notification,
+        expiredReplyJobIds: new Set(),
+        summary,
+        getNotificationWritingContext
+      });
+      const jobId = summary.replyJobIds.at(-1) ?? notification.replyJobId ?? null;
+      const status = summary.replyJobsCreated > 0 ? 'queued'
+        : summary.draftFailures > 0 || summary.draftAttempts > 0 ? 'held'
+          : summary.alreadyHandled > 0 ? 'already-handled'
+            : result?.status === 'handled' ? 'held'
+              : result?.status ?? 'no-action';
+      return Object.freeze({
+        status,
+        notificationId: safeNotificationId,
+        jobId,
+        draftAttempts: summary.draftAttempts,
+        draftAccepted: summary.draftAccepted,
+        draftFailureReasons: Object.freeze({ ...summary.draftFailureReasons }),
+        warnings: Object.freeze(summary.warnings.slice(0, 5)),
+        reason: summary.pendingWork[0] ?? null
+      });
+    },
+    async acknowledgeReplyWorkUnit({
+      notificationId,
+      replyJobId,
+      acknowledgedAt = clock.now()
+    } = {}) {
+      const safeNotificationId = typeof notificationId === 'string' ? notificationId.trim() : '';
+      const safeReplyJobId = typeof replyJobId === 'string' ? replyJobId.trim() : '';
+      const at = iso(acknowledgedAt);
+      if (!safeNotificationId || safeNotificationId.length > 200 ||
+          /[\u0000-\u001f]/u.test(safeNotificationId) ||
+          !safeReplyJobId || safeReplyJobId.length > 200 ||
+          /[\u0000-\u001f]/u.test(safeReplyJobId) || !at) {
+        throw new TypeError('notification reply acknowledgement requires valid IDs and timestamp');
+      }
+      if (typeof repository.getNotification !== 'function' ||
+          typeof repository.getJob !== 'function' ||
+          typeof repository.listPublicActionStatesForJobs !== 'function' ||
+          typeof repository.acknowledgeNotification !== 'function') {
+        return Object.freeze({ status: 'unavailable', reason: 'verified-notification-acknowledgement-storage-unavailable' });
+      }
+
+      const notification = await repository.getNotification(safeNotificationId);
+      if (!notification) return Object.freeze({ status: 'not-found', notificationId: safeNotificationId });
+      if (notification.source !== 'moltbook-post-comment') {
+        return Object.freeze({ status: 'not-supported', reason: 'notification-is-not-a-public-post-comment' });
+      }
+      if (notification.retiredAt || notification.expiredAt) {
+        return Object.freeze({ status: 'terminal', reason: 'terminal-notification-cannot-be-acknowledged-by-reply' });
+      }
+      if (notification.replyJobId && notification.replyJobId !== safeReplyJobId) {
+        return Object.freeze({ status: 'conflict', reason: 'notification-is-linked-to-another-reply-job' });
+      }
+      if (notification.acknowledgedAt) {
+        if (notification.replyJobId === safeReplyJobId) {
+          return Object.freeze({
+            status: 'already-acknowledged',
+            notificationId: safeNotificationId,
+            replyJobId: safeReplyJobId,
+            acknowledgedAt: notification.acknowledgedAt
+          });
+        }
+        return Object.freeze({ status: 'conflict', reason: 'notification-already-acknowledged-by-another-reply' });
+      }
+
+      const job = await repository.getJob(safeReplyJobId);
+      if (!job || job.kind !== 'notification-reply' ||
+          job.payload?.notificationId !== safeNotificationId ||
+          job.state !== 'completed') {
+        return Object.freeze({ status: 'held', reason: 'reply-job-is-not-confirmed-complete' });
+      }
+      const publicActionState = await readNotificationReplyPublicActionState(repository, safeReplyJobId);
+      const outcome = publicActionState?.outcome;
+      if (!publicActionState || publicActionState.intent?.kind !== 'notification-reply' ||
+          publicActionState.intent?.payload?.notificationId !== safeNotificationId ||
+          !isVerifiedRenderedNotificationReply(notification, job, outcome, at)) {
+        return Object.freeze({ status: 'held', reason: 'rendered-verified-public-readback-not-confirmed' });
+      }
+
+      const saved = await repository.acknowledgeNotification(
+        safeNotificationId, safeReplyJobId, at
+      );
+      if (!saved?.acknowledgedAt || saved.replyJobId !== safeReplyJobId) {
+        throw new Error('notification-reply-acknowledgement-not-confirmed');
+      }
+      return Object.freeze({
+        status: 'acknowledged',
+        notificationId: safeNotificationId,
+        replyJobId: safeReplyJobId,
+        acknowledgedAt: saved.acknowledgedAt
+      });
+    },
+    persistCommentWorkUnit(input = {}) {
+      return persistNotificationCommentWorkUnit({
+        ...input,
+        repository,
+        agentName
+      });
+    },
     async sync({ now = clock.now() } = {}) {
       const checkedAt = iso(now);
       if (!checkedAt) throw new TypeError('valid notification check time is required');
@@ -586,12 +2765,11 @@ export function createMoltbookNotificationSynchronizer({
       const notifications = [];
       const noReplyNotifications = [];
       const unclassifiedTypedNotifications = [];
-      const seenNotificationKeys = new Set();
       let pageCursor = null;
       if (typeof repository.getNotificationPageCursor === 'function') {
         try { pageCursor = await repository.getNotificationPageCursor(); }
         catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           /* A missing cursor safely restarts at the first page. */
         }
       }
@@ -608,15 +2786,15 @@ export function createMoltbookNotificationSynchronizer({
       // Moltbook's current heartbeat contract says /home is the first
       // check-in call. It gives the account-level activity summary before
       // Rusty spends any of the remaining protected notification reads.
-      const homeRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
-        ? readClient.getBudgetSnapshot() : null;
-      if (typeof readClient.getHome === 'function' &&
+      const homeRequestBudget = typeof homeClient.getBudgetSnapshot === 'function'
+        ? homeClient.getBudgetSnapshot() : null;
+      if (typeof homeClient.getHome === 'function' &&
           (!Number.isFinite(homeRequestBudget?.remaining) || homeRequestBudget.remaining > 0)) {
         try {
-          homeActivityRows = publicHomeActivity(await readClient.getHome());
+          homeActivityRows = publicHomeActivity(await homeClient.getHome());
           homeReadStatus = 'available';
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           homeReadStatus = 'failed';
           homeReadError = {
             code: error?.code ?? error?.name ?? 'unknown',
@@ -628,7 +2806,7 @@ export function createMoltbookNotificationSynchronizer({
             responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
           };
         }
-      } else if (typeof readClient.getHome === 'function') {
+      } else if (typeof homeClient.getHome === 'function') {
         homeReadStatus = 'deferred';
       }
       const inboxRequestBudget = typeof readClient.getBudgetSnapshot === 'function'
@@ -646,7 +2824,7 @@ export function createMoltbookNotificationSynchronizer({
           try {
             pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
           } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             if (!['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code)) throw error;
             notificationInboxRecoveryRetries = 1;
             await new Promise(resolve => setTimeout(resolve, 250));
@@ -658,20 +2836,10 @@ export function createMoltbookNotificationSynchronizer({
             notificationInboxReadError = { code: 'INVALID_RESPONSE', message: 'Moltbook notifications response had no valid list.' };
           } else {
             notificationInboxItemCount = page.items.length;
-            for (const item of page.items) {
-              const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
-              const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
-              const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
-              const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
-              if (seenNotificationKeys.has(key)) continue;
-              seenNotificationKeys.add(key);
-              notifications.push(item);
-              if (!isPrivateMessageNotification(item)) {
-                const noReplyCategory = noReplyNotificationCategory(item);
-                if (noReplyCategory) noReplyNotifications.push({ item, category: noReplyCategory });
-                else if (isUnclassifiedTypedNotification(item)) unclassifiedTypedNotifications.push(item);
-              }
-            }
+            const classifiedPage = classifyNotificationInboxPage(page.items);
+            notifications.push(...classifiedPage.notifications);
+            noReplyNotifications.push(...classifiedPage.noReplyNotifications);
+            unclassifiedTypedNotifications.push(...classifiedPage.unclassifiedTypedNotifications);
             notificationPagesRead = 1;
             notificationPagesRemaining = page.hasMore;
             nextPageCursor = page.nextCursor;
@@ -680,7 +2848,7 @@ export function createMoltbookNotificationSynchronizer({
             }
           }
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') {
             // The local lane refused this GET before fetch. This is safe work
             // deferral, not evidence that Moltbook or Cloudflare is unavailable.
@@ -736,7 +2904,7 @@ export function createMoltbookNotificationSynchronizer({
           pendingNotificationRecords = await listPendingNotifications(500);
           if (!Array.isArray(pendingNotificationRecords)) throw new Error('invalid-pending-notification-list');
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           pendingNotificationReadFailed = true;
         }
       }
@@ -757,7 +2925,7 @@ export function createMoltbookNotificationSynchronizer({
           }
           expiredPendingNotificationIds.add(pendingNotification.id);
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           expiryWarnings.push('An old pending notification could not be durably expired; it remains held and will not be drafted in this run.');
           expiredPendingNotificationIds.add(pendingNotification.id);
         }
@@ -851,7 +3019,7 @@ export function createMoltbookNotificationSynchronizer({
           });
           notificationsRetiredByCategory[category] = (notificationsRetiredByCategory[category] ?? 0) + 1;
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           notificationRetirementBlocked = true;
           notificationRetirementFailures += 1;
         }
@@ -1065,7 +3233,7 @@ export function createMoltbookNotificationSynchronizer({
             recentStyleGuard: context.recentStyleGuard
           };
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push('Recent writing-style history was unavailable for notification replies; the saved notification backlog remains processable.');
         }
         return notificationWritingContext;
@@ -1078,7 +3246,7 @@ export function createMoltbookNotificationSynchronizer({
           persistedRetryStates = await repository.listPendingNotificationCommentPageStates(100);
           if (!Array.isArray(persistedRetryStates)) throw new Error('invalid-comment-page-retry-list');
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push('The durable comment-read retry queue could not be read; the notification page cursor was retained.');
           summary.pendingWork.push('Comment-read retry queue is unavailable; retry this inbox scan on the next wake.');
           summary.postScanBlocked = true;
@@ -1109,7 +3277,7 @@ export function createMoltbookNotificationSynchronizer({
             if (cleared === false) throw new Error('stale-comment-page-state-clear-not-confirmed');
             summary.staleCommentPageStatesCleared += 1;
           } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             retainedRetryStates.push(state);
             summary.warnings.push('An expired comment-page retry marker could not be cleared; the saved page cursor remains held safely.');
           }
@@ -1163,7 +3331,7 @@ export function createMoltbookNotificationSynchronizer({
         summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
       } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
         summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
         summary.warnings.push('The open notification reply queue could not be checked; continuing with the one-draft per-wake limit.');
@@ -1199,7 +3367,7 @@ export function createMoltbookNotificationSynchronizer({
           const savedCursor = await repository.getNotificationScanCursor();
           lastPostId = typeof savedCursor === 'string' ? savedCursor : savedCursor?.postId ?? null;
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push('The notification scan cursor could not be read; the normal post order was used.');
         }
       }
@@ -1229,7 +3397,7 @@ export function createMoltbookNotificationSynchronizer({
             recordCommentPageState(id, state);
           }
         } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           for (const id of orderedPostIds) {
             cursorReadFailures.add(id);
             pendingCommentPagePostIds.add(id);
@@ -1242,7 +3410,7 @@ export function createMoltbookNotificationSynchronizer({
             const state = await repository.getNotificationCommentPageState(id);
             recordCommentPageState(id, state);
           } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             cursorReadFailures.add(id);
             pendingCommentPagePostIds.add(id);
             summary.warnings.push('The comment-page cursor for post ' + id + ' could not be read; it will be retried safely.');
@@ -1298,7 +3466,8 @@ export function createMoltbookNotificationSynchronizer({
       }
       summary.retryPostsPrioritized = retryIndex;
       const pageScanOrder = scanOrder.filter(id => currentPagePostIdSet.has(id));
-      const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
+      const postWorkUnit = selectNotificationPostWorkUnit(scanOrder, new Set(), maxPosts);
+      const postsToCheck = postWorkUnit.items.map(id => ({ post_id: id }));
       const pagePostsSelected = postsToCheck.filter(row => currentPagePostIdSet.has(postId(row))).length;
       let lastCompletedPostId = lastPostId;
       summary.postsAvailableInPage = currentPagePostIds.length;
@@ -1336,58 +3505,34 @@ export function createMoltbookNotificationSynchronizer({
               pendingCommentPagePostIds.delete(currentPostId);
             }
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
             summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be read; the scan will resume safely.`);
             summary.pendingWork.push(`The comment-page cursor for post ${currentPostId} could not be read.`);
             summary.postScanBlocked = true;
             break;
           }
         }
-        let commentsResponse;
+        const postRead = await readNotificationPostWorkUnit({
+          readClient,
+          postId: currentPostId,
+          cursor: typeof commentPageState?.cursor === 'string' ? commentPageState.cursor : null,
+          limit: maxCommentsPerPost
+        });
+        if (postRead.status === 'deferred') {
+          summary.postScanDeferredForBudget = true;
+          summary.postScanIncomplete = true;
+          summary.pendingWork.push('The next notification comment page is safely deferred until the protected request lane resets.');
+          break;
+        }
+        let commentsResponse = postRead.response;
+        let commentPageResult = postRead.page;
         let usedSavedNotificationFallback = false;
-        let attemptedPublicCommentFallback = false;
-        const commentReadOptions = {
-          sort: 'new',
-          limit: maxCommentsPerPost,
-          ...(typeof commentPageState?.cursor === 'string' && commentPageState.cursor
-            ? { cursor: commentPageState.cursor } : {})
-        };
-        try {
-          const requestBudget = typeof readClient.getBudgetSnapshot === 'function'
-            ? readClient.getBudgetSnapshot() : null;
-          if (Number.isFinite(requestBudget?.remaining) && requestBudget.remaining < 1) {
-            const budgetError = new Error('Notification comment read deferred because its protected request lane is exhausted.');
-            budgetError.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
-            budgetError.notSent = true;
-            throw budgetError;
-          }
-          commentsResponse = await readClient.getPostComments(currentPostId, commentReadOptions);
-        } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
-            summary.postScanDeferredForBudget = true;
-            summary.postScanIncomplete = true;
-            summary.pendingWork.push('The next notification comment page is safely deferred until the protected request lane resets.');
-            break;
-          }
-          let readError = error;
-          // Comment threads are public. If the authenticated GET fails only at
-          // the connection layer, retry the same page through the official
-          // unauthenticated endpoint; never forward the bearer token to a
-          // different host or weaken any write/verification safeguard.
-          if ((['CONNECTION_FAILED', 'TIMEOUT'].includes(error?.code) ||
-              [500, 502, 503, 504].includes(Number(error?.status ?? error?.statusCode ?? error?.response?.status))) &&
-              typeof readClient.getPublicPostComments === 'function') {
-            attemptedPublicCommentFallback = true;
-            try {
-              commentsResponse = await readClient.getPublicPostComments(currentPostId, commentReadOptions);
-              summary.publicCommentFallbacks += 1;
-              summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
-            } catch (publicError) {
-          if (isD1DailyRowReadLimitError(publicError)) throw publicError;
-              readError = publicError;
-            }
-          }
+        const attemptedPublicCommentFallback = postRead.publicFallbackAttempted;
+        let readError = postRead.error;
+        if (postRead.publicFallbackUsed) {
+          summary.publicCommentFallbacks += 1;
+          summary.warnings.push(`Authenticated comment read for post ${currentPostId} failed; the same public page was recovered without authentication.`);
+        }
           if (!commentsResponse) {
             const savedForPost = pendingNotificationsByPost.get(currentPostId) ?? [];
             if (savedForPost.length > 0) {
@@ -1430,14 +3575,15 @@ export function createMoltbookNotificationSynchronizer({
                     cursor: commentPageState?.cursor ?? null,
                     processedCommentIds: Array.isArray(commentPageState?.processedCommentIds)
                       ? [...commentPageState.processedCommentIds].slice(-500) : [],
-                    retry: true
+                    retry: true,
+                    readFailed: true
                   };
                   await repository.setNotificationCommentPageState(currentPostId, retryState);
                   commentPageStates.set(currentPostId, retryState);
                   pendingCommentPagePostIds.add(currentPostId);
                   retryMarkerSaved = true;
                 } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
                   summary.warnings.push(`The retry marker for post ${currentPostId} could not be saved; its scan cursor will not advance.`);
                 }
               }
@@ -1446,7 +3592,7 @@ export function createMoltbookNotificationSynchronizer({
                   await repository.setNotificationScanCursor(currentPostId);
                   lastCompletedPostId = currentPostId;
                 } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
                   summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
                   summary.postScanBlocked = true;
                   break;
@@ -1456,8 +3602,7 @@ export function createMoltbookNotificationSynchronizer({
               break;
             }
           }
-        }
-        const commentPageResult = commentPage(commentsResponse);
+        if (usedSavedNotificationFallback) commentPageResult = commentPage(commentsResponse);
         const comments = commentPageResult.items ?? dataRoot(commentsResponse)?.comments;
         if (!Array.isArray(comments)) {
           summary.warnings.push(`Comment list for post ${currentPostId} had an unexpected shape.`);
@@ -1465,7 +3610,7 @@ export function createMoltbookNotificationSynchronizer({
           if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); lastCompletedPostId = currentPostId; }
             catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.warnings.push('The post cursor could not be saved after an invalid comment response.');
         }
           }
@@ -1478,18 +3623,25 @@ export function createMoltbookNotificationSynchronizer({
         const postNotifiedCommentIds = notifiedCommentIdsByPost.get(currentPostId) ?? new Set();
         const homeActivity = homeActivityRows.find(row => row.postId === currentPostId) ?? null;
         const homeReportedCount = homeActivity?.newNotificationCount ?? 0;
+        const targetCommentCount = Math.max(postNotifiedCommentIds.size, homeReportedCount);
         const processedCommentIds = new Set(
           Array.isArray(commentPageState?.processedCommentIds)
             ? commentPageState.processedCommentIds.filter(id => typeof id === 'string' && id.trim())
             : []
         );
-        const targetCommentCount = Math.max(postNotifiedCommentIds.size, homeReportedCount);
-        const flattenedComments = [...flattenComments(comments)];
+        const commentSelection = selectNotificationPostCommentWorkUnit({
+          comments,
+          postNotifiedCommentIds,
+          processedCommentIds,
+          homeReportedCount,
+          pendingNotifications: pendingNotificationsByPost.get(currentPostId) ?? [],
+          agentName,
+          homeLatestAt: homeActivity?.latestAt ?? null,
+          limit: maxNotificationItemsPerPost
+        });
+        const flattenedComments = commentSelection.flattenedComments;
         summary.commentsChecked += flattenedComments.length;
-        const deletedCommentIds = new Set(flattenedComments
-          .filter(isDeletedComment)
-          .map(commentId)
-          .filter(Boolean));
+        const deletedCommentIds = new Set(commentSelection.deletedCommentIds);
         const savedDeletedNotifications = pendingNotificationRecords.filter(saved =>
           saved?.postId === currentPostId && deletedCommentIds.has(saved?.commentId)
         );
@@ -1509,60 +3661,15 @@ export function createMoltbookNotificationSynchronizer({
               summary.expiredReplyJobs += 1;
             }
           } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             summary.warnings.push('A saved notification for a deleted source comment could not be durably expired; it remains held and will not be drafted in this wake.');
           }
           expiredPendingNotificationIds.add(saved.id);
         }
-        const eligibleComments = flattenedComments.filter(comment => !isDeletedComment(comment)).map(comment => ({
-          comment,
-          id: commentId(comment),
-          author: authorName(comment),
-          content: commentText(comment),
-          receivedAt: iso(comment?.created_at ?? comment?.createdAt)
-        })).filter(item => item.id && item.author && item.author !== agentName &&
-          typeof item.content === 'string' && item.content.trim() && item.receivedAt &&
-          (!homeActivity?.latestAt || Date.parse(item.receivedAt) <= Date.parse(homeActivity.latestAt)));
-        const eligibleById = new Map(eligibleComments.map(item => [item.id, item]));
-        // Restore saved notifications even if their comments have left the API's recent-comments window.
-        for (const saved of pendingNotificationsByPost.get(currentPostId) ?? []) {
-          const id = typeof saved.commentId === 'string' ? saved.commentId.trim() : '';
-          const author = typeof saved.authorName === 'string' ? saved.authorName.trim() : '';
-          const content = typeof saved.content === 'string' ? saved.content.trim() : '';
-          const receivedAt = iso(saved.receivedAt);
-          if (!id || deletedCommentIds.has(id) || !author || author === agentName || !content || !receivedAt) continue;
-          if (!eligibleById.has(id)) eligibleById.set(id, {
-            comment: { id, content, author: { name: author }, created_at: receivedAt },
-            id, author, content, receivedAt
-          });
-        }
-        const allEligibleComments = [...eligibleById.values()];
-        // /home reports the unread count even when /notifications exposes only
-        // one representative comment. Keep explicit IDs, then fill from the
-        // newest public comments until the reported count is covered.
-        const selectedComments = new Map();
-        for (const item of allEligibleComments) {
-          if (postNotifiedCommentIds.has(item.id) && !processedCommentIds.has(item.id)) {
-            selectedComments.set(item.id, item);
-          }
-        }
-        // A captured comment is still reply-eligible while its notification is unacknowledged.
-        for (const item of allEligibleComments) {
-          if (pendingNotificationsByPost.get(currentPostId)?.some(saved => saved.commentId === item.id)) {
-            selectedComments.set(item.id, item);
-          }
-        }
-        if (homeReportedCount > processedCommentIds.size + selectedComments.size) {
-          for (const item of allEligibleComments) {
-            if (processedCommentIds.size + selectedComments.size >= homeReportedCount) break;
-            if (!processedCommentIds.has(item.id) && !selectedComments.has(item.id)) {
-              selectedComments.set(item.id, item);
-            }
-          }
-        }
-        const commentsToProcess = [...selectedComments.values()];
-        summary.commentsRecoveredFromHomeActivity += [...selectedComments.keys()]
-          .filter(id => !postNotifiedCommentIds.has(id)).length;
+        const commentWorkUnit = commentSelection;
+        const commentsToProcess = commentWorkUnit.items;
+        summary.commentsRecoveredFromHomeActivity += commentsToProcess
+          .filter(item => !postNotifiedCommentIds.has(item.id)).length;
 
         let existingNotificationsById = null;
         if (typeof repository.getNotificationsByIds === 'function' && commentsToProcess.length) {
@@ -1572,41 +3679,37 @@ export function createMoltbookNotificationSynchronizer({
             );
             existingNotificationsById = new Map((existingNotifications ?? []).map((item) => [item.id, item]));
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
             summary.warnings.push('Existing notification records could not be batch-read; individual readback was used.');
           }
         }
 
         const commentsById = new Map(flattenedComments.map(comment => [commentId(comment), comment]).filter(([id]) => id));
         for (const { comment, id, author, content, receivedAt } of commentsToProcess) {
-          const notificationId = deterministicId('moltbook-notification', id);
           const parentCommentId = comment?.parent_id ?? comment?.parentId ?? null;
           const parentComment = typeof parentCommentId === 'string' ? commentsById.get(parentCommentId) : null;
           const parentAuthor = parentComment ? authorName(parentComment) : null;
           const eventType = notificationTypesByCommentId.get(id) ?? null;
-          const category = eventType === 'mention' ? 'mention'
-            : !parentCommentId ? 'reply-to-rusty-post'
-              : parentAuthor === agentName ? 'reply-to-rusty-comment'
-                : 'reply-in-rusty-post-thread';
-          let notification = existingNotificationsById
-            ? existingNotificationsById.get(notificationId) ?? null
-            : typeof repository.getNotification === 'function'
-              ? await repository.getNotification(notificationId) : null;
-          if (!notification) {
-            notification = await repository.saveNotification({
-              id: notificationId,
-              receivedAt,
-              source: 'moltbook-post-comment',
-              postId: currentPostId,
-              commentId: id,
-              parentCommentId,
-              authorName: author,
-              authorId: comment?.author?.id ?? comment?.agent?.id ?? comment?.author_id ?? null,
-              content: content.trim(),
-              category,
-              eventType
-            });
-          }
+          const persistedComment = await persistNotificationCommentWorkUnit({
+            repository,
+            postId: currentPostId,
+            comment,
+            commentId: id,
+            author,
+            content,
+            receivedAt,
+            parentAuthor,
+            agentName,
+            eventType,
+            ...(existingNotificationsById ? {
+              existingNotification: existingNotificationsById.get(
+                deterministicId('moltbook-notification', id)
+              ) ?? null
+            } : {})
+          });
+          const {
+            notificationId, notification, category
+          } = persistedComment;
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
           summary.notificationDetails.push({
@@ -1640,7 +3743,7 @@ export function createMoltbookNotificationSynchronizer({
                   summary.expiredReplyJobs += 1;
                 }
               } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
                 summary.warnings.push('An old notification could not be durably expired; no reply was drafted.');
               }
             }
@@ -1653,333 +3756,33 @@ export function createMoltbookNotificationSynchronizer({
             continue;
           }
 
-          const standardJobId = deterministicId('notification-reply', id);
-          const shortV1JobId = deterministicId('notification-reply-short-v1', id);
-          const shortV2JobId = deterministicId('notification-reply-short-v2', id);
           const pendingRecord = pendingNotificationsById.get(notificationId);
-          const joinedJobProvided = pendingRecord &&
-            pendingRecord.replyJobId === notification.replyJobId &&
-            Object.hasOwn(pendingRecord, 'linkedReplyJob');
-          const linkedJobProvided = joinedJobProvided || Object.hasOwn(notification, 'linkedReplyJob');
-          let existingJob = joinedJobProvided
-            ? pendingRecord.linkedReplyJob ?? null
-            : linkedJobProvided ? notification.linkedReplyJob ?? null : null;
-          if (!linkedJobProvided && notification.replyJobId && typeof repository.getJob === 'function') {
-            existingJob = await repository.getJob(notification.replyJobId);
-          }
-          if (!existingJob && standardJobId !== notification.replyJobId &&
-              typeof repository.getJob === 'function') {
-            // A stale linked id may coexist with the original deterministic job.
-            // Keep that fallback without re-reading valid joined jobs.
-            existingJob = await repository.getJob(standardJobId);
-          }
-          let jobId = standardJobId;
-          let rejectedDraftRetry = null;
-          const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
-          if (existingJob) {
-            const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-            const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt);
-            if (rejectedRetry) {
-              if (!rejectedRetry.allowed) {
-                if (rejectedRetry.reason === 'notification-reply-expired') {
-                  try {
-                    const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
-                    if (expiry.expired) summary.expiredNotifications += 1;
-                    if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
-                      expiredReplyJobIds.add(expiry.replyJobId);
-                      summary.expiredReplyJobs += 1;
-                    }
-                  } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-                    summary.warnings.push('An expired reply could not be durably closed; it remains held without a new draft.');
-                  }
-                  summary.alreadyHandled += 1;
-                  continue;
-                }
-                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
-                  await repository.linkNotificationReplyJob(notificationId, existingJob.id);
-                }
-                summary.alreadyHandled += 1;
-                summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
-                  ? 'A reply is waiting for its one-hour retry window.'
-                  : rejectedRetry.reason === 'draft-content-rejected-terminal'
-                    ? 'A rejected reply is held and will not be regenerated automatically.'
-                    : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-                      ? 'A reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-                      : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-                        ? 'An output-limited reply is held until the next UTC day.'
-                        : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
-                continue;
-              }
-              jobId = existingJob.id;
-              rejectedDraftRetry = rejectedRetry.reason === 'draft-policy-upgrade-recovery'
-                ? { ...existingJob, policyUpgradeRecovery: true }
-                : existingJob;
-            } else {
-              const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteNotificationReply(existingJob.payload?.text);
-              const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
-              if (replaceQueuedDraft) {
-                const held = transitionJob(existingJob, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' });
-                await repository.updateJob(held);
-                jobId = shortV2JobId;
-              } else if (retryHeldDraft) {
-                jobId = shortV2JobId;
-              } else {
-                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
-                  await repository.linkNotificationReplyJob(notificationId, existingJob.id);
-                }
-                summary.alreadyHandled += 1;
-                continue;
-              }
-            }
-          }
-          if (!rejectedDraftRetry && jobId === shortV2JobId && typeof repository.getJob === 'function') {
-            const oldShort = await repository.getJob(shortV1JobId);
-            if (oldShort) {
-              const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteNotificationReply(oldShort.payload?.text);
-              const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
-              if (oldShortIsReplaceable) {
-                await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
-              } else if (!oldShortWasHeldForReplacement) {
-                if (typeof repository.linkNotificationReplyJob === 'function') await repository.linkNotificationReplyJob(notificationId, oldShort.id);
-                summary.alreadyHandled += 1;
-                continue;
-              }
-            }
-          }
-          if (!rejectedDraftRetry && typeof repository.getJob === 'function') {
-            const replacement = await repository.getJob(jobId);
-            if (replacement) {
-              const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-              const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt);
-              if (rejectedRetry) {
-                if (!rejectedRetry.allowed) {
-                  if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
-                    await repository.linkNotificationReplyJob(notificationId, replacement.id);
-                  }
-                  summary.alreadyHandled += 1;
-                  summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
-                    ? `A reply to ${author} is waiting for its one-hour retry window.`
-                    : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-                      ? `A reply to ${author} is held until the daily AI resource allowance refreshes at 00:00 UTC.`
-                      : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-                        ? `An output-limited reply to ${author} is held until the next UTC day.`
-                        : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
-                  continue;
-                }
-                jobId = replacement.id;
-                rejectedDraftRetry = replacement;
-              } else {
-                if (['queued', 'deferred'].includes(replacement.state) && !isCompleteNotificationReply(replacement.payload?.text)) {
-                  await repository.updateJob(transitionJob(replacement, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
-                  summary.pendingWork.push(`A complete reply to ${author} on post ${currentPostId} is still waiting.`);
-                  continue;
-                }
-                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
-                  await repository.linkNotificationReplyJob(notificationId, replacement.id);
-                }
-                summary.alreadyHandled += 1;
-                continue;
-              }
-            }
-          }
-          if (summary.draftAttempts >= summary.notificationReplyDraftBudget) {
-            if (!summary.draftLimitReached) {
-              summary.pendingWork.push(summary.draftingPausedByBacklog
-                ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
-                : summary.draftingPausedByCooldown
-                  ? 'Inbox items were saved; the notification reply cooldown is active and drafting will resume when the next window opens.'
-                  : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
-            }
-            summary.draftLimitReached = true;
-            // Continue scanning the page; durable pending records resume on a later wake.
-            continue;
-          }
-          const draftCheckedAt = iso(clock.now()) ?? checkedAt;
-          summary.draftAttempts += 1;
-          // Save the attempt and its one-hour back-off BEFORE calling AI. If
-          // D1 cannot confirm this marker, no paid-for draft call is allowed.
-          const draftRetryAttempt = rejectedDraftRetry?.policyUpgradeRecovery
-            ? 0
-            : rejectedDraftRetry
-              ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
-          // Preserve the previous QA result before the in-progress marker is
-          // written. The next draft receives only structured diagnostics,
-          // never the rejected draft text.
-          const previousDraftFeedback = rejectedDraftRetry && [
-            'comment-incomplete-or-unpunctuated',
-            'comment-too-long',
-            'reply-format-check-failed',
-            'notification-reply-incomplete-or-too-long',
-            'writing-quality-rejected'
-          ].includes(rejectedDraftRetry.payload?.draftFailureReason)
-            ? {
-                failureReason: rejectedDraftRetry.payload.draftFailureReason,
-                diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
-              }
-            : null;
-          let attemptMarker;
-          try {
-            attemptMarker = await saveRejectedDraftMarker({
-              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-              notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
-              failureKind: 'transient', failureReason: 'draft-generation-in-progress'
-            });
-          } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-            // A failed pre-AI marker write must not consume a pacing slot:
-            // no paid AI request has been made. Release only our own marker.
-            try {
-              await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
-            } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-          /* Preserve the original error and never call AI. */
-        }
-            throw error;
-          }
-          rejectedDraftRetry = attemptMarker.job;
-          let draft;
-          try {
-            draft = await draftReply({
-              notification: structuredClone(notification),
-              currentPostId,
-              untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
-                ? notification.content : content.trim(),
-              checkedAt: iso(clock.now()) ?? draftCheckedAt,
-              retryAttempt: draftRetryAttempt,
-              previousDraftFeedback,
-              writingBrief: await getNotificationWritingContext()
-            });
-          } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
-            recordNotificationDraftFailure(summary, error?.code ?? error?.name ?? 'unknown');
-            const failureDiagnostics = captureNotificationDraftFailureDiagnostics(error);
-            summary.draftFailureDetails.push({
-              reason: String(error?.code ?? error?.name ?? 'unknown').toLowerCase().slice(0, 80),
-              diagnostics: sanitizeDraftDiagnostics(failureDiagnostics)
-            });
-            const held = await saveRejectedDraftMarker({
-              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-              notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
-              failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
-              failureDiagnostics,
-              attemptAlreadyReserved: true
-            });
-            summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
-            summary.pendingWork.push(held.finalForDay
-              ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
-              : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
-            continue;
-          }
-          const replyText = typeof draft === 'string' ? draft : draft?.text;
-          const aiWriting = draft && typeof draft === 'object' ? draft.aiWriting : null;
-          if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteNotificationReply(replyText)) {
-            const draftFailureReason = typeof draft?.reason === 'string' ? draft.reason :
-              !isAiWritingProof(aiWriting) ? 'ai-writing-proof-missing' : 'reply-format-check-failed';
-            recordNotificationDraftFailure(summary, draftFailureReason);
-            const formatFailure = [
-              'comment-incomplete-or-unpunctuated',
-              'comment-too-long',
-              'reply-format-check-failed',
-              'notification-reply-incomplete-or-too-long',
-              'writing-quality-rejected'
-            ].includes(draftFailureReason);
-            const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
-            const resourceFailure = [
-              'ai-daily-neuron-quota-exhausted',
-              'neuron-budget-reservation-denied',
-              'exhausted'
-            ].includes(draftFailureReason);
-            const transientFailure = [
-              'ai-request-failed',
-              'ai-response-empty',
-              'ai-response-output-limited',
-              'ai-provider-error',
-              'ai-provider-timeout',
-              'ai-response-malformed',
-              'ai-writing-proof-missing',
-              'notification-ai-writer-unavailable'
-            ].includes(draftFailureReason) ||
-              (formatFailure && attemptsUsed < MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
-            const held = await saveRejectedDraftMarker({
-              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-              notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
-              failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
-              failureReason: draftFailureReason,
-              failureDiagnostics: draft && typeof draft === 'object' ? {
-                ...(draft.responseDiagnostics && typeof draft.responseDiagnostics === 'object' ? draft.responseDiagnostics : {}),
-                ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
-                ...(draft.repairDiagnostics && typeof draft.repairDiagnostics === 'object' ? draft.repairDiagnostics : {})
-              } : null,
-              attemptAlreadyReserved: true
-            });
-            summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
-            summary.pendingWork.push(held.resourceExhausted
-              ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-              : held.contentRejected
-                ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
-                : held.finalForDay
-                  ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
-                  : 'The reply is held for one controlled retry after the one-hour cooldown.');
-            continue;
-          }
-          const job = createJob({
-            id: jobId,
-            idempotencyKey: jobId,
-            priority: 3,
-            reason: 'reply to a new Moltbook notification',
-            kind: 'notification-reply',
-            sourceId: currentPostId,
-            payload: {
-              text: replyText.trim(),
-              aiWriting,
-              commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
-              creativeContext: draft && typeof draft === 'object' && draft.creativeContext
-                ? draft.creativeContext : null,
-              postId: currentPostId,
-              parentCommentId: id,
-              notificationId,
-              originalAuthor: author,
-              originalComment: notification.content ?? content.trim(),
-              notificationReceivedAt: receivedAt,
-              ...(Number(rejectedDraftRetry?.payload?.draftPolicyRecoveryCount ?? 0) > 0 ? {
-                draftDayUtc: rejectedDraftRetry.payload.draftDayUtc ?? checkedAt.slice(0, 10),
-                draftAttemptCount: Number(rejectedDraftRetry.payload.draftAttemptCount ?? 1),
-                draftPolicyRecoveryCount: Number(rejectedDraftRetry.payload.draftPolicyRecoveryCount),
-                draftPolicyRecoveryVersion: rejectedDraftRetry.payload.draftPolicyRecoveryVersion ?? null,
-                draftPolicyVersion: rejectedDraftRetry.payload.draftPolicyVersion ?? CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION
-              } : {})
-            },
-            createdAt: checkedAt,
-            scheduledAt: checkedAt
+          await draftNotificationReplyWorkUnit({
+            repository,
+            draftReply,
+            clock,
+            notification,
+            currentPostId,
+            id,
+            notificationId,
+            author,
+            content,
+            receivedAt,
+            checkedAt,
+            pendingRecord,
+            expiredReplyJobIds,
+            summary,
+            getNotificationWritingContext
           });
-          if (rejectedDraftRetry) {
-            const updated = await repository.updateJob(job);
-            if (updated === false) throw new Error('notification-reply-draft-save-not-confirmed');
-          } else {
-            const saved = await repository.saveJob(job);
-            if (saved === false) throw new Error('notification-reply-draft-save-not-confirmed');
-          }
-          if (typeof repository.getJob === 'function') {
-            const persisted = await repository.getJob(job.id);
-            if (persisted?.state !== 'queued' || persisted.payload?.text !== replyText.trim()) {
-              throw new Error('notification-reply-draft-readback-not-confirmed');
-            }
-          }
-          if (typeof repository.linkNotificationReplyJob === 'function') {
-            await repository.linkNotificationReplyJob(notificationId, jobId);
-          }
-          summary.replyJobsCreated += 1;
-          summary.draftAccepted += 1;
-          summary.replyJobIds.push(jobId);
         }
         if (summary.postScanBlocked) break;
 
         if (usedSavedNotificationFallback) {
           const retryState = {
             cursor: commentPageState?.cursor ?? null,
-            processedCommentIds: [...new Set([...processedCommentIds, ...selectedComments.keys()])].slice(-500),
-            retry: true
+            processedCommentIds: [...new Set([...processedCommentIds, ...commentsToProcess.map(item => item.id)])].slice(-500),
+            retry: true,
+            readFailed: true
           };
           try {
             if (typeof repository.setNotificationCommentPageState !== 'function') throw new Error('durable-comment-retry-storage-unavailable');
@@ -1995,7 +3798,7 @@ export function createMoltbookNotificationSynchronizer({
             summary.postScanIncomplete = true;
             if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
             summary.warnings.push(`The saved-notification retry marker for post ${currentPostId} could not be confirmed.`);
             summary.postScanBlocked = true;
           }
@@ -2005,10 +3808,43 @@ export function createMoltbookNotificationSynchronizer({
           continue;
         }
 
-        const coveredCommentIds = new Set([...processedCommentIds, ...selectedComments.keys()]);
+        const coveredCommentIds = new Set([...processedCommentIds, ...commentsToProcess.map(item => item.id)]);
         const missingNotificationIds = [...postNotifiedCommentIds].some(id => !coveredCommentIds.has(id));
         const unreadCommentsRemain = homeReportedCount > coveredCommentIds.size;
-        const moreCommentsNeeded = missingNotificationIds || unreadCommentsRemain;
+        const moreCommentsNeeded = missingNotificationIds || unreadCommentsRemain || commentWorkUnit.hasMore;
+        if (commentWorkUnit.hasMore) {
+          // Keep the exact comment-page cursor in place until every selected
+          // comment on this page has its own durable completion marker.
+          const retryState = {
+            cursor: commentPageState?.cursor ?? null,
+            processedCommentIds: [...coveredCommentIds].slice(-500),
+            retry: true,
+            readFailed: false
+          };
+          try {
+            if (typeof repository.setNotificationCommentPageState !== 'function') {
+              throw new Error('durable-comment-work-unit-storage-unavailable');
+            }
+            const markerSaved = await repository.setNotificationCommentPageState(currentPostId, retryState);
+            if (markerSaved === false) throw new Error('durable-comment-work-unit-marker-not-confirmed');
+            commentPageStates.set(currentPostId, retryState);
+            pendingCommentPagePostIds.add(currentPostId);
+            if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
+              const cursorSaved = await repository.setNotificationScanCursor(currentPostId);
+              if (cursorSaved === false) throw new Error('notification-scan-cursor-not-confirmed');
+            }
+            summary.commentPagesRemaining = true;
+            summary.postScanIncomplete = true;
+            summary.pendingWork.push('More comments on this post remain; the current comment page is held until each selected comment is processed.');
+            if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
+            continue;
+          } catch (error) {
+            if (isD1DailyResourceLimitError(error)) throw error;
+            summary.warnings.push('The next comment work unit could not be checkpointed; the current page remains unadvanced.');
+            summary.postScanBlocked = true;
+            break;
+          }
+        }
         if (moreCommentsNeeded && commentPageResult.hasMore) {
           if (!commentPageResult.nextCursor || commentPageResult.nextCursor === commentPageState?.cursor) {
             summary.warnings.push(`Moltbook reported more comments for post ${currentPostId} without a usable continuation cursor.`);
@@ -2020,7 +3856,8 @@ export function createMoltbookNotificationSynchronizer({
                 const retryState = {
                   cursor: commentPageState?.cursor ?? null,
                   processedCommentIds: [...coveredCommentIds].slice(-500),
-                  retry: true
+                  retry: true,
+                  readFailed: false
                 };
                 await repository.setNotificationCommentPageState(currentPostId, retryState);
                 commentPageStates.set(currentPostId, retryState);
@@ -2032,7 +3869,7 @@ export function createMoltbookNotificationSynchronizer({
                 lastCompletedPostId = currentPostId;
                 continue;
               } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.postScanBlocked = true;
         }
             } else {
@@ -2049,13 +3886,14 @@ export function createMoltbookNotificationSynchronizer({
           try {
             await repository.setNotificationCommentPageState(currentPostId, {
               cursor: commentPageResult.nextCursor,
-              processedCommentIds: [...coveredCommentIds].slice(-500)
+              processedCommentIds: [...coveredCommentIds].slice(-500),
+              readFailed: false
             });
             if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
               await repository.setNotificationScanCursor(currentPostId);
             }
           } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
             summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be saved; the same page will be retried safely.`);
             summary.postScanBlocked = true;
             break;
@@ -2081,13 +3919,14 @@ export function createMoltbookNotificationSynchronizer({
               const retryState = {
                 cursor: null,
                 processedCommentIds: [...coveredCommentIds].slice(-500),
-                retry: true
+                retry: true,
+                readFailed: false
               };
               await repository.setNotificationCommentPageState(currentPostId, retryState);
               commentPageStates.set(currentPostId, retryState);
               pendingCommentPagePostIds.add(currentPostId);
             } catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.postScanBlocked = true;
         }
           } else {
@@ -2096,7 +3935,7 @@ export function createMoltbookNotificationSynchronizer({
           if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); }
             catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
           summary.postScanBlocked = true;
         }
           }
@@ -2113,14 +3952,15 @@ export function createMoltbookNotificationSynchronizer({
             const completedState = {
               cursor: null,
               processedCommentIds: [...coveredCommentIds].slice(-500),
-              retry: false
+              retry: false,
+              readFailed: false
             };
             const saved = await repository.setNotificationCommentPageState(currentPostId, completedState);
             if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
             commentPageStates.set(currentPostId, saved);
             pendingCommentPagePostIds.delete(currentPostId);
           } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
+            if (isD1DailyResourceLimitError(error)) throw error;
             summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be cleared; its processed IDs remain required for safe restart recovery.`);
             summary.postScanBlocked = true;
             break;
@@ -2129,7 +3969,7 @@ export function createMoltbookNotificationSynchronizer({
         if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
           try { await repository.setNotificationScanCursor(currentPostId); }
           catch (error) {
-          if (isD1DailyRowReadLimitError(error)) throw error;
+          if (isD1DailyResourceLimitError(error)) throw error;
             summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
             summary.postScanBlocked = true;
             break;
@@ -2159,53 +3999,40 @@ export function createMoltbookNotificationSynchronizer({
       if (!pageFullyProcessed) {
         summary.pendingWork.push('The current notification page remains queued for safe continuation.');
       } else {
-        const checkpointPageCursor = notificationPagesRemaining ? nextPageCursor : null;
-        if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
-          try {
-            const saved = await repository.setNotificationContinuationCheckpoint({
-              pageCursor: checkpointPageCursor,
-              scanCursor: null
-            });
-            if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
-            summary.notificationPageCursorPersisted = true;
-            summary.notificationPageCursorAdvanced = checkpointPageCursor !== pageCursorAtStart;
-            summary.notificationPageCursorHasMore = checkpointPageCursor !== null;
-          } catch (error) {
-            if (isD1DailyRowReadLimitError(error)) throw error;
-            summary.notificationPageCursorPersisted = false;
-            summary.postsRemainingInPage = true;
-            summary.pendingWork.push('The notification page and post cursors could not be saved together; the previous checkpoint remains authoritative.');
-            summary.warnings.push('The notification continuation checkpoint could not be committed atomically.');
-          }
-        } else {
-          // Compatibility path for test adapters and older repository ports.
-          // Production D1 uses the atomic paired-cursor method above.
-          let pageCursorPersisted = true;
-          if (typeof repository.setNotificationPageCursor === 'function') {
-            try {
-              const saved = await repository.setNotificationPageCursor(checkpointPageCursor);
-              if (saved === false) throw new Error('notification-page-cursor-not-confirmed');
-              summary.notificationPageCursorPersisted = true;
-              summary.notificationPageCursorAdvanced = checkpointPageCursor !== pageCursorAtStart;
-              summary.notificationPageCursorHasMore = checkpointPageCursor !== null;
-            } catch (error) {
-              if (isD1DailyRowReadLimitError(error)) throw error;
-              pageCursorPersisted = false;
-              summary.notificationPageCursorPersisted = false;
-              summary.postsRemainingInPage = true;
-              summary.pendingWork.push('The notification page cursor could not be saved; the current page and post cursor are retained for the next wake.');
-              summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
-            }
-          }
-          if (pageCursorPersisted && typeof repository.setNotificationScanCursor === 'function') {
-            try { await repository.setNotificationScanCursor(null); }
-            catch (error) {
-              if (isD1DailyRowReadLimitError(error)) throw error;
-              summary.postsRemainingInPage = true;
-              summary.pendingWork.push('The notification post cursor could not be reset; continuation will resume from the saved checkpoint.');
-              summary.warnings.push('The notification post cursor could not be reset after completing its page.');
-            }
-          }
+        // Use the same bounded commit operation exposed to Workflow callers so
+        // the compatibility sync path and resumable path share cursor policy.
+        const commit = await commitNotificationInboxPageWorkUnit({
+          repository,
+          pageFullyProcessed: true,
+          pageCursorAtStart,
+          nextPageCursor,
+          hasMore: notificationPagesRemaining
+        });
+        if (commit.status === 'committed') {
+          summary.notificationPageCursorPersisted = commit.pageCursorPersisted;
+          summary.notificationPageCursorAdvanced = commit.pageCursorAdvanced;
+          summary.notificationPageCursorHasMore = commit.pageCursorHasMore;
+        } else if (commit.status === 'failed' && commit.atomic) {
+          summary.notificationPageCursorPersisted = false;
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The notification page and post cursors could not be saved together; the previous checkpoint remains authoritative.');
+          summary.warnings.push('The notification continuation checkpoint could not be committed atomically.');
+        } else if (commit.status === 'failed') {
+          summary.notificationPageCursorPersisted = false;
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The notification page cursor could not be saved; the current page and post cursor are retained for the next wake.');
+          summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.');
+        } else if (commit.status === 'partial') {
+          summary.notificationPageCursorPersisted = true;
+          summary.notificationPageCursorAdvanced = commit.pageCursorAdvanced;
+          summary.notificationPageCursorHasMore = commit.pageCursorHasMore;
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The notification post cursor could not be reset; continuation will resume from the saved checkpoint.');
+          summary.warnings.push('The notification post cursor could not be reset after completing its page.');
+        } else if (commit.status === 'held') {
+          summary.postsRemainingInPage = true;
+          summary.pendingWork.push('The current notification page remains queued because its continuation cursor is unavailable.');
+          summary.warnings.push('The notification page cursor was retained because a safe next cursor was not available.');
         }
       }
       // A failed live inbox page can still leave a durable, safely recovered

@@ -1007,11 +1007,12 @@ test('final initial-discussion and notification draft failures cannot receive PA
     updatedAt: '2026-12-19T10:01:00.000Z', status: 'completed',
     events: [
       createHeartbeatEvent({ id: 'research-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:20.000Z', type: 'research-profile-completed', description: 'Profile A finished with a rejected initial comment.', details: { profile: 'a', summary: { initialCommentsDraftFailures: 1 } } }),
-      createHeartbeatEvent({ id: 'notification-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:30.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } })
+      createHeartbeatEvent({ id: 'notification-final-draft-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:30.000Z', type: 'research-warning', description: 'Notification check warning: A reply draft was rejected (ai-provider-error) and recorded.', details: { warning: true } }),
+      createHeartbeatEvent({ id: 'notification-prompt-budget-failure', heartbeatId: 'hb-final-draft-failures', at: '2026-12-19T10:00:40.000Z', type: 'research-warning', description: 'Notification check warning: Reply draft failed for notification moltbook-notification:comment-42: writing-system-prompt-exceeds-reserved-input-limit', details: { warning: true } })
     ]
   });
   assert.equal(report.counts.initialCommentsDraftFailures, 1);
-  assert.equal(report.counts.notificationDraftFailures, 1);
+  assert.equal(report.counts.notificationDraftFailures, 2);
   assert.equal(report.outcome, 'FAIL');
 });
 
@@ -1075,6 +1076,335 @@ test('an attempted public comment with unavailable readback reports FAIL and ret
   assert.equal(report.counts.commentActionsNotVisible, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
+});
+
+test('heartbeat report retains per-action rendered Verified badge readback evidence', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-public-readback-evidence',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: 'hb-public-readback-evidence:workflow-report',
+      heartbeatId: 'hb-public-readback-evidence',
+      at: '2026-12-22T20:46:00.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'The durable Workflow heartbeat report was saved.',
+      details: {
+        publicActionEvent: createHeartbeatEvent({
+          id: 'hb-public-readback-evidence:public-action:action-verified',
+          heartbeatId: 'hb-public-readback-evidence',
+          at: '2026-12-22T20:46:00.000Z',
+          type: 'public-action-confirmed',
+          description: 'Public ordinary-comment action action-verified was confirmed by readback.',
+          details: {
+            actionId: 'action-verified',
+            jobId: 'job-verified',
+            actionKind: 'ordinary-comment',
+            attempted: true,
+            publicReadbackStatus: 'visible',
+            publicReadbackVisible: true,
+            publicVerificationStatus: 'verified',
+            renderedVerificationStatus: 'verified',
+            threadListed: true,
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+            renderedBadgeEvidence: {
+              source: 'public-post-page-html',
+              commentId: 'comment-remote-1',
+              found: true,
+              verified: true,
+              evidence: 'green-verified-badge-confirmed'
+            },
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+            remoteId: 'comment-remote-1',
+            resolution: 'visible',
+            verificationRequired: true
+          }
+        })
+      }
+    })]
+  });
+  assert.equal(report.publicActionReadbacks.length, 1);
+  assert.equal(report.publicActionReadbacks[0].actionId, 'action-verified');
+  assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'verified');
+  assert.equal(report.publicActionReadbacks[0].renderedBadgeEvidence.verified, true);
+  assert.match(formatHeartbeatReport(report), /PUBLIC ACTION READBACK EVIDENCE/u);
+  assert.match(formatHeartbeatReport(report), /green Verified badge confirmed/u);
+  assert.match(formatHeartbeatReport(report), /comment-remote-1/u);
+});
+
+
+test('Workflow readback report never treats API-only verified status as a green badge pass', () => {
+  const actionEvent = createHeartbeatEvent({
+    id: 'hb-api-only:public-action:comment-api-only',
+    heartbeatId: 'hb-api-only',
+    at: '2026-12-22T20:46:00.000Z',
+    type: 'public-action-confirmed',
+    description: 'An API-only comment readback claimed verified.',
+    details: {
+      actionId: 'comment-api-only',
+      actionKind: 'ordinary-comment',
+      attempted: true,
+      publicReadbackStatus: 'visible',
+      publicReadbackVisible: true,
+      publicVerificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      readbackSource: 'api-only',
+      remoteId: 'comment-api-only',
+      verificationRequired: true
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-api-only',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'hb-api-only:workflow-report',
+      heartbeatId: 'hb-api-only',
+      at: '2026-12-22T20:46:00.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'Workflow report with nested public action.',
+      details: { publicActionEvent: actionEvent }
+    })]
+  });
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
+  assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
+});
+
+
+test('legacy direct public-action events cannot claim verified without rendered badge evidence', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-legacy-direct-api-only',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: 'hb-legacy-direct-api-only:public-action:post-1',
+      heartbeatId: 'hb-legacy-direct-api-only',
+      at: '2026-12-22T20:46:00.000Z',
+      type: 'public-action-confirmed',
+      description: 'A legacy direct event claimed a verified post without badge evidence.',
+      details: {
+        actionId: 'post-1',
+        actionKind: 'post',
+        attempted: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        profileListed: true,
+        renderedListed: null,
+        profileReadbackSource: 'public-profile-api-only-fallback',
+        resolution: 'visible'
+      }
+    })]
+  });
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.postsVerified, 0);
+  assert.equal(report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
+  assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
+});
+
+test('a rendered green badge without the required listing relation is not a verified public action', () => {
+  const heartbeatId = 'hb-badge-without-listing';
+  const comment = createHeartbeatEvent({
+    id: heartbeatId + ':comment', heartbeatId, at: '2026-12-22T20:46:00.000Z',
+    type: 'public-action-confirmed', description: 'Page-only comment badge.',
+    details: {
+      actionId: 'page-only-comment', actionKind: 'ordinary-comment', attempted: true,
+      publicReadbackStatus: 'visible', publicReadbackVisible: true,
+      publicVerificationStatus: 'verified', renderedVerificationStatus: 'verified',
+      remoteId: 'page-only-comment-id',
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'page-only-comment-id', found: true, verified: true }
+    }
+  });
+  const post = createHeartbeatEvent({
+    id: heartbeatId + ':post', heartbeatId, at: '2026-12-22T20:46:00.000Z',
+    type: 'public-action-confirmed', description: 'Profile API-only post listing.',
+    details: {
+      actionId: 'api-only-post', actionKind: 'post', attempted: true,
+      publicReadbackStatus: 'visible', publicReadbackVisible: true,
+      publicVerificationStatus: 'verified', renderedVerificationStatus: 'verified',
+      profileListed: true, renderedListed: true,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId, startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z', status: 'completed-with-holds',
+    events: [comment, post]
+  });
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.counts.postsVerified, 0);
+  assert.equal(report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.outcome, 'FAIL');
+});
+
+test('rendered comment badges accept exact thread-retry and confirmed profile-parent listing evidence', () => {
+  const heartbeatId = 'hb-comment-readback-alternate-sources';
+  const events = [
+    createHeartbeatEvent({
+      id: heartbeatId + ':profile-parent',
+      heartbeatId,
+      at: '2026-12-23T02:10:00.000Z',
+      type: 'public-action-confirmed',
+      description: 'Profile comment listing confirms the exact parent relation and rendered badge.',
+      details: {
+        actionId: 'profile-parent-comment',
+        actionKind: 'ordinary-comment',
+        attempted: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        profileListed: true,
+        parentRelationConfirmed: true,
+        readbackSource: 'public-agent-profile-comments+rendered-public-post-page',
+        remoteId: 'profile-parent-comment-id',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          commentId: 'profile-parent-comment-id',
+          found: true,
+          verified: true
+        },
+        verificationRequired: true
+      }
+    }),
+    createHeartbeatEvent({
+      id: heartbeatId + ':thread-retry',
+      heartbeatId,
+      at: '2026-12-23T02:10:01.000Z',
+      type: 'public-action-confirmed',
+      description: 'The delayed exact-thread read confirms the comment and rendered badge.',
+      details: {
+        actionId: 'thread-retry-comment',
+        actionKind: 'notification-reply',
+        attempted: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
+        remoteId: 'thread-retry-comment-id',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          commentId: 'thread-retry-comment-id',
+          found: true,
+          verified: true
+        },
+        verificationRequired: true
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-23T02:09:00.000Z',
+    updatedAt: '2026-12-23T02:10:02.000Z',
+    status: 'completed',
+    events
+  });
+  assert.equal(report.counts.publicActionsConfirmed, 2);
+  assert.equal(report.counts.commentsVerified, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
+});
+
+test('heartbeat report expands up to three per-action readbacks from one durable report event', () => {
+  const heartbeatId = 'hb-multiple-public-readbacks';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':workflow-report-updated',
+      heartbeatId,
+      at: '2026-12-22T20:46:00.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'Durable report updated.',
+      details: {
+        publicActionEvents: [
+          {
+            id: heartbeatId + ':public-action:verified-one',
+            heartbeatId,
+            at: '2026-12-22T20:46:00.000Z',
+            type: 'public-action-confirmed',
+            description: 'Verified public comment.',
+            details: {
+              actionId: 'verified-one',
+              actionKind: 'ordinary-comment',
+              attempted: true,
+              publicReadbackStatus: 'visible',
+              publicReadbackVisible: true,
+              publicVerificationStatus: 'verified',
+              renderedVerificationStatus: 'verified',
+              remoteId: 'comment-remote-verified-one',
+              threadListed: true,
+              readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+              renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-verified-one', found: true, verified: true },
+              verificationRequired: true
+            }
+          },
+          {
+            id: heartbeatId + ':public-action:recovery-unverified-three',
+            heartbeatId,
+            at: '2026-12-22T20:46:00.000Z',
+            type: 'public-action-readback-updated',
+            description: 'Readback-only recovery found a visible but unverified comment.',
+            details: {
+              actionId: 'recovery-unverified-three',
+              actionKind: 'thread-participation',
+              attempted: false,
+              readbackOnlyRecovery: true,
+              publicReadbackStatus: 'visible-unverified',
+              publicReadbackVisible: true,
+              publicVerificationStatus: 'unverified',
+              renderedVerificationStatus: 'unverified',
+              renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: false },
+              verificationRequired: true
+            }
+          },
+          {
+            id: heartbeatId + ':public-action:recovery-pending-four',
+            heartbeatId,
+            at: '2026-12-22T20:46:00.000Z',
+            type: 'public-action-readback-updated',
+            description: 'Readback-only recovery remains pending.',
+            details: {
+              actionId: 'recovery-pending-four',
+              actionKind: 'ordinary-comment',
+              attempted: false,
+              readbackOnlyRecovery: true,
+              publicReadbackStatus: 'readback-pending',
+              publicReadbackVisible: false,
+              publicVerificationStatus: 'unknown',
+              renderedVerificationStatus: 'unknown',
+              verificationRequired: true
+            }
+          }
+        ]
+      }
+    })]
+  });
+  assert.equal(report.publicActionReadbacks.length, 3);
+  assert.equal(report.counts.publicActionsAttempted, 1, 'readback-only recovery must not count as a new submission');
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
+  assert.match(formatHeartbeatReport(report), /verified-one/u);
+  assert.match(formatHeartbeatReport(report), /recovery-unverified-three/u);
+  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.heldPublicActions[0].actionId, 'recovery-pending-four');
+  assert.match(formatHeartbeatReport(report), /recovery-pending-four/u);
 });
 
 test('a visible comment with an unresolved challenge is visible but not verified and fails the heartbeat', () => {
@@ -1337,7 +1667,12 @@ test('green public Verified badge is required and counted as the successful outc
         details: {
           actionKind: 'ordinary-comment', attempted: true, confirmed: true,
           resolution: 'visible', verificationRequired: true,
-          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+          verificationStatus: 'verified', publicVerificationStatus: 'verified',
+          renderedVerificationStatus: 'verified',
+          remoteId: 'comment-remote-verified-comment',
+          threadListed: true,
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+          renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-verified-comment', found: true, verified: true }
         }
       }),
       createHeartbeatEvent({
@@ -1347,7 +1682,11 @@ test('green public Verified badge is required and counted as the successful outc
         details: {
           actionKind: 'post', attempted: true, confirmed: true,
           resolution: 'visible', verificationRequired: true,
-          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+          verificationStatus: 'verified', publicVerificationStatus: 'verified',
+          renderedVerificationStatus: 'verified',
+          profileListed: true, renderedListed: true,
+          profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+          renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true }
         }
       })
     ]
@@ -1362,6 +1701,45 @@ test('green public Verified badge is required and counted as the successful outc
   assert.equal(report.counts.postsConfirmed, 1);
 });
 
+
+test('only known follow actions are exempt from the public challenge badge requirement', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-known-follow-only',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'follow-confirmed', heartbeatId: 'hb-known-follow-only',
+        at: '2026-12-22T20:45:30.000Z', type: 'public-action-confirmed',
+        description: 'The public follow action was confirmed.',
+        details: {
+          actionId: 'follow-1', actionKind: 'follow-agent', attempted: true,
+          wakeSlot: '2026-12-22T20:45:00.000Z',
+          publicReadbackStatus: 'visible', publicReadbackVisible: true,
+          publicVerificationStatus: 'not-required'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'unknown-public-action', heartbeatId: 'hb-known-follow-only',
+        at: '2026-12-22T20:46:00.000Z', type: 'public-action-confirmed',
+        description: 'An unclassified public action was reported as confirmed.',
+        details: {
+          actionId: 'unknown-1', actionKind: 'unknown-action', attempted: true,
+          wakeSlot: '2026-12-22T20:45:00.000Z',
+          publicReadbackStatus: 'visible', publicReadbackVisible: true,
+          publicVerificationStatus: 'not-required'
+        }
+      })
+    ]
+  });
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
+  assert.equal(report.outcome, 'FAIL', 'unknown action kinds must not be silently counted as confirmed');
+  assert.equal(report.counts.commentActionsNotVerified, 0);
+});
 
 test('notification replies require public badge evidence even when submission verification passed', () => {
   const report = buildHeartbeatReport({
@@ -1379,7 +1757,12 @@ test('notification replies require public badge evidence even when submission ve
           wakeSlot: '2026-12-18T17:15:00.000Z',
           actionKind: 'notification-reply', attempted: true, confirmed: true,
           resolution: 'visible', verificationRequired: true,
-          verificationStatus: 'verified', publicVerificationStatus: 'verified'
+          verificationStatus: 'verified', publicVerificationStatus: 'verified',
+          renderedVerificationStatus: 'verified',
+          remoteId: 'comment-remote-notification-verified',
+          threadListed: true,
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+          renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-notification-verified', found: true, verified: true }
         }
       }),
       createHeartbeatEvent({
@@ -1761,16 +2144,16 @@ test('report exposes notification warning text and exact deferred worker reasons
     'visible actions must not be described as invisible or awaiting public readback');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
+    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is visible, but a rendered green Verified badge is not confirmed.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
-    publicVerificationStatus: 'unknown'
+    publicVerificationStatus: 'unverified'
   }]);
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
-  assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*visible on Moltbook/u);
+  assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*is visible, but a rendered green Verified badge is not confirmed/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
     ?.split('PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED')[0] ?? '';
@@ -1830,7 +2213,7 @@ function fullCommentCapacityActivity(overrides = {}) {
   };
 }
 
-test('a full daily comment allowance is capacity use, not an automatic failure', () => {
+test('a full daily comment allowance cannot pass without per-action public readback', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'capacity-only-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
@@ -1845,8 +2228,8 @@ test('a full daily comment allowance is capacity use, not an automatic failure',
   assert.equal(report.counts.heldItems, 0,
     'completed-with-holds alone must not fabricate a held item');
   assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
-  assert.equal(report.outcome, 'NOT VERIFIED',
-    'without daily public readback, capacity use is pending verification rather than a failure');
+  assert.equal(report.outcome, 'FAIL',
+    'normal capacity use is not itself a failure, but missing public readback must fail closed');
   assert.match(formatHeartbeatReport(report), /normal capacity use, not a failure by itself/u);
 });
 
@@ -2012,7 +2395,7 @@ test('heartbeat proof records Profile B request lanes and deferred source detail
   assert.match(formatted, /openai-news: deferred/u);
 });
 
-test('legacy settled comments without a public-readback source remain not verified', () => {
+test('legacy settled comments without a public-readback source fail closed', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'capacity-legacy-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
@@ -2031,7 +2414,7 @@ test('legacy settled comments without a public-readback source remain not verifi
 
   assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
   assert.equal(report.dailyCommentCapacity.unverified, 5);
-  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.equal(report.outcome, 'FAIL');
 });
 
 test('publicly visible but verification-pending comments consume capacity without being called held failures', () => {
@@ -2073,8 +2456,33 @@ test('publicly visible but verification-pending comments consume capacity withou
   assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.dailyCommentCapacity.status, 'PASS');
-  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.equal(report.outcome, 'FAIL');
   assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
+});
+
+test('a readback-only visible but unverified comment still fails the heartbeat', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-readback-only-unverified',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: 'readback-only-unverified', heartbeatId: 'hb-readback-only-unverified',
+      at: '2026-12-22T20:46:00.000Z', type: 'public-action-held',
+      description: 'A previously submitted comment is visible but has no confirmed green badge.',
+      details: {
+        actionId: 'comment-recovery-1', actionKind: 'thread-participation',
+        attempted: false, readbackOnlyRecovery: true,
+        publicReadbackStatus: 'visible-unverified', publicReadbackVisible: true,
+        publicVerificationStatus: 'unverified'
+      }
+    })]
+  });
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
 
 test('heartbeat evidence reports notification cursor and pending-work continuity explicitly', () => {

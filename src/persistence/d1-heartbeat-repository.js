@@ -1,4 +1,5 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
+import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
@@ -445,11 +446,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const actions=intentRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
         const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
+        const { _history, ...latestOutcome } = outcome ?? {};
         return {
           actionId:row.record_id,jobId:row.parent_id,jobState:row.owner_state??null,
           intent:clone(record.intent),
           intentCreatedAt:record.savedAt,
-          resolution:outcome?.resolution??null,
+          resolution:latestOutcome.resolution??null,
+          publicReadback:latestOutcome.publicReadback??null,
+          publicReadbackEvidence:latestOutcome.publicReadbackEvidence
+            ? clone(latestOutcome.publicReadbackEvidence) : null,
           outcomeRecorded:!!outcome
         };
       });
@@ -476,7 +481,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         pendingCommunityReservations:communityReservations,
         orphanedCommunityReservations,
         safeToReleaseLease:runningJobs.length===0 && unresolvedActions.length===0 &&
-          reservations.length===0 && orphanedCommunityReservations.length===0
+          reservations.length===0 &&
+          !communityReservations.some(reservation => reservation.status === 'pending') &&
+          orphanedCommunityReservations.length===0
       };
     },
     async releaseStaleLeaseAfterInspection(runId,at) {
@@ -520,10 +527,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async updateJob(job) {
       const id=text(job?.id,'job.id');
-      if (!(await get('job',id))) return false;
-      await replace('job',id,job,{idempotencyKey:job.idempotencyKey,state:job.state,priority:job.priority,
+      const changes = await replace('job',id,job,{idempotencyKey:job.idempotencyKey,state:job.state,priority:job.priority,
         scheduledAt:job.scheduledAt??job.createdAt??null,nextAttemptAt:job.nextAttemptAt??null,
         createdAt:job.createdAt??now()});
+      if (changes < 1) return false;
       // Keep the dashboard/read-model slot aligned with the durable post job.
       // Otherwise a provider failure can leave a held job displayed as queued.
       const postSlotKey = typeof job.payload?.postSlotKey === 'string'
@@ -554,6 +561,27 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         FROM rusty_runtime_records AS job
         WHERE job.record_type='job'
         AND (job.state IN ('queued','deferred') OR
+          (job.state='running' AND EXISTS (
+            SELECT 1 FROM rusty_runtime_records AS submission
+            WHERE submission.record_type='action_submission'
+              AND submission.parent_id=job.record_id
+              AND submission.state IN ('prepared','started','receipt-saved')
+          )) OR
+          -- A running public job with a saved intent but no submission marker
+          -- was interrupted during preparation. Re-enter the selector so the
+          -- heartbeat engine can perform GET-only reconciliation; it must not
+          -- be stranded or treated as permission to POST again.
+          (job.state='running' AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS action_intent
+              WHERE action_intent.record_type='action_intent'
+                AND action_intent.parent_id=job.record_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS submission
+              WHERE submission.record_type='action_submission'
+                AND submission.parent_id=job.record_id
+            )) OR
           (job.state='held' AND (
             json_extract(job.payload_json,'$.reason') IN (${readbackReasonPlaceholders})
             OR (
@@ -640,6 +668,307 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return jobs.map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null) {
+      const id = text(actionId, 'actionId');
+      const at = iso(preparedAt, 'preparedAt');
+      const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const intentRecord = await get('action_intent', id);
+      if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
+      const job = await get('job', intentRecord.jobId);
+      if (!job) return { status: 'not-found', submission: null };
+      if (job.kind !== intentRecord.intent.kind) return { status: 'kind-mismatch', submission: null };
+      if (job.state !== 'running') return { status: 'job-not-running', submission: null };
+      const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+        : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+      if ((expectedBucket !== null) !== (reservationId !== null)) {
+        return { status: 'reservation-mismatch', submission: null };
+      }
+      if (reservationId) {
+        const reservation = await first(
+          'SELECT id,bucket,job_id,status FROM rusty_usage_reservations WHERE id=?', reservationId
+        );
+        if (!reservation || reservation.job_id !== job.id || reservation.bucket !== expectedBucket ||
+            reservation.status !== 'pending') {
+          return { status: 'reservation-not-pending', submission: null };
+        }
+      }
+      const existing = await get('action_submission', id);
+      if (existing) {
+        if (existing.jobId !== intentRecord.jobId ||
+            existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+            existing.actionId !== id ||
+            (existing.usageReservationId ?? null) !== reservationId) {
+          return { status: 'conflict', submission: null };
+        }
+        return {
+          status: existing.state === 'prepared' ? 'already-prepared' :
+            existing.state === 'receipt-saved' ? 'receipt-saved' :
+              existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: clone(existing)
+        };
+      }
+      const record = {
+        actionId: id,
+        jobId: intentRecord.jobId,
+        idempotencyKey: intentRecord.intent.idempotencyKey,
+        state: 'prepared',
+        preparedAt: at,
+        startedAt: null,
+        receipt: null,
+        receiptSavedAt: null,
+        usageReservationId: reservationId,
+        resolutionState: null,
+        completedAt: null
+      };
+      const inserted = await insert('action_submission', id, record, {
+        idempotencyKey: record.idempotencyKey,
+        parentId: record.jobId,
+        state: 'prepared',
+        createdAt: at
+      });
+      if (inserted === 1) return { status: 'prepared', submission: clone(record) };
+      const winner = await get('action_submission', id);
+      if (!winner || winner.jobId !== record.jobId || winner.idempotencyKey !== record.idempotencyKey ||
+          winner.actionId !== id || (winner.usageReservationId ?? null) !== reservationId) {
+        return { status: 'conflict', submission: null };
+      }
+      return { status: winner.state === 'prepared' ? 'already-prepared' : 'already-started', submission: clone(winner) };
+    },
+    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null) {
+      const id = text(actionId, 'actionId');
+      const at = iso(startedAt, 'startedAt');
+      const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const intentRecord = await get('action_intent', id);
+      if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
+      const job = await get('job', intentRecord.jobId);
+      if (!job) return { status: 'not-found', submission: null };
+      const existing = await get('action_submission', id);
+      if (existing) {
+        if (existing.jobId !== intentRecord.jobId ||
+            existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+            existing.actionId !== id ||
+            (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
+          return { status: 'conflict', submission: null };
+        }
+        if (existing.state === 'prepared') {
+          if ((existing.usageReservationId ?? null) !== reservationId) {
+            return { status: 'conflict', submission: clone(existing) };
+          }
+          if (job.kind !== intentRecord.intent.kind) {
+            return { status: 'kind-mismatch', submission: clone(existing) };
+          }
+          const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+            : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+          if ((expectedBucket !== null) !== (reservationId !== null)) {
+            return { status: 'reservation-mismatch', submission: clone(existing) };
+          }
+          if (reservationId) {
+            const reservation = await first(
+              'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=?',
+              reservationId, job.id, expectedBucket, 'pending'
+            );
+            if (!reservation) return { status: 'reservation-not-pending', submission: clone(existing) };
+          }
+          if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
+          if (job.state !== 'running') return { status: 'job-not-running', submission: clone(existing) };
+          const started = { ...existing, state: 'started', startedAt: at };
+          // The state transition itself is the single-writer claim. Recheck the
+          // owning job, terminal outcome and reservation in the same SQL UPDATE
+          // so a concurrent recovery/settlement cannot slip between preflight
+          // reads and the external POST authorisation.
+          const result = await run(
+            `UPDATE rusty_runtime_records
+             SET state=?,updated_at=?,payload_json=?
+             WHERE record_type=? AND record_id=? AND state=?
+               AND EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS owner
+                 WHERE owner.record_type='job' AND owner.record_id=? AND owner.state='running'
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS outcome
+                 WHERE outcome.record_type='action_outcome' AND outcome.record_id=?
+               )
+               AND (? IS NULL OR EXISTS (
+                 SELECT 1 FROM rusty_usage_reservations AS reservation
+                 WHERE reservation.id=? AND reservation.job_id=? AND reservation.bucket=? AND reservation.status='pending'
+               ))`,
+            'started', at, JSON.stringify(started), 'action_submission', id, 'prepared',
+            job.id, id, reservationId, reservationId, job.id, expectedBucket
+          );
+          const changes = result.meta?.changes ?? result.changes ?? 0;
+          if (changes === 1) return { status: 'started', submission: clone(started) };
+          if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
+          const latest = await get('action_submission', id);
+          if (!latest || latest.jobId !== intentRecord.jobId ||
+              latest.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+              latest.actionId !== id ||
+              (latest.usageReservationId ?? null) !== reservationId) {
+            return { status: 'conflict', submission: null };
+          }
+          const latestJob = await get('job', intentRecord.jobId);
+          if (latest.state === 'prepared' && latestJob?.state !== 'running') {
+            return { status: 'job-not-running', submission: clone(latest) };
+          }
+          if (latest.state === 'prepared' && reservationId) {
+            return { status: 'reservation-not-pending', submission: clone(latest) };
+          }
+          return {
+            status: latest.state === 'receipt-saved' ? 'receipt-saved' :
+              latest.state === 'readback-saved' ? 'readback-saved' :
+                latest.state === 'prepared' ? 'already-prepared' : 'already-started',
+            submission: clone(latest)
+          };
+        }
+        return {
+          status: existing.state === 'receipt-saved' ? 'receipt-saved' :
+            existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: clone(existing)
+        };
+      }
+      const previousOutcome = await get('action_outcome', id);
+      if (previousOutcome && previousOutcome.resolution?.state !== 'uncertain') {
+        return { status: 'outcome-exists', submission: null };
+      }
+      const state = previousOutcome ? 'receipt-saved' : 'started';
+      if (!previousOutcome && job.state !== 'running') {
+        return { status: 'job-not-running', submission: null };
+      }
+      const receipt = previousOutcome
+        ? createPublicActionSubmissionReceipt({
+            transportOutcome: previousOutcome.transportOutcome,
+            submissionResult: previousOutcome.submissionEvidence
+          })
+        : null;
+      const record = {
+        actionId: id,
+        jobId: intentRecord.jobId,
+        idempotencyKey: intentRecord.intent.idempotencyKey,
+        state,
+        startedAt: previousOutcome?.submissionEvidence?.submittedAt ?? at,
+        receipt,
+        receiptSavedAt: previousOutcome?.recordedAt ?? null,
+        usageReservationId: previousOutcome?.submissionEvidence?.usageReservationId ?? reservationId,
+        resolutionState: null,
+        completedAt: null
+      };
+      const inserted = await insert('action_submission', id, record, {
+        idempotencyKey: record.idempotencyKey,
+        parentId: record.jobId,
+        state,
+        createdAt: record.startedAt
+      });
+      if (inserted === 1) return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
+      const winner = await get('action_submission', id);
+      if (!winner || winner.jobId !== record.jobId ||
+          winner.idempotencyKey !== record.idempotencyKey || winner.actionId !== id ||
+          (reservationId && winner.usageReservationId && winner.usageReservationId !== reservationId)) {
+        return { status: 'conflict', submission: null };
+      }
+      return {
+        status: winner.state === 'receipt-saved' ? 'receipt-saved' :
+          winner.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+        submission: clone(winner)
+      };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receiptInput, receivedAt) {
+      const id = text(actionId, 'actionId');
+      const at = iso(receivedAt, 'receivedAt');
+      const receipt = createPublicActionSubmissionReceipt(receiptInput);
+      const current = await get('action_submission', id);
+      if (!current) return false;
+      if (current.state === 'receipt-saved' || current.state === 'readback-saved') {
+        return same(current.receipt, receipt);
+      }
+      if (current.state !== 'started') return false;
+      const next = { ...current, state: 'receipt-saved', receipt, receiptSavedAt: at };
+      const result = await run(
+        'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
+        'receipt-saved', at, JSON.stringify(next), 'action_submission', id, 'started'
+      );
+      const changes = result.meta?.changes ?? result.changes ?? 0;
+      if (changes === 1) return true;
+      const latest = await get('action_submission', id);
+      return latest?.state === 'receipt-saved' && same(latest.receipt, receipt);
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution, completedAt) {
+      const id = text(actionId, 'actionId');
+      const at = iso(completedAt, 'completedAt');
+      if (!resolution || typeof resolution !== 'object' ||
+          !['visible', 'not-visible', 'uncertain'].includes(resolution.state)) {
+        throw new TypeError('public action readback completion requires a valid resolution');
+      }
+      const current = await get('action_submission', id);
+      if (!current) return { status: 'not-found' };
+      if (resolution.state === 'uncertain') return { status: 'pending', submission: clone(current) };
+      if (current.state === 'readback-saved') {
+        return current.resolutionState === resolution.state
+          ? { status: 'already-completed', submission: clone(current) }
+          : { status: 'conflict', submission: clone(current) };
+      }
+      if (!['prepared', 'started', 'receipt-saved'].includes(current.state)) {
+        return { status: 'conflict', submission: clone(current) };
+      }
+      const outcome = await get('action_outcome', id);
+      if (!outcome || outcome.resolution?.state !== resolution.state) {
+        return { status: 'outcome-not-confirmed', submission: clone(current) };
+      }
+      const next = {
+        ...current,
+        state: 'readback-saved',
+        resolutionState: resolution.state,
+        completedAt: at
+      };
+      const result = await run(
+        'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
+        'readback-saved', at, JSON.stringify(next), 'action_submission', id, current.state
+      );
+      const changes = result.meta?.changes ?? result.changes ?? 0;
+      if (changes === 1) return { status: 'completed', submission: clone(next) };
+      const latest = await get('action_submission', id);
+      return latest?.state === 'readback-saved' && latest.resolutionState === resolution.state
+        ? { status: 'already-completed', submission: clone(latest) }
+        : { status: 'conflict', submission: clone(latest) };
+    },
+    async getPublicActionSubmission(actionId) {
+      return clone(await get('action_submission', text(actionId, 'actionId')));
+    },
+    async listPendingPublicActionSubmissions(limit = 9, at = now()) {
+      const bounded = positive(limit, 'limit', 50);
+      const timestamp = iso(at, 'now');
+      const rows = await all(`SELECT submission.payload_json AS submission_json,
+          intent.payload_json AS intent_json,
+          job.payload_json AS job_json,
+          outcome.payload_json AS outcome_json
+        FROM rusty_runtime_records AS submission
+        JOIN rusty_runtime_records AS intent
+          ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
+        JOIN rusty_runtime_records AS job
+          ON job.record_type='job' AND job.record_id=submission.parent_id
+        LEFT JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
+        WHERE submission.record_type='action_submission'
+          AND submission.state IN ('prepared','started','receipt-saved')
+          AND (
+            (job.state IN ('running','deferred') AND
+              (job.next_attempt_at IS NULL OR job.next_attempt_at<=?))
+            OR
+            (job.state IN ('completed','held','failed') AND
+              json_extract(outcome.payload_json,'$.resolution.state') IN ('visible','not-visible'))
+          )
+          AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
+        ORDER BY submission.created_at ASC,submission.record_id ASC
+        LIMIT ?`, timestamp, bounded);
+      return rows.map(row => ({
+        submission: parse({ payload_json: row.submission_json }),
+        intent: parse({ payload_json: row.intent_json })?.intent ?? null,
+        job: parse({ payload_json: row.job_json }),
+        outcome: row.outcome_json ? (() => {
+          const value = parse({ payload_json: row.outcome_json });
+          const { _history, ...latest } = value ?? {};
+          return latest;
+        })() : null
+      })).filter(item => item.submission && item.intent && item.job);
+    },
     async getPublicActionIntent(id) {
       const record=await get('action_intent',text(id,'actionId'));
       return record ? clone(record.intent) : null;
@@ -976,25 +1305,56 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!state || typeof state !== 'object' || Array.isArray(state)) {
         throw new TypeError('comment page state must be an object or null');
       }
-      const cursor = state?.cursor ?? null;
-      if (cursor !== null && (typeof cursor !== 'string' || !cursor.trim())) {
-        throw new TypeError('comment page cursor must be null or a non-empty string');
+      const existing = await get('notification_comment_page_cursor', id);
+      const previous = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {};
+      const choose = (key, fallback) => state[key] !== undefined
+        ? state[key] : previous[key] !== undefined ? previous[key] : fallback;
+      const normalizeIds = (raw, label, maximum, maximumLength) => {
+        if (!Array.isArray(raw) || raw.length > maximum ||
+            raw.some(value => typeof value !== 'string' || !value.trim() ||
+              value.length > maximumLength || /[\u0000-\u001f]/u.test(value))) {
+          throw new TypeError(label + ' must be a bounded list of valid IDs');
+        }
+        return [...new Set(raw.map(value => value.trim()))].slice(-maximum);
+      };
+      const cursor = choose('cursor', null);
+      const nextCursor = choose('nextCursor', null);
+      for (const [field, value] of [['cursor', cursor], ['next cursor', nextCursor]]) {
+        if (value !== null && (typeof value !== 'string' || !value.trim() ||
+            value.length > 512 || /[\u0000-\u001f]/u.test(value))) {
+          throw new TypeError('comment page ' + field + ' must be null or a bounded non-empty string');
+        }
       }
-      const rawIds = Array.isArray(state?.processedCommentIds) ? state.processedCommentIds : [];
-      if (rawIds.some(value => typeof value !== 'string' || !value.trim())) {
-        throw new TypeError('processed comment IDs must be non-empty strings');
+      const limit = choose('limit', 100);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+        throw new TypeError('comment page limit must be an integer from 1 to 200');
       }
-      if (state?.retry !== undefined && typeof state.retry !== 'boolean') {
-        throw new TypeError('comment page retry flag must be boolean');
+      const processedCommentIds = normalizeIds(
+        choose('processedCommentIds', []), 'processed comment IDs', 500, 160
+      );
+      const pendingCommentIds = normalizeIds(
+        choose('pendingCommentIds', []), 'pending comment IDs', 100, 160
+      );
+      const hasMoreSelected = choose('hasMoreSelected', false);
+      const hasMorePages = choose('hasMorePages', false);
+      const retry = choose('retry', false);
+      const readFailed = choose('readFailed', false);
+      for (const [field, value] of Object.entries({ hasMoreSelected, hasMorePages, retry, readFailed })) {
+        if (typeof value !== 'boolean') throw new TypeError('comment page ' + field + ' flag must be boolean');
       }
       const timestamp = now();
       const value = {
         cursor: cursor === null ? null : cursor.trim(),
-        processedCommentIds: [...new Set(rawIds.map(value => value.trim()))].slice(-500),
-        retry: state.retry === true,
+        limit,
+        processedCommentIds,
+        pendingCommentIds,
+        nextCursor: nextCursor === null ? null : nextCursor.trim(),
+        hasMoreSelected,
+        hasMorePages,
+        retry,
+        readFailed,
         updatedAt: timestamp
       };
-      const existing = await get('notification_comment_page_cursor', id);
       if (existing) await replace('notification_comment_page_cursor', id, value, { state: 'active', updatedAt: timestamp });
       else await insert('notification_comment_page_cursor', id, value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
       return clone(value);
@@ -1333,6 +1693,27 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!(result.meta?.changes??result.changes??0)) throw new Error('reservation state changed');
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource};
+    },
+    async getPendingUsageReservationForJob(jobId, bucketName) {
+      const owner = text(jobId, 'jobId');
+      const bucket = text(bucketName, 'bucket');
+      // A public action can outlive its UTC day. Search all days and fail closed
+      // if more than one outstanding reservation could belong to this intent.
+      const matches = await all(
+        `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+         FROM rusty_usage_reservations
+         WHERE job_id=? AND bucket=? AND status IN ('pending','unknown')
+         ORDER BY created_at DESC,id DESC LIMIT 2`, owner, bucket
+      );
+      if (matches.length > 1) return { status: 'ambiguous', reservation: null };
+      if (!matches.length) return { status: 'not-found', reservation: null };
+      const row = matches[0];
+      return { status: 'found', reservation: {
+        id: row.id, bucket: row.bucket, estimate: Number(row.estimate),
+        actual: row.actual === null ? null : Number(row.actual),
+        jobId: row.job_id, dayUtc: row.day_utc, status: row.status,
+        createdAt: row.created_at, updatedAt: row.updated_at
+      } };
     },
     async markUsageUncertain(reservationId) {
       const id=text(reservationId,'reservationId');
@@ -1732,6 +2113,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     getCommunityActionReservation: community.getCommunityActionReservation,
     reserveCommunityAction: community.reserveCommunityAction,
     markCommunityActionUncertain: community.markCommunityActionUncertain,
+    reconcileCommunityActionReservations: community.reconcileCommunityActionReservations,
     settleCommunityAction: community.settleCommunityAction,
     releaseCommunityAction: community.releaseCommunityAction,
     getCommunityActionBudgetSnapshot: community.getCommunityActionBudgetSnapshot,

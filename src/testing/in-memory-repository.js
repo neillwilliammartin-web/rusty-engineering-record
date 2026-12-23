@@ -11,6 +11,7 @@ import {
   validateCommunityActionSettlement
 } from '../domain/community-action-budget.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
+import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import {
   createResourceLedger,
   getBudgetDecision,
@@ -71,6 +72,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
   const intents = new Map();
   const intentIdsByKey = new Map();
   const outcomes = new Map();
+  const publicSubmissions = new Map();
   const outcomeHistory = new Map();
   const postSlots = new Map();
   const notifications = new Map();
@@ -170,6 +172,204 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     intents.set(id, record);
     intentIdsByKey.set(key, id);
     return clone(record);
+  }
+
+  async function savePublicActionPreparation(actionId, preparedAt, usageReservationId = null) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(preparedAt, 'preparedAt');
+    const reservationId = usageReservationId === null ? null : requiredText(usageReservationId, 'usageReservationId');
+    const intentRecord = intents.get(id);
+    if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
+    const job = jobs.get(intentRecord.jobId);
+    if (!job) return { status: 'not-found', submission: null };
+    if (job.kind !== intentRecord.intent.kind) return { status: 'kind-mismatch', submission: null };
+    if (job.state !== 'running') return { status: 'job-not-running', submission: null };
+    const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+      : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+    if ((expectedBucket !== null) !== (reservationId !== null)) {
+      return { status: 'reservation-mismatch', submission: null };
+    }
+    if (reservationId) {
+      const reservation = ledger.reservations.get(reservationId);
+      if (!reservation || reservation.jobId !== job.id || reservation.bucket !== expectedBucket ||
+          reservation.status !== 'pending') {
+        return { status: 'reservation-not-pending', submission: null };
+      }
+    }
+    const existing = publicSubmissions.get(id);
+    if (existing) {
+      if (existing.jobId !== intentRecord.jobId ||
+          existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+          existing.actionId !== id || (existing.usageReservationId ?? null) !== reservationId) {
+        return { status: 'conflict', submission: null };
+      }
+      return {
+        status: existing.state === 'prepared' ? 'already-prepared' :
+          existing.state === 'receipt-saved' ? 'receipt-saved' :
+            existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+        submission: clone(existing)
+      };
+    }
+    const record = {
+      actionId: id,
+      jobId: intentRecord.jobId,
+      idempotencyKey: intentRecord.intent.idempotencyKey,
+      state: 'prepared',
+      preparedAt: at,
+      startedAt: null,
+      receipt: null,
+      receiptSavedAt: null,
+      usageReservationId: reservationId,
+      resolutionState: null,
+      completedAt: null
+    };
+    publicSubmissions.set(id, record);
+    return { status: 'prepared', submission: clone(record) };
+  }
+
+  async function beginPublicActionSubmission(actionId, startedAt, usageReservationId = null) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(startedAt, 'startedAt');
+    const reservationId = usageReservationId === null ? null : requiredText(usageReservationId, 'usageReservationId');
+    const intentRecord = intents.get(id);
+    if (!intentRecord?.intent || intentRecord.intent.id !== id) {
+      return { status: 'not-found', submission: null };
+    }
+    const job = jobs.get(intentRecord.jobId);
+    if (!job) return { status: 'not-found', submission: null };
+    const existing = publicSubmissions.get(id);
+    if (existing) {
+      if (existing.jobId !== intentRecord.jobId ||
+          existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+          existing.actionId !== id ||
+          (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
+        return { status: 'conflict', submission: null };
+      }
+      if (existing.state === 'prepared') {
+        if ((existing.usageReservationId ?? null) !== reservationId) {
+          return { status: 'conflict', submission: clone(existing) };
+        }
+        if (job.kind !== intentRecord.intent.kind) return { status: 'kind-mismatch', submission: clone(existing) };
+        if (outcomes.has(id)) return { status: 'outcome-exists', submission: clone(existing) };
+        if (job.state !== 'running') return { status: 'job-not-running', submission: clone(existing) };
+        if (reservationId) {
+          const reservation = ledger.reservations.get(reservationId);
+          const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
+            : job.kind === 'notification-reply' ? 'notificationReplies' : null;
+          if (!reservation || reservation.jobId !== job.id ||
+              reservation.bucket !== expectedBucket || reservation.status !== 'pending') {
+            return { status: 'reservation-not-pending', submission: clone(existing) };
+          }
+        }
+        const started = { ...existing, state: 'started', startedAt: at };
+        publicSubmissions.set(id, started);
+        return { status: 'started', submission: clone(started) };
+      }
+      return {
+        status: existing.state === 'receipt-saved' ? 'receipt-saved' :
+          existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+        submission: clone(existing)
+      };
+    }
+    const previousOutcome = outcomes.get(id);
+    if (previousOutcome && previousOutcome.resolution?.state !== 'uncertain') {
+      return { status: 'outcome-exists', submission: null };
+    }
+    const state = previousOutcome ? 'receipt-saved' : 'started';
+    if (!previousOutcome && job.state !== 'running') {
+      return { status: 'job-not-running', submission: null };
+    }
+    const receipt = previousOutcome
+      ? createPublicActionSubmissionReceipt({
+          transportOutcome: previousOutcome.transportOutcome,
+          submissionResult: previousOutcome.submissionEvidence
+        })
+      : null;
+    const record = {
+      actionId: id,
+      jobId: intentRecord.jobId,
+      idempotencyKey: intentRecord.intent.idempotencyKey,
+      state,
+      startedAt: previousOutcome?.submissionEvidence?.submittedAt ?? at,
+      receipt,
+      receiptSavedAt: previousOutcome?.recordedAt ?? null,
+      usageReservationId: previousOutcome?.submissionEvidence?.usageReservationId ?? reservationId,
+      resolutionState: null,
+      completedAt: null
+    };
+    publicSubmissions.set(id, record);
+    return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
+  }
+
+  async function savePublicActionSubmissionReceipt(actionId, receiptInput, receivedAt) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(receivedAt, 'receivedAt');
+    const receipt = createPublicActionSubmissionReceipt(receiptInput);
+    const current = publicSubmissions.get(id);
+    if (!current) return false;
+    if (current.state === 'receipt-saved' || current.state === 'readback-saved') {
+      return isDeepStrictEqual(current.receipt, receipt);
+    }
+    if (current.state !== 'started') return false;
+    publicSubmissions.set(id, { ...current, state: 'receipt-saved', receipt, receiptSavedAt: at });
+    return true;
+  }
+
+  async function completePublicActionSubmissionReadback(actionId, resolution, completedAt) {
+    const id = requiredText(actionId, 'actionId');
+    const at = validIso(completedAt, 'completedAt');
+    if (!resolution || typeof resolution !== 'object' ||
+        !['visible', 'not-visible', 'uncertain'].includes(resolution.state)) {
+      throw new TypeError('public action readback completion requires a valid resolution');
+    }
+    const current = publicSubmissions.get(id);
+    if (!current) return { status: 'not-found' };
+    if (resolution.state === 'uncertain') return { status: 'pending', submission: clone(current) };
+    if (current.state === 'readback-saved') {
+      return current.resolutionState === resolution.state
+        ? { status: 'already-completed', submission: clone(current) }
+        : { status: 'conflict', submission: clone(current) };
+    }
+    if (!['prepared', 'started', 'receipt-saved'].includes(current.state)) {
+      return { status: 'conflict', submission: clone(current) };
+    }
+    const outcome = outcomes.get(id);
+    if (!outcome || outcome.resolution?.state !== resolution.state) {
+      return { status: 'outcome-not-confirmed', submission: clone(current) };
+    }
+    const next = {
+      ...current,
+      state: 'readback-saved',
+      resolutionState: resolution.state,
+      completedAt: at
+    };
+    publicSubmissions.set(id, next);
+    return { status: 'completed', submission: clone(next) };
+  }
+
+  async function listPendingPublicActionSubmissions(limit = 9, at = clock.now()) {
+    const bounded = positiveInteger(limit, 'limit', 50);
+    const dueAt = Date.parse(validIso(at, 'now'));
+    const supportedKinds = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation']);
+    return [...publicSubmissions.values()]
+      .filter(submission => ['prepared', 'started', 'receipt-saved'].includes(submission.state))
+      .sort((a, b) => Date.parse(a.preparedAt ?? a.startedAt) - Date.parse(b.preparedAt ?? b.startedAt) ||
+        a.actionId.localeCompare(b.actionId))
+      .map(submission => ({
+        submission: clone(submission),
+        intent: clone(intents.get(submission.actionId)?.intent ?? null),
+        job: clone(jobs.get(submission.jobId) ?? null),
+        outcome: clone(outcomes.get(submission.actionId) ?? null)
+      }))
+      .filter(item => {
+        if (!item.intent || !item.job || !supportedKinds.has(item.job.kind)) return false;
+        const runnable = ['running', 'deferred'].includes(item.job.state) &&
+          (!item.job.nextAttemptAt || Date.parse(item.job.nextAttemptAt) <= dueAt);
+        const terminalOutcomeNeedsMarkerCleanup = ['completed', 'held', 'failed'].includes(item.job.state) &&
+          ['visible', 'not-visible'].includes(item.outcome?.resolution?.state);
+        return runnable || terminalOutcomeNeedsMarkerCleanup;
+      })
+      .slice(0, bounded);
   }
 
   async function recordPublicOutcome(actionId, outcome) {
@@ -406,7 +606,12 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       const at = Date.parse(validIso(now, 'now'));
       const boundedLimit = positiveInteger(limit, 'limit', 500);
       return [...jobs.values()]
-        .filter((job) => ['queued', 'deferred'].includes(job.state))
+        .filter((job) => ['queued', 'deferred'].includes(job.state) ||
+          (job.state === 'running' && [...publicSubmissions.values()].some(submission =>
+            submission.jobId === job.id && ['prepared', 'started', 'receipt-saved'].includes(submission.state))) ||
+          (job.state === 'running' && ['post', 'ordinary-comment', 'notification-reply'].includes(job.kind) &&
+            [...intents.values()].some(record => record.jobId === job.id) &&
+            ![...publicSubmissions.values()].some(submission => submission.jobId === job.id)))
         .filter((job) => !job.scheduledAt || Date.parse(job.scheduledAt) <= at)
         .filter((job) => !job.nextAttemptAt || Date.parse(job.nextAttemptAt) <= at)
         .sort(sortByPriorityAndTime)
@@ -432,6 +637,14 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     getPublicOutcomeHistory(actionId) {
       return clone(outcomeHistory.get(actionId) ?? []);
     },
+    savePublicActionPreparation,
+    beginPublicActionSubmission,
+    savePublicActionSubmissionReceipt,
+    completePublicActionSubmissionReadback,
+    getPublicActionSubmission(actionId) {
+      return clone(publicSubmissions.get(actionId) ?? null);
+    },
+    listPendingPublicActionSubmissions,
     async acquireHeartbeatLease(runId, now, leaseMs) {
       return clone(acquireHeartbeatLease(heartbeatState, runId, now, leaseMs));
     },
@@ -460,6 +673,19 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         }
       }
       return clone(reserveUsage(ledger, bucket, estimate, jobId, at));
+    },
+    async getPendingUsageReservationForJob(jobId, bucketName) {
+      const owner = requiredText(jobId, 'jobId');
+      const bucket = requiredText(bucketName, 'bucket');
+      // A public action can outlive its UTC day; preserve the original charge.
+      const matches = [...ledger.reservations.values()]
+        .filter(record => record.jobId === owner && record.bucket === bucket &&
+          ['pending', 'unknown'].includes(record.status))
+        .sort((a, b) => b.id.localeCompare(a.id))
+        .slice(0, 2);
+      if (matches.length > 1) return { status: 'ambiguous', reservation: null };
+      if (!matches.length) return { status: 'not-found', reservation: null };
+      return { status: 'found', reservation: clone(matches[0]) };
     },
     async settleUsage(reservationId, actual) {
       return clone(settleUsage(ledger, reservationId, actual));
@@ -538,6 +764,62 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       const updated = { ...record, status: 'uncertain', updatedAt };
       communityActionReservations.set(key, updated);
       return clone(updated);
+    },
+    async reconcileCommunityActionReservations({
+      uncertainKeys = [], settledKeys = [], now, verifiedVisible = false
+    } = {}) {
+      if (!Array.isArray(uncertainKeys) || !Array.isArray(settledKeys)) {
+        throw new TypeError('community action reservation key lists must be arrays');
+      }
+      const normalise = (values, field) => {
+        const keys = values.map(value => requiredText(value, field));
+        const unique = [...new Set(keys)];
+        if (unique.length > 1_000) throw new RangeError(`${field} is limited to 1000 reservations`);
+        return unique;
+      };
+      const uncertain = normalise(uncertainKeys, 'uncertainKeys');
+      const settled = normalise(settledKeys, 'settledKeys');
+      const settledSet = new Set(settled);
+      if (uncertain.some(key => settledSet.has(key))) {
+        throw new Error('community action reservation cannot be both uncertain and settled');
+      }
+      if (settled.length) validateCommunityActionSettlement(verifiedVisible);
+      const allKeys = [...uncertain, ...settled];
+      const records = new Map();
+      for (const key of allKeys) {
+        const record = communityActionReservations.get(key);
+        if (!record) throw new Error('community action reservation not found');
+        records.set(key, record);
+      }
+      for (const key of uncertain) {
+        if (!['pending', 'uncertain'].includes(records.get(key).status)) {
+          throw new Error('only pending community action reservations can become uncertain');
+        }
+      }
+      for (const key of settled) {
+        if (!['pending', 'uncertain', 'settled'].includes(records.get(key).status)) {
+          throw new Error('community action reservation is not open');
+        }
+      }
+      const updatedAt = validIso(now ?? clock.now(), 'now');
+      for (const key of uncertain) {
+        const record = records.get(key);
+        if (record.status === 'pending') {
+          communityActionReservations.set(key, { ...record, status: 'uncertain', updatedAt });
+        }
+      }
+      for (const key of settled) {
+        const record = records.get(key);
+        if (record.status !== 'settled') {
+          communityActionReservations.set(key, {
+            ...record, status: 'settled', updatedAt, settledAt: updatedAt
+          });
+        }
+      }
+      return {
+        uncertain: uncertain.map(key => clone(communityActionReservations.get(key))),
+        settled: settled.map(key => clone(communityActionReservations.get(key)))
+      };
     },
     async settleCommunityAction(idempotencyKey, { now, verifiedVisible } = {}) {
       validateCommunityActionSettlement(verifiedVisible);
