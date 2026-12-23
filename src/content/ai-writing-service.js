@@ -1669,7 +1669,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 48) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
             ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
-          draftToRepair: briefText(brief.draftToRepair, 80)
+          ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
+           draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
         ? briefLimit <= 2_000
@@ -1683,6 +1684,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ...(repairAttempt > 0 ? { draftToRepair: briefText(brief.draftToRepair, 120) } : {}),
               inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1) : [],
+               successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 72).map(item => ({ ...item, text: briefText(item.text, 56), instruction: 'Craft only; never copy.' })),
+               creativeContext: briefText(brief.creativeContext, 80)
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
@@ -1796,6 +1799,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               instruction: briefText(brief.instruction, 520),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
+               successfulExamples: compactVerifiedWritingExamples(brief.successfulExamples, 3, 100).map(item => ({ ...item, text: briefText(item.text, 72), instruction: 'Craft only; never copy.' })),
               ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
             }
         : {
@@ -1820,7 +1824,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                     guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                   })).filter(item => item.category) : [],
             successfulExamples: repairAttempt > 0 && compactScheduledPostPrompt ? [] :
-              compactVerifiedWritingExamples(brief.successfulExamples, kind === 'post' ? 3 : 1, inputLimit <= 2_000 ? 72 : 120)
+              compactVerifiedWritingExamples(brief.successfulExamples, kind === 'post' || inputLimit > 2_000 ? 3 : 1, inputLimit <= 2_000 ? 72 : 120)
                 .map(item => ({ contentType: item.contentType, tier: item.tier, publicationConfirmed: true,
                   verificationStatus: item.verificationStatus, profileListed: item.profileListed,
                   renderedListed: item.renderedListed, profileReadbackSource: item.profileReadbackSource,
@@ -2041,11 +2045,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
-    const minimumUserPromptChars = compactNotificationPrompt ? 200 : compactDiscussionPrompt ? 240 : 64;
+    const minimumUserPromptChars = compactNotificationPrompt ? 200 : (compactDiscussionPrompt || compactCommunityRepairPrompt) ? 240 : 64;
     let systemPrompt = skillInstruction
       ? baseSystemPrompt + '\n\nActive Rusty skill: ' + skillInstruction
       : baseSystemPrompt;
-    if (systemPrompt.length + minimumUserPromptChars > inputLimit && (compactNotificationPrompt || compactDiscussionPrompt)) {
+    if (systemPrompt.length + minimumUserPromptChars > inputLimit && (compactNotificationPrompt || compactDiscussionPrompt || compactCommunityRepairPrompt)) {
       // A notification reply must never be held merely because its optional
       // style/history brief crowded out the source reservation. Rebuild a small
       // task brief and use a shorter, still voice- and evidence-safe instruction.
@@ -2054,11 +2058,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const smallFallback = inputLimit <= 1_500;
       const fallbackBrief = {
         ...(!smallFallback && briefText(compactBrief.instruction, 160)
-          ? { instruction: briefText(compactBrief.instruction, 160) } : {}),
+          ? { instruction: briefText(compactBrief.instruction, 120), instructionTail: briefText(String(compactBrief.instruction).slice(-80), 80) } : {}),
         ...(briefText(compactBrief.finalDirectQuestion ?? compactBriefSource.finalDirectQuestion, smallFallback ? 64 : 120)
           ? { finalDirectQuestion: briefText(compactBrief.finalDirectQuestion ?? compactBriefSource.finalDirectQuestion, smallFallback ? 64 : 120) } : {}),
-        ...(briefStrings(compactBrief.writingFeedbackRules, smallFallback ? 1 : 4, smallFallback ? 24 : 60).length
-          ? { writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, smallFallback ? 1 : 4, smallFallback ? 24 : 60) } : {}),
+        ...(briefStrings(compactBrief.writingFeedbackRules, smallFallback ? 1 : 8, smallFallback ? 24 : 64).length
+          ? { writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, smallFallback ? 1 : 8, smallFallback ? 24 : 64) } : {}),
         ...(guard ? {
           recentStyleGuard: {
             window: Math.max(0, Math.min(10, Number(guard.window) || 0)),
