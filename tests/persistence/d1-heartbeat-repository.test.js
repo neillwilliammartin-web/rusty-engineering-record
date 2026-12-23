@@ -8,6 +8,7 @@ import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createPublicActionSubmissionReceipt } from '../../src/domain/public-action-submission.js';
+import { commitNotificationPostCommentPageWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 
 function sqliteD1() {
   const database = new DatabaseSync(':memory:');
@@ -1692,6 +1693,52 @@ test('notification comment-page cursors survive repository recreation and clear 
   assert.equal(await reopened.getNotificationCommentPageState('post-comment-pages'), null);
 });
 
+
+test('D1 persists the complete notification comment checkpoint needed for cursor commit', async () => {
+  const first = fixture();
+  const pageState = {
+    cursor: 'comments-page-1',
+    limit: 50,
+    processedCommentIds: ['comment-page-1'],
+    pendingCommentIds: ['comment-page-1'],
+    nextCursor: 'comments-page-2',
+    hasMoreSelected: false,
+    hasMorePages: true,
+    retry: true,
+    readFailed: false
+  };
+  await first.repository.setNotificationCommentPageState('post-page-checkpoint', pageState);
+
+  const reopened = createD1HeartbeatRepository(first.db, {
+    limits: first.limits,
+    clock: () => '2026-12-07T12:01:00.000Z'
+  });
+  const saved = await reopened.getNotificationCommentPageState('post-page-checkpoint');
+  assert.equal(saved.cursor, pageState.cursor);
+  assert.equal(saved.limit, 50);
+  assert.deepEqual(saved.processedCommentIds, pageState.processedCommentIds);
+  assert.deepEqual(saved.pendingCommentIds, pageState.pendingCommentIds);
+  assert.equal(saved.nextCursor, pageState.nextCursor);
+  assert.equal(saved.hasMoreSelected, false);
+  assert.equal(saved.hasMorePages, true);
+  assert.equal(saved.retry, true);
+  assert.equal(saved.readFailed, false);
+
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository: reopened,
+    postId: 'post-page-checkpoint',
+    expectedCursor: 'comments-page-1'
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.cursor, 'comments-page-2');
+  const afterCommit = await reopened.getNotificationCommentPageState('post-page-checkpoint');
+  assert.equal(afterCommit.cursor, 'comments-page-2');
+  assert.deepEqual(afterCommit.pendingCommentIds, []);
+  assert.equal(afterCommit.nextCursor, null);
+  assert.equal(afterCommit.hasMorePages, false);
+  assert.equal(afterCommit.retry, true);
+  assert.equal(afterCommit.readFailed, false);
+});
 
 test('notification draft pacing persists across D1 repository recreation and never moves backwards', async () => {
   const f = fixture();
