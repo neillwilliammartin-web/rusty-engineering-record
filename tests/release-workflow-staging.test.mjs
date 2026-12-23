@@ -71,6 +71,9 @@ test('both staged Worker versions retain existing secret bindings without exposi
   const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
   const finalReadback = releaseWorkflow.slice(final, traffic);
 
+  assert.match(stageReadback, /run:\\s*\\|\\n\\s*set -euo pipefail/);
+  assert.match(finalReadback, /run:\\s*\\|\\n\\s*set -euo pipefail/);
+
   for (const name of ['MOLTBOOK_API_KEY', 'POSTHOG_PROJECT_API_KEY']) {
     assert.ok(stageReadback.includes(`.type == "secret_text" and .name == "${name}"`));
     assert.ok(finalReadback.includes(`.type == "secret_text" and .name == "${name}"`));
