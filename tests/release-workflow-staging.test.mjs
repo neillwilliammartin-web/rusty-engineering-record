@@ -340,7 +340,7 @@ test('the release waits for natural Workflow instances and records CPU diagnosti
   assert.ok(verified < postActivation);
   assert.ok(postActivation < rollback);
   assert.match(releaseWorkflow, /timeout-minutes: 180/);
-  assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT: \\$\\{\\{ steps\\.promote_candidate\\.outputs\\.promoted_at \\}\\}/);
+  assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT: \$\{\{ steps\.promote_candidate\.outputs\.promoted_at \}\}/);
   assert.match(block, /max_wait_seconds=5400/);
   assert.match(block, /metrics_ready_at/);
   assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
@@ -390,6 +390,9 @@ test('CPU telemetry retains separate aggregate and per-step diagnostics while ge
   assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
     'aggregate CPU averages must never be treated as per-step CPU measurements');
   assert.match(d1ReserveCli, /Cloudflare recorded failed Workflow event/);
+  assert.equal(d1ReserveCli.includes('groups.length > 0'), false,
+    'an empty per-step analytics result must remain a diagnostic gap, not a release rollback trigger');
+  assert.match(d1ReserveCli, /Analytics may omit or sample Workflow event rows/);
 });
 
 test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
