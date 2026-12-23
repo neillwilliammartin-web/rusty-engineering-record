@@ -468,7 +468,12 @@ test('fails closed when Cloudflare exposes Workflow-level CPU but no per-step CP
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
       workflowCpuRequestsPerGroup: 1,
-      workflowStepEvents: buildWorkflowStepEvents({ includePerStepCpu: false })
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z',
+        includePerStepCpu: false
+      })
     })
   }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
@@ -636,8 +641,8 @@ test('rejects a promotion timestamp that predates Workflow resource creation', (
   }), /must be after resource creation/);
 });
 
-test('does not count unrelated non-Cron Worker events as Workflow steps', () => {
-  assert.throws(() => evaluate({
+test('keeps non-Workflow Worker events out of Workflow invocation CPU diagnostics', () => {
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([
       completeInstance(0)
@@ -651,7 +656,10 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
       }),
       workflowCpuEventType: 'fetch'
     })
-  }), /does not include Workflow execution events/);
+  });
+  assert.equal(result.workflowInvocationCpuWorkflowRequestCount, 0);
+  assert.deepEqual(result.workerInvocationCpuEventTypes, ['fetch']);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
 });
 
 test('retains Worker invocation CPU p95 as supplementary diagnostics alongside direct per-step evidence', () => {
