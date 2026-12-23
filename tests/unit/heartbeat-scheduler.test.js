@@ -402,6 +402,24 @@ test('confirmed D1 daily row-read exhaustion takes Rusty offline without another
   assert.equal(modeReads, 1, 'the exhaustion path must not issue a second D1 read');
 });
 
+test('D1 daily row-write exhaustion while reading the initial state does not take the Worker offline', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  const exhaustedRepository = { ...store, async getOperationModeState() {
+    throw new Error("Your account has exceeded D1's free tier daily row write limit.");
+  }};
+  let runCalls = 0;
+  const result = await runScheduledHeartbeatStep({
+    repository: exhaustedRepository, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => { runCalls += 1; return {}; }
+  });
+  assert.equal(runCalls, 0);
+  assert.equal(result.action, 'stop-current-wake');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.errorCode, 'RST-RES-004');
+  assert.equal(result.retryAt, undefined);
+});
+
 test('nested D1 daily row-read errors are recognised through multiple causes', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const root = new Error('heartbeat-step-failed', {
@@ -1015,20 +1033,20 @@ test('both official research slots run without a mandatory-comment gate', async 
   }
 });
 
-test('confirmed D1 daily row-write exhaustion takes Rusty offline with a distinct code', async () => {
+test('D1 daily row-write exhaustion stops the current step and keeps the Worker online', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const result = await runScheduledHeartbeatStep({
-    repository: store,
-    at: '2026-12-07T18:15:00.000Z',
-    runStep: async () => {
-      throw new Error("Your account has exceeded D1's free tier daily row write limit.");
-    }
+    repository: store, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => { throw new Error("Your account has exceeded D1's free tier daily row write limit."); }
   });
-  assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.action, 'step-error-kept-online');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatStatus, 'failed');
   assert.equal(result.errorCode, 'RST-RES-004');
   assert.match(result.errorDescription, /free database saves/);
-  assert.equal(result.state.resource, 'Cloudflare D1 daily row-write allowance');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat.id, result.logicalHeartbeatId);
+  assert.equal(store.state.stopReason, null);
 });
 
 test('generic D1 error 7500 is recorded as a database fault and does not take Rusty offline', async () => {

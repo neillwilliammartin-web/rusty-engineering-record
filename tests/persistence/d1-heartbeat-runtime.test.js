@@ -3575,7 +3575,7 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
 });
 
 
-test('scheduled runtime reports D1 daily row-write exhaustion with its own code', async () => {
+test('scheduled runtime keeps Rusty online when D1 daily row-write allowance is exhausted', async () => {
   const exhausted = new Error("Your account has exceeded D1's free tier daily row write limit.");
   const db = {
     prepare() {
@@ -3595,13 +3595,13 @@ test('scheduled runtime reports D1 daily row-write exhaustion with its own code'
     runId: 'd1-daily-write-exhausted',
     scheduledTime: Date.parse('2026-12-15T16:15:00.000Z')
   });
-  assert.equal(result.action, 'stay-off');
+  assert.equal(result.action, 'stop-current-wake');
   assert.equal(result.ran, false);
-  assert.equal(result.operationMode, 'offline');
-  assert.equal(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatStatus, 'failed');
   assert.equal(result.errorCode, 'RST-RES-004');
-  assert.equal(result.retryAt, '2026-12-16T00:00:00.000Z');
-  assert.equal(result.state.resource, 'Cloudflare D1 daily row-write allowance');
+  assert.equal(result.retryAt, undefined);
+  assert.equal(result.resource, 'Cloudflare D1 daily row-write allowance');
 });
 
 

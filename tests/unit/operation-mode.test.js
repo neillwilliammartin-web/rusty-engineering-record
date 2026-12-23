@@ -78,19 +78,25 @@ test('only explicit daily resource exhaustion changes operation mode to offline'
 });
 
 
-test('a confirmed D1 daily row-write limit also locks Rusty offline until midnight', () => {
-  const offline = lockOperationModeUntilMidnight(
-    createOperationModeState(),
-    '2026-12-13T18:20:00.000Z',
-    'allowance-exhausted',
+test('D1 daily row-write exhaustion cannot lock the whole Worker offline', () => {
+  const legacyWriteLock = normalizeOperationModeState({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-write allowance',
+    stoppedAt: '2026-12-13T18:20:00.000Z',
+    offUntil: '2026-12-14T00:00:00.000Z'
+  }, '2026-12-13T18:30:00.000Z');
+  assert.equal(legacyWriteLock.mode, 'online');
+  assert.equal(legacyWriteLock.stopReason, null);
+  assert.equal(legacyWriteLock.resource, null);
+  assert.equal(legacyWriteLock.offUntil, null);
+  const stopped = stopObservationMode(createOperationModeState(), '2026-12-13T18:20:00.000Z', 'allowance-exhausted', 'Cloudflare D1 daily row-write allowance');
+  assert.equal(stopped.mode, 'online');
+  assert.equal(stopped.offUntil, null);
+  assert.throws(() => lockOperationModeUntilMidnight(
+    createOperationModeState(), '2026-12-13T18:20:00.000Z', 'allowance-exhausted',
     'Cloudflare D1 daily row-write allowance'
-  );
-  assert.equal(offline.mode, 'offline');
-  assert.equal(offline.stopReason, 'allowance-exhausted');
-  assert.equal(offline.resource, 'Cloudflare D1 daily row-write allowance');
-  assert.equal(offline.offUntil, '2026-12-14T00:00:00.000Z');
-  assert.equal(normalizeOperationModeState(offline, '2026-12-13T23:45:00.000Z').mode, 'offline');
-  assert.equal(normalizeOperationModeState(offline, '2026-12-14T00:00:00.000Z').mode, 'online');
+  ), /only the account-wide D1 daily row-read allowance may put Rusty OFFLINE/u);
 });
 
 test('an offline lock preserves the exact exhausted resource through normalization', () => {
@@ -114,7 +120,7 @@ test('a non-resource stop reason cannot take Rusty offline', () => {
   assert.equal(state.offUntil, null);
 });
 
-test('legacy observation stop cannot take Rusty OFFLINE without explicit D1 read or write limit evidence', () => {
+test('legacy observation stop cannot take Rusty OFFLINE without explicit D1 row-read limit evidence', () => {
   const state = stopObservationMode(
     createOperationModeState(),
     '2026-12-15T15:50:00.000Z',
@@ -126,7 +132,7 @@ test('legacy observation stop cannot take Rusty OFFLINE without explicit D1 read
     createOperationModeState(),
     '2026-12-15T15:50:00.000Z',
     'allowance-exhausted'
-  ), /only an account-wide D1 daily read or write allowance may put Rusty OFFLINE/u);
+  ), /only the account-wide D1 daily row-read allowance may put Rusty OFFLINE/u);
 });
 
 test('legacy or Workers AI allowance locks cannot take the whole Worker offline', () => {
@@ -146,7 +152,7 @@ test('legacy or Workers AI allowance locks cannot take the whole Worker offline'
     '2026-12-15T15:50:00.000Z',
     'allowance-exhausted',
     'Cloudflare Workers AI daily Neuron allowance'
-  ), /only an account-wide D1 daily read or write allowance may put Rusty OFFLINE/u);
+  ), /only the account-wide D1 daily row-read allowance may put Rusty OFFLINE/u);
 });
 
 test('resource exhaustion cannot be unlocked by a stale or malformed stored reset', () => {

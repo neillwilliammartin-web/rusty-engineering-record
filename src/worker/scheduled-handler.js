@@ -20,19 +20,33 @@ function d1DailyResourceLimitResult(scheduledTime, resourceType) {
   const resource = rowWrite
     ? 'Cloudflare D1 daily row-write allowance'
     : 'Cloudflare D1 daily row-read allowance';
+  if (rowWrite) {
+    return {
+      ran: false,
+      action: 'stop-current-wake',
+      operationMode: 'online',
+      heartbeatStatus: 'failed',
+      status: 'failed',
+      publicWrites: 0,
+      reason: 'Cloudflare D1 daily row-write allowance exhausted',
+      errorCode: 'RST-RES-004',
+      errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false,
+      resource,
+      resourceResetAt: resetAt
+    };
+  }
   return {
     ran: false,
     action: 'stay-off',
     operationMode: 'offline',
     heartbeatStatus: 'allowance-exhausted',
     publicWrites: 0,
-    reason: rowWrite
-      ? 'Cloudflare D1 daily row-write allowance exhausted'
-      : 'Cloudflare D1 daily row-read allowance exhausted',
-    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
-    errorDescription: rowWrite
-      ? "Rusty has used all of today's free database saves. He will come back after midnight."
-      : "Rusty has used all of today's free database reads. He will come back after midnight.",
+    reason: 'Cloudflare D1 daily row-read allowance exhausted',
+    errorCode: 'RST-RES-001',
+    errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
     errorCategory: 'resource',
     severity: 'warning',
     retryable: false,

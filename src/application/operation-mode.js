@@ -79,10 +79,11 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
       ? new Date(storedResetMs).toISOString()
       : new Date(nextUtcMidnight(at)).toISOString();
   // Historical Workers AI exhaustion also used the generic allowance-exhausted
-  // mode flag. Only an explicit account-wide D1 row-read or row-write identity may now stop
-  // the whole Worker; Neuron exhaustion remains protected by the AI-lane lock.
+  // mode flag. Only confirmed account-wide D1 row-read exhaustion makes durable
+  // state unreadable enough to stop the whole Worker. Row-write exhaustion keeps
+  // Rusty ONLINE; it stops the current wake without creating a whole-Worker lock.
   const resourceLocked = state.stopReason === 'allowance-exhausted' &&
-    isAccountWideD1ResourceLock(state.resource) && Date.parse(resetAt) > nowMs;
+    isAccountWideD1ReadLock(state.resource) && Date.parse(resetAt) > nowMs;
   if (!['online', 'normal', 'observation', 'offline', 'off', 'paused'].includes(state.mode)) {
     throw new TypeError(`unsupported operation mode: ${String(state.mode)}`);
   }
@@ -203,7 +204,7 @@ export function isObservationEvidenceSuccess(evidence) {
 }
 
 export function stopObservationMode(state, at, reason, resource = null) {
-  if (reason !== 'allowance-exhausted' || !isAccountWideD1ResourceLock(resource)) {
+  if (reason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(resource)) {
     return normalizeOperationModeState(state);
   }
   return lockOperationModeUntilMidnight(state, at, reason, resource);
@@ -212,7 +213,7 @@ export function stopObservationMode(state, at, reason, resource = null) {
 export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-exhausted', resource) {
   if (!state || typeof state !== 'object') throw new TypeError('operation mode state required');
   if (reason !== 'allowance-exhausted') throw new TypeError('allowance-exhausted is the only automatic offline reason');
-  if (!isAccountWideD1ResourceLock(resource)) throw new TypeError('only an account-wide D1 daily read or write allowance may put Rusty OFFLINE');
+  if (!isAccountWideD1ReadLock(resource)) throw new TypeError('only the account-wide D1 daily row-read allowance may put Rusty OFFLINE');
   const lockedAt = validTime(at, 'lock time');
   const offUntil = new Date(nextUtcMidnight(lockedAt)).toISOString();
   const normalized = normalizeOperationModeState({ ...state, mode: 'online', stopReason: null });

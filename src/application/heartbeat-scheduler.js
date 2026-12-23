@@ -190,30 +190,32 @@ export async function runScheduledHeartbeatStep({
   } catch (error) {
     if (!isD1DailyResourceLimitError(error)) throw error;
     // The durable state cannot be read once D1's daily row-read quota is
-    // exhausted. Fail closed in memory; every later wake repeats this gate
-    // until midnight restores D1 access.
+    // exhausted. Row-write exhaustion is different: stop this wake, but keep
+    // the whole Worker ONLINE because durable state remains readable.
     const resourceType = getD1DailyResource(error);
-    const rowWrite = resourceType === 'write';
-    const resource = rowWrite ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
-    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now, 'allowance-exhausted', resource);
+    if (resourceType === 'write') {
+      return {
+        action: 'stop-current-wake', ran: false, operationMode: 'online',
+        heartbeatStatus: 'failed', status: 'failed',
+        reason: 'daily-row-write-allowance-exhausted',
+        detail: 'Cloudflare D1 daily row-write allowance exhausted.',
+        resource: D1_DAILY_ROW_WRITE_RESOURCE,
+        errorName: String(error?.name ?? 'Error').slice(0, 80),
+        errorCode: 'RST-RES-004',
+        errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.",
+        errorCategory: 'resource', severity: 'warning', retryable: false
+      };
+    }
+    const offline = lockOperationModeUntilMidnight({ mode: 'online' }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
     return {
-      action: 'stay-off',
-      ran: false,
-      operationMode: 'offline',
+      action: 'stay-off', ran: false, operationMode: 'offline',
       reason: 'daily-resource-allowance-exhausted',
-      detail: rowWrite
-        ? 'Cloudflare D1 daily row-write allowance exhausted.'
-        : 'Cloudflare D1 daily row-read allowance exhausted.',
-      retryAt: offline.offUntil,
-      state: offline,
+      detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+      retryAt: offline.offUntil, state: offline,
       errorName: String(error?.name ?? 'Error').slice(0, 80),
-      errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
-      errorDescription: rowWrite
-        ? "Rusty has used all of today's free database saves. He will come back after midnight."
-        : "Rusty has used all of today's free database reads. He will come back after midnight.",
-      errorCategory: 'resource',
-      severity: 'warning',
-      retryable: false
+      errorCode: 'RST-RES-001',
+      errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+      errorCategory: 'resource', severity: 'warning', retryable: false
     };
   }
   let active = original.activeLogicalHeartbeat ?? null;
@@ -371,51 +373,47 @@ export async function runScheduledHeartbeatStep({
       'Moltbook public profile could not be checked'
     ].includes(rawErrorReason) ? rawErrorReason : 'unclassified-runtime-error';
     if (isD1DailyResourceLimitError(error)) {
-      // Use the state already loaded before the failed work step. Do not issue
-      // another D1 read after the platform has confirmed daily exhaustion.
-      const resourceType = getD1DailyResource(error);
-      const rowWrite = resourceType === 'write';
-      const resource = rowWrite ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
+      // Row-write exhaustion stops only this step. Do not change Worker mode
+      // or attempt another D1 write; preserve the active heartbeat for safe
+      // reconciliation on a later natural wake.
+      if (getD1DailyResource(error) === 'write') {
+        return {
+          action: 'step-error-kept-online', ran: false,
+          logicalHeartbeatId: heartbeat.id, operationMode: 'online',
+          heartbeatStatus: 'failed', status: 'failed',
+          reason: 'daily-row-write-allowance-exhausted',
+          detail: 'Cloudflare D1 daily row-write allowance exhausted.',
+          resource: D1_DAILY_ROW_WRITE_RESOURCE,
+          errorName, errorCode: 'RST-RES-004',
+          errorDescription: "Rusty has used all of today's free database saves. This step has stopped; Rusty remains online.",
+          errorCategory: 'resource', severity: 'warning', retryable: false
+        };
+      }
+      // Row-read exhaustion means durable safety state cannot be inspected.
+      // Do not issue another D1 read or write after the platform confirms it.
       const locked = lockOperationModeUntilMidnight({
-        ...persisted,
-        activeLogicalHeartbeat: null,
+        ...persisted, activeLogicalHeartbeat: null,
         lastLogicalHeartbeat: {
           ...(persisted.activeLogicalHeartbeat ?? heartbeat),
-          status: 'allowance-exhausted',
-          finishedAt: now,
-          reason: rowWrite ? 'd1-daily-row-write-limit' : 'd1-daily-row-read-limit'
+          status: 'allowance-exhausted', finishedAt: now,
+          reason: 'd1-daily-row-read-limit'
         }
-      }, now, 'allowance-exhausted', resource);
+      }, now, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE);
       let saved = locked;
-      // Never call the normal saver here: it reads before and after its CAS.
-      // Use the repository's single version-checked write when available. If
-      // D1 refuses that write too, this wake still stays OFFLINE in memory and
-      // the Worker preflight will fail closed on every later wake until reset.
       try {
         if (typeof repository.saveOperationModeStateAfterReadLimit === 'function') {
           const result = await repository.saveOperationModeStateAfterReadLimit(locked, persisted.version ?? 0);
           if (result?.saved === true) saved = result.state ?? locked;
         }
-      } catch {
-        /* D1 may reject writes as well; never attempt a follow-up read. */
-      }
+      } catch { /* D1 may reject writes as well; never attempt a follow-up read. */ }
       return {
-        action: 'stay-off',
-        ran: false,
-        logicalHeartbeatId: heartbeat.id,
-        operationMode: 'offline',
-        reason: 'daily-resource-allowance-exhausted',
-        detail: rowWrite ? 'Cloudflare D1 daily row-write allowance exhausted.' : 'Cloudflare D1 daily row-read allowance exhausted.',
-        retryAt: saved.offUntil,
-        state: saved,
-        errorName,
-        errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
-        errorDescription: rowWrite
-          ? "Rusty has used all of today's free database saves. He will come back after midnight."
-          : "Rusty has used all of today's free database reads. He will come back after midnight.",
-        errorCategory: 'resource',
-        severity: 'warning',
-        retryable: false
+        action: 'stay-off', ran: false, logicalHeartbeatId: heartbeat.id,
+        operationMode: 'offline', reason: 'daily-resource-allowance-exhausted',
+        detail: 'Cloudflare D1 daily row-read allowance exhausted.',
+        retryAt: saved.offUntil, state: saved, errorName,
+        errorCode: 'RST-RES-001',
+        errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
+        errorCategory: 'resource', severity: 'warning', retryable: false
       };
     }
     // An unexpected step failure must be visible in the durable heartbeat

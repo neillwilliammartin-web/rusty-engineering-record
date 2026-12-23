@@ -215,24 +215,40 @@ function publicActionDescription({ confirmed, visibleUnverified, actionName, pub
 
 function d1OfflineResult(error, at, staleRunRecovery = null) {
   const rowWrite = getD1DailyResource(error) === 'write';
-  const resource = rowWrite ? D1_DAILY_ROW_WRITE_RESOURCE : D1_DAILY_ROW_READ_RESOURCE;
-  const offline = lockOperationModeUntilMidnight({ mode: 'online' }, at, 'allowance-exhausted', resource);
+  if (rowWrite) {
+    return {
+      action: 'stop-current-wake',
+      ran: false,
+      operationMode: 'online',
+      heartbeatStatus: 'failed',
+      status: 'failed',
+      reason: 'daily-row-write-allowance-exhausted',
+      detail: 'Cloudflare D1 daily row-write allowance exhausted.',
+      resource: D1_DAILY_ROW_WRITE_RESOURCE,
+      errorName: String(error?.name ?? 'Error').slice(0, 80),
+      errorCode: 'RST-RES-004',
+      errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.",
+      errorCategory: 'resource',
+      severity: 'warning',
+      retryable: false,
+      ...(staleRunRecovery ? { staleRunRecovery } : {})
+    };
+  }
+  const offline = lockOperationModeUntilMidnight(
+    { mode: 'online' }, at, 'allowance-exhausted', D1_DAILY_ROW_READ_RESOURCE
+  );
   return {
     action: 'stay-off',
     ran: false,
     operationMode: 'offline',
     heartbeatStatus: 'allowance-exhausted',
     reason: 'daily-resource-allowance-exhausted',
-    detail: rowWrite
-      ? 'Cloudflare D1 daily row-write allowance exhausted.'
-      : 'Cloudflare D1 daily row-read allowance exhausted.',
+    detail: 'Cloudflare D1 daily row-read allowance exhausted.',
     retryAt: offline.offUntil,
     state: offline,
     errorName: String(error?.name ?? 'Error').slice(0, 80),
-    errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
-    errorDescription: rowWrite
-      ? "Rusty has used all of today's free database saves. He will come back after midnight."
-      : "Rusty has used all of today's free database reads. He will come back after midnight.",
+    errorCode: 'RST-RES-001',
+    errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
     errorCategory: 'resource',
     severity: 'warning',
     retryable: false,
