@@ -1,3 +1,16 @@
+## 2026-12-23T01:52:54.219Z — Exact-head CI and artifact proof completed on PR #971
+
+- Candidate head `4723e1a6b7a1a7cc607e0467ffebb2f97fa540b2` passed all five required PR workflows: Source CI `51222166742` (2,227/2,227 tests, zero failures), fast PR feedback `51222166774`, offline verification `51222166797`, first-pass writing `51222166777`, and offline CPU profile `51222166763` (38 offline profiles).
+- Immutable Source CI candidate artifact: `17616183872`; ZIP SHA-256 `60f0a8c26487cb1f2028e3229b372bde607f99375354f0fde1883b4faab8d575`; deployable TAR SHA-256 `b104245aa6c8b2f398bc8177d15e1255ae6f5d44a1c1456edcb8dc5941839cf1`.
+- The prior `98667edf...` Source CI/fast-feedback cancellations are superseded by this complete green exact-head validation; cancelled runs were not treated as passes.
+- PR #971 remains draft/unmerged. Full 105-file manual review, rendered green Verified proof/report audit, no-unapproved-observer/secret/D1/KV bridge audit, staged registration/rollback review and immediate pre-release read-only Cloudflare Free/D1 reserve remain outstanding. No production mutation occurred.
+
+## Deployment order reaffirmed
+
+Complete all pre-deployment engineering, exact-SHA CI, £0/Free reserve, public-verification boundary, staging and rollback checks; then use the existing guarded staged release; then assess CPU and operational improvement from genuine natural :15/:45 production heartbeats. Do not require post-activation CPU improvement evidence before activation. This does not waive any other release safeguard.
+
+---
+
 ## RUSTY-20261222-040 — use natural Workflow acceptance with strict rollback; preserve legacy staging behaviour
 
 - **Recorded:** 2026-12-22T19:20:34.898Z. Owner requested that the candidate be deployed when safe and that its success be judged using real-world data.
