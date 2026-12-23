@@ -1709,6 +1709,15 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
+function pacedCommentAllowance(now) {
+  const dayStart = Date.parse(now.slice(0, 10) + 'T00:00:00.000Z');
+  const instant = Date.parse(now);
+  if (!Number.isFinite(dayStart) || !Number.isFinite(instant)) return 0;
+  const elapsed = Math.max(0, Math.min(24 * 60 * 60_000, instant - dayStart));
+  return Math.min(COMMENT_POLICY.PER_DAY,
+    Math.max(1, Math.ceil(elapsed / (24 * 60 * 60_000) * COMMENT_POLICY.PER_DAY)));
+}
+
 /**
  * Select one eligible public action using the same priority and recovery order
  * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
@@ -2048,6 +2057,8 @@ export async function runHeartbeat(input, ports) {
     // path on Profile B. No new public action kind may enter the legacy
     // scheduled fallback on that profile.
     if (isReadbackRecoveryJob(candidate)) return true;
+    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
+        input.commentPacingHold) return false;
     if (effectiveWorkProfile === 'b' && PUBLIC_ACTION_KINDS.has(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
@@ -2390,6 +2401,40 @@ export async function runHeartbeat(input, ports) {
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   await refreshReadbackRecoveryIds();
   await runReservedThreadReadbackLane();
+
+  // Pace the combined 50/day allowance across the UTC day. The time-based
+  // ceiling grows by roughly one action per natural :15/:45 wake; unused
+  // capacity carries forward, while the selector still alternates reply and
+  // discussion lanes whenever both are eligible.
+  const dueFreshCommentWork = input.jobs.some(candidate =>
+    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
+    ['queued', 'deferred'].includes(candidate.state) &&
+    isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)
+  );
+  input.commentPacingHold = null;
+  if (dueFreshCommentWork) {
+    const pacingBudget = await getSharedCommentReplyBudget(ports.storage, now);
+    if (!pacingBudget.ok) {
+      input.commentPacingHold = 'shared-comment-reply-budget-unavailable';
+    } else if (pacingBudget.committed >= pacedCommentAllowance(now)) {
+      input.commentPacingHold = 'comment-daily-pacing';
+    }
+    if (input.commentPacingHold) {
+      const nextAttemptAt = nextOfficialCronWake(nowMs);
+      for (const candidate of [...input.jobs]) {
+        if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) ||
+            !['queued', 'deferred'].includes(candidate.state) ||
+            !isDue(candidate, nowMs) || isReadbackRecoveryJob(candidate)) continue;
+        const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
+        const deferred = transitionJob(base, 'deferred', {
+          reason: input.commentPacingHold,
+          nextAttemptAt
+        });
+        await replaceAndSave(input, ports, candidate, deferred);
+      }
+    }
+  }
+
   applyPersistedNotificationReplyBudgetHold();
   let job = selectRunnableJob();
   if (!job) {
