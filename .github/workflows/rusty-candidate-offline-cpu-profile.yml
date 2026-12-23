@@ -23,7 +23,7 @@ on:
       - 'tests/worker/runtime-factory.test.js'
       - 'src/worker/research-workflow-entrypoint.js'
       - 'src/worker/index.js'
-      - 'tests/worker/index.test.js'
+      - 'tests/worker/workflow-scheduled-launcher.test.js'
       - 'src/worker/research-workflow-instance.js'
       - 'src/worker/research-workflow-worker.js'
       - 'src/worker/public-action-workflow-coordinator.js'
@@ -90,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
-          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/index.test.js tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
+          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/workflow-scheduled-launcher.test.js tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs tests/summarize-cpu-profiles.test.mjs
       - name: Profile writing and notification units (offline only)
         run: |
