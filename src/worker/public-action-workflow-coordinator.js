@@ -856,6 +856,10 @@ export async function runPublicActionSubmissionStep({
         heartbeatState.lastPostAttemptAt = submittedAt;
         heartbeatState.postCountByUtcDate ??= {};
         heartbeatState.postCountByUtcDate[day] = (heartbeatState.postCountByUtcDate[day] ?? 0) + 1;
+        const readbackStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[day];
+        if (readbackStatus?.heartbeatId === current.heartbeatId && readbackStatus.status === 'available') {
+          readbackStatus.count = heartbeatState.postCountByUtcDate[day];
+        }
       }
     }
     let subrequestBudgetSnapshot = runtime.getSubrequestBudgetSnapshot();

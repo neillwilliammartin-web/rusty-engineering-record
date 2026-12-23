@@ -1107,14 +1107,18 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
       const existing = statuses[utcDate];
       if (existing?.heartbeatId === heartbeatId &&
           Date.parse(existing.checkedAt ?? '') > Date.parse(candidate.checkedAt)) continue;
-      statuses[utcDate] = candidate;
       if (candidate.status === 'available') {
         const candidateCount = workflowState.postCountByUtcDate?.[utcDate] ?? candidate.count;
         const previous = Number.isSafeInteger(postCounts[utcDate]) && postCounts[utcDate] >= 0
           ? postCounts[utcDate] : 0;
         if (Number.isSafeInteger(candidateCount) && candidateCount >= 0) {
           postCounts[utcDate] = Math.max(previous, candidateCount);
+          statuses[utcDate] = { ...candidate, count: postCounts[utcDate] };
+        } else {
+          statuses[utcDate] = candidate;
         }
+      } else {
+        statuses[utcDate] = candidate;
       }
     }
     merged.postCountReadbackStatusByUtcDate = statuses;

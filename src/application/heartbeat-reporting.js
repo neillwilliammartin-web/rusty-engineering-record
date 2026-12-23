@@ -60,7 +60,6 @@ function normalizeDailyActivity(value, updatedAt) {
       return { status: 'unavailable', used: null, limit: Math.floor(limit), remaining: null };
     }
     const used = Number(item.used ?? item.committed);
-    const limit = Number(item.limit ?? item.dailyLimit);
     if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
     const wholeUsed = Math.floor(used);
     const wholeLimit = Math.floor(limit);
