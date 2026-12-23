@@ -184,35 +184,17 @@ function isTransientPublicReadFailure(error) {
     [500, 502, 503, 504].includes(status);
 }
 
-async function readPublicPostsWithFallback(client, options, {
-  fallbackClient = client,
-  primaryMethod = 'getPosts',
-  allowBudgetFallback = false
-} = {}) {
+async function readPublicPostsWithFallback(client, options, { fallbackClient = client, primaryMethod = 'getPosts' } = {}) {
   try {
     const primaryRead = primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
     if (typeof primaryRead !== 'function') throw new TypeError('The primary Moltbook feed reader is unavailable.');
     return await primaryRead.call(client, options);
   } catch (primaryError) {
-    const discoveryBudgetExhaustedBeforeSend = allowBudgetFallback &&
-      primaryError?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' &&
-      primaryError?.notSent === true &&
-      primaryError?.budgetName === 'research-discovery' &&
-      Number.isInteger(primaryError?.budgetLimit) && primaryError.budgetLimit === 7 &&
-      Number.isInteger(primaryError?.budgetUsed) && primaryError.budgetUsed >= primaryError.budgetLimit;
-    if ((!isPublicFeedFallbackEligible(primaryError) && !discoveryBudgetExhaustedBeforeSend) ||
-        typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
-    // A final protected public submolt read may use the already-reserved optional
-    // request only when the local discovery guard proves the primary request was
-    // never sent and the distinct optional lane still has one request available.
-    // This cannot route around an HTTP permission denial or the real Worker ceiling.
+    if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
+    // A fallback uses only its separate lower-priority request lane. It never
+    // borrows from the protected discovery pool; supplementary work stays deferred.
     const budget = typeof fallbackClient.getBudgetSnapshot === 'function'
       ? fallbackClient.getBudgetSnapshot() : null;
-    if (discoveryBudgetExhaustedBeforeSend &&
-        (budget?.name !== 'research-optional' || budget.limit !== 1 ||
-         budget.used !== 0 || budget.remaining !== 1)) {
-      throw primaryError;
-    }
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
     let response;
     try {
@@ -232,8 +214,6 @@ async function readPublicPostsWithFallback(client, options, {
         budgetLimit: fallbackError?.budgetLimit ?? null,
         budgetUsed: fallbackError?.budgetUsed ?? null,
         publicFallbackAttempted: true,
-        fallbackReason: discoveryBudgetExhaustedBeforeSend ? 'primary-discovery-budget-exhausted' : 'primary-read-failed',
-        fallbackLane: typeof budget?.name === 'string' ? budget.name : null,
         primaryErrorCode: primaryError?.code ?? primaryError?.name ?? 'primary-read-failed',
         primaryErrorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
         primaryFailureCategory: primaryError?.failureCategory ?? null,
@@ -245,9 +225,7 @@ async function readPublicPostsWithFallback(client, options, {
       errorCode: primaryError?.code ?? primaryError?.name ?? 'public-feed-fallback',
       errorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
       failureCategory: primaryError?.failureCategory ?? null,
-      fallbackAttempted: true,
-      reason: discoveryBudgetExhaustedBeforeSend ? 'primary-discovery-budget-exhausted' : 'primary-read-failed',
-      lane: typeof budget?.name === 'string' ? budget.name : null
+      fallbackAttempted: true
     };
     if (response && typeof response === 'object') {
       try {
@@ -406,7 +384,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async readDiscussionDiscoverySourceWorkUnit({
-      source, limit = 50, workProfile = 'all', allowSearches = true, allowBudgetFallback = false
+      source, limit = 50, workProfile = 'all', allowSearches = true
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -416,15 +394,10 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('workProfile must be a, b or all');
       }
       if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
-      if (typeof allowBudgetFallback !== 'boolean') throw new TypeError('allowBudgetFallback must be boolean');
-      if (allowBudgetFallback && (workProfile !== 'b' || source.type !== 'submolt')) {
-        throw new TypeError('optional budget fallback is restricted to Profile B submolt reads');
-      }
       const profileB = workProfile === 'b';
-      const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
+      const readPosts = options => readPublicPostsWithFallback(client, options, {
         fallbackClient,
-        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts',
-        allowBudgetFallback
+        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
       });
       let response;
       const diagnosticForError = error => ({
@@ -440,8 +413,6 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         ...(typeof error?.responseBodyKind === 'string' ? { responseBodyKind: error.responseBodyKind } : {}),
         ...(error?.publicFallbackAttempted === true ? {
           fallbackAttempted: true,
-          fallbackReason: error.fallbackReason ?? null,
-          fallbackLane: error.fallbackLane ?? null,
           primaryErrorCode: error.primaryErrorCode ?? null,
           primaryErrorStatus: error.primaryErrorStatus ?? null,
           primaryFailureCategory: error.primaryFailureCategory ?? null,
@@ -481,7 +452,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
             sort: 'new',
             limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)),
             submolt: source.submolt
-          }, { allowBudgetFallback });
+          });
         } else {
           throw new TypeError('unsupported discussion discovery source type');
         }
@@ -511,9 +482,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           itemCount: posts.length,
           ...(fallback ? {
             fallbackUsed: true,
-            fallbackErrorCode: fallback.errorCode,
-            fallbackReason: fallback.reason ?? null,
-            fallbackLane: fallback.lane ?? null
+            fallbackErrorCode: fallback.errorCode
           } : {})
         }
       });
