@@ -1,6 +1,6 @@
-## 23 December 2026, 19:25 UTC — v350 released; operational validation pending
+## 23 December 2026, 19:40 UTC — v350 released; operational validation pending
 
-- PR #1073 was the sole consolidated code candidate and merged as a3c13bf03a76791111e773cc609184d0d8923138. PR #1079 merged the v350 handover (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`) and PR #1083 completed the final paperwork correction (`300184f743de6a7a740377edaadb48deba30529d`). No open PRs or code candidates remain.
+- PR #1073 was the sole consolidated runtime candidate and is deployed. PR #1075 changed release-branch documentation only; PR #1079 added the current handover; PRs #1083/#1085/#1087 reconciled main-branch operator paperwork and links. No runtime/code candidate is open.
 - Controlled release run #51417475421 completed successfully. Final Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic at 19:25:18 UTC.
 - Cron readback unchanged: 15,45 * * * * UTC. Exact bundle hash, bindings and Workflow-resource verification passed. No production D1 migration/write.
 - v350 contains the stale-reservation scope repair, GET-only recovery regression, D1 CPU-profile path coverage, and the release-lifecycle change. No separate post-release observer job is created.
@@ -70,7 +70,7 @@
 - Controlled release [#51355879495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51355879495) is still **in progress**. All pre-promotion checks and deployment/bundle/binding/traffic/Cron checks passed. Final post-activation gate `validate-and-deploy` step 33 is waiting for a completed genuine natural 14:45 UTC Workflow heartbeat and complete post-activation CPU evidence. Do not call release acceptance complete yet.
 - The 14:15 natural Profile A Workflow completed on the pre-activation version; it is not post-deploy proof. Its public-action preparation skipped because stale `heartbeat_state.activeRun` was not recovered by the Workflow coordinator.
 - Open repair candidate: [PR #1067 — Recover stale heartbeat leases in the Workflow path](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067), exact head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`, base `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Exact PR-head Source CI (2,272/2,272), fast feedback (2,272/2,272), first-pass writing regression and offline CPU profile are recorded green in the current handover. PR #1067 is **not deployed**.
-- **Do not merge #1067 or start another controlled release until #51355879495 is terminal.** No overlapping promotions. At the 14:37 UTC repository audit, #1067 was the only open PR.
+- **Historical only — 23 December 2026, 14:37 UTC; superseded by the v350 release:** at that time #1067 was the only open PR and release #51355879495 was still running. This is not a current release instruction; follow the current release policy at the top of this file.
 - Production Cron remains `15,45 * * * *` UTC. No production D1 migration/write was made by this release. Automatic rollback remains disabled; failed acceptance means repair forward with the promoted Worker left live.
 - £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's production brain/default. No paid services, quota increases, synthetic heartbeats, challenge replays, public test actions, manual Workflow manipulation or Barry Onions/Floot changes.
 
