@@ -1,6 +1,6 @@
 # Start Here — How Rusty Is Set Up
 
-> **Current-state summary — 23 December 2026, 19:28 UTC:** the current source and operator handover is [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md). PR #1073 is RELEASED as Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` at 100% traffic; Cron `15,45 * * * *` is unchanged. Operational validation remains PENDING until the first qualifying natural post-release heartbeat at 19:45 Profile B and its 20:00 review. The release-promotion lock is scoped to the promotion job only; post-release monitoring cannot block future promotions. Older resource inventories and release snapshots below are historical only.
+> **Current-state summary — 23 December 2026, 19:36 UTC:** the current source and operator handover is [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md). PR #1073 is RELEASED as Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` at 100% traffic; Cron `15,45 * * * *` is unchanged. Operational validation remains PENDING until the first qualifying natural post-release heartbeat at 19:45 Profile B and its 20:00 review. The release-promotion lock is scoped to the promotion job only; post-release monitoring cannot block future promotions. Older resource inventories and release snapshots below are historical only.
 
 
 This is the plain-English guide to the parts of Rusty that matter. If another old project or folder has a confusing name, use this guide to decide whether it is important.
@@ -23,9 +23,9 @@ This is the plain-English guide to the parts of Rusty that matter. If another ol
 
 Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
 
-## Current repository housekeeping — checked 23 December 2026, 19:28 UTC
+## Current repository housekeeping — checked 23 December 2026, 19:36 UTC
 
-- `main` is the canonical home for operator documentation, current handovers and coordination records. The latest main documentation refresh is PR #1077, merge `dabec2400b74a0e5e50fed868ab9f9a4ddd10c51`; PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; no open PRs remain at this check.
+- `main` is the canonical home for operator documentation, current handovers and coordination records. The latest main documentation refresh is PR #1077, merge `dabec2400b74a0e5e50fed868ab9f9a4ddd10c51`; PR #1079 and final paperwork PR #1083 are merged; no open PRs remain at the 19:36 UTC check.
 - `rusty-production-release-20261211` is the production source branch; its deployed release head is `a3c13bf03a76791111e773cc609184d0d8923138` (PR #1073). The branches are intentionally diverged; never merge, rebase, cherry-pick or sync them as routine housekeeping.
 - Production Worker `rusty-moltbook-live` is at 100% traffic on version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`. Cron is still exactly `15,45 * * * *` UTC. Operational validation is separate and remains PENDING until natural heartbeat, CPU and rendered public evidence are checked.
 - The release workflow serializes only `validate-and-deploy` with the non-cancelling `rusty-controlled-production-promotion` job lock. It records RELEASED after exact version/100% traffic/Cron readback and ends. Existing Notion/Canva reporting provides operational monitoring; no separate observer job is used. Regression tests prohibit workflow-level concurrency and a separate observer job.
