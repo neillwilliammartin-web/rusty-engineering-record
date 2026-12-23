@@ -450,6 +450,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         `SELECT
            id,
            json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.submolt') AS submolt,
            json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
            json_extract(payload_json, '$.status') AS status,
            json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
