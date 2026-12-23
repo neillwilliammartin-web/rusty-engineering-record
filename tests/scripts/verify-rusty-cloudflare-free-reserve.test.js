@@ -3,6 +3,8 @@ import test from 'node:test';
 import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
+  isKnownHistoricalRustyWorkflowError,
+  KNOWN_HISTORICAL_RUSTY_WORKFLOW_ERROR,
   runCloudflareFreeReserveCheck
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
@@ -283,6 +285,18 @@ function workflowInstancesResponse(instances = []) {
   };
 }
 
+function erroredWorkflowInstancesResponse(instances = []) {
+  return {
+    success: true,
+    result: instances,
+    result_info: { count: instances.length, total_count: instances.length, per_page: 100, cursor: null }
+  };
+}
+
+function knownHistoricalRustyWorkflowError(overrides = {}) {
+  return { ...KNOWN_HISTORICAL_RUSTY_WORKFLOW_ERROR, ...overrides };
+}
+
 function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', overrides = {}) {
   return {
     id: 'rusty-online-20261222003000' + String(index).padStart(3, '0'),
@@ -324,6 +338,7 @@ function evaluate(overrides = {}) {
     graphqlResponse: graphResponse,
     workflowResponse: workflowResponseValue,
     workflowInstancesResponse: null,
+    workflowErroredInstancesResponse: workflowActive ? erroredWorkflowInstancesResponse([]) : null,
     workerSettingsResponse: workerSettingsResponse(),
     since,
     until,
@@ -348,6 +363,90 @@ test('allows predeployment Free-reserve checks before a Workflow exists and step
   assert.equal(result.workflowStepCpuTargetMet, null);
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuP95Ms, null);
+});
+
+test('allows only the exact terminal v338 Workflow failure and counts it in the reserve projection', () => {
+  const known = knownHistoricalRustyWorkflowError();
+  assert.equal(isKnownHistoricalRustyWorkflowError(known), true);
+  const result = evaluate({
+    since: '2026-12-23T00:00:00.000Z',
+    until: '2026-12-23T12:10:00.000Z',
+    cpuStart: '2026-12-21T12:10:00.000Z',
+    cpuUntil: '2026-12-23T12:00:00.000Z',
+    workflowCpuStart: '2026-12-23T06:00:00.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-23T02:25:13.659Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowErroredInstancesResponse: erroredWorkflowInstancesResponse([known]),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0, '2026-12-23T02:15:00.000Z', { id: 'rusty-online-20261223021500000' }),
+      completeInstance(1, '2026-12-23T02:45:00.000Z', { id: 'rusty-online-20261223024500000' }),
+      completeInstance(2, '2026-12-23T03:15:00.000Z', { id: 'rusty-online-20261223031500000' }),
+      known
+    ]),
+    graphqlResponse: graphqlResponse({ workflowStepEvents: [] })
+  });
+
+  assert.equal(result.expectedWorkflowErroredInstanceCount, 1);
+  assert.deepEqual(result.knownHistoricalErroredInstanceIds, [known.id]);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 184);
+});
+
+test('fails closed for any new or additional errored Workflow instance', () => {
+  const known = knownHistoricalRustyWorkflowError();
+  const unexpected = knownHistoricalRustyWorkflowError({
+    id: 'rusty-online-20261223061500001'
+  });
+  const base = {
+    since: '2026-12-23T00:00:00.000Z',
+    until: '2026-12-23T12:10:00.000Z',
+    cpuStart: '2026-12-21T12:10:00.000Z',
+    cpuUntil: '2026-12-23T12:00:00.000Z',
+    workflowCpuStart: '2026-12-23T06:00:00.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-23T02:25:13.659Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowErroredInstancesResponse: erroredWorkflowInstancesResponse([unexpected]),
+    workflowInstancesResponse: workflowInstancesResponse([known]),
+    graphqlResponse: graphqlResponse({ workflowStepEvents: [] })
+  };
+  assert.equal(isKnownHistoricalRustyWorkflowError(unexpected), false);
+  assert.throws(() => evaluate(base), /unexpected Rusty Workflow instance is errored/);
+
+  assert.throws(() => evaluate({
+    ...base,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-23T02:25:13.659Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowErroredInstancesResponse: erroredWorkflowInstancesResponse([known, unexpected])
+  }), /only the known terminal v338/);
+});
+
+test('fails closed when the errored Workflow inventory does not match the resource error count', () => {
+  const known = knownHistoricalRustyWorkflowError();
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowErroredInstancesResponse: erroredWorkflowInstancesResponse([])
+  }), /count does not match/);
 });
 
 test('a registered but unactivated Workflow resource does not trigger post-activation CPU acceptance', () => {
@@ -1199,7 +1298,8 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
     calls.push({ url, options });
     const body = url.endsWith('/graphql') ? graphqlResponse()
       : url.endsWith('/settings') ? workerSettingsResponse()
-        : workflowResponse();
+        : url.includes('/instances?status=errored') ? erroredWorkflowInstancesResponse([])
+          : workflowResponse();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1256,9 +1356,11 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
       })
       : url.endsWith('/settings')
         ? workerSettingsResponse()
-        : url.includes('/instances?')
-          ? workflowInstancesResponse([completeInstance(1)])
-          : activeRustyWorkflow();
+        : url.includes('/instances?status=errored')
+          ? erroredWorkflowInstancesResponse([])
+          : url.includes('/instances?')
+            ? workflowInstancesResponse([completeInstance(1)])
+            : activeRustyWorkflow();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1270,10 +1372,11 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
     fetchImpl,
     now: new Date(until)
   });
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   assert.match(calls[3].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
   assert.match(calls[3].url, /date_start=2026-12-22/);
   assert.match(calls[3].url, /date_end=2026-12-22/);
+  assert.match(calls[4].url, /\/workflows\/rusty-research-workflow\/instances\?status=errored&per_page=100/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 46);
   assert.equal(result.scheduledCpuBaselineOnly, true);
