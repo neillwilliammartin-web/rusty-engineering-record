@@ -1646,6 +1646,7 @@ test('only known follow actions are exempt from the public challenge badge requi
         description: 'The public follow action was confirmed.',
         details: {
           actionId: 'follow-1', actionKind: 'follow-agent', attempted: true,
+          wakeSlot: '2026-12-22T20:45:00.000Z',
           publicReadbackStatus: 'visible', publicReadbackVisible: true,
           publicVerificationStatus: 'not-required'
         }
@@ -1656,6 +1657,7 @@ test('only known follow actions are exempt from the public challenge badge requi
         description: 'An unclassified public action was reported as confirmed.',
         details: {
           actionId: 'unknown-1', actionKind: 'unknown-action', attempted: true,
+          wakeSlot: '2026-12-22T20:45:00.000Z',
           publicReadbackStatus: 'visible', publicReadbackVisible: true,
           publicVerificationStatus: 'not-required'
         }
@@ -1664,6 +1666,8 @@ test('only known follow actions are exempt from the public challenge badge requi
   });
   assert.equal(report.counts.publicActionsVisible, 2);
   assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   assert.equal(report.outcome, 'FAIL', 'unknown action kinds must not be silently counted as confirmed');
   assert.equal(report.counts.commentActionsNotVerified, 0);
 });
@@ -2140,7 +2144,7 @@ function fullCommentCapacityActivity(overrides = {}) {
   };
 }
 
-test('a full daily comment allowance is capacity use, not an automatic failure', () => {
+test('a full daily comment allowance cannot pass without per-action public readback', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'capacity-only-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
@@ -2155,8 +2159,8 @@ test('a full daily comment allowance is capacity use, not an automatic failure',
   assert.equal(report.counts.heldItems, 0,
     'completed-with-holds alone must not fabricate a held item');
   assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
-  assert.equal(report.outcome, 'NOT VERIFIED',
-    'without daily public readback, capacity use is pending verification rather than a failure');
+  assert.equal(report.outcome, 'FAIL',
+    'normal capacity use is not itself a failure, but missing public readback must fail closed');
   assert.match(formatHeartbeatReport(report), /normal capacity use, not a failure by itself/u);
 });
 
@@ -2322,7 +2326,7 @@ test('heartbeat proof records Profile B request lanes and deferred source detail
   assert.match(formatted, /openai-news: deferred/u);
 });
 
-test('legacy settled comments without a public-readback source remain not verified', () => {
+test('legacy settled comments without a public-readback source fail closed', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'capacity-legacy-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
@@ -2341,7 +2345,7 @@ test('legacy settled comments without a public-readback source remain not verifi
 
   assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
   assert.equal(report.dailyCommentCapacity.unverified, 5);
-  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.equal(report.outcome, 'FAIL');
 });
 
 test('publicly visible but verification-pending comments consume capacity without being called held failures', () => {
@@ -2383,8 +2387,33 @@ test('publicly visible but verification-pending comments consume capacity withou
   assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.dailyCommentCapacity.status, 'PASS');
-  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.equal(report.outcome, 'FAIL');
   assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
+});
+
+test('a readback-only visible but unverified comment still fails the heartbeat', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-readback-only-unverified',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: 'readback-only-unverified', heartbeatId: 'hb-readback-only-unverified',
+      at: '2026-12-22T20:46:00.000Z', type: 'public-action-held',
+      description: 'A previously submitted comment is visible but has no confirmed green badge.',
+      details: {
+        actionId: 'comment-recovery-1', actionKind: 'thread-participation',
+        attempted: false, readbackOnlyRecovery: true,
+        publicReadbackStatus: 'visible-unverified', publicReadbackVisible: true,
+        publicVerificationStatus: 'unverified'
+      }
+    })]
+  });
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
 
 test('heartbeat evidence reports notification cursor and pending-work continuity explicitly', () => {

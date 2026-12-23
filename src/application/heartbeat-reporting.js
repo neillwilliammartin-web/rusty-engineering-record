@@ -102,7 +102,7 @@ function summarizeDailyCommentCapacity(activity) {
   return {
     status: hasHeldOrInvisible ? 'FAIL' : allPubliclyVisible ? 'PASS' : 'NOT VERIFIED',
     exhaustedBuckets, verificationBuckets, publiclyVisibleCount, unverified, heldOrInvisible,
-    note: 'A full daily allowance is normal capacity use, not a failure by itself. It only counts as a failure when the allowance was spent on held or publicly unverified actions.'
+    note: 'A full daily allowance is normal capacity use, not a failure by itself. It is safe to PASS only when every counted action is publicly visible and any required rendered Verified badge is confirmed; missing readback remains NOT VERIFIED.'
   };
 }
 
@@ -397,6 +397,8 @@ function buildScheduledWakeSummaries(events) {
     .includes(event.details?.actionKind ?? event.details?.jobKind);
   const requiresPublicVerification = (event) => event.details?.actionKind === 'post' ||
     event.details?.jobKind === 'post' || isCommentAction(event);
+  const isFollowAction = (event) =>
+    (event.details?.actionKind ?? event.details?.jobKind) === 'follow-agent';
   const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
     event.details?.visible === true || event.details?.confirmed === true ||
@@ -405,7 +407,7 @@ function buildScheduledWakeSummaries(events) {
     event.details, event.details?.actionKind ?? event.details?.jobKind
   );
   const confirmed = (event) => publicVisible(event) &&
-    (!requiresPublicVerification(event) || verificationConfirmed(event));
+    (requiresPublicVerification(event) ? verificationConfirmed(event) : isFollowAction(event));
   for (const event of events) {
     const slot = event.details?.wakeSlot;
     if (typeof slot !== 'string' || !Number.isFinite(Date.parse(slot))) continue;
@@ -971,6 +973,14 @@ export function buildHeartbeatReport({
   } : null;
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const dailyCommentCapacity = summarizeDailyCommentCapacity(activitySnapshot);
+  const verificationPending = counts.commentActionsNotVerified > 0 ||
+    counts.postsVisibleButUnverified > 0 || counts.publicActionsVisible > counts.publicActionsConfirmed;
+  if (verificationPending) {
+    cleanProblems.push('One or more publicly visible actions still lack complete rendered Verified evidence; this heartbeat cannot PASS.');
+  }
+  if (dailyCommentCapacity?.status === 'NOT VERIFIED') {
+    cleanProblems.push('The exhausted daily comment/reply allowance lacks complete public readback evidence; this heartbeat cannot PASS.');
+  }
   const socialPulse = buildSocialPulse(normalizedEvents);
   const heartbeatIsFinal = ['completed', 'completed-with-holds', 'failed', 'allowance-exhausted', 'paused', 'held']
     .includes(status);
@@ -983,7 +993,7 @@ export function buildHeartbeatReport({
     event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
     !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit'].includes(event.details?.reason) &&
     !(publicVisible(event) && event.details?.reason === 'comment-visible-verification-pending'));
-  const onlyDailyCapacityPending = ['NOT VERIFIED', 'PASS'].includes(dailyCommentCapacity?.status) &&
+  const onlyDailyCapacityPending = dailyCommentCapacity?.status === 'PASS' &&
     counts.heldItems === 0 && counts.unclassifiedNotificationsHeld === 0 && counts.notificationRetirementFailures === 0 &&
     !['partial', 'unavailable'].includes(socialPulse.status) &&
     counts.initialCommentsDraftFailures === 0 && counts.notificationDraftFailures === 0 &&
@@ -998,14 +1008,10 @@ export function buildHeartbeatReport({
     deferredByDailyAiExhaustion || counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsVisible ||
     counts.commentActionsNotVisible > 0 ||
-    counts.verificationChallengeFailures > 0 || dailyCommentCapacity?.status === 'FAIL' ||
-    hasNonCapacityDeferredWork || (status === 'completed-with-holds' && !onlyDailyCapacityPending);
-  const verificationPending = counts.commentActionsNotVerified > 0 ||
-    counts.postsVisibleButUnverified > 0 || counts.publicActionsVisible > counts.publicActionsConfirmed;
-  const outcome = heartbeatIsFinal
-    ? failedOutcome ? 'FAIL'
-      : dailyCommentCapacity?.status === 'NOT VERIFIED' || verificationPending ? 'NOT VERIFIED' : 'PASS'
-    : null;
+    counts.verificationChallengeFailures > 0 || ['FAIL', 'NOT VERIFIED'].includes(dailyCommentCapacity?.status) ||
+    verificationPending || hasNonCapacityDeferredWork ||
+    (status === 'completed-with-holds' && !onlyDailyCapacityPending);
+  const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
