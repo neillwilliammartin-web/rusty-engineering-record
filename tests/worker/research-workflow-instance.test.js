@@ -689,7 +689,7 @@ test('acknowledges only selected rendered-verified replies before selecting new 
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('processes public notification posts and commits their cursors before research begins', async () => {
+test('selects protected research before processing public notification posts', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -1180,7 +1180,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 8);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 9);
 });
 
 test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
