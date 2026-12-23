@@ -92,6 +92,17 @@ function workflowStepGroups({
         sampleInterval: workflowSampleInterval,
         workflowName: 'rusty-research-workflow'
       };
+      const stepStartEvents = includePerStepCpu
+        ? Array.from({ length: 46 }, (_, stepIndex) => ({
+            cpuTime: 0,
+            datetime: new Date(slotEpoch + (stepIndex + 4) * 1000).toISOString(),
+            eventType: 'STEP_START',
+            instanceId,
+            stepCount: 1,
+            sampleInterval: workflowStepSampleInterval,
+            workflowName: 'rusty-research-workflow'
+          }))
+        : [];
       const perStepEvents = includePerStepCpu
         ? Array.from({ length: 46 }, (_, stepIndex) => ({
             cpuTime: workflowStepOutlierMs !== null && stepIndex === 45
@@ -109,11 +120,11 @@ function workflowStepGroups({
         datetime: new Date(slotEpoch + 50_000).toISOString(),
         eventType: 'WORKFLOW_SUCCESS',
         instanceId,
-        stepCount: 46,
+        stepCount: 1,
         sampleInterval: workflowSampleInterval,
         workflowName: 'rusty-research-workflow'
       };
-      return [start, runningSteps, runningCpu, ...perStepEvents, workflowSuccess];
+      return [start, runningSteps, runningCpu, ...stepStartEvents, ...perStepEvents, workflowSuccess];
     });
 }
 
