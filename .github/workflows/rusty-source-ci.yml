@@ -271,6 +271,26 @@ jobs:
           for required_gate in ["github.event_name == 'push'", "github.ref == 'refs/heads/rusty-production-release-20261211'", "github.actor == 'neillwilliammartin-web'"]:
               if required_gate not in release_condition:
                   raise SystemExit("Production release is missing its owner-only merge-push authorisation gate.")
+          # Global guard: only a human-operated runbook may contain rollback instructions.
+          # No GitHub Actions workflow may issue a rollback, terminate a genuine Workflow,
+          # or delete a Workflow resource automatically.
+          forbidden_release_actions = [
+              "wrangler rollback",
+              "wrangler versions rollback",
+              "--request PATCH",
+              "--request DELETE",
+              '"status":"terminate"'
+          ]
+          for workflow_path in Path(".github/workflows").glob("*.yml"):
+              if workflow_path.name == "rusty-source-ci.yml":
+                  continue
+              workflow_text = workflow_path.read_text(encoding="utf-8")
+              for forbidden_action in forbidden_release_actions:
+                  if forbidden_action in workflow_text:
+                      raise SystemExit(
+                          f"Automatic rollback/Workflow termination is prohibited: {workflow_path} contains {forbidden_action}."
+                      )
+
           release_steps = release_job["steps"]
           if "Authorize the owner-merged PR and verify the exact current release-branch head" not in [step.get("name", "") for step in release_steps]:
               raise SystemExit("Production promotion must verify the owner-merged PR and exact current branch head.")
