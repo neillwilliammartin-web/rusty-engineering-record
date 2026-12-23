@@ -1,3 +1,20 @@
+# Branch and PR status — 23 December 2026, 21:04 UTC
+
+## Current verified position
+- Production source branch: `rusty-production-release-20261211`, current head/deployed release SHA `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- Cloudflare production: Worker `rusty-moltbook-live` **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**. Cron `15,45 * * * *` unchanged.
+- Controlled release run #51437413495 completed SUCCESS; exact artifact, deployed bundle, Workflow resource/bindings, 100% traffic and unchanged Cron were verified. Operational acceptance remains PENDING for the first natural 21:15 heartbeat.
+- PR #1098 merged at `2026-12-23T21:02:41Z`; PR head `75ded8055c6de9bc4aa7a85f6cc1186998673d10`; merge/release SHA `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- PRs #1099 and #1100 were duplicate diagnostic candidates and are closed unmerged. **No open runtime/code candidate remains.**
+- The v354 operator-documentation reconciliation is being submitted separately to `main`; it does not change runtime source or production configuration.
+- `main` remains the canonical operator documentation/coordination branch; the production release branch remains separate. Do not merge/rebase/cherry-pick/reset the intentionally diverged branches as housekeeping.
+- No branch deletion or rewrite is authorised. Retain historical branches and rollback evidence pending a per-branch audit.
+
+## One-candidate operating rule
+One active runtime/code candidate only. Related fixes are consolidated into that candidate; no parallel fix branches or scattered patches. Once exact-SHA pre-deployment gates pass, deploy independently ready safe changes promptly. Actual production promotions remain serialized. If live validation fails, preserve the deployed version and repair forward; automatic rollback is prohibited.
+
+---
+
 # Branch and PR status — 23 December 2026, 21:06 UTC
 
 ## Current verified position
