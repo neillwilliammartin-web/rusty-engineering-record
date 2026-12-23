@@ -1136,5 +1136,5 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
   assert.deepEqual(persistedSteps[0].diagnostics, expected);
   assert.deepEqual(outcome.outcomes[0].diagnostics, expected);
   assert.doesNotMatch(JSON.stringify(persistedSteps[0].diagnostics), /private-thread-id|Bearer private-detail/u);
-  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.status, 'step-limit');
 });
