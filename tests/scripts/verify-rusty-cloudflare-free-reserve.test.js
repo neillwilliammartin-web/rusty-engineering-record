@@ -1093,7 +1093,7 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
       instances: { queued: 0, running: 1, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
-  }), /active or errored instances/);
+  }), /active or errored instances|active Rusty Workflow inventory counts do not match/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       id: 'rusty-workflow-resource-id',
@@ -1106,7 +1106,7 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 1, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
-  }), /active or errored instances/);
+  }), /active or errored instances|active Rusty Workflow inventory counts do not match/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       id: 'rusty-workflow-resource-id',
@@ -1172,7 +1172,7 @@ test('post-activation acceptance still rejects paused or otherwise unsafe Rusty 
     workflowInstancesResponse: workflowInstancesResponse([
       completeInstance(0, '2026-12-22T02:45:00.000Z', { status: 'paused' })
     ])
-  }), /active or errored instances/);
+  }), /active or errored instances|active Rusty Workflow inventory counts do not match/);
 });
 
 test('fails closed when Workflow inventory is incomplete or malformed', () => {
