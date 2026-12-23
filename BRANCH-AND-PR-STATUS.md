@@ -1,8 +1,30 @@
-## 23 December 2026 14:40 UTC — current release and PR position
+## 23 December 2026 18:14 UTC — one code candidate; documentation reconciliation underway
+
+- PR #1071, `Separate deployment release status from post-release monitoring`, is the **sole open code candidate** on `candidate/separate-release-monitor-lock-20261223`, targeting `rusty-production-release-20261211`. Current PR head: `b2ab735a62ff59dc15ad2cd30f599aa1ebf3ced2`; base head: `fcf9cf310e55f730cd3366e0133699108cfc5308`.
+- PR #1071 changes only release workflow/test files. Its first-pass-writing check passed; fast feedback was still running at 18:14. The exact-head `test-and-dry-run` gate failed because the protected-workflow parity check detected a change to `.github/workflows/deploy-live-release.yml` and requires separate owner review. Do not bypass that gate; resolve the owner-review requirement and rerun exact-head checks before merge.
+- PR #1072, `docs: reconcile main operator records to Worker v346`, is a separate **documentation-only** PR targeting `main` (nine Markdown files). It does not change production source or trigger deployment. Mergeability is true; no status checks were configured at the audit. Keep it distinct from the single code candidate.
+- The 17:45 Profile B discovery-preflight hold remains an outstanding runtime fix to add to the same consolidated code candidate after the 18:15 report; do not open a second code PR.
+- Current production remains v346 RELEASED at 100%; run #51396229073 monitoring is separate. The 18:15 natural Profile A heartbeat is due next. No production change was made during this documentation audit.
+
+---
+
+## 23 December 2026 18:05 UTC — current branches and PR position
+
+- Production source branch: `rusty-production-release-20261211`; current docs-only head `fcf9cf310e55f730cd3366e0133699108cfc5308`; deployed source commit remains `24733ef6327bb484f524cef3657536bc21de09ee`.
+- Live Cloudflare Worker v346 / version `cacd986a-88f7-4dae-8e05-616666e565b9` / deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, 100% traffic.
+- Main is the documentation/coordination branch and is intentionally diverged from the production source branch. Never merge, rebase, cherry-pick or reset the two branches as housekeeping.
+- PR #1069 merged; PR #1070 closed unmerged. **PR #1071 is the sole open code candidate**; PR #1072 is this docs-only reconciliation and must not trigger a production release.
+- Controlled run #51396229073 is post-activation monitoring only. v346 is already RELEASED; validation is PENDING. Next natural slots 18:15 Profile A and 18:45 Profile B.
+- One consolidated code candidate only for all next fixes. No parallel code PRs/branches. Keep branch inventory/recovery references; do not delete branches based on age or names.
+- Both key branches report `protected:false`; rulesets endpoint previously returned empty and classic protection details were not accessible. Do not change protection settings without authorized review.
+
+---
+
+## Historical checkpoint — 23 December 2026 14:40 UTC (superseded by 18:05 v346 branch/PR position)
 
 - Production release branch head: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`; deployed Worker v342 / version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3` / deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, 100% traffic.
 - Controlled release #51355879495 has passed all pre-promotion gates and promoted v342, but post-activation Workflow/CPU acceptance remains in progress at step 33, awaiting the 14:45 natural Profile B heartbeat.
-- PR #1067 is the **only open PR**: mergeable, head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`; Source CI 2,272/2,272, fast feedback, first-pass writing and offline CPU profile all passed. It fixes bounded GET-only stale-heartbeat lease recovery; it is not merged/deployed.
+- Historical checkpoint only: PR #1067 was the sole open PR at that earlier audit. It has since been superseded by merged PR #1069 and current code candidate PR #1071.
 - Do not start another release or merge #1067 until run #51355879495 is terminal. Recheck its exact head and gates afterwards. Automatic rollback remains prohibited; repair forward only.
 
 ---

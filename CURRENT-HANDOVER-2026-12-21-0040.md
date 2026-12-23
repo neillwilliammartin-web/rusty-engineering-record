@@ -1,4 +1,40 @@
-## 2026-12-23 14:40 UTC — Worker v342 live; post-activation acceptance pending; PR #1067 open
+## 23 December 2026 18:14 UTC — one code candidate; documentation reconciliation underway
+
+- PR #1071, `Separate deployment release status from post-release monitoring`, is the **sole open code candidate** on `candidate/separate-release-monitor-lock-20261223`, targeting `rusty-production-release-20261211`. Current PR head: `b2ab735a62ff59dc15ad2cd30f599aa1ebf3ced2`; base head: `fcf9cf310e55f730cd3366e0133699108cfc5308`.
+- PR #1071 changes only release workflow/test files. Its first-pass-writing check passed; fast feedback was still running at 18:14. The exact-head `test-and-dry-run` gate failed because the protected-workflow parity check detected a change to `.github/workflows/deploy-live-release.yml` and requires separate owner review. Do not bypass that gate; resolve the owner-review requirement and rerun exact-head checks before merge.
+- PR #1072, `docs: reconcile main operator records to Worker v346`, is a separate **documentation-only** PR targeting `main` (nine Markdown files). It does not change production source or trigger deployment. Mergeability is true; no status checks were configured at the audit. Keep it distinct from the single code candidate.
+- The 17:45 Profile B discovery-preflight hold remains an outstanding runtime fix to add to the same consolidated code candidate after the 18:15 report; do not open a second code PR.
+- Current production remains v346 RELEASED at 100%; run #51396229073 monitoring is separate. The 18:15 natural Profile A heartbeat is due next. No production change was made during this documentation audit.
+
+---
+
+## Current verified position — 23 December 2026, 18:05 UTC
+
+**Production release status: RELEASED. Operational validation: PENDING.** This snapshot supersedes older current-position entries below; retain them as historical audit evidence.
+
+- Cloudflare confirms Worker `rusty-moltbook-live` **v346 at 100% traffic**. Version `cacd986a-88f7-4dae-8e05-616666e565b9`; deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`; activated `2026-12-23T17:55:15.372175Z`.
+- Exact deployed source commit: `24733ef6327bb484f524cef3657536bc21de09ee`, from merged PR #1069. The release branch's later `fcf9cf3` commit is documentation-only and does not alter the deployed Worker.
+- Cron remains `15,45 * * * *` UTC. No production D1 migration/write, secret change, quota change, model change or public-action-limit change was made.
+- Controlled release run [#51396229073](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51396229073) remains in post-activation monitoring. This does **not** change the RELEASED label. Keep validation separate: PENDING until exact natural evidence is available; never claim CPU compliance early.
+- 17:45 Profile B heartbeat `rusty-online-20261223174500000` completed on v344 before v346 activation. It is a pre-release baseline, not v346 evidence. Outcome: completed-with-holds; three of seven discovery sources completed; protected discovery usage 4/7 with 3 remaining. The next `search:broad` work unit was held because its search preflight required four supplementary requests. No search GET was sent; notifications/public actions were deferred; zero public writes; no Workflow step errors. This is an internal reservation/deferral issue, **not evidence of Cloudflare quota exhaustion**.
+- The 17:54 rendered observer capture showed 20 Posts with visible Verified labels and 25 of 50 Comments with visible labels, but `DOM itemNodesObserved=0`; badge-to-item association is not reliable. Do not claim item-level verification. Likes/upvotes, follows, reaction deltas, repeat-person counts and unanswered-conversation deltas were NOT AVAILABLE. Firecrawl balance was 521/1,000 at 18:00 UTC; do not spend credits on duplicate captures.
+- Pre-v346 Cron samples (v344) at 16:15/16:45/17:15/17:45 were 5/4/5/4 ms. The separate 48-hour Cron CPU p95 baseline was 5.724 ms, above the protected <5 ms target. These are not v346 measurements. Keep p95 <5 ms and maximum <10 ms; assess only post-activation natural samples and keep Cron CPU separate from Workflow CPU.
+- Next natural evidence: **18:15 Profile A**, then **18:45 Profile B**. After both complete, allow the documented analytics-ingestion buffer before reserve/CPU checks. Never trigger or replay a heartbeat.
+- PR #1069 is merged; PR #1070 is closed unmerged. **PR #1071 is the sole open code candidate** (release-status/monitoring separation); PR #1072 is this documentation-only reconciliation. Exactly one code candidate is permitted. All newly identified fixes should be combined into that single candidate; do not create parallel fix branches/PRs. Do not withhold an independently ready safe fix merely because unrelated post-release monitoring is still pending; do not overlap production promotions.
+- Permanent constraints remain: £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's brain; public-only Moltbook activity; no private messages; preserve all existing post/comment/reply caps; no synthetic interactions, manual Worker restart/pause, challenge replay, production D1 writes or paid services. If a live gate fails, preserve the deployed version and repair forward; automatic rollback remains prohibited.
+
+## Resume point for the next session
+
+1. At the 18:30 owner check-in, inspect the natural 18:15 Profile A heartbeat only; do not trigger it.
+2. Read the Notion Control Board and Timetable, then exact Cloudflare Workflow and `cloudflare-workers` telemetry evidence.
+3. If a rendered public-view capture is needed, use only the scheduled observer artifact; do not duplicate Firecrawl scrapes. Keep item-level Verified claims gated on reliable item-to-badge association.
+4. Record the 18:15 outcome in the ten-section Notion report and update the paired nine-page Canva dashboard, including the 17-department scorecard. User has authorised saving the dashboard without repeated confirmation.
+5. Identify any new issue and add all related fixes to one consolidated candidate only. Do not create parallel PRs or branches.
+6. Treat v346 as RELEASED already; operational validation is a separate pending/pass/failed state. Do not wait for unrelated evidence before preparing an independently ready safe fix. Do not overlap production promotions.
+
+---
+
+## Historical checkpoint — 2026-12-23 14:40 UTC (superseded by 18:05 v346 position)
 
 **Authoritative position:** production is running Worker `rusty-moltbook-live` v342 at 100% traffic. Cloudflare version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`; deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`; release source commit `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`; deployed 14:28:51.615 UTC. Cron remains `15,45 * * * *` UTC. The release workflow verified the deployed bundle hash, bindings, 100% traffic and unchanged Cron.
 

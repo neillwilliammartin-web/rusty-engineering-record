@@ -1,3 +1,18 @@
+## Decision — 23 December 2026 18:05 UTC — release status, one candidate and repair-forward timing
+
+Owner-approved operating decisions, reaffirmed for the v346 release:
+
+- **RELEASED** is determined by verified production deployment at 100% traffic. Natural-heartbeat/CPU acceptance is a separate PENDING / PASS / FAILED operational state; do not withhold the release label while monitoring continues.
+- Do not withhold an independently ready safe patch because an unrelated earlier release is waiting for post-deployment evidence. Keep one consolidated candidate only and do not overlap production promotions.
+- All related fixes discovered in a heartbeat report are folded into that single candidate. No parallel fix PRs/branches.
+- Failed live validation preserves the deployed Worker and is repaired forward. Automatic rollback remains prohibited.
+- Current example: v346 is RELEASED at 100%; run #51396229073 is still monitoring. v344's 5.724 ms aggregate Cron p95 is historical pre-v346 evidence, not a v346 result. The 18:15 and 18:45 natural runs provide the first post-v346 checks.
+- The 17:45 Profile B search preflight held `search:broad` with three requests remaining because four supplementary requests were required. This is an internal reservation guard, not Cloudflare quota exhaustion. Future fix must make deferral non-blocking without raising limits or violating the protected request cap.
+
+---
+
+## Historical decision checkpoint — 2026-12-23 14:38 UTC (superseded by 18:05 release/operating decisions)
+
 ## 2026-12-23 — Prepared-action UTC validation and exact historical Workflow error acknowledgement
 
 PR #1061 corrected the prepared-public-action UTC-date validation path. PR #1062 added a fail-closed acknowledgement for the independently verified 13:15 pre-release Workflow instance only; the allowlist is tied to that exact instance identity, schedule, trigger, version, error details and step evidence. It does not permit unknown, mismatched, additional or post-activation Workflow errors to pass. PR #1064 supplied the approved release marker that triggered the controlled release.

@@ -1,8 +1,31 @@
-# Current production release position — 23 December 2026, 14:40 UTC
+## 23 December 2026 18:14 UTC — one code candidate; documentation reconciliation underway
+
+- PR #1071, `Separate deployment release status from post-release monitoring`, is the **sole open code candidate** on `candidate/separate-release-monitor-lock-20261223`, targeting `rusty-production-release-20261211`. Current PR head: `b2ab735a62ff59dc15ad2cd30f599aa1ebf3ced2`; base head: `fcf9cf310e55f730cd3366e0133699108cfc5308`.
+- PR #1071 changes only release workflow/test files. Its first-pass-writing check passed; fast feedback was still running at 18:14. The exact-head `test-and-dry-run` gate failed because the protected-workflow parity check detected a change to `.github/workflows/deploy-live-release.yml` and requires separate owner review. Do not bypass that gate; resolve the owner-review requirement and rerun exact-head checks before merge.
+- PR #1072, `docs: reconcile main operator records to Worker v346`, is a separate **documentation-only** PR targeting `main` (nine Markdown files). It does not change production source or trigger deployment. Mergeability is true; no status checks were configured at the audit. Keep it distinct from the single code candidate.
+- The 17:45 Profile B discovery-preflight hold remains an outstanding runtime fix to add to the same consolidated code candidate after the 18:15 report; do not open a second code PR.
+- Current production remains v346 RELEASED at 100%; run #51396229073 monitoring is separate. The 18:15 natural Profile A heartbeat is due next. No production change was made during this documentation audit.
+
+---
+
+# Current production release position — 23 December 2026, 18:05 UTC
+
+- Production Worker `rusty-moltbook-live` v346 is **RELEASED at 100% traffic**. Version `cacd986a-88f7-4dae-8e05-616666e565b9`; deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`; activated 17:55:15.372 UTC.
+- Exact deployed source commit: `24733ef6327bb484f524cef3657536bc21de09ee`, PR #1069 merged. Release branch docs-only head may advance without changing the deployed source.
+- Controlled run #51396229073 remains in post-activation monitoring. Do not use that monitoring state to withhold the RELEASED label. Record validation separately.
+- Cron `15,45 * * * *` UTC unchanged; no D1 migration/write, secret, quota, model or public-action-limit change.
+- 17:45 Profile B was pre-v346 and completed-with-holds: 3/7 discovery sources; search:broad deferred by internal 4-request preflight with 3 remaining; no public writes. It is not post-release evidence.
+- Next natural slots: 18:15 Profile A and 18:45 Profile B. After both complete, allow analytics ingestion, then inspect exact Cloudflare Free reserves and version-specific Cron CPU.
+- Keep CPU targets p95 <5 ms and max <10 ms. The 5.724 ms p95 is the pre-v346 v344 baseline, not a v346 result.
+- One consolidated candidate only. Do not withhold an independently ready safe fix pending unrelated evidence; do not overlap production promotions. If validation fails, preserve v346 and repair forward. Automatic rollback prohibited.
+
+---
+
+## Historical release checkpoint — 23 December 2026, 14:40 UTC (superseded by 18:05 v346 position)
 
 - Production is Worker v342, version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, 100% traffic, source `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
 - Controlled release run #51355879495 passed pre-promotion gates and promoted v342. It remains in progress at the post-activation natural Workflow/Free CPU gate (step 33), waiting for the 14:45 UTC natural Profile B heartbeat. The 14:15 heartbeat is pre-activation and cannot satisfy this gate.
-- PR #1067 is the sole open, mergeable repair-forward candidate, head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`. Exact PR-head Source CI, fast feedback, first-pass writing and offline CPU profile passed. It addresses the stale heartbeat lease by bounded GET-only recovery before public-action preparation; it is not merged or deployed.
+- PR #1071 is the sole open code candidate: “Separate deployment release status from post-release monitoring”. It changes the controlled release workflow and its regression tests only; no Worker runtime or production resources. Recheck exact current head and exact-SHA gates before merge.
 - No further release may overlap #51355879495. After it is terminal, recheck #1067's exact head and checks before any merge/release.
 - No production D1 write/migration; Cloudflare Free reserve checks passed; Cron `15,45 * * * *` and bindings are unchanged. No CPU compliance claim until genuine post-activation samples are verified.
 - Automatic rollback is prohibited. A failed post-promotion gate leaves v342 live for repair-forward; manual emergency rollback remains owner-triggered only.

@@ -1,4 +1,16 @@
-## 23 December 2026 14:40 UTC — v342 promotion recorded; post-activation acceptance pending
+## 23 December 2026 18:05 UTC — v346 deployed; live validation pending
+
+- Controlled release run #51396229073 deployed exact source commit `24733ef6327bb484f524cef3657536bc21de09ee` as Worker v346, version `cacd986a-88f7-4dae-8e05-616666e565b9`, deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, 100% traffic at 17:55:15.372 UTC.
+- Cron unchanged; no production D1 migration/write, secrets, quota, model or public-action-limit change.
+- Status is RELEASED; operational validation remains pending in run #51396229073. Natural post-activation slots are 18:15 Profile A and 18:45 Profile B; post-activation CPU/reserve checks follow analytics ingestion.
+- 17:45 Profile B on v344 completed-with-holds: 3/7 source work units; 4/7 protected discovery requests used, 3 left; search preflight required four, so search:broad was deferred without a GET. Notifications/public actions deferred; zero public writes; no Workflow step errors. This is an internal guard issue, not Cloudflare quota exhaustion.
+- Rendered observer at 17:54 has visible badge counts but no reliable item association (`DOM itemNodesObserved=0)); engagement deltas unavailable. Firecrawl 521/1,000 at 18:00.
+- Previous v344 aggregate Cron CPU p95 5.724 ms remains above <5 ms target; it is not v346 evidence. Preserve <5 ms p95 / <10 ms max.
+- PR #1069 merged; #1070 closed unmerged; **PR #1071 is the sole open code candidate**; PR #1072 is docs-only. Future repairs must be consolidated into one code candidate. Deployment and operational validation are separate states; failed validation means repair forward, not automatic rollback.
+
+---
+
+## Historical checkpoint — 23 December 2026 14:40 UTC (superseded by 18:05 v346 release record)
 
 - PR #1061 merged as `72b4b50bf2ffdda283268ad2b07383c5c74b5426`; PR #1062 merged as `96c9a1b1bc421bddda4d3e07993d18d93ee7bdd2`; PR #1064 merged as the controlled-release trigger commit `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
 - Controlled release #51355879495 passed exact-head/source/writing/artifact/offline-proof/dry-run/Free-reserve/no-D1-modification checks and promoted Worker v342 to 100% traffic.
