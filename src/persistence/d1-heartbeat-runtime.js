@@ -1078,6 +1078,8 @@ export function createD1HeartbeatRuntime({
               ? { publicVerificationStatus: result.publicVerificationStatus ?? result.publicReadbackEvidence.verificationStatus } : {}),
             ...(typeof result.publicReadbackEvidence?.renderedVerificationStatus === 'string'
               ? { renderedVerificationStatus: result.publicReadbackEvidence.renderedVerificationStatus } : {}),
+            ...(typeof result.publicReadbackEvidence?.remoteId === 'string'
+              ? { remoteId: result.publicReadbackEvidence.remoteId } : {}),
             ...(result.publicReadbackEvidence?.renderedBadgeEvidence &&
               typeof result.publicReadbackEvidence.renderedBadgeEvidence === 'object'
               ? { renderedBadgeEvidence: result.publicReadbackEvidence.renderedBadgeEvidence } : {}),
