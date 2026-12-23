@@ -147,6 +147,7 @@ test('sums STEP_START and STEP_SUCCESS counts across multiple analytics interval
   workflowSuccess.stepCount = 5;
 
   const evaluateEvents = workflowStepEvents => evaluate({
+    until: '2026-12-22T02:55:00.000Z',
     cpuStart: '2026-12-20T02:45:00.000Z',
     cpuUntil,
     workflowCpuStart,
