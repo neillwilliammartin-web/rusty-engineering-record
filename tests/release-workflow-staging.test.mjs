@@ -98,7 +98,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   const verifyBundle = stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
-  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
 
   assert.ok(capturePrevious < confirmCron);
   assert.ok(confirmCron < preflight);
@@ -120,7 +120,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
 test('account-wide Cloudflare Free reserve is checked before staging and again after activation', () => {
   const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
-  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
 
   assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
@@ -303,7 +303,7 @@ test('rollback deletes only the exact newly-created empty Workflow after Worker 
 });
 
 test('post-activation CPU evidence must come from a Workflow instance created after exact promotion time', () => {
-  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
   const block = releaseWorkflow.slice(postActivation, rollback);
 
@@ -333,7 +333,7 @@ test('post-activation CPU evidence must come from a Workflow instance created af
 
 test('the release waits for natural Workflow instances and records CPU diagnostics without CPU rollback gates', () => {
   const verified = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
-  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
   const block = releaseWorkflow.slice(postActivation, rollback);
 
@@ -440,7 +440,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
-  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
   const postActivationBlock = releaseWorkflow.slice(postActivation, rollback);
