@@ -19,7 +19,7 @@ One active code candidate only. All related runtime fixes discovered during repo
 - Cron 15,45 * * * * UTC unchanged.
 - Operational validation PENDING; first natural v350 heartbeat due 19:45 Profile B, review at 20:00.
 
-## 23 December 2026 19:27 UTC — branch and PR status
+## Historical snapshot — 23 December 2026 19:27 UTC (superseded)
 
 - Production release branch: `rusty-production-release-20261211`.
 - Latest production release merge: PR #1073, merge commit `a3c13bf03a76791111e773cc609184d0d8923138`.
