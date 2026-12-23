@@ -2525,3 +2525,50 @@ test('heartbeat evidence reports notification cursor and pending-work continuity
   assert.equal(report.proof.notificationContinuity[0].pageCursorPersisted, false);
   assert.match(formatHeartbeatReport(report), /Inbox checkpoint: 4 pending item\(s\).*page cursor persisted: no.*cursor advanced: no/u);
 });
+
+
+test('unavailable original-post count is reported as NOT AVAILABLE rather than zero', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-post-count-unavailable',
+    startedAt: '2026-12-23T22:45:00.000Z',
+    updatedAt: '2026-12-23T22:46:00.000Z',
+    status: 'completed-with-holds',
+    dailyActivity: {
+      originalPosts: { used: null, limit: 5, remaining: null, status: 'unavailable' }
+    }
+  });
+  assert.deepEqual(report.dailyActivity.originalPosts, {
+    used: null, limit: 5, remaining: null, status: 'unavailable'
+  });
+  assert.match(report.plainEnglish, /Original post slots: NOT AVAILABLE/u);
+  assert.doesNotMatch(report.plainEnglish, /Original post slots: 0\/5 used/u);
+});
+
+test('heartbeat report update time is distinct from its stable logical event time', async () => {
+  const scheduledAt = '2026-12-23T22:45:00.000Z';
+  const reportAt = '2026-12-23T23:01:12.000Z';
+  let savedEvent = null;
+  let savedReport = null;
+  const repository = {
+    async recordHeartbeatEvent(event) { savedEvent = event; return { saved: true }; },
+    async listHeartbeatEvents() { return savedEvent ? [savedEvent] : []; },
+    async saveHeartbeatReport(report) { savedReport = report; return { saved: true }; }
+  };
+  await saveHeartbeatProgress(repository, {
+    heartbeatId: 'hb-logical-vs-report-time',
+    startedAt: scheduledAt,
+    at: scheduledAt,
+    reportAt,
+    status: 'completed',
+    event: createHeartbeatEvent({
+      id: 'hb-logical-vs-report-time:event',
+      heartbeatId: 'hb-logical-vs-report-time',
+      at: scheduledAt,
+      type: 'worker-step-finished',
+      description: 'The logical heartbeat slot completed and its report was saved later.'
+    })
+  });
+  assert.equal(savedEvent.at, scheduledAt);
+  assert.equal(savedReport.updatedAt, reportAt);
+  assert.equal(savedReport.finishedAt, reportAt);
+});
