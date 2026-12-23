@@ -59,3 +59,9 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Release branch remains exact SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
 - Cloudflare read-only Worker settings show uploaded staging version annotation for that SHA, tagged `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb-stage`; production deployment list still shows existing v350 version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` at 100% traffic, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`. Staging is not proof of production deployment.
 - Next action: wait for this same workflow, then verify the deployment list, version, bundle and traffic independently. No competing runtime release.
+
+### 2026-12-23T20:42:06Z — release wait recheck
+- Workflow run 51432694082 remains `in_progress`; only active step is `Wait for a safe gap before activating the legacy-safe staging Worker`.
+- Release branch head remains `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Attempt to fetch active job log for job 158929854060 returned GitHub 404 `BlobNotFound` at `2026-12-23T20:42:06.8343147Z`; active log artifact is not currently available. This is not evidence of a Worker fault or deployment failure. No blind retry and no production mutation.
+- Existing production deployment read-back still identifies v350 / `010cd77c-3d33-4619-8328-3c1d4c5d86e2` at 100%; candidate stage upload is not live production.
