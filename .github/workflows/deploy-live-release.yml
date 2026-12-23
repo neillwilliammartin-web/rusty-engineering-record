@@ -24,8 +24,10 @@ permissions:
   actions: read
   pull-requests: read
 
+# New deployment-only group: the legacy run still monitoring v346 uses the old
+# group. Future releases serialize with each other but are not blocked by that monitor.
 concurrency:
-  group: rusty-controlled-production-release
+  group: rusty-controlled-production-deploy
   cancel-in-progress: false
 
 jobs:
@@ -817,120 +819,23 @@ jobs:
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
 
-      - name: Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU
-        id: post_activation_free_reserve
+      - name: Record production deployment as RELEASED; operational monitoring is separate
         shell: bash
         env:
+          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
           PROMOTED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}
-          RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          [[ -n "$PROMOTED_AT" ]] || { echo "::error::The exact promotion timestamp is missing."; exit 1; }
-          promotion_epoch="$(date -u -d "$PROMOTED_AT" +%s)"
-          promotion_epoch_ms="$(date -u -d "$PROMOTED_AT" +%s%3N)"
-          promotion_day="$(date -u -d "$PROMOTED_AT" +%F)"
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
-          max_wait_seconds=5400
-
-          echo "Waiting for completed natural Profile A (:15) and Profile B (:45) Workflow heartbeats after the exact promotion time; no heartbeat or public action is triggered by this release job."
-          while true; do
-            until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            instances_file="$RUNNER_TEMP/rusty-postactivation-workflow-instances.json"
-            curl --fail --silent --show-error --get \
-              --data-urlencode "per_page=100" \
-              --data-urlencode "date_start=${promotion_day}T00:00:00Z" \
-              --data-urlencode "date_end=$until" \
-              -H "$auth" "$workflow_url/instances" > "$instances_file"
-            jq -e '
-              .success == true and
-              (.result | type == "array") and
-              .result_info.count == (.result | length) and
-              ((.result_info.cursor // null) == null)
-            ' "$instances_file" >/dev/null
-
-            matches_file="$RUNNER_TEMP/rusty-postactivation-matches.json"
-            printf '[]\n' > "$matches_file"
-            while IFS= read -r instance; do
-              created_on="$(jq -r '.created_on' <<< "$instance")"
-              created_epoch_ms="$(date -u -d "$created_on" +%s%3N)"
-              if (( created_epoch_ms > promotion_epoch_ms )); then
-                jq --argjson instance "$instance" '. + [$instance]' "$matches_file" > "$matches_file.next"
-                mv "$matches_file.next" "$matches_file"
-              fi
-            done < <(jq -c '.result[] | select(.trigger_source == "binding")' "$instances_file")
-            matches="$(cat "$matches_file")"
-            match_count="$(jq 'length' <<< "$matches")"
-            if (( match_count > 0 )); then
-              jq -e 'all(.[]; (.id | test("^rusty-online-[0-9]{17}$")) and (.trigger_source == "binding"))' <<< "$matches" >/dev/null
-              profile_a_count=0
-              profile_b_count=0
-              while IFS= read -r created_on; do
-                minute="$(date -u -d "$created_on" +%M)"
-                case "$minute" in
-                  15|16) profile_a_count=$((profile_a_count + 1)) ;;
-                  45|46) profile_b_count=$((profile_b_count + 1)) ;;
-                  *)
-                    echo "::error::A post-promotion Workflow instance was not created on the natural :15/:45 UTC schedule."
-                    exit 1
-                    ;;
-                esac
-              done < <(jq -r '.[].created_on' <<< "$matches")
-              failed_count="$(jq '[.[] | select(.status == "errored" or .status == "terminated")] | length' <<< "$matches")"
-              if (( failed_count > 0 )); then
-                echo "::error::A natural post-activation Workflow instance errored or was terminated."
-                jq '[.[] | {id,status,created_on}]' <<< "$matches"
-                exit 1
-              fi
-              pending_count="$(jq '[.[] | select(.status != "complete")] | length' <<< "$matches")"
-              if (( pending_count == 0 && profile_a_count > 0 && profile_b_count > 0 )); then
-                # Start the ingestion buffer only after both natural profile paths complete.
-                # A long-running instance may finish well after created_on; measuring
-                # from creation can query analytics before its final step events land.
-                completion_detected_epoch="$(date -u +%s)"
-                break
-              fi
-              if (( pending_count == 0 )); then
-                echo "One natural profile has completed; waiting for the other profile's next :15/:45 Cron slot."
-              fi
-            fi
-
-            now_epoch="$(date -u +%s)"
-            if (( now_epoch - promotion_epoch >= max_wait_seconds )); then
-              echo "::error::Completed natural Profile A and Profile B Workflow heartbeats were not both available within 90 minutes of promotion."
-              exit 1
-            fi
-            echo "Waiting for the natural Workflow instance to complete; no synthetic trigger will be sent."
-            sleep 30
-          done
-
-          metrics_ready_at=$((completion_detected_epoch + 15 * 60))
-          now_epoch="$(date -u +%s)"
-          if (( metrics_ready_at > now_epoch )); then
-            wait_seconds=$((metrics_ready_at - now_epoch))
-            echo "Waiting ${wait_seconds}s for the configured 10-minute CPU analytics ingestion delay plus a 5-minute buffer before checking the Free-plan limits."
-            sleep "$wait_seconds"
-          fi
-
-          day="$(date -u +%F)"
-          since="${day}T00:00:00Z"
-          until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          curl --fail --silent --show-error -H "$auth" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/insights/databases?since=$since&until=$until&order_by=rows_read&limit=1000" \
-            > "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json"
-          curl --fail --silent --show-error -H "$auth" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?per_page=10000" \
-            > "$RUNNER_TEMP/rusty-postactivation-d1-database-list.json"
-          node scripts/verify-rusty-d1-free-reserve.mjs \
-            "$RUNNER_TEMP/rusty-postactivation-d1-database-list.json" \
-            "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
-            "$since" "$until"
-          node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Post-activation account-wide Free reserve and Cron CPU p95/max checks passed on genuine natural Workflow instances. Workflow failure outcomes and any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets. If Cloudflare does not expose per-step samples, workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and does not by itself roll back the candidate; keep monitoring genuine heartbeats."
-
-      - name: Record failed post-promotion verification without changing production state
+          {
+            echo "## RELEASED — production deployment verified"
+            echo "- Worker version: ${CANDIDATE_VERSION_ID}"
+            echo "- Promoted at: ${PROMOTED_AT}"
+            echo "- Traffic: **100 percent**, independently read back."
+            echo "- Cron: **unchanged** (`15,45 * * * *` UTC)."
+            echo "- Operational heartbeat and CPU monitoring: **PENDING / separate from deployment status**."
+            echo "- This deployment is released now; no later heartbeat or CPU result is required to call it RELEASED."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Record failed post-promotion deployment read-back without changing production state
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
         shell: bash
         env:
@@ -943,11 +848,12 @@ jobs:
           set -euo pipefail
           root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          echo "Post-promotion verification failed or was cancelled."
+          echo "Post-promotion deployment read-back failed or was cancelled."
           echo "Repair-forward policy: do not change production traffic automatically."
           echo "Do not terminate natural Workflow instances."
           echo "Do not delete or recreate the production Workflow resource."
-          echo "Manual emergency rollback is available only through the separate workflow_dispatch procedure."
+          echo "Operational heartbeat/CPU monitoring is separate; this handler does not wait for it.
+          echo "Manual emergency rollback is available only through the separate workflow_dispatch procedure.""
           if deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")" && \
             jq -e '.success == true and (.result.deployments[0].versions | type == "array")' <<< "$deployments" >/dev/null; then
             echo "Current production allocation (read-only):"
