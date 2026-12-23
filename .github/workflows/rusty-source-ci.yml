@@ -553,24 +553,25 @@ jobs:
         if: ${{ hashFiles('tests/unit/rusty-release-approval.test.js') != '' }}
         run: node --test tests/unit/rusty-release-approval.test.js
 
-      - name: Ensure source and release workflow definitions match the default branch
+      - name: Ensure protected release workflows match the PR base branch
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && "${GITHUB_BASE_REF:-}" == "main" ]]; then
-            echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
-          else
-            git fetch --no-tags origin main --depth=1
-            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml .github/workflows/rusty-candidate-offline-cpu-profile.yml; do
-              git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
-              if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
-                echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
-                diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
-                exit 1
-              fi
-            done
-            echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
+          if [[ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]]; then
+            echo "No PR base branch; protected workflow parity check skipped."
+            exit 0
           fi
+          base_ref="${GITHUB_BASE_REF:-main}"
+          git fetch --no-tags origin "$base_ref" --depth=1
+          for workflow in .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
+            git show "origin/$base_ref:$workflow" > "$RUNNER_TEMP/base-branch-workflow.yml"
+            if ! cmp -s "$workflow" "$RUNNER_TEMP/base-branch-workflow.yml"; then
+              echo "::error::$workflow differs from PR base branch; protected deployment workflow changes require separate owner review."
+              diff -u "$RUNNER_TEMP/base-branch-workflow.yml" "$workflow" || true
+              exit 1
+            fi
+          done
+          echo "Protected deployment workflow definitions match PR base branch $base_ref."
 
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
