@@ -735,6 +735,7 @@ jobs:
       - name: Verify the live Worker bindings and production Workflow resource
         shell: bash
         run: |
+          set -euo pipefail
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           settings="$(curl --fail --silent --show-error -H "$auth" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/settings")"
