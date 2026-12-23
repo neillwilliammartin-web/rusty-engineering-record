@@ -97,7 +97,14 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     lastPostAttemptAt: null,
     lastPostJobHeartbeatId: null,
     postCountByUtcDate: {},
+    postCountReadbackStatusByUtcDate: {},
     holds: []
   };
+  storage.getSubmittedPostAttemptCountForUtcDate = async (utcDate) => ({
+    status: 'available',
+    count: heartbeatState.postCountByUtcDate[utcDate] ?? 0,
+    submittedCount: heartbeatState.postCountByUtcDate[utcDate] ?? 0,
+    invalidStartedAtCount: 0
+  });
   return { clock, events, platform, storage, ledger, heartbeatState, ports: { clock, platform, storage, ledger } };
 }

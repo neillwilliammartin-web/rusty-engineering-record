@@ -112,6 +112,10 @@ test('Profile B without pending submissions remains read-only when no community 
       async listDueJobs(at, limit) {
         calls.push(['due-jobs', at, limit]);
         return [];
+      },
+      async getSubmittedPostAttemptCountForUtcDate(utcDate) {
+        calls.push(['post-count', utcDate]);
+        return { status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0 };
       }
     },
     ports: {
@@ -134,7 +138,11 @@ test('Profile B without pending submissions remains read-only when no community 
 
   assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [
+    ['pending-submissions', 1], ['due-jobs', now, 500], ['post-count', '2026-12-22']
+  ]);
+  assert.equal(result.heartbeatState.postCountByUtcDate['2026-12-22'], 2);
+  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].status, 'available');
   assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
@@ -707,14 +715,27 @@ test('public-submit step reloads the exact prepared intent and reservation, then
     getSubrequestBudgetSnapshot: () => snapshot()
   };
 
+  const observedHeartbeatState = {
+    ...heartbeatState(),
+    postCountByUtcDate: { '2026-12-22': 2 },
+    postCountReadbackStatusByUtcDate: {
+      '2026-12-22': {
+        status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
+        checkedAt: now, heartbeatId
+      }
+    }
+  };
   const result = await runPublicActionSubmissionStep({
     step,
     envelope: preparedEnvelope,
     env: {},
+    heartbeatState: observedHeartbeatState,
     runtimeFactory: () => runtime
   });
 
   assert.equal(result.status, 'submitted');
+  assert.equal(result.heartbeatState.postCountByUtcDate['2026-12-22'], 2);
+  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].count, 2);
   assert.equal(result.actionId, actionId);
   assert.equal(result.transportOutcome, 'accepted');
   assert.equal(result.submissionMarkerStatus, 'started');

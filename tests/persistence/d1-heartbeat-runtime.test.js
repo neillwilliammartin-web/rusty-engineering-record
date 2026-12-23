@@ -24,6 +24,7 @@ function createD1() {
     'migrations/0006_error_event_classifications.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
+    database,
     prepare(sql) {
       let values = [];
       return {
@@ -4062,4 +4063,56 @@ test('heartbeat queue loads completed uncertain joined-discussion jobs for publi
   assert.equal((await runtime.repository.getJob(id)).state, 'completed');
   assert.equal((await runtime.repository.getPublicOutcome(id)).resolution.state, 'visible');
   assert.equal((await communityBudget.getCommunityActionReservation(communityReservationKey)).status, 'settled');
+});
+
+test('scheduled runtime reconciles its UTC original-post count from durable submitted post actions', async () => {
+  const db = createD1();
+  const now = '2026-12-23T22:15:00.000Z';
+  const seed = (id, state, startedAt) => {
+    const intent = JSON.stringify({ intent: { id, kind: 'post' }, jobId: 'job-' + id, attemptNumber: 1 });
+    const submission = JSON.stringify({ actionId: id, startedAt });
+    for (const [recordType, recordState, payload] of [
+      ['action_intent', 'prepared', intent],
+      ['action_submission', state, submission]
+    ]) {
+      db.database.prepare(
+        'INSERT INTO rusty_runtime_records (record_type, record_id, state, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(recordType, id, recordState, startedAt, startedAt, payload);
+    }
+  };
+  seed('durable-post-one', 'started', '2026-12-23T20:16:24.000Z');
+  seed('durable-post-two', 'readback-saved', '2026-12-23T21:16:30.000Z');
+
+  const runtime = createD1HeartbeatRuntime({
+    db,
+    limits: limits(),
+    clock: createFakeClock(now),
+    platform: createFakePlatform(),
+    notifications: {
+      async sync() {
+        return {
+          available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [],
+          notificationInboxReadFailed: false, notificationInboxReadDeferredForBudget: false,
+          unreadNotificationCount: 0, notificationPagesRead: 0, notificationPagesRemaining: false,
+          postsAvailableInPage: 0, postsSelected: 0, postsRemainingInPage: false,
+          postsChecked: 0, commentsChecked: 0, pendingNotificationRecordsLoaded: 0,
+          pendingNotificationReplyJobs: 0, outstandingNotificationReplyJobs: 0,
+          maxPendingNotificationReplyJobs: 0, maxOutstandingNotificationReplyJobs: 15,
+          notificationReplyDraftBudget: 0, notificationReplyQueueChecked: true,
+          draftingPausedByBacklog: false
+        };
+      }
+    }
+  });
+
+  const result = await runtime.runScheduledStep({
+    runId: 'daily-post-count-reconciliation',
+    scheduledTime: Date.parse(now)
+  });
+  const state = await runtime.repository.getHeartbeatState();
+  const readback = state.postCountReadbackStatusByUtcDate?.['2026-12-23'];
+  assert.equal(result.ran, true);
+  assert.ok(state.postCountByUtcDate['2026-12-23'] >= 2);
+  assert.equal(readback.status, 'available');
+  assert.equal(readback.count, state.postCountByUtcDate['2026-12-23']);
 });

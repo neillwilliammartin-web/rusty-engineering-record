@@ -5766,3 +5766,58 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
   assert.equal(h.heartbeatState.lastRun?.status, 'partial');
   assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
 });
+
+test('an unavailable submitted-post count blocks original posts but leaves ordinary comments runnable', async () => {
+  const now = '2026-12-23T22:15:00.000Z';
+  const h = createHarness({ now });
+  h.storage.getSubmittedPostAttemptCountForUtcDate = async () => {
+    throw new Error('temporary D1 readback failure');
+  };
+  const post = job('unknown-count-post', 'post', 1, now, now);
+  const comment = job('known-count-comment', 'ordinary-comment', 2, now, now);
+  h.platform.readbacks.push(comment.id);
+
+  const result = await engine.runHeartbeat({
+    runId: 'unknown-daily-post-count',
+    logicalHeartbeatId: 'unknown-daily-post-count',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [post, comment],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true }
+  }, h.ports);
+
+  assert.equal(result.publicWrites, 1);
+  assert.deepEqual(h.platform.writes.map(write => write.kind), ['ordinary-comment']);
+  assert.equal(post.state, 'queued');
+  assert.equal(h.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-23'].status, 'unavailable');
+});
+
+test('daily submitted-post reconciliation never lowers a persisted count and propagates D1 exhaustion', async () => {
+  const now = '2026-12-23T22:15:00.000Z';
+  const heartbeatState = { postCountByUtcDate: { '2026-12-23': 4 } };
+  const readback = await engine.reconcileDailyPostCountReadback({
+    heartbeatState,
+    storage: {
+      async getSubmittedPostAttemptCountForUtcDate() {
+        return { status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0 };
+      }
+    },
+    at: now,
+    heartbeatId: 'post-count-max-merge'
+  });
+  assert.equal(readback.count, 4);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-23'], 4);
+
+  const exhausted = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  await assert.rejects(() => engine.reconcileDailyPostCountReadback({
+    heartbeatState: {},
+    storage: { async getSubmittedPostAttemptCountForUtcDate() { throw exhausted; } },
+    at: now,
+    heartbeatId: 'post-count-d1-exhausted'
+  }), error => error === exhausted);
+});
