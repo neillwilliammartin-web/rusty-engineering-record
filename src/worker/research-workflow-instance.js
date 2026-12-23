@@ -1122,7 +1122,7 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
     const slots = { ...(persistedState.postCountReadbackSlotAtByUtcDate ?? {}) };
     const statuses = { ...(persistedState.postCountReadbackStatusByUtcDate ?? {}) };
     for (const [utcDate, slotAt] of Object.entries(workflowReadbackSlots)) {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(utcDate) ||
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(utcDate) ||
           typeof slotAt !== 'string' || !Number.isFinite(Date.parse(slotAt))) continue;
       const persistedSlotAt = slots[utcDate];
       if (typeof persistedSlotAt !== 'string' || slotAt > persistedSlotAt) {
