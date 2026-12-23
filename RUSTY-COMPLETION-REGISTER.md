@@ -1,3 +1,12 @@
+## 23 December 2026, 19:40 UTC — current paperwork and release checkpoint
+
+- Production remains Worker v350, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic; source PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release #51417475421 SUCCESS; Cron unchanged.
+- Operational validation remains PENDING. The 19:15 heartbeat was pre-v350; first qualifying natural slot is 19:45 Profile B, review 20:00 UTC.
+- Main-branch paperwork merge PR #1087, commit `ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`, fixed the Operator Handbook and Release Runbook current-handover links. GitHub audit at 19:40 UTC found zero open PRs.
+- No production runtime/configuration, D1, secrets, Cron, model, quotas or public activity changed during paperwork maintenance. £0 / Cloudflare Free / Gemma 4 26B preserved.
+
+---
+
 ## 23 December 2026, 19:25 UTC — v350 released; operational validation pending
 
 - PR #1073 was the sole consolidated code candidate and merged as a3c13bf03a76791111e773cc609184d0d8923138. PR #1079 merged the v350 handover (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`) and PR #1083 completed the final paperwork correction (`300184f743de6a7a740377edaadb48deba30529d`). No open PRs or code candidates remain.
