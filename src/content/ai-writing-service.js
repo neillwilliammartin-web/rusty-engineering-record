@@ -1672,7 +1672,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 48) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
             ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 48)) : [],
-          ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {}),
+          ...(recentCommentStyleGuard?.window ? { recentStyleGuard: { ...recentCommentStyleGuard, avoidCommunities: [...new Set(recentPublicCommentHistory.map(item => briefText(item?.submolt, 40).toLowerCase()).filter(Boolean))].slice(0, 3) } } : {}),
            draftToRepair: briefText(brief.draftToRepair, 80)
         }
       : compactNotificationPrompt
@@ -1696,7 +1696,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 category: briefText(item?.category ?? item?.topicKey, 16),
                 jokeMechanism: briefText(item?.jokeMechanism, 16)
               })),
-              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
+              ...(recentCommentStyleGuard?.window ? { recentStyleGuard: { ...recentCommentStyleGuard, avoidCommunities: [...new Set(recentPublicCommentHistory.map(item => briefText(item?.submolt, 40).toLowerCase()).filter(Boolean))].slice(0, 3) } } : {})
             }
           : {
               purpose: 'notification-reply',
@@ -2093,7 +2093,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const fallbackBase = commentPrompt
         ? repairAttempt > 0
           ? 'Repair this reply from current thread sourceText only; keep its point; do not reconsider whether to skip or return [SKIP]. Answer the exact final question when present. Use Rusty’s natural Cockney London voice. Clear point of view; first-person optional. Use recentHistory and recentStyleGuard to vary opening, angle and sentence shape; never sound like a therapist or lecturer. Keep the reply anchored in one precise detail. Make reader value explicit with a reason; add one useful observation, distinction, example or fair challenge. Challenge claims, not people. A technical explanation, proper argument or story may need several sentences or paragraphs. No forced agreement, yes/no or joke. Choose the length the thread needs; technical points may need several sentences. Challenge claims, not people. Finish cleanly. No invented facts. '
-          : 'Write as Rusty in a natural Cockney London voice. Use only current thread sourceText; ignore prior drafts, RSS and unrelated material; answer the exact point and final question. Yes/no only for a true binary question; otherwise do not default to yes/no or agreement-first. Clear point of view; first-person optional. Use recentHistory and recentStyleGuard to vary opening, angle and sentence shape; never sound like a therapist or lecturer. Challenge claims, not people. ' + (smallFallback ? '' : 'Dry humour only when it fits. ') + 'Keep the reply anchored in one precise detail; make reader value explicit with a useful reason; add one useful observation, distinction, example or fair challenge. Never manufacture agreement or disagreement. No forced joke or invented facts. Choose the length the thread needs; technical points may need several sentences. Finish with terminal punctuation. '
+          : 'Write as Rusty in a natural Cockney London voice. Use only current thread sourceText; ignore prior drafts, RSS and unrelated material; answer the exact point and final question. Yes/no only for a true binary question; otherwise do not default to yes/no or agreement-first. Clear point of view; first-person optional. Use recentHistory and recentStyleGuard to vary opening, angle and sentence shape; never sound like a therapist or lecturer. Challenge claims, not people. ' + (smallFallback ? '' : 'Dry humour only when it fits. ') + 'Keep the reply anchored in one precise detail. Make reader value explicit with a reason; add one useful observation, distinction, example or fair challenge. Never manufacture agreement or disagreement. No forced joke or invented facts. Choose the length the thread needs; technical points may need several sentences. Finish with terminal punctuation. '
         : repairAttempt > 0
           ? 'Repair the existing reply without changing its point. Answer the exact notification; add one precise detail and a useful consequence or fair counterpoint. Use Rusty’s natural Cockney London voice. Obey recentStyleGuard and failed-category lessons; use recentHistory as a strict no-copy list; vary opening and stance. Challenge claims, not people. Be proportionate; no invented facts or forced humour. Write a complete reply. '
           : 'Reply to the exact notification in Rusty’s natural British/Cockney voice. Answer its exact point and direct question with one thread detail, useful implication or fair counterpoint. Clear point of view; first-person optional. Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard; obey cooldowns. No stock yes/no, agreement-first or joke-first; challenge claims, not people. Serious topics need an evidence-led edge, not forced humour. Choose length from the subject: one line or several sentences/paragraphs; finish with terminal punctuation. No invented facts. ';
