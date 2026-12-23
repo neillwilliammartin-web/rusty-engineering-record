@@ -1,3 +1,38 @@
+## 23 December 2026, 22:13 UTC — v358 live; PR #1119 release waiting at safe-gap gate
+
+**Last independent Cloudflare read-back:** `2026-12-23T22:12:16Z`. Worker `rusty-moltbook-live` remains **v358**, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, **100% traffic**. Cron remains `15,45 * * * *`.
+
+- PR #1119 merged to `rusty-production-release-20261211` at `2026-12-23T22:04:53Z`; exact release SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`.
+- Controlled release [#51449039433](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51449039433) is **IN PROGRESS** on that exact SHA. All 21 pre-promotion checks passed. Step 22, “Wait for a safe gap before activating the legacy-safe staging Worker”, remains active. Worker v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` was uploaded at `22:06:36.227210Z`, **not deployed**.
+- Next natural heartbeat: **22:15 Profile A**, review **22:30 UTC**. Read its exact invocation/Worker version; expected v358, never assume. Safe release window after that heartbeat: **22:25–22:35 UTC**. No manual promotion, Cron change, restart or pause.
+- PR #1116 closed unmerged 22:04:22Z; PR #1119 merged 22:04:53Z; PR #1122 closed unmerged 22:06:54Z; PR #1121 closed unmerged 22:06:55Z; PR #1124 closed unmerged 22:08:26Z; PR #1123 closed unmerged 22:08:28Z; PR #1125 closed unmerged 22:08:30Z. Documentation PR #1126 merged to `main` at 22:08:56Z as `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`. No open PR remained at the 22:12:16Z check.
+- No further runtime candidate until release #51449039433 completes and Cloudflare independently confirms the deployed version. Then create **one consolidated candidate** from the then-current production SHA:
+  1. Preserve PR #1119's narrowly guarded final Profile B submolt optional-lane route and add regression tests from #1124. No lane or global request-limit increase.
+  2. Reconcile the five-original-post daily cap from durable `action_submission` rows in `started`, `receipt-saved` or `readback-saved` state, joined to `action_intent.kind='post'`, for the exact UTC day. Exclude prepared-only records and comments. A missing/invalid `startedAt` makes the day unassignable and therefore **NOT AVAILABLE**, never silently excluded. Propagate a positively identified Cloudflare D1 daily-resource-limit error; other read failures block posts only while ordinary comments remain eligible. Persist the per-day readback status and apply the gate to Workflow and legacy scheduled paths.
+  3. Preserve logical Workflow `scheduledSlot`, event `at` and `finishedAt` for replay stability. Add a separate `recordedAt` captured inside the durable report step; do not replace logical `finishedAt` with `clock.now()`.
+- Use the stronger tests retained on #1125 and optional-lane tests retained on #1124; revise the missing-`startedAt` case to fail closed. Do not reuse #1123's action-intent counting implementation, which can overcount prepared-only intents.
+- No D1 migration/write, secrets/model/quota change, synthetic heartbeat, challenge replay, public test action or extra Firecrawl scrape.
+
+**Recorded at:** `2026-12-23T22:13:22Z`. Older dated sections below remain historical.
+
+---
+
+## 23 December 2026, 22:09 UTC — v358 live; v359 stage waiting for safe gap
+
+**Authoritative checkpoint.** PR #1119 is merged; controlled release #51449039433 is still in progress at safe-gap step 22. Worker v358 remains live at 100%; v359 is staged only.
+
+- PR #1119 merge SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`, merged 22:04:53Z. Release #51449039433: 21 prior steps passed, offline CPU profile passed, step 22 waiting; no failures.
+- Cloudflare live v358 version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100%. Staged v359 version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2`, uploaded 22:06:36.227210Z, not deployed. Cron unchanged.
+- PR #1121 closed unmerged 22:06:55Z; PRs #1123–#1125 closed unmerged 22:08:26–30Z; PR #1126 docs merged 22:08:56Z as `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`; no open PRs at 22:09:08Z.
+- Next natural checks: 22:15 Profile A / review 22:30; 22:45 Profile B / review 23:00. Safe gap 22:25–22:35. Read exact Worker version for each heartbeat.
+- After current release, one consolidated runtime candidate is planned: guarded final Profile B optional fallback; correct report `updatedAt` using actual completion while preserving logical slot/event timestamp; daily post count from durable submitted-action records, not all intents. If count unavailable, hold new posts but allow comments and report NOT AVAILABLE.
+- 21:45 Profile B on v356: 6/7 sources, discovery 7/7, optional 0/1, `submolt:builds` held before send, zero public writes. Workflow ended 21:46:07.931Z but report finishedAt stayed 21:45:00Z. The timestamp and daily post-count issues remain unfixed.
+- £0 / Cloudflare Free / Gemma 4 26B / public-only; no D1 writes/migrations, secret/model/quota/Cron changes, manual heartbeat, challenge replay, synthetic public activity, Worker restart/pause, paid service or verification bypass.
+
+**prepared_at:** `2026-12-23T22:09:36Z`; **persisted_in_commit_at:** `2026-12-23T22:11:26Z`.
+
+---
+
 ## 23 December 2026, 22:06 UTC — PR #1119 merged; v359 uploaded, safe-gap wait active
 
 **Production remains v358 at 100%. PR #1119 is merged; its controlled release is IN PROGRESS.**

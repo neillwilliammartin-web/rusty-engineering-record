@@ -773,3 +773,10 @@ The owner requests exact-second timestamps for every build, decision, update, fi
 
 **Event time:** `2026-12-23T22:04:53Z`.
 
+
+
+### 2026-12-23T22:11:05Z — owner-approved consolidated post-#1119 candidate design
+
+After controlled release #51449039433 completes, prepare one runtime candidate from the then-current production SHA. Preserve PR #1119's final protected Profile B submolt optional-lane route and add regression tests from #1124; do not increase any request-lane or global cap. Add daily original-post count reconciliation from durable `action_submission` records in states `started`, `receipt-saved` and `readback-saved`, joined to `action_intent.kind='post'` for the exact UTC day. Prepared-only intents and comments do not count. Missing/invalid `startedAt` means the day is unassignable and must be reported unavailable; never silently undercount. Propagate a positively identified Cloudflare D1 daily-resource-limit error; other read failures block new original posts only while ordinary comments remain eligible. Persist the per-day readback status and apply the gate to Workflow and legacy scheduled paths. Preserve logical Workflow event/slot/finished timestamps and add a separate replay-stable `recordedAt` captured inside the durable report step; do not replace `finishedAt` with `clock.now()`. Use stronger tests from #1125 and revise its missing-`startedAt` case to fail closed. Do not reuse #1123's count-all-intents implementation.
+
+**Effective:** `2026-12-23T22:11:05Z`. **Recorded:** `2026-12-23T22:13:22Z`.

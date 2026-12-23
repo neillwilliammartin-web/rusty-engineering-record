@@ -255,3 +255,40 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Keep as sole next runtime candidate, but reapply/rebase onto the final #1119 release SHA after current promotion completes; rerun all exact-head gates before merge.
 - No production changes from #1121.
 
+
+### 2026-12-23T22:06:55Z — PR #1121 closed unmerged
+- Diagnostics-only PR #1121 closed unmerged; head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` was based on superseded pre-#1119 SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. No runtime change merged or deployed. Defer diagnostics until after the current controlled release.
+
+### 2026-12-23T22:08:26Z–22:08:30Z — duplicate candidate cleanup
+- PRs #1123, #1124 and #1125 closed unmerged; branches retained for audit/reuse. No production change from those PRs.
+
+### 2026-12-23T22:08:56Z — documentation PR #1126 merged
+- PR #1126 merged to `main`; merge SHA `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`, PR head `6a3003bbfd7b3b80a9bad0caa67a3cb68c1c8d6b`. Ten Markdown files only; no runtime, workflow, D1, secret, binding, Cron, quota, Worker traffic or public action changed.
+
+### 2026-12-23T22:09:36Z — resume checkpoint refreshed
+- Production remains v358 at 100%; PR #1119 controlled release #51449039433 still at safe-gap step 22. v359 staged only. Next natural 22:15 Profile A and 22:45 Profile B checks; no open PRs at 22:09:08Z.
+- Next consolidated candidate after release: guarded optional final-submolt route + report updatedAt actual completion clock (logical finishedAt stable) + daily post count from durable submitted-action records only.
+- `recorded_at`: `2026-12-23T22:09:36Z`.
+
+
+### 2026-12-23T22:11:26Z — nine-file operator checkpoint committed
+- Commit `de8a7cf456da5aa6cc4afb4342bac37669bd128c` persisted the PR #1121/#1123–#1125 closure corrections and v358/v359 safe-gap resume point across nine Markdown files.
+- The source-state observation was prepared at `22:09:36Z`; the GitHub commit's authoritative author timestamp is `22:11:26Z`. The prior draft label `recorded_at=22:09:36Z` is corrected to `prepared_at=22:09:36Z` and `persisted_in_commit_at=22:11:26Z`.
+- Correction note prepared `22:11:43Z`; GitHub commit metadata is the authority for the correction commit's own timestamp.
+
+
+### 2026-12-23T22:06:54Z–22:08:56Z — candidate and documentation coordination
+- PR #1122 closed unmerged at `22:06:54Z`; tests-only draft branch retained. No runtime change.
+- PR #1121 diagnostics candidate closed unmerged at `22:06:55Z`; amended head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` remained based on pre-#1119 SHA and was not merged or deployed.
+- PR #1124 closed unmerged at `22:08:26Z`; its optional-lane regression tests retained for the consolidated post-release candidate.
+- PR #1123 closed unmerged at `22:08:28Z`; its action-intent count implementation is not reused because it can count prepared-only intents.
+- PR #1125 closed unmerged at `22:08:30Z`; its stronger submitted-post and Workflow-report tests are retained as a starting point, with the missing/invalid `startedAt` case to be revised to fail closed.
+- Documentation PR #1126 merged to `main` at `22:08:56Z`, merge SHA `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`; ten Markdown files only, no runtime/production change.
+
+### 2026-12-23T22:11:05Z — consolidated candidate design refinement
+- Owner-approved next runtime candidate is one consolidated PR after release #51449039433 completes. Preserve #1119 optional-lane route and test it with #1124 cases; implement submitted-post reconciliation, unavailable status, post-only fail-closed gating across Workflow and legacy paths, and replay-stable report `recordedAt` while retaining logical `finishedAt`.
+- Missing/invalid `startedAt` in a submitted post record must make the UTC count unavailable, not silently exclude it. Propagate positively identified Cloudflare D1 daily-resource-limit errors. Do not reuse #1123's count-all-intents implementation. Test cases from #1125 require this correction.
+
+### 2026-12-23T22:12:16Z — independent production read-back during #1119 release wait
+- Cloudflare deployments API confirms Worker v358 version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic. Cron remains `15,45 * * * *`.
+- Controlled release #51449039433 remains in progress at safe-gap step 22 on SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` remains uploaded but undeployed. Next natural heartbeat 22:15 Profile A; review 22:30.
