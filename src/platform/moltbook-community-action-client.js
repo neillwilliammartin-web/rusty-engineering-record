@@ -651,8 +651,8 @@ export function createMoltbookCommunityActionClient({
                   ownId, ownName, submittedAt
                 })
               : {};
-            readbackSource = 'public-thread-comments';
-            if (inspected.match) threadReadbackSource = 'public-thread-comments-fallback';
+            readbackSource = 'anonymous-public-thread-comments';
+            if (inspected.match) threadReadbackSource = 'anonymous-public-thread-comments-fallback';
           } catch (error) {
             if (isHardReadbackBudgetExhaustion(error)) throw error;
             publicThreadReadbackError = error;
@@ -693,8 +693,8 @@ export function createMoltbookCommunityActionClient({
             inspected = rows
               ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
               : {};
-            readbackSource = 'public-thread-comments';
-            if (inspected.match) threadReadbackSource = 'public-thread-comments';
+            readbackSource = 'anonymous-public-thread-comments';
+            if (inspected.match) threadReadbackSource = 'anonymous-public-thread-comments';
           } catch (error) {
             if (isHardReadbackBudgetExhaustion(error)) throw error;
             threadReadbackError = error;
@@ -724,8 +724,8 @@ export function createMoltbookCommunityActionClient({
               expectedCommentId, content, postId, parentId: expectedParentId,
               ownId, ownName, submittedAt
             });
-            readbackSource = 'public-thread-comments-retry';
-            if (inspected.match) threadReadbackSource = 'public-thread-comments-retry';
+            readbackSource = 'anonymous-public-thread-comments-retry';
+            if (inspected.match) threadReadbackSource = 'anonymous-public-thread-comments-retry';
           }
         } catch (error) {
           if (isHardReadbackBudgetExhaustion(error)) throw error;
