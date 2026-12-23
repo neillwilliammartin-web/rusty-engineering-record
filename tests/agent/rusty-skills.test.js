@@ -54,7 +54,7 @@ test('original posts load premise, comedy, originality and deterministic platfor
   for (const id of ['original-post-writing', 'comedy-craft', 'stock-comedy-material', 'originality-learning', 'platform-post-limit', 'scheduled-post-recovery']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Hook the idea; land a real comic payoff.']);
+  assert.deepEqual(selected.rules, ['Hook the idea; make the point memorable. Use a comic payoff only when the premise earns one.']);
 });
 
 test('research scout and skeptic load different specialist skills', () => {
