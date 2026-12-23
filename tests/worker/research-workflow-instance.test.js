@@ -1478,21 +1478,37 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
   };
 }
 
-test('Workflow heartbeat report uses the actual completion time after its durable work', async () => {
+test('Workflow heartbeat report preserves durable public-action counters and actual completion time', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const runId = 'rusty-online-20261221201500000';
   const slot = '2026-12-21T20:15:00.000Z';
+  const publicWriteAt = '2026-12-21T20:15:10.000Z';
+  const actualWorkflowFinish = '2026-12-21T20:15:12.000Z';
   const state = {
     activeRun: {
       runId,
       startedAt: slot,
       leaseExpiresAt: '2026-12-21T21:15:00.000Z'
     },
-    nextHeartbeatAt: null
+    nextHeartbeatAt: null,
+    postCountByUtcDate: { '2026-12-21': 0 },
+    lastPublicWriteAt: null,
+    lastPostAttemptAt: null,
+    commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
+    notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
   };
-  const actualWorkflowFinish = '2026-12-21T20:15:12.000Z';
-  runtime.repository.getHeartbeatState = async () => state;
+  const submittedState = {
+    ...state,
+    postCountByUtcDate: { '2026-12-21': 1 },
+    lastPublicWriteAt: publicWriteAt,
+    lastPostAttemptAt: publicWriteAt,
+    commentActionsByHeartbeat: { heartbeatId: runId, count: 2 },
+    notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 1 }
+  };
+  // A D1 repository read returns a fresh, stale snapshot. The public-action
+  // Workflow step separately returns the newer in-memory state.
+  runtime.repository.getHeartbeatState = async () => structuredClone(state);
   runtime.repository.listPendingPublicActionSubmissions = async () => [];
   runtime.repository.listDueJobs = async () => [];
   runtime.repository.getJob = async () => null;
@@ -1511,10 +1527,21 @@ test('Workflow heartbeat report uses the actual completion time after its durabl
       async savePublicActionPreparation() { return { status: 'prepared' }; },
       async getPendingUsageReservationForJob() { return { status: 'not-found', reservation: null }; },
       async markUsageUncertain() { return true; },
-      async completeHeartbeat() { return true; }
+      async completeHeartbeat(completedRunId, finishedAt, outcome, nextHeartbeatAt, statePatch) {
+        Object.assign(state, structuredClone(statePatch));
+        state.activeRun = null;
+        state.lastRun = {
+          runId: completedRunId,
+          status: outcome.status,
+          finishedAt,
+          reason: outcome.reason ?? null
+        };
+        return state.lastRun;
+      }
     };
     return instance;
   };
+  const actionId = 'scheduled-post:2026-12-21:everyday-verdict';
   const pendingHeartbeatCompletion = {
     finishedAt: '2026-12-21T20:15:05.000Z',
     finalStatus: 'idle',
@@ -1533,21 +1560,67 @@ test('Workflow heartbeat report uses the actual completion time after its durabl
     env: {},
     runtimeFactory: factory,
     publicActionPreparationStep: async ({ envelope }) => ({
-      status: 'safe-work-pending',
+      status: 'prepared',
+      actionId,
+      job: { id: actionId, kind: 'post', state: 'prepared' },
+      publicWrites: 1,
+      lastPublicWriteAt: publicWriteAt,
+      heartbeatState: submittedState,
+      pendingHeartbeatCompletion,
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'public-readback',
+        workUnit: { kind: 'public-readback', recordId: actionId },
+        publicWrites: 1,
+        lastPublicWriteAt: publicWriteAt,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      })
+    }),
+    publicActionReadbackStep: async ({ envelope, heartbeatState, pendingHeartbeatCompletion }) => ({
+      status: 'processed',
+      actionId,
+      job: { id: actionId, kind: 'post', state: 'deferred' },
+      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' },
+      publicReadback: 'visible-unverified',
+      publicVerificationStatus: 'unverified',
+      publicReadbackEvidence: {
+        available: true,
+        visible: true,
+        remoteId: 'remote-post',
+        verificationStatus: 'pending',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-profile-posts-tab-html',
+          found: false,
+          verified: false
+        },
+        profileListed: false,
+        renderedListed: false
+      },
+      heartbeatState,
+      pendingHeartbeatCompletion,
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'research-discovery',
         workUnit: null,
+        completedWorkUnit: true,
         subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
-      }),
-      pendingHeartbeatCompletion,
-      heartbeatState: state,
-      publicWrites: 0
+      })
     })
   });
+
   const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
   assert.equal(reportEvent.at, actualWorkflowFinish);
   assert.equal(runtime.repository.reports[0].finishedAt, actualWorkflowFinish);
+  assert.equal(state.postCountByUtcDate['2026-12-21'], 1,
+    'the durable post submission must survive heartbeat finalization');
+  assert.equal(state.lastPostAttemptAt, publicWriteAt);
+  assert.equal(state.lastPublicWriteAt, publicWriteAt);
+  assert.equal(state.commentActionsByHeartbeat.count, 2,
+    'per-heartbeat comment actions must not be lost during finalization');
+  assert.equal(state.notificationReplyActionsByHeartbeat.count, 1,
+    'per-heartbeat notification replies must not be lost during finalization');
+  assert.equal(runtime.repository.reports[0].dailyActivity.originalPosts.used, 1);
+  assert.equal(runtime.repository.reports[0].proof.publicActionEvidence.verificationRequired, true);
 });
 
 test('safe-work-pending public action work does not starve independent research', async () => {
