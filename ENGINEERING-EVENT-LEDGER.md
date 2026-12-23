@@ -255,3 +255,23 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Keep as sole next runtime candidate, but reapply/rebase onto the final #1119 release SHA after current promotion completes; rerun all exact-head gates before merge.
 - No production changes from #1121.
 
+
+### 2026-12-23T22:06:55Z — PR #1121 closed unmerged
+- Diagnostics-only PR #1121 closed unmerged; head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` was based on superseded pre-#1119 SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. No runtime change merged or deployed. Defer diagnostics until after the current controlled release.
+
+### 2026-12-23T22:08:26Z–22:08:30Z — duplicate candidate cleanup
+- PRs #1123, #1124 and #1125 closed unmerged; branches retained for audit/reuse. No production change from those PRs.
+
+### 2026-12-23T22:08:56Z — documentation PR #1126 merged
+- PR #1126 merged to `main`; merge SHA `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`, PR head `6a3003bbfd7b3b80a9bad0caa67a3cb68c1c8d6b`. Ten Markdown files only; no runtime, workflow, D1, secret, binding, Cron, quota, Worker traffic or public action changed.
+
+### 2026-12-23T22:09:36Z — resume checkpoint refreshed
+- Production remains v358 at 100%; PR #1119 controlled release #51449039433 still at safe-gap step 22. v359 staged only. Next natural 22:15 Profile A and 22:45 Profile B checks; no open PRs at 22:09:08Z.
+- Next consolidated candidate after release: guarded optional final-submolt route + report updatedAt actual completion clock (logical finishedAt stable) + daily post count from durable submitted-action records only.
+- `recorded_at`: `2026-12-23T22:09:36Z`.
+
+
+### 2026-12-23T22:11:26Z — nine-file operator checkpoint committed
+- Commit `de8a7cf456da5aa6cc4afb4342bac37669bd128c` persisted the PR #1121/#1123–#1125 closure corrections and v358/v359 safe-gap resume point across nine Markdown files.
+- The source-state observation was prepared at `22:09:36Z`; the GitHub commit's authoritative author timestamp is `22:11:26Z`. The prior draft label `recorded_at=22:09:36Z` is corrected to `prepared_at=22:09:36Z` and `persisted_in_commit_at=22:11:26Z`.
+- Correction note prepared `22:11:43Z`; GitHub commit metadata is the authority for the correction commit's own timestamp.

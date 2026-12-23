@@ -1,3 +1,16 @@
+# Branch and PR status — 23 December 2026, 22:09 UTC
+
+- Production branch `rusty-production-release-20261211` head: `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69` (merged PR #1119).
+- Live Cloudflare Worker v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic.
+- Controlled release #51449039433: IN PROGRESS, step 22 safe-gap wait; 21 prior steps passed. v359 stage `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded 22:06:36.227210Z, not deployed. Cron unchanged.
+- PR #1119 merged 22:04:53Z. PR #1116, #1121, #1122, #1123, #1124 and #1125 are closed unmerged where applicable; #1112 is an earlier merged release. PR #1126 documentation merged 22:08:56Z to main as `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`.
+- Open PR list empty at 22:09:08Z. No competing runtime candidate.
+- Next: natural 22:15 Profile A / review 22:30; safe gap 22:25–22:35; natural 22:45 Profile B / review 23:00.
+
+**prepared_at:** `2026-12-23T22:09:36Z`; **persisted_in_commit_at:** `2026-12-23T22:11:26Z`. Older entries below are historical.
+
+---
+
 ## 23 December 2026, 22:06 UTC — PR #1119 merged; v359 uploaded, safe-gap wait active
 
 **Production remains v358 at 100%. PR #1119 is merged; its controlled release is IN PROGRESS.**
