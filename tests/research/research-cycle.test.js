@@ -124,7 +124,7 @@ test('research source diagnostics and warning details survive as one durable per
   assert.ok(result.warnings.some(warning => warning.includes('search:rotating-topic')));
 });
 
-test('Profile B splits joined-conversation post and comments reads across the optional and protected thread lanes', async t => {
+test('Profile B uses saved joined-conversation metadata and one protected thread read without spending optional research', async t => {
   const { repository } = await temporaryRepository(t);
   const now = '2026-12-16T16:00:00.000Z';
   for (let index = 0; index < 5; index += 1) {
@@ -153,7 +153,6 @@ test('Profile B splits joined-conversation post and comments reads across the op
       }),
       async getDiscussionThread(id, options) {
         conversationReads += 1;
-        optionalRemaining -= 1;
         threadReadRemaining -= 1;
         assert.equal(options.post.id, id);
         return { available: true, post: options.post, comments: [] };
@@ -170,7 +169,7 @@ test('Profile B splits joined-conversation post and comments reads across the op
   });
   assert.equal(conversationReads, 1, 'Profile B checks only one old conversation before fresh discovery');
   assert.equal(discussionReads, 1, 'fresh discovery still runs with its full seven-request reserve');
-  assert.equal(optionalRemaining, 0, 'the full post snapshot uses the single optional request');
+  assert.equal(optionalRemaining, 1, 'saved joined-conversation metadata avoids the optional full-post request');
   assert.equal(threadReadRemaining, 2, 'live comments use one protected thread-read request');
   assert.equal(result.conversationsChecked, 1);
 });
