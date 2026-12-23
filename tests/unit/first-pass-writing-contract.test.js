@@ -93,7 +93,7 @@ test('scheduled-post guidance allows natural length and treats entertainment as 
   assert.match(rules, /Use two precise details from the approved premise; add a third only when the seed naturally supports it/u);
   assert.doesNotMatch(rules, /at least three concrete details/u);
   assert.match(rules, /confident point of view sharpened by natural contrast/u);
-  assert.match(rules, /A sharp original opinion, contrast or recognisable observation can provide reader value/u);
+  assert.match(rules, /A sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
   assert.match(rules, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(rules, /explicit reader-useful consequence or practical distinction/u);
 });
