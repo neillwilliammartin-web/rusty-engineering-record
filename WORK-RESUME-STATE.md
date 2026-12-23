@@ -1,3 +1,22 @@
+# Resume state — 23 December 2026, 20:34 UTC
+
+Resume from this exact checkpoint. Do not repeat completed work.
+
+1. Read current UTC, then read the Notion Rusty Heartbeat Control Board and Heartbeat Timetable. Both were updated at 20:32 UTC with the owner-approved Rusty evolution objective and ChatGPT timeout/network/streaming resilience rules.
+2. Last verified production position: Worker v350, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, 100% traffic; source `a3c13bf03a76791111e773cc609184d0d8923138`; Cron `15,45 * * * *` UTC. Reconfirm before release.
+3. Natural 20:15 Profile A heartbeat `rusty-online-20261223201500000`: Workflow complete, 39,558 ms wall, 344 ms CPU, 51 RPC calls; no error-level Worker events in exact 20:15–20:17 window. Scheduled post challenge API-verified after two passes; later receipt saved/published/verified, post ID `a39e2283-4751-4871-b23a-beb68eca819f`. Rendered green badge still requires fresh public readback. Do not confuse API verification with rendered badge proof.
+4. Old comment `747c82fd-7940-48e3-bb4d-85f1aee22664` remains pending/visible-unverified and quarantined. Never retry, duplicate or replay its consumed challenge.
+5. First confirmed parser false-hold candidate: two-claw scalar total phrased “one lobster claw exerts 26 newtons and the other exerts 14 newtons” is rejected because the grammar insists on “the other claw” repeated. Add a narrow, source-grounded ellipsis form with exactly two force units, two exertion verbs, an explicit first claw antecedent, “the other” between operands, and a scalar total-force question. Preserve holds for net/resultant, rival sources, generic force totals and missing exertion.
+6. Two platform 400 rejections include a decimal-place hint. Code currently formats all numeric answers with `toFixed(2)`; exact submitted answer strings are not retained in D1. Do not change formatting without proof. Four other local holds need exact classification. Missing-challenge comment behaviour remains conservative until raw response/status and public readback prove no challenge means immediate publication.
+7. Next: inspect exact release-branch source/tests, then create one consolidated runtime candidate from exact branch head. Add positive and negative regression tests for the two-claw ellipsis. Include further changes only when proven. Run exact-SHA Source CI, fast feedback, first-pass writing, offline CPU profile and protected workflow parity. No bypass.
+8. No production code or resources changed during this report. No D1 writes/migrations, Cron/binding/secret/model/quota/action-limit changes, Worker restart/pause, synthetic heartbeat/public action, challenge replay, paid service or separate observer job.
+9. Owner-approved long-term goal: dependable Cockney Rusty, first-pass writing and correct challenge handling first; then self-education, research, skill/capability expansion and proactive evidence-backed improvement proposals. Keep a learning ledger and controlled improvement loop.
+10. Session resilience is mandatory: treat ChatGPT as unreliable transport; use GitHub handover/resume and remote read-back as durable state. Maintain one resume checkpoint and one runtime candidate. Small resumable steps; sequence dependent writes. After timeouts/stream interruption, inspect remote state before retrying. Never blindly repeat writes, merges, deployments, public actions or tests. Pin tests to exact SHA and preserve known-good deployments.
+
+**Immediate next action:** add the narrow two-claw grammar and regression tests to one candidate branch; no production change until all exact-SHA gates pass.
+
+---
+
 # Resume state — 23 December 2026, 20:32 UTC
 
 1. **Current task:** consolidate the verification solver and first-pass writing reliability fixes using the exact 20:15 Profile A evidence. Do not generate the full heartbeat report yet; owner requested the fix section only.
