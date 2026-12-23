@@ -1,5 +1,4 @@
 import { createScheduledHandler } from './scheduled-handler.js';
-import { createPostHogHeartbeatReporter, withPostHogHeartbeatReporting } from './posthog-telemetry.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 
@@ -163,9 +162,36 @@ export function createWorker({
   preflight = createRuntime === createReleaseRuntime ? readOperationModePreflight : null
 } = {}) {
   const scheduled = createScheduledHandler({ createRuntime, logger, preflight });
-  const reportHeartbeat = createPostHogHeartbeatReporter();
   return Object.freeze({
-    scheduled: withPostHogHeartbeatReporting(scheduled, reportHeartbeat)
+    scheduled(controller, env, context) {
+      const execution = Promise.resolve().then(() => scheduled(controller, env));
+      if (typeof context?.waitUntil === 'function') {
+        const report = (result, error) => import('./posthog-telemetry.js')
+          .then(({ createPostHogHeartbeatReporter }) =>
+            createPostHogHeartbeatReporter()({
+              env,
+              result,
+              error,
+              scheduledTime: controller?.scheduledTime
+            })
+          )
+          .catch(() => false);
+        const telemetry = execution.then(
+          result => (result?.workflowInstanceId ||
+            result?.action === 'workflow-started' ||
+            result?.action === 'workflow-already-exists')
+            ? false
+            : report(result, null),
+          error => report(null, error)
+        ).catch(() => false);
+        try {
+          context.waitUntil(telemetry);
+        } catch {
+          // Telemetry must never affect the scheduled heartbeat.
+        }
+      }
+      return execution;
+    }
   });
 }
 
