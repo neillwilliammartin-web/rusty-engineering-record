@@ -30,14 +30,11 @@ jobs:
     uses: ./.github/workflows/rusty-candidate-offline-cpu-profile.yml
 
   validate-and-deploy:
-    # Serialize only the production promotion. Post-release monitoring runs independently below.
+    # Serialize only production promotion. Post-release monitoring stays in the existing heartbeat reports.
     concurrency:
       group: rusty-controlled-production-promotion
       cancel-in-progress: false
     needs: offline-cpu-profile
-    outputs:
-      candidate_version_id: ${{ steps.candidate_version.outputs.version_id }}
-      promoted_at: ${{ steps.promote_candidate.outputs.promoted_at }}
 # Workflow-only maintenance does not trigger a production deployment.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
