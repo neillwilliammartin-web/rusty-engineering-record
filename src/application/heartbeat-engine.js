@@ -832,6 +832,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   // new evidence just spends more Neurons on another weak draft.
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
+    'ai-post-ai-writing-pipeline-error',
+    'ai-post-ai-response-empty',
+    'ai-post-ai-response-malformed',
     'ai-post-ai-response-output-limited',
     'scheduled-post-slot-expired'
   ]);
