@@ -90,3 +90,12 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Seven Markdown files updated: `BRANCH-AND-PR-STATUS.md`, `CURRENT-HANDOVER-2026-12-23-1925.md`, `CURRENT-STATUS.md`, `OPERATOR-HANDBOOK.md`, `README.md`, `RELEASE-RUNBOOK.md`, `RUSTY-COMPLETION-REGISTER.md`.
 - Documentation-only: no runtime source, workflow, D1, secret, binding, Cron or production resource change. No open PR remains; no runtime/code candidate is active.
 - Record written at `2026-12-23T20:59:44Z`. Operational validation of v352 remains pending until the natural 21:15 heartbeat is assessed at 21:30 UTC.
+
+
+### 2026-12-23T21:02:41Z — PR #1098 merged; v353 release candidate checks running
+- PR #1098 merged to `rusty-production-release-20261211` at `21:02:41Z`; merge SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; PR head `75ded8055c6de9bc4aa7a85f6cc1186998673d10`.
+- Exact PR-head gates passed: #51437177813 Source CI, #51437177943 offline verification regression, #51437178106 first-pass writing, #51437177808 fast feedback, #51437177930 offline CPU profile.
+- Change is diagnostic-only: captures bounded required decimal precision from explicit platform feedback and the submitted precision/match status; numeric strings remain redacted, answer value is not persisted, no formatter/solver/retry behaviour changed.
+- Merge was confirmed by read-back after a 405 “Merge already in progress” response; no blind retry.
+- Exact merged-SHA runs started 21:02:44Z: Source CI #51437413609, first-pass #51437413467, controlled release #51437413495. At 21:03:04Z, first-pass SUCCESS, Source CI IN_PROGRESS, release IN_PROGRESS at offline CPU profile. No deployment yet confirmed.
+- Record time 21:03:04Z.
