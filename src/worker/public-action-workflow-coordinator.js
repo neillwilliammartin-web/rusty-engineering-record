@@ -41,7 +41,7 @@ function mergeWorkflowPostCountReadbackState(persistedState, observedState, hear
   const statuses = { ...(merged.postCountReadbackStatusByUtcDate ?? {}) };
   const counts = { ...(merged.postCountByUtcDate ?? {}) };
   for (const [utcDate, candidate] of Object.entries(observedStatuses)) {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(utcDate) ||
+    if (!/^\d{4}-\d{2}-\d{2}$/u.test(utcDate) ||
         candidate?.heartbeatId !== heartbeatId ||
         !['available', 'unavailable'].includes(candidate.status) ||
         !Number.isFinite(Date.parse(candidate.checkedAt ?? ''))) continue;

@@ -960,7 +960,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getSubmittedPostAttemptCountForUtcDate(utcDate) {
       const day = text(utcDate, 'utcDate');
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(day)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) {
         throw new TypeError('utcDate must be a YYYY-MM-DD UTC date');
       }
       const dayMs = Date.parse(day + 'T00:00:00.000Z');

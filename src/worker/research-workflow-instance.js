@@ -1100,7 +1100,7 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
     const statuses = { ...(persistedState?.postCountReadbackStatusByUtcDate ?? {}) };
     const postCounts = { ...(persistedState?.postCountByUtcDate ?? {}) };
     for (const [utcDate, candidate] of Object.entries(observedStatuses)) {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(utcDate) ||
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(utcDate) ||
           candidate?.heartbeatId !== heartbeatId ||
           !['available', 'unavailable'].includes(candidate.status) ||
           !Number.isFinite(Date.parse(candidate.checkedAt ?? ''))) continue;
