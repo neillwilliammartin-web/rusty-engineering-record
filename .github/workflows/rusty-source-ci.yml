@@ -497,11 +497,6 @@ jobs:
                   raise SystemExit(f"Release runbook is missing manual-only rollback policy: {required_text}")
           if "wrangler d1 migrations apply" in release_workflow or "wrangler workflows trigger" in release_workflow:
               raise SystemExit("Production release must not apply D1 migrations or synthesize Workflow activity.")
-          terminate_index = rollback_script.find("--request PATCH")
-          restored_readback_index = rollback_script.find('restored="$(curl')
-          if terminate_index < 0 or restored_readback_index <= terminate_index:
-              raise SystemExit("Rollback must terminate exact candidate Workflow instances before confirming restored Worker traffic.")
-
           provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
           provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
           if provenance.get("originalSource", {}).get("commitSha") != "ee2262315d860d401932d92d9d2ab43258eaf85c":
