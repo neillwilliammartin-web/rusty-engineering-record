@@ -2071,7 +2071,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Every non-skipped reply needs a clear, varied stance and natural East End rhythm, one useful reader-value point/i);
+  assert.match(prompt, /A clear stance is welcome when it adds value; never manufacture agreement or disagreement/i);
+  assert.match(prompt, /Make reader value explicit with a reason and one precise source detail/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
