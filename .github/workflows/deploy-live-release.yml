@@ -1025,7 +1025,7 @@ jobs:
                   "$workflow_url/instances/$instance_id" > "$current_file"
                 current_status="$(jq -r '.result.status // empty' "$current_file")"
                 case "$current_status" in
-                  complete|errored|terminated) ;;
+                  complete|errored|terminated|rollingBack) ;;
                   *)
                     echo "::error::Candidate Workflow instance $instance_id could not be terminated or proven terminal (HTTP $termination_http_status, status $current_status)."
                     cat "$termination_file"
