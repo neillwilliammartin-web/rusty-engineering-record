@@ -7,6 +7,15 @@
 - This supersedes the preceding note that described #1102 as open. No open PR or runtime candidate remains.
 - Production remains Worker v354 at 100%; next natural heartbeat 21:15 UTC Profile A, review 21:30 UTC; operational acceptance pending.
 - Recorded at 21:08:03Z.
+
+
+## 2026-12-23T21:07:32Z — documentation PR #1103 merged; duplicate PRs closed
+- PR #1103 merged to `main` at `2026-12-23T21:07:32Z`; merge commit `b1df58ab9ba501767ce257f34e2a54ef530f6e1a`; head `8160e76c91623187ed23d4389b4e2551f0cb5402`; base `52d1b4b0633f45ab71fd9000d2d53c86fa6a1074`.
+- Five operator-facing Markdown files reconciled to v354. No runtime source or production configuration changed.
+- PR #1101 closed unmerged at 21:06:50Z due conflicts with newer main docs; PR #1102 closed unmerged at 21:07:45Z as superseded by #1103. GitHub open-PR list returned empty at 21:07:58Z.
+- This supersedes the preceding note that described #1102 as open. No open PR or runtime candidate remains.
+- Production remains Worker v354 at 100%; next natural heartbeat 21:15 UTC Profile A, review 21:30 UTC; operational acceptance pending.
+- Recorded at 21:08:03Z.
 # Current resume checkpoint — 2026-12-23T20:39:40Z
 
 **Next action:** inspect release workflow 51432694082 for merge SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`. It was still running at 2026-12-23T20:39:11Z. If successful, independently read back Cloudflare Worker version, deployment ID and 100% traffic. Do not claim deployment until both are verified. Do not begin another runtime patch/release until this one resolves.
