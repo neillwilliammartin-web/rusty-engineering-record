@@ -797,8 +797,8 @@ test('durable Workflow loop stops after one incomplete unit instead of retrying 
   assert.equal(stepNames.length, 1);
 });
 
-test('durable Workflow loop respects the 53-work-step ceiling before creating a step or runtime', async () => {
-  const current = envelope({ phase: 'conversation', workUnit: { kind: 'conversation', recordId: 'conversation:ceiling' }, stepCount: 53 });
+test('durable Workflow loop respects the 48-work-step ceiling before creating a step or runtime', async () => {
+  const current = envelope({ phase: 'conversation', workUnit: { kind: 'conversation', recordId: 'conversation:ceiling' }, stepCount: 48 });
   let stepCalls = 0;
   let runtimeCalls = 0;
   const outcome = await runResearchWorkflowLoop({
@@ -815,12 +815,12 @@ test('durable Workflow loop respects the 53-work-step ceiling before creating a 
   assert.equal(runtimeCalls, 0);
 });
 
-test('the 53-work-step ceiling preserves an active unit without creating a fresh runtime', async () => {
+test('the 48-work-step ceiling preserves an active unit without creating a fresh runtime', async () => {
   const activeUnit = { kind: 'conversation', recordId: 'conversation:keep-for-next-slot' };
   const current = envelope({
     phase: 'conversation',
     workUnit: activeUnit,
-    stepCount: 53
+    stepCount: 48
   });
   let runtimeCreated = false;
 
