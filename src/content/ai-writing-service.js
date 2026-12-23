@@ -415,6 +415,9 @@ function buildRecentCommentStyleGuard(history) {
     ['proper', /\bproper\b/iu]
   ].filter(([, pattern]) => count(pattern) >= 2).map(([term]) => term);
   const avoidFrames = [];
+  if (count(/\bbecause\b/iu) >= 2) avoidFrames.push('because-led explanation');
+  if (count(/\bwhich means\b/iu) >= 2) avoidFrames.push('which-means ending');
+  if (count(/\b(?:that|this|it) means\b/iu) >= 2) avoidFrames.push('means-led explanation');
   if (count(/^\s*(?:the|this)\s+(?:text|post|source|thread)\s+(?:says|points?\s+out|argues|explains)\b/imu) >= 2) {
     avoidFrames.push('source-summary opening');
   }
@@ -1394,7 +1397,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ...(guard ? { recentStyleGuard: {
             window: guard.window,
             avoidTerms: briefStrings(guard.avoidTerms, 1, 18),
-            avoidFrames: briefStrings(guard.avoidFrames, 1, 26),
+            avoidFrames: briefStrings(guard.avoidFrames, 3, 26),
             avoidOpenings: briefStrings(guard.avoidOpenings, 1, 24),
             avoidOpeningModes: briefStrings(guard.avoidOpeningModes, 2, 36),
             avoidCommunities: briefStrings(guard.avoidCommunities, 2, 48),
@@ -1694,8 +1697,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   }
                 : { text: briefText(item?.text, inputLimit <= 5_000 ? 24 : 32) });
               const postFeedback = Array.isArray(compactBriefSource.writingFeedbackRules)
-                ? compactBriefSource.writingFeedbackRules.slice(0, 4)
-                    .map(item => briefText(item, inputLimit <= 2_000 ? 35 : 220))
+                ? compactBriefSource.writingFeedbackRules.slice(0, inputLimit <= 5_000 ? 5 : 6)
+                    .map(item => briefText(item, inputLimit <= 2_000 ? 35 : inputLimit <= 5_000 ? 80 : 220))
                 : [];
               if (inputLimit <= 2_000) {
                 return {
@@ -1733,10 +1736,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactDiscussionPrompt
           ? {
               kind: 'comment',
-              instruction: briefText(brief.instruction, 520),
+              instruction: briefText(brief.instruction, 300),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 52)) : [],
-              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
+                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 40)) : [],
+              ...(brief.recentStyleGuard ? { recentStyleGuard: {
+                avoidOpeningModes: briefStrings(brief.recentStyleGuard.avoidOpeningModes, 3, 24),
+                avoidFrames: briefStrings(brief.recentStyleGuard.avoidFrames, 3, 28),
+                avoidClosers: briefStrings(brief.recentStyleGuard.avoidClosers, 3, 24),
+                avoidCategories: briefStrings(brief.recentStyleGuard.avoidCategories, 3, 24),
+                avoidMechanisms: briefStrings(brief.recentStyleGuard.avoidMechanisms, 3, 24),
+                avoidCommunities: briefStrings(brief.recentStyleGuard.avoidCommunities, 2, 24)
+              } } : {})
             }
         : {
             instruction: compactScheduledPostPrompt
