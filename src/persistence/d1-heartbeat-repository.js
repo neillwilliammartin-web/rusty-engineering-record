@@ -43,6 +43,19 @@ function iso(value, field) {
   if (!Number.isFinite(ms)) throw new TypeError(`${field} must be a valid date`);
   return new Date(ms).toISOString();
 }
+
+function naturalHeartbeatSlotAt(value) {
+  const date = new Date(Date.parse(value));
+  if (!Number.isFinite(date.getTime())) throw new TypeError('heartbeat slot time must be valid');
+  const minute = date.getUTCMinutes();
+  if (minute >= 45) date.setUTCMinutes(45, 0, 0);
+  else if (minute >= 15) date.setUTCMinutes(15, 0, 0);
+  else {
+    date.setUTCHours(date.getUTCHours() - 1);
+    date.setUTCMinutes(45, 0, 0);
+  }
+  return date.toISOString();
+}
 function parse(row) {
   if (!row) return null;
   try { return JSON.parse(row.payload_json); }
@@ -372,10 +385,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const state = (await get('heartbeat_state','singleton')) ?? {
         activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[]
       };
-      const utcDate = now().slice(0, 10);
+      const readbackAt = now();
+      const utcDate = readbackAt.slice(0, 10);
+      const slotAt = naturalHeartbeatSlotAt(readbackAt);
+      const readbackSlots = { ...(state.postCountReadbackSlotAtByUtcDate ?? {}) };
+      const statuses = { ...(state.postCountReadbackStatusByUtcDate ?? {}) };
+      if (readbackSlots[utcDate] === slotAt) {
+        state.postCountReadbackStatusByUtcDate = statuses;
+        return state;
+      }
+      readbackSlots[utcDate] = slotAt;
       const start = utcDate + 'T00:00:00.000Z';
       const end = new Date(Date.parse(start) + 24 * 60 * 60_000).toISOString();
-      const statuses = { ...(state.postCountReadbackStatusByUtcDate ?? {}) };
       try {
         const row = await first(
           `SELECT COUNT(*) AS count
@@ -404,6 +425,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (isD1DailyResourceLimitError(error)) throw error;
         statuses[utcDate] = 'unavailable';
       }
+      state.postCountReadbackSlotAtByUtcDate = { [utcDate]: slotAt };
       state.postCountReadbackStatusByUtcDate = statuses;
       return state;
     },
