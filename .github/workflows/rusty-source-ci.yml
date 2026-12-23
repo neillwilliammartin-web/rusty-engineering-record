@@ -25,8 +25,6 @@ on:
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/deploy-live-release.yml"
-      - ".github/workflows/manual-emergency-rollback.yml"
-      - ".github/workflows/manual-emergency-rollback.yml"
       - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
@@ -49,7 +47,6 @@ on:
       - ".github/workflows/first-pass-writing-regression.yml"
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - ".github/workflows/deploy-live-release.yml"
-      - ".github/workflows/manual-emergency-rollback.yml"
       - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
@@ -101,7 +98,6 @@ jobs:
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"push"},
-              ".github/workflows/manual-emergency-rollback.yml": {"workflow_dispatch"},
               ".github/workflows/rusty-candidate-offline-cpu-profile.yml": {"workflow_dispatch", "workflow_call", "pull_request"},
           }
           for filename, expected in expected_events.items():
@@ -276,6 +272,26 @@ jobs:
               if required_gate not in release_condition:
                   raise SystemExit("Production release is missing its owner-only merge-push authorisation gate.")
           release_steps = release_job["steps"]
+
+          # No unattended release/watchdog workflow may roll back a Worker or
+          # terminate/delete the production Workflow. The one separately
+          # owner-triggered manual emergency workflow is validated below.
+          forbidden_automatic_actions = [
+              "wrangler rollback",
+              "wrangler versions rollback",
+              "--request PATCH",
+              "--request DELETE",
+              '"status":"terminate"',
+          ]
+          for workflow_path in Path(".github/workflows").glob("*.yml"):
+              if workflow_path.name in {"rusty-source-ci.yml", "rusty-manual-emergency-rollback.yml"}:
+                  continue
+              workflow_text = workflow_path.read_text(encoding="utf-8")
+              for forbidden_action in forbidden_automatic_actions:
+                  if forbidden_action in workflow_text:
+                      raise SystemExit(
+                          f"Automatic rollback/Workflow mutation is prohibited: {workflow_path} contains {forbidden_action}."
+                      )
           if "Authorize the owner-merged PR and verify the exact current release-branch head" not in [step.get("name", "") for step in release_steps]:
               raise SystemExit("Production promotion must verify the owner-merged PR and exact current branch head.")
           authorisation_step = next(step for step in release_steps if step.get("name", "") == "Authorize the owner-merged PR and verify the exact current release-branch head")
@@ -301,7 +317,7 @@ jobs:
           stage_upload_step = "Upload the exact validated candidate as an undeployed Worker version"
           stage_promote_step = "Promote the exact legacy-safe staging version to 100 percent"
           stage_verify_step = "Verify the staging Worker is live with legacy Cron fallback and no Workflow binding"
-          capture_previous_step = "Capture the current production Worker version for manual emergency recovery"
+          capture_previous_step = "Capture the current 100 percent Worker version as a manual emergency reference"
           confirm_cron_step = "Confirm the existing production Cron schedule before staging"
           workflow_preflight_step = "Record whether the approved Workflow resource already exists before staging"
           create_workflow_step = "Create the approved production Workflow resource against the staged class"
@@ -315,14 +331,14 @@ jobs:
           workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
           traffic_step = "Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged"
           post_activation_step = "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU"
-          repair_step_name = "Record post-activation failure for repair-forward recovery"
+          failure_record_step_name = "Record failed post-promotion verification without changing production state"
 
           for required_step in [
               proof_artifact_step, stage_upload_step, stage_promote_step, stage_verify_step,
               capture_previous_step, confirm_cron_step, workflow_preflight_step, create_workflow_step,
               pre_promotion_workflow_check, stage_safe_gap_step, final_upload_step,
               final_safe_gap_step, final_promote_step, bundle_verify_step,
-              workflow_verification_step, traffic_step, post_activation_step, repair_step_name
+              workflow_verification_step, traffic_step, post_activation_step, failure_record_step_name
           ]:
               if release_step_names.count(required_step) != 1:
                   raise SystemExit(f"Two-stage production release is missing exactly one required step: {required_step}")
@@ -334,13 +350,13 @@ jobs:
           if release_step_names.count("Recheck current release head immediately before deployment") != 1:
               raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
           if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index(capture_previous_step):
-              raise SystemExit("Release-head freshness check must immediately precede capture of the manual emergency recovery version.")
+              raise SystemExit("Release-head freshness check must immediately precede capture of the manual emergency version reference.")
 
           positions = {name: release_step_names.index(name) for name in [
               capture_previous_step, confirm_cron_step, workflow_preflight_step, stage_upload_step,
               stage_safe_gap_step, stage_promote_step, stage_verify_step, create_workflow_step,
               pre_promotion_workflow_check, final_upload_step, final_safe_gap_step, final_promote_step,
-              bundle_verify_step, workflow_verification_step, traffic_step, post_activation_step, repair_step_name
+              bundle_verify_step, workflow_verification_step, traffic_step, post_activation_step, failure_record_step_name
           ]}
           if not (
               positions[capture_previous_step] < positions[confirm_cron_step] < positions[workflow_preflight_step] <
@@ -348,9 +364,9 @@ jobs:
               positions[stage_verify_step] < positions[create_workflow_step] < positions[pre_promotion_workflow_check] <
               positions[final_upload_step] < positions[final_safe_gap_step] < positions[final_promote_step] <
               positions[bundle_verify_step] < positions[workflow_verification_step] < positions[traffic_step] <
-              positions[post_activation_step] < positions[repair_step_name]
+              positions[post_activation_step] < positions[failure_record_step_name]
           ):
-              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and record repair-forward state last.")
+              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and record post-promotion failure read-only last.")
 
           upload_scripts = {
               stage_upload_step: ("wrangler.production-stage.jsonc", '"$RELEASE_SHA-stage"'),
@@ -466,51 +482,58 @@ jobs:
           if "wrangler workflows trigger" in post_activation_script:
               raise SystemExit("Post-activation acceptance must never synthesize a Workflow heartbeat.")
 
-          repair_step = next((step for step in release_steps if step.get("name", "") == repair_step_name), None)
-          repair_script = repair_step.get("run", "") if repair_step else ""
-          repair_condition = repair_step.get("if", "") if repair_step else ""
-          if "always()" not in repair_condition or "cancelled()" not in repair_condition or "steps.stage_version.outcome == 'success'" not in repair_condition:
-              raise SystemExit("Repair-forward state must be recorded after a failed or cancelled release once the staged version was uploaded.")
+          failure_record_step = next((step for step in release_steps if step.get("name", "") == failure_record_step_name), None)
+          failure_record_script = failure_record_step.get("run", "") if failure_record_step else ""
+          failure_record_condition = failure_record_step.get("if", "") if failure_record_step else ""
+          if "always()" not in failure_record_condition or "failure()" not in failure_record_condition or "cancelled()" not in failure_record_condition or "steps.stage_version.outcome == 'success'" not in failure_record_condition:
+              raise SystemExit("Post-promotion failure recording must run after failure/cancellation once the staging version was uploaded.")
           for required_text in [
-              "PREVIOUS_VERSION_ID",
-              "RELEASE_SHA",
-              "RELEASE_RUN_ID",
-              "RELEASE_STATE=repair-required",
-              "left untouched for repair-forward recovery",
-              "Automatic rollback, Workflow termination and Workflow deletion are disabled by policy",
-              "manual-emergency-rollback.yml"
+              "Automatic rollback: **disabled**.",
+              "Natural Workflow termination: **disabled**.",
+              "Workflow resource deletion/recreation: **disabled**.",
+              "Manual emergency rollback is available only through the separate workflow_dispatch procedure."
           ]:
-              if required_text not in repair_script:
-                  raise SystemExit(f"Repair-forward release state is missing required assertion: {required_text}")
-          if "wrangler rollback" in release_workflow or "--request PATCH" in release_workflow or "--request DELETE" in release_workflow:
-              raise SystemExit("The production release workflow must never roll back, terminate Workflow instances or delete Workflow resources.")
+              if required_text not in failure_record_script:
+                  raise SystemExit(f"Repair-forward failure record is missing required policy statement: {required_text}")
+          forbidden_automatic_mutations = ["wrangler rollback", "--request PATCH", "--request DELETE", "curl -X PATCH", "curl -X DELETE"]
+          found_automatic_mutations = [item for item in forbidden_automatic_mutations if item in release_workflow]
+          if found_automatic_mutations:
+              raise SystemExit(f"Automatic release workflow contains prohibited rollback/Workflow mutation: {found_automatic_mutations}")
 
-          manual_rollback_path = Path(".github/workflows/manual-emergency-rollback.yml")
+          manual_rollback_path = Path(".github/workflows/rusty-manual-emergency-rollback.yml")
           if not manual_rollback_path.is_file():
               raise SystemExit("The separate manual emergency rollback workflow is missing.")
-          with manual_rollback_path.open(encoding="utf-8") as stream:
-              manual_rollback_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
-          if set(manual_rollback_workflow.get("on", {}).keys()) != {"workflow_dispatch"}:
-              raise SystemExit("Emergency rollback must be available only through an explicit manual workflow dispatch.")
-          manual_inputs = manual_rollback_workflow["on"]["workflow_dispatch"].get("inputs", {})
-          if manual_inputs.get("target_version_id", {}).get("required") != "true" or manual_inputs.get("confirm_emergency", {}).get("required") != "true":
-              raise SystemExit("Manual emergency rollback must require an exact target version ID and explicit confirmation.")
-          manual_job = manual_rollback_workflow.get("jobs", {}).get("emergency-rollback", {})
-          if "github.actor == 'neillwilliammartin-web'" not in manual_job.get("if", "") or "inputs.confirm_emergency == true" not in manual_job.get("if", ""):
-              raise SystemExit("Manual emergency rollback must be owner-only and explicitly confirmed.")
-          if manual_job.get("environment") != "production-emergency-rollback":
-              raise SystemExit("Manual emergency rollback must use its separate protected environment.")
-          manual_script = "\n".join(step.get("run", "") for step in manual_job.get("steps", []))
+          manual_rollback_workflow = yaml.load(manual_rollback_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+          manual_events = set((manual_rollback_workflow.get("on") or {}).keys())
+          if manual_events != {"workflow_dispatch"}:
+              raise SystemExit("Manual emergency rollback must be workflow_dispatch only.")
+          manual_inputs = (manual_rollback_workflow.get("on") or {}).get("workflow_dispatch", {}).get("inputs", {})
+          if not {"target_version_id", "confirmation"}.issubset(set(manual_inputs)):
+              raise SystemExit("Manual emergency rollback must require an exact version ID and typed confirmation.")
+          manual_job = (manual_rollback_workflow.get("jobs") or {}).get("manual-emergency-rollback") or {}
+          manual_job_if = manual_job.get("if", "")
+          if "github.actor == 'neillwilliammartin-web'" not in manual_job_if or "MANUAL-EMERGENCY-ROLLBACK" not in manual_job_if:
+              raise SystemExit("Manual emergency rollback must be restricted to the repository owner and typed confirmation.")
+          if manual_job.get("environment") != "production":
+              raise SystemExit("Manual emergency rollback must use the production environment gate.")
+          manual_steps = manual_job.get("steps") or []
+          manual_script = "\\n".join(step.get("run", "") for step in manual_steps)
           for required_text in [
-              'wrangler rollback "$TARGET_VERSION_ID"',
+              "workers/scripts/rusty-moltbook-live",
               "versions/$TARGET_VERSION_ID",
-              "100 percent",
-              "No Workflow instances or Workflow resources were terminated or deleted"
+              'wrangler rollback "$TARGET_VERSION_ID"',
+              "--env production",
+              "15,45 * * * *",
+              "rusty-research-workflow",
+              "No Workflow instances were terminated",
+              "No Workflow resource was deleted or recreated"
           ]:
               if required_text not in manual_script:
-                  raise SystemExit(f"Manual emergency rollback is missing exact-target safety check: {required_text}")
-          if "--request PATCH" in manual_script or "--request DELETE" in manual_script or '"status":"terminate"' in manual_script:
-              raise SystemExit("Manual emergency rollback must not terminate Workflow instances or delete Workflow resources.")
+                  raise SystemExit(f"Manual emergency rollback is missing required safety check: {required_text}")
+          forbidden_manual_mutations = ["--request PATCH", "--request DELETE", "curl -X PATCH", "curl -X DELETE"]
+          found_manual_mutations = [item for item in forbidden_manual_mutations if item in manual_script]
+          if found_manual_mutations:
+              raise SystemExit(f"Manual emergency rollback must preserve Workflow instances/resources: {found_manual_mutations}")
           if "wrangler d1 migrations apply" in release_workflow or "wrangler workflows trigger" in release_workflow:
               raise SystemExit("Production release must not apply D1 migrations or synthesize Workflow activity.")
 
@@ -538,7 +561,7 @@ jobs:
             echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
           else
             git fetch --no-tags origin main --depth=1
-            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml .github/workflows/manual-emergency-rollback.yml .github/workflows/rusty-candidate-offline-cpu-profile.yml; do
+            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml .github/workflows/rusty-candidate-offline-cpu-profile.yml; do
               git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
               if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
                 echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
