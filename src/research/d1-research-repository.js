@@ -458,7 +458,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const row = candidateRows[0];
       return {
         id: row.id, kind: 'discussion-candidate', score: row.score,
-        submolt: row.submolt ?? null,
+        ...(typeof row.submolt === 'string' && row.submolt.trim() ? { submolt: row.submolt } : {}),
         firstDiscoveredAt: row.first_discovered_at, createdAt: row.created_at,
         status: row.status, lastDraftReason: row.last_draft_reason,
         draftQaAttemptCount: row.draft_qa_attempt_count,
