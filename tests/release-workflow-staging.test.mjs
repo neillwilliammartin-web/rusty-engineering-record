@@ -279,7 +279,7 @@ test('post-activation CPU evidence must come from a Workflow instance created af
   assert.match(block, /PROMOTED_AT/);
   assert.match(block, /promotion_epoch_ms=/);
   assert.match(block, /promotion_day=.*PROMOTED_AT/);
-  assert.match(block, /date_start=\\$\{promotion_day\}T00:00:00Z/);
+  assert.match(block, /date_start=\$\{promotion_day\}T00:00:00Z/);
   assert.match(block, /created_epoch_ms=/);
   assert.match(block, /created_epoch_ms > promotion_epoch_ms/);
   assert.doesNotMatch(block, /promotion_epoch - 60/);
