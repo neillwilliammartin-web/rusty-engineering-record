@@ -1,5 +1,21 @@
 # 2026-12-23T00:52Z — parity now resolved; exact-head validation running
 
+## 2026-12-23T01:11:22.947Z — exact resume pointer
+
+Resume Rusty release work on PR #971, branch `candidate/rusty-release-clean-20261222`.
+
+- Last fully tested code head: `6638b13847c770d1ad7993aaeac9876f6b52ac40`.
+- Exact-SHA checks: Source CI 2,213/2,213; fast feedback, offline CPU profile, offline verification and first-pass writing all PASS. Artifact IDs/hashes and measured CPU gains are in `DEPLOYMENT-READINESS-CHECKLIST.md`.
+- Two final engineering issues have been fixed and tested: post-downvote transport compatibility (no live downvote caller) and the notification queue's 1 MiB Workflow result risk (compact result, 512 KiB UTF-8 cap, D1 fallback on read failure).
+- Four required GitHub workflow files match `main` byte-for-byte.
+- Production remains v331, 100% traffic, natural Cron :15/:45. No deploy or live mutation.
+
+**Resume at:** finish manual review of all 101 changed files; then finish staged Worker/Workflow registration and rollback/cleanup review. Only after that, repeat the read-only Cloudflare Free/D1/AI/request/storage and Worker/version/bindings/Cron/Workflow preflight immediately before release.
+
+Do not restart earlier completed work or rerun synthetic heartbeat/challenge tests. Do not manually trigger, pause or restart production Worker/Cron. Keep £0, Cloudflare Free, Gemma 4 26B, existing D1 only, no extra observer/secret/migration, no Firecrawl spend and no Barry Onions changes. Do not claim the historical `RST-RUN-001` root cause is fixed. The 00:54Z account snapshot is historical and must be refreshed before release.
+
+
+
 **Owner's deployment decision reaffirmed:** deploy the candidate through the guarded staged release first, then measure genuine production improvement. Do not make post-activation CPU evidence a pre-deployment gate. v331 CPU remains the baseline; CPU thresholds and complete unsampled Workflow telemetry are post-activation acceptance/rollback checks.
 
 - **Exact-head rule:** use the live PR #971 branch tip and its own Actions checks as the source of truth. This checkpoint itself is documentation-only; every documentation commit changes the exact SHA and requires its own exact-head checks. Do not transfer green checks from a preceding SHA.
