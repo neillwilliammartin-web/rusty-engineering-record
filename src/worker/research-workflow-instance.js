@@ -373,11 +373,10 @@ async function runResearchWorkflowWork({
       (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
     if (workflowEnvelope.workUnit !== null) {
       deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? 'notification-post-work-pending');
-    } else if (postQueueHasPendingWork) {
-      // A bounded notification slice with more work is not a reason to spend
-      // the remaining Workflow steps on acknowledgement instead of research.
-      deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? `notification-post-${postQueueOutcome.status}`);
     }
+    // A bounded post/comment page may remain pending, but already-saved
+    // notification replies are independent public work. Keep the page cursor
+    // unchanged below; do not let its remaining inventory starve reply work.
   }
 
   if (!notificationLaneDeferredReason) {
@@ -1029,7 +1028,9 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
       communityBudgetSnapshot = null;
     }
   }
-  const postCount = Number(heartbeatState.postCountByUtcDate?.[String(at).slice(0, 10)] ?? 0);
+  const utcDate = String(at).slice(0, 10);
+  const postCountUnavailable = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate] === 'unavailable';
+  const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDate] ?? 0);
   const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
   const shared = workflowActivityCounter(resources.commentReplyAttempts, 55);
   const joined = workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
@@ -1046,10 +1047,12 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
     };
   }
   return {
-    originalPosts: {
-      used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0,
-      limit: 5
-    },
+    originalPosts: postCountUnavailable
+      ? { used: null, limit: 5, remaining: null, status: 'unavailable' }
+      : {
+        used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0,
+        limit: 5
+      },
     communityComments: workflowActivityCounter(resources.ordinaryComments, 55),
     joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
     notificationReplies: workflowActivityCounter(resources.notificationReplies, 15),
@@ -1100,6 +1103,21 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
   );
   if (lastPostAttemptAt !== persistedState.lastPostAttemptAt) {
     merged.lastPostAttemptAt = lastPostAttemptAt;
+  }
+
+  const candidateLane = workflowState.lastCommentLane;
+  const persistedLane = persistedState.lastCommentLane;
+  const candidateLaneAt = Date.parse(candidateLane?.at ?? '');
+  const persistedLaneAt = Date.parse(persistedLane?.at ?? '');
+  if (candidateLane && ['notification', 'discussion'].includes(candidateLane.lane) &&
+      typeof candidateLane.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(candidateLane.dayUtc) &&
+      Number.isFinite(candidateLaneAt) &&
+      (!Number.isFinite(persistedLaneAt) || candidateLaneAt >= persistedLaneAt)) {
+    merged.lastCommentLane = {
+      dayUtc: candidateLane.dayUtc,
+      lane: candidateLane.lane,
+      at: new Date(candidateLaneAt).toISOString()
+    };
   }
 
   if (workflowState.postCountByUtcDate &&
