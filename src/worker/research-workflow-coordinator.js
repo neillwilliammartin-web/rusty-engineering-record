@@ -64,8 +64,12 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
   let candidates = [];
-  if (!conversation) {
-    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
+  if (!conversation || envelope.workProfile === 'b') {
+    if (envelope.workProfile === 'b' && typeof repository.listDiscussionCandidateWorkUnits === 'function') {
+      // Profile B needs the complete ranked shortlist so community cooldowns
+      // can rotate comments instead of repeatedly selecting the same submolt.
+      candidates = await repository.listDiscussionCandidateWorkUnits({ limit: 2000 });
+    } else if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
       const candidate = await repository.getNextDiscussionCandidateWorkUnit({
         now,
         completedWorkUnitKeys: envelope.completedWorkUnitKeys
@@ -80,6 +84,26 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
       });
     }
   }
+
+  let recentCommunityHistory = [];
+  if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
+    try {
+      const recentComments = await repository.listRecentPublicComments(10);
+      recentCommunityHistory = (Array.isArray(recentComments) ? recentComments : [])
+        .map(item => typeof item?.submolt === 'string' ? item.submolt.trim() : '')
+        .filter(Boolean);
+    } catch (error) {
+      if (error?.code === 'D1_DAILY_RESOURCE_LIMIT' || error?.code === 'D1_DAILY_LIMIT') throw error;
+      // Community rotation is a quality enhancement; unavailable history must
+      // not prevent the protected discovery scan or a useful candidate read.
+      recentCommunityHistory = [];
+    }
+  }
+  const threadReadLane = envelope.subrequestBudgetSnapshot?.lanes?.['research-thread-reads'];
+  const freshThreadReadsRemaining = Number.isInteger(threadReadLane?.remaining)
+    ? threadReadLane.remaining
+    : Number.isInteger(threadReadLane?.used) && Number.isInteger(threadReadLane?.limit)
+      ? Math.max(0, threadReadLane.limit - threadReadLane.used) : 3;
 
   const feedScheduleKey = envelope.workProfile === 'all'
     ? 'feeds' : 'feeds:' + envelope.workProfile;
@@ -173,7 +197,9 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     discoverySources,
     rssFeedIds,
     rssFeedDue,
-    nextRssFeedId
+    nextRssFeedId,
+    recentCommunityHistory,
+    freshThreadReadsRemaining
   };
 }
 
@@ -190,6 +216,8 @@ function selectResearchUnit({ envelope, now, context }) {
     rssFeedIds: context.rssFeedIds ?? [],
     rssFeedDue: context.rssFeedDue === true,
     nextRssFeedId: context.nextRssFeedId ?? null,
+    recentCommunityHistory: context.recentCommunityHistory ?? [],
+    freshThreadReadsRemaining: context.freshThreadReadsRemaining ?? 3,
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }
