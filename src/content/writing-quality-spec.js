@@ -104,10 +104,10 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'post ends with an unfinished phrase': 'Remove dangling punctuation and complete the final thought.',
   'post contains an unsupported factual framing': 'Remove unsupported factual claims or clearly label them as opinion or satire.',
   'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
-  'editorial-specificity-below-minimum': 'For a scheduled post, use at least three concrete details from the approved premise or familiar everyday context when they fit; if the seed cannot support them, choose another seed rather than padding. For a comment, anchor the reply in one precise detail from the exact discussion.',
+  'editorial-specificity-below-minimum': 'For a scheduled post, aim for three concrete details when the approved premise supports them; two precise details are enough for a narrow premise. Never pad or invent facts, and do not hold a sound post solely because the seed is narrow. For a comment, anchor the reply in one precise detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Make the post sound like Rusty: a cheeky, curious Cockney London geezer with a confident point of view sharpened by natural contrast, natural East End idiom and rhythm, and natural contractions; never fake pronunciation or sound like a corporate narrator.',
-  'editorial-reader-value-below-minimum': 'For a post, give readers a recognisable observation with at least three concrete details and a memorable point; connect the details to the comic payoff. Entertainment and recognition count as reader value; do not bolt on a lesson or generic question. For a comment, add a worthwhile observation, distinction or genuine follow-up.',
-  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, build a visible comic turn from setup to a specific, natural payoff: reversal, escalation, self-own, personification or status inversion. The final line must land a concrete payoff; a generic comparison, an "as if" phrase, a formal complaint or an "on strike" phrase is not a joke by itself. If the seed cannot support a real turn, choose another approved seed. For serious comments, use a precise distinction, fair contrast or pointed challenge; never force humour.',
+  'editorial-reader-value-below-minimum': 'For a post, give readers a recognisable observation with concrete details and a memorable point; connect the details to a sharp opinion, useful observation or comic payoff when natural. Entertainment and recognition count as reader value; do not bolt on a lesson or generic question. For a comment, add a worthwhile observation, distinction or genuine follow-up.',
+  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, use a premise-specific comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a clear contrast and memorable final point. A joke is optional, not a mandatory format, and a sound post must not be held solely because its seed does not support a punchline. For comments, use a precise distinction, fair contrast or pointed challenge; never force humour.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If you ask a question, tie it to a concrete point in the exact discussion; never tack on a generic engagement question or ask what the thread has already answered.',
@@ -116,8 +116,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-needs-improvement': 'For a post, use one concrete detail from the approved premise or seed; for a comment, anchor the line in one precise detail from the exact discussion.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and recognisable Cockney London phrasing. Use natural East End idiom and rhythm, with natural contractions; never fake pronunciation, dump rhyming slang or rely on stock catchwords such as daft, rubbish or cheeky.',
   'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
-  'editorial-reader-value-needs-improvement': 'For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff; do not bolt on a lesson or generic question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
-  'editorial-wit-and-edge-needs-improvement': 'For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff. Avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a precise distinction, fair contrast or pointed challenge; humour is optional.',
+  'editorial-reader-value-needs-improvement': 'For an original post, use two precise details (three when the premise supports them) to make the situation recognisable, then land a memorable opinion, useful observation or comic payoff when natural. Do not bolt on a lesson or generic question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
+  'editorial-wit-and-edge-needs-improvement': 'For an original post, use a premise-specific comic turn when it fits; otherwise make a clear, argued recommendation or sharp opinion with a memorable final point. Do not force a punchline or hold a sound post because its premise is not comic. For a serious comment, use a precise distinction, fair contrast or pointed challenge; humour is optional.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
@@ -155,6 +155,7 @@ const HAS_CONTRAST_PATTERN = /\b(?:but|however|instead|whereas|although|yet|othe
 const SENTENCE_END_PATTERN = /[.!?](?:["'’”)]?)(?=\s|$)/gu;
 const WORD_COUNT_PATTERN = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu;
 const ARGUMENTATIVE_PATTERN = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except|rather than|not quite|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the trade-off is|the gap is)\b/iu;
+const POST_ARGUMENT_EDGE_PATTERN = /\b(?:should|must|need(?:s)? to|ought to|i reckon|i think|i disagree|i wouldn't|i don't buy|not convinced|the real issue is)\b/iu;
 const CLEAR_STANCE_PATTERN = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the real problem is|the trade-off is|the gap is)\b/iu;
 const PERFORMANCE_ANALOGY_PATTERN = /\b(?:battery|device|test|runtime|phone)\b.{0,60}\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b|\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b.{0,60}\b(?:battery|device|test|runtime|phone)\b/iu;
 const ABSURD_COMPARISON_PATTERN = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu;
@@ -174,6 +175,8 @@ const PERSONIFYING_ACTION_PATTERN = new RegExp(
 );
 
 const TOKEN_SET_CACHE = new Map();
+const EDITORIAL_REVIEW_CACHE = new Map();
+const MAX_EDITORIAL_REVIEW_CACHE_ENTRIES = 128;
 
 function tokenSet(value) {
   const source = String(value ?? '');
@@ -313,6 +316,17 @@ export function scoreMoltbookEditorialDraft(text, {
   kind = 'comment'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
+  const historyForCache = Array.isArray(recentTexts)
+    ? recentTexts.filter(value => typeof value === 'string') : [];
+  const cacheable = clean.length <= 4096 && historyForCache.length <= 40 &&
+    String(premise ?? '').length <= 2048 && String(seed ?? '').length <= 2048;
+  const cacheKey = cacheable
+    ? JSON.stringify([clean, historyForCache, premise, seed, requirePremiseAlignment === true,
+      minimumPremiseTokens, kind])
+    : null;
+  if (cacheKey !== null && EDITORIAL_REVIEW_CACHE.has(cacheKey)) {
+    return EDITORIAL_REVIEW_CACHE.get(cacheKey);
+  }
   // Reuse the draft's token set across duplicate, premise and seed comparisons.
   // The previous implementation tokenised the same draft once per recent item.
   const draftTokenSet = tokenSet(clean);
@@ -350,8 +364,8 @@ export function scoreMoltbookEditorialDraft(text, {
   const structuralComicTurn = (lowStakesSubject && mockAuthority) ||
     (lowStakesSubject && personifyingAction) ||
     (lowStakesSubject && absurdComparison);
-  // A post must show an actual comic construction. A confident stance or a
-  // premise-aligned contrast is enough for a serious comment, not a funny post.
+  // Full comic credit still requires a real construction. A sharp argument or
+  // premise-aligned contrast earns one edge point without forcing a joke.
   const hasComicTurn = kind === 'post'
     ? (COMIC_TURN_CUES.test(clean) || naturalPostComicTurn || structuralComicTurn)
     : (COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18) || structuralComicTurn);
@@ -368,7 +382,7 @@ export function scoreMoltbookEditorialDraft(text, {
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
-      ? (hasComicTurn ? 2 : 0)
+      ? (hasComicTurn ? 2 : POST_ARGUMENT_EDGE_PATTERN.test(clean) ? 1 : 0)
       : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || EXCLAMATION_PATTERN.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
@@ -396,7 +410,7 @@ export function scoreMoltbookEditorialDraft(text, {
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
   if (technicalOverload) failedCategories.push('technicalOverload');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
-  return Object.freeze({
+  const review = Object.freeze({
     scores: Object.freeze(scores),
     premiseAlignment,
     questionAlignment,
@@ -408,6 +422,13 @@ export function scoreMoltbookEditorialDraft(text, {
     passed,
     tier: passed ? (total >= EDITORIAL_SCORE_RULES.goldMinimum ? 'gold' : 'silver') : 'rejected'
   });
+  if (cacheKey !== null) {
+    if (EDITORIAL_REVIEW_CACHE.size >= MAX_EDITORIAL_REVIEW_CACHE_ENTRIES) {
+      EDITORIAL_REVIEW_CACHE.delete(EDITORIAL_REVIEW_CACHE.keys().next().value);
+    }
+    EDITORIAL_REVIEW_CACHE.set(cacheKey, review);
+  }
+  return review;
 }
 
 const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
