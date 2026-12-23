@@ -4179,3 +4179,36 @@ test('a reserved optional-lane source read replays its charge only against the o
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
 });
+
+test('a reserved discovery-lane public read still charges the optional fallback conservatively on replay', async t => {
+  const { repository } = await temporaryRepository(t, 'discovery-fallback-reservation-replay.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-23T21:45:00.000Z';
+  const heartbeatId = 'rusty-online-20261223214500000';
+  const finalSource = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true }).at(-1);
+  const checkpointId = 'discussion-source:' + heartbeatId + ':' + finalSource.sourceId;
+  const savedSnapshot = {
+    version: 1, scopeId: heartbeatId, workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 6, remaining: 1 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  await repository.saveResearchRecord({
+    id: checkpointId, kind: 'discussion-discovery-source', lane: 'owner_other',
+    subjectId: finalSource.sourceId, createdAt: now, heartbeatId,
+    requestHeartbeatId: heartbeatId, workProfile: 'b', sourceId: finalSource.sourceId,
+    type: finalSource.type, status: 'reserved', reservedRequestLane: 'research-discovery',
+    subrequestBudgetSnapshot: savedSnapshot, diagnostic: { status: 'pending' }, posts: []
+  });
+  const result = await runAutonomousResearchCycle({
+    now, settings: {}, repository, workProfile: 'b', heartbeatId,
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':' + finalSource.sourceId },
+    sources: { getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 6, remaining: 1 }) },
+    getSubrequestBudgetSnapshot: () => savedSnapshot
+  });
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-optional'].used, 1,
+    'a lost discovery read may have used the optional transient-error fallback');
+});

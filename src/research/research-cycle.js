@@ -739,8 +739,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       if (!snapshot || !snapshot.lanes || !snapshot.lanes['research-discovery']) return snapshot;
       const lanes = { ...snapshot.lanes };
-      const lanesToCharge = reservedRequestLane
-        ? [reservedRequestLane]
+      const lanesToCharge = reservedRequestLane === 'research-optional'
+        ? ['research-optional']
         : source.type === 'search'
           ? ['research-discovery']
           : ['research-discovery', 'research-optional'];
@@ -749,8 +749,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       for (const laneName of lanesToCharge) {
         const lane = lanes[laneName];
-        // New reservations identify the exact lane. Older reservations without
-        // that field retain conservative dual-lane charging for public reads.
+        // An explicitly optional-routed read consumes only that lane.
+        // Discovery-lane public reads retain conservative dual charging because
+        // a transient upstream fallback may also have consumed the optional lane.
         if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) ||
             lane.used >= lane.limit) continue;
         lanes[laneName] = {
