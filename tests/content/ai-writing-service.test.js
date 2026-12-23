@@ -261,11 +261,11 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.equal(result.editorialReview.scores.witAndEdge, 2);
   const prompt = capturedInput.messages[0].content;
   assert.ok(prompt.includes('Add one precise thread detail and one useful contribution—observation, distinction, example, consequence, correction or fair challenge.'));
-  assert.ok(prompt.includes('Humour only when it improves the point; no forced joke or question.'));
-  assert.ok(prompt.includes('Answer the point directly; yes/no only for a genuine binary question.'));
+  assert.ok(prompt.includes('Agree or joke only when it genuinely fits; neither is a default ending.'));
+  assert.ok(prompt.includes('Answer directly; use yes/no only when the question requires it.'));
   assert.ok(prompt.includes('Vary openings and angles using recentHistory/recentStyleGuard; avoid repeated verdicts, stock phrases and catchphrases.'));
-  assert.match(prompt, /Answer finalDirectQuestion accurately when present/i);
-  assert.match(prompt, /Humour only when it improves the point; no forced joke or question/i);
+  assert.match(prompt, /Answer finalDirectQuestion accurately; clear paraphrases count, topic overlap does not/i);
+  assert.match(prompt, /Agree or joke only when it genuinely fits; neither is a default ending/i);
 });
 
 test('missing usage settles the full reservation conservatively', async () => {
