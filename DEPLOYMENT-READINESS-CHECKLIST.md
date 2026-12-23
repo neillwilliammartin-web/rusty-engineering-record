@@ -1,3 +1,36 @@
+# 2026-12-23T01:52:54.219Z — latest exact-head readiness checkpoint
+
+**Candidate:** PR #971, `candidate/rusty-release-clean-20261222`, head `4723e1a6b7a1a7cc607e0467ffebb2f97fa540b2`. PR remains draft/open/unmerged. Production has not been changed.
+
+## Exact-head gates — all PASS on 4723e1a6
+
+| Gate | Run | Result |
+|---|---:|---|
+| Rusty Source CI | 51222166742 | PASS — 2,227/2,227 tests, zero failures |
+| Rusty fast PR feedback | 51222166774 | PASS |
+| Offline verification | 51222166797 | PASS |
+| First-pass writing | 51222166777 | PASS |
+| Offline CPU profile | 51222166763 | PASS — 38 offline profiles only |
+
+Immutable candidate evidence:
+- Artifact ID: `17616183872`
+- Artifact ZIP SHA-256: `60f0a8c26487cb1f2028e3229b372bde607f99375354f0fde1883b4faab8d575`
+- Deployable candidate TAR SHA-256: `b104245aa6c8b2f398bc8177d15e1255ae6f5d44a1c1456edcb8dc5941839cf1`
+- Offline CPU profile artifact ID: `17616166781`; ZIP SHA-256 `a59834ea29a834306c6bb585fc050bc27f9d0d3c8f797028b3aab812c7740bdc`. Offline CPU results are not Cloudflare production CPU proof.
+
+## Remaining release gates
+
+- [ ] Complete manual review of all 105 changed PR files and record reviewed paths/findings.
+- [ ] Finish end-to-end audit of rendered public Moltbook green Verified evidence, exact remote comment ID matching and report persistence.
+- [ ] Confirm no unapproved observer, secret exposure, D1 write or KV mutation/bridge.
+- [ ] Finish staged Worker/Workflow registration and reuse review; confirm zero-instance cleanup guard and exact previous Worker version rollback.
+- [ ] Refresh read-only account-wide Cloudflare Free/D1/AI/request/storage reserve and production Worker/version/bundle/bindings/Cron/Workflow inventory immediately before release.
+- [ ] Verify final exact merge/release SHA and immutable artifact proof.
+
+**Decision: NO MERGE / NO DEPLOY YET.** All five exact-head CI lanes are green, but the full manual review and remaining release gates are not complete. The agreed post-activation CPU acceptance remains a post-deployment measurement using genuine natural :15/:45 instances; it is not a pre-deployment proof requirement. All other pre-deployment engineering, Free-plan, public-verification, staging and rollback safeguards remain mandatory.
+
+---
+
 # 2026-12-23T00:53:44.386Z — live deployment checklist checkpoint
 
 ## 2026-12-23T01:11:22.947Z — release candidate verification checkpoint
