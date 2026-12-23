@@ -949,7 +949,7 @@ test('Profile B submolt discovery never borrows optional capacity after a real W
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b'
+    workProfile: 'b', allowBudgetFallback: true
   });
 
   assert.equal(optionalCalls, 0, 'the optional lane cannot route around Cloudflare invocation limits');
