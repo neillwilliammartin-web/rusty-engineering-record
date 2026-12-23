@@ -3575,7 +3575,8 @@ export function createMoltbookNotificationSynchronizer({
                     cursor: commentPageState?.cursor ?? null,
                     processedCommentIds: Array.isArray(commentPageState?.processedCommentIds)
                       ? [...commentPageState.processedCommentIds].slice(-500) : [],
-                    retry: true
+                    retry: true,
+                    readFailed: true
                   };
                   await repository.setNotificationCommentPageState(currentPostId, retryState);
                   commentPageStates.set(currentPostId, retryState);
@@ -3780,7 +3781,8 @@ export function createMoltbookNotificationSynchronizer({
           const retryState = {
             cursor: commentPageState?.cursor ?? null,
             processedCommentIds: [...new Set([...processedCommentIds, ...commentsToProcess.map(item => item.id)])].slice(-500),
-            retry: true
+            retry: true,
+            readFailed: true
           };
           try {
             if (typeof repository.setNotificationCommentPageState !== 'function') throw new Error('durable-comment-retry-storage-unavailable');
@@ -3816,7 +3818,8 @@ export function createMoltbookNotificationSynchronizer({
           const retryState = {
             cursor: commentPageState?.cursor ?? null,
             processedCommentIds: [...coveredCommentIds].slice(-500),
-            retry: true
+            retry: true,
+            readFailed: false
           };
           try {
             if (typeof repository.setNotificationCommentPageState !== 'function') {
@@ -3853,7 +3856,8 @@ export function createMoltbookNotificationSynchronizer({
                 const retryState = {
                   cursor: commentPageState?.cursor ?? null,
                   processedCommentIds: [...coveredCommentIds].slice(-500),
-                  retry: true
+                  retry: true,
+                  readFailed: false
                 };
                 await repository.setNotificationCommentPageState(currentPostId, retryState);
                 commentPageStates.set(currentPostId, retryState);
@@ -3882,7 +3886,8 @@ export function createMoltbookNotificationSynchronizer({
           try {
             await repository.setNotificationCommentPageState(currentPostId, {
               cursor: commentPageResult.nextCursor,
-              processedCommentIds: [...coveredCommentIds].slice(-500)
+              processedCommentIds: [...coveredCommentIds].slice(-500),
+              readFailed: false
             });
             if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
               await repository.setNotificationScanCursor(currentPostId);
@@ -3914,7 +3919,8 @@ export function createMoltbookNotificationSynchronizer({
               const retryState = {
                 cursor: null,
                 processedCommentIds: [...coveredCommentIds].slice(-500),
-                retry: true
+                retry: true,
+                readFailed: false
               };
               await repository.setNotificationCommentPageState(currentPostId, retryState);
               commentPageStates.set(currentPostId, retryState);
