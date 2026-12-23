@@ -770,14 +770,20 @@ jobs:
           jq -e '
             .success == true and
             .result_info.count == .result_info.total_count and
-            (.result | any(.name == "rusty-research-workflow" and
-              .script_name == "rusty-moltbook-live" and
-              .class_name == "RustyResearchWorkflow" and
-              (.script_deleted // false) == false and
-              (.instances | type == "object") and
-              ([.instances.queued, .instances.running, .instances.paused,
-                .instances.waiting, .instances.unknown,
-                .instances.waitingForPause, .instances.rollingBack] | all(. == 0))))
+            (
+              .result
+              | map(select(
+                  .name == "rusty-research-workflow" and
+                  .script_name == "rusty-moltbook-live" and
+                  .class_name == "RustyResearchWorkflow" and
+                  (.script_deleted // false) == false and
+                  (.instances | type == "object") and
+                  ([.instances.queued, .instances.running, .instances.paused,
+                    .instances.waiting, .instances.unknown,
+                    .instances.waitingForPause, .instances.rollingBack] | all(. == 0))
+                ))
+              | length == 1
+            )
           ' <<< "$workflows" >/dev/null
           echo "Verified the existing Worker-level usage_model setting and production D1/AI bindings, Rusty Workflow binding/resource/script/class, intended identity, live-action setting and test mode; account-wide Free reserve checks are separate."
         env:
