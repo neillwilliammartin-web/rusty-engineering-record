@@ -1302,6 +1302,38 @@ test('definitive GET recovery closes its durable submission marker in the same W
 });
 
 
+test('readback rejects a submission marker whose job identity conflicts with the saved intent', async () => {
+  let readbackCalls = 0;
+  const wrongMarker = { ...marker, jobId: 'different-public-action-job' };
+  const runtime = {
+    repository: {
+      async getPublicActionSubmission(id) { assert.equal(id, actionId); return wrongMarker; },
+      async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+      async getJob(id) { assert.equal(id, wrongMarker.jobId); return { ...job, id }; },
+      async getHeartbeatState() { return heartbeatState(); }
+    },
+    ports: {
+      clock: { now: () => now },
+      platform: {
+        async readPublic() { readbackCalls += 1; throw new Error('mismatched identity must fail before GET'); },
+        async submit() { throw new Error('readback recovery must never POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  await assert.rejects(runPublicActionReadbackStep({
+    step: durableStep(),
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  }), /public-action readback job and saved intent do not match exactly/);
+  assert.equal(readbackCalls, 0);
+});
+
 test('a terminal saved outcome with rendered badge proof repairs a running job without another GET', async () => {
   const step = durableStep();
   const calls = [];
