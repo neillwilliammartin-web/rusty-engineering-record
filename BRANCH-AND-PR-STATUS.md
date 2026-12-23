@@ -1,3 +1,24 @@
+# Branch and PR status — 23 December 2026, 19:25 UTC
+
+## Current verified position
+
+- Production release branch: rusty-production-release-20261211, head a3c13bf03a76791111e773cc609184d0d8923138. This is the exact merged source commit deployed as Worker v350.
+- Default branch: main, head dabec2400b74a0e5e50fed868ab9f9a4ddd10c51 after merged PR #1077; this PR's documentation branch is based on that exact head. Main is the operator-documentation/coordination branch; the production release branch is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
+- PR #1073 is merged as a3c13bf03a76791111e773cc609184d0d8923138. It was the sole code candidate. PR #1079 is the only open PR and is documentation-only; there are zero open code candidates.
+- This documentation-only PR is not a release candidate and changes no runtime source, Worker workflow, D1, secrets, Cron or production resources. It targets main only; documentation changes do not trigger production deployment.
+- No branch deletion or rewrite is authorised by this update. Retain historical branches until their ancestry, PR association, release references and rollback value are individually reconciled.
+
+## One-candidate operating rule
+
+One active code candidate only. All related runtime fixes discovered during reports are consolidated into that candidate. No parallel fix branches or PRs; no separate patches left waiting for deployment. Once exact-SHA pre-deployment gates pass, deploy independently ready safe changes promptly. Do not wait for unrelated post-release monitoring. Actual production promotions remain serialized. If a live validation fails, repair forward without automatic rollback.
+
+## Latest release
+
+- Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic.
+- Release commit a3c13bf03a76791111e773cc609184d0d8923138; run #51417475421 success.
+- Cron 15,45 * * * * UTC unchanged.
+- Operational validation PENDING; first natural v350 heartbeat due 19:45 Profile B, review at 20:00.
+
 ## 23 December 2026 19:27 UTC — branch and PR status
 
 - Production release branch: `rusty-production-release-20261211`.
