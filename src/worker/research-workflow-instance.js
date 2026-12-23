@@ -1116,6 +1116,25 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
     };
   }
 
+  const workflowReadbackSlots = workflowState.postCountReadbackSlotAtByUtcDate;
+  if (workflowReadbackSlots && typeof workflowReadbackSlots === 'object' &&
+      !Array.isArray(workflowReadbackSlots)) {
+    const slots = { ...(persistedState.postCountReadbackSlotAtByUtcDate ?? {}) };
+    const statuses = { ...(persistedState.postCountReadbackStatusByUtcDate ?? {}) };
+    for (const [utcDate, slotAt] of Object.entries(workflowReadbackSlots)) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(utcDate) ||
+          typeof slotAt !== 'string' || !Number.isFinite(Date.parse(slotAt))) continue;
+      const persistedSlotAt = slots[utcDate];
+      if (typeof persistedSlotAt !== 'string' || slotAt > persistedSlotAt) {
+        slots[utcDate] = new Date(Date.parse(slotAt)).toISOString();
+        const status = workflowState.postCountReadbackStatusByUtcDate?.[utcDate];
+        if (['available', 'unavailable'].includes(status)) statuses[utcDate] = status;
+      }
+    }
+    merged.postCountReadbackSlotAtByUtcDate = slots;
+    merged.postCountReadbackStatusByUtcDate = statuses;
+  }
+
   if (workflowState.postCountByUtcDate &&
       typeof workflowState.postCountByUtcDate === 'object' &&
       !Array.isArray(workflowState.postCountByUtcDate)) {
