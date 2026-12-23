@@ -65,8 +65,8 @@ test('25 notification replies plus 25 joined comments exactly fill the shared 50
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'joined-overflow', actionType: 'thread-participation', now: '2026-12-07T12:00:00Z' });
   assert.equal(blocked.ok, false);
-  assert.equal(blocked.limit, 55);
-  assert.equal(blocked.committed, 55);
+  assert.equal(blocked.limit, 50);
+  assert.equal(blocked.committed, 50);
   assert.equal(blocked.remaining, 0);
 });
 
