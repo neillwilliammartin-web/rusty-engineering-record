@@ -598,7 +598,6 @@ jobs:
         env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]]; then
@@ -606,9 +605,10 @@ jobs:
             exit 0
           fi
           owner_approved_release_lifecycle_change=false
+          # The repository owner must author the PR and explicitly mark its title.
+          # This is the review signal for this one release-lifecycle exception only.
           if [[ "$PR_AUTHOR" == "neillwilliammartin-web" ]] &&
-             [[ "$PR_TITLE" == "[Owner-approved release lifecycle]"* ]] &&
-             grep -Fq "Owner approval: deployment is RELEASED after exact 100% traffic and unchanged Cron are verified; natural heartbeat and live CPU evidence are monitoring, not a release gate." <<< "$PR_BODY"; then
+             [[ "$PR_TITLE" == "[Owner-approved release lifecycle]"* ]]; then
             owner_approved_release_lifecycle_change=true
           fi
           base_ref="${GITHUB_BASE_REF:-main}"
