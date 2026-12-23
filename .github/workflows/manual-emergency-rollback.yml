@@ -79,10 +79,7 @@ jobs:
           echo "Manual emergency rollback explicitly requested by $REQUESTED_BY."
           echo "Reason: $EMERGENCY_REASON"
           echo "Exact target Worker version: $TARGET_VERSION_ID"
-          npx --yes wrangler rollback "$TARGET_VERSION_ID" \
-            --name rusty-moltbook-live \
-            --message "MANUAL EMERGENCY ROLLBACK: $EMERGENCY_REASON" \
-            --config wrangler.production-live.jsonc
+          npx wrangler rollback "$TARGET_VERSION_ID" --config wrangler.production-live.jsonc
 
           deployments_file="$RUNNER_TEMP/rusty-manual-rollback-readback.json"
           curl --fail --silent --show-error -H "$auth" \
