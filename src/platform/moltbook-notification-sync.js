@@ -932,10 +932,11 @@ export async function processNotificationCommentWorkUnit({
   processedCommentIds = null,
   postNotifiedCommentIds = [],
   homeReportedCount = 0,
-  pendingNotifications = [],
+  pendingNotifications = null,
   agentName,
   homeLatestAt = null,
-  eventType = null
+  eventType = null,
+  checkedAt = null
 } = {}) {
   if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
       /[\u0000-\u001f]/u.test(postId)) {
@@ -985,14 +986,36 @@ export async function processNotificationCommentWorkUnit({
   });
   let readFailed = read.status === 'failed';
   let page = read.page;
+  let savedNotificationContext = Array.isArray(pendingNotifications)
+    ? pendingNotifications : [];
+  if (readFailed && pendingNotifications === null &&
+      typeof repository.listPendingNotificationsWithJobs === 'function') {
+    const checkedAtIso = iso(checkedAt) ?? new Date().toISOString();
+    const savedRecords = await repository.listPendingNotificationsWithJobs(500);
+    savedNotificationContext = (Array.isArray(savedRecords) ? savedRecords : [])
+      .filter(saved => saved?.source === 'moltbook-post-comment' &&
+        saved.postId === postId && !saved.acknowledgedAt && !saved.expiredAt &&
+        !saved.retiredAt && !isNotificationReplyExpired(saved.receivedAt, checkedAtIso) &&
+        typeof saved.commentId === 'string' && saved.commentId.trim() &&
+        typeof saved.authorName === 'string' && saved.authorName.trim() &&
+        typeof saved.content === 'string' && saved.content.trim() &&
+        iso(saved.receivedAt))
+      .slice(0, 100)
+      .map(saved => ({
+        commentId: saved.commentId,
+        authorName: saved.authorName,
+        content: saved.content,
+        receivedAt: saved.receivedAt,
+        parentCommentId: saved.parentCommentId ?? null,
+        eventType: saved.eventType ?? null
+      }));
+  }
   if (readFailed) {
-    const savedComments = Array.isArray(pendingNotifications)
-      ? pendingNotifications.filter(saved =>
-          typeof saved?.commentId === 'string' && saved.commentId.trim() &&
-          typeof saved.authorName === 'string' && saved.authorName.trim() &&
-          typeof saved.content === 'string' && saved.content.trim() &&
-          iso(saved.receivedAt))
-      : [];
+    const savedComments = savedNotificationContext.filter(saved =>
+      typeof saved?.commentId === 'string' && saved.commentId.trim() &&
+      typeof saved.authorName === 'string' && saved.authorName.trim() &&
+      typeof saved.content === 'string' && saved.content.trim() &&
+      iso(saved.receivedAt));
     if (savedComments.length) {
       // Preserve the legacy safe fallback: process only comments already
       // captured from public notifications, while retaining a durable retry
@@ -1046,7 +1069,7 @@ export async function processNotificationCommentWorkUnit({
     postNotifiedCommentIds,
     processedCommentIds: alreadyProcessed,
     homeReportedCount,
-    pendingNotifications,
+    pendingNotifications: savedNotificationContext,
     agentName,
     homeLatestAt,
     limit: 1
