@@ -24,7 +24,7 @@ const POST_COOLDOWN_MS = 30 * 60_000;
 const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Allow one bounded catch-up after the technical retry cooldown. This must
 // include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
-const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
+const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
@@ -79,6 +79,10 @@ export function postDraftQaInstruction(feedback) {
   return ' Previous automated draft QA findings: ' +
     errors.map(error => POST_DRAFT_QA_GUIDANCE[error]).join(' ') +
     ' Correct every listed issue in this new draft. Do not mention the checks or refer to the previous attempt.';
+}
+
+function isPostCountReadbackUnavailable(heartbeatState, utcDate) {
+  return heartbeatState?.postCountReadbackStatusByUtcDate?.[utcDate] === 'unavailable';
 }
 
 function postRepairAccounting(job, generated) {
@@ -833,6 +837,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   }
   const todayLondon = getLondonDate(now);
   const utcDate = now.slice(0, 10);
+  if (isPostCountReadbackUnavailable(input.heartbeatState, utcDate)) return;
   const dailyPostCount = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
   if (!Number.isInteger(dailyPostCount) || dailyPostCount >= 5) return;
   let recoveredThisHeartbeat = 0;
@@ -860,8 +865,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     const originalFailureReason = payload.postDraftFailureReason ?? candidate?.reason;
     const editorialRecovery = originalFailureReason === 'ai-post-writing-quality-rejected';
     const maxDraftAttempts = editorialRecovery
-      ? EDITORIAL_SCORE_RULES.rewriteLimit + 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
-    const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 2
+      ? 48 : EDITORIAL_SCORE_RULES.rewriteLimit;
+    const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 48
       : recoveryAttempts >= 2 && !(originalFailureReason === 'ai-post-ai-response-output-limited' &&
         payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
         draftAttempts === 0 && technicalRetries <= 1);
@@ -968,6 +973,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
 
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
+  if (isPostCountReadbackUnavailable(input.heartbeatState, utcDate)) return;
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
   if (!Number.isInteger(count) || count < 5) return;
 
@@ -1713,7 +1719,8 @@ export function selectRunnablePublicActionJob({
   jobs,
   nowMs,
   isRunnableNow,
-  isReadbackRecoveryJob
+  isReadbackRecoveryJob,
+  lastServedLane = null
 } = {}) {
   if (!Array.isArray(jobs) || !Number.isFinite(nowMs) ||
       typeof isRunnableNow !== 'function' || typeof isReadbackRecoveryJob !== 'function') {
@@ -1742,18 +1749,22 @@ export function selectRunnablePublicActionJob({
     if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
     return candidate.priority;
   };
+  const preferredLane = lastServedLane === 'notification' ? 'discussion' : 'notification';
+  const laneFor = candidate => candidate.kind === 'notification-reply' ? 'notification' :
+    ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
   return candidates.map((candidate, index) => ({
     candidate,
     index,
     priority: effectivePriority(candidate),
+    laneOrder: laneFor(candidate) === null ? 0 : laneFor(candidate) === preferredLane ? 0 : 1,
     // A fresh inbox reply remains behind joined-thread participation;
     // once aged into priority 2 it naturally moves ahead of that lane.
     kindOrder: candidate.kind === 'thread-participation' ? 0 :
       candidate.kind === 'notification-reply' ? 1 : 0,
     scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
   })).sort((a, b) =>
-    a.priority - b.priority || a.kindOrder - b.kindOrder ||
-    a.scheduledAt - b.scheduledAt || a.index - b.index
+    a.priority - b.priority || a.laneOrder - b.laneOrder ||
+    a.kindOrder - b.kindOrder || a.scheduledAt - b.scheduledAt || a.index - b.index
   )[0]?.candidate ?? null;
 }
 
@@ -1889,6 +1900,7 @@ export async function runHeartbeat(input, ports) {
   // A notification-reply job itself is not a reason to skip the inbox check.
   const postDailyLimitReached = (candidate) => {
     if (candidate.kind !== 'post') return false;
+    if (isPostCountReadbackUnavailable(input.heartbeatState, now.slice(0, 10))) return true;
     const count = input.heartbeatState.postCountByUtcDate?.[now.slice(0, 10)] ?? input.utcDateCount ?? 0;
     return Number.isInteger(count) && count >= 5;
   };
@@ -2347,7 +2359,9 @@ export async function runHeartbeat(input, ports) {
       jobs: input.jobs,
       nowMs,
       isRunnableNow,
-      isReadbackRecoveryJob
+      isReadbackRecoveryJob,
+      lastServedLane: input.heartbeatState.lastCommentLane?.dayUtc === now.slice(0, 10)
+        ? input.heartbeatState.lastCommentLane.lane : null
     });
     // A persisted notification hold describes only that lane. Do not attach
     // its diagnostics to an unrelated thread-participation or ordinary-comment
@@ -2440,6 +2454,18 @@ export async function runHeartbeat(input, ports) {
 
   const utcDate = now.slice(0, 10);
   if (job.kind === 'post' && !isReadbackRecoveryJob(job)) {
+    if (isPostCountReadbackUnavailable(input.heartbeatState, utcDate)) {
+      const nextAttemptAt = nextOfficialCronWake(nowMs);
+      const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+      const deferred = transitionJob(base, 'deferred', {
+        reason: 'post-count-readback-unavailable',
+        nextAttemptAt
+      });
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, 'deferred', {
+        job: deferred, reason: deferred.reason, nextAttemptAt
+      });
+    }
     const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
     const allowed = canPublishPost({ utcDateCount: count, slotState: job.state });
     if (!allowed.allowed) {
@@ -2521,7 +2547,7 @@ export async function runHeartbeat(input, ports) {
     else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
     if (job.kind === 'thread-participation' &&
         (communityResult.publicWrites > 0 || communityResult.conservativeWriteGapStartedAt)) {
-      recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
+      recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind, now);
     }
     let writingExampleSaved = null;
     if (job.kind === 'thread-participation' && communityResult.resolution?.state === 'visible') {
@@ -3474,7 +3500,7 @@ export async function runHeartbeat(input, ports) {
   }
 
   const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
-  if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
+  if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind, now);
   await settlePublicActionUsageWorkUnit({
     storage: ports.storage,
     ledger: ports.ledger,
