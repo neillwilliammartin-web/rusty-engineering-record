@@ -284,6 +284,34 @@ test('response stream failures return a safe, specific read error', async () => 
   });
 });
 
+test('successful public-host fallback exposes bounded retry metadata without serialising it', async () => {
+  const fake = fakeFetch([
+    new TypeError('canonical connection failure one'),
+    new TypeError('canonical connection failure two'),
+    response({ success: true, posts: [] })
+  ]);
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-public-fallback-test',
+    fetchImpl: fake.fetchImpl,
+    connectionRetries: 1,
+    retryDelayMs: 0
+  });
+  const result = await client.getPublicPosts({ sort: 'new', limit: 5 });
+
+  assert.deepEqual(result.__rustyReadDiagnostics, {
+    retryAttempts: 2,
+    hostRetryAttempts: 0,
+    fallbackHostTried: true,
+    requestHost: 'moltbook.com'
+  });
+  assert.equal(Object.keys(result).includes('__rustyReadDiagnostics'), false);
+  assert.doesNotMatch(JSON.stringify(result), /secret-public-fallback-test|__rustyReadDiagnostics/u);
+  assert.deepEqual(fake.calls.map(call => call.url.origin), [
+    'https://www.moltbook.com', 'https://www.moltbook.com', 'https://moltbook.com'
+  ]);
+  assert.ok(fake.calls.every(call => call.options.headers.Authorization === undefined));
+});
+
 test('network errors do not leak credentials or change the canonical hostname', async () => {
   const fake = fakeFetch([new Error('socket failed for secret-test-key')]);
   const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl, connectionRetries: 0 });
@@ -309,6 +337,13 @@ test('bounded GET recovery retries only the canonical www hostname', async () =>
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl, retryDelayMs: 0 });
   const result = await client.getNotifications();
   assert.equal(result.success, true);
+  assert.deepEqual(result.__rustyReadDiagnostics, {
+    retryAttempts: 3,
+    hostRetryAttempts: 3,
+    fallbackHostTried: false,
+    requestHost: 'www.moltbook.com'
+  });
+  assert.equal(Object.keys(result).includes('__rustyReadDiagnostics'), false);
   assert.equal(fake.calls.length, 4);
   assert.ok(fake.calls.every(call => call.url.origin === 'https://www.moltbook.com'));
   assert.ok(fake.calls.every(call => call.url.pathname === '/api/v1/notifications'));

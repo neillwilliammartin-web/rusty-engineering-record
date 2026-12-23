@@ -3387,6 +3387,71 @@ test('a discovery finalisation marker from another profile is rejected', async (
   assert.equal(sourceReads, 0);
 });
 
+test('records bounded per-source request-lane deltas with retry diagnostics', async t => {
+  const { repository } = await temporaryRepository(t, 'source-budget-delta.json');
+  const heartbeatId = 'rusty-online-20261223220000000';
+  let discoveryUsed = 0;
+  let optionalUsed = 0;
+  const lane = (limit, used) => ({ limit, used, remaining: Math.max(0, limit - used) });
+  const getSubrequestBudgetSnapshot = () => ({
+    scopeId: heartbeatId,
+    lanes: {
+      'core-reads': lane(5, 0),
+      notifications: lane(15, 0),
+      'research-discovery': lane(7, discoveryUsed),
+      'research-optional': lane(1, optionalUsed),
+      'research-thread-reads': lane(3, 0),
+      'authoritative-readback': lane(6, 0),
+      'public-actions': lane(55, 0)
+    }
+  });
+  await runAutonomousResearchCycle({
+    now: '2026-12-23T22:00:00.000Z',
+    heartbeatId,
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed
+      }),
+      getBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed
+      }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        discoveryUsed += 2;
+        optionalUsed += 1;
+        return {
+          sourceId: 'posts:new',
+          status: 'available',
+          posts: [],
+          diagnostic: {
+            source: 'posts:new',
+            status: 'available',
+            itemCount: 0,
+            retryAttempts: 1,
+            hostRetryAttempts: 1,
+            hostFallbackTried: false,
+            requestHost: 'www.moltbook.com',
+            fallbackUsed: true
+          }
+        };
+      }
+    },
+    repository,
+    workProfile: 'a',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' },
+    getSubrequestBudgetSnapshot
+  });
+  const saved = await repository.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new');
+  assert.equal(saved.diagnostic.retryAttempts, 1);
+  assert.equal(saved.diagnostic.fallbackUsed, true);
+  assert.deepEqual(saved.diagnostic.budgetUnitsByLane, {
+    'research-discovery': 2,
+    'research-optional': 1
+  });
+  assert.equal(discoveryUsed, 2, 'diagnostics must not consume extra discovery requests');
+  assert.equal(optionalUsed, 1, 'diagnostics must not borrow or charge additional optional capacity');
+});
+
 test('an exhausted discovery lane defers a source before primary or fallback transport', async t => {
   const { repository } = await temporaryRepository(t, 'discovery-budget-held.json');
   let reads = 0;

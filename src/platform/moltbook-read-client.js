@@ -245,6 +245,12 @@ export function createMoltbookReadClient({
       hostRetryAttempts = 0;
       return true;
     };
+    const requestDiagnosticFields = () => ({
+      retryAttempts: Math.max(0, Math.min(7, Number.isInteger(retryAttempts) ? retryAttempts : 0)),
+      hostRetryAttempts: Math.max(0, Math.min(3, Number.isInteger(hostRetryAttempts) ? hostRetryAttempts : 0)),
+      fallbackHostTried: fallbackHostTried === true,
+      requestHost: requestUrl.hostname === 'moltbook.com' ? 'moltbook.com' : 'www.moltbook.com'
+    });
     for (;;) {
       try {
         response = await fetchMoltbookApi(fetchImpl, requestUrl, {
@@ -277,8 +283,7 @@ export function createMoltbookReadClient({
             code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
             failureCategory: 'worker_resource_limit',
             endpoint: url.pathname,
-            retryAttempts,
-            fallbackHostTried,
+            ...requestDiagnosticFields(),
             notSent: error?.notSent === true,
             budgetName: error?.budgetName ?? null,
             budgetLimit: error?.budgetLimit ?? null,
@@ -294,8 +299,7 @@ export function createMoltbookReadClient({
             code: 'REDIRECT_REJECTED',
             failureCategory: 'redirect',
             endpoint: url.pathname,
-            retryAttempts,
-            fallbackHostTried
+            ...requestDiagnosticFields()
           });
         }
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
@@ -317,8 +321,7 @@ export function createMoltbookReadClient({
             code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
             failureCategory: timedOut ? 'timeout' : 'network',
             endpoint: url.pathname,
-            retryAttempts,
-            fallbackHostTried,
+            ...requestDiagnosticFields(),
             notSent: error?.notSent === true,
             budgetName: error?.budgetName ?? null,
             budgetLimit: error?.budgetLimit ?? null,
@@ -337,18 +340,21 @@ export function createMoltbookReadClient({
     const contentLength = Number(response.headers?.get?.('content-length'));
     if (Number.isFinite(contentLength) && contentLength > maxResponseBytes) {
       throw new MoltbookReadError('Moltbook response exceeded the safe size limit.', {
-        status: response.status, retryAfterSeconds, code: 'RESPONSE_TOO_LARGE', endpoint: url.pathname
+        status: response.status, retryAfterSeconds, code: 'RESPONSE_TOO_LARGE', endpoint: url.pathname,
+        ...requestDiagnosticFields()
       });
     }
     let body;
     try { body = await response.text(); } catch {
       throw new MoltbookReadError('Moltbook response body could not be read.', {
-        status: response.status, retryAfterSeconds, code: 'BODY_READ_FAILED', endpoint: url.pathname
+        status: response.status, retryAfterSeconds, code: 'BODY_READ_FAILED', endpoint: url.pathname,
+        ...requestDiagnosticFields()
       });
     }
     if (new TextEncoder().encode(body).byteLength > maxResponseBytes) {
       throw new MoltbookReadError('Moltbook response exceeded the safe size limit.', {
-        status: response.status, retryAfterSeconds, code: 'RESPONSE_TOO_LARGE', endpoint: url.pathname
+        status: response.status, retryAfterSeconds, code: 'RESPONSE_TOO_LARGE', endpoint: url.pathname,
+        ...requestDiagnosticFields()
       });
     }
     const platformDetails = parsePlatformErrorBody(body, key);
@@ -366,7 +372,8 @@ export function createMoltbookReadClient({
                     : response.status === 410 ? 'GONE' : 'HTTP_ERROR',
           failureCategory: classifyHttpFailure(response.status, platformDetails),
           endpoint: url.pathname,
-          ...platformDetails
+          ...platformDetails,
+          ...requestDiagnosticFields()
         }
       );
     }
@@ -375,10 +382,14 @@ export function createMoltbookReadClient({
     try {
       data = JSON.parse(body);
     } catch {
-      throw new MoltbookReadError('Moltbook returned a response that was not valid JSON.', { code: 'INVALID_JSON' });
+      throw new MoltbookReadError('Moltbook returned a response that was not valid JSON.', {
+        code: 'INVALID_JSON', endpoint: url.pathname, ...requestDiagnosticFields()
+      });
     }
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      throw new MoltbookReadError('Moltbook returned an unexpected response shape.', { code: 'INVALID_RESPONSE' });
+      throw new MoltbookReadError('Moltbook returned an unexpected response shape.', {
+        code: 'INVALID_RESPONSE', endpoint: url.pathname, ...requestDiagnosticFields()
+      });
     }
     if (data.success === false) {
       throw new MoltbookReadError('Moltbook reported that the read request failed.', {
@@ -387,8 +398,18 @@ export function createMoltbookReadClient({
         code: 'API_REJECTED',
         failureCategory: 'api_rejected',
         endpoint: url.pathname,
-        ...platformDetails
+        ...platformDetails,
+        ...requestDiagnosticFields()
       });
+    }
+    try {
+      Object.defineProperty(data, '__rustyReadDiagnostics', {
+        configurable: true,
+        enumerable: false,
+        value: Object.freeze(requestDiagnosticFields())
+      });
+    } catch {
+      // Diagnostic metadata is best-effort and must never change a successful read.
     }
     return data;
   }

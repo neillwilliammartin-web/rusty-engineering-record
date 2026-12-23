@@ -845,6 +845,66 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
   assert.ok(searchDiagnostics.every(source => source.status === 'available'));
 });
 
+test('one-source diagnostics preserve bounded primary and public-fallback retry metadata', async () => {
+  const primaryError = Object.assign(new Error('temporary upstream failure'), {
+    code: 'HTTP_ERROR',
+    status: 503,
+    failureCategory: 'server',
+    retryAttempts: 2,
+    hostRetryAttempts: 2,
+    fallbackHostTried: false,
+    requestHost: 'www.moltbook.com'
+  });
+  const primaryClient = {
+    async getPublicPosts() { throw primaryError; },
+    async getPosts() { return { posts: [] }; },
+    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 1, remaining: 6 }),
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const fallbackClient = {
+    async getPublicPosts() {
+      const result = { posts: [{ id: 'fallback-post', title: 'A bounded fallback result' }] };
+      Object.defineProperty(result, '__rustyReadDiagnostics', {
+        enumerable: false,
+        value: {
+          retryAttempts: 1,
+          hostRetryAttempts: 1,
+          fallbackHostTried: true,
+          requestHost: 'moltbook.com'
+        }
+      });
+      return result;
+    },
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 })
+  };
+  const sources = createMoltbookResearchSources({ client: primaryClient, fallbackClient });
+  const source = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
+  })[0];
+
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source, workProfile: 'b', limit: 5
+  });
+
+  assert.equal(result.status, 'available');
+  assert.equal(result.diagnostic.fallbackUsed, true);
+  assert.equal(result.diagnostic.fallbackErrorCode, 'HTTP_ERROR');
+  assert.equal(result.diagnostic.retryAttempts, 1);
+  assert.equal(result.diagnostic.hostRetryAttempts, 1);
+  assert.equal(result.diagnostic.hostFallbackTried, true);
+  assert.equal(result.diagnostic.requestHost, 'moltbook.com');
+  assert.equal(result.diagnostic.primaryRetryAttempts, 2);
+  assert.equal(result.diagnostic.primaryHostRetryAttempts, 2);
+  assert.equal(result.diagnostic.primaryHostFallbackTried, false);
+  assert.equal(result.diagnostic.fallbackRetryAttempts, 1);
+  assert.equal(result.diagnostic.fallbackHostRetryAttempts, 1);
+  assert.equal(result.diagnostic.fallbackHostFallbackTried, true);
+  assert.equal(result.diagnostic.fallbackRequestHost, 'moltbook.com');
+  assert.doesNotMatch(JSON.stringify(result.diagnostic), /temporary upstream failure|secret|Bearer/u);
+});
+
 test('public discovery may use an unauthenticated read after a 401, but never after a 403 permission denial', async () => {
   const authenticatedCalls = [];
   const publicCalls = [];
@@ -1122,6 +1182,10 @@ test('one-source work unit records a failed source as unavailable without aborti
       if (sort === 'new') {
         const error = new Error('temporary connection failure');
         error.code = 'CONNECTION_FAILED';
+        error.retryAttempts = 2;
+        error.hostRetryAttempts = 2;
+        error.fallbackHostTried = false;
+        error.requestHost = 'www.moltbook.com';
         throw error;
       }
       return { posts: [{ id: 'hot-survivor', title: 'AI agent notes', content: 'A useful AI agent discussion.' }] };
@@ -1140,6 +1204,10 @@ test('one-source work unit records a failed source as unavailable without aborti
   });
   assert.equal(failed.status, 'unavailable');
   assert.equal(failed.diagnostic.errorCode, 'CONNECTION_FAILED');
+  assert.equal(failed.diagnostic.retryAttempts, 2);
+  assert.equal(failed.diagnostic.hostRetryAttempts, 2);
+  assert.equal(failed.diagnostic.hostFallbackTried, false);
+  assert.equal(failed.diagnostic.requestHost, 'www.moltbook.com');
   assert.equal(healthy.status, 'available');
   assert.equal(healthy.posts[0].id, 'hot-survivor');
   assert.deepEqual(calls, ['new', 'hot']);

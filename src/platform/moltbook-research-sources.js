@@ -184,6 +184,28 @@ function isTransientPublicReadFailure(error) {
     [500, 502, 503, 504].includes(status);
 }
 
+function boundedReadRetryCount(value, max = 7) {
+  return Number.isInteger(value) ? Math.max(0, Math.min(max, value)) : null;
+}
+
+function safeMoltbookRequestHost(value) {
+  return value === 'www.moltbook.com' || value === 'moltbook.com' ? value : null;
+}
+
+function requestDiagnosticsFrom(response) {
+  const value = response?.__rustyReadDiagnostics;
+  if (!value || typeof value !== 'object') return {};
+  const retryAttempts = boundedReadRetryCount(value.retryAttempts);
+  const hostRetryAttempts = boundedReadRetryCount(value.hostRetryAttempts, 3);
+  const requestHost = safeMoltbookRequestHost(value.requestHost);
+  return {
+    ...(retryAttempts !== null ? { retryAttempts } : {}),
+    ...(hostRetryAttempts !== null ? { hostRetryAttempts } : {}),
+    ...(typeof value.fallbackHostTried === 'boolean' ? { hostFallbackTried: value.fallbackHostTried } : {}),
+    ...(requestHost ? { requestHost } : {})
+  };
+}
+
 async function readPublicPostsWithFallback(client, options, { fallbackClient = client, primaryMethod = 'getPosts' } = {}) {
   try {
     const primaryRead = primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
@@ -217,15 +239,32 @@ async function readPublicPostsWithFallback(client, options, { fallbackClient = c
         primaryErrorCode: primaryError?.code ?? primaryError?.name ?? 'primary-read-failed',
         primaryErrorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
         primaryFailureCategory: primaryError?.failureCategory ?? null,
+        primaryRetryAttempts: boundedReadRetryCount(primaryError?.retryAttempts),
+        primaryHostRetryAttempts: boundedReadRetryCount(primaryError?.hostRetryAttempts, 3),
+        primaryHostFallbackTried: primaryError?.fallbackHostTried === true,
+        fallbackRetryAttempts: boundedReadRetryCount(fallbackError?.retryAttempts),
+        fallbackHostRetryAttempts: boundedReadRetryCount(fallbackError?.hostRetryAttempts, 3),
+        fallbackHostFallbackTried: fallbackError?.fallbackHostTried === true,
+        ...(safeMoltbookRequestHost(fallbackError?.requestHost)
+          ? { fallbackRequestHost: safeMoltbookRequestHost(fallbackError.requestHost) } : {}),
         fallbackErrorCode: fallbackError?.code ?? fallbackError?.name ?? 'fallback-read-failed'
       });
       throw wrapped;
     }
+    const fallbackReadDiagnostics = requestDiagnosticsFrom(response);
     const fallbackMetadata = {
       errorCode: primaryError?.code ?? primaryError?.name ?? 'public-feed-fallback',
       errorStatus: Number.isInteger(primaryError?.status) ? primaryError.status : null,
       failureCategory: primaryError?.failureCategory ?? null,
-      fallbackAttempted: true
+      fallbackAttempted: true,
+      primaryRetryAttempts: boundedReadRetryCount(primaryError?.retryAttempts),
+      primaryHostRetryAttempts: boundedReadRetryCount(primaryError?.hostRetryAttempts, 3),
+      primaryHostFallbackTried: primaryError?.fallbackHostTried === true,
+      fallbackRetryAttempts: fallbackReadDiagnostics.retryAttempts ?? 0,
+      fallbackHostRetryAttempts: fallbackReadDiagnostics.hostRetryAttempts ?? 0,
+      fallbackHostFallbackTried: fallbackReadDiagnostics.hostFallbackTried === true,
+      ...(fallbackReadDiagnostics.requestHost
+        ? { fallbackRequestHost: fallbackReadDiagnostics.requestHost } : {})
     };
     if (response && typeof response === 'object') {
       try {
@@ -411,11 +450,27 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         ...(typeof error?.platformError === 'string' ? { platformError: error.platformError } : {}),
         ...(typeof error?.platformHint === 'string' ? { platformHint: error.platformHint } : {}),
         ...(typeof error?.responseBodyKind === 'string' ? { responseBodyKind: error.responseBodyKind } : {}),
+        ...(boundedReadRetryCount(error?.retryAttempts) !== null
+          ? { retryAttempts: boundedReadRetryCount(error.retryAttempts) } : {}),
+        ...(boundedReadRetryCount(error?.hostRetryAttempts, 3) !== null
+          ? { hostRetryAttempts: boundedReadRetryCount(error.hostRetryAttempts, 3) } : {}),
+        ...(typeof error?.fallbackHostTried === 'boolean'
+          ? { hostFallbackTried: error.fallbackHostTried } : {}),
+        ...(safeMoltbookRequestHost(error?.requestHost)
+          ? { requestHost: safeMoltbookRequestHost(error.requestHost) } : {}),
         ...(error?.publicFallbackAttempted === true ? {
           fallbackAttempted: true,
           primaryErrorCode: error.primaryErrorCode ?? null,
           primaryErrorStatus: error.primaryErrorStatus ?? null,
           primaryFailureCategory: error.primaryFailureCategory ?? null,
+          primaryRetryAttempts: boundedReadRetryCount(error.primaryRetryAttempts),
+          primaryHostRetryAttempts: boundedReadRetryCount(error.primaryHostRetryAttempts, 3),
+          primaryHostFallbackTried: error.primaryHostFallbackTried === true,
+          fallbackRetryAttempts: boundedReadRetryCount(error.fallbackRetryAttempts),
+          fallbackHostRetryAttempts: boundedReadRetryCount(error.fallbackHostRetryAttempts, 3),
+          fallbackHostFallbackTried: error.fallbackHostFallbackTried === true,
+          ...(safeMoltbookRequestHost(error.fallbackRequestHost)
+            ? { fallbackRequestHost: safeMoltbookRequestHost(error.fallbackRequestHost) } : {}),
           fallbackErrorCode: error.fallbackErrorCode ?? error?.code ?? null
         } : {})
       });
@@ -471,6 +526,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         ? { ...post, submolt_name: submoltNameFrom(post) ?? source.submolt }
         : post);
       const fallback = response?.__rustyPublicFallback ?? null;
+      const requestDiagnostics = requestDiagnosticsFrom(response);
       return Object.freeze({
         sourceId: source.sourceId,
         status: 'available',
@@ -480,9 +536,18 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           source: source.sourceId,
           status: 'available',
           itemCount: posts.length,
+          ...requestDiagnostics,
           ...(fallback ? {
             fallbackUsed: true,
-            fallbackErrorCode: fallback.errorCode
+            fallbackErrorCode: fallback.errorCode,
+            primaryRetryAttempts: boundedReadRetryCount(fallback.primaryRetryAttempts),
+            primaryHostRetryAttempts: boundedReadRetryCount(fallback.primaryHostRetryAttempts, 3),
+            primaryHostFallbackTried: fallback.primaryHostFallbackTried === true,
+            fallbackRetryAttempts: boundedReadRetryCount(fallback.fallbackRetryAttempts),
+            fallbackHostRetryAttempts: boundedReadRetryCount(fallback.fallbackHostRetryAttempts, 3),
+            fallbackHostFallbackTried: fallback.fallbackHostFallbackTried === true,
+            ...(safeMoltbookRequestHost(fallback.fallbackRequestHost)
+              ? { fallbackRequestHost: safeMoltbookRequestHost(fallback.fallbackRequestHost) } : {})
           } : {})
         }
       });

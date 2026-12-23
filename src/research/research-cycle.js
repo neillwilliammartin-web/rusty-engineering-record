@@ -993,6 +993,28 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }];
       });
     const budgetSnapshot = currentBudgetSnapshot();
+    const beforeLanes = reservation?.subrequestBudgetSnapshot?.lanes;
+    const afterLanes = budgetSnapshot?.lanes;
+    const budgetUnitsByLane = beforeLanes && afterLanes ? (() => {
+      const deltas = {};
+      for (const laneName of [
+        'core-reads', 'notifications', 'research-discovery', 'research-optional',
+        'research-thread-reads', 'authoritative-readback', 'public-actions'
+      ]) {
+        const beforeUsed = beforeLanes[laneName]?.used;
+        const afterUsed = afterLanes[laneName]?.used;
+        if (!Number.isInteger(beforeUsed) || !Number.isInteger(afterUsed)) continue;
+        const delta = Math.max(0, Math.min(50, afterUsed - beforeUsed));
+        if (delta > 0) deltas[laneName] = delta;
+      }
+      return deltas;
+    })() : null;
+    const sourceDiagnostic = {
+      ...(sourceResult.diagnostic ?? {
+        source: source.sourceId, status: sourceResult.status, itemCount: projectedPosts.length
+      }),
+      ...(budgetUnitsByLane !== null ? { budgetUnitsByLane } : {})
+    };
     const saved = await repository.saveResearchRecord({
       ...(reservation ?? {}),
       id: checkpointId,
@@ -1007,7 +1029,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       type: source.type,
       broadDiscovery: source.broadDiscovery === true,
       status: sourceResult.status,
-      diagnostic: sourceResult.diagnostic,
+      diagnostic: sourceDiagnostic,
       posts: projectedPosts,
       subrequestBudgetSnapshot: budgetSnapshot
     });
