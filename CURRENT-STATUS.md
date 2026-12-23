@@ -1,14 +1,28 @@
-## 23 December 2026 19:29 UTC — PR #1073 deployed; validation pending
+## 2026-12-23T19:26:10Z — PR #1073 deployed; live acceptance pending
 
-- **RELEASED:** PR #1073 merge commit `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
-- **Live Worker:** version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic.
-- **Cron:** `15,45 * * * *` UTC unchanged. Existing Workflow resource `rusty-research-workflow` verified.
-- Exact-head PR gates all passed: Source CI/full 2,290-test offline suite and exact-SHA proof; reproducible build; fast PR feedback; first-pass writing regression; offline CPU profile.
-- PR #1073 stale-reservation recovery fix is live. Historical held/terminal reservations remain intact but no longer pin current stale-run recovery; current-run reservations remain protected. No blind POST or reservation deletion.
-- Release lock is job-level `rusty-controlled-production-promotion` on `validate-and-deploy` only. Release is recorded after exact version, 100% traffic and unchanged Cron; operational validation remains separate through existing heartbeat reports.
-- Legacy run #51411362580 is still in its old post-activation monitor; it did not block this release. Do not accept post-19:25:18 evidence from that run as validation for this Worker version.
-- **Next validation:** 19:45 Profile B, review at 20:00 UTC. The 19:15 Profile A heartbeat predates this deployment.
-- No production D1 write/migration, secret/model/quota/Cron change, manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer job. £0 / Cloudflare Free / Gemma 4 26B preserved.
+**Production deployment is confirmed. Operational validation remains a separate pending state.**
+
+### Production
+- Worker `rusty-moltbook-live` is on the post-v348 release version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, **100% traffic** (activated 19:25:18.909 UTC).
+- Exact release source: squash merge commit `a3c13bf03a76791111e773cc609184d0d8923138`, PR #1073.
+- Controlled release [#51417475421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421) completed SUCCESS; all 36 deployment-job steps passed. Exact artifact, live bindings, Workflow resource, 100% traffic and Cron readback passed.
+- Cron remains `15,45 * * * *` UTC. Workflow resource `rusty-research-workflow` / `RustyResearchWorkflow` was reused; inventory at release readback: 16 complete, 2 historical errored, 0 queued/running/paused/waiting/unknown.
+- No production D1 migration or write, secret value, binding, model, quota or Cron change was made.
+
+### Completed candidate
+- PR #1071 is merged and deployed as the preceding v348 release.
+- PR #1073 is merged and deployed. It scopes stale recovery reservations to the expired heartbeat/owner-job window, preserves current-run blockers, adds GET-only D1 regression coverage, extends offline CPU-profile path coverage, and changes release concurrency to promotion-only.
+- Exact-head checks on #1073 all passed: Source CI/full offline suite, fast PR feedback, first-pass writing regression, offline CPU profile and protected-workflow parity.
+
+### Release and validation policy
+- The `validate-and-deploy` job alone holds `rusty-controlled-production-promotion`; there is no workflow-wide lock. The old v348 post-activation monitor [#51411362580](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51411362580) did not block #1073's promotion.
+- The old v348 monitor is still running under its historical workflow. Because the new version deployed before its later natural heartbeat/CPU checks completed, later evidence from that monitor is superseded and must not be counted as v348 acceptance.
+- No separate observer job is created. Live heartbeat and CPU monitoring remains in the existing Notion/Canva heartbeat-report process. **RELEASED** is recorded after exact 100% traffic and unchanged Cron are verified; operational validation remains PENDING until natural evidence is reviewed.
+
+### Next live validation
+- The 19:15 Profile A heartbeat is pre-deployment and cannot validate the new version.
+- Next natural slot: **19:45 Profile B**, with normal review at **20:00 UTC**. Use the exact Workflow instance, Worker version, Cloudflare Observability CPU evidence and rendered public Moltbook view. Count public success only after the individual item shows its green Verified badge.
+- No manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer service. Maintain £0 / Cloudflare Free / Gemma 4 26B and all existing public-action limits.
 
 ---
 
