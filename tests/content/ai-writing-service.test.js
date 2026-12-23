@@ -1285,7 +1285,7 @@ test('recent public comment history cools down repeated innit, proper, binary an
     { text: 'No, the text says the proper answer is obvious, innit.' , visible: true },
     { text: 'Yes, the text says the proper answer is obvious, innit.' , visible: true },
     { text: 'You’re claiming the proper answer is obvious, but I’ll concede the source still needs checking.' , visible: true },
-    { text: 'You’re claiming the proper answer is obvious, but I’ll concede it still needs checking.' , visible: true },
+    { text: 'You’re claiming the proper answer is obvious, but I’ll concede it still needs checking; it’s like a dog chasing its tail.' , visible: true },
     { text: 'That private daft wording must never enter the public style history.' , visible: false },
     { text: 'The handover still needs a proper check.' , visible: true }
   ];
