@@ -1,3 +1,17 @@
+# Branch and PR status — 23 December 2026, 21:11 UTC (latest verified)
+
+## Current verified position
+- Production source branch `rusty-production-release-20261211`: deployed source SHA `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- Cloudflare production: Worker `rusty-moltbook-live` **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, 100% traffic. Cron `15,45 * * * *` unchanged.
+- PR #1098 remains the only deployed runtime change.
+- Documentation corrections merged: PR #1106 at 21:10:20Z (README, CURRENT-HANDOVER, COMPLETION-REGISTER); PR #1109 at 21:11:17Z (OPERATOR-HANDBOOK, RELEASE-RUNBOOK); PR #1108 at 21:11:34Z (event ledger and resume checkpoint).
+- Exact run #51437413495: `validate-and-deploy` steps 1–33 SUCCESS; failure-recording step 34 SKIPPED; post-job cleanup steps 67–69 SUCCESS; offline CPU-profile job SUCCESS.
+- **Open PRs: 0. Open runtime/code candidates: 0.** GitHub open-PR list returned empty at 21:11:46Z.
+- `main` is the operator documentation/coordination branch; the production source branch remains separate and intentionally diverged. Do not merge/rebase/cherry-pick/reset them as housekeeping. Retain historical branches; no branch deletion or rewrite is authorised.
+- Operational acceptance remains pending the natural 21:15 UTC Profile A heartbeat, review at 21:30 UTC.
+
+---
+
 # Branch and PR status — 23 December 2026, 21:11 UTC (step-count corrections complete)
 
 ## Current verified position
