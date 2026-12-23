@@ -1588,7 +1588,7 @@ test('verified reply acknowledgement is one zero-retry durable step and persists
     scopeId: 'heartbeat-scope',
     scheduledAt: '2026-12-22T00:30:00.000Z',
     workProfile: 'b',
-    phase: 'notification-page',
+    phase: 'complete',
     cursor: { notificationPageCursor: 'page-2' },
     subrequestBudgetSnapshot: snapshot()
   });
