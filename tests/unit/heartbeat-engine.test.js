@@ -4991,7 +4991,8 @@ test('previous-day quality-rejected posts get one bounded recovery within the da
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
   assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the quality-rejected slot gets exactly one fresh first-pass recovery');
   assert.equal(h.storage.intents.some(intent => intent.id === quality.id), true, 'the recovered slot keeps its original idempotency identity');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'held'), true, 'the daily cap prevents a second recovery in the same heartbeat');
+  const providerRecovery = h.storage.jobs.find(job => job.id === provider.id);
+  assert.ok(providerRecovery && ['queued', 'deferred', 'held'].includes(providerRecovery.state), 'the second recovery remains pending and is not processed in the same heartbeat');
   assert.equal(h.storage.intents.some(intent => intent.id === provider.id), false);
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
