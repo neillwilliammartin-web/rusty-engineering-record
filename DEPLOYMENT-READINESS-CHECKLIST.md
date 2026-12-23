@@ -1,3 +1,33 @@
+# 2026-12-23T00:37:42.524Z — corrected exact-head release checkpoint
+
+**Decision: DO NOT MERGE OR DEPLOY.** This checkpoint supersedes the earlier 00:31 entry. Do not treat the prior validated SHA as the current candidate.
+
+- **Current code-bearing PR head at this checkpoint:** `eac2fa313cce53b954ed57b13bae7a919b8d36d0`, PR #971, draft/open/unmerged.
+- **Previous fully validated code SHA:** `cfeece8ae9894794b1cb70ecb6e63427951cd22d` passed all five lanes (2,204 Source CI tests, zero failures). It is no longer the current code candidate.
+- Compare from `cfeece8...` to `eac2fa...`: 83 commits ahead, 0 behind, **29 files changed**. The overall PR still contains **101 files** against `rusty-production-release-20261211`. The later delta includes runtime, release-workflow, reserve-gate and test changes, not just documentation.
+- **Exact current-head checks on `eac2fa...`:**
+  - [x] First-pass writing regression — run `51209450106`, success.
+  - [x] Offline verification — run `51209450157`, success.
+  - [x] Offline CPU profile — run `51209450067`, success (offline Node/V8 evidence only; not Cloudflare CPU proof).
+  - [ ] Source CI — run `51209450097`, cancelled during the full offline test suite; no completed suite, exact-SHA artifact or Source CI pass.
+  - [ ] Fast PR feedback — run `51209450095`, cancelled during actionlint; no pass.
+- The cancelled Source CI and fast-feedback jobs were each explicitly rerun once. Both ended cancelled again. Cancellation cause is **NOT ESTABLISHED**; do not call it a test failure or guess the cause. No successful exact-head full-suite evidence exists.
+- **Review performed so far:** focused incremental review of heartbeat engine, D1 stale-recovery runtime, public-action Workflow coordinator, public-action reporting, AI writing fallback, notification acknowledgement, community-action evidence preservation, the changed reserve-gate logic, controlled release workflow, package scripts/test collector and associated regression tests. The reviewed changes tighten exact remote comment ID ↔ rendered badge matching; persist preparation before submission; enforce exact job/intent/marker identity; retain GET-only recovery; add untrusted-source prompt protection; and fail closed when per-step CPU samples are absent. This is a partial review, **not** completion of the full 101-file manual review.
+- **Minor confirmed review cleanup:** `tests/worker/public-action-workflow-coordinator.test.js` contains two duplicate `completePublicActionSubmissionReadback()` methods in the identity-mismatch fixture; the second shadows the first. Remove the redundant method during the next focused test cleanup, then rerun affected tests and all required exact-head gates on the resulting SHA.
+- **Still blocking release:** (1) full manual review of all 101 PR files; (2) successful Source CI and fast PR feedback on the final exact code SHA; (3) a supported source of complete, unsampled Workflow per-step CPU records (current Cloudflare account evidence has no usable `STEP_SUCCESS` samples; evaluator must fail closed); (4) final staged Workflow registration/rollback review; (5) fresh read-only account-wide Cloudflare Free/D1/AI/request/storage reserve and Worker/Cron/Workflow preflight immediately before release; (6) exact rendered public Moltbook evidence, including the green Verified badge for each action; (7) final check that no unapproved observer, secret or D1-write bridge is introduced. Historical `RST-RUN-001` remains unresolved.
+- The controlled release workflow contains legacy-safe staging, exact previous-version capture, Cron checks, safe reuse/registration of the Workflow resource, final promotion and rollback steps. This is static code review only; it is not a live staging or rollback proof. Do not deploy the Workflow-enabled Worker merely to discover whether telemetry becomes available.
+- Last recorded production readback in the repository remains Worker v331 at 100% traffic with Cron `15,45 * * * *`; **not refreshed in this checkpoint**. No fresh Cloudflare quota snapshot or production resource readback was taken in this continuation.
+- No production deployment, Worker/Workflow mutation, D1/KV write or migration, secret read/change, manual heartbeat, synthetic activity, challenge replay, public Moltbook retry, extra Firecrawl capture, paid service, upgrade, overage or Barry Onions change was made.
+
+## Immediate next actions
+1. Establish why exact-head Source CI and fast PR feedback are being cancelled; do not infer a code failure. Recheck PR head before any rerun so no obsolete SHA is tested.
+2. Remove the duplicate test-fixture method, then rerun affected tests and all five required lanes on the new exact SHA. Do not push while those checks are running.
+3. Continue the full 101-file manual review and record reviewed paths/findings.
+4. Resolve the supported per-step Workflow CPU evidence path without production test deployment, synthetic instances or extra observer/Firecrawl spend.
+5. Only after every pre-release gate passes, perform fresh Free-plan/resource preflight and the controlled, owner-authorised release. No merge or deployment while any hold remains.
+
+---
+
 # 2026-12-23T00:31:00Z — current final-release checkpoint
 
 **Decision: DO NOT MERGE OR DEPLOY YET.** This is the current top-level checkpoint; older entries below are retained as history and must not override it.
