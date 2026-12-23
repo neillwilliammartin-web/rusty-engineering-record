@@ -809,6 +809,13 @@ export async function runNotificationPostSelectionWorkflow({
     }
     postsProcessed += 1;
 
+    // A completed prioritised retry has no forward scan cursor to commit. Its
+    // comment-page cursor is already durable; normalise the idle envelope back
+    // to notification-page so reply acknowledgement can safely follow it.
+    if (post.isPrioritizedRetry === true) {
+      current = createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page', workUnit: null });
+    }
+
     // Match the legacy synchroniser: only a completed normal-scan post may
     // advance the forward cursor. Prioritised saved-notification/retry work is independent
     // and must never rewind that cursor. Commit each normal post immediately
