@@ -238,7 +238,7 @@ async function runResearchWorkflowWork({
     env,
     now: payload.scheduledAt,
     runtimeFactory,
-    pageLimit: 10,
+    pageLimit: 4,
     deferCursorCommit: true
   });
 
@@ -264,6 +264,7 @@ async function runResearchWorkflowWork({
     now: payload.scheduledAt,
     homeActivityRows: [],
     currentPagePostIds: notificationOutcome.pagePostIds ?? [],
+    limit: 1,
     runtimeFactory
   });
 
