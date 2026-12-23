@@ -112,6 +112,10 @@ test('Profile B without pending submissions remains read-only when no community 
       async listDueJobs(at, limit) {
         calls.push(['due-jobs', at, limit]);
         return [];
+      },
+      async getSubmittedPostAttemptCountForUtcDate(utcDate) {
+        calls.push(['post-count', utcDate]);
+        return { status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0 };
       }
     },
     ports: {
@@ -134,7 +138,11 @@ test('Profile B without pending submissions remains read-only when no community 
 
   assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [
+    ['pending-submissions', 1], ['due-jobs', now, 500], ['post-count', '2026-12-22']
+  ]);
+  assert.equal(result.heartbeatState.postCountByUtcDate['2026-12-22'], 2);
+  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].status, 'available');
   assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
@@ -657,7 +665,9 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   });
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatState() {
+        return { ...heartbeatState(), postCountByUtcDate: { '2026-12-22': 4 } };
+      },
       async getJob(id) {
         calls.push(['get-job', id]);
         return job;
@@ -707,14 +717,27 @@ test('public-submit step reloads the exact prepared intent and reservation, then
     getSubrequestBudgetSnapshot: () => snapshot()
   };
 
+  const observedHeartbeatState = {
+    ...heartbeatState(),
+    postCountByUtcDate: { '2026-12-22': 2 },
+    postCountReadbackStatusByUtcDate: {
+      '2026-12-22': {
+        status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
+        checkedAt: now, heartbeatId
+      }
+    }
+  };
   const result = await runPublicActionSubmissionStep({
     step,
     envelope: preparedEnvelope,
     env: {},
+    heartbeatState: observedHeartbeatState,
     runtimeFactory: () => runtime
   });
 
   assert.equal(result.status, 'submitted');
+  assert.equal(result.heartbeatState.postCountByUtcDate['2026-12-22'], 4);
+  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].count, 4);
   assert.equal(result.actionId, actionId);
   assert.equal(result.transportOutcome, 'accepted');
   assert.equal(result.submissionMarkerStatus, 'started');
@@ -742,6 +765,75 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   });
   assert.deepEqual(replay, result);
   assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
+});
+
+test('public-submit step holds a prepared original post when the actual UTC-day count is unavailable', async () => {
+  const calls = [];
+  const postJob = { ...job, kind: 'post', payload: { text: 'A scheduled original post.' } };
+  const postIntent = { ...intent, kind: 'post', payload: { text: 'A scheduled original post.' } };
+  const preparedMarker = { ...marker, state: 'prepared', startedAt: null, preparedAt: now };
+  const observedHeartbeatState = {
+    ...heartbeatState(),
+    postCountReadbackStatusByUtcDate: {
+      '2026-12-22': {
+        status: 'unavailable', count: null, reason: 'submitted-post-count-readback-error',
+        checkedAt: now, heartbeatId, nextUtcDate: '2026-12-23'
+      },
+      '2026-12-23': {
+        status: 'unavailable', count: null, reason: 'submitted-post-count-readback-error',
+        checkedAt: now, heartbeatId, nextUtcDate: null
+      }
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob() { calls.push(['get-job', actionId]); return postJob; },
+      async getPublicActionIntent() { calls.push(['get-intent', actionId]); return postIntent; },
+      async getPublicActionSubmission() { return preparedMarker; },
+      async getSubmittedPostAttemptCountForUtcDate() {
+        calls.push(['post-count-read']);
+        throw new Error('same-heartbeat readback must be reused');
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() {
+          calls.push(['begin-marker']);
+          throw new Error('unavailable post count must stop before submission start');
+        },
+        async savePublicActionSubmissionReceipt() {
+          calls.push(['save-receipt']);
+          throw new Error('unavailable post count must stop before receipt');
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('unavailable post count must stop before POST');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step: durableStep(),
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: null },
+      stepCount: 3
+    }),
+    env: {},
+    heartbeatState: observedHeartbeatState,
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'deferred-before-submission');
+  assert.equal(result.reason, 'daily-original-post-count-unavailable');
+  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].status, 'unavailable');
+  assert.deepEqual(calls, [['get-job', actionId], ['get-intent', actionId]]);
+  assert.equal(result.publicWrites, 0);
 });
 
 test('public-submit step fails closed when its prepared marker is missing', async () => {

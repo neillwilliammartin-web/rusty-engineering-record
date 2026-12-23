@@ -32,6 +32,156 @@ const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
   'public-readback-unavailable'
 ]);
 
+function verifiedPostCountForUtcDate(input, utcDate) {
+  const status = input.heartbeatState?.postCountReadbackStatusByUtcDate?.[utcDate];
+  return status?.status === 'available' && Number.isSafeInteger(status.count) && status.count >= 0
+    ? status.count : null;
+}
+
+export async function reconcileDailyPostCountReadback({
+  heartbeatState,
+  storage,
+  at,
+  heartbeatId,
+  fallbackCount
+} = {}) {
+  if (!heartbeatState || typeof heartbeatState !== 'object' || Array.isArray(heartbeatState)) {
+    throw new TypeError('daily post-count reconciliation requires heartbeat state');
+  }
+  const atMs = Date.parse(at ?? '');
+  if (!Number.isFinite(atMs) || typeof heartbeatId !== 'string' || !heartbeatId.trim()) {
+    throw new TypeError('daily post-count reconciliation requires a valid time and heartbeat ID');
+  }
+  const checkedAt = new Date(atMs).toISOString();
+  const utcDate = checkedAt.slice(0, 10);
+  const existing = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate];
+  const nextUtcDate = new Date(atMs - (atMs % 86_400_000) + 86_400_000).toISOString().slice(0, 10);
+  const hasAdjacentCoverage = Object.values(
+    heartbeatState.postCountReadbackStatusByUtcDate ?? {}
+  ).some(entry => entry?.heartbeatId === heartbeatId && entry.nextUtcDate === utcDate);
+  if (existing?.heartbeatId === heartbeatId &&
+      ['available', 'unavailable'].includes(existing.status) &&
+      (existing.nextUtcDate === nextUtcDate || hasAdjacentCoverage)) {
+    return existing;
+  }
+
+  let readback = null;
+  try {
+    if (typeof storage?.getSubmittedPostAttemptCountForUtcDate === 'function') {
+      readback = await storage.getSubmittedPostAttemptCountForUtcDate(utcDate);
+    } else if (Number.isSafeInteger(fallbackCount) && fallbackCount >= 0) {
+      readback = {
+        status: 'available',
+        count: fallbackCount,
+        submittedCount: fallbackCount,
+        invalidStartedAtCount: 0
+      };
+    } else {
+      readback = { status: 'unavailable', reason: 'submitted-post-count-readback-unavailable' };
+    }
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    readback = {
+      status: 'unavailable',
+      reason: 'submitted-post-count-readback-error',
+      errorName: typeof error?.name === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(error.name)
+        ? error.name : 'Error'
+    };
+  }
+
+  let status;
+  let nextStatus = null;
+  if (readback?.status === 'available' &&
+      Number.isSafeInteger(readback.count) && readback.count >= 0) {
+    const storedCounts = heartbeatState.postCountByUtcDate &&
+      typeof heartbeatState.postCountByUtcDate === 'object' &&
+      !Array.isArray(heartbeatState.postCountByUtcDate)
+      ? heartbeatState.postCountByUtcDate : {};
+    const persistedCount = Math.max(
+      Number.isSafeInteger(storedCounts[utcDate]) && storedCounts[utcDate] >= 0
+        ? storedCounts[utcDate] : 0,
+      Number.isSafeInteger(fallbackCount) && fallbackCount >= 0 ? fallbackCount : 0
+    );
+    const count = Math.max(persistedCount, readback.count);
+    if (count > 0 || Object.hasOwn(storedCounts, utcDate)) {
+      heartbeatState.postCountByUtcDate = { ...storedCounts, [utcDate]: count };
+    }
+    status = {
+      status: 'available',
+      count,
+      submittedCount: readback.count,
+      invalidStartedAtCount: 0,
+      checkedAt,
+      heartbeatId,
+      nextUtcDate
+    };
+    if (readback.nextUtcDate === nextUtcDate && Number.isSafeInteger(readback.nextUtcDateCount) &&
+        readback.nextUtcDateCount >= 0) {
+      const nextPersistedCount = Number.isSafeInteger(storedCounts[nextUtcDate]) &&
+        storedCounts[nextUtcDate] >= 0 ? storedCounts[nextUtcDate] : 0;
+      const nextCount = Math.max(nextPersistedCount, readback.nextUtcDateCount);
+      if (nextCount > 0 || Object.hasOwn(storedCounts, nextUtcDate)) {
+        heartbeatState.postCountByUtcDate = {
+          ...(heartbeatState.postCountByUtcDate ?? storedCounts),
+          [nextUtcDate]: nextCount
+        };
+      }
+      nextStatus = {
+        status: 'available',
+        count: nextCount,
+        submittedCount: readback.nextUtcDateCount,
+        invalidStartedAtCount: 0,
+        checkedAt,
+        heartbeatId,
+        nextUtcDate: null
+      };
+    } else {
+      nextStatus = {
+        status: 'unavailable',
+        count: null,
+        submittedCount: null,
+        invalidStartedAtCount: null,
+        reason: 'following-utc-day-post-count-unavailable',
+        checkedAt,
+        heartbeatId,
+        nextUtcDate: null
+      };
+    }
+  } else {
+    const reason = typeof readback?.reason === 'string' &&
+      /^[a-z0-9-]{1,80}$/u.test(readback.reason)
+      ? readback.reason : 'submitted-post-count-readback-unavailable';
+    status = {
+      status: 'unavailable',
+      count: null,
+      submittedCount: Number.isSafeInteger(readback?.submittedCount) &&
+        readback.submittedCount >= 0 ? readback.submittedCount : null,
+      invalidStartedAtCount: Number.isSafeInteger(readback?.invalidStartedAtCount) &&
+        readback.invalidStartedAtCount >= 0 ? readback.invalidStartedAtCount : null,
+      reason,
+      checkedAt,
+      heartbeatId,
+      nextUtcDate
+    };
+    nextStatus ??= {
+      ...status,
+      count: null,
+      submittedCount: null,
+      nextUtcDate: null
+    };
+  }
+  const existingStatuses = heartbeatState.postCountReadbackStatusByUtcDate &&
+    typeof heartbeatState.postCountReadbackStatusByUtcDate === 'object' &&
+    !Array.isArray(heartbeatState.postCountReadbackStatusByUtcDate)
+    ? heartbeatState.postCountReadbackStatusByUtcDate : {};
+  heartbeatState.postCountReadbackStatusByUtcDate = {
+    ...existingStatuses,
+    [utcDate]: status,
+    [nextUtcDate]: nextStatus
+  };
+  return status;
+}
+
 function resolveEffectiveWorkProfile(input) {
   const explicitProfile = ['a', 'b', 'all'].includes(input?.workProfile) ? input.workProfile : null;
   // A continuation may be awakened by a later natural Cron slot while
@@ -764,6 +914,7 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
 }
 
 async function expireStaleScheduledPosts(input, ports, now) {
+  if (verifiedPostCountForUtcDate(input, now.slice(0, 10)) === null) return;
   const todayLondon = getLondonDate(now);
   const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
@@ -833,8 +984,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   }
   const todayLondon = getLondonDate(now);
   const utcDate = now.slice(0, 10);
-  const dailyPostCount = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
-  if (!Number.isInteger(dailyPostCount) || dailyPostCount >= 5) return;
+  const dailyPostCount = verifiedPostCountForUtcDate(input, utcDate);
+  if (dailyPostCount === null || dailyPostCount >= 5) return;
   let recoveredThisHeartbeat = 0;
   // Recover one held slot per heartbeat so retries cannot crowd out today's
   // five scheduled originals or queue past the remaining daily allowance.
@@ -968,8 +1119,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
 
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
-  const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
-  if (!Number.isInteger(count) || count < 5) return;
+  const count = verifiedPostCountForUtcDate(input, utcDate);
+  if (count === null || count < 5) return;
 
   const duePosts = input.jobs.filter((candidate) =>
     candidate.kind === 'post' && isDue(candidate, nowMs)
@@ -1794,6 +1945,15 @@ export async function runHeartbeat(input, ports) {
     input.heartbeatState.activeRun = { runId: input.runId, startedAt: now, leaseExpiresAt: lease.leaseExpiresAt };
     input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
   }
+  const postCountReadback = await reconcileDailyPostCountReadback({
+    heartbeatState: input.heartbeatState,
+    storage: ports.storage,
+    at: now,
+    heartbeatId: input.logicalHeartbeatId ?? input.runId,
+    fallbackCount: input.utcDateCount
+  });
+  input.postCountReadbackAvailable = postCountReadback.status === 'available';
+  input.utcDateCount = input.postCountReadbackAvailable ? postCountReadback.count : null;
   input.researchCycleAllowed = true;
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
@@ -1889,8 +2049,8 @@ export async function runHeartbeat(input, ports) {
   // A notification-reply job itself is not a reason to skip the inbox check.
   const postDailyLimitReached = (candidate) => {
     if (candidate.kind !== 'post') return false;
-    const count = input.heartbeatState.postCountByUtcDate?.[now.slice(0, 10)] ?? input.utcDateCount ?? 0;
-    return Number.isInteger(count) && count >= 5;
+    const count = verifiedPostCountForUtcDate(input, now.slice(0, 10));
+    return count === null || count >= 5;
   };
   const logicalHeartbeatId = input.logicalHeartbeatId ?? input.runId;
   const commentLimitReached = (candidate) =>
@@ -2418,6 +2578,13 @@ export async function runHeartbeat(input, ports) {
       safeWorkAllowed: false
     });
   }
+  if (!job && verifiedPostCountForUtcDate(input, now.slice(0, 10)) === null &&
+      input.jobs.some(candidate => candidate.kind === 'post' && isDue(candidate, nowMs))) {
+    return finish(input, ports, now, 'safe-work-pending', {
+      reason: 'daily-original-post-count-unavailable',
+      safeWorkAllowed: true
+    });
+  }
   if (!job && lastThreadReadbackRecoveryResult) {
     const { status: recoveryStatus, ...recoveryDetails } = lastThreadReadbackRecoveryResult;
     return finish(input, ports, now, recoveryStatus, {
@@ -2440,7 +2607,13 @@ export async function runHeartbeat(input, ports) {
 
   const utcDate = now.slice(0, 10);
   if (job.kind === 'post' && !isReadbackRecoveryJob(job)) {
-    const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
+    const count = verifiedPostCountForUtcDate(input, utcDate);
+    if (count === null) {
+      return finish(input, ports, now, 'safe-work-pending', {
+        reason: 'daily-original-post-count-unavailable',
+        safeWorkAllowed: true
+      });
+    }
     const allowed = canPublishPost({ utcDateCount: count, slotState: job.state });
     if (!allowed.allowed) {
       if (allowed.reason === 'utc-daily-post-limit-reached') {
@@ -3485,9 +3658,15 @@ export async function runHeartbeat(input, ports) {
   if (attempted) input.heartbeatState.lastPublicWriteAt = now;
   if (job.kind === 'post' && attempted) {
     input.heartbeatState.lastPostAttemptAt = now;
-    input.heartbeatState.postCountByUtcDate ??= {};
-    input.heartbeatState.postCountByUtcDate[utcDate] =
-      (input.heartbeatState.postCountByUtcDate[utcDate] ?? input.utcDateCount ?? 0) + 1;
+    const verifiedCount = verifiedPostCountForUtcDate(input, utcDate);
+    if (verifiedCount !== null) {
+      input.heartbeatState.postCountByUtcDate ??= {};
+      input.heartbeatState.postCountByUtcDate[utcDate] = verifiedCount + 1;
+      const readbackStatus = input.heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate];
+      if (readbackStatus?.heartbeatId === logicalHeartbeatId && readbackStatus.status === 'available') {
+        readbackStatus.count = input.heartbeatState.postCountByUtcDate[utcDate];
+      }
+    }
   }
 
   let state = 'held';

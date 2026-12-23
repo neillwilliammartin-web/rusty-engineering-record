@@ -63,6 +63,9 @@ function createHeartbeatReportRepository() {
       return { saved: true, report: structuredClone(report) };
     },
     async getHeartbeatState() { return null; },
+    async getSubmittedPostAttemptCountForUtcDate() {
+      return { status: 'available', count: 0, submittedCount: 0, invalidStartedAtCount: 0 };
+    },
     async getBudgetSnapshots() { return {}; },
     async getAiUsageReport() { return null; },
     async getCommunityActionBudgetSnapshot() { return null; }
@@ -1732,4 +1735,33 @@ test('a public-action readback lease outage does not starve independent research
     'readback evidence must be folded into the existing report write, not a second D1 event write');
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks.length, 1);
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
+});
+
+test('Workflow heartbeat report reads the durable original-post count once when no public action is due', async () => {
+  const { factory, repository } = runtimeFactoryCalls();
+  let reads = 0;
+  repository.getSubmittedPostAttemptCountForUtcDate = async utcDate => {
+    reads += 1;
+    assert.equal(utcDate, '2026-12-23');
+    return { status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0 };
+  };
+  const heartbeat = 'rusty-online-20261223221500000';
+  await runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId: heartbeat,
+        scheduledAt: '2026-12-23T22:15:00.000Z',
+        workProfile: 'a',
+        budgetSnapshot: budgetSnapshot('workflow-post-count-no-action', 'a')
+      }
+    },
+    step: durableStepStore(),
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(reads, 1);
+  assert.equal(repository.reports.length, 1);
+  assert.equal(repository.reports[0].dailyActivity.originalPosts.used, 2);
+  assert.equal(repository.reports[0].dailyActivity.originalPosts.status, 'available');
 });

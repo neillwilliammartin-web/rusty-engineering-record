@@ -881,7 +881,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         idempotencyKey: record.idempotencyKey,
         parentId: record.jobId,
         state,
-        createdAt: record.startedAt
+        createdAt: record.startedAt,
+        dayUtc: record.startedAt.slice(0, 10)
       });
       if (inserted === 1) return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
       const winner = await get('action_submission', id);
@@ -957,6 +958,78 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getPublicActionSubmission(actionId) {
       return clone(await get('action_submission', text(actionId, 'actionId')));
+    },
+    async getSubmittedPostAttemptCountForUtcDate(utcDate) {
+      const day = text(utcDate, 'utcDate');
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) {
+        throw new TypeError('utcDate must be a YYYY-MM-DD UTC date');
+      }
+      const dayMs = Date.parse(day + 'T00:00:00.000Z');
+      if (!Number.isFinite(dayMs) || new Date(dayMs).toISOString().slice(0, 10) !== day) {
+        throw new TypeError('utcDate must be a real calendar date');
+      }
+      const nextDay = new Date(dayMs + 86_400_000).toISOString().slice(0, 10);
+      const afterNextDay = new Date(dayMs + 172_800_000).toISOString().slice(0, 10);
+      const dayStart = day + 'T00:00:00.000Z';
+      const afterNextDayStart = afterNextDay + 'T00:00:00.000Z';
+      const row = await first(
+        "SELECT COUNT(*) AS submitted_count, " +
+          "COALESCE(SUM(CASE WHEN " +
+            "COALESCE(json_type(submission.payload_json,'$.startedAt'),'missing') <> 'text' " +
+            "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) IS NULL " +
+            "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) <> " +
+              "json_extract(submission.payload_json,'$.startedAt') " +
+            "OR substr(submission.created_at,1,10) <> " +
+              "substr(json_extract(submission.payload_json,'$.startedAt'),1,10) " +
+            "OR (submission.day_utc IS NOT NULL AND submission.day_utc <> " +
+              "substr(json_extract(submission.payload_json,'$.startedAt'),1,10)) " +
+            "THEN 1 ELSE 0 END),0) AS invalid_started_at_count, " +
+          "COALESCE(SUM(CASE WHEN " +
+            "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
+              "json_extract(submission.payload_json,'$.startedAt') " +
+            "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
+            "THEN 1 ELSE 0 END),0) AS utc_day_count, " +
+          "COALESCE(SUM(CASE WHEN " +
+            "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
+              "json_extract(submission.payload_json,'$.startedAt') " +
+            "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
+            "THEN 1 ELSE 0 END),0) AS next_utc_day_count " +
+        "FROM (" +
+          "SELECT * FROM rusty_runtime_records " +
+            "WHERE record_type='action_submission' AND day_utc IN (?,?) " +
+              "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved') " +
+          "UNION ALL " +
+          "SELECT * FROM rusty_runtime_records " +
+            "WHERE record_type='action_submission' AND day_utc IS NULL " +
+              "AND created_at >= ? AND created_at < ? " +
+              "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved')" +
+        ") AS submission " +
+        "JOIN rusty_runtime_records AS intent " +
+          "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
+        "WHERE json_extract(intent.payload_json,'$.intent.kind')='post'",
+        day, nextDay, day, nextDay, dayStart, afterNextDayStart
+      );
+      const submittedCount = Number(row?.submitted_count ?? 0);
+      const invalidStartedAtCount = Number(row?.invalid_started_at_count ?? 0);
+      const count = Number(row?.utc_day_count ?? 0);
+      const nextUtcDateCount = Number(row?.next_utc_day_count ?? 0);
+      if (![submittedCount, invalidStartedAtCount, count, nextUtcDateCount].every(Number.isSafeInteger) ||
+          submittedCount < 0 || invalidStartedAtCount < 0 || count < 0 || nextUtcDateCount < 0) {
+        throw new Error('submitted-post-attempt-count-readback-invalid');
+      }
+      if (invalidStartedAtCount > 0) {
+        return {
+          status: 'unavailable',
+          count: null,
+          submittedCount,
+          invalidStartedAtCount,
+          reason: 'submitted-post-started-at-invalid'
+        };
+      }
+      return {
+        status: 'available', count, submittedCount, invalidStartedAtCount: 0,
+        nextUtcDate: nextDay, nextUtcDateCount
+      };
     },
     async listPendingPublicActionSubmissions(limit = 9, at = now()) {
       const bounded = positive(limit, 'limit', 50);

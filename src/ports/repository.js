@@ -10,6 +10,7 @@ export const REPOSITORY_METHODS = Object.freeze([
   'savePublicActionSubmissionReceipt',
   'completePublicActionSubmissionReadback',
   'getPublicActionSubmission',
+  'getSubmittedPostAttemptCountForUtcDate',
   'listPendingPublicActionSubmissions',
   'acquireHeartbeatLease',
   'completeHeartbeat',

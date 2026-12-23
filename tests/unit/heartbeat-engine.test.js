@@ -5766,3 +5766,116 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
   assert.equal(h.heartbeatState.lastRun?.status, 'partial');
   assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
 });
+
+test('an unavailable submitted-post count blocks original posts but leaves ordinary comments runnable', async () => {
+  const now = '2026-12-23T22:15:00.000Z';
+  const h = createHarness({ now });
+  h.storage.getSubmittedPostAttemptCountForUtcDate = async () => {
+    throw new Error('temporary D1 readback failure');
+  };
+  const post = job('unknown-count-post', 'post', 1, now, now);
+  const comment = job('known-count-comment', 'ordinary-comment', 2, now, now);
+  h.platform.readbacks.push(comment.id);
+
+  const result = await engine.runHeartbeat({
+    runId: 'unknown-daily-post-count',
+    logicalHeartbeatId: 'unknown-daily-post-count',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [post, comment],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true }
+  }, h.ports);
+
+  assert.equal(result.publicWrites, 1);
+  assert.deepEqual(h.platform.writes.map(write => write.kind), ['ordinary-comment']);
+  assert.equal(post.state, 'queued');
+  assert.equal(h.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-23'].status, 'unavailable');
+});
+
+test('daily submitted-post reconciliation never lowers a persisted count and propagates D1 exhaustion', async () => {
+  const now = '2026-12-23T22:15:00.000Z';
+  const heartbeatState = { postCountByUtcDate: { '2026-12-23': 4 } };
+  const readback = await engine.reconcileDailyPostCountReadback({
+    heartbeatState,
+    storage: {
+      async getSubmittedPostAttemptCountForUtcDate() {
+        return { status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0 };
+      }
+    },
+    at: now,
+    heartbeatId: 'post-count-max-merge'
+  });
+  assert.equal(readback.count, 4);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-23'], 4);
+
+  const exhausted = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  await assert.rejects(() => engine.reconcileDailyPostCountReadback({
+    heartbeatState: {},
+    storage: { async getSubmittedPostAttemptCountForUtcDate() { throw exhausted; } },
+    at: now,
+    heartbeatId: 'post-count-d1-exhausted'
+  }), error => error === exhausted);
+});
+
+test('daily post-count aggregate also covers the following UTC date for a midnight-crossing Workflow', async () => {
+  const heartbeatState = {};
+  const status = await engine.reconcileDailyPostCountReadback({
+    heartbeatState,
+    storage: {
+      async getSubmittedPostAttemptCountForUtcDate() {
+        return {
+          status: 'available',
+          count: 3,
+          submittedCount: 3,
+          invalidStartedAtCount: 0,
+          nextUtcDate: '2026-12-24',
+          nextUtcDateCount: 1
+        };
+      }
+    },
+    at: '2026-12-23T23:45:00.000Z',
+    heartbeatId: 'midnight-crossing-heartbeat'
+  });
+  assert.equal(status.count, 3);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-23'], 3);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 1);
+  assert.equal(heartbeatState.postCountReadbackStatusByUtcDate['2026-12-24'].status, 'available');
+});
+
+test('daily post-count reconciliation reuses next-day coverage when one heartbeat crosses UTC midnight', async () => {
+  const heartbeatState = {
+    postCountByUtcDate: { '2026-12-23': 2, '2026-12-24': 1 },
+    postCountReadbackStatusByUtcDate: {
+      '2026-12-23': {
+        status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
+        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
+        nextUtcDate: '2026-12-24'
+      },
+      '2026-12-24': {
+        status: 'available', count: 1, submittedCount: 1, invalidStartedAtCount: 0,
+        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
+        nextUtcDate: null
+      }
+    }
+  };
+  let reads = 0;
+  const status = await engine.reconcileDailyPostCountReadback({
+    heartbeatState,
+    storage: {
+      async getSubmittedPostAttemptCountForUtcDate() {
+        reads += 1;
+        throw new Error('the adjacent-day snapshot is already covered by this heartbeat');
+      }
+    },
+    at: '2026-12-24T00:15:00.000Z',
+    heartbeatId: 'midnight-crossing-heartbeat'
+  });
+  assert.equal(reads, 0);
+  assert.equal(status.count, 1);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 1);
+});

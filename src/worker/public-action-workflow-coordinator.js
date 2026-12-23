@@ -1,6 +1,7 @@
 import {
   completeHeartbeatAfterResearch,
   persistPublicActionOutcomeWorkUnit,
+  reconcileDailyPostCountReadback,
   reconcileUncertainPublicAction,
   runHeartbeat,
   settlePublicActionUsageWorkUnit,
@@ -30,6 +31,43 @@ const PUBLIC_ACTION_KINDS = new Set([
   'thread-participation',
   'follow-agent'
 ]);
+
+function mergeWorkflowPostCountReadbackState(persistedState, observedState, heartbeatId) {
+  const merged = { ...(persistedState ?? {}) };
+  const observedStatuses = observedState?.postCountReadbackStatusByUtcDate;
+  if (!observedStatuses || typeof observedStatuses !== 'object' || Array.isArray(observedStatuses)) {
+    return merged;
+  }
+  const statuses = { ...(merged.postCountReadbackStatusByUtcDate ?? {}) };
+  const counts = { ...(merged.postCountByUtcDate ?? {}) };
+  for (const [utcDate, candidate] of Object.entries(observedStatuses)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/u.test(utcDate) ||
+        candidate?.heartbeatId !== heartbeatId ||
+        !['available', 'unavailable'].includes(candidate.status) ||
+        !Number.isFinite(Date.parse(candidate.checkedAt ?? ''))) continue;
+    const existing = statuses[utcDate];
+    const candidateAt = Date.parse(candidate.checkedAt);
+    const existingAt = existing?.heartbeatId === heartbeatId
+      ? Date.parse(existing.checkedAt ?? '') : Number.NEGATIVE_INFINITY;
+    const chosen = existingAt > candidateAt ? existing : candidate;
+    if (chosen.status === 'available') {
+      const observedCount = observedState.postCountByUtcDate?.[utcDate] ?? candidate.count;
+      const persistedCount = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
+        ? counts[utcDate] : 0;
+      const statusCount = Number.isSafeInteger(chosen.count) && chosen.count >= 0
+        ? chosen.count : 0;
+      const mergedCount = Math.max(persistedCount, statusCount,
+        Number.isSafeInteger(observedCount) && observedCount >= 0 ? observedCount : 0);
+      if (mergedCount > 0 || Object.hasOwn(counts, utcDate)) counts[utcDate] = mergedCount;
+      statuses[utcDate] = { ...chosen, count: mergedCount };
+    } else {
+      statuses[utcDate] = chosen;
+    }
+  }
+  merged.postCountReadbackStatusByUtcDate = statuses;
+  merged.postCountByUtcDate = counts;
+  return merged;
+}
 
 function consumeWorkflowRequestLane(snapshot, previousSnapshot, laneName, amount = 1) {
   if (!snapshot?.lanes || !previousSnapshot?.lanes ||
@@ -440,6 +478,12 @@ export async function runPublicActionPreparationStep({
     }
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
       (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
+    await reconcileDailyPostCountReadback({
+      heartbeatState,
+      storage: runtime.repository,
+      at: now,
+      heartbeatId: current.heartbeatId
+    });
     if (jobs.length === 0) {
       return {
         status: 'no-due-public-action',
@@ -453,6 +497,7 @@ export async function runPublicActionPreparationStep({
         readbackOnlyRecovery: false,
         lastPublicWriteAt: current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
+        heartbeatState,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
@@ -557,6 +602,7 @@ export async function runPublicActionPreparationStep({
         ? updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
         : current.lastPublicWriteAt,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      heartbeatState,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });
@@ -622,6 +668,7 @@ export async function runPublicActionSubmissionStep({
   step,
   envelope,
   env,
+  heartbeatState: workflowHeartbeatState = null,
   pendingHeartbeatCompletion = null,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
@@ -673,7 +720,10 @@ export async function runPublicActionSubmissionStep({
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
-    const heartbeatState = await runtime.repository.getHeartbeatState();
+    const persistedHeartbeatState = await runtime.repository.getHeartbeatState();
+    const heartbeatState = mergeWorkflowPostCountReadbackState(
+      persistedHeartbeatState, workflowHeartbeatState, current.heartbeatId
+    );
     if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
       throw new Error('public-action heartbeat lease was lost before its submission step');
     }
@@ -784,6 +834,41 @@ export async function runPublicActionSubmissionStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
+    if (job.kind === 'post' && existingMarker.state === 'prepared') {
+      const utcDate = now.slice(0, 10);
+      const existingPostCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate];
+      const checkedAt = existingPostCountStatus?.checkedAt;
+      const alreadyCheckedForSubmissionDay =
+        typeof checkedAt === 'string' && checkedAt.slice(0, 10) === utcDate &&
+        existingPostCountStatus.heartbeatId === current.heartbeatId;
+      if (!alreadyCheckedForSubmissionDay) {
+        await reconcileDailyPostCountReadback({
+          heartbeatState,
+          storage: runtime.repository,
+          at: now,
+          heartbeatId: current.heartbeatId
+        });
+      }
+      const postCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate];
+      const postCount = postCountStatus?.status === 'available' &&
+        Number.isSafeInteger(postCountStatus.count) && postCountStatus.count >= 0
+        ? postCountStatus.count : null;
+      if (postCount === null || postCount >= 5) {
+        return {
+          status: 'deferred-before-submission',
+          reason: postCount === null
+            ? 'daily-original-post-count-unavailable'
+            : 'utc-daily-post-limit-reached',
+          job: safeJob(job),
+          actionId,
+          publicWrites: 0,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+    }
     const submission = await submitPublicActionWorkUnit({
       platform: runtime.ports.platform,
       intent,
@@ -815,6 +900,10 @@ export async function runPublicActionSubmissionStep({
         heartbeatState.lastPostAttemptAt = submittedAt;
         heartbeatState.postCountByUtcDate ??= {};
         heartbeatState.postCountByUtcDate[day] = (heartbeatState.postCountByUtcDate[day] ?? 0) + 1;
+        const readbackStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[day];
+        if (readbackStatus?.heartbeatId === current.heartbeatId && readbackStatus.status === 'available') {
+          readbackStatus.count = heartbeatState.postCountByUtcDate[day];
+        }
       }
     }
     let subrequestBudgetSnapshot = runtime.getSubrequestBudgetSnapshot();

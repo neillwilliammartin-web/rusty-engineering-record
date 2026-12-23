@@ -644,6 +644,44 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     getPublicActionSubmission(actionId) {
       return clone(publicSubmissions.get(actionId) ?? null);
     },
+    async getSubmittedPostAttemptCountForUtcDate(utcDate) {
+      const day = requiredText(utcDate, 'utcDate');
+      const dayMs = Date.parse(day + 'T00:00:00.000Z');
+      if (!Number.isFinite(dayMs) || new Date(dayMs).toISOString().slice(0, 10) !== day) {
+        throw new TypeError('utcDate must be a real calendar date');
+      }
+      const nextUtcDate = new Date(dayMs + 86_400_000).toISOString().slice(0, 10);
+      const submitted = [...publicSubmissions.values()].filter(submission =>
+        ['started', 'receipt-saved', 'readback-saved'].includes(submission.state) &&
+        intents.get(submission.actionId)?.intent?.kind === 'post'
+      );
+      let count = 0;
+      let nextUtcDateCount = 0;
+      let invalidStartedAtCount = 0;
+      for (const submission of submitted) {
+        const startedAt = submission.startedAt;
+        const startedAtMs = Date.parse(startedAt ?? '');
+        const canonical = typeof startedAt === 'string' && Number.isFinite(startedAtMs) &&
+          new Date(startedAtMs).toISOString() === startedAt;
+        if (!canonical) {
+          invalidStartedAtCount += 1;
+          continue;
+        }
+        const startedDate = startedAt.slice(0, 10);
+        if (startedDate === day) count += 1;
+        if (startedDate === nextUtcDate) nextUtcDateCount += 1;
+      }
+      if (invalidStartedAtCount > 0) {
+        return {
+          status: 'unavailable', count: null, submittedCount: submitted.length,
+          invalidStartedAtCount, reason: 'submitted-post-started-at-invalid'
+        };
+      }
+      return {
+        status: 'available', count, submittedCount: submitted.length,
+        invalidStartedAtCount: 0, nextUtcDate, nextUtcDateCount
+      };
+    },
     listPendingPublicActionSubmissions,
     async acquireHeartbeatLease(runId, now, leaseMs) {
       return clone(acquireHeartbeatLease(heartbeatState, runId, now, leaseMs));

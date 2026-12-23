@@ -2381,3 +2381,51 @@ test('prepared submission claim refuses stale job, terminal outcome and mismatch
   )).status, 'outcome-exists');
   assert.equal((await f.repository.getPublicActionSubmission(secondIntent.id)).state, 'prepared');
 });
+
+test('submitted original-post count includes only started post submissions and fails closed on invalid startedAt', async () => {
+  const { db, repository } = fixture();
+  const insertRecord = (recordType, id, state, createdAt, payload) => {
+    db.database.prepare(
+      'INSERT INTO rusty_runtime_records (record_type, record_id, state, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(recordType, id, state, createdAt, createdAt, JSON.stringify(payload));
+  };
+  const seed = ({ id, kind = 'post', state = 'started', startedAt, includeStartedAt = true }) => {
+    const createdAt = startedAt ?? '2026-12-23T12:00:00.000Z';
+    insertRecord('action_intent', id, 'prepared', createdAt, {
+      intent: { id, kind }, jobId: 'job-' + id, attemptNumber: 1
+    });
+    const submission = { actionId: id };
+    if (includeStartedAt) submission.startedAt = startedAt;
+    insertRecord('action_submission', id, state, createdAt, submission);
+  };
+
+  seed({ id: 'post-started', state: 'started', startedAt: '2026-12-23T01:00:00.000Z' });
+  seed({ id: 'post-receipt', state: 'receipt-saved', startedAt: '2026-12-23T02:00:00.000Z' });
+  seed({ id: 'post-readback', state: 'readback-saved', startedAt: '2026-12-23T03:00:00.000Z' });
+  seed({ id: 'post-prepared', state: 'prepared', startedAt: '2026-12-23T04:00:00.000Z' });
+  seed({ id: 'comment-started', kind: 'ordinary-comment', state: 'started', startedAt: '2026-12-23T05:00:00.000Z' });
+  seed({ id: 'post-prior-day', state: 'started', startedAt: '2026-12-22T23:59:59.000Z' });
+  seed({ id: 'post-next-day', state: 'started', startedAt: '2026-12-24T00:00:00.000Z' });
+
+  seed({ id: 'post-invalid-prior-day', state: 'started', startedAt: 'not-a-date' });
+  const valid = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
+  assert.deepEqual(valid, {
+    status: 'available', count: 3, submittedCount: 4, invalidStartedAtCount: 0,
+    nextUtcDate: '2026-12-24', nextUtcDateCount: 1
+  });
+
+  seed({ id: 'post-missing-started-at', state: 'started', includeStartedAt: false });
+  const missing = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
+  assert.equal(missing.status, 'unavailable');
+  assert.equal(missing.count, null);
+  assert.equal(missing.invalidStartedAtCount, 1);
+
+  seed({ id: 'post-invalid-started-at', state: 'started', startedAt: '2026-12-23T25:00:00.000Z' });
+  const invalid = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
+  assert.equal(invalid.status, 'unavailable');
+  assert.equal(invalid.count, null);
+  assert.equal(invalid.invalidStartedAtCount, 2);
+  const nextDay = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-24');
+  assert.equal(nextDay.status, 'available');
+  assert.equal(nextDay.count, 1);
+});
