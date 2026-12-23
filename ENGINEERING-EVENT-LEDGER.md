@@ -159,3 +159,12 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - PR #1108 merged at `21:11:34Z`; merge commit `4e2cda1a23687ee499f2742c106df089458bd145`; it records the #1106 count correction and refreshes WORK-RESUME-STATE.
 - No runtime source or production configuration changed in either docs merge. Open PR list read back empty at `21:11:46Z`.
 - Record time `21:11:46Z`.
+
+
+### 2026-12-23T21:11:17Z–21:11:34Z — v354 release-count documentation corrected
+- PR #1106 merged at 21:10:20Z, merge `9ff92bafba1eb1f86eb571327452b1621d5717c6`; corrected README, CURRENT-HANDOVER and RUSTY-COMPLETION-REGISTER.
+- PR #1109 merged at 21:11:17Z, merge `5aaae99c48490f2d5053ab79e2af271a64811237`; corrected OPERATOR-HANDBOOK and RELEASE-RUNBOOK.
+- Verified release run #51437413495: `validate-and-deploy` steps 1–33 SUCCESS; step 34 SKIPPED; post-job cleanup steps 67–69 SUCCESS; offline CPU profile SUCCESS.
+- PR #1108 merged at 21:11:34Z, merge `4e2cda1a23687ee499f2742c106df089458bd145`; recorded #1106 and refreshed resume checkpoint.
+- Documentation only; no runtime or production configuration changed. Open PR list empty at 21:11:46Z.
+- Record time 21:11:46Z.
