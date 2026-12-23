@@ -250,10 +250,7 @@ async function runResearchWorkflowWork({
         ...envelope,
         phase: 'preflight',
         workUnit: null,
-        cursor: {
-          ...(envelope.cursor ?? {}),
-          profileBDeferredResearchWorkUnit: envelope.workUnit
-        }
+        cursor: envelope.cursor ?? null
       });
     }
   }
@@ -280,9 +277,11 @@ async function runResearchWorkflowWork({
   });
 
   // An unfinished notification unit (for example, an unclassified event whose
-  // page cursor must remain open) is never handed to the research coordinator.
+  // page cursor must remain open) is not passed into research. Profile B's
+  // protected discovery/thread-read slice has already been checkpointed above.
   if (notificationOutcome.envelope.workUnit !== null) {
     return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
       status: notificationOutcome.status,
       notificationStatus: notificationOutcome.status,
       homeActivityStatus: 'deferred',
@@ -306,12 +305,13 @@ async function runResearchWorkflowWork({
     runtimeFactory
   });
 
-  // An active/held notification work unit still blocks research. A fully
-  // checkpointed post-queue slice with more items does not: keep the inbox
-  // cursor held below, but let the independent research lane use its reserve.
+  // An active/held notification work unit blocks any further research in this
+  // wake. Profile B's protected discovery/thread-read slice has already run;
+  // a fully checkpointed post-queue slice may still continue.
   if (postQueueOutcome.envelope.workUnit !== null ||
       !['complete', 'reply-work-pending', 'more-pending'].includes(postQueueOutcome.status)) {
     return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
       status: postQueueOutcome.status,
       notificationStatus: notificationOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -320,6 +320,7 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
+      profileBResearchPreflight: profileBResearchPreflightEvidence,
       executedSteps: postQueueOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: postQueueOutcome.envelope
     });
@@ -342,6 +343,7 @@ async function runResearchWorkflowWork({
   });
   if (replyAcknowledgementOutcome.status === 'step-ceiling') {
     return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
       status: replyAcknowledgementOutcome.status,
       notificationStatus: notificationOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -351,6 +353,7 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
+      profileBResearchPreflight: profileBResearchPreflightEvidence,
       executedSteps: replyAcknowledgementOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: replyAcknowledgementOutcome.envelope
     });
@@ -367,6 +370,7 @@ async function runResearchWorkflowWork({
       (replySelectionOutcome.status !== 'available' &&
        replySelectionOutcome.envelope.workUnit !== null)) {
     return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
       status: replySelectionOutcome.status,
       notificationStatus: notificationOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -377,6 +381,7 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
+      profileBResearchPreflight: profileBResearchPreflightEvidence,
       executedSteps: replySelectionOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: replySelectionOutcome.envelope
     });
@@ -394,6 +399,7 @@ async function runResearchWorkflowWork({
     if (replyOutcome.envelope.workUnit !== null ||
         replyOutcome.status === 'step-ceiling') {
       return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
         status: replyOutcome.status,
         notificationStatus: notificationOutcome.status,
         postQueueStatus: postQueueOutcome.status,
@@ -407,6 +413,7 @@ async function runResearchWorkflowWork({
         homeActivityPostsAvailable: 0,
         heartbeatId: payload.heartbeatId,
         workProfile: payload.workProfile,
+        profileBResearchPreflight: profileBResearchPreflightEvidence,
         executedSteps: replyOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
         envelope: replyOutcome.envelope
       });
@@ -441,6 +448,7 @@ async function runResearchWorkflowWork({
       pageCursorOutcome.status === 'step-ceiling' ||
       pageCursorOutcome.status === 'failed') {
     return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
       status: pageCursorOutcome.status,
       notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -455,6 +463,7 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
+      profileBResearchPreflight: profileBResearchPreflightEvidence,
       executedSteps: pageCursorOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: pageCursorOutcome.envelope
     });
@@ -469,6 +478,7 @@ async function runResearchWorkflowWork({
   // notification lane has consumed that allowance, defer public work safely.
   if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
       status: 'step-ceiling',
       notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -479,6 +489,7 @@ async function runResearchWorkflowWork({
       publicActionStatus: 'deferred-step-ceiling',
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
+      profileBResearchPreflight: profileBResearchPreflightEvidence,
       executedSteps: workflowEnvelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: workflowEnvelope
     });
@@ -540,6 +551,7 @@ async function runResearchWorkflowWork({
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
+      researchPhaseCheckpointed: Boolean(profileBResearchPreflight),
       status: 'step-ceiling',
       notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -556,6 +568,7 @@ async function runResearchWorkflowWork({
       researchPhaseCheckpointed: false,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
+      profileBResearchPreflight: profileBResearchPreflightEvidence,
       executedSteps: workflowEnvelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: workflowEnvelope
     });
