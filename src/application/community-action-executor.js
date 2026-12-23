@@ -22,14 +22,30 @@ function defer(job, reason, nextAttemptAt) {
   return transitionJob(base, 'deferred', { reason, nextAttemptAt });
 }
 
-function publicReadbackState(readback) {
+function publicReadbackState(readback, intent) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
-  // Visibility and verification are separate facts: a visible comment can
-  // still be awaiting its challenge. Keep that state distinct from a failed
-  // or unavailable readback so recovery never treats it as absent.
-  if (readback.visible && readback.verified === false) return 'visible-unverified';
-  return readback.visible ? 'visible' : 'not-visible';
+  if (!readback.visible) return 'not-visible';
+  if (intent?.kind === 'thread-participation') {
+    const listingConfirmed = readback.threadListed === true ||
+      (readback.profileListed === true && readback.parentRelationConfirmed === true);
+    const badgeMatchesExactComment = readback.renderedVerificationStatus === 'verified' &&
+      readback.renderedBadgeEvidence?.found === true &&
+      readback.renderedBadgeEvidence?.verified === true &&
+      typeof readback.remoteId === 'string' &&
+      readback.renderedBadgeEvidence.commentId === readback.remoteId;
+    // Public visibility counts as a sent attempt, but a joined discussion is
+    // verified only when its exact thread/profile relationship and its own
+    // rendered green badge are both tied to the exact remote comment ID.
+    if (readback.verified !== true || !listingConfirmed || !badgeMatchesExactComment) {
+      return 'visible-unverified';
+    }
+    return 'visible';
+  }
+  // Follow visibility has its own authoritative following-list evidence and
+  // does not use the comment badge requirement.
+  if (readback.verified === false) return 'visible-unverified';
+  return 'visible';
 }
 
 const SAFE_COMMUNITY_ACTION_ERROR_NAMES = new Set([
@@ -144,6 +160,9 @@ function communityCommentReadbackEvidence(readback) {
     available: readback.available === true,
     visible: readback.visible === true,
     threadListed: readback.threadListed === true,
+    ...(typeof readback.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
+    ...(typeof readback.parentRelationConfirmed === 'boolean'
+      ? { parentRelationConfirmed: readback.parentRelationConfirmed } : {}),
     ...(typeof readback.threadReadbackSource === 'string' ? { threadReadbackSource: readback.threadReadbackSource } : {}),
     ...(typeof readback.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
     ...(typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) ? { remoteId } : {}),
@@ -190,7 +209,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
           if (isD1DailyResourceLimitError(error)) throw error;
           readback = null;
         }
-  const state = publicReadbackState(readback);
+  const state = publicReadbackState(readback, intent);
   const running = job.state === 'running'
     ? job
     : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
@@ -575,7 +594,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           if (isD1DailyResourceLimitError(error)) throw error;
           readback = null;
         }
-    publicReadback = publicReadbackState(readback);
+    publicReadback = publicReadbackState(readback, intent);
     submitResponse = submissionForReadback;
   }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
