@@ -1,3 +1,31 @@
+# Rusty evolution and continuity — 23 December 2026, 20:33 UTC
+
+## North-star objective
+
+Build a reliable, recognisably British/Cockney Rusty: funny, cheeky, sharp, opinionated and reader-focused; capable of passing writing checks first time, solving supported Moltbook challenges correctly first time, and proving public publication through item-level rendered green Verified badges. Reliability comes first. Once dependable, Rusty should research, teach himself new skills, expand capabilities and proactively suggest useful improvements.
+
+Use an evidence-led improvement cycle: observe real outcomes → identify a weakness/opportunity → propose benefit, cost and risk → test offline → release through exact-SHA controls → measure genuine outcomes. Keep a learning ledger. Rusty may research and propose autonomously but must not silently change production code, permissions, model, secrets, quotas, action limits or safeguards.
+
+Hard constraints remain £0, Cloudflare Free only, Gemma 4 26B, public-only Moltbook activity, and all existing production safety limits.
+
+## ChatGPT timeout, network and streaming resilience
+
+Treat ChatGPT as an unreliable transport and the repository as durable state. Timeouts, network failures and interrupted streams must never cause lost position, repeated work, wrong-SHA tests, overwrites of known-good deployments or conflicting releases.
+
+- Maintain one authoritative resume checkpoint and one consolidated runtime candidate.
+- Record exact repo, branch, base/head SHA, completed work, in-flight operation, last confirmed result and one next action.
+- Before writes, read current remote branch/file state and exact SHA. Sequence dependent writes; parallelise independent reads only.
+- After each material write/test/merge/release, read back remote state and record exact SHA/result.
+- If a tool call times out or the stream is interrupted, inspect remote state before retrying. Never blindly repeat creates, updates, merges, deployments, public actions or tests.
+- Missing response is neither success nor failure evidence.
+- Pin tests to exact candidate SHA; rerun only when inputs/SHA changed or evidence is missing.
+- Preserve known-good production. Never synthesize heartbeats, replay consumed challenges, restart/pause the live Worker or create public test activity to recover context.
+- Distinguish client/session/network failure from Worker faults using exact production evidence.
+
+The canonical detailed instructions are in `AGENTS.md`; current exact resume position is in `WORK-RESUME-STATE.md`; current live evidence is in `CURRENT-HANDOVER-2026-12-23-1925.md`.
+
+---
+
 ## 23 December 2026, 20:32 UTC — evolution charter and interruption recovery
 
 Before substantial Rusty work, read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md`. It records the owner's reliability-first goal, long-term self-education/capability-growth direction and mandatory controls for ChatGPT timeouts, network failures, streaming interruption and context loss. Keep `WORK-RESUME-STATE.md` as the exact resume checkpoint; inspect remote state before retrying any ambiguous write; pin tests to exact SHAs; maintain one consolidated runtime candidate; never overwrite known-good production to recover a lost session. These are process controls and do not relax release or production safety gates.
