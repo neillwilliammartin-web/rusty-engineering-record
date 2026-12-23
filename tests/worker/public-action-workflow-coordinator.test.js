@@ -245,6 +245,44 @@ test('Workflow public-action preparation does not proceed while a previous heart
   ]);
 });
 
+test('Workflow public-action preparation fails closed when stale-run inspection throws', async () => {
+  const step = durableStep();
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: 'rusty-online-uninspectable-run',
+      startedAt: '2026-12-21T23:00:00.000Z',
+      leaseExpiresAt: '2026-12-21T23:30:00.000Z'
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async listPendingPublicActionSubmissions() {
+        throw new Error('pending submissions must not be read after failed stale-run inspection');
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot(),
+    async recoverStaleRun() { throw new TypeError('readback inspection unavailable'); }
+  };
+  let heartbeatRunnerCalled = false;
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => { heartbeatRunnerCalled = true; return { status: 'prepared' }; }
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'stale-run-recovery-failed');
+  assert.equal(result.errorName, 'TypeError');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(heartbeatRunnerCalled, false);
+});
+
 test('fresh public-action preparation accepts a valid UTC date and preserves its reservation', async () => {
   const step = durableStep();
   const reservationId = 'usage-reservation:fresh';
