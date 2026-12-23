@@ -2393,7 +2393,9 @@ export async function runHeartbeat(input, ports) {
       input.commentPacingHold = 'comment-daily-pacing';
     }
     if (!input.commentPacingHold) return;
-    const nextAttemptAt = nextOfficialCronWake(nowMs);
+    const nextAttemptAt = input.commentPacingHold === 'comment-daily-pacing'
+      ? nextPacedCommentWake(now, pacingBudget.committed)
+      : nextOfficialCronWake(nowMs);
     for (const candidate of [...input.jobs]) {
       if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) ||
           !['queued', 'deferred'].includes(candidate.state) ||
